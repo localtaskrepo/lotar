@@ -125,12 +125,14 @@ impl GitCommand {
     /// The command itself, for a caller that runs it as a long-lived
     /// process and times each exchange (`git cat-file --batch`).
     pub fn command_mut(&mut self) -> &mut Command {
+        crate::storage::safety::check_no_storage_lock("git");
         &mut self.command
     }
 
     /// The command itself, for a runner that applies a time limit of its
     /// own (the merge job's `git push`).
     pub fn into_command(self) -> Command {
+        crate::storage::safety::check_no_storage_lock("git");
         self.command
     }
 }
@@ -140,6 +142,7 @@ impl GitCommand {
 /// covers the output as well: a command that exits while a process it started
 /// keeps stdout or stderr open has not finished.
 pub fn output_within(command: &mut Command, timeout: Duration) -> std::io::Result<Output> {
+    check_no_storage_lock_for(command);
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = spawn_in_process_group(command)?;
     let stdout = drain(child.stdout.take());
@@ -188,9 +191,17 @@ fn collect_until(child: &mut Child, stdout: &Receiver<Vec<u8>>, stderr: &Receive
     Ok(Some(Output { status, stdout, stderr }))
 }
 
+/// A child process is about to start: debug builds and tests panic when this
+/// thread holds a task or sprint lock (DEV-815). Checked where it starts, not
+/// where it is built, so a command built earlier cannot slip through.
+fn check_no_storage_lock_for(command: &Command) {
+    crate::storage::safety::check_no_storage_lock(&command.get_program().to_string_lossy());
+}
+
 /// Starts `command` as the leader of its own process group, so that
 /// [`kill_process_group`] also reaches the processes it starts.
 pub fn spawn_in_process_group(command: &mut Command) -> std::io::Result<Child> {
+    check_no_storage_lock_for(command);
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

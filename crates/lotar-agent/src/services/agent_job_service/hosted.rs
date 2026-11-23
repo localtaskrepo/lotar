@@ -520,6 +520,7 @@ struct Bridge {
 
 impl Bridge {
     fn open(ssh: &Ssh, job_id: &str, server: McpServer) -> Result<Self, String> {
+        crate::storage::safety::check_no_storage_lock("ssh bridge");
         let short: String = job_id.chars().filter(char::is_ascii_alphanumeric).rev().take(24).collect::<String>().chars().rev().collect();
         let local = std::env::temp_dir().join(format!("lotar-mcp-{short}.sock"));
         let _ = std::fs::remove_file(&local);

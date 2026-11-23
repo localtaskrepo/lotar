@@ -17,9 +17,12 @@ use crate::types::{TaskChangeLogEntry, TaskRelationships};
 use crate::utils::time;
 use fs2::FileExt;
 use jiff::Timestamp;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 type Edge = (String, String, RelationshipKind);
@@ -28,7 +31,231 @@ type Edge = (String, String, RelationshipKind);
 struct Record {
     root: PathBuf,
     path: PathBuf,
-    task: Option<Task>,
+    task: Option<Arc<Task>>,
+}
+
+/// Parsed task files by path and content hash. A scan under the storage
+/// locks reuses what was parsed without them and only reads and hashes the
+/// files, so writers wait milliseconds rather than seconds (DEV-815).
+type Parsed = std::collections::HashMap<PathBuf, (blake3::Hash, Option<Arc<Task>>)>;
+
+/// An other repo's ticket (`repo:ID`) as resolved from a tasks root: found,
+/// or why not.
+type Resolved = BTreeMap<(PathBuf, String), Result<(), String>>;
+
+/// What a relationship write needs that is slow to get: parsed task files,
+/// other repos' tickets and the current IDs of moved tasks. Gathered
+/// without the storage locks; a write
+/// that finds it incomplete under them gives up its locks, fills it in and
+/// tries again ([`with_cache`], DEV-815).
+#[derive(Default)]
+pub(crate) struct RelationshipCache {
+    parsed: RefCell<Parsed>,
+    resolved: RefCell<Resolved>,
+    /// Task files a scan under the locks found changed since they were parsed.
+    unparsed: RefCell<Vec<(PathBuf, Vec<u8>)>>,
+    /// Tickets in other repos a write under the locks needed and had not resolved.
+    unresolved: RefCell<BTreeSet<(PathBuf, String)>>,
+    /// Task files a write reads whole under the locks ([`Self::task`]),
+    /// parsed into the shared parse cache once they are released.
+    files: RefCell<BTreeSet<PathBuf>>,
+    /// The ID each reference means today, from its tasks root's move stubs,
+    /// with the files that lookup read.
+    moves: RefCell<BTreeMap<(PathBuf, String), (String, MoveTrace)>>,
+    /// References a write under the locks needed the current ID of.
+    unmoved: RefCell<BTreeSet<(PathBuf, String)>>,
+    /// Cached moves this attempt used: [`Self::complete`] checks that their
+    /// files still read the same under the locks.
+    used: RefCell<BTreeSet<(PathBuf, String)>>,
+    /// A used move whose files changed since it was looked up.
+    stale: std::cell::Cell<bool>,
+}
+
+use crate::storage::moves::MoveTrace;
+
+impl RelationshipCache {
+    /// Every task file parsed, and the other repos' tickets `references` name
+    /// resolved, before any lock is taken.
+    pub(crate) fn warm(storage: &Storage, references: &TaskRelationships) -> Rc<Self> {
+        let cache = Self::default();
+        if let Ok(inventory) = Inventory::load(storage) {
+            *cache.parsed.borrow_mut() = inventory.parsed;
+        }
+        let local_root = canonical_root(&storage.root_path);
+        let mut unresolved = cache.unresolved.borrow_mut();
+        for (_, values) in field_values(references) {
+            unresolved.extend(values.into_iter().filter_map(|raw| crate::services::external_tasks::canonical(raw)).map(|r| (local_root.clone(), r)));
+        }
+        drop(unresolved);
+        cache.fill();
+        Rc::new(cache)
+    }
+
+    /// The cache for a task write that sets `relationships`: none needed
+    /// when it sets none.
+    pub(crate) fn for_change(storage: &Storage, relationships: &TaskRelationships) -> Rc<Self> {
+        if relationships.is_empty() { Rc::default() } else { Self::warm(storage, relationships) }
+    }
+
+    /// Parse the task files, resolve the tickets and follow the moves the
+    /// last attempt missed. `None` when it missed nothing; else whether a
+    /// task file changed since the cache saw it. Runs without the storage
+    /// locks.
+    fn fill(&self) -> Option<bool> {
+        let unparsed = std::mem::take(&mut *self.unparsed.borrow_mut());
+        let unresolved = std::mem::take(&mut *self.unresolved.borrow_mut());
+        let files = std::mem::take(&mut *self.files.borrow_mut());
+        let unmoved = std::mem::take(&mut *self.unmoved.borrow_mut());
+        let changed = !unparsed.is_empty() || !files.is_empty() || self.stale.take();
+        if !changed && unresolved.is_empty() && unmoved.is_empty() {
+            return None;
+        }
+        for file in files {
+            #[cfg(test)]
+            slow_step();
+            crate::storage::search::StorageSearch::load_task_file(&file);
+        }
+        let mut moves = self.moves.borrow_mut();
+        for (root, raw) in unmoved {
+            #[cfg(test)]
+            slow_step();
+            let (current, trace) = crate::storage::moves::current_id_traced(&root, &raw);
+            moves.insert((root, raw), (current, trace));
+        }
+        let mut parsed = self.parsed.borrow_mut();
+        for (path, bytes) in unparsed {
+            let task = parse_task(&bytes);
+            parsed.insert(path, (blake3::hash(&bytes), task));
+        }
+        let mut resolved = self.resolved.borrow_mut();
+        for (root, reference) in unresolved {
+            let found = crate::services::external_tasks::resolve(&root, &reference).map(|_| ());
+            resolved.insert((root, reference), found);
+        }
+        Some(changed)
+    }
+
+    /// Look up, without the locks, what the last calls missed.
+    pub(crate) fn prepare(&self) {
+        self.fill();
+    }
+
+    /// Parse the task file `file` into the shared parse cache, before the
+    /// locks, so [`Self::task`] finds it under them.
+    pub(crate) fn preload_task(&self, file: &Path) {
+        #[cfg(test)]
+        slow_step();
+        crate::storage::search::StorageSearch::load_task_file(file);
+    }
+
+    /// The task `id` of `project` under the locks, from a parse made
+    /// before them; one whose file changed since makes the write try again.
+    pub(crate) fn task(&self, storage: &Storage, id: &str, project: &str) -> LoTaRResult<Option<Task>> {
+        storage.get_parsed(id, project).map_err(|file| {
+            self.files.borrow_mut().insert(file);
+            incomplete()
+        })
+    }
+
+    /// The ID `raw` means today in `root` (DEV-183), as found before the
+    /// locks. One not looked up yet reads as itself, canonicalized, and
+    /// [`Self::complete`] then makes the write try again.
+    pub(crate) fn current_id(&self, root: &Path, raw: &str) -> String {
+        let key = (canonical_root(root), raw.to_string());
+        if let Some((current, _)) = self.moves.borrow().get(&key) {
+            let current = current.clone();
+            self.used.borrow_mut().insert(key);
+            return current;
+        }
+        self.unmoved.borrow_mut().insert(key);
+        TaskId::parse(raw.trim()).map_or_else(|_| raw.trim().to_string(), |id| id.canonical())
+    }
+
+    /// An error that makes the write try again when [`Self::current_id`]
+    /// missed a reference, or a move it answered from the cache no longer
+    /// holds: a file its lookup read changed since (a new move stub, say).
+    /// Under the locks only those files are read and hashed; a stale move is
+    /// looked up again once they are released. Call it after the last
+    /// [`Self::current_id`] of an attempt, before it decides or commits.
+    pub(crate) fn complete(&self) -> LoTaRResult<()> {
+        let used = std::mem::take(&mut *self.used.borrow_mut());
+        let mut moves = self.moves.borrow_mut();
+        for key in used {
+            if moves.get(&key).is_some_and(|(_, trace)| !crate::storage::moves::trace_holds(&key.0, trace)) {
+                moves.remove(&key);
+                self.unmoved.borrow_mut().insert(key);
+                self.stale.set(true);
+            }
+        }
+        if self.unmoved.borrow().is_empty() { Ok(()) } else { Err(incomplete()) }
+    }
+
+    /// The ticket `reference` names in another repo, as resolved before the
+    /// locks; one not resolved yet makes the write try again.
+    fn resolve(&self, root: &Path, reference: &str) -> LoTaRResult<Result<(), String>> {
+        let key = (canonical_root(root), reference.to_string());
+        if let Some(found) = self.resolved.borrow().get(&key) {
+            return Ok(found.clone());
+        }
+        self.unresolved.borrow_mut().insert(key);
+        Err(incomplete())
+    }
+}
+
+/// How often a relationship write gives up its locks because a task file
+/// changed meanwhile. Missing tickets and moves are finite: each is looked
+/// up once and stays in the cache, so they do not count.
+const CACHE_ATTEMPTS: usize = 4;
+
+/// Run a relationship write, `attempt`, which takes the storage locks and
+/// reads only what `cache` holds under them. When it found something
+/// missing, its locks are released by then: parse and resolve that, and try
+/// again (DEV-815).
+pub(crate) fn with_cache<T>(cache: &Rc<RelationshipCache>, mut attempt: impl FnMut(&Rc<RelationshipCache>) -> LoTaRResult<T>) -> LoTaRResult<T> {
+    let mut changes = 0;
+    loop {
+        #[cfg(test)]
+        run_hook(&BEFORE_ATTEMPT);
+        cache.used.borrow_mut().clear();
+        let result = attempt(cache);
+        match cache.fill() {
+            None => return result,
+            Some(true) => {
+                changes += 1;
+                if changes == CACHE_ATTEMPTS {
+                    return result;
+                }
+            }
+            Some(false) => {}
+        }
+    }
+}
+
+fn incomplete() -> LoTaRError {
+    invalid("Relationship snapshot unavailable: task files or tickets in other repos kept changing while the locks were taken; retry after the writers finish")
+}
+
+/// How other repos' tickets are looked up: directly, or, under the storage
+/// locks, from what a [`RelationshipCache`] resolved before them.
+#[derive(Clone, Copy)]
+enum Resolver<'a> {
+    Direct,
+    Cached(&'a RelationshipCache),
+}
+
+impl Resolver<'_> {
+    fn resolve(self, root: &Path, reference: &str) -> LoTaRResult<Result<(), String>> {
+        match self {
+            Self::Direct => Ok(crate::services::external_tasks::resolve(root, reference).map(|_| ())),
+            Self::Cached(cache) => cache.resolve(root, reference),
+        }
+    }
+}
+
+fn parse_task(bytes: &[u8]) -> Option<Arc<Task>> {
+    #[cfg(test)]
+    slow_step();
+    serde_yaml_ng::from_slice::<Task>(bytes).ok().map(Arc::new)
 }
 
 struct Inventory {
@@ -38,16 +265,25 @@ struct Inventory {
     revision: String,
     local_root: PathBuf,
     sources: BTreeMap<PathBuf, Vec<String>>,
+    parsed: Parsed,
 }
 
 struct ReadSnapshot {
-    _locks: Vec<File>,
+    _locks: Vec<crate::storage::safety::StorageLock>,
     projects: BTreeMap<PathBuf, Vec<String>>,
 }
 
 impl ReadSnapshot {
+    #[cfg(test)]
     fn load(&self, storage: &Storage) -> LoTaRResult<Inventory> {
-        let inventory = Inventory::load(storage)?;
+        self.scan(storage)?.finish()
+    }
+
+    /// The task files as they are under the locks, read and hashed; parsed
+    /// by [`Scan::finish`] once the locks are released.
+    fn scan(&self, storage: &Storage) -> LoTaRResult<Scan> {
+        let scan = Inventory::scan(storage, &Parsed::new())?;
+        let inventory = &scan.inventory;
         if inventory.sources != self.projects {
             return Err(invalid(
                 "Relationship snapshot unavailable: project inventory changed during inspection (loaded source manifest differs from locked manifest)",
@@ -62,11 +298,11 @@ impl ReadSnapshot {
                 return Err(invalid("Relationship snapshot unavailable: project inventory changed during inspection"));
             }
         }
-        Ok(inventory)
+        Ok(scan)
     }
 }
 
-pub(crate) struct ExternalSnapshot(ReadSnapshot);
+pub(crate) struct ExternalSnapshot(ReadSnapshot, Rc<RelationshipCache>);
 
 impl ExternalSnapshot {
     pub(crate) fn verify(&self, storage: &Storage) -> LoTaRResult<()> {
@@ -83,16 +319,38 @@ impl ExternalSnapshot {
         Ok(())
     }
 
+    /// The inventory under the locks, from task files parsed before them.
+    /// One changed since is not parsed here: the write gives up its locks
+    /// and tries again ([`with_cache`]).
     fn load(&self, storage: &Storage) -> LoTaRResult<Inventory> {
+        let scan = self.scan(storage)?;
+        if !scan.unparsed.is_empty() {
+            let mut unparsed = self.1.unparsed.borrow_mut();
+            for (id, index, bytes) in scan.unparsed {
+                unparsed.push((scan.inventory.records[&id][index].path.clone(), bytes));
+            }
+            return Err(incomplete());
+        }
+        scan.finish()
+    }
+
+    /// The task files as they are under the locks, read and hashed; those
+    /// not in the cache are parsed by [`Scan::finish`].
+    fn scan(&self, storage: &Storage) -> LoTaRResult<Scan> {
         self.verify(storage)?;
-        let inventory = Inventory::load(storage)?;
+        let scan = Inventory::scan(storage, &self.1.parsed.borrow())?;
+        let inventory = &scan.inventory;
         let external: BTreeMap<_, _> =
             inventory.sources.iter().filter(|(root, _)| **root != inventory.local_root).map(|(root, projects)| (root.clone(), projects.clone())).collect();
         if external != self.0.projects {
             return Err(invalid("Relationship snapshot unavailable: loaded external sources differ from locked manifest"));
         }
         self.verify(storage)?;
-        Ok(inventory)
+        Ok(scan)
+    }
+
+    fn resolver(&self) -> Resolver<'_> {
+        Resolver::Cached(&self.1)
     }
 }
 
@@ -151,8 +409,9 @@ fn roots(storage: &Storage) -> LoTaRResult<Vec<PathBuf>> {
 
 /// Lock-file creation is synchronization infrastructure only. In particular,
 /// this never delegates to transaction begin, which could recover task data.
-fn read_lock(path: &Path, busy: &mut bool) -> LoTaRResult<File> {
-    read_lock_with(path, busy, FileExt::try_lock_shared)
+fn read_lock(path: &Path, busy: &mut bool) -> LoTaRResult<crate::storage::safety::StorageLock> {
+    let file = read_lock_with(path, busy, FileExt::try_lock_shared)?;
+    Ok(crate::storage::safety::StorageLock::tracked(file, path.to_path_buf()))
 }
 
 fn read_lock_with(path: &Path, busy: &mut bool, acquire: impl FnOnce(&File) -> std::io::Result<()>) -> LoTaRResult<File> {
@@ -203,10 +462,11 @@ fn snapshot_locks_with_wait(storage: &Storage, mut wait: impl FnMut(Duration)) -
 
 /// External roots are read-only context, but their assertions and identity
 /// collisions must not change during local cycle validation and publication.
-pub(crate) fn external_locks(storage: &Storage) -> LoTaRResult<ExternalSnapshot> {
+/// The task files under them are read from `cache` ([`with_cache`]).
+pub(crate) fn external_locks(storage: &Storage, cache: &Rc<RelationshipCache>) -> LoTaRResult<ExternalSnapshot> {
     let local = canonical_root(&storage.root_path);
     let external: Vec<_> = roots(storage)?.into_iter().filter(|r| *r != local).collect();
-    lock_roots(&external, &mut false).map(ExternalSnapshot)
+    lock_roots(&external, &mut false).map(|snapshot| ExternalSnapshot(snapshot, Rc::clone(cache)))
 }
 
 fn lock_roots(roots: &[PathBuf], busy: &mut bool) -> LoTaRResult<ReadSnapshot> {
@@ -238,8 +498,38 @@ fn lock_roots(roots: &[PathBuf], busy: &mut bool) -> LoTaRResult<ReadSnapshot> {
     Ok(ReadSnapshot { _locks: locks, projects })
 }
 
+/// An inventory whose task files are read and hashed but not all parsed:
+/// [`Scan::finish`] parses the rest once the storage locks are released.
+struct Scan {
+    inventory: Inventory,
+    /// Task files not in the cache: canonical ID, index in its records, bytes.
+    unparsed: Vec<(String, usize, Vec<u8>)>,
+}
+
+impl Scan {
+    fn finish(mut self) -> LoTaRResult<Inventory> {
+        for (id, index, bytes) in self.unparsed {
+            let task = parse_task(&bytes);
+            if let Some(record) = self.inventory.records.get_mut(&id).and_then(|records| records.get_mut(index)) {
+                self.inventory.parsed.insert(record.path.clone(), (blake3::hash(&bytes), task.clone()));
+                record.task = task;
+            }
+        }
+        self.inventory.index()?;
+        Ok(self.inventory)
+    }
+}
+
 impl Inventory {
     fn load(storage: &Storage) -> LoTaRResult<Self> {
+        Self::scan(storage, &Parsed::new())?.finish()
+    }
+
+    /// Read and hash every task file; parse none: those `reuse` holds with
+    /// the same hash come from there, the others are left to [`Scan::finish`].
+    fn scan(storage: &Storage, reuse: &Parsed) -> LoTaRResult<Scan> {
+        let mut parsed_files = Parsed::new();
+        let mut unparsed = Vec::new();
         let mut records: BTreeMap<String, Vec<Record>> = BTreeMap::new();
         let mut hash = blake3::Hasher::new();
         let mut count = 0;
@@ -286,7 +576,19 @@ impl Inventory {
                     match fs::read(&path) {
                         Ok(bytes) => {
                             hash.update(&bytes);
-                            serde_yaml_ng::from_slice::<Task>(&bytes).ok()
+                            let digest = blake3::hash(&bytes);
+                            match reuse.get(&path) {
+                                Some((known, task)) if *known == digest => {
+                                    parsed_files.insert(path.clone(), (digest, task.clone()));
+                                    task.clone()
+                                }
+                                _ => {
+                                    let id = parsed.canonical();
+                                    let index = records.get(&id).map_or(0, Vec::len);
+                                    unparsed.push((id, index, bytes));
+                                    None
+                                }
+                            }
                         }
                         Err(error) => {
                             hash.update(error.to_string().as_bytes());
@@ -297,7 +599,22 @@ impl Inventory {
                 records.entry(parsed.canonical()).or_default().push(Record { root: root.clone(), path, task });
             }
         }
-        let assertion_count: usize = records
+        let inventory = Self {
+            records,
+            moved: BTreeMap::new(),
+            revision: hash.finalize().to_hex().to_string(),
+            local_root: canonical_root(&storage.root_path),
+            sources,
+            parsed: parsed_files,
+        };
+        Ok(Scan { inventory, unparsed })
+    }
+
+    /// Check the inventory's size and find its move stubs, once every task
+    /// file is parsed.
+    fn index(&mut self) -> LoTaRResult<()> {
+        let assertion_count: usize = self
+            .records
             .values()
             .flatten()
             .filter_map(|record| record.task.as_ref())
@@ -315,7 +632,8 @@ impl Inventory {
         if assertion_count > 50_000 {
             return Err(invalid("Relationship inventory exceeds 50000 assertions; snapshot unavailable"));
         }
-        let moved = records
+        self.moved = self
+            .records
             .iter()
             .filter_map(|(id, list)| {
                 let [record] = list.as_slice() else {
@@ -325,7 +643,7 @@ impl Inventory {
                 Some((id.clone(), TaskId::parse(target.trim()).ok()?.canonical()))
             })
             .collect();
-        Ok(Self { records, moved, revision: hash.finalize().to_hex().to_string(), local_root: canonical_root(&storage.root_path), sources })
+        Ok(())
     }
 
     /// The current ID of a canonical ID: old IDs of moved tasks follow their
@@ -392,7 +710,7 @@ impl Inventory {
 
     /// A copy of an active task to edit; callers check it with `active_local` first.
     fn active_task(&self, id: &str) -> LoTaRResult<Task> {
-        self.unique(id).and_then(|record| record.task.clone()).ok_or_else(|| invalid(format!("Relationship task '{id}' is {}", self.state(id))))
+        self.unique(id).and_then(|record| record.task.as_deref().cloned()).ok_or_else(|| invalid(format!("Relationship task '{id}' is {}", self.state(id))))
     }
 
     fn assertions(&self) -> BTreeMap<Edge, Vec<RelationshipProvenance>> {
@@ -664,11 +982,15 @@ impl RepairAction {
     }
 }
 
-fn inspect(inventory: &Inventory) -> Vec<RelationshipIssue> {
-    inspect_actions(inventory).0
+fn inspect(inventory: &Inventory) -> LoTaRResult<Vec<RelationshipIssue>> {
+    inspect_actions(inventory, Some(Resolver::Direct)).map(|(issues, _)| issues)
 }
 
-fn inspect_actions(inventory: &Inventory) -> (Vec<RelationshipIssue>, BTreeMap<String, RepairAction>) {
+type Inspection = (Vec<RelationshipIssue>, BTreeMap<String, RepairAction>);
+
+/// The issues and the repairs of the safe ones. Without a `resolver`, other
+/// repos' tickets are not looked up: their issues (never safe) are left out.
+fn inspect_actions(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> LoTaRResult<Inspection> {
     let assertions = inventory.assertions();
     let one_sided_projects = one_sided_projects(inventory);
     let edges: BTreeSet<Edge> = assertions.keys().cloned().collect();
@@ -687,7 +1009,7 @@ fn inspect_actions(inventory: &Inventory) -> (Vec<RelationshipIssue>, BTreeMap<S
             issues.push(issue(state, vec![id.clone()], false, format!("Task '{id}' is {state}")));
         }
     }
-    issues.extend(cross_repo_issues(inventory));
+    issues.extend(cross_repo_issues(inventory, resolver)?);
     for (e, provenance) in &assertions {
         let tasks = vec![e.0.clone(), e.1.clone()];
         let valid = inventory.state(&e.0) == "active" && inventory.state(&e.1) == "active";
@@ -744,7 +1066,7 @@ fn inspect_actions(inventory: &Inventory) -> (Vec<RelationshipIssue>, BTreeMap<S
             }
         }
     }
-    (issues, actions)
+    Ok((issues, actions))
 }
 
 /// Every relationship field with its values.
@@ -763,7 +1085,10 @@ fn field_values(rel: &TaskRelationships) -> [(&'static str, Vec<&String>); 7] {
 /// Warnings for cross-repo references (DEV-386) that do not resolve now or
 /// sit in a field that cannot hold them. The other repo may only be
 /// unavailable for a while, so they never fail a check.
-fn cross_repo_issues(inventory: &Inventory) -> Vec<RelationshipIssue> {
+fn cross_repo_issues(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> LoTaRResult<Vec<RelationshipIssue>> {
+    let Some(resolver) = resolver else {
+        return Ok(Vec::new());
+    };
     let mut issues = Vec::new();
     for (id, records) in &inventory.records {
         let [Record { root, task: Some(task), .. }] = records.as_slice() else {
@@ -772,7 +1097,8 @@ fn cross_repo_issues(inventory: &Inventory) -> Vec<RelationshipIssue> {
         for (field, values) in field_values(&task.relationships) {
             for reference in values.into_iter().filter_map(|raw| crate::services::external_tasks::canonical(raw)) {
                 let problem = if matches!(field, "depends_on" | "related") {
-                    crate::services::external_tasks::resolve(root, &reference)
+                    resolver
+                        .resolve(root, &reference)?
                         .err()
                         .map(|reason| ("external_unresolved", format!("{id}.{field} = {reference} is unresolved: {reason}")))
                 } else {
@@ -786,16 +1112,26 @@ fn cross_repo_issues(inventory: &Inventory) -> Vec<RelationshipIssue> {
             }
         }
     }
-    issues
+    Ok(issues)
 }
 
 pub fn check(storage: &Storage, project: Option<&str>) -> LoTaRResult<RelationshipCheckResponse> {
-    let snapshot = snapshot_locks(storage)?;
-    validate_scope(storage, project)?;
-    let inventory = snapshot.load(storage)?;
-    let issues = scoped_issues(inspect(&inventory), project);
+    let inventory = snapshot_inventory(storage, project)?;
+    let issues = scoped_issues(inspect(&inventory)?, project);
     let complete = !inventory.records.keys().any(|id| matches!(inventory.state(id), "ambiguous" | "unreadable")) && !issues.iter().any(|i| i.code == "missing");
     Ok(RelationshipCheckResponse { issues, revision: inventory.revision, complete })
+}
+
+/// A coherent inventory: its task files read and hashed under the snapshot
+/// locks, parsed once they are released. What readers do with it (resolving
+/// other repos' tickets, reading configuration) needs no lock either; under
+/// them it once kept CLI and web UI writes waiting for seconds (DEV-815).
+fn snapshot_inventory(storage: &Storage, project: Option<&str>) -> LoTaRResult<Inventory> {
+    let snapshot = snapshot_locks(storage)?;
+    validate_scope(storage, project)?;
+    let scan = snapshot.scan(storage)?;
+    drop(snapshot);
+    scan.finish()
 }
 
 fn validate_scope(storage: &Storage, project: Option<&str>) -> LoTaRResult<()> {
@@ -828,9 +1164,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
     if let Some(id) = &request.task_id {
         TaskId::parse(id).map_err(|e| invalid(format!("Invalid graph task '{id}': {e}")))?;
     }
-    let snapshot = snapshot_locks(storage)?;
-    validate_scope(storage, request.project.as_deref())?;
-    let inventory = snapshot.load(storage)?;
+    let inventory = snapshot_inventory(storage, request.project.as_deref())?;
     let assertions = inventory.assertions();
     let projection_edges: Vec<_> =
         assertions.keys().filter(|edge| request.relationship_kinds.as_ref().is_none_or(|kinds| kinds.contains(&edge.2))).cloned().collect();
@@ -932,7 +1266,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
             };
             let project = TaskId::parse(id).map_err(|e| invalid(format!("Invalid relationship task '{id}': {e}")))?.project;
             let cfg = &configs[&(root.clone(), project.clone())];
-            let mut normalized = task.clone();
+            let mut normalized = Task::clone(task);
             crate::services::task_service::TaskService::ensure_task_defaults(&mut normalized, cfg, false);
             let dto = crate::services::task_service::TaskService::to_dto(id, normalized, Some(sprints), cfg, now);
             metadata.insert(id.clone(), RelationshipTaskSummary::from(&dto));
@@ -1116,7 +1450,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
         .filter(|(e, _)| selected.contains(&e.0) && selected.contains(&e.1) && request.relationship_kinds.as_ref().is_none_or(|kinds| kinds.contains(&e.2)))
         .map(|((source, target, kind), provenance)| RelationshipEdge { source, target, kind, provenance })
         .collect();
-    let mut issues: Vec<_> = inspect(&inventory).into_iter().filter(|i| i.tasks.iter().any(|id| selected.contains(id))).collect();
+    let mut issues: Vec<_> = inspect(&inventory)?.into_iter().filter(|i| i.tasks.iter().any(|id| selected.contains(id))).collect();
     for node in &nodes {
         if node.state == "missing" && !issues.iter().any(|issue| issue.tasks.contains(&node.id)) {
             issues.push(issue("missing", vec![node.id.clone()], false, format!("Task '{}' is missing", node.id)));
@@ -1295,7 +1629,8 @@ fn plan_task_change(
     candidate: &TaskRelationships,
     external: Option<&ExternalSnapshot>,
 ) -> LoTaRResult<EdgePlan> {
-    validate_cross_repo(&storage.root_path, previous, candidate)?;
+    let resolver = external.map_or(Resolver::Direct, ExternalSnapshot::resolver);
+    validate_cross_repo(&storage.root_path, previous, candidate, resolver)?;
     let mut inventory = if let Some(external) = external { external.load(storage)? } else { Inventory::load(storage)? };
     // A newly allocated task does not exist physically until the transaction
     // commits; include only its identity in the candidate graph.
@@ -1306,7 +1641,7 @@ fn plan_task_change(
             vec![Record {
                 root: canonical_root(&storage.root_path),
                 path: storage.root_path.join(&parsed.project).join(format!("{}.yml", parsed.number)),
-                task: Some(Task::default()),
+                task: Some(Arc::default()),
             }],
         );
     }
@@ -1324,20 +1659,26 @@ fn plan_task_change(
 
 /// Cross-repo references (DEV-386) go only in `depends_on` and `related`,
 /// and a new one must name a task that resolves. Existing ones stay as
-/// they are, resolved or not, so they never block unrelated edits.
-fn validate_cross_repo(local_root: &Path, previous: &TaskRelationships, candidate: &TaskRelationships) -> LoTaRResult<()> {
+/// they are, resolved or not, so they never block unrelated edits. Under
+/// the storage locks they come from what was resolved before (DEV-815).
+fn validate_cross_repo(local_root: &Path, previous: &TaskRelationships, candidate: &TaskRelationships, resolver: Resolver<'_>) -> LoTaRResult<()> {
     let external = |values: Vec<&String>| values.into_iter().filter_map(|raw| crate::services::external_tasks::canonical(raw)).collect::<BTreeSet<_>>();
+    // Every reference the cache misses is recorded before the write tries
+    // again, so it needs one more attempt, not one per reference.
+    let mut missed = None;
     for ((field, old), (_, new)) in field_values(previous).into_iter().zip(field_values(candidate)) {
         let old = external(old);
         for reference in external(new).difference(&old) {
             if !matches!(field, "depends_on" | "related") {
                 return Err(invalid(format!("Task '{reference}' in another repo can only be in depends_on or related, not {field}")));
             }
-            crate::services::external_tasks::resolve(local_root, reference)
-                .map_err(|reason| invalid(format!("Cross-repo task '{reference}' is unresolved: {reason}")))?;
+            match resolver.resolve(local_root, reference) {
+                Ok(found) => found.map_err(|reason| invalid(format!("Cross-repo task '{reference}' is unresolved: {reason}")))?,
+                Err(error) => missed = Some(error),
+            }
         }
     }
-    Ok(())
+    missed.map_or(Ok(()), Err)
 }
 
 /// Add, remove or move a reference to a task in another repo (DEV-386):
@@ -1363,33 +1704,36 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
         crate::services::external_tasks::resolve(&storage.root_path, reference)
             .map_err(|reason| invalid(format!("Cross-repo task '{reference}' is unresolved: {reason}")))?;
     }
-    let external = external_locks(storage)?;
-    let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
-    let inventory = external.load(storage)?;
-    let source = inventory.active_local(&storage.root_path, &request.source)?;
-    let mut task = inventory.active_task(&source)?;
-    let same = |raw: &String| crate::services::external_tasks::canonical(raw).as_deref() == Some(reference);
-    if let Some(from) = from {
-        let old = cross_repo_values(&mut task.relationships, from);
-        if !old.iter().any(same) {
-            return Err(invalid("The relationship to change no longer exists"));
+    let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    with_cache(&cache, |cache| {
+        let external = external_locks(storage, cache)?;
+        let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        let inventory = external.load(storage)?;
+        let source = inventory.active_local(&storage.root_path, &request.source)?;
+        let mut task = inventory.active_task(&source)?;
+        let same = |raw: &String| crate::services::external_tasks::canonical(raw).as_deref() == Some(reference);
+        if let Some(from) = from {
+            let old = cross_repo_values(&mut task.relationships, from);
+            if !old.iter().any(same) {
+                return Err(invalid("The relationship to change no longer exists"));
+            }
+            old.retain(|raw| !same(raw));
         }
-        old.retain(|raw| !same(raw));
-    }
-    let list = cross_repo_values(&mut task.relationships, field);
-    if request.operation == RelationshipOperation::Remove {
-        list.retain(|raw| !same(raw));
-    } else if !list.iter().any(same) {
-        list.push(reference.to_string());
-    }
-    let changed_tasks = stage_tasks(&mut txn, storage, &inventory, BTreeMap::from([(source, task)]))?;
-    let changed = !changed_tasks.is_empty();
-    let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
-    let revision = external.load(storage)?.revision;
-    drop(locks);
-    drop(external);
-    emit_counterparts(storage, &changed_tasks);
-    Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
+        let list = cross_repo_values(&mut task.relationships, field);
+        if request.operation == RelationshipOperation::Remove {
+            list.retain(|raw| !same(raw));
+        } else if !list.iter().any(same) {
+            list.push(reference.to_string());
+        }
+        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, BTreeMap::from([(source, task)]))?;
+        let changed = !changed_tasks.is_empty();
+        let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
+        let revision = external.scan(storage)?.inventory.revision;
+        drop(locks);
+        drop(external);
+        emit_counterparts(storage, &changed_tasks);
+        Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
+    })
 }
 
 fn cross_repo_values<'a>(rel: &'a mut TaskRelationships, field: &str) -> &'a mut Vec<String> {
@@ -1440,7 +1784,7 @@ pub(crate) fn emit_counterparts(storage: &Storage, ids: &[String]) {
     let sprint_lookup = crate::services::task_service::TaskService::load_sprint_lookup(storage);
     for id in ids {
         if let Some(record) = inventory.unique(id)
-            && let Some(mut task) = record.task.clone()
+            && let Some(mut task) = record.task.as_deref().cloned()
             && let Ok(TaskId { project, .. }) = TaskId::parse(id)
         {
             let config = crate::services::task_service::TaskService::resolve_config_for_project(&record.root, &project);
@@ -1458,84 +1802,87 @@ pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaR
     if let Some(reference) = cross_repo {
         return mutate_cross_repo(storage, request, &reference);
     }
-    let external = external_locks(storage)?;
-    let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
-    let inventory = external.load(storage)?;
-    let source = if request.operation == RelationshipOperation::Remove {
-        inventory.key(&request.source)
-    } else {
-        inventory.active_local(&storage.root_path, &request.source)?
-    };
-    let target = if request.operation == RelationshipOperation::Remove {
-        inventory.key(&request.target)
-    } else {
-        inventory.active_local(&storage.root_path, &request.target)?
-    };
-    let request_source = source.clone();
-    let e = field_edge(source.clone(), target.clone(), request.kind);
-    let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
-    let mut after = before.clone();
-    let mut removals = Vec::new();
-    if request.operation == RelationshipOperation::ChangeKind {
-        let from = request.from_kind.ok_or_else(|| invalid("change_kind requires from_kind"))?;
-        if from == request.kind {
-            return Err(invalid("change_kind requires a different kind"));
-        }
-        let old = field_edge(source, target, from);
-        if !after.remove(&old) {
-            return Err(invalid("The relationship to change no longer exists"));
-        }
-        removals.push(old);
-    } else if request.from_kind.is_some() {
-        return Err(invalid("from_kind is only valid for change_kind"));
-    }
-    if request.operation == RelationshipOperation::Remove {
-        after.remove(&e);
-        removals.push(e.clone());
-    } else {
-        if matches!(e.2, RelationshipKind::Hierarchy | RelationshipKind::Duplicate) {
-            let current: Vec<_> = after
-                .iter()
-                .filter(|other| other.2 == e.2 && if e.2 == RelationshipKind::Hierarchy { other.1 == e.1 } else { other.0 == e.0 })
-                .cloned()
-                .collect();
-            let expected = request.expected_current.as_deref().map(|p| inventory.key(p));
-            let current_target = current.first().map(|old| if e.2 == RelationshipKind::Hierarchy { old.0.clone() } else { old.1.clone() });
-            if current.len() > 1 || (expected.is_some() && expected != current_target) {
-                return Err(invalid("Expected current relationship is stale or conflicting"));
+    let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    with_cache(&cache, |cache| {
+        let external = external_locks(storage, cache)?;
+        let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        let inventory = external.load(storage)?;
+        let source = if request.operation == RelationshipOperation::Remove {
+            inventory.key(&request.source)
+        } else {
+            inventory.active_local(&storage.root_path, &request.source)?
+        };
+        let target = if request.operation == RelationshipOperation::Remove {
+            inventory.key(&request.target)
+        } else {
+            inventory.active_local(&storage.root_path, &request.target)?
+        };
+        let request_source = source.clone();
+        let e = field_edge(source.clone(), target.clone(), request.kind);
+        let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
+        let mut after = before.clone();
+        let mut removals = Vec::new();
+        if request.operation == RelationshipOperation::ChangeKind {
+            let from = request.from_kind.ok_or_else(|| invalid("change_kind requires from_kind"))?;
+            if from == request.kind {
+                return Err(invalid("change_kind requires a different kind"));
             }
-            if current.first().is_some_and(|old| *old != e) {
-                if expected.is_none() {
-                    return Err(invalid("Scalar relationship replacement requires expected_current"));
-                }
-                for old in current {
-                    after.remove(&old);
-                    removals.push(old);
-                }
+            let old = field_edge(source, target, from);
+            if !after.remove(&old) {
+                return Err(invalid("The relationship to change no longer exists"));
             }
-        } else if request.expected_current.is_some() {
-            return Err(invalid("expected_current is only valid for parent, children, or duplicate_of"));
+            removals.push(old);
+        } else if request.from_kind.is_some() {
+            return Err(invalid("from_kind is only valid for change_kind"));
         }
-        after.insert(e.clone());
-    }
-    validate_additions(&inventory, &storage.root_path, &before, &after)?;
-    let mut tasks = BTreeMap::new();
-    for old in removals {
-        apply_edge(&inventory, &storage.root_path, &mut tasks, &old, false, None)?;
-    }
-    if request.operation != RelationshipOperation::Remove && !before.contains(&e) {
-        let focused = request_source.as_str();
-        let only_owner = (!reciprocal_links(&storage.root_path, focused)).then_some(focused);
-        apply_edge(&inventory, &storage.root_path, &mut tasks, &e, true, only_owner)?;
-    }
-    let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
-    let changed = !changed_tasks.is_empty();
-    let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
-    let revision = external.load(storage)?.revision;
-    drop(locks);
-    drop(external);
-    emit_counterparts(storage, &changed_tasks);
-    Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
+        if request.operation == RelationshipOperation::Remove {
+            after.remove(&e);
+            removals.push(e.clone());
+        } else {
+            if matches!(e.2, RelationshipKind::Hierarchy | RelationshipKind::Duplicate) {
+                let current: Vec<_> = after
+                    .iter()
+                    .filter(|other| other.2 == e.2 && if e.2 == RelationshipKind::Hierarchy { other.1 == e.1 } else { other.0 == e.0 })
+                    .cloned()
+                    .collect();
+                let expected = request.expected_current.as_deref().map(|p| inventory.key(p));
+                let current_target = current.first().map(|old| if e.2 == RelationshipKind::Hierarchy { old.0.clone() } else { old.1.clone() });
+                if current.len() > 1 || (expected.is_some() && expected != current_target) {
+                    return Err(invalid("Expected current relationship is stale or conflicting"));
+                }
+                if current.first().is_some_and(|old| *old != e) {
+                    if expected.is_none() {
+                        return Err(invalid("Scalar relationship replacement requires expected_current"));
+                    }
+                    for old in current {
+                        after.remove(&old);
+                        removals.push(old);
+                    }
+                }
+            } else if request.expected_current.is_some() {
+                return Err(invalid("expected_current is only valid for parent, children, or duplicate_of"));
+            }
+            after.insert(e.clone());
+        }
+        validate_additions(&inventory, &storage.root_path, &before, &after)?;
+        let mut tasks = BTreeMap::new();
+        for old in removals {
+            apply_edge(&inventory, &storage.root_path, &mut tasks, &old, false, None)?;
+        }
+        if request.operation != RelationshipOperation::Remove && !before.contains(&e) {
+            let focused = request_source.as_str();
+            let only_owner = (!reciprocal_links(&storage.root_path, focused)).then_some(focused);
+            apply_edge(&inventory, &storage.root_path, &mut tasks, &e, true, only_owner)?;
+        }
+        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
+        let changed = !changed_tasks.is_empty();
+        let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
+        let revision = external.scan(storage)?.inventory.revision;
+        drop(locks);
+        drop(external);
+        emit_counterparts(storage, &changed_tasks);
+        Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
+    })
 }
 
 fn repair_plan(storage: &Storage, inventory: &Inventory, project: Option<&str>) -> LoTaRResult<BTreeMap<String, Task>> {
@@ -1574,19 +1921,30 @@ fn repair_plan(storage: &Storage, inventory: &Inventory, project: Option<&str>) 
     Ok(tasks)
 }
 
-fn selected_repair_plan(storage: &Storage, inventory: &Inventory, request: &RelationshipRepairRequest) -> LoTaRResult<BTreeMap<String, Task>> {
+fn selected_repair_plan(
+    storage: &Storage,
+    inventory: &Inventory,
+    request: &RelationshipRepairRequest,
+    resolver: Option<Resolver<'_>>,
+) -> LoTaRResult<BTreeMap<String, Task>> {
     if request.issue_ids.is_empty() {
         let project = request.project.as_deref();
         let mut tasks = repair_plan(storage, inventory, project)?;
         compact_history(inventory, project, &mut tasks);
         return Ok(tasks);
     }
-    let (issues, actions) = inspect_actions(inventory);
+    let (issues, actions) = inspect_actions(inventory, resolver)?;
     let scoped: BTreeSet<_> = scoped_issues(issues, request.project.as_deref()).into_iter().map(|issue| issue.id).collect();
     let mut tasks = BTreeMap::new();
     let mut selected = BTreeSet::new();
     for id in &request.issue_ids {
         if !scoped.contains(id) {
+            // Unlooked-up issues of other repos' tickets are never safe.
+            if resolver.is_none() {
+                return Err(invalid(format!(
+                    "Relationship issue '{id}' is unknown, stale, out of scope, or unsafe for automatic repair; refresh diagnostics and preview again"
+                )));
+            }
             return Err(invalid(format!("Unknown, stale, or out-of-scope relationship issue '{id}'; refresh diagnostics and preview again")));
         }
         let action = actions.get(id).ok_or_else(|| invalid(format!("Relationship issue '{id}' is unsafe for automatic repair")))?;
@@ -1624,7 +1982,7 @@ fn compact_history(inventory: &Inventory, project: Option<&str>, tasks: &mut BTr
         for (entry_index, entry) in previous.history.iter().enumerate() {
             for (change_index, change) in entry.changes.iter().enumerate() {
                 if let Some(compact) = super::relationship_history::compact_legacy_change(change) {
-                    let task = tasks.entry(id.clone()).or_insert_with(|| previous.clone());
+                    let task = tasks.entry(id.clone()).or_insert_with(|| Task::clone(previous));
                     task.history[entry_index].changes[change_index] = compact;
                 }
             }
@@ -1646,43 +2004,52 @@ fn retain_changed(tasks: &mut BTreeMap<String, Task>, inventory: &Inventory) {
     tasks.retain(|id, task| inventory.unique(id).and_then(|record| record.task.as_ref()).is_none_or(|previous| previous.relationships != task.relationships));
 }
 
-fn repair_issues(inventory: &Inventory, request: &RelationshipRepairRequest) -> Vec<RelationshipIssue> {
-    scoped_issues(inspect(inventory), request.project.as_deref())
+fn repair_issues(inventory: &Inventory, request: &RelationshipRepairRequest) -> LoTaRResult<Vec<RelationshipIssue>> {
+    Ok(scoped_issues(inspect(inventory)?, request.project.as_deref())
         .into_iter()
         .filter(|issue| request.issue_ids.is_empty() || request.issue_ids.contains(&issue.id))
-        .collect()
+        .collect())
 }
 
 pub fn repair(storage: &Storage, request: &RelationshipRepairRequest) -> LoTaRResult<RelationshipRepairResponse> {
     validate_scope(storage, request.project.as_deref())?;
     if !request.apply {
-        let snapshot = snapshot_locks(storage)?;
-        validate_scope(storage, request.project.as_deref())?;
-        let inventory = snapshot.load(storage)?;
-        let tasks = selected_repair_plan(storage, &inventory, request)?;
+        let inventory = snapshot_inventory(storage, request.project.as_deref())?;
+        let tasks = selected_repair_plan(storage, &inventory, request, Some(Resolver::Direct))?;
         return Ok(RelationshipRepairResponse {
             applied: false,
             changed_tasks: tasks.into_keys().collect(),
             revision: repair_revision(&inventory, request),
-            issues: repair_issues(&inventory, request),
+            issues: repair_issues(&inventory, request)?,
         });
     }
     let expected = request.revision.as_deref().ok_or_else(|| invalid("Repair application requires the preview revision"))?;
-    let external = external_locks(storage)?;
-    let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
-    validate_scope(storage, request.project.as_deref())?;
-    let inventory = external.load(storage)?;
-    if expected != repair_revision(&inventory, request) {
-        return Err(invalid("Relationship repair preview is stale or has a different scope; preview again"));
-    }
-    let tasks = selected_repair_plan(storage, &inventory, request)?;
-    let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
-    let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
-    let inventory = external.load(storage)?;
-    drop(locks);
-    drop(external);
-    emit_counterparts(storage, &changed_tasks);
-    Ok(RelationshipRepairResponse { applied: true, changed_tasks, revision: repair_revision(&inventory, request), issues: repair_issues(&inventory, request) })
+    let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    with_cache(&cache, |cache| {
+        let external = external_locks(storage, cache)?;
+        let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        validate_scope(storage, request.project.as_deref())?;
+        let inventory = external.load(storage)?;
+        if expected != repair_revision(&inventory, request) {
+            return Err(invalid("Relationship repair preview is stale or has a different scope; preview again"));
+        }
+        // Other repos' tickets are not looked up under the locks: their
+        // issues are never safe to repair (DEV-815).
+        let tasks = selected_repair_plan(storage, &inventory, request, None)?;
+        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
+        let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
+        let scan = external.scan(storage)?;
+        drop(locks);
+        drop(external);
+        let inventory = scan.finish()?;
+        emit_counterparts(storage, &changed_tasks);
+        Ok(RelationshipRepairResponse {
+            applied: true,
+            changed_tasks,
+            revision: repair_revision(&inventory, request),
+            issues: repair_issues(&inventory, request)?,
+        })
+    })
 }
 
 fn repair_revision(inventory: &Inventory, request: &RelationshipRepairRequest) -> String {
@@ -1694,8 +2061,7 @@ fn repair_revision(inventory: &Inventory, request: &RelationshipRepairRequest) -
 /// Incoming `blocks` is authoritative even before repair. Caller-supplied
 /// depends_on is included for freshly projected, not-yet-persisted DTOs.
 pub fn blocked_dependencies(storage: &Storage, id: &str, declared: &[String]) -> LoTaRResult<Vec<String>> {
-    let snapshot = snapshot_locks(storage)?;
-    let inventory = snapshot.load(storage)?;
+    let inventory = snapshot_inventory(storage, None)?;
     if inventory.records.keys().any(|id| matches!(inventory.state(id), "ambiguous" | "unreadable")) {
         return Err(invalid("Dependency graph is incomplete or ambiguous"));
     }
@@ -1733,6 +2099,32 @@ fn task_is_done(record: &Record, id: &str) -> LoTaRResult<bool> {
     let task = record.task.as_ref().ok_or_else(|| invalid(format!("Relationship task '{id}' is unreadable")))?;
     let status = if task.status.is_empty() { config.effective_default_status().unwrap_or_default() } else { task.status.clone() };
     Ok(crate::services::completion::effective_done_statuses(&config).contains(&status.as_str().to_ascii_lowercase()))
+}
+
+#[cfg(test)]
+type Hook = Option<Box<dyn Fn()>>;
+
+#[cfg(test)]
+thread_local! {
+    /// Runs at each slow step: parsing a task file, reading another repo's
+    /// ticket. Tests pause it there to check the locks are free (DEV-815).
+    static SLOW_STEP: RefCell<Hook> = const { RefCell::new(None) };
+    /// Runs before each attempt of [`with_cache`].
+    static BEFORE_ATTEMPT: RefCell<Hook> = const { RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn run_hook(hook: &'static std::thread::LocalKey<RefCell<Hook>>) {
+    hook.with(|hook| {
+        if let Some(hook) = hook.borrow().as_ref() {
+            hook();
+        }
+    });
+}
+
+#[cfg(test)]
+pub(crate) fn slow_step() {
+    run_hook(&SLOW_STEP);
 }
 
 #[cfg(test)]
@@ -1814,49 +2206,52 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
         return Ok(false);
     }
 
-    let external = external_locks(storage)?;
-    let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
-    let inventory = external.load(storage)?;
-    let source = inventory.active_local(&storage.root_path, id)?;
-    let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
-    let linked = |other: &str| before.iter().any(|e| (e.0 == source && e.1 == other) || (e.1 == source && e.0 == other));
-    let only_owner = (!reciprocal_links(&storage.root_path, &source)).then_some(source.as_str());
-    let mut additions = Vec::new();
-    for raw in mentioned {
-        let Ok(target) = inventory.active_local(&storage.root_path, &raw) else {
-            continue;
-        };
-        if target == source || linked(&target) {
-            continue;
+    let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    with_cache(&cache, |cache| {
+        let external = external_locks(storage, cache)?;
+        let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        let inventory = external.load(storage)?;
+        let source = inventory.active_local(&storage.root_path, id)?;
+        let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
+        let linked = |other: &str| before.iter().any(|e| (e.0 == source && e.1 == other) || (e.1 == source && e.0 == other));
+        let only_owner = (!reciprocal_links(&storage.root_path, &source)).then_some(source.as_str());
+        let mut additions = Vec::new();
+        for raw in &mentioned {
+            let Ok(target) = inventory.active_local(&storage.root_path, raw) else {
+                continue;
+            };
+            if target == source || linked(&target) {
+                continue;
+            }
+            // An archived task is read-only; link it only when its side is not
+            // written.
+            if only_owner.is_none()
+                && let Some(record) = inventory.unique(&target)
+                && let Ok(target_id) = TaskId::parse(&target)
+                && crate::storage::operations::ensure_writable(&record.root.join(&target_id.project), &record.path, &target).is_err()
+            {
+                continue;
+            }
+            let e = field_edge(source.clone(), target, RelationshipField::Related);
+            if !additions.contains(&e) {
+                additions.push(e);
+            }
         }
-        // An archived task is read-only; link it only when its side is not
-        // written.
-        if only_owner.is_none()
-            && let Some(record) = inventory.unique(&target)
-            && let Ok(target_id) = TaskId::parse(&target)
-            && crate::storage::operations::ensure_writable(&record.root.join(&target_id.project), &record.path, &target).is_err()
-        {
-            continue;
+        if additions.is_empty() {
+            return Ok(false);
         }
-        let e = field_edge(source.clone(), target, RelationshipField::Related);
-        if !additions.contains(&e) {
-            additions.push(e);
+        let mut after = before.clone();
+        after.extend(additions.iter().cloned());
+        validate_additions(&inventory, &storage.root_path, &before, &after)?;
+        let mut tasks = BTreeMap::new();
+        for e in &additions {
+            apply_edge(&inventory, &storage.root_path, &mut tasks, e, true, only_owner)?;
         }
-    }
-    if additions.is_empty() {
-        return Ok(false);
-    }
-    let mut after = before.clone();
-    after.extend(additions.iter().cloned());
-    validate_additions(&inventory, &storage.root_path, &before, &after)?;
-    let mut tasks = BTreeMap::new();
-    for e in &additions {
-        apply_edge(&inventory, &storage.root_path, &mut tasks, e, true, only_owner)?;
-    }
-    let changed = stage_tasks(&mut txn, storage, &inventory, tasks)?;
-    let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
-    drop(locks);
-    drop(external);
-    emit_counterparts(storage, &changed);
-    Ok(!changed.is_empty())
+        let changed = stage_tasks(&mut txn, storage, &inventory, tasks)?;
+        let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
+        drop(locks);
+        drop(external);
+        emit_counterparts(storage, &changed);
+        Ok(!changed.is_empty())
+    })
 }

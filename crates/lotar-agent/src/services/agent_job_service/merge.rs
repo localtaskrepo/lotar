@@ -673,6 +673,7 @@ fn named_paths(text: &str) -> Vec<PathBuf> {
 /// Run `command` through the shell in `dir`, without LoTaR's own
 /// environment: a check that runs lotar must not change this workspace.
 fn run_shell(job_id: &str, command: &str, dir: &Path, env: &[(&str, &str)]) -> Result<Result<(bool, String), String>, Stop> {
+    crate::storage::safety::check_no_storage_lock("a merge check");
     let mut cmd = if cfg!(windows) {
         let mut cmd = Command::new("cmd");
         cmd.args(["/C", command]);

@@ -91,6 +91,7 @@ fn ask(command: &mut Command, thread: &str, link: Option<String>) -> Answer {
 
 /// `t3 thread show`'s answer, or why there is none.
 fn asked(command: &mut Command, thread: &str, link: Option<String>) -> Result<Answer, String> {
+    crate::storage::safety::check_no_storage_lock("t3 thread show");
     let output = match crate::utils::git::output_within(command, TIMEOUT) {
         Ok(output) => output,
         Err(err) if err.kind() == std::io::ErrorKind::TimedOut => {

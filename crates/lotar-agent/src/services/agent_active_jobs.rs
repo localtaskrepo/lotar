@@ -167,7 +167,7 @@ pub fn unregister(tasks_dir: &Path, job_id: &str) {
 /// checked for the job before it ended takes to record its outcome.
 const ENDED_MARKER_TTL: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
-fn lock_outcome(dir: &Path, name: &str) -> std::io::Result<std::fs::File> {
+fn lock_outcome(dir: &Path, name: &str) -> std::io::Result<crate::storage::safety::StorageLock> {
     crate::storage::safety::acquire_storage_lock_within(dir, &format!("{name}.outcome"), std::time::Duration::from_secs(5))
 }
 
@@ -384,7 +384,7 @@ fn records_in(dir: &Path) -> Vec<Stamped> {
 
 /// Holds a ticket's lock for its T3 Code threads that run again after their
 /// job ended (DEV-626), so one process at a time adopts or reports them.
-pub fn lock_resumed_threads(tasks_dir: &Path, ticket_id: &str) -> Option<std::fs::File> {
+pub fn lock_resumed_threads(tasks_dir: &Path, ticket_id: &str) -> Option<crate::storage::safety::StorageLock> {
     let name = safe_name(ticket_id)?;
     let dir = dir(tasks_dir);
     std::fs::create_dir_all(&dir).ok()?;
@@ -624,7 +624,7 @@ thread_local! {
 
 /// This Mac's slot lock ([`lock_mac_slots`]); released when dropped.
 pub struct MacSlots {
-    held: Option<(PathBuf, std::fs::File)>,
+    held: Option<(PathBuf, crate::storage::safety::StorageLock)>,
 }
 
 impl Drop for MacSlots {

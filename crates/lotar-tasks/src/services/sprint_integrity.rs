@@ -171,6 +171,8 @@ fn cleanup_under_transaction(
     let mut snapshot = tasks_snapshot;
     snapshot.sort_by(|a, b| a.0.cmp(&b.0));
     let mut working_records = fresh_records;
+    let root = storage.root_path.clone();
+    let moves = crate::storage::moves::MoveResolver::new(&root);
     for (task_id, mut task) in snapshot {
         if task.sprints.is_empty() {
             continue;
@@ -197,7 +199,7 @@ fn cleanup_under_transaction(
             }
         }
 
-        let touched = TaskService::apply_memberships_to_records(&storage.root_path, working_records.as_mut_slice(), &task_id, &desired)?;
+        let touched = TaskService::apply_memberships_to_records(&|raw| moves.current(raw), working_records.as_mut_slice(), &task_id, &desired)?;
         touched_sprints.extend(touched);
 
         if removed_for_task.is_empty() {

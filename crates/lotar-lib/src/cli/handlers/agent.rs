@@ -989,6 +989,7 @@ impl AgentHandler {
         let mut ran_in = Vec::new();
         let mut errors = Vec::new();
         let repo_root = crate::utils::git::find_repo_root(&resolver.path);
+        crate::storage::safety::check_no_storage_lock("agent.worktree.waiting_run");
         for wt in &worktrees {
             let mut command = std::process::Command::new(program);
             command.args(program_args).current_dir(&wt.path).stdin(std::process::Stdio::null()).stdout(std::io::stderr());

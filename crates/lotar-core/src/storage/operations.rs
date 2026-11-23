@@ -148,6 +148,27 @@ impl StorageOperations {
     /// more than one root (ambiguous identity fails closed), or no root holds
     /// it. Use [`Self::resolve`] for diagnostics on the failure cases.
     pub fn get(root_path: &Path, id: &str, project: &str) -> Option<Task> {
+        Self::get_with(root_path, id, project, crate::storage::search::StorageSearch::load_task_file)
+    }
+
+    /// [`Self::get`] without parsing: `Err` with the task's file when its
+    /// current content was not parsed before ([`StorageSearch::cached_task_file`]).
+    /// For readers under the storage locks (DEV-815).
+    ///
+    /// [`StorageSearch::cached_task_file`]: crate::storage::search::StorageSearch::cached_task_file
+    pub fn get_parsed(root_path: &Path, id: &str, project: &str) -> Result<Option<Task>, PathBuf> {
+        let mut unparsed = None;
+        let task = Self::get_with(root_path, id, project, |file| {
+            let task = crate::storage::search::StorageSearch::cached_task_file(file);
+            if task.is_none() && file.is_file() {
+                unparsed = Some(file.to_path_buf());
+            }
+            task
+        });
+        unparsed.map_or(Ok(task), Err)
+    }
+
+    fn get_with(root_path: &Path, id: &str, project: &str, load: impl FnOnce(&Path) -> Option<Task>) -> Option<Task> {
         let parsed = match TaskId::parse(id) {
             Ok(parsed) => parsed,
             Err(_) => return None,
@@ -167,7 +188,7 @@ impl StorageOperations {
         match locations.len() {
             0 => None,
             // Route through the content-validated parse cache shared with search
-            1 => crate::storage::search::StorageSearch::load_task_file(&locations[0].file).map(|mut task| {
+            1 => load(&locations[0].file).map(|mut task| {
                 task.archived = locations[0].archived;
                 task
             }),
@@ -329,10 +350,29 @@ impl StorageOperations {
         let content = fs::read_to_string(&file_path)?;
         let old_task =
             crate::storage::task::parse_task_file_tolerant(&file_path, &content).ok_or("Cannot safely edit malformed task YAML; repair the task file first")?;
-        if let Some(message) = stub_refusal(&old_task, id) {
+        Self::stage_task_edit(file_path, id, &old_task, new_task)
+    }
+
+    /// [`Self::prepare_task_edit`] from `stored`, the task as its file holds
+    /// it now, read by the caller under the same project lock. Parses
+    /// nothing, so a write under the sprints and task locks can stage it
+    /// from a parse made before them (DEV-815).
+    pub fn prepare_task_edit_from(project_path: &Path, id: &str, stored: &Task, new_task: &Task) -> Result<(PathBuf, String), Box<dyn std::error::Error>> {
+        let file_path = match Self::get_file_path_for_id(project_path, id) {
+            Some(path) => path,
+            None => return Err("Task file not found".into()),
+        };
+        if let Some(message) = archived_refusal(project_path, &file_path, id) {
             return Err(message.into());
         }
-        let merged = Self::merge_task_extensions(&old_task, new_task);
+        Self::stage_task_edit(file_path, id, stored, new_task)
+    }
+
+    fn stage_task_edit(file_path: PathBuf, id: &str, stored: &Task, new_task: &Task) -> Result<(PathBuf, String), Box<dyn std::error::Error>> {
+        if let Some(message) = stub_refusal(stored, id) {
+            return Err(message.into());
+        }
+        let merged = Self::merge_task_extensions(stored, new_task);
         let file_string = serde_yaml_ng::to_string(&merged)?;
         Ok((file_path, file_string))
     }

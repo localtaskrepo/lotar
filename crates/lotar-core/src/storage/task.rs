@@ -207,6 +207,27 @@ pub fn parse_status_from_yaml(content: &str) -> Option<TaskStatus> {
 /// has none.
 pub const MISSING_CREATED: &str = "1970-01-01T00:00:00Z";
 
+thread_local! {
+    static PARSE_PROBE: std::cell::RefCell<Option<Box<dyn Fn()>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Run `probe` before each task YAML this thread parses, until it is set
+/// to `None`; returns the probe it replaces. For tests that check no parse
+/// runs under the storage locks (DEV-815).
+#[doc(hidden)]
+pub fn set_parse_probe(probe: Option<Box<dyn Fn()>>) -> Option<Box<dyn Fn()>> {
+    PARSE_PROBE.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), probe))
+}
+
+/// Called before a task YAML is parsed: runs the [`set_parse_probe`] probe.
+pub(crate) fn parsing() {
+    let _ = PARSE_PROBE.try_with(|slot| {
+        if let Some(probe) = slot.borrow().as_ref() {
+            probe();
+        }
+    });
+}
+
 /// [`parse_task_yaml_tolerant`] for a file on disk: a missing `created`
 /// becomes the file's modification time, so a hand-written task shows a
 /// plausible date and the next write stores it (DEV-271).
@@ -221,6 +242,7 @@ pub fn parse_task_file_tolerant(path: &std::path::Path, content: &str) -> Option
 }
 
 pub fn parse_task_yaml_tolerant(content: &str) -> Option<Task> {
+    parsing();
     if let Ok(task) = serde_yaml_ng::from_str::<Task>(content) {
         return Some(task);
     }

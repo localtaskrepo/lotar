@@ -97,6 +97,8 @@ pub fn tasks_dir(local_root: &Path, name: &str) -> Result<PathBuf, String> {
 /// Read the task `raw` (`repo:ID`) names. Moved tasks are followed to their
 /// new ID; deleted ones are unresolved.
 pub fn resolve(local_root: &Path, raw: &str) -> Result<ExternalTask, String> {
+    #[cfg(test)]
+    crate::services::relationships::slow_step();
     let (repo, id) = parse(raw).ok_or_else(|| format!("'{raw}' is not a repo:ID reference"))?;
     let root = tasks_dir(local_root, &repo)?;
     let mut id = TaskId::parse(&id).map_err(|e| e.to_string())?;

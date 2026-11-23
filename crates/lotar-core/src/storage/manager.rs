@@ -79,6 +79,12 @@ impl Storage {
         StorageOperations::get(&self.root_path, id, project)
     }
 
+    /// [`Self::get`] without parsing, for readers under the storage locks:
+    /// `Err` with the task's file when its content was not parsed before.
+    pub fn get_parsed(&self, id: &str, project: &str) -> Result<Option<Task>, std::path::PathBuf> {
+        StorageOperations::get_parsed(&self.root_path, id, project)
+    }
+
     /// Resolve a full task ID to its single storage location across the
     /// primary and sibling workspace roots, failing closed (with diagnostics)
     /// on malformed, unknown, or ambiguous identifiers.

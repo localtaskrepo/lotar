@@ -14,9 +14,9 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use crate::storage::identity::{self, TaskId, TaskLookupError};
+use crate::storage::identity::TaskId;
 
 /// Longest chain of moves followed before giving up (guards against loops
 /// written by hand).
@@ -46,11 +46,14 @@ impl std::error::Error for MoveError {}
 /// The `moved_to` of a stored task file, when it is a move stub. Cheap for
 /// ordinary task files: the YAML is only parsed when it mentions the key.
 pub fn stub_target(file: &Path) -> Option<String> {
-    let content = std::fs::read_to_string(file).ok()?;
+    stub_target_in(&std::fs::read_to_string(file).ok()?)
+}
+
+fn stub_target_in(content: &str) -> Option<String> {
     if !content.contains("moved_to") {
         return None;
     }
-    crate::storage::task::parse_task_yaml_tolerant(&content)?.moved_to.map(|id| id.trim().to_string()).filter(|id| !id.is_empty())
+    crate::storage::task::parse_task_yaml_tolerant(content)?.moved_to.map(|id| id.trim().to_string()).filter(|id| !id.is_empty())
 }
 
 /// Follow `raw` through any move stubs. `Ok(None)` when `raw` is not a
@@ -58,6 +61,47 @@ pub fn stub_target(file: &Path) -> Option<String> {
 /// the caller's own lookup reports those). `Ok(Some(id))` is the canonical
 /// ID of the task the stub chain ends at.
 pub fn follow(root: &Path, raw: &str) -> Result<Option<String>, MoveError> {
+    follow_inner(root, raw, None)
+}
+
+/// What a move lookup read (DEV-815). Its answer holds while each part
+/// reads the same ([`trace_holds`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MoveRead {
+    /// A task file, by content hash (`None`: no file there).
+    File(PathBuf, Option<blake3::Hash>),
+    /// The files a search of the project's folders found for an ID, none
+    /// included.
+    Folders(TaskId, Vec<PathBuf>),
+}
+
+/// The reads one move lookup made.
+pub type MoveTrace = Vec<MoveRead>;
+
+/// Whether everything a move lookup read in `root` still reads the same:
+/// a stub written or changed since, also in a nested folder, fails it.
+pub fn trace_holds(root: &Path, trace: &MoveTrace) -> bool {
+    trace.iter().all(|read| match read {
+        MoveRead::File(path, hash) => std::fs::read(path).ok().map(|bytes| blake3::hash(&bytes)) == *hash,
+        MoveRead::Folders(id, files) => located_files(root, id) == *files,
+    })
+}
+
+fn located_files(root: &Path, id: &TaskId) -> Vec<PathBuf> {
+    id.locate(root).into_iter().map(|location| location.file).collect()
+}
+
+/// [`current_id`], with the files it read to find it.
+pub fn current_id_traced(root: &Path, raw: &str) -> (String, MoveTrace) {
+    let mut trace = MoveTrace::new();
+    let current = match follow_inner(root, raw, Some(&mut trace)) {
+        Ok(Some(id)) => id,
+        _ => TaskId::parse(raw.trim()).map(|id| id.canonical()).unwrap_or_else(|_| raw.trim().to_string()),
+    };
+    (current, trace)
+}
+
+fn follow_inner(root: &Path, raw: &str, mut trace: Option<&mut MoveTrace>) -> Result<Option<String>, MoveError> {
     let Ok(start) = TaskId::parse(raw.trim()) else {
         return Ok(None);
     };
@@ -73,15 +117,25 @@ pub fn follow(root: &Path, raw: &str) -> Result<Option<String>, MoveError> {
         let file = if direct.is_file() {
             direct
         } else {
-            match identity::resolve(root, &current) {
-                Ok(location) => location.file,
-                Err(TaskLookupError::NotFound(_)) if moved => {
+            let files = located_files(root, &parsed);
+            if let Some(trace) = trace.as_deref_mut() {
+                trace.push(MoveRead::File(direct, None));
+                trace.push(MoveRead::Folders(parsed, files.clone()));
+            }
+            match <[PathBuf; 1]>::try_from(files) {
+                Ok([file]) => file,
+                Err(files) if files.is_empty() && moved => {
                     return Err(MoveError::Broken { from: start, missing: current });
                 }
                 Err(_) => return Ok(moved.then_some(current)),
             }
         };
-        let Some(next) = stub_target(&file) else {
+        let content = std::fs::read(&file).ok();
+        let next = content.as_deref().and_then(|bytes| std::str::from_utf8(bytes).ok().and_then(stub_target_in));
+        if let Some(trace) = trace.as_deref_mut() {
+            trace.push(MoveRead::File(file, content.as_deref().map(blake3::hash)));
+        }
+        let Some(next) = next else {
             return Ok(moved.then_some(current));
         };
         let next = match TaskId::parse(&next) {

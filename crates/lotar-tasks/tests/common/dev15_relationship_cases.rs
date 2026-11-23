@@ -211,10 +211,11 @@ fn dev151_selected_alias_and_duplicate_actions_are_order_independent() {
     reversed.push(ids[0].clone());
     let inventory = snapshot_locks(&f.storage).unwrap().load(&f.storage).unwrap();
     for issue_ids in [ids, reversed] {
-        let plan = selected_repair_plan(&f.storage, &inventory, &RelationshipRepairRequest { issue_ids, ..Default::default() }).unwrap();
+        let plan =
+            selected_repair_plan(&f.storage, &inventory, &RelationshipRepairRequest { issue_ids, ..Default::default() }, Some(Resolver::Direct)).unwrap();
         assert_eq!(plan["AA-1"].relationships.fixes, ["AA-2", "AA-03"]);
     }
-    let batch = selected_repair_plan(&f.storage, &inventory, &RelationshipRepairRequest::default()).unwrap();
+    let batch = selected_repair_plan(&f.storage, &inventory, &RelationshipRepairRequest::default(), Some(Resolver::Direct)).unwrap();
     assert_eq!(batch["AA-1"].relationships.fixes, ["AA-2", "AA-3"]);
 }
 
@@ -464,7 +465,7 @@ fn external_snapshot_contention_is_fail_fast_and_releases_partial_roots() {
     fs::create_dir_all(second.join("@sprints")).unwrap();
     let _local = MultiFileTransaction::begin_all(&f.storage.root_path, &[]).unwrap();
     let _external = MultiFileTransaction::begin_all(&second, &[]).unwrap();
-    assert!(external_locks(&f.storage).is_err());
+    assert!(external_locks(&f.storage, &Rc::default()).is_err());
     let released = File::options().write(true).open(first.join("@sprints/.sprints.lock")).unwrap();
     FileExt::try_lock_exclusive(&released).unwrap();
 }
@@ -730,7 +731,7 @@ impl Fixture {
     }
 
     fn task(&self, id: &str) -> Task {
-        Inventory::load(&self.storage).unwrap().unique(id).unwrap().task.clone().unwrap()
+        Inventory::load(&self.storage).unwrap().unique(id).unwrap().task.as_deref().cloned().unwrap()
     }
 
     fn bytes(&self, id: &str) -> Vec<u8> {
@@ -1469,7 +1470,7 @@ fn external_guard_refuses_new_root_between_lock_acquisition_and_inventory_load()
     let f = Fixture::new();
     f.write("AA-1", Default::default());
     let before = f.bytes("AA-1");
-    let guard = external_locks(&f.storage).unwrap();
+    let guard = external_locks(&f.storage, &Rc::default()).unwrap();
     let txn = MultiFileTransaction::begin_all(&f.storage.root_path, &[]).unwrap();
     fs::create_dir_all(f.storage.root_path.parent().unwrap().join("new-workspace/.tasks/BB")).unwrap();
     let error = guard.load(&f.storage).err().unwrap().to_string();
@@ -1484,7 +1485,7 @@ fn external_guard_refuses_new_project_in_an_existing_locked_root() {
     f.write("AA-1", Default::default());
     let external = f.storage.root_path.parent().unwrap().join("nested/.tasks");
     fs::create_dir_all(external.join("BB")).unwrap();
-    let guard = external_locks(&f.storage).unwrap();
+    let guard = external_locks(&f.storage, &Rc::default()).unwrap();
     fs::create_dir(external.join("CC")).unwrap();
     let error = guard.load(&f.storage).err().unwrap().to_string();
     assert!(error.contains("external project manifest changed"), "{error}");
@@ -1497,7 +1498,7 @@ fn external_manifest_drift_during_publication_rolls_back_every_staged_file() {
     f.write("AA-2", Default::default());
     let first = f.bytes("AA-1");
     let second = f.bytes("AA-2");
-    let guard = external_locks(&f.storage).unwrap();
+    let guard = external_locks(&f.storage, &Rc::default()).unwrap();
     let mut txn = MultiFileTransaction::begin_all(&f.storage.root_path, &[]).unwrap();
     txn.stage(&f.storage.root_path.join("AA/1.yml"), "title: replaced one\n".into()).unwrap();
     txn.stage(&f.storage.root_path.join("AA/2.yml"), "title: replaced two\n".into()).unwrap();
@@ -1601,4 +1602,463 @@ fn relationship_repair_compacts_legacy_history_without_changing_task_metadata() 
     repaired.history[0].changes[1] = legacy_entry.changes[1].clone();
     assert_eq!(serde_yaml_ng::to_string(&repaired).unwrap(), serde_yaml_ng::to_string(&original).unwrap());
     assert!(repair(&f.storage, &request).unwrap().changed_tasks.is_empty());
+}
+
+/// The task and sprints locks of every tasks root `storage` sees that a
+/// writer on another thread cannot take now.
+fn busy_locks(storage: &Storage) -> Vec<String> {
+    let roots = roots(storage).unwrap();
+    std::thread::spawn(move || {
+        let mut busy = Vec::new();
+        for root in roots {
+            let mut dirs = vec![(root.join("@sprints"), "sprints")];
+            dirs.extend(MultiFileTransaction::project_prefixes(&root).unwrap().into_iter().map(|project| (root.join(project), "task")));
+            for (dir, name) in dirs {
+                if let Err(error) = crate::storage::safety::acquire_storage_lock_within(&dir, name, Duration::ZERO) {
+                    busy.push(error.to_string());
+                }
+            }
+        }
+        busy
+    })
+    .join()
+    .unwrap()
+}
+
+/// Runs `work`, pausing it at each slow step (parsing a task file, reading
+/// another repo's ticket) to check that a writer can take every task and
+/// sprints lock meanwhile (DEV-815). Returns how many slow steps it took;
+/// each task YAML parsed anywhere (a move stub too) is checked as well, but
+/// not counted.
+fn slow_steps_with_free_locks(storage: &Storage, work: impl FnOnce()) -> usize {
+    let steps = Rc::new(std::cell::Cell::new(0));
+    let counted = Rc::clone(&steps);
+    let probed = Storage { root_path: storage.root_path.clone() };
+    let parsed = Storage { root_path: storage.root_path.clone() };
+    SLOW_STEP.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            counted.set(counted.get() + 1);
+            let busy = busy_locks(&probed);
+            assert!(busy.is_empty(), "a slow step ran while a writer could not take {busy:?}");
+        }));
+    });
+    crate::storage::task::set_parse_probe(Some(Box::new(move || {
+        let busy = busy_locks(&parsed);
+        assert!(busy.is_empty(), "a task YAML was parsed while a writer could not take {busy:?}");
+    })));
+    work();
+    crate::storage::task::set_parse_probe(None);
+    SLOW_STEP.with(|hook| hook.borrow_mut().take());
+    steps.get()
+}
+
+/// A repo `other` next to the fixture's workspace, with ticket AA-1, that
+/// the fixture's config names.
+fn other_repo(f: &Fixture) {
+    let other = f.storage.root_path.parent().unwrap().parent().unwrap().join("other/.tasks");
+    fs::create_dir_all(other.join("AA")).unwrap();
+    fs::write(other.join("AA/1.yml"), "title: Elsewhere\nstatus: Todo\ncreated: 2026-01-01T00:00:00Z\n").unwrap();
+    let config = fs::read_to_string(f.storage.root_path.join("config.yml")).unwrap();
+    fs::write(f.storage.root_path.join("config.yml"), format!("{config}repos:\n  other: ../other\n")).unwrap();
+}
+
+/// DEV-815: the worker's dependency check, `relationships check`, the graph
+/// and the repair preview parsed every task file and read other repos'
+/// tickets while they held the sprints and task locks.
+#[test]
+fn relationship_reads_take_their_slow_steps_with_the_locks_free() {
+    let f = Fixture::new();
+    other_repo(&f);
+    f.write("AA-1", TaskRelationships { blocks: vec!["BB-1".into()], ..Default::default() });
+    f.write("BB-1", TaskRelationships { depends_on: vec!["other:AA-1".into(), "other:AA-9".into()], ..Default::default() });
+    let steps = slow_steps_with_free_locks(&f.storage, || {
+        assert_eq!(blocked_dependencies(&f.storage, "BB-1", &["other:AA-1".into(), "other:AA-9".into()]).unwrap(), ["AA-1", "other:AA-1", "other:AA-9"]);
+        assert!(check(&f.storage, None).unwrap().issues.iter().any(|issue| issue.code == "external_unresolved"));
+        drop(graph(&f.storage, &RelationshipGraphRequest::default()).unwrap());
+        let preview = repair(&f.storage, &RelationshipRepairRequest::default()).unwrap();
+        assert!(preview.issues.iter().any(|issue| issue.code == "external_unresolved"));
+    });
+    assert!(steps >= 4 * 2, "{steps}");
+}
+
+/// DEV-815: relationship edits, mention linking, task creation and updates
+/// that change links, and repair parsed every task file and resolved other
+/// repos' tickets while they held every lock exclusively.
+#[test]
+fn relationship_writes_take_their_slow_steps_with_the_locks_free() {
+    let mut f = Fixture::new();
+    other_repo(&f);
+    for id in ["AA-1", "BB-1", "CC-1", "DD-1"] {
+        f.write(id, Default::default());
+    }
+    f.write("EE-1", TaskRelationships { depends_on: vec!["other:AA-9".into()], ..Default::default() });
+    let storage = Storage { root_path: f.storage.root_path.clone() };
+    let steps = slow_steps_with_free_locks(&storage, || {
+        drop(f.operation("AA-1", "BB-1", RelationshipKind::Dependency, RelationshipOperation::Add).unwrap());
+        assert!(link_mentions(&f.storage, "AA-1", "see CC-1", "").unwrap());
+        let update =
+            TaskUpdate { relationships: Some(TaskRelationships { depends_on: vec!["other:AA-1".into()], ..Default::default() }), ..Default::default() };
+        drop(TaskService::update_with_context(&mut f.storage, "DD-1", update, TaskUpdateContext::automation_disabled()).unwrap());
+        // Not resolved ahead: the update gives up its locks to read it.
+        drop(
+            TaskService::update_with_relationship_delta(&mut f.storage, "CC-1", TaskUpdate::default(), TaskUpdateContext::automation_disabled(), |rel, _| {
+                rel.related.push("other:AA-1".into());
+            })
+            .unwrap(),
+        );
+        let create = TaskCreate {
+            title: "new".into(),
+            project: Some("FF".into()),
+            relationships: Some(TaskRelationships { depends_on: vec!["other:AA-1".into(), "AA-1".into()], ..Default::default() }),
+            ..Default::default()
+        };
+        drop(TaskService::create(&mut f.storage, create).unwrap());
+        let unresolved = check(&f.storage, None).unwrap().issues.into_iter().find(|issue| issue.code == "external_unresolved").unwrap();
+        // A preview of this selection fails as unsafe, so take its revision here.
+        let mut request = RelationshipRepairRequest { issue_ids: vec![unresolved.id], apply: true, ..Default::default() };
+        request.revision = Some(repair_revision(&Inventory::load(&f.storage).unwrap(), &request));
+        // Apply reads the other repo's ticket under its locks only from the cache.
+        let error = repair(&f.storage, &request).unwrap_err().to_string();
+        assert!(error.contains("unsafe for automatic repair"), "{error}");
+    });
+    assert!(steps > 0);
+    assert_eq!(f.task("BB-1").relationships.depends_on, ["AA-1"]);
+    assert_eq!(f.task("CC-1").relationships.related, ["AA-1", "other:AA-1"]);
+    assert_eq!(f.task("DD-1").relationships.depends_on, ["other:AA-1"]);
+    assert_eq!(f.task("AA-1").relationships.blocks, ["BB-1", "FF-1"]);
+}
+
+/// Counts the attempts of relationship writes in `work`; `first` runs
+/// before the first one, as another writer would.
+fn attempts(first: impl Fn() + 'static, work: impl FnOnce()) -> usize {
+    let count = Rc::new(std::cell::Cell::new(0));
+    let counted = Rc::clone(&count);
+    BEFORE_ATTEMPT.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            counted.set(counted.get() + 1);
+            if counted.get() == 1 {
+                first();
+            }
+        }));
+    });
+    work();
+    BEFORE_ATTEMPT.with(|hook| hook.borrow_mut().take());
+    count.get()
+}
+
+/// DEV-815: a task file another writer changed after the warm-up was parsed
+/// under the locks. The write now releases them, parses it, and tries again.
+#[test]
+fn a_task_file_changed_before_the_locks_is_parsed_without_them() {
+    let f = Fixture::new();
+    for id in ["AA-1", "BB-1", "CC-1"] {
+        f.write(id, Default::default());
+    }
+    let path = f.storage.root_path.join("CC/1.yml");
+    let edited = String::from_utf8(f.bytes("CC-1")).unwrap().replace("title: CC-1", "title: changed meanwhile");
+    let (changed, content) = (path.clone(), edited.clone());
+    let tries = attempts(
+        move || fs::write(&changed, &content).unwrap(),
+        || {
+            let steps = slow_steps_with_free_locks(&f.storage, || {
+                drop(f.operation("AA-1", "BB-1", RelationshipKind::Dependency, RelationshipOperation::Add).unwrap());
+            });
+            // The warm-up's three files, then the changed one again.
+            assert!(steps >= 4, "{steps}");
+        },
+    );
+    assert_eq!(tries, 2);
+    assert_eq!(f.task("BB-1").relationships.depends_on, ["AA-1"]);
+    assert_eq!(fs::read_to_string(path).unwrap(), edited);
+}
+
+/// DEV-815: an empty cache (a warm-up that failed) left every task file to
+/// parse under the locks. They are parsed without them instead.
+#[test]
+fn an_empty_cache_is_filled_without_the_locks() {
+    let f = Fixture::new();
+    for id in ["AA-1", "BB-1"] {
+        f.write(id, Default::default());
+    }
+    let mut loaded = 0;
+    let tries = attempts(
+        || {},
+        || {
+            let steps = slow_steps_with_free_locks(&f.storage, || {
+                loaded = with_cache(&Rc::default(), |cache| {
+                    let external = external_locks(&f.storage, cache)?;
+                    let _txn = MultiFileTransaction::begin_all(&f.storage.root_path, &[])?;
+                    // The probe sees the locks this attempt holds.
+                    assert!(!busy_locks(&f.storage).is_empty());
+                    external.load(&f.storage).map(|inventory| inventory.records.len())
+                })
+                .unwrap();
+            });
+            assert_eq!(steps, 2);
+        },
+    );
+    assert_eq!((tries, loaded), (2, 2));
+}
+
+/// DEV-815 review: a selected safe repair resolved every other repo's
+/// ticket under the locks, one cache miss per attempt, so four unrelated
+/// references used up the attempts and a valid preview failed to apply.
+#[test]
+fn a_selected_repair_applies_beside_many_references_to_other_repos() {
+    let f = Fixture::new();
+    other_repo(&f);
+    f.write("AA-1", TaskRelationships { blocks: vec!["BB-1".into()], ..Default::default() });
+    f.write("BB-1", Default::default());
+    let elsewhere = ["other:AA-1", "other:AA-2", "other:AA-3", "other:AA-4"];
+    f.write("CC-1", TaskRelationships { related: elsewhere.iter().map(|r| r.to_string()).collect(), ..Default::default() });
+    let mirror = check(&f.storage, None).unwrap().issues.into_iter().find(|issue| issue.code == "missing_mirror").unwrap();
+    let request = RelationshipRepairRequest { issue_ids: vec![mirror.id], ..Default::default() };
+    let tries = attempts(
+        || {},
+        || {
+            slow_steps_with_free_locks(&f.storage, || {
+                let preview = repair(&f.storage, &request).unwrap();
+                let applied = repair(&f.storage, &RelationshipRepairRequest { apply: true, revision: Some(preview.revision), ..request.clone() }).unwrap();
+                assert_eq!(applied.changed_tasks, ["BB-1"]);
+            });
+        },
+    );
+    assert_eq!(tries, 1);
+    assert_eq!(f.task("BB-1").relationships.depends_on, ["AA-1"]);
+}
+
+/// DEV-815 review: new references to other repos' tickets that the cache
+/// misses cost one more attempt together, not one each.
+#[test]
+fn new_references_to_other_repos_are_looked_up_in_one_attempt() {
+    let mut f = Fixture::new();
+    other_repo(&f);
+    f.write("AA-1", Default::default());
+    let tries = attempts(
+        || {},
+        || {
+            slow_steps_with_free_locks(&Storage { root_path: f.storage.root_path.clone() }, || {
+                drop(
+                    TaskService::update_with_relationship_delta(
+                        &mut f.storage,
+                        "AA-1",
+                        TaskUpdate::default(),
+                        TaskUpdateContext::automation_disabled(),
+                        |rel, _| rel.related.extend(["other:AA-1", "other:AA-2", "other:AA-3", "other:AA-4", "other:AA-5"].map(String::from)),
+                    )
+                    .unwrap_err(),
+                );
+            });
+        },
+    );
+    assert_eq!(tries, 2);
+}
+
+/// DEV-815 review: a relationship update parsed the task it changes under
+/// the sprints and task locks. It reads a parse made before them; a file
+/// that changed since is parsed after they are released.
+#[test]
+fn the_task_an_update_changes_is_parsed_without_the_locks() {
+    let f = Fixture::new();
+    f.write("AA-1", Default::default());
+    let cache = RelationshipCache::default();
+    let mut task = f.task("AA-1");
+    task.title = "changed under the locks".into();
+    let txn = MultiFileTransaction::begin_all(&f.storage.root_path, &[]).unwrap();
+    fs::write(f.storage.root_path.join("AA/1.yml"), serde_yaml_ng::to_string(&task).unwrap()).unwrap();
+    assert!(cache.task(&f.storage, "AA-1", "AA").is_err());
+    drop(txn);
+    let steps = slow_steps_with_free_locks(&f.storage, || assert_eq!(cache.fill(), Some(true)));
+    assert_eq!(steps, 1);
+    let _txn = MultiFileTransaction::begin_all(&f.storage.root_path, &[]).unwrap();
+    assert_eq!(cache.task(&f.storage, "AA-1", "AA").unwrap().unwrap().title, "changed under the locks");
+}
+
+/// DEV-815 review: an automation's relationship change followed move stubs
+/// under the locks. The update looks the moves up before them, once.
+#[test]
+fn a_relationship_delta_follows_moves_without_the_locks() {
+    let mut f = Fixture::new();
+    for id in ["AA-1", "BB-1"] {
+        f.write(id, Default::default());
+    }
+    let stub = Task { title: "moved".into(), created: "2026-01-01T00:00:00Z".into(), moved_to: Some("BB-1".into()), ..Default::default() };
+    fs::write(f.storage.root_path.join("AA/2.yml"), serde_yaml_ng::to_string(&stub).unwrap()).unwrap();
+    let mut steps = 0;
+    let tries = attempts(
+        || {},
+        || {
+            steps = slow_steps_with_free_locks(&Storage { root_path: f.storage.root_path.clone() }, || {
+                drop(
+                    TaskService::update_with_relationship_delta(
+                        &mut f.storage,
+                        "AA-1",
+                        TaskUpdate::default(),
+                        TaskUpdateContext::automation_disabled(),
+                        |rel, current| {
+                            rel.related.push(current("AA-2"));
+                        },
+                    )
+                    .unwrap(),
+                );
+            });
+        },
+    );
+    assert_eq!(tries, 1);
+    assert!(steps > 0);
+    assert_eq!(f.task("AA-1").relationships.related, ["BB-1"]);
+}
+
+/// AA-2 moved to BB-1 (DEV-183); sprint 1 still lists it as AA-2.
+fn moved_sprint_member(f: &Fixture) {
+    for id in ["AA-1", "BB-1"] {
+        f.write(id, Default::default());
+    }
+    let stub = Task { title: "moved".into(), created: "2026-01-01T00:00:00Z".into(), moved_to: Some("BB-1".into()), ..Default::default() };
+    fs::write(f.storage.root_path.join("AA/2.yml"), serde_yaml_ng::to_string(&stub).unwrap()).unwrap();
+    fs::write(f.storage.root_path.join("@sprints/1.yml"), "tasks:\n  - id: AA-2\n").unwrap();
+}
+
+/// DEV-815 review: a relationship update parsed the task file again to
+/// stage it, under both locks. It is staged from the task it read there.
+#[test]
+fn a_relationship_update_stages_the_task_without_parsing_it_under_the_locks() {
+    let mut f = Fixture::new();
+    for id in ["AA-1", "BB-1"] {
+        f.write(id, Default::default());
+    }
+    let storage = Storage { root_path: f.storage.root_path.clone() };
+    let tries = attempts(
+        || {},
+        || {
+            slow_steps_with_free_locks(&storage, || {
+                let update = TaskUpdate { relationships: Some(TaskRelationships { related: vec!["BB-1".into()], ..Default::default() }), ..Default::default() };
+                drop(TaskService::update_with_context(&mut f.storage, "AA-1", update, TaskUpdateContext::automation_disabled()).unwrap());
+            });
+        },
+    );
+    assert_eq!(tries, 1);
+    assert_eq!(f.task("AA-1").relationships.related, ["BB-1"]);
+    assert_eq!(f.task("BB-1").relationships.related, ["AA-1"]);
+}
+
+/// DEV-815 review: a relationship update that changed nothing projected
+/// sprint orders, following sprint members' move stubs, under both locks.
+#[test]
+fn a_no_op_relationship_update_follows_sprint_moves_without_the_locks() {
+    let mut f = Fixture::new();
+    moved_sprint_member(&f);
+    let before = f.bytes("BB-1");
+    let storage = Storage { root_path: f.storage.root_path.clone() };
+    slow_steps_with_free_locks(&storage, || {
+        let update = TaskUpdate { relationships: Some(TaskRelationships::default()), ..Default::default() };
+        let dto = TaskService::update_with_context(&mut f.storage, "BB-1", update, TaskUpdateContext::automation_disabled()).unwrap();
+        assert_eq!(dto.sprints, [1]);
+    });
+    assert_eq!(f.bytes("BB-1"), before);
+}
+
+/// DEV-815 review: an update that set relationships and sprints followed
+/// sprint members' move stubs under both locks. They are looked up before
+/// the locks, in the same attempt.
+#[test]
+fn an_update_with_sprints_follows_moves_without_the_locks() {
+    let mut f = Fixture::new();
+    moved_sprint_member(&f);
+    let storage = Storage { root_path: f.storage.root_path.clone() };
+    let tries = attempts(
+        || {},
+        || {
+            slow_steps_with_free_locks(&storage, || {
+                let update = TaskUpdate {
+                    relationships: Some(TaskRelationships { related: vec!["AA-1".into()], ..Default::default() }),
+                    sprints: Some(Vec::new()),
+                    ..Default::default()
+                };
+                let dto = TaskService::update_with_context(&mut f.storage, "BB-1", update, TaskUpdateContext::automation_disabled()).unwrap();
+                assert!(dto.sprints.is_empty());
+            });
+        },
+    );
+    assert_eq!(tries, 1);
+    let sprint = fs::read_to_string(f.storage.root_path.join("@sprints/1.yml")).unwrap();
+    assert!(!sprint.contains("AA-2"), "{sprint}");
+    assert_eq!(f.task("BB-1").relationships.related, ["AA-1"]);
+}
+
+/// Updates BB-1 to be in no sprint, as the web UI does: with the
+/// `modified` it loaded. `meanwhile` runs after the warm-up, before the
+/// first attempt takes the locks, as another writer would.
+fn remove_bb1_from_sprints(f: &mut Fixture, meanwhile: impl Fn() + 'static) -> usize {
+    let loaded = TaskService::get(&f.storage, "BB-1", None).unwrap().modified;
+    attempts(meanwhile, || {
+        let update = TaskUpdate { sprints: Some(Vec::new()), ..Default::default() };
+        let context = TaskUpdateContext { expected_modified: Some(loaded), ..TaskUpdateContext::automation_disabled() };
+        let dto = TaskService::update_with_context(&mut f.storage, "BB-1", update, context).unwrap();
+        assert!(dto.sprints.is_empty(), "{:?}", dto.sprints);
+    })
+}
+
+/// DEV-815 review: the membership check stopped at the task's current ID,
+/// so an old ID added to the sprint after the warm-up was first looked up by
+/// the removal. The update wrote, then tried again and refused its own write
+/// as a conflict. The miss now tries again before anything is staged.
+#[test]
+fn a_moved_alias_added_after_the_warm_up_is_removed_in_one_update() {
+    let mut f = Fixture::new();
+    moved_sprint_member(&f);
+    let sprint = f.storage.root_path.join("@sprints/1.yml");
+    fs::write(&sprint, "tasks:\n  - id: BB-1\n").unwrap();
+    let entries = f.task("BB-1").history.len();
+    let added = sprint.clone();
+    let tries = remove_bb1_from_sprints(&mut f, move || fs::write(&added, "tasks:\n  - id: BB-1\n  - id: AA-2\n").unwrap());
+    assert_eq!(tries, 2);
+    let listed = fs::read_to_string(&sprint).unwrap();
+    assert!(!listed.contains("BB-1") && !listed.contains("AA-2"), "{listed}");
+    // One write: no change from an attempt that was given up.
+    assert_eq!(f.task("BB-1").history.len(), entries + 1);
+}
+
+/// DEV-815 review: a sprint entry whose task moved to BB-1 after the
+/// warm-up still read as its old self from the cache, so removing BB-1 from
+/// its sprints was a no-op that left it in the sprint. The files a cached
+/// move read are checked under the locks; a changed one is looked up again.
+#[test]
+fn a_move_stub_written_after_the_warm_up_is_followed() {
+    let mut f = Fixture::new();
+    for id in ["AA-1", "AA-2", "BB-1"] {
+        f.write(id, Default::default());
+    }
+    let sprint = f.storage.root_path.join("@sprints/1.yml");
+    fs::write(&sprint, "tasks:\n  - id: AA-2\n").unwrap();
+    let stub = Task { title: "moved".into(), created: "2026-01-01T00:00:00Z".into(), moved_to: Some("BB-1".into()), ..Default::default() };
+    let (path, content) = (f.storage.root_path.join("AA/2.yml"), serde_yaml_ng::to_string(&stub).unwrap());
+    let tries = remove_bb1_from_sprints(&mut f, move || fs::write(&path, &content).unwrap());
+    assert_eq!(tries, 2);
+    let listed = fs::read_to_string(&sprint).unwrap();
+    assert!(!listed.contains("AA-2"), "{listed}");
+}
+
+/// DEV-815 review: a cached move whose ID had no file kept only the
+/// missing `<project>/<number>.yml`, so a stub written to one of the
+/// project's nested folders after the warm-up went unseen. The folder
+/// lookup is repeated under the locks too, an empty one included.
+#[test]
+fn a_move_stub_written_to_a_nested_folder_after_the_warm_up_is_followed() {
+    let mut f = Fixture::new();
+    for id in ["AA-1", "BB-1"] {
+        f.write(id, Default::default());
+    }
+    let sprint = f.storage.root_path.join("@sprints/1.yml");
+    fs::write(&sprint, "tasks:\n  - id: AA-2\n").unwrap();
+    let stub = Task { title: "moved".into(), created: "2026-01-01T00:00:00Z".into(), moved_to: Some("BB-1".into()), ..Default::default() };
+    let folder = f.storage.root_path.join("AA/group");
+    let content = serde_yaml_ng::to_string(&stub).unwrap();
+    let tries = remove_bb1_from_sprints(&mut f, move || {
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("2.yml"), &content).unwrap();
+    });
+    assert_eq!(tries, 2);
+    let listed = fs::read_to_string(&sprint).unwrap();
+    assert!(!listed.contains("AA-2"), "{listed}");
 }

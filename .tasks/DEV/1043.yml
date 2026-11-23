@@ -1,0 +1,23 @@
+title: 'Job list cache: the unreadable-log test passes without the retry it guards'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T01:25:25.111929+00:00
+modified: 2026-12-05T01:25:31.696063+00:00
+relationships:
+  related:
+  - DEV-962
+description: |-
+  Found reviewing DEV-962 (`48ec02cd4`). `job_summaries_read_a_log_again_once_it_is_readable` in `crates/lotar-agent/src/services/agent_log_service.rs` restores a log's mode with `chmod`, which changes the file's ctime. `LogStamp` includes ctime on Unix, so the log is read again even if `load_job_summaries` cached the failed read. Removing the `whole` handling in `read_log` would not fail the test. That handling matters for a transient open or read error that leaves the file's metadata as it was (for example too many open files on a busy machine).
+
+  Check: change `load_job_summaries` to cache every read, regardless of `whole`, and run `cargo nextest run -p lotar-agent agent_log_service`.
+
+  Done when: a test fails without the `whole` handling, for example by making the first read fail without changing the log's metadata.
+history:
+- at: 2026-12-05T01:25:31.696063+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

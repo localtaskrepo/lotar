@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:07:23.112172+00:00
-modified: 2026-12-05T01:08:12.439136+00:00
+modified: 2026-12-05T01:25:41.008013+00:00
 relationships:
   related:
   - DEV-901
@@ -18,6 +18,7 @@ relationships:
   - DEV-977
   - DEV-978
   - DEV-969
+  - DEV-962
 comments:
 - date: 2026-12-02T21:20:58.048443+00:00
   author: automation
@@ -922,3 +923,9 @@ history:
   - field: relationships
     old: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967","DEV-977","DEV-978"]}'
     new: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967","DEV-977","DEV-978","DEV-969"]}'
+- at: 2026-12-05T01:25:41.008013+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967","DEV-977","DEV-978","DEV-969"]}'
+    new: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967","DEV-977","DEV-978","DEV-969","DEV-962"]}'

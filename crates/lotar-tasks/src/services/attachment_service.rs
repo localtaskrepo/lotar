@@ -648,7 +648,7 @@ fn truncate_component(value: &str, max_len: usize) -> String {
 /// Guard for the per-store attachments coordination lock. Dropping it
 /// releases the underlying fs2 lock; the lock file itself stays behind.
 pub struct AttachmentStoreGuard {
-    _file: std::fs::File,
+    _file: crate::storage::safety::StorageLock,
 }
 
 impl Drop for AttachmentStoreGuard {

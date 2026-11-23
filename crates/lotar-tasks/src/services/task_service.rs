@@ -497,17 +497,30 @@ impl TaskService {
         let config_path = crate::utils::paths::project_config_path(&storage.root_path, &project);
         let desired_set: BTreeSet<u32> = normalized_sprints.iter().copied().collect();
 
-        let relationship_context = if t.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage)?) };
-        let mut txn = if t.relationships.is_empty() {
-            MultiFileTransaction::begin(&storage.root_path, std::slice::from_ref(&project))?
-        } else {
-            MultiFileTransaction::begin_all(&storage.root_path, std::slice::from_ref(&project))?
-        };
-        let (id, config, config_populated) = Self::stage_create(&mut txn, storage, &project_path, &config_path, &project, &t, &desired_set, config)?;
-        let counterparts =
-            crate::services::relationships::stage_task_change(&mut txn, storage, &id, &Default::default(), &t.relationships, relationship_context.as_ref())?;
-        txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
-        drop(relationship_context);
+        let cache = crate::services::relationships::RelationshipCache::for_change(storage, &t.relationships);
+        if !desired_set.is_empty() {
+            Self::warm_sprint_moves(storage, &cache, None);
+        }
+        let (id, config, config_populated, counterparts) = crate::services::relationships::with_cache(&cache, |cache| {
+            let relationship_context = if t.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
+            let mut txn = if t.relationships.is_empty() {
+                MultiFileTransaction::begin(&storage.root_path, std::slice::from_ref(&project))?
+            } else {
+                MultiFileTransaction::begin_all(&storage.root_path, std::slice::from_ref(&project))?
+            };
+            let (id, config, config_populated) =
+                Self::stage_create(&mut txn, storage, &project_path, &config_path, &project, &t, &desired_set, config.clone(), cache)?;
+            let counterparts = crate::services::relationships::stage_task_change(
+                &mut txn,
+                storage,
+                &id,
+                &Default::default(),
+                &t.relationships,
+                relationship_context.as_ref(),
+            )?;
+            txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
+            Ok((id, config, config_populated, counterparts))
+        })?;
         crate::services::relationships::emit_counterparts(storage, &counterparts);
         if config_populated {
             Self::invalidate_config_caches(storage.root_path.as_path());
@@ -545,6 +558,7 @@ impl TaskService {
         t: &Task,
         desired_set: &BTreeSet<u32>,
         config: ResolvedConfig,
+        cache: &crate::services::relationships::RelationshipCache,
     ) -> LoTaRResult<(String, ResolvedConfig, bool)> {
         let (config, config_yaml) = Self::plan_auto_populate_members(&storage.root_path, project, t, config)?;
         Self::enforce_membership(t, &config, project)?;
@@ -552,7 +566,11 @@ impl TaskService {
         let mut records = SprintService::list(storage)?;
         let next_numeric_id = StorageOperations::get_current_id(project_path) + 1;
         let id = format!("{}-{}", project, next_numeric_id);
-        let touched = Self::apply_memberships_to_records(&storage.root_path, records.as_mut_slice(), &id, desired_set)?;
+        // Sprint members' moves come from the cache: no move stub is read
+        // under the locks (DEV-815). The new task was never moved.
+        let current = |raw: &str| if raw == id { id.clone() } else { cache.current_id(&storage.root_path, raw) };
+        let touched = Self::apply_memberships_to_records(&current, records.as_mut_slice(), &id, desired_set)?;
+        cache.complete()?;
         for record in &records {
             if touched.contains(&record.id) {
                 SprintService::stage_update(txn, &storage.root_path, record.id, record.sprint.clone())?;
@@ -587,43 +605,52 @@ impl TaskService {
         let project_path = storage.root_path.join(project);
         let config_path = crate::utils::paths::project_config_path(&storage.root_path, project);
 
-        let relationship_context = if task.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage)?) };
-        let mut txn = if task.relationships.is_empty() {
-            MultiFileTransaction::begin(&storage.root_path, std::slice::from_ref(&project.to_string()))?
-        } else {
-            MultiFileTransaction::begin_all(&storage.root_path, std::slice::from_ref(&project.to_string()))?
-        };
+        let cache = crate::services::relationships::RelationshipCache::for_change(storage, &task.relationships);
+        let (id, counterparts, config_staged) = crate::services::relationships::with_cache(&cache, |cache| {
+            let relationship_context = if task.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
+            let mut txn = if task.relationships.is_empty() {
+                MultiFileTransaction::begin(&storage.root_path, std::slice::from_ref(&project.to_string()))?
+            } else {
+                MultiFileTransaction::begin_all(&storage.root_path, std::slice::from_ref(&project.to_string()))?
+            };
 
-        let (config_yaml, planned_members) =
-            Self::plan_prepared_project_config(&storage.root_path, project, original_project_name, base_members, pending_members)?;
-        let config_staged = config_yaml.is_some();
+            let (config_yaml, planned_members) =
+                Self::plan_prepared_project_config(&storage.root_path, project, original_project_name, base_members, pending_members)?;
+            let config_staged = config_yaml.is_some();
 
-        // Full-candidate membership recheck under the coordinated locks,
-        // against the member list the staged config would persist.
-        let mut enforcement_config = validation_config.clone();
-        if let Some(members) = planned_members {
-            enforcement_config.members = members;
-        }
-        Self::enforce_membership(task, &enforcement_config, project)?;
+            // Full-candidate membership recheck under the coordinated locks,
+            // against the member list the staged config would persist.
+            let mut enforcement_config = validation_config.clone();
+            if let Some(members) = planned_members {
+                enforcement_config.members = members;
+            }
+            Self::enforce_membership(task, &enforcement_config, project)?;
 
-        // ID allocation rechecked under the lock, tombstones included.
-        let next_numeric_id = StorageOperations::get_current_id(&project_path) + 1;
-        let id = format!("{}-{}", project, next_numeric_id);
+            // ID allocation rechecked under the lock, tombstones included.
+            let next_numeric_id = StorageOperations::get_current_id(&project_path) + 1;
+            let id = format!("{}-{}", project, next_numeric_id);
 
-        if let Some(yaml) = config_yaml {
-            txn.stage(&config_path, yaml)?;
-        }
+            if let Some(yaml) = config_yaml {
+                txn.stage(&config_path, yaml)?;
+            }
 
-        let file_path = StorageOperations::get_file_path(project, next_numeric_id, &storage.root_path);
-        if std::env::var("LOTAR_DEBUG_STATUS").is_ok() {
-            eprintln!("[lotar][debug] writing task file {}", file_path.display());
-        }
-        let file_string = serde_yaml_ng::to_string(task)?;
-        txn.stage(&file_path, file_string)?;
-        let counterparts =
-            crate::services::relationships::stage_task_change(&mut txn, storage, &id, &Default::default(), &task.relationships, relationship_context.as_ref())?;
-        txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
-        drop(relationship_context);
+            let file_path = StorageOperations::get_file_path(project, next_numeric_id, &storage.root_path);
+            if std::env::var("LOTAR_DEBUG_STATUS").is_ok() {
+                eprintln!("[lotar][debug] writing task file {}", file_path.display());
+            }
+            let file_string = serde_yaml_ng::to_string(task)?;
+            txn.stage(&file_path, file_string)?;
+            let counterparts = crate::services::relationships::stage_task_change(
+                &mut txn,
+                storage,
+                &id,
+                &Default::default(),
+                &task.relationships,
+                relationship_context.as_ref(),
+            )?;
+            txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
+            Ok((id, counterparts, config_staged))
+        })?;
         crate::services::relationships::emit_counterparts(storage, &counterparts);
         if config_staged {
             Self::invalidate_config_caches(storage.root_path.as_path());
@@ -1054,17 +1081,19 @@ impl TaskService {
     /// Effective no-ops write nothing, never touch `modified` or history,
     /// and fire no API events or automation.
     pub fn update_with_receipt(storage: &mut Storage, id: &str, patch: TaskUpdate, context: TaskUpdateContext) -> LoTaRResult<TaskUpdateReceipt> {
-        Self::update_composed(storage, id, patch, context, None::<fn(&mut crate::types::TaskRelationships)>)
+        Self::update_composed(storage, id, patch, context, None::<fn(&mut crate::types::TaskRelationships, &dyn Fn(&str) -> String)>)
     }
 
     /// Internal collection deltas compose against the task read under the same
     /// transaction that validates and publishes the rule's complete candidate.
+    /// `delta` gets the ID a reference means today (DEV-183), looked up
+    /// before the locks; it runs again when the update tries again (DEV-815).
     pub fn update_with_relationship_delta(
         storage: &mut Storage,
         id: &str,
         patch: TaskUpdate,
         context: TaskUpdateContext,
-        delta: impl FnOnce(&mut crate::types::TaskRelationships),
+        delta: impl Fn(&mut crate::types::TaskRelationships, &dyn Fn(&str) -> String),
     ) -> LoTaRResult<TaskDTO> {
         Self::update_composed(storage, id, patch, context, Some(delta)).map(|receipt| receipt.dto)
     }
@@ -1073,7 +1102,7 @@ impl TaskService {
     /// held back for a running job, once the rest of the update succeeded.
     /// A job that ended meanwhile no longer applies an outcome, so they are
     /// applied directly instead (DEV-350).
-    fn update_composed<F: FnOnce(&mut crate::types::TaskRelationships)>(
+    fn update_composed<F: Fn(&mut crate::types::TaskRelationships, &dyn Fn(&str) -> String)>(
         storage: &mut Storage,
         id: &str,
         patch: TaskUpdate,
@@ -1084,7 +1113,36 @@ impl TaskService {
         let answering = context.question_answer.is_some();
         let retry_context = TaskUpdateContext { question_answer: None, expected_modified: None, bypass_active_job_lock: true, ..context.clone() };
         let mut deferred = None;
-        let mut receipt = Self::update_composed_inner(storage, id, patch, context, relationship_delta, &mut deferred)?;
+        // Tasks parsed and other repos' tickets resolved before the locks;
+        // the update tries again when they changed meanwhile (DEV-815).
+        let cache = if relationship_delta.is_some() || patch.relationships.is_some() {
+            crate::services::relationships::RelationshipCache::warm(storage, patch.relationships.as_ref().unwrap_or(&Default::default()))
+        } else {
+            std::rc::Rc::default()
+        };
+        // The moves the delta looks up on the task as it is now, so the
+        // update needs no second attempt for them.
+        if let Some(delta) = &relationship_delta
+            && let Ok((current, _)) = Self::follow_moves(storage, id, None)
+            && let Ok(parsed) = TaskId::parse(&current)
+            && let Some(task) = storage.get(&current, &parsed.project)
+        {
+            let root = storage.root_path.clone();
+            let mut relationships = patch.relationships.clone().unwrap_or(task.relationships);
+            delta(&mut relationships, &|raw| cache.current_id(&root, raw));
+            cache.prepare();
+        }
+        if patch.sprints.is_some()
+            && let Ok((current, _)) = Self::follow_moves(storage, id, None)
+        {
+            let current = TaskId::parse(&current).map_or(current, |parsed| parsed.canonical());
+            Self::warm_sprint_moves(storage, &cache, Some(&current));
+        }
+        let (attempt_storage, attempt_deferred) = (&mut *storage, &mut deferred);
+        let mut receipt = crate::services::relationships::with_cache(&cache, move |cache| {
+            *attempt_deferred = None;
+            Self::update_composed_inner(attempt_storage, id, patch.clone(), context.clone(), relationship_delta.as_ref(), attempt_deferred, cache)
+        })?;
         if let Some(outcome) = deferred {
             if answering {
                 held.status.clone_from(&outcome.status);
@@ -1093,7 +1151,13 @@ impl TaskService {
             match crate::hooks::get().defer_job_outcome(&storage.root_path, &outcome)? {
                 Some(recorded) => receipt.deferred = Some(recorded).filter(|recorded| !recorded.is_empty()),
                 None => {
-                    let applied = Self::update_composed(storage, &receipt.dto.id, held, retry_context, None::<fn(&mut crate::types::TaskRelationships)>)?;
+                    let applied = Self::update_composed(
+                        storage,
+                        &receipt.dto.id,
+                        held,
+                        retry_context,
+                        None::<fn(&mut crate::types::TaskRelationships, &dyn Fn(&str) -> String)>,
+                    )?;
                     receipt = TaskUpdateReceipt { changed: receipt.changed || applied.changed, ..applied };
                 }
             }
@@ -1101,13 +1165,14 @@ impl TaskService {
         Ok(receipt)
     }
 
-    fn update_composed_inner<F: FnOnce(&mut crate::types::TaskRelationships)>(
+    fn update_composed_inner<F: FnOnce(&mut crate::types::TaskRelationships, &dyn Fn(&str) -> String)>(
         storage: &mut Storage,
         id: &str,
         mut patch: TaskUpdate,
         context: TaskUpdateContext,
         relationship_delta: Option<F>,
         deferred: &mut Option<crate::api_types::JobOutcome>,
+        cache: &std::rc::Rc<crate::services::relationships::RelationshipCache>,
     ) -> LoTaRResult<TaskUpdateReceipt> {
         let expected_modified = context.expected_modified;
         let (id, _) = Self::follow_moves(storage, id, None)?;
@@ -1122,8 +1187,9 @@ impl TaskService {
         // Cheap unlocked location check keeps TaskNotFound lock-free and
         // refuses cross-root or ambiguous mutations before any side effect:
         // transactions hold locks and a journal only for the primary root.
-        match storage.resolve_task_location(id) {
-            Ok(location) if !location.is_in_root(&storage.root_path) => {
+        let location = storage.resolve_task_location(id);
+        match location {
+            Ok(ref location) if !location.is_in_root(&storage.root_path) => {
                 return Err(LoTaRError::ValidationError(format!(
                     "Task '{}' is stored in workspace tasks root {} and cannot be modified from {}; run the command inside that workspace",
                     id,
@@ -1143,17 +1209,23 @@ impl TaskService {
         // together under the sprints + project locks. Errors leave every
         // affected file unchanged; automation runs strictly post-commit.
         let changes_relationships = patch.relationships.is_some() || relationship_delta.is_some();
+        // Under both locks the task is read from a parse made before them
+        // (DEV-815); a plain update parses it under its project lock alone.
+        if changes_relationships && let Ok(location) = &location {
+            cache.preload_task(&location.file);
+        }
         // Looked up before the locks: the job registry can be busy for
         // seconds (worktree cleanup holds it through git), and waiting for
         // it under the locks turns other writers away (DEV-643).
         let running_job = Self::running_job_id(storage.root_path.as_path(), &canonical);
-        let relationship_context = if changes_relationships { Some(crate::services::relationships::external_locks(storage)?) } else { None };
+        let relationship_context = if changes_relationships { Some(crate::services::relationships::external_locks(storage, cache)?) } else { None };
         let mut txn = if changes_relationships {
             MultiFileTransaction::begin_all(&storage.root_path, std::slice::from_ref(&derived))?
         } else {
             MultiFileTransaction::begin(&storage.root_path, std::slice::from_ref(&derived))?
         };
-        let existing = storage.get(id, &derived).ok_or_else(|| LoTaRError::TaskNotFound(id.to_string()))?;
+        let existing = if changes_relationships { cache.task(storage, id, &derived)? } else { storage.get(id, &derived) };
+        let existing = existing.ok_or_else(|| LoTaRError::TaskNotFound(id.to_string()))?;
         // Lifecycle guard (DEV-92): a tombstone is read-only until restored.
         Self::ensure_not_deleted(&existing, id)?;
         // Optimistic precondition (DEV-301), checked under the transaction's
@@ -1169,7 +1241,9 @@ impl TaskService {
         }
         if let Some(delta) = relationship_delta {
             let mut relationships = patch.relationships.take().unwrap_or_else(|| existing.relationships.clone());
-            delta(&mut relationships);
+            let root = storage.root_path.clone();
+            delta(&mut relationships, &|raw| cache.current_id(&root, raw));
+            cache.complete()?;
             patch.relationships = Some(relationships);
         }
 
@@ -1427,20 +1501,24 @@ impl TaskService {
             }
         }
 
+        // Sprint members' moves come from the cache, looked up before the
+        // locks: no move stub is read under them (DEV-815).
+        let root = storage.root_path.clone();
+        let current = |raw: &str| cache.current_id(&root, raw);
         let mut sprint_change: Option<(Vec<SprintRecord>, BTreeSet<u32>)> = None;
         if let Some(sprint_ids) = patch.sprints.clone() {
             let desired_set: BTreeSet<u32> = Self::normalize_sprint_ids(&sprint_ids).into_iter().collect();
             let records = SprintService::list(storage)?;
-            let moves = crate::storage::moves::MoveResolver::new(&storage.root_path);
             let current_set: BTreeSet<u32> = records
                 .iter()
                 .filter(|record| {
                     // Canonical match: legacy padded spellings (TP-001) count
                     // as membership of the same task (TP-1).
-                    record.sprint.tasks.iter().any(|entry| entry_matches_task(&moves, &entry.id, &canonical))
+                    record.sprint.tasks.iter().any(|entry| entry_matches_task(&current, &entry.id, &canonical))
                 })
                 .map(|record| record.id)
                 .collect();
+            cache.complete()?;
 
             if current_set != desired_set {
                 let old_display = Self::format_sprint_change(&current_set);
@@ -1478,6 +1556,9 @@ impl TaskService {
         // review-owner and active-job checks) still ran in full, so invalid
         // patches and pending-journal refusals keep failing closed.
         if sprint_change.is_none() && Self::tasks_effectively_equal(&effective_existing, &t, &config, explicit_tags) {
+            // The DTO's sprint orders follow move stubs: without the locks.
+            drop(txn);
+            drop(relationship_context);
             let sprint_lookup = Self::load_sprint_lookup(storage);
             let dto = Self::to_dto(&canonical, effective_existing, Some(&sprint_lookup), &config, Timestamp::now());
             return Ok(TaskUpdateReceipt { dto, changed: false, deferred: None });
@@ -1496,7 +1577,11 @@ impl TaskService {
 
         // Stage in deterministic order: sprints, config, task file.
         if let Some((mut records, desired_set)) = sprint_change {
-            let touched = Self::apply_memberships_to_records(&storage.root_path, records.as_mut_slice(), &canonical, &desired_set)?;
+            let touched = Self::apply_memberships_to_records(&current, records.as_mut_slice(), &canonical, &desired_set)?;
+            // The removal reads every entry, also those the membership check
+            // above stopped before: a move it missed tries again before
+            // anything is staged.
+            cache.complete()?;
             for record in &records {
                 if touched.contains(&record.id) {
                     SprintService::stage_update(&mut txn, &storage.root_path, record.id, record.sprint.clone())?;
@@ -1517,8 +1602,10 @@ impl TaskService {
             relationship_context.as_ref(),
         )?;
         let project_path = storage.root_path.join(&derived);
+        // Staged from the task read above under the same locks: no second
+        // parse under them (DEV-815).
         let (file_path, file_string) =
-            StorageOperations::prepare_task_edit(&project_path, &canonical, &t).map_err(crate::storage::manager::map_storage_error)?;
+            StorageOperations::prepare_task_edit_from(&project_path, &canonical, &existing, &t).map_err(crate::storage::manager::map_storage_error)?;
         txn.stage(&file_path, file_string)?;
         txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
         drop(relationship_context);
@@ -1878,6 +1965,7 @@ impl TaskService {
     /// is cleaned up; the caller merely reports the hazards.
     fn hard_delete_warnings(storage: &Storage, canonical: &str, task: &Task) -> Vec<String> {
         let moves = crate::storage::moves::MoveResolver::new(&storage.root_path);
+        let current = &|raw: &str| moves.current(raw);
         let mut warnings = Vec::new();
         // DEV-183: old IDs redirect here through their stubs; without this
         // file they lead nowhere.
@@ -1910,25 +1998,25 @@ impl TaskService {
         for (id, other) in storage.search(&crate::storage::TaskFilter { deletion: DeletionFilter::All, ..Default::default() }) {
             let mut fields: Vec<&str> = Vec::new();
             let rel = &other.relationships;
-            if rel.depends_on.iter().any(|v| entry_matches_task(&moves, v, canonical)) {
+            if rel.depends_on.iter().any(|v| entry_matches_task(current, v, canonical)) {
                 fields.push("depends_on");
             }
-            if rel.blocks.iter().any(|v| entry_matches_task(&moves, v, canonical)) {
+            if rel.blocks.iter().any(|v| entry_matches_task(current, v, canonical)) {
                 fields.push("blocks");
             }
-            if rel.related.iter().any(|v| entry_matches_task(&moves, v, canonical)) {
+            if rel.related.iter().any(|v| entry_matches_task(current, v, canonical)) {
                 fields.push("related");
             }
-            if rel.parent.as_deref().is_some_and(|v| entry_matches_task(&moves, v, canonical)) {
+            if rel.parent.as_deref().is_some_and(|v| entry_matches_task(current, v, canonical)) {
                 fields.push("parent");
             }
-            if rel.children.iter().any(|v| entry_matches_task(&moves, v, canonical)) {
+            if rel.children.iter().any(|v| entry_matches_task(current, v, canonical)) {
                 fields.push("children");
             }
-            if rel.fixes.iter().any(|v| entry_matches_task(&moves, v, canonical)) {
+            if rel.fixes.iter().any(|v| entry_matches_task(current, v, canonical)) {
                 fields.push("fixes");
             }
-            if rel.duplicate_of.as_deref().is_some_and(|v| entry_matches_task(&moves, v, canonical)) {
+            if rel.duplicate_of.as_deref().is_some_and(|v| entry_matches_task(current, v, canonical)) {
                 fields.push("duplicate_of");
             }
             if fields.is_empty() {
@@ -2241,6 +2329,18 @@ impl TaskService {
         }
     }
 
+    /// Before the locks: the current ID of `task_id` and of every sprint
+    /// member, so a sprint change under them reads no move stub (DEV-815).
+    fn warm_sprint_moves(storage: &Storage, cache: &crate::services::relationships::RelationshipCache, task_id: Option<&str>) {
+        let Ok(records) = SprintService::list(storage) else {
+            return;
+        };
+        for raw in records.iter().flat_map(|record| record.sprint.tasks.iter().map(|entry| entry.id.as_str())).chain(task_id) {
+            cache.current_id(&storage.root_path, raw);
+        }
+        cache.prepare();
+    }
+
     pub fn load_sprint_lookup(storage: &Storage) -> HashMap<String, BTreeMap<u32, u32>> {
         let mut map = Self::sprint_lookup_for_root(storage);
 
@@ -2334,8 +2434,13 @@ impl TaskService {
         }
     }
 
-    pub(crate) fn apply_memberships_to_records(root: &Path, records: &mut [SprintRecord], task_id: &str, desired: &BTreeSet<u32>) -> LoTaRResult<HashSet<u32>> {
-        let moves = crate::storage::moves::MoveResolver::new(root);
+    /// `current` gives the ID a sprint entry means today (DEV-183).
+    pub(crate) fn apply_memberships_to_records(
+        current: &dyn Fn(&str) -> String,
+        records: &mut [SprintRecord],
+        task_id: &str,
+        desired: &BTreeSet<u32>,
+    ) -> LoTaRResult<HashSet<u32>> {
         let mut touched: HashSet<u32> = HashSet::new();
         let mut found: BTreeSet<u32> = BTreeSet::new();
 
@@ -2343,11 +2448,11 @@ impl TaskService {
             // Canonical matching: legacy padded spellings (TP-001) are the
             // same member as the canonical id (TP-1), so no duplicate
             // entries are created and removal drops every spelling.
-            let contains = record.sprint.tasks.iter().any(|entry| entry_matches_task(&moves, &entry.id, task_id));
+            let contains = record.sprint.tasks.iter().any(|entry| entry_matches_task(current, &entry.id, task_id));
             let should_have = desired.contains(&record.id);
 
             if contains && !should_have {
-                record.sprint.tasks.retain(|entry| !entry_matches_task(&moves, &entry.id, task_id));
+                record.sprint.tasks.retain(|entry| !entry_matches_task(current, &entry.id, task_id));
                 touched.insert(record.id);
             }
 
@@ -2536,11 +2641,12 @@ impl TaskService {
 /// Canonical membership comparison: two sprint entry ids denote the same
 /// member when their canonical parses agree. Unparseable ids compare
 /// verbatim so malformed legacy entries are still matched exactly.
-fn entry_matches_task(moves: &crate::storage::moves::MoveResolver, entry_id: &str, task_id: &str) -> bool {
+/// `current` gives the ID a reference means today (DEV-183).
+fn entry_matches_task(current: &dyn Fn(&str) -> String, entry_id: &str, task_id: &str) -> bool {
     match (TaskId::parse(entry_id.trim()), TaskId::parse(task_id.trim())) {
         // Padded spellings and old IDs of moved tasks (DEV-183) name the
         // same task.
-        (Ok(entry), Ok(task)) => entry == task || moves.same(entry_id, task_id),
+        (Ok(entry), Ok(task)) => entry == task || current(entry_id) == current(task_id),
         _ => entry_id.trim() == task_id.trim(),
     }
 }

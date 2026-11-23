@@ -37,7 +37,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::storage::safety::{acquire_storage_lock, atomic_write_bytes, atomic_write_file};
+use crate::storage::safety::{StorageLock, acquire_storage_lock, atomic_write_bytes, atomic_write_file};
 
 pub const JOURNAL_FILE_NAME: &str = ".txn-pending.json";
 const JOURNAL_VERSION: u32 = 1;
@@ -151,7 +151,7 @@ pub struct MultiFileTransaction {
     root: PathBuf,
     journal_path: PathBuf,
     /// Dropping these files releases the advisory locks (SyncJournal precedent).
-    _locks: Vec<File>,
+    _locks: Vec<StorageLock>,
     /// Project prefixes whose task locks are held. Staged writes outside these
     /// projects (and outside `@sprints`) are rejected so publish and recovery
     /// never touch files whose locks this transaction does not own.
@@ -212,7 +212,7 @@ impl MultiFileTransaction {
         Ok(projects)
     }
 
-    fn begin_locked(root: &Path, project_prefixes: &[String], mut locks: Vec<File>) -> LoTaRResult<Self> {
+    fn begin_locked(root: &Path, project_prefixes: &[String], mut locks: Vec<StorageLock>) -> LoTaRResult<Self> {
         let journal_path = root.join(JOURNAL_FILE_NAME);
         let mut sorted: BTreeSet<String> = BTreeSet::new();
         for prefix in project_prefixes {
@@ -301,7 +301,7 @@ impl MultiFileTransaction {
         self.commit_retaining_locks_checked(check).map(drop)
     }
 
-    pub fn commit_retaining_locks_checked(mut self, check: impl Fn() -> LoTaRResult<()>) -> LoTaRResult<Vec<File>> {
+    pub fn commit_retaining_locks_checked(mut self, check: impl Fn() -> LoTaRResult<()>) -> LoTaRResult<Vec<StorageLock>> {
         self.publish_checked(check)?;
         self.committed = true;
         Ok(self._locks)

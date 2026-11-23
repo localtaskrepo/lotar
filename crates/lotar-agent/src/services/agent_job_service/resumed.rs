@@ -165,6 +165,7 @@ static API_LIST_FAILED: AtomicBool = AtomicBool::new(false);
 /// ([`crate::services::t3_thread_api::list_threads`], DEV-941); where that fails, every thread from
 /// `t3 thread list --json`. A thread not listed is settled or archived.
 pub(super) fn list_threads(program: &Path, env: &[(String, String)], cwd: &Path, tasks_dir: &Path) -> Option<HashMap<String, Listed>> {
+    crate::storage::safety::check_no_storage_lock("t3 thread list");
     let project = crate::services::agent_runner::session_project(tasks_dir);
     let mut listed = match crate::services::t3_thread_api::list_threads(program, env, cwd, &project) {
         Ok(threads) => serde_json::Value::Array(threads),

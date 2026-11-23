@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-05T01:10:50.342702+00:00
+modified: 2026-12-05T01:25:41.000001+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -24,6 +24,8 @@ relationships:
   - DEV-786
   - DEV-998
   - DEV-961
+  - DEV-969
+  - DEV-962
 comments:
 - date: 2026-12-01T20:08:43.025663+00:00
   author: claude
@@ -3133,3 +3135,15 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998"]}'
     new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961"]}'
+- at: 2026-12-05T01:21:23.197307+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969"]}'
+- at: 2026-12-05T01:25:41.000001+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969","DEV-962"]}'

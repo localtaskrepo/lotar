@@ -80,6 +80,7 @@ impl Ssh {
 
     /// [`Ssh::run`], with `input` on the script's stdin.
     pub fn run_with_input(&self, script: &str, input: Option<&[u8]>) -> Result<String, String> {
+        crate::storage::safety::check_no_storage_lock("ssh");
         let mut command = self.command(script);
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
         if input.is_some() {
@@ -125,6 +126,7 @@ pub(crate) struct Forward {
 
 impl Forward {
     pub fn open(ssh: &Ssh, host: &str, port: u16) -> Result<Self, String> {
+        crate::storage::safety::check_no_storage_lock("ssh forward");
         let local =
             std::net::TcpListener::bind("127.0.0.1:0").and_then(|listener| listener.local_addr()).map_err(|err| format!("no free local port: {err}"))?.port();
         let mut child = Command::new(Ssh::program())
@@ -516,6 +518,7 @@ pub(crate) struct LocalT3 {
 
 impl LocalT3 {
     fn run(&self, args: &[&str]) -> Result<String, String> {
+        crate::storage::safety::check_no_storage_lock("t3");
         let output = Command::new(&self.program)
             .args(args)
             .envs(self.env.iter().map(|(key, value)| (key, value)))

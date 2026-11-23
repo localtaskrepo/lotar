@@ -1463,12 +1463,13 @@ fn simulate_action(
         }
     }
 
+    let moves = crate::storage::moves::MoveResolver::new(storage.root_path.as_path());
     for (tag_action, add) in [(action.add.as_ref(), true), (action.remove.as_ref(), false)] {
         let Some(tag_action) = tag_action else {
             continue;
         };
         apply_tag_action(tag_action, add, &mut simulated.tags);
-        apply_relationship_action(Some(storage.root_path.as_path()), tag_action, add, &mut simulated.relationships);
+        apply_relationship_action(Some(&|raw| moves.current(raw)), tag_action, add, &mut simulated.relationships);
         if tag_action.sprint.is_some() {
             preview.warn("Sprint membership changes are listed in actions but not reflected in task_after".to_string());
         }
@@ -2085,6 +2086,7 @@ fn prepare_run(
 /// status `ignore_failure` let pass; one that runs on returns `None`.
 fn execute_prepared_run(run: PreparedRun, ticket_id: &str) -> LoTaRResult<Option<(String, Option<std::process::ExitStatus>)>> {
     let PreparedRun { program, args, env, cwd, ignore_failure, wait, timeout } = run;
+    crate::storage::safety::check_no_storage_lock("an automation run command");
     let mut cmd = Command::new(program);
     cmd.args(args).current_dir(cwd).envs(env);
 
@@ -2482,7 +2484,7 @@ fn end_action_steps(actions: &[(String, AutomationAction)]) -> Vec<(String, Auto
 }
 
 /// Lock a job end's checkpoint, creating its folder.
-fn lock_end_action(tasks_dir: &Path, key: &str) -> std::io::Result<std::fs::File> {
+fn lock_end_action(tasks_dir: &Path, key: &str) -> std::io::Result<crate::storage::safety::StorageLock> {
     #[cfg(test)]
     if checkpoint_fault::disk_full() {
         return Err(std::io::ErrorKind::StorageFull.into());
@@ -2664,15 +2666,17 @@ fn apply_action(
 
     let mut next_task = None;
     if has_relationship_delta {
-        let moves_root = storage.root_path.clone();
-        next_task = Some(TaskService::update_with_relationship_delta(storage, &base.id, patch, TaskUpdateContext::automation_disabled(), |relationships| {
-            if let Some(add) = &action.add {
-                apply_relationship_action(Some(&moves_root), add, true, relationships);
-            }
-            if let Some(remove) = &action.remove {
-                apply_relationship_action(Some(&moves_root), remove, false, relationships);
-            }
-        })?);
+        // Under the task's locks: moves come from what the update looked up
+        // before them (DEV-815).
+        next_task =
+            Some(TaskService::update_with_relationship_delta(storage, &base.id, patch, TaskUpdateContext::automation_disabled(), |relationships, current| {
+                if let Some(add) = &action.add {
+                    apply_relationship_action(Some(current), add, true, relationships);
+                }
+                if let Some(remove) = &action.remove {
+                    apply_relationship_action(Some(current), remove, false, relationships);
+                }
+            })?);
     } else if patch_has_changes(&patch) {
         next_task = Some(TaskService::update_with_context(storage, &base.id, patch, TaskUpdateContext::automation_disabled())?);
     }
@@ -3002,11 +3006,16 @@ fn apply_tag_action(action: &AutomationTagAction, add: bool, tags: &mut Vec<Stri
     *tags = merged;
 }
 
-fn apply_relationship_action(root: Option<&std::path::Path>, action: &AutomationTagAction, add: bool, relationships: &mut crate::types::TaskRelationships) {
-    let moves = root.map(crate::storage::moves::MoveResolver::new);
-    // Old IDs of moved tasks name the task they became (DEV-183).
-    let identity = |value: &str| match (&moves, crate::storage::TaskId::parse(value)) {
-        (Some(moves), Ok(_)) => moves.current(value),
+/// `current`: the ID a reference means today; old IDs of moved tasks name
+/// the task they became (DEV-183).
+fn apply_relationship_action(
+    current: Option<&dyn Fn(&str) -> String>,
+    action: &AutomationTagAction,
+    add: bool,
+    relationships: &mut crate::types::TaskRelationships,
+) {
+    let identity = |value: &str| match (current, crate::storage::TaskId::parse(value)) {
+        (Some(current), Ok(_)) => current(value),
         (None, Ok(id)) => id.canonical(),
         (_, Err(_)) => value.to_string(),
     };
@@ -4399,6 +4408,13 @@ mod run_note_tests {
 mod pending_outcome_tests {
     use super::*;
 
+    /// The project's task lock, held as another writer holds it: taken on a
+    /// thread of its own, so this thread's own lock checks don't see it.
+    fn held_by_another_writer(project: &Path) -> crate::storage::safety::StorageLock {
+        let project = project.to_path_buf();
+        std::thread::spawn(move || crate::storage::safety::acquire_storage_lock(&project, "task").unwrap()).join().unwrap()
+    }
+
     #[test]
     fn end_rules_resume_in_order_without_overtaking_a_blocked_comment() {
         let queue = tempfile::tempdir().unwrap();
@@ -4479,7 +4495,7 @@ mod pending_outcome_tests {
             provider: None,
             pause: None,
         };
-        let lock = crate::storage::safety::acquire_storage_lock(&tasks_dir.join("PX"), "task").unwrap();
+        let lock = held_by_another_writer(&tasks_dir.join("PX"));
         assert!(AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobCompleted, Some(job)).is_err());
         crate::services::agent_active_jobs::unregister(&tasks_dir, "no-outcome");
         AutomationService::apply_pending_outcomes(&tasks_dir);
@@ -4784,7 +4800,7 @@ mod pending_outcome_tests {
         };
         let status = || TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap().status.as_str().to_string();
 
-        let lock = crate::storage::safety::acquire_storage_lock(&tasks_dir.join("PX"), "task").unwrap();
+        let lock = held_by_another_writer(&tasks_dir.join("PX"));
         let err = AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobCompleted, Some(job)).unwrap_err();
         assert!(err.to_string().contains("the next worker or server applies it"), "{err}");
         crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");

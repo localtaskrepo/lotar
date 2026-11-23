@@ -48,16 +48,28 @@ const DEFAULT_AGENT_INSTRUCTIONS: &str = include_str!(concat!(env!("LOTAR_DOCS_D
 
 static JOB_COUNTER: AtomicU64 = AtomicU64::new(1);
 static ORCHESTRATOR_MODE: LazyLock<Mutex<AgentOrchestratorMode>> = LazyLock::new(|| Mutex::new(AgentOrchestratorMode::Standalone));
-static JOB_REGISTRY: LazyLock<Mutex<JobRegistry>> = LazyLock::new(|| {
-    Mutex::new(JobRegistry {
+static JOB_REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
+    Registry(Mutex::new(JobRegistry {
         jobs: HashMap::new(),
         active_by_ticket: HashMap::new(),
         cleaning: HashSet::new(),
         pending_queue: VecDeque::new(),
         running_count: 0,
         max_parallel_jobs: None,
-    })
+    }))
 });
+
+/// The job registry. Worktree cleanup holds it through git, so a thread that
+/// holds a task or sprint lock must not wait for it (DEV-643, DEV-815).
+struct Registry(Mutex<JobRegistry>);
+
+impl Registry {
+    fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, JobRegistry>> {
+        crate::storage::safety::check_no_storage_lock("waiting for the job registry");
+        self.0.lock()
+    }
+}
+
 /// Signalled when a `CleanupClaim` ends.
 static CLEANUP_FINISHED: Condvar = Condvar::new();
 /// Event log lines queued under `JOB_REGISTRY` in sequence order and written
@@ -4036,6 +4048,7 @@ pub(crate) fn run_waiting_command(ticket_id: &str, tasks_dir: &std::path::Path, 
     if let Some(reason) = skipped {
         return note(false, format!("{ticket_id} waits ({waiting}), but agent.worktree.waiting_run (`{command_line}`) ran nothing: {reason}."));
     }
+    crate::storage::safety::check_no_storage_lock("agent.worktree.waiting_run");
     let notes = worktrees
         .iter()
         .map(|wt| {
@@ -5568,6 +5581,7 @@ fn run_command(
     };
     command.env.extend(env);
     run_inputs::record(job_id, run_inputs::command_inputs(job_prompt, run_inputs::agent_profile_of(job_id), profile, working_dir, command.env.keys().cloned()));
+    crate::storage::safety::check_no_storage_lock("the agent command");
     let mut cmd = Command::new(&command.program);
     cmd.args(&command.args).envs(command.env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.current_dir(working_dir);
@@ -5747,6 +5761,7 @@ fn run_session(
     ticket_id: &str,
     context_messages: &mut Vec<crate::services::agent_context_service::AgentContextMessage>,
 ) -> RunEnd {
+    crate::storage::safety::check_no_storage_lock("the agent session");
     let mut session_profile = match crate::services::agent_runner::session_profile(profile, env) {
         Ok(converted) => converted,
         Err(err) => return RunEnd::Failed(err.to_string()),
@@ -5981,6 +5996,7 @@ fn t3_thread_title(ticket_id: &str, task: Option<&crate::api_types::TaskDTO>, th
 
 /// The `thread` object of `t3 thread show <thread> --json`.
 fn t3_thread_show(program: &std::path::Path, env: &[(String, String)], cwd: &std::path::Path, thread: &str) -> Option<serde_json::Value> {
+    crate::storage::safety::check_no_storage_lock("t3 thread show");
     if let Some(ssh) = crate::services::agent_hosts::thread_route(thread) {
         let shown = ssh.run(&format!("t3 thread show {} --json --messages 0", crate::services::agent_hosts::quote(thread))).ok()?;
         let mut shown: serde_json::Value = serde_json::from_str(shown.trim()).ok()?;

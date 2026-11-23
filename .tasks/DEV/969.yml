@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:34:33.223475+00:00
-modified: 2026-12-05T01:08:48.631350+00:00
+modified: 2026-12-05T01:25:40.994416+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -27,6 +27,9 @@ relationships:
   - DEV-1032
   - DEV-978
   - DEV-998
+  - DEV-604
+  - DEV-977
+  - DEV-962
 comments:
 - date: 2026-12-01T16:50:03.125629+00:00
   author: claude
@@ -2504,6 +2507,29 @@ comments:
 - date: 2026-12-05T01:08:48.631350+00:00
   author: automation
   text: Waited 3 s for the machine's check lock, held by the merge agent of STD-534 (job job-20261204T235342.143Z-5, pid 76380), since 00:09 UTC; the merge agent starts now.
+- date: 2026-12-05T01:21:22.651523+00:00
+  author: claude
+  text: |-
+    Merged: DEV-969 is on main as `0f7a14bd9`. Not pushed yet because the main checkout has another session's uncommitted work.
+
+    - **Rebase:** `.config/nextest.toml` conflicted. Both sides added different tests to the `wall-clock` list (main: 5 `hosted::tests`; DEV-969: 4 T3 timeout and end-work tests). I kept all 9 entries. Nothing else conflicted.
+    - **Install:** `npm ci` passed in the worktree.
+    - **Checks on rebased `9e944d02e`, all passed:** `npm run -s lint:agent`, `npm run -s test:agent` (nextest: 2795 tests passed), `npm run -s smoke` (417 tests passed).
+    - **Landed:** `git merge --ff-only` to `9e944d02e`. I then amended the `.tasks` changes into that commit (DEV-604, 961, 969, 977, 978, 998, 1032), which made it `0f7a14bd9`.
+    - **Trust:** not needed. The merge changes no rules or config.
+    - **Push:** not done. The main checkout has uncommitted changes from another session (`view/components/QuestionPrompt.vue`, new `view/__tests__/QuestionPrompt.spec.ts`). 5 commits are waiting to be pushed: DEV-998, DEV-978 (2), DEV-977 and DEV-969.
+  report:
+    commits:
+    - hash: 0f7a14bd9
+      what: DEV-969 fix merged to main, with the .tasks ticket changes amended in
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: 'DEV-984: check the first ''end work took'' line in a job log after the release'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaabda19eeb28831ee85c9dab19d06a8170ca92b1adf2438cf81ea518930b8e09
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aea0cd04cfd439e11003b8c739df972e9ca53a9644a3f98c5898961ad0c86ce62
@@ -2530,8 +2556,7 @@ description: |-
 tags:
 - health
 - agents
-- review-returned
-- review-returned-twice
+- live-pending
 custom_fields:
   finding: agent-job:end-work-blocks
 history:
@@ -5185,3 +5210,25 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T01:21:22.651523+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:21:23.192353+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977"]}'
+- at: 2026-12-05T01:21:29.256879+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agents, review-returned, review-returned-twice
+    new: health, agents, live-pending
+- at: 2026-12-05T01:25:40.994416+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977","DEV-962"]}'

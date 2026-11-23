@@ -68,6 +68,7 @@ fn send(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path,
 /// Run a request against the T3 Code server of the agent host.
 fn with_remote_session<T>(ssh: &crate::services::agent_hosts::Ssh, scope: &str, request: impl FnOnce(&str, &str) -> Result<T, String>) -> Result<T, String> {
     let limit = t3_limit(CLI_TIMEOUT);
+    crate::storage::safety::check_no_storage_lock("remote t3 session");
     let runtime = ssh
         .run_within(r#"cat "${T3CODE_HOME:-$HOME/.t3}/userdata/server-runtime.json""#, limit)
         .map_err(|err| format!("T3 Code's server on {} isn't running: {err}", ssh.target))?;
@@ -423,6 +424,7 @@ fn t3(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, a
 }
 
 fn t3_within(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, args: &[&str], timeout: Duration) -> Result<Vec<u8>, String> {
+    crate::storage::safety::check_no_storage_lock("t3");
     let mut command = Command::new(program);
     command.args(prefix).args(args).envs(env.iter().map(|(key, value)| (key, value))).current_dir(cwd);
     let output = crate::utils::git::output_within(&mut command, timeout).map_err(|err| match err.kind() {

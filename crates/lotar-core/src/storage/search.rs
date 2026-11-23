@@ -43,6 +43,7 @@ impl StorageSearch {
             return Some((*hit.task).clone());
         }
 
+        crate::storage::task::parsing();
         let task = match serde_yaml_ng::from_str::<Task>(&content) {
             Ok(task) => task,
             // Hand-written files may leave out `created` or spell enums in
@@ -66,6 +67,16 @@ impl StorageSearch {
             cache.insert(cache_key, CachedTask { content, task: Arc::new(task.clone()) });
         }
         Some(task)
+    }
+
+    /// The task in `path` when its current content was parsed before, by
+    /// [`Self::load_task_file`]; `None` when it was not, so nothing is parsed
+    /// here. For readers under the storage locks, which must not parse
+    /// (DEV-815).
+    pub fn cached_task_file(path: &Path) -> Option<Task> {
+        let content = fs::read_to_string(path).ok()?;
+        let cache = task_cache().read().ok()?;
+        cache.get(path).filter(|hit| hit.content == content).map(|hit| (*hit.task).clone())
     }
 
     /// Search for tasks based on filter criteria

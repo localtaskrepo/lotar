@@ -62,6 +62,73 @@ pub fn is_lock_contention(error: &std::io::Error, native_code: Option<i32>) -> b
     error.kind() == std::io::ErrorKind::WouldBlock || native_code.is_some_and(|code| error.raw_os_error() == Some(code))
 }
 
+thread_local! {
+    /// The task and sprint locks this thread holds, oldest first (DEV-815).
+    static HELD_LOCKS: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A storage lock; dropping it releases the lock. Task and sprint locks,
+/// which every CLI and web UI write waits for, are tracked per thread, so
+/// [`check_no_storage_lock`] can tell when a thread runs a child process
+/// under them (DEV-815).
+#[derive(Debug)]
+pub struct StorageLock {
+    file: File,
+    tracked: Option<PathBuf>,
+}
+
+impl StorageLock {
+    /// A lock file this thread has locked by its own means (the
+    /// relationship snapshot's shared locks), tracked like a task or sprint lock.
+    pub fn tracked(file: File, path: PathBuf) -> Self {
+        HELD_LOCKS.with(|held| held.borrow_mut().push(path.clone()));
+        Self { file, tracked: Some(path) }
+    }
+}
+
+impl std::ops::Deref for StorageLock {
+    type Target = File;
+    fn deref(&self) -> &File {
+        &self.file
+    }
+}
+
+impl Drop for StorageLock {
+    fn drop(&mut self) {
+        if let Some(path) = self.tracked.take() {
+            // A lock dropped on another thread than it was taken on is not
+            // in this thread's list; nothing to remove then.
+            let _ = HELD_LOCKS.try_with(|held| {
+                let mut held = held.borrow_mut();
+                if let Some(index) = held.iter().rposition(|entry| *entry == path) {
+                    held.remove(index);
+                }
+            });
+        }
+    }
+}
+
+/// The task and sprint locks this thread holds.
+pub fn held_storage_locks() -> Vec<PathBuf> {
+    HELD_LOCKS.try_with(|held| held.borrow().clone()).unwrap_or_default()
+}
+
+/// Called before this thread runs a child process (git, t3, an automation
+/// `run` command) or waits for something such a process holds up. Every
+/// write waits at most a few seconds for the task and sprint locks, so
+/// holding one meanwhile turns other writers away (DEV-643, DEV-815). Debug
+/// builds and tests panic with the locks and `what`; release builds go on.
+pub fn check_no_storage_lock(what: &str) {
+    if !cfg!(any(debug_assertions, test)) {
+        return;
+    }
+    let held = held_storage_locks();
+    if !held.is_empty() {
+        let held: Vec<String> = held.iter().map(|path| path.display().to_string()).collect();
+        panic!("{what} runs while this thread holds {}", held.join(", "));
+    }
+}
+
 /// Overrides how long [`acquire_storage_lock`] waits for a busy lock
 /// (milliseconds); used by tests.
 pub const STORAGE_LOCK_WAIT_ENV: &str = "LOTAR_STORAGE_LOCK_WAIT_MS";
@@ -72,12 +139,12 @@ const DEFAULT_STORAGE_LOCK_WAIT: Duration = Duration::from_secs(2);
 /// lock on success, error, or panic. The lock file itself must not be removed.
 /// Do not sweep atomic-write temp files here: other writers need not hold this
 /// lock, so even an exclusive lock does not prove that their temp files are orphaned.
-pub fn acquire_storage_lock(target_dir: &Path, lock_name: &str) -> std::io::Result<File> {
+pub fn acquire_storage_lock(target_dir: &Path, lock_name: &str) -> std::io::Result<StorageLock> {
     acquire_storage_lock_within(target_dir, lock_name, crate::utils::time::env_millis(STORAGE_LOCK_WAIT_ENV, DEFAULT_STORAGE_LOCK_WAIT))
 }
 
 /// [`acquire_storage_lock`] with its own wait for a busy lock.
-pub fn acquire_storage_lock_within(target_dir: &Path, lock_name: &str, wait: Duration) -> std::io::Result<File> {
+pub fn acquire_storage_lock_within(target_dir: &Path, lock_name: &str, wait: Duration) -> std::io::Result<StorageLock> {
     let lock_path = target_dir.join(format!(".{lock_name}.lock"));
     // Task, sprint and finding locks live one level below the tasks root (a
     // project folder, `@sprints`); give the root its runtime .gitignore (DEV-271).
@@ -97,7 +164,10 @@ pub fn acquire_storage_lock_within(target_dir: &Path, lock_name: &str, wait: Dur
     let contention_code = fs2::lock_contended_error().raw_os_error();
     loop {
         match file.try_lock_exclusive() {
-            Ok(()) => return Ok(file),
+            Ok(()) => {
+                let shared = matches!(lock_name, "task" | SPRINT_LOCK_NAME);
+                return Ok(if shared { StorageLock::tracked(file, lock_path) } else { StorageLock { file, tracked: None } });
+            }
             Err(e) if is_lock_contention(&e, contention_code) => {
                 if start.elapsed() >= wait {
                     return Err(std::io::Error::new(
