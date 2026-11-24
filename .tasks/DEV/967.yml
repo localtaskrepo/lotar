@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:24:16.197748+00:00
-modified: 2026-12-03T10:30:19.999561+00:00
+modified: 2026-12-03T12:27:19.988795+00:00
 relationships:
   depends_on:
   - DEV-972
+  - DEV-960
   blocks:
   - DEV-976
   - DEV-981
@@ -23,6 +24,7 @@ relationships:
   - DEV-867
   - DEV-972
   - DEV-1014
+  - DEV-820
 comments:
 - date: 2026-12-01T16:35:44.082669+00:00
   author: claude
@@ -510,6 +512,46 @@ comments:
       result: not_run
       reason: pending rollout
     next: Rebase onto main and run the merge gates. After rollout, verify port 47586 after a merge on the patched worker.
+- date: 2026-12-03T12:15:25.156141+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-967` is in `main`.
+
+    - Rebased `agent/DEV-967` onto `main` (`3bb2c6ba57ce`): `bca8fdb49044`
+    - Waited 77 min for the machine's check lock, held by lotar's merge checks of DEV-1014 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1014 (pid 1307), since 10:19 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-967` onto `main` (`e645e38c78c7`): `60db113990ac`
+    - Waited 3 min for the machine's check lock, held by lotar's merge checks of STD-429 in /Users/mallox/Development/.lotar-worktrees/standards/STD-429 (pid 1363), since 11:25 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `60db113990ac`
+    - Amended the pending `.tasks` changes into the merged commit: `f41b5a4478f2`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[fresh-credits:check-lock-held-after-job]`
+  report:
+    commits:
+    - hash: 96f97dfaf
+      what: 'DEV-1014 Smoke: ui.panel-safety spec''s route callback calls route.fetch after the context is disposed (unhandled rejection under load)'
+    - hash: e645e38c7
+      what: 'DEV-963 Agent queue: a usage-limit pause re-queues a fallback job pinned to the held provider, so it waits for that provider''s reset after the original provider is back'
+    - hash: f41b5a447
+      what: DEV-967 Check lock stays held after its merge job ended, so every full test run waits
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-03T12:20:34.520457+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9cf62be095ebd9140f0891d1258506529e861ab8f5175835ac70082290a4419
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0daa0647a8720d0f5157f7a3f552b389b2c970622854d0339a3f915907466d7
@@ -544,6 +586,7 @@ description: |-
 tags:
 - agents
 - health
+- live-pending
 custom_fields:
   finding: fresh-credits:check-lock-held-after-job
 history:
@@ -947,3 +990,29 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-03T12:15:25.156141+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:15:27.044872+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, health
+    new: agents, health, live-pending
+- at: 2026-12-03T12:20:30.679307+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014"]}'
+    new: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014"]}'
+- at: 2026-12-03T12:20:34.520457+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:27:19.988795+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014"]}'
+    new: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014","DEV-820"]}'

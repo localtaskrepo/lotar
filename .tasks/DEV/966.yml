@@ -1,11 +1,11 @@
 title: agent run --provider accepts a name the t3 runner can't launch, and the retry keeps it
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-03T10:25:12.688753+00:00
+modified: 2026-12-03T12:27:46.165988+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2324,8 +2324,52 @@ comments:
     Nothing for the owner here: DEV-972 is Done and the `@fix` job is queued (`lotar agent queue`).
 
     - The unblock at 10:22 put the ticket back to HelpNeeded, the status it had before Blocked; set InProgress for the queued job (DEV-994 repo health).
+- date: 2026-12-03T12:23:43.767703+00:00
+  author: claude
+  text: |-
+    Nothing to change: DEV-972 is Done, so the branch goes on to the merge.
+
+    - Branch `agent/DEV-966` (`b9cddceda`) already meets both done criteria (test `dev966_t3_claude_provider_and_a_retry_after_a_launch_without_thread`).
+    - It is behind main (`f41b5a447`) but merges without conflicts (`git merge-tree`); the merge agent rebases it.
+    - The earlier merge stopped only on `dev892_release_merge_done_test`, which DEV-972 fixed on main.
+- date: 2026-12-03T12:27:39.211196+00:00
+  author: codex
+  text: |-
+    Review: blocking. A refused T3 launch still retries the rejected provider on `b9cddceda`.
+
+    - `crates/lotar-agent/src/services/agent_runner.rs:208` and `crates/lotar-agent/src/services/agent_job_service.rs:4109` treat a saved `agent_session_asked` as a reason to continue. Harnessmux 0.5.0 saves that marker before calling T3 and leaves it on refusal. In a scratch repo against an MCP stub, `--agent fix --provider disabled-instance` failed with no thread ID and the marker set. `--agent fix-retry` with `session: continue` and provider `codex` sent `disabled-instance` again, even with the thread lookup returning an empty list.
+    - `crates/lotar-lib/tests/dev503_harness_jobs_test.rs:1364` succeeds first and then deletes `agent_session`. Success already clears `agent_session_asked`, so the fixture skips the failure state. Keep the alias assertion and add a refusal from the T3 stub followed by a distinct retry profile. Once recovery establishes that there is no thread, start on the retry profile and keep the failed round's log. Preserve recovery of a thread that did launch and the warm retry approved in STD-362.
+    - Reviewed the five-file diff, main history, ticket and related work, retry automation, owner decisions and help docs. The earlier DEV-972 test fix is already on main as `bf17ac289`. No UI change or follow-up ticket.
+    - `npm ci`, lint, build and all 115 targeted tests passed. The scratch refusal check exposes the gap above. Full test and smoke suites were left to merge.
+  report:
+    commits:
+    - hash: b9cddceda
+      what: reviewed branch tip
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo build --bin lotar
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(a_t3_)'
+      result: passed
+      reason: 8 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev503/) | test(/dev510/) | test(/t3/) | test(/session/)'
+      result: passed
+      reason: 107 tests
+    - command: T3 refusal and distinct retry profile (isolated MCP stub)
+      result: failed
+      reason: both launch requests used the rejected override
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: full suites run at merge under DEV-797
+    next: Exercise an actual launch refusal followed by a distinct retry profile; route the retry correctly after confirming no thread exists.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
 description: |-
   `lotar agent run <id> <prompt> --agent fix --provider claude` queues without complaint, though the profile's runner is t3 and T3 Code knows Claude only as `claudeAgent`. T3 then refuses the launch ("Provider instance \"claude\" is disabled for project ..."). The automatic `@fix-retry` keeps the bad provider and fails the same way, and the ticket lands on the owner as "Retry with which agent, or WontDo?". The fresh-credits session (standards STD-404) hit this on 28 tickets across five repos on 2026-12-01 at 16:12 UTC, and inbox triage filed standards STD-451 for it.
 
@@ -2343,6 +2387,7 @@ description: |-
 tags:
 - health
 - live-pending
+- review-returned
 custom_fields:
   finding: fresh-credits:provider-override-unchecked
 history:
@@ -4901,3 +4946,40 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
+- at: 2026-12-03T12:23:30.206622+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
+- at: 2026-12-03T12:23:43.767703+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:23:53.313630+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T12:27:39.211196+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:27:39.669247+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, review-blocked
+- at: 2026-12-03T12:27:46.165988+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, live-pending, review-blocked
+    new: health, live-pending, review-returned
