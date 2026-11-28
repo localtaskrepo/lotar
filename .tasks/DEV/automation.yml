@@ -30,6 +30,7 @@ automation:
               1. Read the ticket: what was found, how to check it, what done looks like. Run its check command (a
                  day's bundle, finding health:<date>, names one per finding: fix them all). After
                  a failed merge your branch may hold earlier commits (git log <main>..HEAD): build on them.
+                 A finding that "Recurs after <ID>": read that ticket and its commit first; fix why it didn't hold.
               2. Fix it the way this repo's AGENTS.md says: the smallest change, with targeted tests and checks for
                  what it changes, not the full suites: the merge runs them once (owner 2026-11-22, lotar DEV-797).
               3. Never delete or discard work that isn't saved elsewhere (unmerged commits, uncommitted changes,
@@ -68,6 +69,11 @@ automation:
                  Changed pages, components or styles: tag the ticket ui (lotar task edit ${{ticket.id}} --tag ui)
                  and attach the before and after screenshots of skill ui-review (lotar task reference add upload
                  ${{ticket.id}} <file>), linked in that comment; the reviewer blocks without them.
+                 Changed instructions, skills, rules, automation rules (configs/lotar/*.yml) or health checks
+                 (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
+                 fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
+                 gets told, which tickets still start). Check on: a date or event; not seen in this job: file a ticket
+                 for it, status Blocked, that due date, related (as STD-363).
     - name: "Health: start the light fix agent"
       when:
         all:
@@ -148,6 +154,11 @@ automation:
                  Changed pages, components or styles: tag the ticket ui (lotar task edit ${{ticket.id}} --tag ui)
                  and attach the before and after screenshots of skill ui-review (lotar task reference add upload
                  ${{ticket.id}} <file>), linked in that comment; the reviewer blocks without them.
+                 Changed instructions, skills, rules, automation rules (configs/lotar/*.yml) or health checks
+                 (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
+                 fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
+                 gets told, which tickets still start). Check on: a date or event; not seen in this job: file a ticket
+                 for it, status Blocked, that due date, related (as STD-363).
     # A Research ticket ends in a write-up with sources, one recommendation and a question for the owner, not a code
     # change (owner 2026-11-22, STD-305: "@research + new type", docs/decisions/2026-11-22-research-role.md). Anyone's,
     # not only an agent's; proposals, owner and recurring tickets wait as above. A write-up file gets the light source
@@ -269,7 +280,9 @@ automation:
                  agent wrote must cover what the ticket asked, not only what it built); each claim that relies on
                  something outside the change holds (another check, a config or rule that uses the code, "still
                  covered"); it decides nothing only the owner decides; a bug fix has a test that failed before it; no
-                 stray files, no second branch or copy of the same fix. Rerun the checks the fix agent names that
+                 stray files, no second branch or copy of the same fix. A change to instructions, skills, rules or
+                 checks: the diff keeps what the fix comment's "Must not change" line names, else blocking; the
+                 Predicts / Must not change / Check on lines missing: say so in the outcome (STD-390). Rerun the checks the fix agent names that
                  finish in a few minutes, targeted ones, not the full suites: the merge runs them once (owner
                  2026-11-22, lotar DEV-797). Put back whatever they change. When step 1 reviews the ticket branch,
                  this worktree is on the old commit: run them, and step 4's app, in a detached copy instead (git
