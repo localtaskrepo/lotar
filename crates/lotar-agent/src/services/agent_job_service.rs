@@ -7197,15 +7197,34 @@ fn finalize_cancelled_job(job_id: &str) {
         }
         record
     };
-    let _ = AgentLogService::write_status(
+    // The thread is the cancelled job's: no later look takes it over as the
+    // earlier job's (DEV-899).
+    let agent_session =
+        record.session_id.as_deref().and_then(|name| crate::services::agent_runner::registry().load(name).ok()).and_then(|session| session.agent_session);
+    let _ = AgentLogService::write_status_with_usage(
         &record.workspace_root,
         record.agent_logs_dir.as_deref(),
         job_id,
-        "cancelled",
-        record.finished_at.as_deref().unwrap_or_default(),
-        record.exit_code,
-        record.summary.clone(),
+        crate::services::agent_log_service::JobStatusLine {
+            status: "cancelled".to_string(),
+            at: record.finished_at.clone().unwrap_or_default(),
+            exit_code: record.exit_code,
+            summary: record.summary.clone(),
+            usage: record.usage.clone(),
+            session_id: record.session_id.clone(),
+            worktree_path: record.worktree_path.clone(),
+            worktree_branch: record.worktree_branch.clone(),
+            ticket_commit: None,
+            agent_session: agent_session.clone(),
+            resumes_at: None,
+        },
     );
+    // harnessmux can't interrupt a T3 Code thread, so its run went on after the cancel (DEV-899).
+    if record.runner == AgentRunnerKind::T3.as_str()
+        && let Some(thread) = agent_session.as_deref()
+    {
+        stop_cancelled_thread(job_id, &record.tasks_dir, thread);
+    }
     apply_job_end_rules(job_id, &record.ticket_id, &record.tasks_dir, AutomationEvent::JobCancelled, job_context_for(job_id));
     let prefix = crate::storage::TaskId::parse(&record.ticket_id).ok().map(|parsed| parsed.project);
     if let Ok(config) = crate::config::resolution::config_for_project(&record.tasks_dir, prefix.as_deref()) {
@@ -7214,6 +7233,20 @@ fn finalize_cancelled_job(job_id: &str) {
         run_waiting_command_for_job(job_id, &record.ticket_id, &record.tasks_dir, &config);
         cleanup_done_worktrees(&record.tasks_dir, &config);
     }
+}
+
+/// Stop the T3 Code run of a cancelled job's thread `thread`, and log the outcome in the job.
+fn stop_cancelled_thread(job_id: &str, tasks_dir: &std::path::Path, thread: &str) {
+    let Some((program, env, cwd)) = t3_cli(tasks_dir) else {
+        return;
+    };
+    let note = match crate::services::t3_thread_api::stop_thread(&program, &env, &cwd, thread, "lotar cancelled the thread's job") {
+        Ok(()) => format!("Stopped the T3 Code thread {thread}: its job was cancelled."),
+        Err(err) => format!("Could not stop the T3 Code thread {thread} of the cancelled job ({err}): stop it in T3 Code."),
+    };
+    update_job(job_id, |state| {
+        record_and_emit(state, "agent_job_progress", Some(note.clone()));
+    });
 }
 
 /// Commit whatever a successful worktree job left uncommitted on its

@@ -1,17 +1,19 @@
 title: Refuse Done before a ticket’s commit is on main and its live step is complete
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-11-30T01:11:39.931735+00:00
-modified: 2026-12-05T00:16:05.787858+00:00
+modified: 2026-12-05T14:38:03.159071+00:00
 relationships:
   related:
   - standards:STD-416
   - DEV-296
   - DEV-966
   - DEV-1036
+  - DEV-1070
+  - DEV-1025
 comments:
 - date: 2026-11-30T01:25:32.420423+00:00
   author: codex
@@ -137,6 +139,18 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: 'After the lotar release: add the two refusal rules to standards configs/lotar/automation.yml and make scripts/live.ts remove live-pending before it sets Done'
+- date: 2026-12-05T14:37:53.278002+00:00
+  author: claude
+  text: |-
+    Review: passed. The `updating` hook with `refuse` and `work: { landed }` do what you chose (automation, no done_guard config), with tests.
+
+    - Read: `git log main..HEAD` (one commit, `10efcde96`), its diff, comments #1–#10, STD-416, INBOX-889, standards `scripts/live.ts` and `repos.json`.
+    - The check runs in `TaskService::update_composed_inner` (`crates/lotar-tasks/src/services/task_service.rs:1486`), so CLI, REST (`routes/tasks.rs`), MCP, rules' `set` and job ends all go through it. `status: Done` only matches a change to Done (`automation_matching.rs`, OnChange), so editing an already-Done ticket isn't refused.
+    - A refused job-end step is dropped, not retried (`finish_end_action`), so no comment loop like DEV-1025.
+    - The web rule editor lists `updating` as an unsupported hook and keeps the rule as it is, like `tell_agent`.
+    - Reran: `npm ci` (passed); `cargo nextest run --workspace -E 'test(/dev955|automation|task_noop|dev950|dev241/)'`: 232 passed. Lint not rerun (the fix agent's run passed, and the merge runs it).
+    - Not on yet: no rules are configured anywhere until standards adds them after the release. Filed [STD-593](https://standards.pyxzl.net/task/STD-593): live.ts untags `live-pending` before Done, then add the rules.
+    - Minor, filed [DEV-1070](https://lotar.pyxzl.net/task/DEV-1070): when a refusal stops a rule's or job end's change, it only shows in stderr. Nothing goes on the ticket, so it stays put with no reason given.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A144e76a78b3f7c89be8109d14d4374caaa02086ca75de7ce038cdd65eea6bed0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9966e382fd94704c0ee9a8f3bed4dbe05d8eab89d66647ca953e1148094c9c0f
@@ -309,3 +323,26 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-05T14:37:35.217767+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1070"]}'
+- at: 2026-12-05T14:37:53.278002+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T14:37:53.719510+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1025"]}'
+- at: 2026-12-05T14:38:03.159071+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

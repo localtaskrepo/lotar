@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T14:08:41.238397+00:00
-modified: 2026-12-05T13:37:52.150206+00:00
+modified: 2026-12-05T14:55:51.985204+00:00
 relationships:
   related:
   - DEV-626
@@ -208,6 +208,9 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-899` onto `main` conflicts in `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-899` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-05T14:55:51.985204+00:00
+  author: automation
+  text: Waited 78 min for the machine's check lock, held by lotar's merge checks of STD-581 in /Users/mallox/Development/.lotar-worktrees/standards/STD-581 (pid 69701), since 13:08 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c591e83dc727ece32c20f9c50db36de148fef6b9a6bd7ee07c19dce02ceba73
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e90595f4ca83d90a05e6f46792fccaeb17b4f1a59987f1e36d35abbc672ab30
@@ -408,6 +411,10 @@ history:
     old: '@review-after-claude'
     new: '@merge'
 - at: 2026-12-05T13:37:52.150206+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T14:55:51.985204+00:00
   actor: automation
   changes:
   - field: comment_added

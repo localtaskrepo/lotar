@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T12:48:19.420425+00:00
-modified: 2026-12-05T14:24:34.495194+00:00
+modified: 2026-12-05T14:35:37.250630+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-1059
   - DEV-1060
@@ -15,6 +17,7 @@ relationships:
   - DEV-1068
   - DEV-1069
   - DEV-1034
+  - DEV-1017
 comments:
 - date: 2026-12-05T13:16:00.147162+00:00
   author: claude
@@ -261,6 +264,29 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-05T14:31:04.178018+00:00
+  author: claude
+  text: |-
+    Merged: `78378d404` is on `main` and pushed to origin.
+
+    - Smoke: lotar's two full runs failed in `ui.relationships.smoke.spec.ts` (Preferences "Dependencies" checkbox not found). It passed alone, the whole file passed, the whole wall-clock group passed (126), and a third full `npm run -s smoke` passed (421/421). The branch doesn't touch Preferences or the nav. This is the flake DEV-1017 is already fixing (InProgress); the spec is already in the wall-clock group.
+    - `test:agent`: lotar's rerun passed (the first run's SIGTERM in `done_archives_and_removes_versions_main_supersedes` didn't repeat). `lint:agent` passed in lotar's run. Neither was rerun.
+    - Fast-forward `9c4ae32ae..fddb021ab`, then `.tasks` changes amended in: `78378d404`.
+    - No rules or config changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 78378d404
+      what: 'Epics: child progress in show, list, web UI, parent: filter, auto-close'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-05T14:35:37.250630+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbd8a569a43195f6a1cd2ad0a3cffcc142195034d4540cbf49aa248a06c9f9d
 - attachment: before-list.a68c685884a0b57b21312d1bfca11922.png
@@ -326,8 +352,7 @@ description: |-
   - [x] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
 tags:
 - ui
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-12-05T12:48:20.122926+00:00
   actor: claude
@@ -831,3 +856,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1034"]}'
+- at: 2026-12-05T14:31:04.178018+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T14:31:04.911653+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1017"]}'
+- at: 2026-12-05T14:31:13.746007+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, review-returned, review-returned-twice
+    new: ui, live-pending
+- at: 2026-12-05T14:35:35.255073+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T14:35:37.250630+00:00
+  actor: automation
+  changes:
+  - field: comment_added

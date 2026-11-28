@@ -3,6 +3,7 @@
 //! waits for an answer is left alone. A shell script stands in for T3's CLI.
 //! DEV-836: lotar stops a second running thread, and every thread of a Blocked ticket, and a new job settles the
 //! failed threads of the ticket's earlier jobs (DEV-876: every ended one), through a fake of T3 Code's internal WebSocket API.
+//! DEV-899: a cancelled job stops its thread, and no takeover adopts it as an earlier job's.
 #![cfg(unix)]
 
 use crate::common::TestFixtures;
@@ -16,12 +17,14 @@ use std::time::{Duration, Instant};
 
 /// `t3 thread start` names the thread after `thread-id` and prints "Started."; `thread show <id>` prints
 /// `show-<id>.json`, after hanging for 20s when `hang-<id>` and `ended` exist ([`Harness::hang`]); `thread list` prints
-/// `list.json`; `auth session issue` prints a session. Every call goes to `calls`.
+/// `list.json`; `auth session issue` prints a session. A start runs while the process `hold` names does. Every call
+/// goes to `calls`.
 const FAKE_T3: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 echo "$1 $2" >> "$dir/calls"
 case "$1 $2" in
-  "thread start") cat > /dev/null; echo "Thread $(cat "$dir/thread-id")" >&2; echo "Started." ;;
+  "thread start") cat > /dev/null; echo "Thread $(cat "$dir/thread-id")" >&2
+    while [ -f "$dir/hold" ] && kill -0 "$(cat "$dir/hold")" 2>/dev/null; do sleep 0.05; done; echo "Started." ;;
   "thread send") cat > /dev/null; echo "Sent." ;;
   "thread show") [ -f "$dir/hang-$3" ] && [ -f "$dir/ended" ] && sleep 20; cat "$dir/show-$3.json" ;;
   "thread list") cat "$dir/list.json" ;;
@@ -573,4 +576,130 @@ fn settling_kept_threads_as_a_job_ends_stops_at_its_budget() {
     let given_up: Vec<&str> = logs.lines().filter(|line| line.contains("was not settled: T3 Code did not answer within")).collect();
     assert!(given_up.len() <= 1, "the budget is spent on the first thread at most: {given_up:?}");
     assert!(!logs.contains(&format!("{} was not settled", link("t3"))), "{logs}");
+}
+
+/// Start a CLI job of `fixer` on TEST-1 in the thread `thread`, cancel it from another process while its turn runs,
+/// and return the `thread.stop` commands T3 Code's server got.
+fn cancel_a_job_in(harness: &Harness, thread: &str) -> Vec<String> {
+    let tasks_dir = harness.fixtures.tasks_root.clone();
+    std::fs::write(harness.dir.join("thread-id"), thread).unwrap();
+    let starts = harness.calls().matches("thread start").count();
+    // The job's turn runs until the cancel.
+    let hold = harness.dir.join("hold");
+    std::fs::write(&hold, std::process::id().to_string()).unwrap();
+    let mut runner = std::process::Command::new(crate::common::lotar_bin())
+        .current_dir(harness.fixtures.get_temp_path())
+        .env_remove("RUST_TEST_THREADS")
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .args(["agent", "run", "TEST-1", "Go on", "--agent", "fixer", "--wait"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut job = None;
+    wait_for("the job's thread", || {
+        job = lotar::services::agent_active_jobs::for_ticket(&tasks_dir, "TEST-1").map(|job| job.job_id);
+        harness.calls().matches("thread start").count() == starts + 1
+    });
+    let job = job.expect("the job runs");
+    // T3 Code's server, which takes the stop.
+    harness.serve_t3();
+    let mut cancel = crate::common::lotar_cmd().unwrap();
+    cancel.current_dir(harness.fixtures.get_temp_path()).args(["agent", "cancel", &job]).assert().success();
+    wait_for("the job's end", || runner.try_wait().unwrap().is_some());
+    std::fs::remove_file(&hold).unwrap();
+    harness.commands().into_iter().filter(|command| command.starts_with("thread.stop ")).collect()
+}
+
+/// DEV-899: harnessmux can't interrupt a T3 Code thread, so a cancelled job's run went on, and its log named no
+/// thread: the look took the thread over as the job's before it, which had ended on the same thread.
+#[test]
+fn a_cancelled_job_stops_its_thread_and_no_takeover_follows() {
+    let harness = harness();
+    harness.run_job("fixer", "t1");
+    let stops = cancel_a_job_in(&harness, "t1");
+    assert_eq!(stops, ["thread.stop t1"], "the cancel stops the thread's run");
+
+    // T3 Code still runs the thread.
+    harness.list(&[("t1", "running")]);
+    harness.show("t1", "running", Some("r3"), 0, "Working.");
+    AgentJobService::adopt_resumed_t3_threads(&harness.fixtures.tasks_root);
+    assert!(lotar::services::agent_active_jobs::for_ticket(&harness.fixtures.tasks_root, "TEST-1").is_none(), "no job takes the thread over");
+    assert_eq!(harness.comments_with("lotar takes it over"), 0, "{:?}", harness.task().comments);
+}
+
+/// DEV-899: the ticket's newest job was cancelled in its own thread t2; T3 Code then runs t1 of the job before it
+/// again (a restart resumed it). The cancel stopped the ticket's work, so no job takes t1 over.
+#[test]
+fn a_cancelled_newest_job_keeps_an_earlier_thread_from_a_takeover() {
+    let harness = harness();
+    // Another profile's session keeps t1, which a takeover would resume.
+    harness.run_job("other", "t1");
+    let stops = cancel_a_job_in(&harness, "t2");
+    assert_eq!(stops, ["thread.stop t2"], "the cancel stops its own thread's run");
+
+    harness.list(&[("t1", "running")]);
+    harness.show("t1", "running", Some("r3"), 0, "Working.");
+    AgentJobService::adopt_resumed_t3_threads(&harness.fixtures.tasks_root);
+    assert!(lotar::services::agent_active_jobs::for_ticket(&harness.fixtures.tasks_root, "TEST-1").is_none(), "no job takes t1 over");
+    assert_eq!(harness.comments_with("T3 Code runs the thread"), 0, "{:?}", harness.task().comments);
+}
+
+impl Harness {
+    fn assign(&self, assignee: &str) {
+        let patch = lotar::api_types::TaskUpdate { assignee: Some(assignee.into()), ..Default::default() };
+        TaskService::update(&mut self.fixtures.create_storage(), "TEST-1", patch).unwrap();
+    }
+
+    /// Record the ticket's jobs as ended waiting for an answer: the job handed the ticket back (exit code 2).
+    fn jobs_waited_for_an_answer(&self) {
+        let logs = self.fixtures.tasks_root.join("@agent-logs");
+        for entry in std::fs::read_dir(&logs).unwrap().flatten().filter(|entry| entry.path().extension().is_some_and(|ext| ext == "jsonl")) {
+            let log = std::fs::read_to_string(entry.path()).unwrap();
+            let changed = log.replace("\"status\":\"completed\"", "\"status\":\"failed\"").replace("\"exit_code\":0", "\"exit_code\":2");
+            assert_ne!(log, changed, "the log has an end status");
+            std::fs::write(entry.path(), changed).unwrap();
+        }
+    }
+}
+
+/// DEV-899: the ticket went to a person; T3 Code runs a thread of an earlier job again (a restart resumed it). The
+/// person has the ticket now (owner 2026-12-03), so no job takes the thread over.
+#[test]
+fn a_ticket_assigned_to_a_person_keeps_its_assignee_and_no_thread_is_taken_over() {
+    let harness = harness();
+    harness.run_job("fixer", "t1");
+    harness.assign("mallox");
+    let comments = harness.task().comments.len();
+
+    harness.list(&[("t1", "running")]);
+    harness.show("t1", "running", Some("r2"), 0, "Working.");
+    let tasks_dir = harness.fixtures.tasks_root.clone();
+    AgentJobService::adopt_resumed_t3_threads(&tasks_dir);
+
+    assert!(lotar::services::agent_active_jobs::for_ticket(&tasks_dir, "TEST-1").is_none(), "no job takes the thread over");
+    assert_eq!(harness.task().assignee.as_deref(), Some("mallox"));
+    assert_eq!(harness.task().comments.len(), comments, "{:?}", harness.task().comments);
+}
+
+/// DEV-899: the job handed the ticket back to its reporter to wait for an answer in its thread; the answer there
+/// starts a new turn, which a job takes over, so its outcome reaches the ticket (owner 2026-12-03: "Only a thread
+/// whose job handed the ticket back for an answer").
+#[test]
+fn an_answered_thread_on_a_ticket_assigned_to_a_person_is_taken_over() {
+    let harness = harness();
+    harness.run_job("fixer", "t1");
+    harness.jobs_waited_for_an_answer();
+    harness.assign("owner");
+
+    harness.list(&[("t1", "running")]);
+    harness.show("t1", "running", Some("r2"), 0, "Working.");
+    let tasks_dir = harness.fixtures.tasks_root.clone();
+    AgentJobService::adopt_resumed_t3_threads(&tasks_dir);
+
+    assert_eq!(harness.task().assignee.as_deref(), Some("@fixer"), "the ticket goes back to the job's profile");
+    let job = lotar::services::agent_active_jobs::for_ticket(&tasks_dir, "TEST-1").expect("a job takes the answered thread over");
+    harness.show("t1", "completed", None, 0, "Finished.");
+    harness.list(&[("t1", "completed")]);
+    wait_for_end(&job.job_id);
 }

@@ -37,6 +37,8 @@ static LAST_LOOK: LazyLock<Mutex<HashMap<PathBuf, Instant>>> = LazyLock::new(|| 
 /// An ended `t3` job whose thread T3 Code runs again.
 struct Resumed {
     cancelled: bool,
+    /// The job handed the ticket back to wait for an answer in the thread.
+    answered: bool,
     ticket_id: String,
     job_id: String,
     agent: Option<String>,
@@ -128,6 +130,7 @@ fn ended_threads(tasks_dir: &Path) -> Vec<Resumed> {
         };
         let resumed = Resumed {
             cancelled: status.status == AgentJobStatus::Cancelled.as_str(),
+            answered: status.status == AgentJobStatus::Failed.as_str() && status.exit_code == Some(super::WAITS_FOR_ANSWER),
             ticket_id: ticket.canonical(),
             job_id: job.header.job_id,
             agent: job.header.agent_profile,
@@ -142,8 +145,8 @@ fn ended_threads(tasks_dir: &Path) -> Vec<Resumed> {
         };
         threads.insert(thread, resumed);
     }
-    // A cancelled job's thread runs on until it is stopped in T3 Code: the
-    // cancel said no job follows it.
+    // The cancel stopped its job's thread, and said no job follows it,
+    // should T3 Code still run it.
     threads.into_values().filter(|resumed| !resumed.cancelled).collect()
 }
 
@@ -440,7 +443,8 @@ fn note_failed(failures: &Path, name: &str, hosted: &[HostThread]) {
 
 /// The ticket's running threads, newest job's first: the first is taken over
 /// when no job runs or waits for the ticket and no thread of it waits for an
-/// answer, or left to the job queued for it; the others are stopped. On a Blocked ticket all are stopped. Under
+/// answer, or left to the job queued for it; the others are stopped. On a Blocked ticket all are stopped; on one
+/// assigned to a person only an answered thread is taken over. Under
 /// the ticket's lock, so one process handles them, once per run.
 fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>, program: &Path, env: &[(String, String)], cwd: &Path) {
     let Some(_lock) = crate::services::agent_active_jobs::lock_resumed_threads(tasks_dir, ticket_id) else {
@@ -465,6 +469,24 @@ fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>, program: 
             }
         }
         return;
+    }
+    // The cancel of the ticket's newest job stopped the work, so no thread of
+    // an earlier job takes it up again (DEV-899). Read under the lock, after
+    // T3 Code listed the threads, so a cancel since the jobs were read counts.
+    if newest_job_cancelled(tasks_dir, ticket_id) {
+        return;
+    }
+    // On a ticket assigned to a person, only an answer goes on as a job: the
+    // thread's job handed the ticket back to wait for it there. Any other
+    // thread is left to that person (owner 2026-12-03, DEV-899: "Only a
+    // thread whose job handed the ticket back for an answer").
+    let mut threads = threads;
+    if assigned_to_person(tasks_dir, ticket_id) {
+        let Some(at) = threads.iter().position(|resumed| resumed.answered) else {
+            return;
+        };
+        let answered = threads.remove(at);
+        threads.insert(0, answered);
     }
     let busy = AgentJobService::has_active_job_in(tasks_dir, ticket_id)
         || crate::services::agent_active_jobs::orphaned(tasks_dir).iter().any(|job| crate::storage::identity::aliases_match(&job.ticket_id, ticket_id));
@@ -524,6 +546,23 @@ fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>, program: 
             stop(tasks_dir, ticket_id, &resumed, &format!("beside {beside}"), program, env, cwd);
         }
     }
+}
+
+/// Whether the ticket is assigned to someone other than an agent profile (`@<profile>`).
+fn assigned_to_person(tasks_dir: &Path, ticket_id: &str) -> bool {
+    super::ticket_state(tasks_dir, ticket_id)
+        .and_then(|(_, assignee)| assignee)
+        .is_some_and(|assignee| !assignee.trim().is_empty() && !assignee.starts_with('@'))
+}
+
+/// Whether the ticket's newest job, of any runner, was cancelled.
+fn newest_job_cancelled(tasks_dir: &Path, ticket_id: &str) -> bool {
+    saved_jobs(tasks_dir)
+        .into_iter()
+        .filter(|job| crate::storage::identity::aliases_match(&job.header.ticket_id, ticket_id))
+        .max_by(|a, b| a.header.created_at.cmp(&b.header.created_at))
+        .and_then(|job| job.status)
+        .is_some_and(|status| status.status == AgentJobStatus::Cancelled.as_str())
 }
 
 /// Stop a thread T3 Code runs again `why` ("beside the job …"), and comment

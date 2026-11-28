@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-04T14:24:34.014434+00:00
-modified: 2026-12-05T00:11:08.360864+00:00
+modified: 2026-12-05T14:34:10.838925+00:00
 relationships:
   related:
   - DEV-1001
@@ -74,6 +74,17 @@ comments:
       result: not_run
       reason: the merge runs them
     next: 'After the merged build is installed: lotar --project DEV task relationships repair --dry-run, then --apply --expected-revision <rev> on the main checkout (and QIS, STD, LOCA)'
+- date: 2026-12-05T14:34:03.274335+00:00
+  author: claude
+  text: |-
+    Review: blocking. New comments disappear from the activity feed (Activity drawer, `GET /api/activity/feed`), and the repair also removes the old ones from it.
+
+    - `crates/lotar-lib/src/services/audit_service.rs:606-680` (`build_tracked_activity_feed`) builds the feed only from history entries that are new in a commit (`extract_new_history_entries`). `:683-` (`build_untracked_activity_feed`) uses only history entries in the time window too. A comment showed up there only through its `comment_added` entry (`classify_change` → kind `comment`, shown as "Comment" in `view/components/ActivityDrawer.vue:134`). Without the entry, a commit that only adds comments has no feed item. After the repair runs, past comments vanish from the feed as well. The ticket said insights was the only other reader. That was wrong, and the change has no test for this.
+    - Fix: both feed builders also take the comments a commit adds, or the comments in the window (compared by `date`), as feed entries with a `comment` change and the comment's author. Add a test in `audit_service.rs` showing that a comment-only commit still appears in the feed. With that fix, the `history_signature` filter at `:233-241` still keeps the repair from replaying old activity.
+    - Otherwise the work meets "Done when": `push_comment` and the answer path write no marker (`task_service.rs`), the repair drops marker-only entries and keeps the other changes in mixed entries (`relationships.rs:1630`, test `relationship_repair_drops_comment_added_markers_and_keeps_other_changes`), insights counts comments once via `comments`/`comment_activity`, and the REST contract agrees across `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help docs. The DEV measurement ran on a copy (15.62 → 13.88 MB). The live run waits for the release, which is acceptable.
+    - Reran: `npm ci` (ok), `npx vitest run view/__tests__/insightsMetrics.spec.ts` (23 passed), and `cargo nextest run -p lotar-tasks -p lotar-lib -p lotar-core` filtered to relationship_repair, comment, history and activity tests (133 passed). Not run: full suites and smoke, which the merge runs.
+    - Not UI work: no page changes, so no screenshots needed.
+    - Instruction changes: none, so STD-390 doesn't apply.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a4c0e7216776f90444a0b445e1a839b3dc7d4082d817b7749dbd8800df89623
 description: |-
@@ -103,6 +114,8 @@ description: |-
   - [ ] A new comment or answer adds no `comment_added` history entry; the timeline and History tab look the same.
   - [ ] Insights' activity per actor counts comments from the comments list (test updated).
   - [ ] The repair removes marker-only entries from existing tickets; run on DEV with the file size before and after in a comment.
+tags:
+- review-returned
 history:
 - at: 2026-12-04T14:24:34.937574+00:00
   actor: claude
@@ -186,3 +199,22 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-05T14:34:03.274335+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T14:34:04.151536+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-05T14:34:10.838925+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned

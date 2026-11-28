@@ -1,0 +1,27 @@
+title: Refused automation changes leave no note on the ticket
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T14:37:33.777288+00:00
+modified: 2026-12-05T14:37:36.458762+00:00
+relationships:
+  related:
+  - DEV-955
+  - DEV-1025
+description: |-
+  Found in the DEV-955 review: when an `updating` rule refuses a change made by another rule's `set` or by a job's end rules/outcome, the error only goes to stderr and the `automation_failed` event (`rule_failure`, `crates/lotar-agent/src/services/automation_service.rs`; `finish_end_action` drops the rest of the steps). The ticket stays where it was with nothing on it saying why: the silent stuck ticket DEV-955 set out to prevent.
+
+  Done when: a refused automation change leaves one comment (once, not per retry, see DEV-1025) on the ticket with the refusal text; a test covers a refused job-end Done.
+history:
+- at: 2026-12-05T14:37:36.024211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1025"]}'
+- at: 2026-12-05T14:37:36.458762+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
