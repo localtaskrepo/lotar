@@ -49,6 +49,20 @@
       </div>
     </div>
 
+    <UiCard
+      v-if="queue?.provider_holds?.length"
+      class="queue-card"
+      aria-label="Provider usage holds"
+      data-testid="agent-provider-holds"
+    >
+      <ul class="provider-holds">
+        <li v-for="hold in queue.provider_holds" :key="hold.provider">
+          <strong>{{ hold.provider }}</strong> held for usage until
+          <time :datetime="hold.until">{{ formatDate(hold.until) }}</time>
+        </li>
+      </ul>
+    </UiCard>
+
     <AgentSetupPanel
       v-if="profilesLoaded && !profiles.length"
       :installed="installedRunners"
@@ -1159,6 +1173,14 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.provider-holds {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .queue-card__header {

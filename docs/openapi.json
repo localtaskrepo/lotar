@@ -625,6 +625,35 @@
         }
       }
     },
+    "/api/agent-queue/hold": {
+      "post": {
+        "summary": "Set a timed provider usage hold, or release it with a current or past deadline",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AgentProviderHoldRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queue after updating the hold",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "$ref": "#/components/schemas/AgentQueueOverview" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
     "/api/agent-queue/move": {
       "post": {
         "summary": "Move a queued entry to the front, up, down or to the back; it keeps its prompt and settings",
@@ -10921,12 +10950,30 @@
           "jobs"
         ]
       },
+      "AgentProviderHoldRequest": {
+        "type": "object",
+        "properties": {
+          "provider": { "type": "string" },
+          "until": { "type": "string", "format": "date-time" }
+        },
+        "required": ["provider", "until"]
+      },
+      "AgentProviderHold": {
+        "type": "object",
+        "properties": {
+          "provider": { "type": "string" },
+          "since": { "type": "string", "format": "date-time" },
+          "until": { "type": "string", "format": "date-time" }
+        },
+        "required": ["provider", "since", "until"]
+      },
       "AgentQueueOverview": {
         "type": "object",
         "description": "The agent queue as `lotar agent queue` shows it.",
         "properties": {
           "worker_state": {"type": "string", "enum": ["active", "stopped", "idle"]},
           "reason": {"type": "string", "nullable": true, "description": "What the waiting tickets wait for."},
+          "provider_holds": {"type": "array", "description": "Active provider usage holds.", "items": {"$ref": "#/components/schemas/AgentProviderHold"}},
           "pending": {"type": "array", "description": "The waiting tickets in start order: priority, kind, arrival; moved entries keep their place. Entries being started come first.", "items": {"$ref": "#/components/schemas/AgentQueuedTicket"}},
           "waiting_for_prerequisites": {"type": "array", "items": {"$ref": "#/components/schemas/AgentParkedTicket"}}
         },
@@ -10945,7 +10992,7 @@
           "priority": {"type": "string", "nullable": true, "description": "The ticket's priority when the entry was queued."},
           "pinned": {"type": "boolean", "description": "Moved by hand, or a paused job's retry: it keeps its place."},
           "starting": {"type": "boolean", "description": "A worker is starting its job: it can't be moved."},
-          "waits_for": {"type": "string", "description": "What the ticket waits for: a queue worker, memory, a usage limit's reset, a paused queue, a free slot, its ticket's running job, or `starting`."}
+          "waits_for": {"type": "string", "description": "What the ticket waits for: a queue worker, memory, a usage limit's reset, a provider usage hold, a paused queue, a free slot, its ticket's running job, or `starting`."}
         },
         "required": ["ticket_id", "agent", "queued_at", "attempts", "kind", "pinned", "starting", "waits_for"]
       },

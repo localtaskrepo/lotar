@@ -119,6 +119,7 @@ fn wait_for_queue(ws: &Workspace, what: &str, done: impl Fn(&serde_json::Value) 
 /// A running `lotar serve`, stopped on drop.
 struct Server {
     child: Child,
+    origin: String,
     stderr: mpsc::Receiver<String>,
 }
 
@@ -137,8 +138,8 @@ fn serve(ws: &Workspace) -> Server {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            if line.contains("URL:") {
-                let _ = tx.send(());
+            if let Some((_, origin)) = line.split_once("URL:") {
+                let _ = tx.send(origin.trim().to_string());
             }
         }
     });
@@ -148,8 +149,9 @@ fn serve(ws: &Workspace) -> Server {
             let _ = err_tx.send(line);
         }
     });
-    let server = Server { child, stderr: err_rx };
-    assert!(rx.recv_timeout(Duration::from_secs(60)).is_ok(), "lotar serve did not start");
+    let origin = rx.recv_timeout(Duration::from_secs(60)).unwrap_or_default();
+    let server = Server { child, origin, stderr: err_rx };
+    assert!(!server.origin.is_empty(), "lotar serve did not start");
     server
 }
 
@@ -170,6 +172,69 @@ fn queue_reports_a_stopped_worker() {
     let out = lotar(&ws).args(["agent", "queue"]).output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.contains("Worker: stopped"), "{text}");
+}
+
+#[test]
+fn dev956_api_job_under_a_usage_hold_survives_serve_restart() {
+    let ws = workspace("");
+    assert!(lotar(&ws).args(["agent", "queue", "hold", "command", "--until", "2099-12-01T16:00:00Z"]).status().unwrap().success());
+    let server = serve(&ws);
+    let jobs = |server: &Server| format!("{}/api/jobs", server.origin.trim_end_matches('/'));
+    let submitted: serde_json::Value = ureq::post(jobs(&server))
+        .send_json(serde_json::json!({"ticket_id": "TEST-1", "agent": "quick", "prompt": "Run after restart"}))
+        .unwrap()
+        .body_mut()
+        .read_json()
+        .unwrap();
+    let job = &submitted["data"]["job"];
+    assert_eq!(job["status"], "queued", "{submitted}");
+    let id = job["id"].as_str().unwrap();
+
+    let before: serde_json::Value = ureq::get(jobs(&server)).call().unwrap().body_mut().read_json().unwrap();
+    let wait = &before["data"]["queue"]["pending"][0]["waits_for"];
+    assert!(wait.as_str().is_some_and(|why| why.contains("command usage hold")), "{before}");
+    drop(server);
+    let server = serve(&ws);
+    let after: serde_json::Value = ureq::get(jobs(&server)).call().unwrap().body_mut().read_json().unwrap();
+    assert_eq!(after["data"]["queue"]["pending"][0]["ticket_id"], "TEST-1", "{after}");
+    assert_eq!(after["data"]["queue"]["pending"][0]["waits_for"], *wait);
+    let detail = |server: &Server| -> serde_json::Value { ureq::get(format!("{}/get?id={id}", jobs(server))).call().unwrap().body_mut().read_json().unwrap() };
+    assert_eq!(detail(&server)["data"]["job"]["last_message"], *wait);
+    assert!(!ws.marker.exists());
+
+    assert!(lotar(&ws).args(["agent", "queue", "hold", "command", "--until", "2000-01-01T00:00:00Z"]).status().unwrap().success());
+    assert!(wait_for(&ws.marker, Duration::from_secs(15)), "the held API job was lost");
+    wait_for_queue(&ws, "the worker did not finish", |queue| queue["worker_state"] == "idle");
+    assert_eq!(detail(&server)["data"]["job"]["status"], "completed");
+}
+
+#[test]
+fn dev956_held_api_job_can_be_cancelled_after_dispatch() {
+    let ws = workspace("agent:\n  memory_gate:\n    enabled: false\n");
+    assert!(lotar(&ws).args(["agent", "queue", "hold", "command", "--until", "2099-12-01T16:00:00Z"]).status().unwrap().success());
+    let server = serve(&ws);
+    let jobs = format!("{}/api/jobs", server.origin.trim_end_matches('/'));
+    let submitted: serde_json::Value = ureq::post(&jobs)
+        .send_json(serde_json::json!({"ticket_id": "TEST-1", "agent": "slow", "prompt": "Wait for cancellation"}))
+        .unwrap()
+        .body_mut()
+        .read_json()
+        .unwrap();
+    let job = &submitted["data"]["job"];
+    assert_eq!(job["status"], "queued", "{submitted}");
+    let id = job["id"].as_str().unwrap();
+    let detail = || -> serde_json::Value { ureq::get(format!("{jobs}/get?id={id}")).call().unwrap().body_mut().read_json().unwrap() };
+
+    assert!(lotar(&ws).args(["agent", "queue", "hold", "command", "--until", "2000-01-01T00:00:00Z"]).status().unwrap().success());
+    assert!(wait_for(&ws.marker, Duration::from_secs(15)), "the held API job did not start");
+    assert_eq!(detail()["data"]["job"]["status"], "running");
+
+    let cancelled: serde_json::Value = ureq::post(format!("{jobs}/cancel")).send_json(serde_json::json!({"id": id})).unwrap().body_mut().read_json().unwrap();
+    assert_eq!(cancelled["data"]["cancelled"], true, "{cancelled}");
+    assert_eq!(cancelled["data"]["job"]["id"], id);
+    assert_eq!(cancelled["data"]["job"]["status"], "cancelled");
+    wait_for_queue(&ws, "the worker did not stop after cancellation", |queue| queue["worker_state"] == "idle");
+    assert_eq!(detail()["data"]["job"]["status"], "cancelled");
 }
 
 #[test]

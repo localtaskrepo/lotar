@@ -17,6 +17,7 @@ LoTaR runs agent CLIs (Claude Code, Codex CLI, Copilot CLI, T3 Code and the othe
 - `lotar agent queue move <TICKET> --first|--up|--down|--last [--agent <PROFILE>]` — change where a waiting ticket starts: to the front, one place up or down, or to the back. The entry keeps its profile, prompt and run settings. Pass `--agent` when the ticket waits for more than one profile. A ticket whose job is starting can't be moved. With `--format json` it prints the moved `entry`, its `position`, `total` and the `queue`, as `POST /api/agent-queue/move` answers. See [Queue order](#queue-order)
 - `lotar agent list-running [--all]` — list the running jobs of this tasks directory, or with `--all` those of every tasks directory on this machine (see [Jobs in other processes](#jobs-in-other-processes))
 - `lotar agent list-jobs [-n <LIMIT>]` — list job logs from disk. Each open [pause](#paused-queue) of the queue is named first (`pauses` in JSON). With `--format json` a job that waited in the queue has `queued_at`, when it was queued (also in `agent status`, `GET /api/jobs`); in a job log `created_at` is when it left the queue, `started_at` when its agent started, so `started_at - queued_at` is its whole wait. A job that `lotar serve` held as queued (a full slot, a memory or disk hold, a paused queue) keeps `created_at` equal to `queued_at` in that server's own record (`GET /api/jobs`, the Agents page), also once it runs and ends; its log, and with it `list-jobs` and the other processes, has the time it started
+- `lotar agent queue hold <PROVIDER> --until <RFC3339>` — set or replace a [provider usage hold](#provider-usage-holds). Use a current or past time to release it early. With `--format json` it returns the same queue overview as `POST /api/agent-queue/hold`
 - `lotar agent queue holds` — list the [memory gate](#memory-gate)'s holds, oldest first: `since`, `until` (`now` for the hold in effect), `minutes` and the reason. JSON: `holds`, each with `reason`, `since`, `until` and `seconds`
 - `lotar agent check [--status <value>] [--assignee <handle>]`
 - `lotar agent worktree list` — list agent worktrees
@@ -280,6 +281,29 @@ Some failures would fail every job like it: commit signing that can't reach its 
 - **Resume.** The first job the pause holds that completes ends it (and every other pause that held it), and the held jobs start as slots allow. A retry that fails the same way pauses again for another interval; one that fails another way runs the `job_failed` rules, and the pause stays.
 - The pause is kept in the queue's state file (next to the job records), so the server, the queue worker and later processes see it, also after a restart. `lotar agent queue` and `lotar agent list-jobs` show each open pause: the reason, since when, the next try and the job that paused it (JSON: `pauses`, a list of `reason`, `provider` for a login pause, `message`, `since`, `next_try_at`, `job_id`, `ticket_id`).
 - **Notices.** Every paused job runs its `job_paused` rules: the job that opens a pause, each try that fails the same way, and a job that already ran when the pause opened and fails the same way. The jobs the pause holds don't start, so they run none. Only the job that opened the pause matches `job: { pause: auth }` (or `signing`, `disk`; see [Job conditions](automation.md#job-conditions)), so a rule with it sends you one notice per pause, not one per ticket; `${{agent.provider}}` names the provider. Without such a rule nothing asks you and no retry tag is set: you see the pause in `list-jobs`. Sign in again (`claude auth login`, `codex login`), and the next try resumes the queue. A full disk that widens an open signing pause counts as opening one; a signing failure that joins an open disk pause doesn't.
+
+### Provider usage holds
+
+When a provider is low on credit, run `lotar agent queue hold claude --until 2026-12-01T16:00:00Z`, or send `POST /api/agent-queue/hold` with `{"provider":"claude","until":"2026-12-01T16:00:00Z"}`. Use the provider name, such as `claude` or `codex`. The T3 provider instance `claudeAgent` counts as `claude`. Holds apply to the given tasks directory and persist across restarts. Updating the deadline replaces the hold. At the deadline, jobs can start again as slots allow. Jobs already dispatched finish, and other providers can still start jobs. An unrelated login pause can outlast a usage hold.
+
+A T3 work profile can opt into another provider when the regular provider is held:
+
+```yaml
+agents:
+  fix:
+    runner: t3
+    provider: claudeAgent
+    model: sonnet
+    usage_fallback:
+      provider: codex
+      model: gpt-6.2-sol
+```
+
+The queue checks the hold at dispatch. For a T3 job that uses its project default, LoTaR resolves the provider and model before dispatch and passes that selection to the new thread. An API submission held for provider usage is stored in the shared queue, where its wait reason stays visible across server restarts. A job on an opted-in profile keeps its place, prompt, priority, run settings and attempt count. On the alternate provider it uses that provider's model and starts a fresh session, with the ticket's handoff context. If the alternate provider has a usage or login hold, the job waits. Once the regular provider's hold ends, jobs still waiting use the original settings. A job that would continue a session on the alternate provider starts a new thread on the regular provider, with a handoff.
+
+Review profiles, tickets in `Review` or `Reviewing`, and jobs whose rule or request explicitly sets a provider keep their selected provider. Use a review profile without a fallback for custom review stages. Retries that only make a commit or that resume a turn after a usage limit keep their original settings.
+
+`lotar agent queue` and the Agents page list open usage holds and show the hold in each affected entry's `waits_for`. CLI JSON and `GET /api/jobs` expose the open deadlines in `provider_holds` (in `queue` for the API). `pauses` in CLI JSON also includes the holds as `reason: usage`, with their deadline in `next_try_at`.
 
 ### Usage limits
 

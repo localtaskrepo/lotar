@@ -169,6 +169,86 @@ pub(crate) fn list_threads(program: &Path, env: &[(String, String)], cwd: &Path,
     project_threads(&snapshot, project, environment.as_deref())
 }
 
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ModelSelection {
+    pub instance_id: String,
+    pub model: String,
+    #[serde(default)]
+    options: Vec<ModelOption>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct ModelOption {
+    id: String,
+    value: serde_json::Value,
+}
+
+impl ModelSelection {
+    pub(super) fn apply(&self, profile: &mut crate::config::types::AgentProfileDetail) {
+        profile.provider = Some(self.instance_id.clone());
+        profile.model = Some(self.model.clone());
+        for option in &self.options {
+            let value = match &option.value {
+                serde_json::Value::String(value) => value.clone(),
+                serde_json::Value::Bool(value) => value.to_string(),
+                _ => continue,
+            };
+            profile.options.entry(option.id.clone()).or_insert(value);
+        }
+    }
+}
+
+/// The model T3 Code inherits for new threads in this project.
+pub(super) fn project_default(program: &Path, env: &[(String, String)], project: &Path) -> Result<ModelSelection, String> {
+    let home = t3_home(env)?;
+    let key = (home, project.canonicalize().unwrap_or_else(|_| project.to_path_buf()));
+    if let Some(result) =
+        PROJECT_DEFAULTS.lock().ok().and_then(|cache| cache.get(&key).filter(|(at, _)| at.elapsed() < Duration::from_secs(2)).map(|(_, result)| result.clone()))
+    {
+        return result;
+    }
+    let result = read_project_default(program, env, &key.0, &key.1);
+    if let Ok(mut cache) = PROJECT_DEFAULTS.lock() {
+        cache.insert(key, (Instant::now(), result.clone()));
+    }
+    result
+}
+
+type ProjectDefaults = std::collections::HashMap<(PathBuf, PathBuf), (Instant, Result<ModelSelection, String>)>;
+// Several tickets can share this selection on each queue-worker tick.
+static PROJECT_DEFAULTS: LazyLock<Mutex<ProjectDefaults>> = LazyLock::new(|| Mutex::new(ProjectDefaults::new()));
+
+fn read_project_default(program: &Path, env: &[(String, String)], home: &Path, project: &Path) -> Result<ModelSelection, String> {
+    let origin = server_origin(env)?;
+    let token = list_session(program, env, project, home)?;
+    let socket = connect(&origin, &token).inspect_err(|_| {
+        if let Ok(mut sessions) = LIST_SESSIONS.lock() {
+            sessions.remove(home);
+        }
+    })?;
+    let snapshot = shell_snapshot(socket)?;
+    let project = snapshot["projects"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|candidate| {
+            candidate["workspaceRoot"].as_str().is_some_and(|root| {
+                let candidate = Path::new(root);
+                candidate == project || candidate.canonicalize().is_ok_and(|candidate| candidate == project)
+            })
+        })
+        .ok_or_else(|| format!("no T3 Code project in the snapshot matches {}", project.display()))?;
+    let config = request_value(&origin, &token, "server.getConfig", &serde_json::json!({}))?;
+    let settings = &config["settings"];
+    let overrides = project["id"].as_str().and_then(|id| settings["projectSettingsOverrides"].get(id));
+    let selection = overrides
+        .and_then(|overrides| overrides.get("defaultModelSelection"))
+        .or_else(|| project.get("defaultModelSelection").filter(|value| !value.is_null() && settings["projectSettingsFolded"] != true))
+        .unwrap_or(&settings["defaultModelSelection"]);
+    serde_json::from_value(selection.clone()).map_err(|err| format!("could not read T3 Code's default model: {err}"))
+}
+
 /// The reasoning option advertised by the T3 Code server that will launch the thread.
 pub(crate) fn effort_option(
     program: &Path,

@@ -37,6 +37,8 @@ max-threads = 1
 filter = """
 test(/^agent_automation_integration_test::/)
 + test(/^agent_safety_test::/)
++ test(=dev592_queue_resumes_after_restart_test::dev956_api_job_under_a_usage_hold_survives_serve_restart)
++ test(=dev592_queue_resumes_after_restart_test::dev956_held_api_job_can_be_cancelled_after_dispatch)
 + test(/^dev604_queue_pauses_test::/)
 + test(/^dev605_merge_without_agent_test::/)
 + test(/^web_api_integration_test::sse_/)

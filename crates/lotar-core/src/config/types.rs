@@ -276,6 +276,13 @@ impl std::str::FromStr for AgentRunnerKind {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AgentUsageFallback {
+    pub provider: String,
+    pub model: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentProfileDetail {
@@ -298,6 +305,9 @@ pub struct AgentProfileDetail {
     /// provider instance id such as `claudeAgent` or `codex`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider: Option<String>,
+    /// Alternate T3 provider and model for jobs waiting on a timed usage hold.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub usage_fallback: Option<AgentUsageFallback>,
     /// `continue` runs the job in the ticket's session of this profile.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub session: Option<AgentSession>,

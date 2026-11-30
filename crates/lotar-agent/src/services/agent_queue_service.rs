@@ -1,15 +1,17 @@
 use crate::api_types::{
-    AgentJobCreateRequest, AgentParkedTicket, AgentQueueMove as QueueMove, AgentQueueMoveResponse, AgentQueueOverview, AgentQueueStats, AgentQueuedTicket,
+    AgentJobCreateRequest, AgentParkedTicket, AgentProviderHold, AgentQueueMove as QueueMove, AgentQueueMoveResponse, AgentQueueOverview, AgentQueueStats,
+    AgentQueuedTicket,
 };
 use crate::config::manager::ConfigManager;
+use crate::config::types::AgentUsageFallback;
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::services::agent_job_service::AgentJobService;
+use crate::services::agent_job_service::{AgentJobService, QueueRoute};
 use crate::services::disk_gate::DiskHold;
 use crate::services::memory_gate::MemoryHold;
 use crate::utils::time::{self, Rfc3339};
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -37,7 +39,7 @@ struct AgentQueueState {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     taken: Vec<AgentQueueEntry>,
     /// The open pauses: at most one for commit signing or a full disk, and
-    /// one per provider whose login fails (DEV-835).
+    /// one login pause per provider. Usage holds are stored in a sidecar.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pauses: Vec<QueuePause>,
     /// The one pause an older build kept, read into `pauses`.
@@ -47,6 +49,17 @@ struct AgentQueueState {
     /// once its ticket's prerequisites are done.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     parked: Vec<ParkedEntry>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum QueueSidecar {
+    Holds(Vec<QueuePause>),
+    HoldsAndJobs {
+        holds: Vec<QueuePause>,
+        // Ticket ID, then enqueue time: v0.16.3 preserves both on a move.
+        job_ids: BTreeMap<String, BTreeMap<String, String>>,
+    },
 }
 
 /// Why the queue holds jobs back (DEV-604).
@@ -60,6 +73,8 @@ pub enum PauseReason {
     /// A provider's login fails (expired, signed out): the jobs on that
     /// provider wait (DEV-835).
     Auth,
+    /// An operator set a deadline for this provider's usage hold.
+    Usage,
 }
 
 impl PauseReason {
@@ -68,6 +83,7 @@ impl PauseReason {
             Self::Signing => "signing",
             Self::Disk => "disk",
             Self::Auth => "auth",
+            Self::Usage => "usage",
         }
     }
 
@@ -75,8 +91,8 @@ impl PauseReason {
     /// signing and disk share one pause, a login pause is its provider's.
     fn joins(self, provider: Option<&str>, open: &QueuePause) -> bool {
         match (self, open.reason) {
-            (Self::Auth, PauseReason::Auth) => open.provider.as_deref() == provider,
-            (Self::Auth, _) | (_, PauseReason::Auth) => false,
+            (Self::Auth, Self::Auth) | (Self::Usage, Self::Usage) => open.provider.as_deref() == provider,
+            (Self::Auth | Self::Usage, _) | (_, Self::Auth | Self::Usage) => false,
             _ => true,
         }
     }
@@ -105,7 +121,9 @@ pub struct QueuePause {
     pub since: String,
     pub next_try_at: String,
     /// The job that paused the queue, and its ticket.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub job_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub ticket_id: String,
     /// The ticket whose job paused the queue or took the last try. While
     /// that job runs, also to its end after the pause, no try is due: it
@@ -116,12 +134,38 @@ pub struct QueuePause {
 
 impl QueuePause {
     pub fn retry_due(&self) -> bool {
-        time::parse_rfc3339(&self.next_try_at).ok().is_none_or(|at| at <= jiff::Timestamp::now())
+        self.reason != PauseReason::Usage && time::parse_rfc3339(&self.next_try_at).ok().is_none_or(|at| at <= jiff::Timestamp::now())
+    }
+
+    fn expired(&self) -> bool {
+        self.reason == PauseReason::Usage && time::parse_rfc3339(&self.next_try_at).is_ok_and(|at| at <= jiff::Timestamp::now())
+    }
+
+    fn provider_hold(&self) -> Option<AgentProviderHold> {
+        if self.reason != PauseReason::Usage {
+            return None;
+        }
+        Some(AgentProviderHold { provider: self.provider.clone()?, since: self.since.clone(), until: self.next_try_at.clone() })
+    }
+
+    pub fn waits_for(&self) -> String {
+        if let Some(hold) = self.provider_hold() {
+            return format!("waiting for the {} usage hold until {}", hold.provider, hold.until);
+        }
+        format!("waiting for the paused queue: {} since {}; one held job tries again at {}", self.describe(), self.since, self.next_try_at)
+    }
+
+    pub(super) fn waits_for_scope(&self, scope: &JobScope) -> String {
+        if self.reason == PauseReason::Usage && scope.provider == "t3" {
+            return "waiting to resolve T3 Code's default provider while a usage hold is active".to_string();
+        }
+        self.waits_for()
     }
 
     /// What failed, for notes and `waits_for`.
     pub fn describe(&self) -> String {
         match self.reason {
+            PauseReason::Usage => self.message.clone(),
             PauseReason::Signing => "commit signing fails".to_string(),
             PauseReason::Disk => "the disk is full".to_string(),
             PauseReason::Auth => format!("the {} login fails", self.provider.as_deref().unwrap_or("provider")),
@@ -133,7 +177,7 @@ impl QueuePause {
         match self.reason {
             PauseReason::Signing => "the jobs that commit".to_string(),
             PauseReason::Disk => "every job".to_string(),
-            PauseReason::Auth => format!("the jobs on {}", self.provider.as_deref().unwrap_or("its provider")),
+            PauseReason::Auth | PauseReason::Usage => format!("the jobs on {}", self.provider.as_deref().unwrap_or("its provider")),
         }
     }
 
@@ -143,17 +187,21 @@ impl QueuePause {
             PauseReason::Disk => true,
             PauseReason::Signing => scope.commits,
             PauseReason::Auth => self.provider.as_deref() == Some(scope.provider.as_str()),
+            PauseReason::Usage => !self.expired() && (self.provider.as_deref() == Some(scope.provider.as_str()) || scope.provider == "t3"),
         }
     }
 
     /// Whether the pause holds the queue entry back: a disk pause holds
     /// every entry, without reading its profile.
-    fn holds_entry(&self, tasks_dir: &Path, entry: &AgentQueueEntry) -> bool {
-        self.reason == PauseReason::Disk || self.holds(&entry_scope(tasks_dir, entry))
+    fn holds_entry(&self, tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause]) -> bool {
+        self.reason == PauseReason::Disk || self.holds(&entry_route(tasks_dir, entry, pauses).scope)
     }
 
     /// One line for `agent queue` and `agent list-jobs`.
     pub fn summary(&self) -> String {
+        if let Some(hold) = self.provider_hold() {
+            return format!("holding {} for usage until {} (since {})", hold.provider, hold.until, hold.since);
+        }
         format!(
             "paused since {} because {} (job {} on {}: {}); one held job tries again at {}",
             self.since,
@@ -230,6 +278,10 @@ pub struct AgentQueueEntry {
     pub prompt: String,
     pub queued_at: String,
     pub attempts: u32,
+    /// Identity returned to the caller of POST /api/jobs before dispatch.
+    /// Read inline IDs saved before they moved to the sidecar.
+    #[serde(default, skip_serializing)]
+    pub(crate) job_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -266,6 +318,12 @@ pub struct AgentQueueEntry {
     /// one whose start fails goes back there.
     #[serde(skip)]
     pub taken_from: Option<usize>,
+    /// The route chosen when the worker took the entry. The stored entry
+    /// keeps its original settings so a failed start can be tried again.
+    #[serde(skip)]
+    fallback: Option<AgentUsageFallback>,
+    #[serde(skip)]
+    pub(crate) t3_default: Option<super::t3_thread_api::ModelSelection>,
     /// When the entry's ticket was created: a ticket deleted and re-created
     /// under the same ID is another ticket, whose entry this is not (DEV-843).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -348,6 +406,7 @@ impl AgentQueueEntry {
             prompt: req.prompt.clone(),
             queued_at: time::now_rfc3339(),
             attempts: 0,
+            job_id: None,
             model: req.model.clone(),
             effort: req.effort.clone(),
             provider: req.provider.clone(),
@@ -360,6 +419,8 @@ impl AgentQueueEntry {
             priority: None,
             pinned: false,
             taken_from: None,
+            fallback: None,
+            t3_default: None,
             ticket_created: None,
         }
     }
@@ -420,7 +481,17 @@ impl WorkerState {
 impl AgentQueueService {
     #[expect(clippy::needless_pass_by_value, reason = "the caller hands this value over and does not use it afterwards")]
     pub fn enqueue(tasks_dir: &Path, req: AgentJobCreateRequest) -> LoTaRResult<bool> {
-        let mut entry = queue_entry(&req)?;
+        Self::enqueue_entry(tasks_dir, queue_entry(&req)?)
+    }
+
+    pub(crate) fn enqueue_job(tasks_dir: &Path, req: &AgentJobCreateRequest, id: &str, queued_at: &str) -> LoTaRResult<bool> {
+        let mut entry = queue_entry(req)?;
+        entry.job_id = Some(id.to_string());
+        entry.queued_at = queued_at.to_string();
+        Self::enqueue_entry(tasks_dir, entry)
+    }
+
+    fn enqueue_entry(tasks_dir: &Path, mut entry: AgentQueueEntry) -> LoTaRResult<bool> {
         entry.priority = ticket_priority(tasks_dir, &entry.ticket_id);
         entry.ticket_created = ticket_created(tasks_dir, &entry.ticket_id);
         let (ticket_id, agent, runner) = (entry.ticket_id.clone(), entry.agent.clone(), entry.runner.clone());
@@ -434,7 +505,14 @@ impl AgentQueueService {
             // An entry left by a deleted ticket whose ID this one reuses
             // gives way to this one (DEV-843).
             state.pending.retain(|item| !(same(item) && is_other_ticket(item, entry.ticket_created.as_deref())));
-            if state.pending.iter().any(same) {
+            if state.pending.iter().any(same)
+                || (entry.job_id.is_some()
+                    && state.pending.iter().chain(&state.taken).any(|item| {
+                        crate::storage::identity::aliases_match(&item.ticket_id, &ticket_id)
+                            && (item.job_id.is_some() || same(item))
+                            && !is_other_ticket(item, entry.ticket_created.as_deref())
+                    }))
+            {
                 return;
             }
             place(tasks_dir, &mut state.pending, entry.clone());
@@ -517,6 +595,19 @@ impl AgentQueueService {
     /// started yet, without modifying the queue.
     pub fn list_pending(tasks_dir: &Path) -> LoTaRResult<Vec<AgentQueueEntry>> {
         Ok(read_queue(tasks_dir)?.map(|state| state.taken.into_iter().chain(state.pending).collect()).unwrap_or_default())
+    }
+
+    pub(crate) fn remove_job(tasks_dir: &Path, id: &str) -> LoTaRResult<Option<AgentQueueEntry>> {
+        if !queue_file_path(tasks_dir).exists() {
+            return Ok(None);
+        }
+        let mut removed = None;
+        with_locked_queue(tasks_dir, |state| {
+            if let Some(index) = state.pending.iter().position(|entry| entry.job_id.as_deref() == Some(id)) {
+                removed = Some(state.pending.remove(index));
+            }
+        })?;
+        Ok(removed)
     }
 
     /// Remove all pending entries from the queue. Returns the number removed.
@@ -643,8 +734,8 @@ impl AgentQueueService {
         if pending.is_empty() {
             return (WorkerState::Active, held_in_memory(tasks_dir));
         }
-        if !pauses.is_empty() {
-            let summaries: Vec<String> = pauses.iter().map(QueuePause::summary).collect();
+        let summaries: Vec<String> = pauses.iter().filter(|pause| pause.reason != PauseReason::Usage).map(QueuePause::summary).collect();
+        if !summaries.is_empty() {
             return (WorkerState::Active, Some(format!("the queue is {}", summaries.join("; and "))));
         }
         if let Some(hold) = memory_hold {
@@ -776,6 +867,35 @@ impl AgentQueueService {
         paused.ok_or_else(|| LoTaRError::ValidationError("The queue could not be paused".to_string()))
     }
 
+    /// Set or replace a provider's usage hold. A deadline at or before now
+    /// releases it. Running jobs and failure pauses are unaffected.
+    pub fn hold_provider(tasks_dir: &Path, provider: &str, until: &str) -> LoTaRResult<()> {
+        let provider = provider.trim();
+        crate::services::agent_runner::validate_run_setting("provider", provider)?;
+        let provider = crate::services::agent_job_service::canonical_provider(provider);
+        let until = time::parse_rfc3339(until).map_err(|_| LoTaRError::ValidationError("The hold deadline must be an RFC 3339 timestamp".to_string()))?;
+        let now = jiff::Timestamp::now();
+        with_locked_queue(tasks_dir, |state| {
+            let open = state.pauses.iter().position(|pause| PauseReason::Usage.joins(Some(provider), pause)).map(|index| state.pauses.remove(index));
+            if until > now {
+                state.pauses.push(QueuePause {
+                    reason: PauseReason::Usage,
+                    provider: Some(provider.to_string()),
+                    message: format!("{provider} usage hold"),
+                    since: open.map_or_else(|| now.to_rfc3339(), |pause| pause.since),
+                    next_try_at: until.to_rfc3339(),
+                    job_id: String::new(),
+                    ticket_id: String::new(),
+                    trying: None,
+                });
+            }
+        })?;
+        if pending_count(tasks_dir)? > 0 {
+            Self::ensure_worker(tasks_dir)?;
+        }
+        Ok(())
+    }
+
     /// Queue the retry of a job first: one that stopped on a provider's
     /// usage limit starts at its `not_before` time (DEV-584), and other jobs
     /// run meanwhile; the queue itself stays open. A taken-over job whose
@@ -813,15 +933,15 @@ impl AgentQueueService {
         let mut taken = false;
         let _ = with_locked_queue(tasks_dir, |state| {
             let pending = &state.pending;
-            let held: Vec<&mut QueuePause> = state.pauses.iter_mut().filter(|pause| pause.holds(scope)).collect();
-            if held.is_empty()
-                || !held
-                    .iter()
-                    .all(|pause| pause.try_free(tasks_dir, Some(ticket_id), &running) && !pending.iter().any(|entry| pause.holds_entry(tasks_dir, entry)))
+            let mut held = state.pauses.iter().filter(|pause| pause.holds(scope)).peekable();
+            if held.peek().is_none()
+                || !held.all(|pause| {
+                    pause.try_free(tasks_dir, Some(ticket_id), &running) && !pending.iter().any(|entry| pause.holds_entry(tasks_dir, entry, &state.pauses))
+                })
             {
                 return;
             }
-            for pause in held {
+            for pause in state.pauses.iter_mut().filter(|pause| pause.holds(scope)) {
                 pause.next_try_at = next_try_at();
                 pause.trying = Some(ticket_id.to_string());
             }
@@ -838,7 +958,7 @@ impl AgentQueueService {
         }
         let mut ended = Vec::new();
         let _ = with_locked_queue(tasks_dir, |state| {
-            let (gone, open) = std::mem::take(&mut state.pauses).into_iter().partition(|pause| pause.holds(scope));
+            let (gone, open) = std::mem::take(&mut state.pauses).into_iter().partition(|pause| pause.reason != PauseReason::Usage && pause.holds(scope));
             ended = gone;
             state.pauses = open;
         });
@@ -1006,6 +1126,7 @@ impl QueueOverview {
             worker_state: self.state.as_str().to_string(),
             reason: self.reason.clone(),
             pending: self.pending.iter().map(|queued| queued.entry.to_api(queued.waits_for.clone(), queued.starting)).collect(),
+            provider_holds: self.pauses.iter().filter_map(QueuePause::provider_hold).collect(),
             waiting_for_prerequisites: self
                 .parked
                 .iter()
@@ -1039,9 +1160,6 @@ fn entries_wait_for(
     pauses: &[QueuePause],
     holds: Holds<'_>,
 ) -> Vec<String> {
-    if state != WorkerState::Active {
-        return vec!["waiting for a queue worker; start one with `lotar agent queue resume`".to_string(); pending.len()];
-    }
     let own = AgentJobService::active_jobs();
     let mut running: HashMap<String, String> = own.iter().cloned().collect();
     running.extend(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| (job.ticket_id, job.job_id)));
@@ -1052,6 +1170,13 @@ fn entries_wait_for(
             if taken.iter().any(|item| same_entry(item, entry)) {
                 return "starting".to_string();
             }
+            let scope = entry_route(tasks_dir, entry, pauses).scope;
+            if let Some(pause) = pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
+                return pause.waits_for_scope(&scope);
+            }
+            if state != WorkerState::Active {
+                return "waiting for a queue worker; start one with `lotar agent queue resume`".to_string();
+            }
             if let Some(hold) = holds.memory {
                 return format!("waiting for memory: {}", hold.describe());
             }
@@ -1061,8 +1186,8 @@ fn entries_wait_for(
             if let Some(at) = entry.waiting_until() {
                 return format!("waiting for a provider's usage limit to reset at {at}");
             }
-            if let Some(pause) = pauses.iter().find(|pause| pause.holds_entry(tasks_dir, entry)) {
-                return format!("waiting for the paused queue: {} since {}; one held job tries again at {}", pause.describe(), pause.since, pause.next_try_at);
+            if let Some(pause) = pauses.iter().find(|pause| pause.holds(&scope)) {
+                return pause.waits_for();
             }
             if let Some(slots) = slots.as_mut()
                 && !slots.take(entry)
@@ -1122,19 +1247,23 @@ fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<()> {
         return Ok(());
     }
     let last_try = entry.attempts >= MAX_ATTEMPTS;
-    let req = entry.request();
-    if !crate::services::automation_service::queued_stage_allows_start(tasks_dir, &req) {
+    let mut req = entry.request();
+    if let Some(fallback) = &entry.fallback {
+        AgentJobService::apply_fallback_request(&mut req, fallback);
+    }
+    if entry.job_id.is_none() && !crate::services::automation_service::queued_stage_allows_start(tasks_dir, &req) {
         return Ok(());
     }
     // A prerequisite can reopen while the job waits, and a check that failed
     // at assignment is tried again here (DEV-524). An open one parks the job
     // until it is done (DEV-530).
-    if req.agent.is_some()
+    if entry.job_id.is_none()
+        && req.agent.is_some()
         && !crate::services::automation_service::prerequisites_allow_start(tasks_dir, &entry, last_try).map_err(LoTaRError::ValidationError)?
     {
         return Ok(());
     }
-    let _ = AgentJobService::start_queued_job(req, tasks_dir, entry.commit_retry, entry.carried_outcome, entry.not_before.is_some(), &entry.queued_at)?;
+    let _ = AgentJobService::start_queued_job(req, tasks_dir, entry)?;
     Ok(())
 }
 
@@ -1412,7 +1541,8 @@ fn dequeue_startable(tasks_dir: &Path, disk_held: bool) -> LoTaRResult<Vec<Agent
                 keep.push(entry);
                 continue;
             }
-            let held: Vec<usize> = state.pauses.iter().enumerate().filter(|(_, pause)| pause.holds_entry(tasks_dir, &entry)).map(|(index, _)| index).collect();
+            let QueueRoute { scope, fallback, t3_default } = entry_route(tasks_dir, &entry, &state.pauses);
+            let held: Vec<usize> = state.pauses.iter().enumerate().filter(|(_, pause)| pause.holds(&scope)).map(|(index, _)| index).collect();
             if !held.iter().all(|&index| retry_due[index]) {
                 keep.push(entry);
                 continue;
@@ -1434,6 +1564,8 @@ fn dequeue_startable(tasks_dir: &Path, disk_held: bool) -> LoTaRResult<Vec<Agent
             }
             busy.push(entry.ticket_id.clone());
             entry.taken_from = entry.pinned.then_some(keep.len());
+            entry.t3_default = t3_default.filter(|_| fallback.is_none());
+            entry.fallback = fallback;
             take.push(entry);
         }
         state.pending = keep;
@@ -1538,10 +1670,14 @@ fn ticket_project(ticket_id: &str) -> Option<String> {
     crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project)
 }
 
-fn entry_scope(tasks_dir: &Path, entry: &AgentQueueEntry) -> JobScope {
-    let mut scope = AgentJobService::job_scope(tasks_dir, &entry.request());
-    scope.commits |= entry.commit_retry.is_some();
-    scope
+fn entry_route(tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause]) -> QueueRoute {
+    if pauses.iter().all(|pause| pause.reason == PauseReason::Disk) {
+        return QueueRoute::default();
+    }
+    let allow_fallback = entry.commit_retry.is_none() && entry.not_before.is_none();
+    let mut route = AgentJobService::queue_route(tasks_dir, &entry.request(), pauses, allow_fallback);
+    route.scope.commits |= entry.commit_retry.is_some();
+    route
 }
 
 /// How long a pause waits before its next try: `LOTAR_AGENT_PAUSE_RETRY_SECONDS`,
@@ -1578,7 +1714,7 @@ where
     file.lock_exclusive().map_err(LoTaRError::IoError)?;
     let mut state = load_state(&mut file, tasks_dir)?;
     apply(&mut state);
-    save_state(&mut file, &state)?;
+    save_state(&mut file, &state, &queue_path)?;
     file.unlock().map_err(LoTaRError::IoError)?;
     Ok(())
 }
@@ -1606,8 +1742,8 @@ fn load_state(file: &mut File, tasks_dir: &Path) -> LoTaRResult<AgentQueueState>
     file.seek(SeekFrom::Start(0)).map_err(LoTaRError::IoError)?;
     let mut buf = String::new();
     file.read_to_string(&mut buf).map_err(LoTaRError::IoError)?;
-    if buf.trim().is_empty() {
-        return Ok(AgentQueueState {
+    let mut state = if buf.trim().is_empty() {
+        AgentQueueState {
             version: QUEUE_VERSION,
             tasks_dir: canonical_tasks_dir(tasks_dir).to_string_lossy().to_string(),
             updated_at: time::now_rfc3339(),
@@ -1616,20 +1752,64 @@ fn load_state(file: &mut File, tasks_dir: &Path) -> LoTaRResult<AgentQueueState>
             pauses: Vec::new(),
             pause: None,
             parked: Vec::new(),
-        });
-    }
-    let mut state: AgentQueueState = serde_json::from_str(&buf).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
+        }
+    } else {
+        serde_json::from_str(&buf).map_err(|e| LoTaRError::SerializationError(e.to_string()))?
+    };
     if let Some(pause) = state.pause.take() {
         state.pauses.insert(0, pause);
     }
+    if let Some(sidecar) = read_sidecar(&queue_file_path(tasks_dir))? {
+        let sidecar = serde_json::from_slice(&sidecar).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
+        let holds = match sidecar {
+            QueueSidecar::Holds(holds) => holds,
+            QueueSidecar::HoldsAndJobs { holds, job_ids } => {
+                for entry in state.pending.iter_mut().chain(&mut state.taken).chain(state.parked.iter_mut().map(|parked| &mut parked.entry)) {
+                    if entry.job_id.is_none() {
+                        entry.job_id = job_ids.get(&entry.ticket_id).and_then(|ids| ids.get(&entry.queued_at)).cloned();
+                    }
+                }
+                holds
+            }
+        };
+        state.pauses.retain(|pause| pause.reason != PauseReason::Usage);
+        state.pauses.extend(holds);
+    }
+    state.pauses.retain(|pause| !pause.expired());
     if state.version != QUEUE_VERSION {
         state.version = QUEUE_VERSION;
     }
     Ok(state)
 }
 
-fn save_state(file: &mut File, state: &AgentQueueState) -> LoTaRResult<()> {
+fn read_sidecar(queue_path: &Path) -> LoTaRResult<Option<Vec<u8>>> {
+    match std::fs::read(queue_path.with_extension("holds.json")) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(LoTaRError::IoError(err)),
+    }
+}
+
+fn save_state(file: &mut File, state: &AgentQueueState, queue_path: &Path) -> LoTaRResult<()> {
     let mut state = state.clone();
+    let (holds, pauses): (Vec<_>, Vec<_>) = state.pauses.into_iter().partition(|pause| pause.reason == PauseReason::Usage);
+    state.pauses = pauses;
+    let mut job_ids = BTreeMap::<_, BTreeMap<_, _>>::new();
+    for entry in state.pending.iter().chain(&state.taken).chain(state.parked.iter().map(|parked| &parked.entry)) {
+        if let Some(id) = &entry.job_id {
+            job_ids.entry(entry.ticket_id.clone()).or_default().insert(entry.queued_at.clone(), id.clone());
+        }
+    }
+    // v0.16.3 rewrites the queue, dropping unknown entry fields and
+    // rejecting usage pauses. Write the sidecar atomically under its lock.
+    let previous = read_sidecar(queue_path)?;
+    if previous.is_some() || !holds.is_empty() || !job_ids.is_empty() {
+        let sidecar = if job_ids.is_empty() { QueueSidecar::Holds(holds) } else { QueueSidecar::HoldsAndJobs { holds, job_ids } };
+        let payload = serde_json::to_vec(&sidecar).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
+        if previous.as_deref() != Some(payload.as_slice()) {
+            crate::storage::safety::atomic_write_bytes(&queue_path.with_extension("holds.json"), &payload).map_err(LoTaRError::IoError)?;
+        }
+    }
     state.updated_at = time::now_rfc3339();
     let payload = serde_json::to_string_pretty(&state).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
     file.set_len(0).map_err(LoTaRError::IoError)?;
@@ -2048,6 +2228,162 @@ mod tests {
             None,
             None,
         )
+    }
+
+    #[test]
+    fn dev956_usage_holds_keep_the_v0163_queue_readable() {
+        #[derive(Debug, PartialEq, Deserialize)]
+        #[serde(rename_all = "snake_case")]
+        enum LegacyReason {
+            Signing,
+            Disk,
+            Auth,
+        }
+        #[derive(Deserialize)]
+        struct LegacyPause {
+            reason: LegacyReason,
+        }
+        #[derive(Deserialize)]
+        struct LegacyQueue {
+            pending: Vec<AgentQueueEntry>,
+            pauses: Vec<LegacyPause>,
+        }
+
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        AgentQueueService::pause(&tasks_dir, PauseReason::Auth, Some("codex"), "expired login", "job-1", &runner_entry("TEST-1", "codex")).unwrap();
+        AgentQueueService::hold_provider(&tasks_dir, "claude", "2099-12-01T16:00:00Z").unwrap();
+
+        let path = queue_file_path(&tasks_dir);
+        let payload = std::fs::read_to_string(&path).unwrap();
+        let legacy: LegacyQueue = serde_json::from_str(&payload).expect("v0.16.3 can still read the queue");
+        assert_eq!(legacy.pending[0].ticket_id, "TEST-1");
+        assert_eq!(legacy.pauses.len(), 1);
+        assert_eq!(legacy.pauses[0].reason, LegacyReason::Auth);
+
+        // A legacy writer knows only the existing queue keys.
+        let mut queue: serde_json::Value = serde_json::from_str(&payload).unwrap();
+        queue
+            .as_object_mut()
+            .unwrap()
+            .retain(|key, _| matches!(key.as_str(), "version" | "tasks_dir" | "updated_at" | "pending" | "taken" | "pauses" | "parked"));
+        queue["pending"] = serde_json::json!([]);
+        std::fs::write(path, queue.to_string()).unwrap();
+        let overview = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        assert!(overview.pending.is_empty());
+        assert_eq!(overview.provider_holds[0].provider, "claude");
+    }
+
+    #[test]
+    fn dev956_queued_api_job_id_survives_a_v0163_queue_rewrite() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        AgentQueueService::hold_provider(&tasks_dir, "command", "2099-12-01T16:00:00Z").unwrap();
+        let request =
+            |ticket: &str| AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "p".into(), runner: Some("command".into()), ..Default::default() };
+        assert!(AgentQueueService::enqueue_job(&tasks_dir, &request("TEST-1"), "job-held", &time::now_rfc3339()).unwrap());
+        assert!(AgentQueueService::enqueue(&tasks_dir, request("TEST-2")).unwrap());
+
+        // v0.16.3 rewrites pending entries with its own schema when moving a
+        // ticket. Its entry fields match this queue's except for job_id.
+        let path = queue_file_path(&tasks_dir);
+        let mut queue: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let pending = queue["pending"].as_array_mut().unwrap();
+        let index = pending.iter().position(|entry| entry["ticket_id"] == "TEST-2").unwrap();
+        let mut moved = pending.remove(index);
+        moved["pinned"] = serde_json::json!(true);
+        pending.insert(0, moved);
+        for entry in pending {
+            entry.as_object_mut().unwrap().remove("job_id");
+        }
+        std::fs::write(path, queue.to_string()).unwrap();
+
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        assert_eq!(pending[0].ticket_id, "TEST-2");
+        assert_eq!(pending[1].job_id.as_deref(), Some("job-held"));
+        assert_eq!(AgentQueueService::remove_job(&tasks_dir, "job-held").unwrap().unwrap().ticket_id, "TEST-1");
+        assert_eq!(AgentQueueService::list_pending(&tasks_dir).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn usage_holds_route_waiting_work_but_keep_reviews_and_expire() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            r#"agents:
+  fix:
+    runner: t3
+    provider: claudeAgent
+    model: sonnet
+    usage_fallback:
+      provider: codex
+      model: gpt-6.2-sol
+  review:
+    runner: t3
+    provider: claudeAgent
+    usage_fallback:
+      provider: codex
+      model: gpt-6.2-sol
+"#,
+        )
+        .unwrap();
+        std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+        for (id, title) in [(1, "Fix"), (2, "Review"), (3, "Pinned to Claude")] {
+            std::fs::write(
+                tasks_dir.join(format!("TEST/{id}.yml")),
+                format!("title: {title}\nstatus: Todo\npriority: High\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n"),
+            )
+            .unwrap();
+        }
+
+        let fix = AgentQueueEntry { agent: "fix".into(), attempts: 2, priority: Some("High".into()), pinned: true, ..entry("TEST-1") };
+        let review = AgentQueueEntry { agent: "review".into(), ..entry("TEST-2") };
+        let selected = AgentQueueEntry { agent: "fix".into(), provider: Some("claudeAgent".into()), ..entry("TEST-3") };
+        let codex = runner_entry("TEST-4", "codex");
+        AgentQueueService::requeue_first(&tasks_dir, &review).unwrap();
+        AgentQueueService::requeue_first(&tasks_dir, &fix).unwrap();
+        AgentQueueService::hold_provider(&tasks_dir, "claudeAgent", "2099-12-01T16:00:00Z").unwrap();
+        // A new entry with an explicit provider still queues behind the hold.
+        AgentQueueService::enqueue(&tasks_dir, selected.request()).unwrap();
+        AgentQueueService::enqueue(&tasks_dir, codex.request()).unwrap();
+
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-01T17:00:00Z").unwrap();
+        assert!(dequeue_startable(&tasks_dir, false).unwrap().is_empty());
+        let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        assert_eq!(queue.provider_holds.len(), 2);
+        assert_eq!(queue.pending[0].ticket_id, "TEST-1");
+        assert_eq!(queue.pending[0].attempts, 2);
+        assert!(queue.pending[0].waits_for.contains("claude usage hold"));
+        assert!(queue.pending.iter().any(|entry| entry.ticket_id == "TEST-4" && entry.waits_for.contains("codex usage hold")));
+
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2000-01-01T00:00:00Z").unwrap();
+        let taken = dequeue_startable(&tasks_dir, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1", "TEST-4"]);
+        let mut request = taken[0].request();
+        AgentJobService::apply_fallback_request(&mut request, taken[0].fallback.as_ref().unwrap());
+        assert_eq!(request.provider.as_deref(), Some("codex"));
+        assert_eq!(request.model.as_deref(), Some("gpt-6.2-sol"));
+        assert_eq!((taken[0].prompt.as_str(), taken[0].attempts, taken[0].priority.as_deref()), ("p", 2, Some("High")));
+        assert_eq!(taken[0].queued_at, fix.queued_at);
+        assert!(taken[1].fallback.is_none());
+        assert!(AgentQueueService::end_pause(&tasks_dir, &scope(false, "claude")).is_empty());
+        assert!(!AgentQueueService::take_held_try(&tasks_dir, "TEST-2", &scope(false, "claude"), |_| false));
+
+        let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        assert!(queue.pending.iter().any(|entry| entry.ticket_id == "TEST-2" && entry.waits_for.contains("claude usage hold")));
+        set_due(&tasks_dir);
+        assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
+        let taken = dequeue_startable(&tasks_dir, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2", "TEST-3"]);
+        assert!(taken.iter().all(|entry| entry.fallback.is_none()), "expired holds restore the original route");
     }
 
     /// DEV-835: a login pause holds only the jobs on its provider, beside a

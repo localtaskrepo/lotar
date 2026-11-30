@@ -5,7 +5,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
         let payload: crate::api_types::AgentJobCreateRequest = try_response!(parse_body(req));
 
-        match crate::services::agent_job_service::AgentJobService::start_job(payload, &resolver) {
+        match crate::services::agent_job_service::AgentJobService::start_api_job(payload, &resolver) {
             Ok(job) => ok_json(201, json!({"data": {"job": job}})),
             Err(err) => bad_request(err.to_string()),
         }
@@ -132,7 +132,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("POST", "/api/jobs/cancel", |req: &HttpRequest| {
         let payload: crate::api_types::AgentJobCancelRequest = try_response!(parse_body(req));
-        match crate::services::agent_job_service::AgentJobService::cancel_job(&payload.id) {
+        use crate::services::agent_job_service::AgentJobService;
+        let cancelled = match resolve_tasks_dir() {
+            Ok(resolver) => AgentJobService::cancel_job_in(&resolver.path, &payload.id),
+            Err(_) => AgentJobService::cancel_job(&payload.id),
+        };
+        match cancelled {
             Ok(Some(job)) => ok_json(200, json!({"data": {"cancelled": true, "job": job}})),
             Ok(None) => not_found(format!("Job '{}' not found", payload.id)),
             Err(err) => bad_request(err.to_string()),
@@ -149,6 +154,19 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(err) => bad_request(err.to_string()),
         },
     );
+
+    api_server.register_handler("POST", "/api/agent-queue/hold", |req: &HttpRequest| {
+        use crate::services::agent_queue_service::AgentQueueService;
+        let resolver = try_response!(resolve_tasks_dir());
+        let payload: crate::api_types::AgentProviderHoldRequest = try_response!(parse_body(req));
+        if let Err(err) = AgentQueueService::hold_provider(&resolver.path, &payload.provider, &payload.until) {
+            return bad_request(err.to_string());
+        }
+        match AgentQueueService::overview(&resolver.path) {
+            Ok(overview) => ok_json(200, json!({"data": overview.to_api()})),
+            Err(err) => internal_error(err),
+        }
+    });
 
     // POST /api/agent-queue/move -> move a queued entry (DEV-786)
 

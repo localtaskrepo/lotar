@@ -1037,7 +1037,11 @@ fn shell_snapshot(dir: &Path, project: &Path) -> serde_json::Value {
         })
         .collect();
     threads.push(serde_json::json!({"id": "nested-0", "projectId": "p2", "title": "TEST-1 Elsewhere", "status": "completed", "runtimeMode": "full-access", "lineage": {}}));
-    serde_json::json!({"projects": [{"id": "p1", "workspaceRoot": project}, {"id": "p2", "workspaceRoot": project.join("nested")}], "threads": threads})
+    let default_model = read(dir.join("project-default")).and_then(|value| serde_json::from_str::<serde_json::Value>(&value).ok());
+    serde_json::json!({"projects": [
+        {"id": "p1", "workspaceRoot": project, "defaultModelSelection": default_model},
+        {"id": "p2", "workspaceRoot": project.join("nested")}
+    ], "threads": threads})
 }
 
 fn fake_t3_server(dir: &Path, project: &Path) -> String {
@@ -1349,6 +1353,90 @@ fn t3_codex_launch_uses_the_models_reasoning_effort_option() {
         .find(|line| line["type"] == "run_inputs" && line["settings"]["session"]["mode"] == "resumed")
         .expect("continued job's run inputs");
     assert_eq!(resumed["settings"]["effort"], "medium");
+}
+
+#[test]
+fn dev956_t3_review_uses_its_own_provider_after_the_hold() {
+    let (fixtures, _env) = t3_harness_with(&[
+        ("fix", "", "    provider: codex\n    model: gpt-6.2-sol\n"),
+        ("review", "", "    provider: claudeAgent\n    model: sonnet\n    session: continue\n"),
+    ]);
+    let root = fixtures.get_temp_path();
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let cli = |args: &[&str]| crate::common::lotar_cmd().unwrap().current_dir(root).args(args).assert().success();
+
+    run_t3(&fixtures, "fix").success();
+    cli(&["agent", "queue", "hold", "claude", "--until", "2099-12-01T16:00:00Z"]);
+    cli(&["agent", "run", "TEST-1", "Review the fix", "--agent", "review"]);
+    let queue = cli(&["--format", "json", "agent", "queue"]);
+    assert!(String::from_utf8_lossy(&queue.get_output().stdout).contains("claude usage hold"));
+    assert_eq!(mcp_calls(root, "t3_thread_launch").len(), 1);
+
+    cli(&["agent", "queue", "hold", "claude", "--until", "2000-01-01T00:00:00Z"]);
+    cli(&["agent", "worker"]);
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 2, "the review must start a fresh thread");
+    assert_eq!(launches[1]["modelSelection"]["instanceId"], "claudeAgent");
+    assert!(mcp_calls(root, "t3_thread_send").is_empty(), "the review must not turn the author's thread");
+}
+
+#[test]
+fn dev956_t3_project_default_is_held_and_used_at_launch() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", "")]);
+    let root = fixtures.get_temp_path();
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    std::fs::write(root.join("list-threads"), "").unwrap();
+    let selection = serde_json::json!({"instanceId": "codex", "model": "gpt-6.2-sol",
+        "options": [{"id": "reasoningEffort", "value": "medium"}]});
+    std::fs::write(root.join("project-default"), selection.to_string()).unwrap();
+    let cli = |args: &[&str]| crate::common::lotar_cmd().unwrap().current_dir(root).args(args).assert().success();
+
+    cli(&["agent", "queue", "hold", "claude", "--until", "2099-12-01T16:00:00Z"]);
+    cli(&["agent", "queue", "hold", "codex", "--until", "2099-12-01T16:00:00Z"]);
+    cli(&["agent", "run", "TEST-1", "Use the project default", "--agent", "fix"]);
+    let queue = cli(&["--format", "json", "agent", "queue"]);
+    let queue: serde_json::Value = serde_json::from_slice(&queue.get_output().stdout).unwrap();
+    assert!(queue["pending"][0]["waits_for"].as_str().unwrap().contains("codex usage hold"), "{queue}");
+
+    cli(&["agent", "queue", "hold", "codex", "--until", "2000-01-01T00:00:00Z"]);
+    cli(&["agent", "worker"]);
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 1);
+    assert_eq!(launches[0]["modelSelection"], selection);
+}
+
+#[test]
+fn t3_usage_hold_dispatches_the_same_work_on_its_fallback() {
+    let (fixtures, _env) = t3_harness_with(&[(
+        "fix",
+        "",
+        "    provider: claudeAgent\n    model: sonnet\n    session: continue\n    effort: medium\n    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n",
+    )]);
+    let root = fixtures.get_temp_path();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let cli = |args: &[&str]| {
+        crate::common::lotar_cmd().unwrap().current_dir(root).args(args).assert().success();
+    };
+
+    cli(&["agent", "queue", "hold", "claude", "--until", "2099-12-01T16:00:00Z"]);
+    cli(&["agent", "run", "TEST-1", "Keep this queued prompt", "--agent", "fix"]);
+    cli(&["agent", "worker"]);
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 1);
+    assert_eq!(
+        launches[0]["modelSelection"],
+        serde_json::json!({"instanceId": "codex", "model": "gpt-6.2-sol", "options": [{"id": "reasoningEffort", "value": "medium"}]})
+    );
+    assert!(std::fs::read_to_string(root.join("t3.log.prompt-0")).unwrap().contains("Keep this queued prompt"));
+
+    run_t3(&fixtures, "fix").success();
+    assert_eq!(mcp_calls(root, "t3_thread_launch")[1]["modelSelection"]["instanceId"], "codex", "a foreground job also uses the fallback");
+    cli(&["agent", "queue", "hold", "claude", "--until", "2000-01-01T00:00:00Z"]);
+    run_t3(&fixtures, "fix").success();
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.last().unwrap()["modelSelection"]["instanceId"], "claudeAgent", "the regular route resumes after the hold");
+    assert_eq!(launches.len(), 3, "returning to Claude starts a new thread");
 }
 
 #[test]

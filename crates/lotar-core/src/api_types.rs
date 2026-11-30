@@ -1077,6 +1077,24 @@ pub struct AgentQueueOverview {
     pub pending: Vec<AgentQueuedTicket>,
     /// The jobs waiting for their tickets' prerequisites
     pub waiting_for_prerequisites: Vec<AgentParkedTicket>,
+    /// Open usage holds, including holds with no entries currently waiting.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provider_holds: Vec<AgentProviderHold>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AgentProviderHold {
+    pub provider: String,
+    pub since: String,
+    pub until: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AgentProviderHoldRequest {
+    pub provider: String,
+    pub until: String,
 }
 
 /// A ticket waiting in the agent queue.

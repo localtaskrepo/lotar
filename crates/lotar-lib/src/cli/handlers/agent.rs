@@ -523,6 +523,18 @@ impl AgentHandler {
                 }
                 Ok(())
             }
+            Some(AgentQueueAction::Hold { provider, until }) => {
+                AgentQueueService::hold_provider(tasks_dir, &provider, &until).map_err(|e| e.to_string())?;
+                let overview = AgentQueueService::overview(tasks_dir).map_err(|e| e.to_string())?;
+                if matches!(renderer.format, OutputFormat::Json) {
+                    renderer.emit_json(&overview.to_api());
+                } else {
+                    for pause in overview.pauses {
+                        renderer.emit_info(pause.summary());
+                    }
+                }
+                Ok(())
+            }
             Some(AgentQueueAction::Holds) => {
                 let holds = crate::services::memory_gate::holds(tasks_dir);
                 if matches!(renderer.format, OutputFormat::Json) {
@@ -561,6 +573,7 @@ impl AgentHandler {
                         "memory_error": memory.error,
                         "disk_hold": overview.disk.as_ref().map(crate::services::disk_gate::DiskHold::to_json),
                         "pauses": overview.pauses,
+                        "provider_holds": queue.provider_holds,
                         "running_jobs": stats.running,
                         "queued_jobs": stats.queued,
                     }));
@@ -570,6 +583,9 @@ impl AgentHandler {
                 renderer.emit_info(format_args!("Worker: {}  |  Running: {}  |  Queued: {}", state.as_str(), stats.running, stats.queued));
                 if let Some(reason) = reason {
                     renderer.emit_info(format_args!("Queue: {reason}"));
+                }
+                for pause in overview.pauses.iter().filter(|pause| pause.reason == crate::services::agent_queue_service::PauseReason::Usage) {
+                    renderer.emit_info(pause.summary());
                 }
                 if let Some(error) = &memory.error {
                     renderer.emit_warning(format!("The memory reading failed, so the queue doesn't wait for memory: {error}"));

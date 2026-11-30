@@ -307,6 +307,49 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
+    it('shows provider holds and marks the affected queue entries', async () => {
+        const env = { LOTAR_AGENT_QUEUE_DISABLE_WORKER: '1' };
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: { '.tasks/config.yml': configWithAgents('agents:\n  review: claude\n  fix: codex\n') },
+        });
+        try {
+            const review = await workspace.addTask('Example review');
+            const fix = await workspace.addTask('Example fix');
+            const server = await startLotarServer(workspace, { env });
+            try {
+                const until = '2099-12-01T16:00:00+00:00';
+                await workspace.runLotar(['agent', 'queue', 'hold', 'claude', '--until', until], { env });
+                for (const [task, agent] of [
+                    [review, 'review'],
+                    [fix, 'fix'],
+                ] as const) {
+                    await workspace.runLotar(['agent', 'run', task.id, `Work ${task.id}`, '--agent', agent], { env });
+                }
+                await withPage(`${server.url}/agents`, async (page) => {
+                    const holds = page.getByTestId('agent-provider-holds');
+                    await holds.getByText('claude', { exact: true }).waitFor();
+                    expect(await holds.locator('time').getAttribute('datetime')).toBe(until);
+                    const entry = (id: string) =>
+                        page.locator(`[data-testid="agent-queue-entry"][data-ticket-id="${id}"]`);
+                    expect(await entry(review.id).textContent()).toContain(`claude usage hold until ${until}`);
+                    expect(await entry(fix.id).textContent()).not.toContain('claude usage hold');
+
+                    const response = await page.request.post(`${server.url}/api/agent-queue/hold`, {
+                        data: { provider: 'claude', until: '2000-01-01T00:00:00Z' },
+                    });
+                    expect(response.ok()).toBe(true);
+                    await page.getByRole('button', { name: 'Refresh jobs' }).click();
+                    await holds.waitFor({ state: 'hidden' });
+                    expect(await entry(review.id).textContent()).not.toContain('claude usage hold');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('shows a completed job in the job list', async () => {
         const agents = await createFixtureAgents({ mock: {} }, 'lotar-smoke-agents-completed-');
 

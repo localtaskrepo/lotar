@@ -155,6 +155,14 @@ pub enum AgentQueueAction {
     },
     /// Start the queue worker for the waiting tickets without queueing a job
     Resume,
+    /// Hold one provider's waiting jobs until a deadline
+    Hold {
+        /// Provider name (for example claude or codex)
+        provider: String,
+        /// RFC 3339 deadline; a current or past time releases the hold
+        #[arg(long)]
+        until: String,
+    },
     /// List the memory gate's holds: when each started and ended, and why
     Holds,
     /// Move a waiting entry to the front, one up, one down or to the back;
