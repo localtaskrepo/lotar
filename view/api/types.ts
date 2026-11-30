@@ -1904,6 +1904,13 @@ export interface AgentProviderHold {
     until: string
 }
 
+export interface AgentProviderHoldRequest {
+    provider: string
+    until: string
+}
+
+export type AgentProviderHoldsRequest = AgentProviderHoldRequest | { holds: AgentProviderHoldRequest[] }
+
 export interface AgentQueueOverview {
     provider_holds?: AgentProviderHold[]
     worker_state: 'active' | 'stopped' | 'idle'

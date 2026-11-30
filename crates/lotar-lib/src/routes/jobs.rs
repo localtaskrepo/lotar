@@ -156,10 +156,16 @@ pub(super) fn register(api_server: &mut ApiServer) {
     );
 
     api_server.register_handler("POST", "/api/agent-queue/hold", |req: &HttpRequest| {
+        use crate::api_types::AgentProviderHoldsRequest;
         use crate::services::agent_queue_service::AgentQueueService;
         let resolver = try_response!(resolve_tasks_dir());
-        let payload: crate::api_types::AgentProviderHoldRequest = try_response!(parse_body(req));
-        if let Err(err) = AgentQueueService::hold_provider(&resolver.path, &payload.provider, &payload.until) {
+        let result = match try_response!(parse_body(req)) {
+            AgentProviderHoldsRequest::Single { provider, until } => AgentQueueService::hold_provider(&resolver.path, &provider, &until),
+            AgentProviderHoldsRequest::Batch { holds } => {
+                AgentQueueService::hold_providers(&resolver.path, holds.iter().map(|hold| (hold.provider.as_str(), hold.until.as_str())))
+            }
+        };
+        if let Err(err) = result {
             return bad_request(err.to_string());
         }
         match AgentQueueService::overview(&resolver.path) {

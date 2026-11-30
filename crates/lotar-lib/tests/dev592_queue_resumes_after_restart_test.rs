@@ -25,6 +25,9 @@ impl Drop for Workspace {
     fn drop(&mut self) {
         let _ = std::fs::write(&self.release, "");
         let _ = std::fs::set_permissions(self.root.join("queue/agent-queue"), std::fs::Permissions::from_mode(0o755));
+        if std::thread::panicking() {
+            let _ = lotar(self).args(["agent", "queue", "flush"]).output();
+        }
         let deadline = Instant::now() + Duration::from_secs(30);
         while Instant::now() < deadline {
             // No asserts here: a panic while a failed test unwinds aborts.
@@ -172,6 +175,119 @@ fn queue_reports_a_stopped_worker() {
     let out = lotar(&ws).args(["agent", "queue"]).output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.contains("Worker: stopped"), "{text}");
+}
+
+const CLAUDE_UNTIL: &str = "2099-12-01T16:00:00+00:00";
+const CODEX_UNTIL: &str = "2099-12-01T17:00:00+00:00";
+
+fn provider_workspace() -> Workspace {
+    let ws = workspace("agent:\n  memory_gate:\n    enabled: false\n");
+    let config = ws._fixtures.tasks_root.join("config.yml");
+    let text = std::fs::read_to_string(&config).unwrap().replace(
+        "  quick:",
+        &format!(
+            "  claude:\n    runner: command\n    provider: claudeAgent\n    command: sh\n    args: ['-c', 'touch \"{}\"']\n  codex:\n    runner: command\n    provider: codex\n    command: sh\n    args: ['-c', 'touch \"{}\"']\n  quick:",
+            ws.marker.display(),
+            ws.root.join("ran-codex").display(),
+        ),
+    );
+    std::fs::write(config, text).unwrap();
+    ws
+}
+
+fn queue_two_providers(ws: &Workspace) {
+    queue_without_worker(ws, "TEST-1", "claude");
+    queue_without_worker(ws, "TEST-2", "codex");
+    let queue = queue_json(ws, &[]);
+    assert_eq!(queue["worker_state"], "stopped", "{queue}");
+    assert_eq!(queue["pending"].as_array().unwrap().len(), 2, "{queue}");
+}
+
+fn assert_provider_holds(ws: &Workspace, queue: &serde_json::Value) {
+    let holds = queue["provider_holds"].as_array().unwrap();
+    assert_eq!(holds.len(), 2, "{queue}");
+    for (provider, until) in [("claude", CLAUDE_UNTIL), ("codex", CODEX_UNTIL)] {
+        assert!(holds.iter().any(|hold| hold["provider"] == provider && hold["until"] == until), "{queue}");
+    }
+
+    let active = wait_for_queue(ws, "the hold did not wake the worker", |queue| queue["worker_state"] == "active");
+    let pending = active["pending"].as_array().unwrap();
+    assert_eq!(pending.len(), 2, "{active}");
+    for provider in ["claude", "codex"] {
+        assert!(pending.iter().any(|entry| entry["waits_for"].as_str().is_some_and(|why| why.contains(&format!("{provider} usage hold")))), "{active}");
+    }
+    assert!(!wait_for(&ws.root.join("ran-codex"), Duration::from_secs(1)), "Codex started under its usage hold");
+    assert!(!ws.marker.exists(), "Claude started under its usage hold");
+
+    // Release only Codex and wait for real dispatch. Claude must stay queued.
+    queue_json(ws, &["hold", "codex", "--until", "2000-01-01T00:00:00Z"]);
+    assert!(wait_for(&ws.root.join("ran-codex"), Duration::from_secs(15)), "Codex did not start after release");
+    let queue = wait_for_queue(ws, "Claude did not remain queued", |queue| queue["running_jobs"] == 0 && queue["pending"].as_array().unwrap().len() == 1);
+    assert_eq!(queue["pending"][0]["ticket_id"], "TEST-1", "{queue}");
+    assert!(!ws.marker.exists(), "Claude started under its usage hold");
+    queue_json(ws, &["remove", "TEST-1"]);
+}
+
+#[test]
+fn dev959_cli_holds_both_providers_before_dispatch() {
+    let ws = provider_workspace();
+    queue_two_providers(&ws);
+    let queue = queue_json(&ws, &["hold", "--hold", "claude", CLAUDE_UNTIL, "--hold", "codex", CODEX_UNTIL]);
+    assert_eq!(queue["pending"].as_array().unwrap().len(), 2, "{queue}");
+    assert_provider_holds(&ws, &queue);
+}
+
+#[test]
+fn dev959_api_holds_both_providers_before_dispatch() {
+    let ws = provider_workspace();
+    let server = serve(&ws);
+    queue_two_providers(&ws);
+    let url = format!("{}/api/agent-queue/hold", server.origin.trim_end_matches('/'));
+    let result: serde_json::Value = ureq::post(&url)
+        .send_json(serde_json::json!({"holds": [
+            {"provider": "codex", "until": CODEX_UNTIL},
+            {"provider": "claudeAgent", "until": CLAUDE_UNTIL}
+        ]}))
+        .unwrap()
+        .body_mut()
+        .read_json()
+        .unwrap();
+    let queue = &result["data"];
+    assert_eq!(queue["pending"].as_array().unwrap().len(), 2, "{queue}");
+    assert_provider_holds(&ws, queue);
+}
+
+#[test]
+fn dev959_invalid_batch_leaves_existing_holds_unchanged() {
+    let ws = provider_workspace();
+    let server = serve(&ws);
+    let url = format!("{}/api/agent-queue/hold", server.origin.trim_end_matches('/'));
+    let before: serde_json::Value =
+        ureq::post(&url).send_json(serde_json::json!({"provider": "claude", "until": CLAUDE_UNTIL})).unwrap().body_mut().read_json().unwrap();
+    let release = serde_json::json!({"provider": "claude", "until": "2000-01-01T00:00:00Z"});
+    for payload in [
+        serde_json::json!({"holds": [release, {"provider": "codex", "until": "unparseable"}]}),
+        serde_json::json!({"holds": [release, {"provider": "claudeAgent", "until": CODEX_UNTIL}]}),
+        serde_json::json!({"holds": []}),
+    ] {
+        let result = ureq::post(&url).send_json(&payload);
+        assert!(matches!(result, Err(ureq::Error::StatusCode(400))), "{payload}");
+        assert_eq!(queue_json(&ws, &[])["provider_holds"], before["data"]["provider_holds"]);
+    }
+}
+
+#[test]
+fn dev959_failed_sidecar_write_leaves_existing_holds_unchanged() {
+    let ws = provider_workspace();
+    let before = queue_json(&ws, &["hold", "claude", "--until", CLAUDE_UNTIL]);
+    queue_two_providers(&ws);
+    block_worker_lock(&ws);
+
+    let result = lotar(&ws).args(["agent", "queue", "hold", "--hold", "claude", "2000-01-01T00:00:00Z", "--hold", "codex", CODEX_UNTIL]).output().unwrap();
+    assert!(!result.status.success(), "the sidecar was written in a read-only directory");
+    let queue = queue_json(&ws, &[]);
+    assert_eq!(queue["provider_holds"], before["provider_holds"]);
+    assert_eq!(queue["worker_state"], "stopped", "{queue}");
 }
 
 #[test]

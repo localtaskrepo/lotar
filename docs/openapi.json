@@ -627,18 +627,18 @@
     },
     "/api/agent-queue/hold": {
       "post": {
-        "summary": "Set a timed provider usage hold, or release it with a current or past deadline",
+        "summary": "Set one or more timed provider usage holds atomically, or release them with current or past deadlines",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/AgentProviderHoldRequest" }
+              "schema": { "$ref": "#/components/schemas/AgentProviderHoldsRequest" }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Queue after updating the hold",
+            "description": "Queue after updating the holds",
             "content": {
               "application/json": {
                 "schema": {
@@ -10952,11 +10952,30 @@
       },
       "AgentProviderHoldRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "provider": { "type": "string" },
           "until": { "type": "string", "format": "date-time" }
         },
         "required": ["provider", "until"]
+      },
+      "AgentProviderHoldsRequest": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/AgentProviderHoldRequest" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["holds"],
+            "properties": {
+              "holds": {
+                "type": "array",
+                "minItems": 1,
+                "description": "One update per provider. A current or past deadline releases that hold.",
+                "items": { "$ref": "#/components/schemas/AgentProviderHoldRequest" }
+              }
+            }
+          }
+        ]
       },
       "AgentProviderHold": {
         "type": "object",

@@ -155,13 +155,17 @@ pub enum AgentQueueAction {
     },
     /// Start the queue worker for the waiting tickets without queueing a job
     Resume,
-    /// Hold one provider's waiting jobs until a deadline
+    /// Set provider usage holds together before dispatch resumes
     Hold {
-        /// Provider name (for example claude or codex)
-        provider: String,
+        /// Provider name for the single-provider form (for example claude or codex)
+        #[arg(required_unless_present = "holds", requires = "until")]
+        provider: Option<String>,
         /// RFC 3339 deadline; a current or past time releases the hold
-        #[arg(long)]
-        until: String,
+        #[arg(long, requires = "provider")]
+        until: Option<String>,
+        /// Provider and RFC 3339 deadline; repeat for each provider in the batch
+        #[arg(long = "hold", value_names = ["PROVIDER", "RFC3339"], num_args = 2, conflicts_with_all = ["provider", "until"])]
+        holds: Vec<String>,
     },
     /// List the memory gate's holds: when each started and ended, and why
     Holds,

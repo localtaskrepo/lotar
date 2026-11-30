@@ -17,7 +17,7 @@ LoTaR runs agent CLIs (Claude Code, Codex CLI, Copilot CLI, T3 Code and the othe
 - `lotar agent queue move <TICKET> --first|--up|--down|--last [--agent <PROFILE>]` — change where a waiting ticket starts: to the front, one place up or down, or to the back. The entry keeps its profile, prompt and run settings. Pass `--agent` when the ticket waits for more than one profile. A ticket whose job is starting can't be moved. With `--format json` it prints the moved `entry`, its `position`, `total` and the `queue`, as `POST /api/agent-queue/move` answers. See [Queue order](#queue-order)
 - `lotar agent list-running [--all]` — list the running jobs of this tasks directory, or with `--all` those of every tasks directory on this machine (see [Jobs in other processes](#jobs-in-other-processes))
 - `lotar agent list-jobs [-n <LIMIT>]` — list job logs from disk. Each open [pause](#paused-queue) of the queue is named first (`pauses` in JSON). With `--format json` a job that waited in the queue has `queued_at`, when it was queued (also in `agent status`, `GET /api/jobs`); in a job log `created_at` is when it left the queue, `started_at` when its agent started, so `started_at - queued_at` is its whole wait. A job that `lotar serve` held as queued (a full slot, a memory or disk hold, a paused queue) keeps `created_at` equal to `queued_at` in that server's own record (`GET /api/jobs`, the Agents page), also once it runs and ends; its log, and with it `list-jobs` and the other processes, has the time it started
-- `lotar agent queue hold <PROVIDER> --until <RFC3339>` — set or replace a [provider usage hold](#provider-usage-holds). Use a current or past time to release it early. With `--format json` it returns the same queue overview as `POST /api/agent-queue/hold`
+- `lotar agent queue hold <PROVIDER> --until <RFC3339>` or `lotar agent queue hold --hold <PROVIDER> <RFC3339> --hold <PROVIDER> <RFC3339>` — set or replace [provider usage holds](#provider-usage-holds) in one step. Use a current or past time to release it early. With `--format json` it returns the same queue overview as `POST /api/agent-queue/hold`
 - `lotar agent queue holds` — list the [memory gate](#memory-gate)'s holds, oldest first: `since`, `until` (`now` for the hold in effect), `minutes` and the reason. JSON: `holds`, each with `reason`, `since`, `until` and `seconds`
 - `lotar agent check [--status <value>] [--assignee <handle>]`
 - `lotar agent worktree list` — list agent worktrees
@@ -285,6 +285,25 @@ Some failures would fail every job like it: commit signing that can't reach its 
 ### Provider usage holds
 
 When a provider is low on credit, run `lotar agent queue hold claude --until 2026-12-01T16:00:00Z`, or send `POST /api/agent-queue/hold` with `{"provider":"claude","until":"2026-12-01T16:00:00Z"}`. Use the provider name, such as `claude` or `codex`. The T3 provider instance `claudeAgent` counts as `claude`. Holds apply to the given tasks directory and persist across restarts. Updating the deadline replaces the hold. At the deadline, jobs can start again as slots allow. Jobs already dispatched finish, and other providers can still start jobs. An unrelated login pause can outlast a usage hold.
+
+When several providers are low, set their holds in one call. Each provider has its own deadline.
+
+```sh
+lotar agent queue hold --hold claude 2026-12-01T16:00:00Z --hold codex 2026-12-01T17:00:00Z
+```
+
+Send the same batch to `POST /api/agent-queue/hold` as JSON.
+
+```json
+{
+  "holds": [
+    { "provider": "claude", "until": "2026-12-01T16:00:00Z" },
+    { "provider": "codex", "until": "2026-12-01T17:00:00Z" }
+  ]
+}
+```
+
+Supply each provider once. LoTaR applies all updates together before waking dispatch. If validation or saving fails, the existing holds stay as they were.
 
 A T3 work profile can opt into another provider when the regular provider is held:
 

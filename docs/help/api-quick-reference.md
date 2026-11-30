@@ -52,7 +52,7 @@ Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
 - GET  /api/jobs/get?id=JOB_ID -> { data: AgentJobStatusResponse }
 - POST /api/jobs/cancel ({ id }) -> { data: AgentJobCancelResponse }
 - POST /api/jobs/cancel-all -> { data: AgentJobCancelAllResponse }
-- POST /api/agent-queue/hold (AgentProviderHoldRequest: { provider, until }) -> { data: AgentQueueOverview }. Set a [provider usage hold](agent.md#provider-usage-holds) through an RFC 3339 deadline, or release it with a current or past time.
+- POST /api/agent-queue/hold (AgentProviderHoldsRequest: `{ provider, until }` or `{ holds: [{ provider, until }, ...] }`) -> `{ data: AgentQueueOverview }`. Apply [provider usage holds](agent.md#provider-usage-holds) together. Each update takes an RFC 3339 deadline. A current or past deadline releases that provider's hold.
 - POST /api/agent-queue/move (AgentQueueMoveRequest: { ticket_id, agent?, to: first|up|down|last }) -> { data: AgentQueueMoveResponse } (the moved `entry`, its `position` from 1, `total`, and the `queue` as `GET /api/jobs` lists it); 400 when the ticket isn't queued, its job is starting, or it waits for several profiles and `agent` is missing
 - GET  /api/jobs/logs?id=JOB_ID -> { data: AgentJobLogsResponse }; the whole thread: the job's saved log (each event keeps its live `sequence`) joined with the events this server holds
 - GET  /api/jobs/inputs?id=JOB_ID -> { data: AgentJobInputsResponse }; the prompt and settings the job's run started with, `inputs: null` when its log has none ([run inputs](agent.md#run-inputs))

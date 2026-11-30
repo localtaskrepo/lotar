@@ -1092,9 +1092,18 @@ pub struct AgentProviderHold {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct AgentProviderHoldRequest {
     pub provider: String,
     pub until: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(untagged, deny_unknown_fields)]
+pub enum AgentProviderHoldsRequest {
+    Single { provider: String, until: String },
+    Batch { holds: Vec<AgentProviderHoldRequest> },
 }
 
 /// A ticket waiting in the agent queue.

@@ -523,8 +523,11 @@ impl AgentHandler {
                 }
                 Ok(())
             }
-            Some(AgentQueueAction::Hold { provider, until }) => {
-                AgentQueueService::hold_provider(tasks_dir, &provider, &until).map_err(|e| e.to_string())?;
+            Some(AgentQueueAction::Hold { provider, until, holds }) => {
+                let single = provider.as_deref().zip(until.as_deref());
+                let (pairs, _) = holds.as_chunks::<2>();
+                let batch = pairs.iter().map(|[provider, until]| (provider.as_str(), until.as_str()));
+                AgentQueueService::hold_providers(tasks_dir, single.into_iter().chain(batch)).map_err(|e| e.to_string())?;
                 let overview = AgentQueueService::overview(tasks_dir).map_err(|e| e.to_string())?;
                 if matches!(renderer.format, OutputFormat::Json) {
                     renderer.emit_json(&overview.to_api());

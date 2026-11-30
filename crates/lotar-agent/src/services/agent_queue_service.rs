@@ -867,31 +867,53 @@ impl AgentQueueService {
         paused.ok_or_else(|| LoTaRError::ValidationError("The queue could not be paused".to_string()))
     }
 
-    /// Set or replace a provider's usage hold. A deadline at or before now
-    /// releases it. Running jobs and failure pauses are unaffected.
+    /// Set or release a single provider's usage hold.
     pub fn hold_provider(tasks_dir: &Path, provider: &str, until: &str) -> LoTaRResult<()> {
-        let provider = provider.trim();
-        crate::services::agent_runner::validate_run_setting("provider", provider)?;
-        let provider = crate::services::agent_job_service::canonical_provider(provider);
-        let until = time::parse_rfc3339(until).map_err(|_| LoTaRError::ValidationError("The hold deadline must be an RFC 3339 timestamp".to_string()))?;
-        let now = jiff::Timestamp::now();
-        with_locked_queue(tasks_dir, |state| {
-            let open = state.pauses.iter().position(|pause| PauseReason::Usage.joins(Some(provider), pause)).map(|index| state.pauses.remove(index));
-            if until > now {
-                state.pauses.push(QueuePause {
-                    reason: PauseReason::Usage,
-                    provider: Some(provider.to_string()),
-                    message: format!("{provider} usage hold"),
-                    since: open.map_or_else(|| now.to_rfc3339(), |pause| pause.since),
-                    next_try_at: until.to_rfc3339(),
-                    job_id: String::new(),
-                    ticket_id: String::new(),
-                    trying: None,
-                });
+        Self::hold_providers(tasks_dir, [(provider, until)])
+    }
+
+    /// Set or release all the supplied usage holds in one queue transaction.
+    pub fn hold_providers<'a>(tasks_dir: &Path, updates: impl IntoIterator<Item = (&'a str, &'a str)>) -> LoTaRResult<()> {
+        let mut deadlines = BTreeMap::new();
+        for (provider, until) in updates {
+            let provider = provider.trim();
+            crate::services::agent_runner::validate_run_setting("provider", provider)?;
+            let provider = crate::services::agent_job_service::canonical_provider(provider);
+            let until = time::parse_rfc3339(until).map_err(|_| LoTaRError::ValidationError("The hold deadline must be an RFC 3339 timestamp".to_string()))?;
+            if deadlines.insert(provider, until).is_some() {
+                return Err(LoTaRError::ValidationError(format!("Duplicate provider in hold request: {provider}")));
             }
-        })?;
-        if pending_count(tasks_dir)? > 0 {
-            Self::ensure_worker(tasks_dir)?;
+        }
+        if deadlines.is_empty() {
+            return Err(LoTaRError::ValidationError("Supply at least one provider usage hold".to_string()));
+        }
+
+        let pending = {
+            let (mut file, queue_path) = lock_queue(tasks_dir)?;
+            let mut state = load_state(&mut file, tasks_dir)?;
+            let now = jiff::Timestamp::now();
+            for (provider, until) in deadlines {
+                let open = state.pauses.iter().position(|pause| PauseReason::Usage.joins(Some(provider), pause)).map(|index| state.pauses.remove(index));
+                if until > now {
+                    state.pauses.push(QueuePause {
+                        reason: PauseReason::Usage,
+                        provider: Some(provider.to_string()),
+                        message: format!("{provider} usage hold"),
+                        since: open.map_or_else(|| now.to_rfc3339(), |pause| pause.since),
+                        next_try_at: until.to_rfc3339(),
+                        job_id: String::new(),
+                        ticket_id: String::new(),
+                        trying: None,
+                    });
+                }
+            }
+            // The sidecar is the only write. A failure cannot publish part of
+            // the batch or leave an error after the holds were published.
+            save_sidecar(&state, &queue_path)?;
+            !state.pending.is_empty()
+        };
+        if pending {
+            let _ = Self::ensure_worker(tasks_dir);
         }
         Ok(())
     }
@@ -1704,19 +1726,22 @@ fn with_locked_queue<F>(tasks_dir: &Path, mut apply: F) -> LoTaRResult<()>
 where
     F: FnMut(&mut AgentQueueState),
 {
-    let queue_path = queue_file_path(tasks_dir);
-    if let Some(parent) = queue_path.parent() {
-        std::fs::create_dir_all(parent).map_err(LoTaRError::IoError)?;
-    }
-
-    let mut file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&queue_path).map_err(LoTaRError::IoError)?;
-
-    file.lock_exclusive().map_err(LoTaRError::IoError)?;
+    let (mut file, queue_path) = lock_queue(tasks_dir)?;
     let mut state = load_state(&mut file, tasks_dir)?;
     apply(&mut state);
     save_state(&mut file, &state, &queue_path)?;
     file.unlock().map_err(LoTaRError::IoError)?;
     Ok(())
+}
+
+fn lock_queue(tasks_dir: &Path) -> LoTaRResult<(File, PathBuf)> {
+    let queue_path = queue_file_path(tasks_dir);
+    if let Some(parent) = queue_path.parent() {
+        std::fs::create_dir_all(parent).map_err(LoTaRError::IoError)?;
+    }
+    let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&queue_path).map_err(LoTaRError::IoError)?;
+    file.lock_exclusive().map_err(LoTaRError::IoError)?;
+    Ok((file, queue_path))
 }
 
 /// The queue's state, read without writing it back; `None` without a queue.
@@ -1790,10 +1815,8 @@ fn read_sidecar(queue_path: &Path) -> LoTaRResult<Option<Vec<u8>>> {
     }
 }
 
-fn save_state(file: &mut File, state: &AgentQueueState, queue_path: &Path) -> LoTaRResult<()> {
-    let mut state = state.clone();
-    let (holds, pauses): (Vec<_>, Vec<_>) = state.pauses.into_iter().partition(|pause| pause.reason == PauseReason::Usage);
-    state.pauses = pauses;
+fn save_sidecar(state: &AgentQueueState, queue_path: &Path) -> LoTaRResult<()> {
+    let holds: Vec<_> = state.pauses.iter().filter(|pause| pause.reason == PauseReason::Usage).cloned().collect();
     let mut job_ids = BTreeMap::<_, BTreeMap<_, _>>::new();
     for entry in state.pending.iter().chain(&state.taken).chain(state.parked.iter().map(|parked| &parked.entry)) {
         if let Some(id) = &entry.job_id {
@@ -1810,6 +1833,13 @@ fn save_state(file: &mut File, state: &AgentQueueState, queue_path: &Path) -> Lo
             crate::storage::safety::atomic_write_bytes(&queue_path.with_extension("holds.json"), &payload).map_err(LoTaRError::IoError)?;
         }
     }
+    Ok(())
+}
+
+fn save_state(file: &mut File, state: &AgentQueueState, queue_path: &Path) -> LoTaRResult<()> {
+    save_sidecar(state, queue_path)?;
+    let mut state = state.clone();
+    state.pauses.retain(|pause| pause.reason != PauseReason::Usage);
     state.updated_at = time::now_rfc3339();
     let payload = serde_json::to_string_pretty(&state).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
     file.set_len(0).map_err(LoTaRError::IoError)?;
