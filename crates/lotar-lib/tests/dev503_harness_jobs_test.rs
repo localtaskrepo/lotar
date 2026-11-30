@@ -1059,6 +1059,30 @@ fn fake_t3_server(dir: &Path, project: &Path) -> String {
                     let request: serde_json::Value = serde_json::from_str(text.as_str()).unwrap();
                     let mut log = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("t3-mcp.log")).unwrap();
                     let payload = &request["payload"];
+                    if request["tag"] == "server.getConfig" {
+                        let reasoning =
+                            |id| serde_json::json!({"id": id, "type": "select", "label": "Reasoning", "options": [{"id": "medium", "label": "Medium"}]});
+                        let catalog = serde_json::json!({"providers": [
+                            {"instanceId": "codex", "models": [
+                                {"slug": "gpt-6.2-sol", "capabilities": {"optionDescriptors": [reasoning("reasoningEffort")]}},
+                                {"slug": "no-effort", "capabilities": {"optionDescriptors": [
+                                    {"id": "serviceTier", "type": "select", "label": "Service Tier", "options": [{"id": "default", "label": "Default"}]}
+                                ]}}
+                            ]},
+                            {"instanceId": "claudeAgent", "models": [
+                                {"slug": "claude-sonnet-test", "aliases": ["sonnet"], "capabilities": {"optionDescriptors": [reasoning("effort")]}}
+                            ]},
+                            {"instanceId": "other", "models": [
+                                {"slug": "custom-model", "capabilities": {"optionDescriptors": [
+                                    {"id": "thought_level", "type": "select", "label": "Thinking level", "role": "reasoning", "options": [{"id": "medium", "label": "Medium"}]}
+                                ]}}
+                            ]}
+                        ]});
+                        let answer = serde_json::json!({"_tag": "Exit", "requestId": request["id"], "exit": {"_tag": "Success", "value": catalog}});
+                        let _ = socket.send(tungstenite::Message::text(answer.to_string()));
+                        let _ = socket.read();
+                        continue;
+                    }
                     if request["tag"] == "orchestration.subscribeShell" {
                         writeln!(log, "ws_list {payload}").unwrap();
                         let answer = match dir.join("list-threads").exists() {
@@ -1303,6 +1327,47 @@ fn job_logs(fixtures: &TestFixtures) -> String {
         .unwrap()
         .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap_or_default())
         .collect()
+}
+
+#[test]
+fn t3_codex_launch_uses_the_models_reasoning_effort_option() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", "    effort: medium\n")]);
+    run_t3_with(&fixtures, "fix", &["--provider", "codex", "--model", "gpt-6.2-sol"]).success();
+    let launches = mcp_calls(fixtures.get_temp_path(), "t3_thread_launch");
+    assert_eq!(
+        launches[0]["modelSelection"],
+        serde_json::json!({"instanceId": "codex", "model": "gpt-6.2-sol", "options": [{"id": "reasoningEffort", "value": "medium"}]})
+    );
+
+    run_t3_with(&fixtures, "fix", &["--session", "continue", "--effort", "high", "--provider", "codex", "--model", "gpt-6.2-sol"]).success();
+    assert_eq!(mcp_calls(fixtures.get_temp_path(), "t3_thread_launch").len(), 1);
+    assert_eq!(mcp_calls(fixtures.get_temp_path(), "t3_thread_send").len(), 1);
+    let logs = job_logs(&fixtures);
+    let resumed = logs
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find(|line| line["type"] == "run_inputs" && line["settings"]["session"]["mode"] == "resumed")
+        .expect("continued job's run inputs");
+    assert_eq!(resumed["settings"]["effort"], "medium");
+}
+
+#[test]
+fn t3_launch_uses_advertised_effort_for_claude_and_other_providers() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", "    effort: medium\n"), ("review", "", "    effort: medium\n")]);
+    run_t3_with(&fixtures, "fix", &["--provider", "claudeAgent", "--model", "sonnet"]).success();
+    run_t3_with(&fixtures, "review", &["--provider", "other", "--model", "custom-model"]).success();
+    let launches = mcp_calls(fixtures.get_temp_path(), "t3_thread_launch");
+    assert_eq!(launches[0]["modelSelection"]["options"], serde_json::json!([{"id": "effort", "value": "medium"}]));
+    assert_eq!(launches[1]["modelSelection"]["options"], serde_json::json!([{"id": "thought_level", "value": "medium"}]));
+}
+
+#[test]
+fn t3_launch_omits_effort_when_the_model_has_no_reasoning_option() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", "    effort: medium\n    options:\n      serviceTier: default\n")]);
+    run_t3_with(&fixtures, "fix", &["--provider", "codex", "--model", "no-effort"]).success();
+    let launches = mcp_calls(fixtures.get_temp_path(), "t3_thread_launch");
+    assert_eq!(launches[0]["modelSelection"]["options"], serde_json::json!([{"id": "serviceTier", "value": "default"}]));
+    assert!(job_logs(&fixtures).contains("model no-effort has no reasoning effort option; skipping requested effort medium"));
 }
 
 /// DEV-652: T3 Code made each thread a worktree of its own, on a `t3/*` branch, and LoTaR pointed the ticket's branch

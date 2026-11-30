@@ -1,6 +1,6 @@
 //! Renames, settles and stops T3 Code threads through the T3 Code server's
 //! internal WebSocket API, since the `t3` CLI can't (DEV-619, DEV-836), and
-//! lists a project's unsettled threads there (DEV-941). T3 Code
+//! lists a project's unsettled threads (DEV-941) and reads its model catalog there. T3 Code
 //! doesn't document this API and can change it in any release: the owner chose
 //! it anyway and checks it after each T3 Code update (2026-11-17, "Implement
 //! with the internal API").
@@ -12,8 +12,8 @@
 //! `orchestration.subscribeShell` with `omitOlderSettled` and reads its first
 //! snapshot: every unsettled thread and the recently settled ones, where
 //! `t3 thread list` pages through every thread the project ever had and starts
-//! T3 Code's Electron binary each time. Its read-only session is issued once
-//! and reused for an hour.
+//! T3 Code's Electron binary each time. The catalog comes from
+//! `server.getConfig`. Both reads reuse a local read-only session.
 //!
 //! A thread of a job on an agent host (DEV-901) is on that host's T3 Code:
 //! its runtime state is read, and the session issued and revoked, over ssh,
@@ -54,7 +54,7 @@ pub(crate) fn stop_thread(program: &Path, env: &[(String, String)], cwd: &Path, 
 fn send(program: &Path, env: &[(String, String)], cwd: &Path, command: &serde_json::Value) -> Result<(), String> {
     let thread = command.get("threadId").and_then(serde_json::Value::as_str).unwrap_or_default();
     if let Some(ssh) = crate::services::agent_hosts::thread_route(thread) {
-        return send_via(&ssh, command);
+        return with_remote_session(&ssh, "orchestration:operate", |origin, token| dispatch(origin, token, command));
     }
     let origin = server_origin(env)?;
     let (session_id, token) = issue_session(program, env, cwd)?;
@@ -63,8 +63,8 @@ fn send(program: &Path, env: &[(String, String)], cwd: &Path, command: &serde_js
     sent
 }
 
-/// [`send`] to the T3 Code of the host `ssh` reaches.
-fn send_via(ssh: &crate::services::agent_hosts::Ssh, command: &serde_json::Value) -> Result<(), String> {
+/// Run a request against the T3 Code server of the agent host.
+fn with_remote_session<T>(ssh: &crate::services::agent_hosts::Ssh, scope: &str, request: impl FnOnce(&str, &str) -> Result<T, String>) -> Result<T, String> {
     let runtime = ssh
         .run(r#"cat "${T3CODE_HOME:-$HOME/.t3}/userdata/server-runtime.json""#)
         .map_err(|err| format!("T3 Code's server on {} isn't running: {err}", ssh.target))?;
@@ -73,13 +73,12 @@ fn send_via(ssh: &crate::services::agent_hosts::Ssh, command: &serde_json::Value
     let origin = state.get("origin").and_then(serde_json::Value::as_str).ok_or_else(|| format!("T3 Code's runtime state on {} names no origin", ssh.target))?;
     let uri: tungstenite::http::Uri = origin.parse().map_err(|err| format!("bad T3 Code server address {origin} on {}: {err}", ssh.target))?;
     let (host, port) = (uri.host().unwrap_or("127.0.0.1").to_string(), uri.port_u16().unwrap_or(80));
-    let issued = ssh.run("t3 auth session issue --scope orchestration:operate --ttl 2m --label 'lotar thread command' --json")?;
+    let issued = ssh.run(&format!("t3 auth session issue --scope {scope} --ttl 2m --label 'lotar thread command' --json"))?;
     let issued: serde_json::Value =
         serde_json::from_str(issued.trim()).map_err(|err| format!("`t3 auth session issue` on {} printed no JSON: {err}", ssh.target))?;
     let field = |name: &str| issued.get(name).and_then(serde_json::Value::as_str).map(str::to_string);
     let (session_id, token) = field("sessionId").zip(field("token")).ok_or("`t3 auth session issue` printed no sessionId and token")?;
-    let sent = crate::services::agent_hosts::Forward::open(ssh, &host, port)
-        .and_then(|forward| dispatch(&format!("http://127.0.0.1:{}", forward.port), &token, command));
+    let sent = crate::services::agent_hosts::Forward::open(ssh, &host, port).and_then(|forward| request(&format!("http://127.0.0.1:{}", forward.port), &token));
     let _ = ssh.run(&format!("t3 auth session revoke {}", crate::services::agent_hosts::quote(&session_id)));
     sent
 }
@@ -168,6 +167,60 @@ pub(crate) fn list_threads(program: &Path, env: &[(String, String)], cwd: &Path,
     let snapshot = shell_snapshot(socket)?;
     let environment = std::fs::read_to_string(home.join("userdata").join("environment-id")).ok().map(|id| id.trim().to_string()).filter(|id| !id.is_empty());
     project_threads(&snapshot, project, environment.as_deref())
+}
+
+/// The reasoning option advertised by the T3 Code server that will launch the thread.
+pub(crate) fn effort_option(
+    program: &Path,
+    env: &[(String, String)],
+    cwd: &Path,
+    ssh: Option<&crate::services::agent_hosts::Ssh>,
+    provider: &str,
+    model: &str,
+) -> Result<Option<String>, String> {
+    let config = |origin: &str, token: &str| request_value(origin, token, "server.getConfig", &serde_json::json!({}));
+    let catalog = if let Some(ssh) = ssh {
+        with_remote_session(ssh, "orchestration:read", config)?
+    } else {
+        let home = t3_home(env)?;
+        let origin = server_origin(env)?;
+        let token = list_session(program, env, cwd, &home)?;
+        config(&origin, &token).inspect_err(|_| {
+            if let Ok(mut sessions) = LIST_SESSIONS.lock() {
+                sessions.remove(&home);
+            }
+        })?
+    };
+    model_effort_option(&catalog, provider, model).map(|option| option.map(str::to_string))
+}
+
+fn model_effort_option<'a>(catalog: &'a serde_json::Value, provider: &str, model: &str) -> Result<Option<&'a str>, String> {
+    let provider = catalog["providers"]
+        .as_array()
+        .and_then(|providers| providers.iter().find(|candidate| candidate["instanceId"].as_str() == Some(provider)))
+        .ok_or_else(|| format!("T3 Code's catalog has no provider {provider}"))?;
+    let models = provider["models"].as_array().ok_or("T3 Code's provider lists no models")?;
+    let selected = models
+        .iter()
+        .find(|candidate| candidate["slug"].as_str() == Some(model))
+        .or_else(|| {
+            models.iter().find(|candidate| {
+                candidate["aliases"].as_array().into_iter().flatten().any(|alias| alias.as_str().is_some_and(|alias| alias.eq_ignore_ascii_case(model)))
+            })
+        })
+        .ok_or_else(|| format!("T3 Code's catalog has no model {model} for this provider"))?;
+    let descriptors = selected.pointer("/capabilities/optionDescriptors").and_then(serde_json::Value::as_array).into_iter().flatten();
+    // ACP descriptors carry a role. T3's built-in Codex and Claude descriptors use the label "Reasoning".
+    let mut select = descriptors.filter(|descriptor| descriptor["type"].as_str() == Some("select"));
+    Ok(select
+        .clone()
+        .find(|descriptor| descriptor["role"].as_str() == Some("reasoning"))
+        .or_else(|| {
+            select.find(|descriptor| {
+                descriptor.get("role").is_none() && descriptor["label"].as_str().is_some_and(|label| label.eq_ignore_ascii_case("Reasoning"))
+            })
+        })
+        .and_then(|descriptor| descriptor["id"].as_str()))
 }
 
 /// The first snapshot `orchestration.subscribeShell` sends, without older settled threads and idle subagents.
@@ -333,9 +386,13 @@ fn read_message(socket: &mut Socket, what: &str) -> Result<Option<serde_json::Va
 
 /// Send `command` as `orchestration.dispatchCommand` and wait for its answer.
 fn dispatch(origin: &str, token: &str, command: &serde_json::Value) -> Result<(), String> {
-    let kind = command.get("type").and_then(serde_json::Value::as_str).unwrap_or("command");
+    request_value(origin, token, "orchestration.dispatchCommand", command).map(drop)
+}
+
+fn request_value(origin: &str, token: &str, tag: &str, payload: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let kind = payload.get("type").and_then(serde_json::Value::as_str).unwrap_or(tag);
     let mut socket = connect(origin, token)?;
-    let request = serde_json::json!({"_tag": "Request", "id": "1", "tag": "orchestration.dispatchCommand", "payload": command, "headers": []});
+    let request = serde_json::json!({"_tag": "Request", "id": "1", "tag": tag, "payload": payload, "headers": []});
     socket.send(Message::text(request.to_string())).map_err(|err| format!("could not send {kind}: {err}"))?;
     let started = Instant::now();
     let answer = loop {
@@ -357,11 +414,11 @@ fn dispatch(origin: &str, token: &str, command: &serde_json::Value) -> Result<()
     answer
 }
 
-/// `Ok` for a `Success` exit, else the failure T3 Code gave.
-fn exit_result(kind: &str, message: &serde_json::Value) -> Result<(), String> {
+/// The value of a successful exit, else the failure T3 Code gave.
+fn exit_result(kind: &str, message: &serde_json::Value) -> Result<serde_json::Value, String> {
     let exit = message.get("exit").unwrap_or(&serde_json::Value::Null);
     if exit.get("_tag").and_then(serde_json::Value::as_str) == Some("Success") {
-        return Ok(());
+        return Ok(exit["value"].clone());
     }
     let cause = exit.get("cause").unwrap_or(exit);
     let message = cause.as_array().and_then(|causes| causes.iter().find_map(|cause| cause.pointer("/error/message")?.as_str()));
@@ -375,7 +432,7 @@ mod tests {
     #[test]
     fn a_success_exit_renamed_the_thread_and_a_failure_says_why() {
         let success = serde_json::json!({"_tag": "Exit", "requestId": "1", "exit": {"_tag": "Success", "value": {"sequence": 7}}});
-        assert_eq!(exit_result("thread.settle", &success), Ok(()));
+        assert_eq!(exit_result("thread.settle", &success), Ok(serde_json::json!({"sequence": 7})));
         let failure = serde_json::json!({"_tag": "Exit", "requestId": "1", "exit": {"_tag": "Failure", "cause": [
             {"_tag": "Fail", "error": {"_tag": "OrchestrationV2DispatchCommandError", "message": "No orchestration projection exists for thread t9."}}
         ]}});

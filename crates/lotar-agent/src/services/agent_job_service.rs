@@ -4041,7 +4041,15 @@ fn run_job(
     // a merge that continues the reviewer's (DEV-672): the job shows those.
     if let Some(record) = continued.as_ref() {
         profile.model = record.profile.model.clone();
-        profile.effort = record.profile.effort.map(|effort| effort.as_str().to_string());
+        profile.effort = record.profile.effort.map(|effort| effort.as_str().to_string()).or_else(|| {
+            // T3 launches store the resolved option in harnessmux and the requested effort in the job log.
+            let thread = record.agent_session.as_deref().filter(|_| runner_kind == AgentRunnerKind::T3)?;
+            saved_jobs(&tasks_dir)
+                .into_iter()
+                .filter(|job| job.header.job_id != job_id && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread))
+                .min_by(|a, b| a.header.created_at.cmp(&b.header.created_at))
+                .and_then(|job| job.header.effort)
+        });
         update_job(&job_id, |state| {
             state.record.model = profile.model.clone();
             state.record.effort = profile.effort.clone();
@@ -5208,11 +5216,6 @@ fn run_session(
             notes.extend(write_t3_claude_settings(launch.cwd, profile, session_profile.provider.as_deref()));
         }
     }
-    for note in notes {
-        update_job(job_id, |state| {
-            record_and_emit(state, "agent_job_progress", Some(note.clone()));
-        });
-    }
     let mut table = match crate::services::agent_runner::job_agent_table(launch.agent, profile) {
         Ok(table) => table,
         Err(err) => return RunEnd::Failed(err.to_string()),
@@ -5229,6 +5232,14 @@ fn run_session(
         {
             session_profile.mcp_servers.insert("lotar".to_string(), server);
         }
+    }
+    if launch.runner_kind == AgentRunnerKind::T3 && !launch.resume {
+        notes.extend(resolve_t3_effort(launch, &table, &mut session_profile));
+    }
+    for note in notes {
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
     }
     let t3_profile_env = session_profile.env.clone();
     // A session the agent can't resume gets a new one with a handoff (DEV-757);
@@ -5305,6 +5316,34 @@ fn run_session(
         record_and_emit(state, "agent_job_progress", Some(note));
     });
     drive_session(job_id, tasks_dir, &session, &prompt.text, &working_dir_prefixes(launch.cwd), profile, context_messages)
+}
+
+/// Pass the resolved option through harnessmux's native options because its generic T3 effort always uses `effort`.
+fn resolve_t3_effort(launch: &SessionLaunch<'_>, table: &harnessmux::AgentTable, profile: &mut harnessmux::Profile) -> Option<String> {
+    let effort = profile.effort.take()?;
+    let (Some(provider), Some(model)) = (&profile.provider, &profile.model) else {
+        return Some(format!("T3 Code will use the project's default model and effort; skipping requested effort {effort} without a provider and model."));
+    };
+    let option = (|| {
+        let spec = table.get(launch.agent).map_err(|err| err.to_string())?;
+        let (program, _) = block_on(spec.launch_command()).map_err(|err| err.to_string())?;
+        let env = spec.env.iter().chain(&profile.env).map(|(key, value)| (key.clone(), value.clone())).collect::<Vec<_>>();
+        let ssh = launch.hosted.map(|hosted| &hosted.ssh);
+        crate::services::t3_thread_api::effort_option(&program, &env, launch.cwd, ssh, provider, model)
+    })();
+    match option {
+        Ok(Some(id)) => {
+            profile.options.insert(id, effort.to_string());
+            None
+        }
+        Ok(None) => Some(format!("T3 Code's {provider} model {model} has no reasoning effort option; skipping requested effort {effort}.")),
+        Err(err) => {
+            // Without the catalog, keep harnessmux's generic `effort`: it is right for Claude, the default provider.
+            let note = format!("Could not look up T3 Code's reasoning effort option for {provider}/{model}; passing effort {effort} as `effort`: {err}");
+            profile.effort = Some(effort);
+            Some(note)
+        }
+    }
 }
 
 /// What a thread on an agent host reads (DEV-901): the tickets stay on the
