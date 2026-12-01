@@ -99,3 +99,4 @@ Switch formats with `--format text|json`. For machine-readable output, use `lota
 - `lotar serve --open` – browser UI + REST API + SSE stream
 - `lotar mcp` – IDE or AI agent integrations (JSON-RPC)
 - `lotar scan <paths>` – turn TODO/FIXME comments into tasks
+- `lotar verify [--staged]` – read-only check of tasks, configuration and TODO comments for git hooks and CI

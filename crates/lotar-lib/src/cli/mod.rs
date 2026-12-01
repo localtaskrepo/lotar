@@ -261,6 +261,10 @@ pub enum Commands {
         refresh: bool,
     },
 
+    /// Read-only repository check for hooks and CI: configuration,
+    /// relationships and TODO comments; `--staged` checks the Git index
+    Verify(crate::cli::handlers::verify::VerifyArgs),
+
     /// Git integration helpers (hooks, status checks)
     Git {
         #[command(subcommand)]

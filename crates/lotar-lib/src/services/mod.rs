@@ -20,3 +20,4 @@ pub mod sync_report_service;
 pub mod sync_service;
 pub mod task_timeline;
 pub mod theme_file;
+pub mod verify_service;

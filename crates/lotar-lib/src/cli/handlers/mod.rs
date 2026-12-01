@@ -34,6 +34,7 @@ pub mod sync;
 pub mod task;
 pub mod trust;
 pub mod usage;
+pub mod verify;
 
 // Re-export handlers for easy access
 pub use agent::AgentHandler;

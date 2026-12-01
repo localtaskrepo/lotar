@@ -54,6 +54,7 @@ fn is_valid_command(command: &str) -> bool {
             | "whoami"
             | "trust"
             | "usage"
+            | "verify"
             | "stats"
             | "sprint"
             | "release"
@@ -162,7 +163,7 @@ fn main() {
     }
 
     // Resolve tasks directory
-    let relationship_command = matches!(&cli.command, Commands::Task { action: Some(TaskAction::Relationships(_)) });
+    let relationship_command = matches!(&cli.command, Commands::Task { action: Some(TaskAction::Relationships(_)) } | Commands::Verify(_));
     let resolved = if relationship_command {
         TasksDirectoryResolver::resolve_read_only(cli.tasks_dir.as_deref(), None)
     } else {
@@ -176,7 +177,7 @@ fn main() {
         Err(error) => {
             let renderer = output::OutputRenderer::new(output::OutputFormat::Text, output::LogLevel::Warn);
             renderer.emit_error(format_args!("Error resolving tasks directory: {}", error));
-            std::process::exit(1);
+            std::process::exit(if matches!(cli.command, Commands::Verify(_)) { lotar::cli::handlers::verify::EXIT_FAILED } else { 1 });
         }
     };
 
@@ -878,6 +879,14 @@ fn main() {
             lotar::cli::handlers::trust::TrustHandler::execute(status, revoke, &resolver, &renderer).inspect_err(|e| renderer.emit_error(e))
         }
         Commands::Usage { .. } => Ok(()),
+        Commands::Verify(args) => {
+            // Its own exit codes: 1 blocking findings, 2 could not verify (DEV-138).
+            let code = lotar::cli::handlers::verify::VerifyHandler::execute(args, &resolver, &renderer);
+            if code != 0 {
+                std::process::exit(code);
+            }
+            Ok(())
+        }
         Commands::Completions(args) => {
             renderer.log_info("BEGIN COMPLETIONS");
             match CompletionsHandler::execute(args, cli.project.as_deref(), &resolver, &renderer) {

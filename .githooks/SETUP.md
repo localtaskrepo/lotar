@@ -11,6 +11,8 @@ npm run hooks:install   # sets git config core.hooksPath .githooks
 stashes anything:
 - Rust: `rustfmt --check` on staged `.rs` files
 - Frontend: Prettier check and oxlint on staged TypeScript/Vue/JS files, ESLint on staged Vue files (templates)
+- Tasks: `lotar verify --staged` (when the `lotar` on PATH has it): configuration and relationship errors the
+  commit adds, and TODO comments without a task key in the staged files (a warning)
 
 Fix formatting with `npm run fmt`, then commit again. The checks read the
 working-tree copy; the hook says so when a file is only partially staged.
