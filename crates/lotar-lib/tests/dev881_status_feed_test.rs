@@ -85,7 +85,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     let queue = &feed["queue"];
     assert_eq!(queue["count"], 1, "{queue}");
     assert_eq!(queue["held"], true, "{queue}");
-    assert!(queue["held_reason"].as_str().is_some_and(|why| why.starts_with("waiting for memory: macOS reports memory pressure warn")), "{queue}");
+    assert!(queue["held_reason"].as_str().is_some_and(|why| why.starts_with("waiting for memory or CPU: macOS reports memory pressure warn")), "{queue}");
     assert_eq!(queue["entries"][0]["ticket_id"], "TEST-1", "{queue}");
     assert_eq!(queue["entries"][0]["profile"], "quick", "{queue}");
     assert_eq!(queue["entries"][0]["ticket_url"], "http://127.0.0.1:4242/task/TEST-1", "{queue}");

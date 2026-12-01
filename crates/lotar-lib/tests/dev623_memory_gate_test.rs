@@ -50,7 +50,7 @@ fn a_queued_job_waits_while_memory_is_short() {
     assert_eq!(reason, "macOS reports memory pressure warn; swap 9.4 of 10.0 GB used (94%, limit 85%)");
     assert!(queue["memory_hold"]["since"].as_str().is_some_and(|since| since.ends_with('Z')), "{queue}");
     assert_eq!(queue["worker_state"], "active", "{queue}");
-    assert!(queue["reason"].as_str().unwrap().starts_with(&format!("waiting for memory: {reason} (held since ")), "{queue}");
+    assert!(queue["reason"].as_str().unwrap().starts_with(&format!("waiting for memory or CPU: {reason} (held since ")), "{queue}");
 
     // Held, not tried: the entry keeps its attempts and the job never ran.
     std::thread::sleep(Duration::from_secs(1));
@@ -63,7 +63,7 @@ fn a_queued_job_waits_while_memory_is_short() {
     assert_eq!(jobs["memory_hold"]["reason"], reason, "{jobs}");
     let text = lotar(&root, "normal").args(["agent", "list-jobs"]).output().unwrap();
     assert!(
-        String::from_utf8_lossy(&text.stdout).contains("new jobs wait for memory: macOS reports memory pressure warn"),
+        String::from_utf8_lossy(&text.stdout).contains("new jobs wait for memory or CPU: macOS reports memory pressure warn"),
         "{}",
         String::from_utf8_lossy(&text.stdout)
     );
