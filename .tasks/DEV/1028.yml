@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:26:17.311405+00:00
-modified: 2026-12-06T23:32:23.498892+00:00
+modified: 2026-12-06T23:49:41.748783+00:00
 relationships:
   related:
   - DEV-1001
@@ -124,6 +124,38 @@ comments:
     - UI: `ActivityDrawer.vue` and `TaskPanelTimelineTab.vue` show `new` on its own when `old` is null, so no UI change is needed
     - Reran: `npm ci` ok; `cargo nextest` for description, compaction, repair, `task_diff_fields` and `task_history_git` (diff/at): 24/24 passed; `npm run lint` passed
     - Minor, DEV-1124: `docs/help/mcp-tools.md` says repair compacts description history but not what `task_update` records (Done when asked for both); `task.md` covers it
+- date: 2026-12-06T23:49:40.344828+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1028` is in `main`.
+
+    - Rebased `agent/DEV-1028` onto `main` (`c8d0745641dc`): `fa797f40a8e6`
+    - Waited 8 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `fa797f40a8e6`: https://github.com/localtaskrepo/lotar/actions/runs/47716851718
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1028` onto `main` (`cf17e4d83ae7`): `c30b4c6de8b6`
+    - The CI run passed on `fa797f40a8e6`, and the rebase onto `main` was clean: `c30b4c6de8b6` landed without a new run
+    - Fast-forwarded `main` to `c30b4c6de8b6`
+    - Amended the pending `.tasks` changes into the merged commit: `c99e92ae4891`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9a1bf1e83
+      what: DEV-981 Classify merge check-lock tests for Git-less runs
+    - hash: cf17e4d83
+      what: DEV-1024 Dependencies unit tests warn about a missing Vue Router route record
+    - hash: c99e92ae4
+      what: DEV-1028 Description history stores the full old and new text on every edit
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47716851718, on `fa797f40a8e6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47716851718, on `fa797f40a8e6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47716851718, on `fa797f40a8e6` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b4bcfa4a15d4738d3c9360a9ff61e8f6381cae115c1a1d1a32ef742b3f7c17
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b0fb27dbbac5265f64f1ef682336d79d24a15749cf8ad20a51e588711add38
@@ -143,7 +175,7 @@ description: |-
   - [ ] Web Timeline and Activity show the summary as the change value (no UI code change).
   - [ ] `docs/help/task.md` and `docs/help/mcp-tools.md` say what description history stores and that repair compacts it.
 tags:
-- retry-fix
+- live-pending
 history:
 - at: 2026-12-03T19:26:17.918277+00:00
   actor: claude
@@ -315,3 +347,13 @@ history:
   - field: tags
     old: retry-fix, review-passed
     new: retry-fix
+- at: 2026-12-06T23:49:40.344828+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:49:41.748783+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: retry-fix
+    new: live-pending

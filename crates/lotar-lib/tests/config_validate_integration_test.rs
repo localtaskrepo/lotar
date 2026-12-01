@@ -357,3 +357,36 @@ fn test_config_validate_fails_on_unparsable_home_agent_profile() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("is ignored: Invalid type for config field 'agents.bad.stall_timeout_seconds'"), "{stderr}");
 }
+
+/// DEV-974: a misspelled key in an automation rule said only "data did not match any variant of untagged enum
+/// AutomationRuleSet". Validate now names the key and where it is, in both file forms (`rules:` map and bare list).
+#[test]
+fn test_config_validate_names_misspelled_automation_key() {
+    for (form, rules) in [
+        (
+            "map",
+            "automation:\n  rules:\n    - name: First\n      on: { commented: { comment: done } }\n    - name: Second\n      when:\n        comment: { autor: '@me' }\n      on: { commented: { comment: done } }\n",
+        ),
+        (
+            "list",
+            "automation:\n  - name: First\n    on: { commented: { comment: done } }\n  - name: Second\n    when:\n      comment: { autor: '@me' }\n    on: { commented: { comment: done } }\n",
+        ),
+    ] {
+        let temp_dir = TempDir::new().unwrap();
+        let tasks_dir = temp_dir.path().join(".tasks");
+        fs::create_dir_all(&tasks_dir).unwrap();
+        fs::write(tasks_dir.join("automation.yml"), rules).unwrap();
+
+        let output = Command::new(get_test_binary_path())
+            .args(["config", "validate", "--global"])
+            .arg("--tasks-dir")
+            .arg(&tasks_dir)
+            .output()
+            .expect("Failed to execute command");
+        let all = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        assert!(!output.status.success(), "{form}: {all}");
+        assert!(!all.contains("untagged enum"), "{form}: {all}");
+        assert!(all.contains("[1].when.comment: unknown field `autor`"), "{form}: {all}");
+        assert!(all.contains(" at line "), "{form}: {all}");
+    }
+}

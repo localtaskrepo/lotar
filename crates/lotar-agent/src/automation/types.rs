@@ -7,7 +7,7 @@ pub struct AutomationFile {
     pub automation: AutomationRuleSet,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum AutomationRuleSet {
     List(Vec<AutomationRule>),
@@ -16,6 +16,40 @@ pub enum AutomationRuleSet {
         #[serde(default)]
         max_iterations: Option<u32>,
     },
+}
+
+/// Picks the form by the value's shape, a list or a `rules:` map, so an error inside a rule (an unknown key, a wrong
+/// type) reaches the user with its key and line instead of serde's "did not match any variant" (DEV-974).
+impl<'de> Deserialize<'de> for AutomationRuleSet {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct RulesForm {
+            rules: Vec<AutomationRule>,
+            #[serde(default)]
+            max_iterations: Option<u32>,
+        }
+
+        struct ShapeVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for ShapeVisitor {
+            type Value = AutomationRuleSet;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a list of rules or a map with `rules:`")
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+                Vec::deserialize(serde::de::value::SeqAccessDeserializer::new(seq)).map(AutomationRuleSet::List)
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                let RulesForm { rules, max_iterations } = RulesForm::deserialize(serde::de::value::MapAccessDeserializer::new(map))?;
+                Ok(AutomationRuleSet::Rules { rules, max_iterations })
+            }
+        }
+
+        deserializer.deserialize_any(ShapeVisitor)
+    }
 }
 
 impl Default for AutomationRuleSet {
