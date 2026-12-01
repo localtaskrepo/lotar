@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-after-codex'
 created: 2026-11-26T13:56:07.744941+00:00
-modified: 2026-12-04T22:36:23.213696+00:00
+modified: 2026-12-05T19:06:59.100464+00:00
 relationships:
   related:
   - DEV-837
@@ -171,6 +171,9 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Merge job reruns its checks and lands f75569cb8
+- date: 2026-12-05T19:06:59.100464+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-898 is assigned to @review-after-codex now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b5e4f1925217a3d62ecd9cffe8cb8230f699509ad1be67a14453683ea74e5da
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb7225345e988ea049db748695c12c04996ee72af53357041bfd7646ef159ffb
@@ -358,3 +361,7 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
+- at: 2026-12-05T19:06:59.100464+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -1,0 +1,83 @@
+title: 'A merge job waiting for the check lock holds a repo slot and a provider slot: it should wait in the queue'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T19:00:02.109085+00:00
+modified: 2026-12-05T19:31:41.063660+00:00
+relationships:
+  blocks:
+  - DEV-1077
+  related:
+  - DEV-1037
+  - DEV-1053
+  - DEV-949
+  - DEV-979
+  - DEV-1078
+comments:
+- date: 2026-12-05T19:30:21.701414+00:00
+  author: claude
+  text: 'Follow-ups in order: DEV-1077 (lock only the test runs), then DEV-1078 (lock sized by cost).'
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aeec11e527f6f49897f5ba5a2ba83c4121647a4c8db968e89048561a9f6b4115e
+description: |-
+  Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
+
+  Found 2026-12-05 11:00 PST: 10 of 12 Claude slots (agent.provider_gate.max_parallel_jobs) were merge jobs waiting for the machine's check lock (DEV-949 about 6 h), 62 DEV entries waited and dyson sat idle. The queue ranks merges before fixes and reviews (Queue order), so they start first and then hold a repo slot and a provider slot while they only wait; the cap was raised to 20 as a stopgap (standards STD-594). Since the check lock came in, 562 merges waited for it: 483 h in all, median 27 min, 1 in 10 over 2 h 14.
+
+  Done when: a merge job that would wait for the check lock stays in the queue and holds no repo slot (agent.worktree.max_parallel_jobs) and no provider slot; it starts when the lock is free or it is first in the lock's line (DEV-1053's order), and the slots go to other jobs meanwhile. `lotar agent queue` names the wait (waits_for: the check lock, its holder). Merges keep their place before fixes once the lock is theirs. Tests cover both. Related: DEV-1077 (lock only the test runs), DEV-1078 (lock sized by cost) come after this one.
+history:
+- at: 2026-12-05T19:00:03.269964+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1037","DEV-1053","DEV-949","DEV-979"]}'
+- at: 2026-12-05T19:30:15.652690+00:00
+  actor: claude
+  changes:
+  - field: title
+    old: 'A merge job waiting for the machine''s check lock holds a provider slot: fix jobs and dyson can''t start'
+    new: 'A merge job waiting for the check lock holds a repo slot and a provider slot: it should wait in the queue'
+  - field: description
+    old: |-
+      Found 2026-12-05 11:00 PST by the chief of staff. With agent.provider_gate.max_parallel_jobs 12 (STD-594), 10 of the 12 Claude slots were merge jobs waiting for the machine's check lock (port 47586): DEV-949 since 04:53 PST, STAF-71, STAF-72, STD-585, DEV-979, G-49, DEV-1037, FND-54, LOCA-899, STD-491. Only one merge check runs at a time, so they wait for hours while 62 DEV entries wait 'for a free claude slot' and dyson (agent host, own CPU) sits idle. A job waiting for the check lock spends no provider usage. Those jobs were started by workers from before the 0.16.8 upgrade, so DEV-1053's lock order doesn't apply to them yet.
+
+      Done when: a job waiting for the check lock doesn't count toward agent.provider_gate.max_parallel_jobs (or the gate counts only jobs whose agent session runs), and lotar agent queue shows why entries wait accordingly; a test covers it.
+    new: |-
+      Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
+
+      Found 2026-12-05 11:00 PST: 10 of 12 Claude slots (agent.provider_gate.max_parallel_jobs) were merge jobs waiting for the machine's check lock (DEV-949 about 6 h), 62 DEV entries waited and dyson sat idle. The queue ranks merges before fixes and reviews (Queue order), so they start first and then hold a repo slot and a provider slot while they only wait; the cap was raised to 20 as a stopgap (standards STD-594). Since the check lock came in, 562 merges waited for it: 483 h in all, median 27 min, 1 in 10 over 2 h 14.
+
+      Done when: a merge job that would wait for the check lock stays in the queue and holds no repo slot (agent.worktree.max_parallel_jobs) and no provider slot; it starts when the lock is free or it is first in the lock's line (DEV-1053's order), and the slots go to other jobs meanwhile. `lotar agent queue` names the wait (waits_for: the check lock, its holder). Merges keep their place before fixes once the lock is theirs. Tests cover both. Related: DEV-1077 (lock only the test runs), DEV-1078 (lock sized by cost) come after this one.
+- at: 2026-12-05T19:30:18.280788+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1077"]}'
+- at: 2026-12-05T19:30:21.701414+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T19:30:22.229594+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1078"]}'
+- at: 2026-12-05T19:30:52.069534+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-12-05T19:31:30.922939+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T19:31:41.063660+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aeec11e527f6f49897f5ba5a2ba83c4121647a4c8db968e89048561a9f6b4115e

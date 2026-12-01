@@ -85,7 +85,7 @@ Tasks
 - POST /api/tasks/comment/delete ({ id, index }) -> { data: TaskDTO }; soft delete: the comment keeps its place with `deleted_at` and a history entry, and a deleted question is withdrawn (see [lotar comment](./comment.md#edit-delete-and-restore))
 - POST /api/tasks/comment/restore ({ id, index }) -> { data: TaskDTO }; clears `deleted_at`, with a history entry
 - GET  /api/tasks/history?id=ID[&limit=N] -> { data: commits }; recent git commits that changed the task file
-- GET  /api/tasks/timeline?id=ID[&project=PREFIX][&threads=true] -> { data: TaskTimeline }; changes, comments, commits of the task file and agent jobs, oldest first, each entry with a `kind` (`change`, `comment`, `commit`, `job`); `threads=true` adds each job's whole `thread`
+- GET  /api/tasks/timeline?id=ID[&project=PREFIX][&threads=true] -> { data: TaskTimeline }; changes, comments, commits of the task file or naming its ID and agent jobs, oldest first, each entry with a `kind` (`change`, `comment`, `commit`, `job`); `threads=true` adds each job's whole `thread`
 - GET  /api/tasks/commit_diff?id=ID&commit=SHA -> { data }; the task file's diff at that commit
 - GET  /api/tasks/suggest?q=TEXT[&project=PREFIX][&limit=N] -> { data: suggestions }; tasks whose ID or title match, for pickers
 - GET  /api/tasks/values[?project=PREFIX] -> { data: TaskValuesDTO }; the distinct people, tags and custom field values of the project's active tasks (all projects without `project`), for suggestions without loading whole tasks

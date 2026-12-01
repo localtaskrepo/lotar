@@ -1,11 +1,11 @@
 title: 'Agent queue: hold Claude jobs by quota function'
-status: InProgress
+status: Merging
 priority: High
 type: Feature
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-02T23:13:23.225261+00:00
-modified: 2026-12-05T18:43:31.596510+00:00
+modified: 2026-12-05T19:08:53.202456+00:00
 relationships:
   depends_on:
   - DEV-987
@@ -33,10 +33,123 @@ comments:
     - `cargo nextest run -p lotar-agent -E 'test(/dev1010|provider_gate|hold/)'`: 48/48 passed.
     - `cargo nextest run -p lotar-lib -E 'test(/dev1010|dev592|dev987|openapi|api_types/)'`: 19/19 passed after `cargo build --bins`. With the Dec 4 binary, `dev1010_…` and `dev987_a_t3_default…` failed because the binary was stale, not because of the change.
     - The UI was not run in a browser: the diff changes no page, and finding 1 is visible in the template.
+- date: 2026-12-05T18:50:53.689124+00:00
+  author: claude
+  text: |-
+    Review findings fixed at `0a1d7e8e0` (the review read `d11ea154b`, the HEAD then).
+
+    - **1. Agents page** (`view/pages/AgentJobs.vue`): each hold is keyed on provider plus function. A function hold reads `claude jobs of quota function research held until … · research share spent`; a provider hold still reads `claude held for usage until …`, with its reason when one was given. Before: both lines read "claude held for usage". Screenshots in the job's scratchpad: `before.png`, `after.png`. Smoke `shows provider holds…` now sets both holds and checks both lines and their release.
+    - **2. Restart loses the function** (`crates/lotar-core/src/api_types.rs`): `quota_function` is now saved with the request in the running job's record (also `unrouted_request`), so the takeover after a restart uses it. `schemars(skip)` keeps it out of the OpenAPI schema. `POST /api/jobs` clears it, so a caller can't move a job to another function. Tests: `a_taken_over_job_keeps_its_quota_function_after_the_profile_changed` (unit), and the `dev1010` API test now sends `quota_function: ops` and is still held as `research`.
+    - **3. Docs** (`docs/help/agent.md`): `provider_holds` is now one per provider and one per held quota function.
+    - Found while testing: the home config `~/.lotar` replaces a repo profile with the same name, so a scratch `research` profile lost its `quota_function` until I set `LOTAR_IGNORE_HOME_CONFIG=1`. That precedence predates this ticket, so I left it.
+  report:
+    commits:
+    - hash: 0a1d7e8e0
+      what: 'DEV-1010 Agent queue: hold Claude jobs by quota function (amended)'
+    checks:
+    - command: cargo nextest run -E 'test(/dev1010|quota_function|a_job_whose_log_ended|takes_over|dev956/)'
+      result: passed
+      reason: 13 tests
+    - command: cargo nextest run --all-features -E 'test(/openapi|schema/)'
+      result: passed
+      reason: 35 tests
+    - command: npm run test:smoke:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t 'provider holds'
+      result: passed
+    - command: vitest view/__tests__/AgentJobs.spec.ts
+      result: passed
+      reason: 46 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: full test, test:agent and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+- date: 2026-12-05T19:04:19.291323+00:00
+  author: claude
+  text: |-
+    Review: blocking at `0a1d7e8e0`. All three earlier findings are fixed and the code and tests pass. Still missing: the Agents page screenshots, which the UI review rule requires.
+
+    **Blocking**
+    1. Screenshots (`view/pages/AgentJobs.vue:59-72`, ui-review, STD-97): the ticket has no attachments. The fix comment links only `before.png` and `after.png` in the job's scratchpad, cropped to the holds card, light mode, 1100 px. Fix: attach before and after shots of `/agents`, light and dark at 1920, 1440 and 390 px (`lotar task reference add upload DEV-1010 <file>`), and link them in the hand-off comment. No code change is needed. My own after shots (below) show no problem.
+
+    **Checked, fine**
+    - Finding 1: holds are keyed on `provider:function`. With a provider hold and `research` and `ops` holds, there are 3 lines and no key clash. The reason shows muted after `·`, and the made-up default reason is hidden. Light and dark at 1920, 1440 and 390 px look right; the text wraps cleanly on mobile.
+    - Finding 2: `quota_function` is saved in `ActiveJob.request` and `unrouted_request`, and the takeover (`agent_job_service.rs:2865`, `resumed.rs:705`) reads it from there. `POST /api/jobs` is the only REST body that parses `AgentJobCreateRequest`, and it clears the field (`routes/jobs.rs:7`). CLI and MCP set `None`. Under the old `#[serde(skip)]` the new unit test would fail.
+    - Finding 3: `docs/help/agent.md` now says "one per provider and one per held quota function".
+    - CLI by hand: a deadline that isn't RFC 3339 and the name `bad name!` are both refused, and the 3 holds stay. `GET /api/jobs` lists all 3 with `function` and `reason`.
+    - The one main commit since the base (`5c8199778`) touches none of the branch's files.
+    - Done-when 5 (first released CLI version) can only be met after the release, so the ticket stays open for it after the merge.
+
+    **Reran**
+    - `npm ci`: passed (install-script warnings only).
+    - `npm run build:smoke`: passed.
+    - `npm run lint:agent`: passed.
+    - `cargo nextest run -p lotar-agent -E 'test(/dev1010|quota_function|function_hold|provider_gate|hold/)'`: 49/49 passed, including `a_taken_over_job_keeps_its_quota_function_after_the_profile_changed`.
+    - `cargo nextest run -p lotar-lib -E 'test(/dev1010|dev592|dev987|openapi|api_types/)'`: 19/19 passed.
+    - Smoke `ui.agent-jobs` `-t "provider holds"`: passed. `view/__tests__/AgentJobs.spec.ts`: 46/46 passed.
+    - My screenshots: `/tmp/dev1010-review/shots/agents-{light,dark}-{1920,1440,390}.png` (local to this machine, not attached).
+
+    No tickets filed: no minor findings.
+- date: 2026-12-05T19:05:52.982413+00:00
+  author: claude
+  text: |-
+    Screenshots attached to the ticket; no code change (HEAD `0a1d7e8e0`, which the review read).
+
+    - 12 attachments `dev1010-<before|after>-<light|dark>-<1920|1440|390>.png`: the whole `/agents` page with a provider hold on claude, a `research` hold and 3 queued jobs.
+    - Before: built from main's `view/pages/AgentJobs.vue`, both holds read "claude held for usage until …".
+    - After: the function hold reads "claude jobs of quota function research held until … · research share spent"; text wraps cleanly at 390 px, light and dark.
+  report:
+    commits:
+    - hash: 0a1d7e8e0
+      what: 'DEV-1010 Agent queue: hold Claude jobs by quota function (unchanged: no code change this round)'
+    checks:
+    - command: screenshots of /agents, before (main's AgentJobs.vue) and after, light and dark at 1920, 1440, 390 px
+      result: passed
+      reason: 12 attached
+    - command: code checks
+      result: not_run
+      reason: no code changed since 0a1d7e8e0, whose checks passed
+    next: Review again
+- date: 2026-12-05T19:08:46.678124+00:00
+  author: claude
+  text: |-
+    Review: passed at `0a1d7e8e0`. The screenshots, the last blocking finding, are now attached. The code still does what "Done when" asks, and the targeted checks pass.
+
+    **Read**
+    - The diff `main...0a1d7e8e0` (18 files), ticket comments 1–4, and DEV-987's gate it extends. Main's one new commit `5c8199778` changes only `.tasks`.
+    - 12 ticket attachments `dev1010-<before|after>-<light|dark>-<1920|1440|390>.png`. Before: both holds read "claude held for usage". After: the function hold has its own line with function, deadline and reason. No visual problem.
+
+    **My own check of the app** (scratch workspace with `research`, `ops` and owner `review` profiles; screenshots in `/tmp/dev1010-rev2/shots/`, light and dark at 1920, 1440 and 390 px)
+    - Function holds only, with no provider hold (a state the attached shots don't show): each queued row reads `Waiting for the claude research quota hold until … : <reason>`. The owner's `review` job waits only for a worker. Text wraps cleanly at 390 px.
+    - CLI by hand: releasing `ops` early (`--until 2000-01-01T00:00:00Z`) left the `research` hold in place. `--function 'bad name!'` was refused, and the holds stayed as they were.
+
+    **Reran**
+    - `npm ci`: passed (install-script warnings only).
+    - `cargo nextest run -p lotar-agent -E 'test(/dev1010|quota_function|function_hold|provider_gate|hold/)'`: 49/49 passed.
+    - `cargo nextest run -p lotar-lib -E 'test(/dev1010|dev592|dev987|openapi|api_types/)'`: 19/19 passed.
+    - `vitest --config view/vitest.config.ts view/__tests__/AgentJobs.spec.ts`: 46/46 passed.
+    - `npm run lint:agent`: passed. Smoke `ui.agent-jobs` `-t 'provider holds'`: passed.
+
+    **Still open**
+    - Done-when 5 (record the first released CLI version) can only be met after a release, so it stays open after the merge.
+
+    No minor findings, no tickets filed.
 references:
 - link: https://standards.pyxzl.net/task/STD-502
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A5e3e5df9240af0b7ec143e4c597e045dd8cf3b4a169c7a3e95a1d7b9ad5c767b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d23843831e4dd8075aaf7dfae7a83974c2675159e2d927a3d33eb21ba928e98
+- attachment: dev1010-after-dark-1440.cea0d24e1163c1da6b481640beb38b85.png
+- attachment: dev1010-after-dark-1920.a3a7a620f90d2eca96c51749c50bc66a.png
+- attachment: dev1010-after-dark-390.4f2893c457c5014221f189afca718d04.png
+- attachment: dev1010-after-light-1440.8820b690d89609d253d0d1163882fd39.png
+- attachment: dev1010-after-light-1920.a6fbe7f62cb7dd57be1b4b89a47af2b1.png
+- attachment: dev1010-after-light-390.135b091ef09b1c94ab32132f7740827c.png
+- attachment: dev1010-before-dark-1440.5597d458738a860f996e286417f1ed1b.png
+- attachment: dev1010-before-dark-1920.17471b08213bc430ed559fbf062cf8bd.png
+- attachment: dev1010-before-dark-390.f14a23d2f3b6f6065161aba058bd8740.png
+- attachment: dev1010-before-light-1440.8728fb85a086dec989beb56bd50f7f74.png
+- attachment: dev1010-before-light-1920.5a643e13850cec2e72f6e41f7d228464.png
+- attachment: dev1010-before-light-390.08b2d5e93dcbdeccb4b10ad8084a6343.png
 description: |-
   Standards STD-502 implements the owner’s “Shares and alarm” decision. The installed queue can hold only a whole provider, and DEV-987 paces whole providers. STD-502 needs a function-scoped dispatch hold so it can control one group while the other groups and owner-facing work keep their access. Extend the DEV-987 dispatch gate after it lands.
 
@@ -50,6 +163,7 @@ description: |-
 tags:
 - finance
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-02T23:13:24.706588+00:00
   actor: codex
@@ -126,3 +240,127 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d23843831e4dd8075aaf7dfae7a83974c2675159e2d927a3d33eb21ba928e98
+- at: 2026-12-05T18:50:53.689124+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T18:51:08.423985+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T19:04:19.291323+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T19:04:21.094419+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: finance, review-returned
+    new: finance, review-returned, review-blocked
+- at: 2026-12-05T19:04:29.076134+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: finance, review-returned, review-blocked
+    new: finance, review-returned, review-returned-twice
+- at: 2026-12-05T19:04:40.362078+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-05T19:05:42.543143+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-after-dark-1440.cea0d24e1163c1da6b481640beb38b85.png
+- at: 2026-12-05T19:05:42.654616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-after-dark-1920.a3a7a620f90d2eca96c51749c50bc66a.png
+- at: 2026-12-05T19:05:42.772404+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-after-dark-390.4f2893c457c5014221f189afca718d04.png
+- at: 2026-12-05T19:05:42.871756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-after-light-1440.8820b690d89609d253d0d1163882fd39.png
+- at: 2026-12-05T19:05:42.969286+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-after-light-1920.a6fbe7f62cb7dd57be1b4b89a47af2b1.png
+- at: 2026-12-05T19:05:43.097946+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-after-light-390.135b091ef09b1c94ab32132f7740827c.png
+- at: 2026-12-05T19:05:43.205346+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-before-dark-1440.5597d458738a860f996e286417f1ed1b.png
+- at: 2026-12-05T19:05:43.307556+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-before-dark-1920.17471b08213bc430ed559fbf062cf8bd.png
+- at: 2026-12-05T19:05:43.393071+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-before-dark-390.f14a23d2f3b6f6065161aba058bd8740.png
+- at: 2026-12-05T19:05:43.483844+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-before-light-1440.8728fb85a086dec989beb56bd50f7f74.png
+- at: 2026-12-05T19:05:43.563742+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-before-light-1920.5a643e13850cec2e72f6e41f7d228464.png
+- at: 2026-12-05T19:05:43.679709+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1010-before-light-390.08b2d5e93dcbdeccb4b10ad8084a6343.png
+- at: 2026-12-05T19:05:52.982413+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T19:06:03.044569+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T19:08:46.678124+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T19:08:53.202456+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

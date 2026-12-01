@@ -1,11 +1,10 @@
 title: 'Dependencies page: a late URL update cancels navigating away (flaky Preferences visibility smoke)'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T06:54:15.531449+00:00
-modified: 2026-12-05T18:30:17.393523+00:00
+modified: 2026-12-05T19:28:43.361363+00:00
 relationships:
   related:
   - DEV-1003
@@ -402,6 +401,13 @@ comments:
       result: passed
     - command: npm run -s smoke
       result: passed
+- date: 2026-12-05T19:28:43.361363+00:00
+  author: claude
+  text: |-
+    Closed: the fix is merged and the merge job's last step never set Done.
+
+    - `bc145201` is on `main` and `origin/main` (merge comment 2026-12-05T17:45Z); the ticket stayed Merging with `@merge` and no job.
+    - Closed from LOCA-900 (stalled check).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6497e36e6d777343f1477bd49788c6cf76d72f370419ebbc9a30860a0e50f3d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A175bc689fec47d6b081fff5e7b294f397925752b6bf61f41c3d22733b2653b45
@@ -438,8 +444,6 @@ description: |-
   - Navigating away from Dependencies during its first load lands on the target page: `writeRoute` doesn't replace the route once the page is leaving or the route is no longer `/dependencies`.
   - A test reproduces the race (for example, a delayed projects response) and fails before the fix.
 tags:
-- review-returned
-- review-returned-twice
 - ui
 history:
 - at: 2026-12-03T06:54:17.070043+00:00
@@ -803,3 +807,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1060"]}'
+- at: 2026-12-05T19:28:40.032426+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T19:28:40.164796+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, ui
+    new: ui
+- at: 2026-12-05T19:28:43.228839+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T19:28:43.361363+00:00
+  actor: claude
+  changes:
+  - field: comment_added

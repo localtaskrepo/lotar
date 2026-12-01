@@ -448,7 +448,7 @@ lotar task timeline <TASK_ID> [--threads]
 lotar --format json task timeline <TASK_ID> [--threads]
 ```
 
-- Lists what happened on the task, oldest first: field changes (with who made them), comments, commits that changed the task file, and agent jobs (profile, runner, model, status, how long it ran, cost and summary). A comment stands for its own `comment_added` change.
+- Lists what happened on the task, oldest first: field changes (with who made them), comments, commits that changed the task file or name its ID in their message (`DEV-12 Fix login` counts, `DEV-123` doesn't; also IDs it had before a [move](#move)), and agent jobs (profile, runner, model, status, how long it ran, cost and summary). A comment stands for its own `comment_added` change.
 - Agent jobs come from the running server's memory and from the saved job logs (`<tasks dir>/@agent-logs`, see [agent logs](agent.md#notes)), so jobs of earlier runs and other processes are listed too; jobs from before a [move](#move) count.
 - `--threads` adds each job's whole thread below it: agent replies, tool calls and the prompts it got. Use it to read what earlier agents on the task said and did.
 - JSON output is the `TaskTimeline` of `GET /api/tasks/timeline`: `{task_id, entries}` with a `kind` per entry (`change`, `comment`, `commit`, `job`). The MCP tool `task_timeline` returns the same.

@@ -1,0 +1,52 @@
+title: 'Check lock sized by cost: light checks run side by side, each machine its own'
+status: Blocked
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T19:30:19.343399+00:00
+modified: 2026-12-05T19:30:55.550250+00:00
+relationships:
+  depends_on:
+  - DEV-1077
+  related:
+  - DEV-1053
+  - DEV-784
+  - DEV-1076
+comments:
+- date: 2026-12-05T19:30:55.550250+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-1077. It starts once they are done.'
+description: |-
+  Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
+
+  Today one check run at a time runs on the whole Mac (DEV-784, port 47586), whatever it costs: a staff cargo nextest of a minute waits behind lotar's lint:agent, test:agent and smoke. dyson's jobs are prepared here; checks there should not wait for the Mac's lock.
+
+  Done when: the lock is a budget of the machine's cores (default its core count) and each repo's merge checks take a share set in its config (for example agent.merge.check_cores, default the whole budget, so nothing changes until a repo sets it); runs that fit run side by side, in DEV-1053's order, without one waiting run being passed forever by smaller ones. A job on an agent host runs its checks under that host's own lock. scripts/check-lock.mjs and the docs follow. Tests cover two small runs side by side and a large run that waits and then goes first. Then set the shares in standards configs (lotar's own large, staff's and others' small).
+history:
+- at: 2026-12-05T19:30:21.090605+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1053","DEV-784"]}'
+- at: 2026-12-05T19:30:22.229976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1076"]}'
+- at: 2026-12-05T19:30:54.784863+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-12-05T19:30:55.452898+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-05T19:30:55.550250+00:00
+  actor: automation
+  changes:
+  - field: comment_added

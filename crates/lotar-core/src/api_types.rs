@@ -1005,7 +1005,7 @@ pub enum TaskTimelineEntry {
         index: usize,
         comment: Box<crate::types::TaskComment>,
     },
-    /// A commit that changed the task's file.
+    /// A commit that changed the task's file or names its ID in its message (DEV-297).
     Commit { at: String, commit: String, author: String, email: String, message: String },
     /// An agent job on the task, at the time it was asked for.
     Job {

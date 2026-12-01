@@ -100,6 +100,30 @@ mod git_required {
         assert_eq!(v["status"], "ok");
         assert_eq!(v["items"].as_array().unwrap().len(), 0);
     }
+
+    /// DEV-297: the timeline lists commits whose message names the task's ID,
+    /// not only those of its file, and not those naming a longer ID.
+    #[test]
+    fn timeline_lists_commits_naming_the_task() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        write_file(root, ".tasks/TEST/config.yml", "project_name: TEST\n");
+        write_file(root, ".tasks/TEST/1.yml", "title: One\nstatus: TODO\nmodified: 2025-08-01T10:00:00Z\n");
+        add_and_commit(root, ".tasks/TEST/1.yml", ("A", "a@example.com"), "2025-08-01T10:00:00Z", "TEST-1 add the ticket");
+        write_file(root, "src/a.txt", "a\n");
+        add_and_commit(root, "src/a.txt", ("A", "a@example.com"), "2025-08-02T10:00:00Z", "TEST-1 Fix login");
+        write_file(root, "src/b.txt", "b\n");
+        add_and_commit(root, "src/b.txt", ("A", "a@example.com"), "2025-08-03T10:00:00Z", "TEST-12 Other work");
+
+        let out = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", "json", "task", "timeline", "TEST-1"]).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let messages: Vec<&str> =
+            v["entries"].as_array().unwrap().iter().filter(|entry| entry["kind"] == "commit").map(|entry| entry["message"].as_str().unwrap()).collect();
+        assert_eq!(messages, ["TEST-1 add the ticket", "TEST-1 Fix login"]);
+    }
 }
 
 /// DEV-95: the REST history endpoint and the CLI must resolve the

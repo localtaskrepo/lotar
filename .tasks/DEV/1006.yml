@@ -1,14 +1,16 @@
 title: Record each job's quota cost and sum it per ticket
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-02T21:39:32.788533+00:00
-modified: 2026-12-05T18:19:15.410045+00:00
+modified: 2026-12-05T19:05:10.578628+00:00
 relationships:
   related:
   - DEV-1036
+  - DEV-1032
+  - DEV-797
 comments:
 - date: 2026-12-02T22:49:04.953220+00:00
   author: codex
@@ -262,6 +264,46 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review commit 20fcbb340; the merge rebases it onto main (53 commits ahead)
+- date: 2026-12-05T19:04:50.493494+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `20fcbb340` covers all four "Done when" items, and the earlier blocking findings stay fixed.
+
+    - **Read:** `git log main..HEAD` (one commit) and its diff, all 11 comments, the owner decisions quoted in the ticket (finance 2026-12-02, HARN-17/INBOX-622, DEV-797), AGENTS.md, and the touched files' recent history on main.
+    - **Usage:** Claude and Codex jobs save input, cache read, cache write, output, provider and model. `finished_acp_jobs_report_list_price_and_ticket_totals` in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs` runs both runners to completion and checks `agent status` and `agent list-jobs --format json`. The input math matches the harnessmux recordings: Claude and Codex report input apart from the cache buckets, Copilot reports it as a whole.
+    - **Prices:** `AgentModelPrice::cost` in `crates/lotar-core/src/config/types.rs` returns no price when a rate is missing. A nearer layer replaces a model's whole entry (`resolution.rs`, `extend`). `cost_usd` and the budget check are unchanged. The price is saved when the job ends.
+    - **Ticket sums:** `ticket_agent_cost` counts terminal logs by kind, including old ones and those from earlier ticket IDs. On the real backlog, the branch build's `--format json show DEV-1006` gives 8 jobs, 0 priced, sum `null`, in 0.26 s. That's right: those logs were written before this change.
+    - **Real config:** the price keys in `.tasks/config.yml` (`opus`, `claude-opus-5-5`, `gpt-6.2-sol`, …) match the models in the retained job logs. `config validate` passes on the branch build.
+    - **Earlier findings stay fixed:** a takeover saves no partial price (`a_taken_over_job_saves_no_list_price`), and an unreadable log folder is skipped (the same dev503 test).
+    - **For the merge:** main moved to harnessmux 0.6.0. The cache-write count is still read from `event.raw` there (`Usage` has no field for it), so this should still work after the rebase. main also adds an antigravity runner (DEV-1032). Its jobs count as unpriced, because no Gemini rate is configured.
+    - **Not filed:** no minor findings need a ticket. UI review skipped: the only view change is in API types.
+- date: 2026-12-05T19:04:51.625680+00:00
+  author: claude
+  text: Review checks for `20fcbb340`.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-core
+      result: passed
+      reason: 556 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/agent_model_prices|config_validation|config_normalization|dev503|list_jobs|timeline|openapi/)'
+      result: passed
+      reason: 119 tests
+    - command: branch lotar config validate on .tasks
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: 'Merge: rebase onto main (harnessmux 0.6.0), run the merge checks'
+- date: 2026-12-05T19:05:10.578628+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1006` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`; lotar aborted the rebase, `agent/DEV-1006` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e2722f2f5267debaf97799b0ea1946945522a47fa941be1dd3f25e9535a9c2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8738fb62c25d9df8cd6c57b02b461ed1dccfa0342d76f45124a428d1ddb0c2c
@@ -531,3 +573,29 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-05T19:04:50.493494+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T19:04:51.013842+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1032","DEV-797"]}'
+- at: 2026-12-05T19:04:51.625680+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T19:05:00.949453+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+- at: 2026-12-05T19:05:10.578628+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: mallox
 created: 2026-12-02T22:15:23.890094+00:00
-modified: 2026-12-05T15:27:08.352149+00:00
+modified: 2026-12-05T19:17:36.149769+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -20,6 +20,7 @@ relationships:
   - DEV-1064
   - DEV-992
   - DEV-1034
+  - DEV-949
 comments:
 - date: 2026-12-02T22:49:01.670906+00:00
   author: codex
@@ -617,3 +618,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1034"]}'
+- at: 2026-12-05T19:17:36.149769+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-949"]}'

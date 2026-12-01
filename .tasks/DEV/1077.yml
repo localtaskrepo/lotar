@@ -1,0 +1,45 @@
+title: Merge agent holds the check lock only while a check runs, not for its whole session
+status: Blocked
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T19:30:16.335765+00:00
+modified: 2026-12-05T19:30:53.830508+00:00
+relationships:
+  depends_on:
+  - DEV-1076
+  blocks:
+  - DEV-1078
+comments:
+- date: 2026-12-05T19:30:53.830508+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-1076. It starts once they are done.'
+description: |-
+  Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
+
+  Today a merge agent takes the machine's check lock before it starts and holds it until the job ends (docs/help/agent.md, Merge checks once and one at a time; agent_job_service.rs merge_agent_check_lock), also while it reads, thinks and edits. 129 of 562 recorded lock waits were behind a merge agent.
+
+  Done when: a merge agent takes the lock only around each check command it runs (a lotar command or the repo's check script that takes the lock, with LOTAR_CHECK_LOCK_HELD as today), and frees it in between; lotar's own merge checks still hold it across a round and the hand-off to the agent lets the next merge's checks go while the agent edits. The prompt's Check lock note and the docs say so. Tests cover a merge agent that edits without the lock and waits for it before its rerun.
+history:
+- at: 2026-12-05T19:30:20.032997+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1078"]}'
+- at: 2026-12-05T19:30:53.057981+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-12-05T19:30:53.712811+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-05T19:30:53.830508+00:00
+  actor: automation
+  changes:
+  - field: comment_added

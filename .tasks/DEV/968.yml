@@ -1,11 +1,10 @@
 title: DEV backlog links to deleted tickets and to local TEST scenario tasks
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T16:34:22.516822+00:00
-modified: 2026-12-05T18:45:58.796458+00:00
+modified: 2026-12-05T18:51:20.023035+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1088,6 +1087,35 @@ comments:
 - date: 2026-12-05T18:45:58.796458+00:00
   author: automation
   text: Waited 18 min for the machine's check lock, held by lotar's merge checks of STD-585 in /Users/mallox/Development/.lotar-worktrees/standards/STD-585 (pid 69701), since 17:59 UTC; the merge agent starts now.
+- date: 2026-12-05T18:46:56.073280+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is `5c8199778`.
+
+    - lotar's fast-forward was refused only on `.tasks/DEV/830.yml`. The main checkout's pending edit added `related: DEV-1075`, and the branch removed `DEV-834`.
+    - These are separate edits, so I kept both. I dropped the 830 change from the branch (`f572e8dcc`) and removed the `DEV-834` line by hand in the main checkout. `lotar task relationships remove` refuses to remove a link to a deleted ticket.
+    - Ran `git merge --ff-only`, then amended the main checkout's pending `.tasks` edits into the commit with `--amend -- .tasks`.
+    - Checks: lotar's run passed lint:agent, test:agent and smoke on `24bd34359`. I did not rerun them because the only change since is that one `.tasks` file.
+    - Health check: `lotar task relationships check` on an export of main's `.tasks` (no local projects) exits 0. No `deleted`, `missing` or TEST errors; it still lists 37 `missing_mirror` warnings.
+    - Not trusted: no rules or config files changed. Pushed `bc145201b..5c8199778`.
+    - Mention linking still adds TEST/TST links: [DEV-970](https://lotar.pyxzl.net/task/DEV-970).
+  report:
+    commits:
+    - hash: 5c8199778
+      what: DEV-968 dangling links to deleted tickets and TEST scenario tasks removed (with the main checkout's pending .tasks edits)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: lotar task relationships check
+      result: passed
+      reason: exit 0 on main's tracked .tasks, no deleted/missing errors, 37 missing_mirror warnings only
+- date: 2026-12-05T18:51:03.915015+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A965b8c219beeac72fcddfff62d3b2b09e86a195e30b59b50d808375cbddbf0cb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9eb96215d06111f7f03fcf6e40e578025bc600c4a9b96ace36c1c9433361a21
@@ -2308,3 +2336,34 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T18:46:56.073280+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T18:47:03.925721+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-05T18:51:03.915015+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T18:51:05.020466+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T18:51:19.756119+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T18:51:20.023035+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

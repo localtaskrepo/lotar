@@ -477,6 +477,41 @@ impl AuditService {
         Ok(events)
     }
 
+    /// Commits whose message names one of `ids` as a whole word (`DEV-29` is
+    /// not `DEV-297`), newest first (DEV-297). Their `path` is empty.
+    pub fn list_commits_mentioning(repo_root: &Path, ids: &[String]) -> Result<Vec<FileCommitEvent>, String> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut cmd = crate::utils::git::git_command(repo_root);
+        cmd.args(["log", "--no-merges", "--extended-regexp", "--pretty=format:%H%x00%an%x00%ae%x00%cI%x00%s"]);
+        for id in ids {
+            let escaped: String = id.chars().flat_map(|c| r"\.[]()*+?{}|^$".contains(c).then_some('\\').into_iter().chain([c])).collect();
+            cmd.arg(format!("--grep=(^|[^[:alnum:]_-]){escaped}($|[^[:alnum:]_])"));
+        }
+        let output = cmd.output().map_err(|e| format!("Failed to run git: {}", e))?;
+        if !output.status.success() {
+            if !Self::has_commits(repo_root) {
+                return Ok(Vec::new());
+            }
+            return Err(format!("git log failed (status {}): {}", output.status, String::from_utf8_lossy(&output.stderr)));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .filter_map(|line| Self::parse_commit_header(line.trim()))
+            .filter_map(|header| {
+                Some(FileCommitEvent {
+                    commit: header.sha,
+                    author: header.author,
+                    email: header.email,
+                    date: header.date,
+                    message: header.message?,
+                    path: PathBuf::new(),
+                })
+            })
+            .collect())
+    }
+
     /// The file's path in `commit`, from a [`Self::list_commits_for_file`]
     /// result; the current path when the commit is not in the list.
     pub fn path_at_commit<'a>(events: &'a [FileCommitEvent], commit: &str, current: &'a Path) -> &'a Path {

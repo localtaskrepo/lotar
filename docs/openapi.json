@@ -10133,7 +10133,7 @@
           },
           {
             "type": "object",
-            "description": "A commit that changed the task's file.",
+            "description": "A commit that changed the task's file or names its ID in its message (DEV-297).",
             "properties": {
               "kind": {
                 "const": "commit"

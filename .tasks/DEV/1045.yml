@@ -1,11 +1,11 @@
 title: 'Flaky smoke again: ''preserves plot height ... delayed root reload'' shifts the plot by 262 px (DEV-873 regressed)'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T03:02:40.295904+00:00
-modified: 2026-12-05T17:45:28.545336+00:00
+modified: 2026-12-05T19:41:29.950971+00:00
 relationships:
   related:
   - DEV-873
@@ -14,6 +14,8 @@ relationships:
   - DEV-998
   - DEV-1041
   - DEV-1017
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A11a691f80db65c04bc232f055f3395ffd5ad36b5d416cdcce66efe0649e47017
 description: |-
   `smoke/tests/ui.relationships.smoke.spec.ts` "preserves plot height and page/plot scroll through a delayed root reload" fails again with the DEV-873 symptom: `plotTop` moves 262 px (`expected 262 to be less than 2`, line 1346).
 
@@ -48,3 +50,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1017"]}'
+- at: 2026-12-05T19:41:16.843814+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T19:41:29.950971+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A11a691f80db65c04bc232f055f3395ffd5ad36b5d416cdcce66efe0649e47017

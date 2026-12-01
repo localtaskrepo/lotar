@@ -1,4 +1,5 @@
-//! A task's timeline (DEV-518): its field changes, comments, the commits of its file and its agent jobs in one
+//! A task's timeline (DEV-518): its field changes, comments, the commits of its file or naming its ID (DEV-297) and
+//! its agent jobs in one
 //! list, oldest first, for the task panel, `lotar task timeline` and the MCP tool `task_timeline`.
 
 use crate::api_types::{TaskTimeline, TaskTimelineEntry};
@@ -31,7 +32,7 @@ impl TaskTimelineService {
             index,
             comment: Box::new(comment.clone()),
         }));
-        entries.extend(task_commits(tasks_dir, &task.id).into_iter().map(|commit| TaskTimelineEntry::Commit {
+        entries.extend(task_commits(tasks_dir, &task.id, &task.moved_from).into_iter().map(|commit| TaskTimelineEntry::Commit {
             at: commit.date.to_rfc3339(),
             commit: commit.commit,
             author: commit.author,
@@ -56,21 +57,28 @@ fn sort_key(at: &str) -> Option<Timestamp> {
     time::parse_rfc3339(at).ok()
 }
 
-/// The commits of the task's file; none outside a git repository.
-fn task_commits(tasks_dir: &Path, id: &str) -> Vec<crate::services::audit_service::FileCommitEvent> {
+/// The commits of the task's file and those whose message names the task's ID or an ID it had before a move
+/// (DEV-297), each once; none outside a git repository.
+fn task_commits(tasks_dir: &Path, id: &str, moved_from: &[String]) -> Vec<crate::services::audit_service::FileCommitEvent> {
     let Ok(parsed) = crate::storage::TaskId::parse(id) else {
         return Vec::new();
     };
     let Some(repo_root) = crate::utils::git::find_repo_root(tasks_dir) else {
         return Vec::new();
     };
-    let Some(file) = crate::storage::operations::StorageOperations::get_file_path_for_id(&tasks_dir.join(&parsed.project), &parsed.canonical()) else {
-        return Vec::new();
-    };
-    let Some(file_rel) = crate::utils::git::repo_relative_path(&repo_root, &file) else {
-        return Vec::new();
-    };
-    AuditService::list_commits_for_task(&repo_root, tasks_dir, &file_rel).unwrap_or_default()
+    let file = crate::storage::operations::StorageOperations::get_file_path_for_id(&tasks_dir.join(&parsed.project), &parsed.canonical());
+    let mut commits = file
+        .and_then(|file| crate::utils::git::repo_relative_path(&repo_root, &file))
+        .map(|file_rel| AuditService::list_commits_for_task(&repo_root, tasks_dir, &file_rel).unwrap_or_default())
+        .unwrap_or_default();
+    let ids: Vec<String> = std::iter::once(parsed.canonical()).chain(moved_from.iter().cloned()).collect();
+    let mut seen: std::collections::HashSet<String> = commits.iter().map(|commit| commit.commit.clone()).collect();
+    for commit in AuditService::list_commits_mentioning(&repo_root, &ids).unwrap_or_default() {
+        if seen.insert(commit.commit.clone()) {
+            commits.push(commit);
+        }
+    }
+    commits
 }
 
 #[cfg(test)]

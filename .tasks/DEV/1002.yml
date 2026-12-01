@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: claude
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-05T06:47:34.222527+00:00
+modified: 2026-12-05T19:26:54.547284+00:00
 relationships:
   related:
   - DEV-997
@@ -369,10 +369,14 @@ comments:
 - date: 2026-12-05T06:47:34.222527+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-1002 is assigned to @fix now.'
+- date: 2026-12-05T19:26:54.547284+00:00
+  author: automation
+  text: 'The commits of DEV-1002 on dyson didn''t come back to the Mac: the Mac worktree /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1002 can''t fast-forward to dyson''s agent/DEV-1002: fatal: Not possible to fast-forward, aborting.. Its worktree stays there.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf76bc181c1578c2aef067a8515ce708c12d672f8456b77788b471ae0da24e83
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A3b7bc6482c01fd1a0f8a3987f7168f7e66265fb5e78f29800b9550a8aba44386
 description: |-
   For the staff status page (STAF-37, owner 2026-12-02: "separate what's lotar functionality and what's specific to the swarm and make sure that one can support the other"). The staff connector polls each LoTaR instance every 15 s. The current fallback reads `GET /api/jobs` (about 3 MB on standards), including job summaries.
 
@@ -702,6 +706,30 @@ history:
     old: mallox
     new: '@fix'
 - at: 2026-12-05T06:47:34.222527+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T19:17:28.334443+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-05T19:18:01.749038+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A3b7bc6482c01fd1a0f8a3987f7168f7e66265fb5e78f29800b9550a8aba44386
+- at: 2026-12-05T19:26:54.480152+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: claude
+- at: 2026-12-05T19:26:54.547284+00:00
   actor: automation
   changes:
   - field: comment_added
