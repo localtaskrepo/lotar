@@ -1,11 +1,11 @@
 title: Document relationship history compaction in repair API schemas
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: codex
-assignee: unassigned
+assignee: '@merge'
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-06T23:17:34.706893+00:00
+modified: 2026-12-07T00:02:04.028971+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -97,6 +97,15 @@ comments:
       result: not_run
       reason: unchanged since the passed review; merge runs it
     next: Review a59e2e224 again; STD-649 lets dyson post the verdict
+- date: 2026-12-07T00:01:59.905968+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `a59e2e224` (only commit; `docs/openapi.json`, `crates/lotar-lib/src/mcp/server/tools.rs`). Checked the wording against `selected_repair_plan` / `compact_history` in `crates/lotar-tasks/src/services/relationships.rs`: empty `issue_ids` compacts history, scoped to the local root, project, and writable active tasks; selected IDs don't.
+    - REST operation description, `issue_ids` description, MCP tool description and its `issue_ids` description all state the compaction rule. The operation descriptions also state the no-diagnostic `changed_tasks` entries and the kept modified time and timestamps/authors.
+    - Not rerun: the fix agent's targeted tests (`cargo nextest run --workspace openapi mcp_tool relationship_repair`, 12 passed). This is a description-only diff, and the merge runs the full suites.
+    - Nit, no ticket: the two `issue_ids` descriptions don't repeat the kept modified time and timestamps/authors; the operation descriptions carry it.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcba06d79b4d7de4a5aad279b62701fe10a3edd3b4ff5e5c36d23f1164e21c4c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac134ba8cec810d3008e7d3d11521e21c9d179c08a2f1c6f1c29b4293701c285e
@@ -242,3 +251,40 @@ history:
   - field: status
     old: Blocked
     new: Reviewing
+- at: 2026-12-06T23:59:10.095178+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-06T23:59:10.367134+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: unassigned
+    new: '@review-light-after-claude'
+- at: 2026-12-07T00:01:59.905968+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:02:00.159320+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, review-passed
+- at: 2026-12-07T00:02:04.028971+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: small-diff, review-passed
+    new: small-diff

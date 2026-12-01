@@ -1,11 +1,10 @@
 title: 't3 job runner exits 1 again: t3 thread show ServerOwnsDatabaseError (recurs after DEV-872)'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-06T19:28:03.072113+00:00
-modified: 2026-12-06T23:50:36.377180+00:00
+modified: 2026-12-06T23:51:54.561102+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-59
@@ -72,13 +71,21 @@ comments:
 - date: 2026-12-06T23:50:36.377180+00:00
   author: automation
   text: The merge agent's job job-20261206T235029.097Z-173 failed (lotar agent logs job-20261206T235029.097Z-173); the fix agent retries it on branch agent/DEV-1106.
+- date: 2026-12-06T23:51:44.146318+00:00
+  author: claude
+  text: |-
+    Done: fixed in harnessmux HARN-59, no lotar change, so nothing to merge.
+
+    - The merge failed only because `agent/DEV-1106` has no commits beyond `main` (`git log main..HEAD` is empty).
+    - `t3 thread show mcp:launch:3b22298d…` (this job's live thread) prints the thread, `running`, exit 0.
+    - This t3 job got past start, and the previous one ended as finished: both "Done when" checks pass.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21e84cde5b42c72a210780495be6a75d106845f4ff00f0b2fc460b5595e7cd7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A893715bcd45ef47de1481655aec4ef01689cdb7fdf5d4e4e5e39467641d0892c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b22298d41e2edb0648a043b3d7773f4079795c86e8fbe1bd336a12208bdf9c4
 description: 'Found: STD-648 fix jobs job-20261206T191952.024Z-164, job-20261206T192250.071Z-167 and job-20261206T192623.747Z-174 failed with ''could not read the T3 Code thread ... with t3 thread show'' then ''The t3 runner exited with code 1'', although the agent finished its work and commented (commit 30d4c0f6 on agent/STD-648). Each failure sent the ticket to the owner as HelpNeeded. Check: /opt/homebrew/bin/t3 (v0.1.14) thread show <thread> prints ServerOwnsDatabaseError: another T3 Code process owns ~/.t3/userdata and this CLI would change its database schema. Recurs after DEV-872 (Done): read its fix and find out why it didn''t hold (CLI on PATH vs the app''s bundled one, an app update). Done when: t3 thread show on a live job thread prints the thread, and a t3 job gets past start and ends as finished.'
 tags:
 - health
-- merge-retried
 custom_fields:
   finding: t3-runner:thread-show
 history:
@@ -198,3 +205,32 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T23:51:26.753827+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T23:51:31.666226+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b22298d41e2edb0648a043b3d7773f4079795c86e8fbe1bd336a12208bdf9c4
+- at: 2026-12-06T23:51:44.146318+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:51:53.309190+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-06T23:51:54.561102+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, merge-retried
+    new: health

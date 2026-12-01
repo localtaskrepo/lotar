@@ -1,14 +1,16 @@
 title: Refusal rules with a work condition run git on every edit, not only on a change to Done
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T20:39:40.597505+00:00
-modified: 2026-12-06T20:39:42.715272+00:00
+modified: 2026-12-06T23:56:23.631316+00:00
 relationships:
   related:
   - DEV-955
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb4fe5dc7011c7debc2897d50cb9b9a891f3d0808e7a38e6e19da3fae25212d2
 description: |-
   Found in the DEV-955 review.
 
@@ -26,3 +28,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T23:56:21.347704+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T23:56:23.631316+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb4fe5dc7011c7debc2897d50cb9b9a891f3d0808e7a38e6e19da3fae25212d2

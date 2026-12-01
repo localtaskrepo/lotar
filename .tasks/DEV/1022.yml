@@ -1,11 +1,11 @@
 title: Jobs snapshots use takeover and stall notes as last_message
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-03T12:45:40.401441+00:00
-modified: 2026-12-06T23:49:51.030140+00:00
+modified: 2026-12-06T23:55:26.201485+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -14,6 +14,8 @@ relationships:
   - DEV-789
   - DEV-1003
   - DEV-964
+  - DEV-1108
+  - DEV-898
 comments:
 - date: 2026-12-03T16:20:45.599672+00:00
   author: claude
@@ -82,6 +84,39 @@ comments:
 - date: 2026-12-06T20:11:55.862035+00:00
   author: claude
   text: 'Stalled since 2026-12-06T19:04Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-06T23:51:06.668254+00:00
+  author: claude
+  text: |-
+    Branch checked and rebased onto main; ready for review again now that STD-649 lets the reviewer tag a verdict.
+
+    - The fix itself is unchanged: the earlier review passed on `52d2b745a` (comment #4).
+    - Main had moved, and `agent_job_service.rs` conflicted: both sides added a test module at the end of the file. I kept both (`turn_usage_tests` from main and `dev1022_saved_last_message_tests`).
+    - New commit `4f84f423b`, signed, same message, same +35/−1 diff.
+  report:
+    commits:
+    - hash: 4f84f423b
+      what: rebased 52d2b745a onto main, conflict resolved
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(dev1022) | test(turn_usage) | test(saved_job)'
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check agent_job_service.rs
+      result: passed
+    - command: npm run lint, test:agent, smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Review again: STD-649 is done, so the reviewer can now tag its verdict'
+- date: 2026-12-06T23:55:20.563673+00:00
+  author: claude
+  text: |-
+    Review: passed. `4f84f423b` meets both Done-when items, and the related tests pass.
+
+    - **Fix:** `saved_job_dto` in `crates/lotar-agent/src/services/agent_job_service.rs:1571` now skips `agent_job_orphaned` and `agent_job_stalled` entries when it picks `last_message`. This matches the in-memory job: `record_and_emit` writes both notes (`:3232`, `watch.rs:106`) but doesn't change `record.last_message`. Both notes stay in the log.
+    - **Test:** `dev1022_saved_last_message_tests` checks takeover alone, stall alone, and both together. It also checks that progress after a takeover becomes the last message. Before the fix it would have failed: the old code returned the note.
+    - **Scope:** one file, +35/−1. No stray files, no second copy. Main has 2 newer commits (DEV-898, DEV-1108) that touch the same file. They don't change `saved_job_dto`.
+    - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent dev1022 orphan stall` passed (3 tests). The takeover, orphan-recovery, hosted and saved-job tests passed (47 tests). `cargo clippy -p lotar-agent --all-targets -- -D warnings` was clean, and `rustfmt --check` passed. The full suites didn't run; the merge runs them.
+    - **Minor findings:** none filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab006bf742d2cb87f58766fdb5e9eca2887e118b06aaea0993e87d9ab74e59579
@@ -220,3 +255,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab006bf742d2cb87f58766fdb5e9eca2887e118b06aaea0993e87d9ab74e59579
+- at: 2026-12-06T23:51:06.668254+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:51:17.524883+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T23:55:20.563673+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:55:21.067374+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1108","DEV-898"]}'
+- at: 2026-12-06T23:55:21.730358+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-06T23:55:26.201485+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

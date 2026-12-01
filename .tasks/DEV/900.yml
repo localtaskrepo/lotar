@@ -1,11 +1,11 @@
 title: 'Two integration tests commit with the developer''s git signing: they fail while opgate is down'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-11-26T16:00:51.765811+00:00
-modified: 2026-12-06T23:50:01.846112+00:00
+modified: 2026-12-06T23:54:27.308536+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1093,6 +1093,39 @@ comments:
 - date: 2026-12-06T20:21:29.445912+00:00
   author: claude
   text: 'Stalled since 2026-12-06T19:18Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-06T23:51:26.489331+00:00
+  author: claude
+  text: |-
+    Fix still holds after STD-649: no new changes, branch ready for review again.
+
+    - Branch `agent/DEV-900` has one commit, `b9814b95e`: it adds `-c commit.gpgsign=false` to the test's only `git commit` (`crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:336`)
+    - `dev489_review_comments_test` runs no `git commit`, so it needs no change
+    - I made signing fail on purpose: a global git config with `gpgsign = true` and `gpg.program = /usr/bin/false`. A plain `git commit` then fails with `gpg failed to sign the data`, but both test files pass: 16/16
+    - The first run failed only because `lotar` wasn't built (`common/mod.rs:39`). It passed after `cargo build`
+    - The branch is 136 commits behind `main`. The merge agent rebases it
+  report:
+    commits:
+    - hash: b9814b95e
+      what: -c commit.gpgsign=false on the only git commit in dev626_resumed_t3_threads_test.rs
+    checks:
+    - command: GIT_CONFIG_GLOBAL=<gpgsign via /usr/bin/false> cargo nextest run -p lotar-lib --test integration -E 'test(/dev626_resumed_t3_threads_test::/) | test(/dev489_review_comments_test::/)'
+      result: passed
+      reason: 16 passed
+    - command: rustfmt --edition 2024 --check crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: one-line test change, formatting checked; the merge runs the full checks
+    next: Review the branch again now that STD-649 lets review jobs tag a verdict
+- date: 2026-12-06T23:54:24.465360+00:00
+  author: claude
+  text: |-
+    Review: passed. One-line fix holds; 16/16 tests pass with signing broken.
+
+    - Read `b9814b95e`: adds `-c commit.gpgsign=false` to the only `git commit` in `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:336`; nothing else changed
+    - `dev489_review_comments_test.rs` runs no `git commit` (checked with grep), so no change needed there
+    - Reran the ticket's check with `GIT_CONFIG_GLOBAL` set to `gpgsign=true` and `gpg.program=/usr/bin/false`: 16 passed, 0 failed
+    - No stray files; worktree clean. No tickets filed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73c872e23eadfb0ab99660c83be18f9728c4e10810f095e86449e990b2439c39
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72cd82de7670d40d75665f2cc370c578b5e0a26f8fea483927f4238d16605bcc
@@ -2308,3 +2341,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17e9b24a8b9589a0f61eefc3b15f70818f6b053e6d377a405cc15cd5d08d80a9
+- at: 2026-12-06T23:51:26.489331+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:51:38.584268+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-06T23:54:24.465360+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:54:24.580843+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-06T23:54:27.308536+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff

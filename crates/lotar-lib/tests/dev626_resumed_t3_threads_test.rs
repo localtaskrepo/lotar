@@ -355,7 +355,7 @@ fn worktree_run_runs_nothing_while_the_ticket_thread_runs_or_waits_for_an_answer
         assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
     };
     git(&["init", "-q", "-b", "main"]);
-    git(&["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "init"]);
+    git(&["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "init"]);
     let wt = root.join("worktrees").join("TEST-1");
     git(&["worktree", "add", "-q", "-b", "agent/TEST-1", wt.to_str().unwrap()]);
     let run = || {

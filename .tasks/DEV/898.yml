@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T13:56:07.744941+00:00
-modified: 2026-12-06T23:50:39.722970+00:00
+modified: 2026-12-06T23:57:02.212937+00:00
 relationships:
   related:
   - DEV-837
@@ -22,6 +22,8 @@ relationships:
   - DEV-1041
   - DEV-1086
   - DEV-978
+  - DEV-1022
+  - DEV-999
 comments:
 - date: 2026-11-28T21:16:54.355870+00:00
   author: claude
@@ -597,3 +599,13 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-06T23:55:21.068176+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1022"]}'
+- at: 2026-12-06T23:57:02.212937+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-999"]}'

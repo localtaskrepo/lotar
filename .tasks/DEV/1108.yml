@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T20:04:42.326983+00:00
-modified: 2026-12-06T23:39:45.738109+00:00
+modified: 2026-12-06T23:55:21.067827+00:00
 relationships:
   related:
   - DEV-1101
+  - DEV-1022
 comments:
 - date: 2026-12-06T23:37:20.570813+00:00
   author: claude
@@ -43,6 +44,44 @@ comments:
     - Done when 2: `dev1108_two_claimers_in_two_tasks_folders_at_one_provider_slot_start_one_job` passes. With the non-test hunks reverted in a scratch worktree, it fails: the claim returned `None` while the other folder held the slot. I removed that scratch worktree.
     - Reran `cargo nextest run -p lotar-agent -E 'test(dev1108) | test(mac_slot) | test(dev1101) | test(dev978) | test(provider_gate) | test(dev987)'`: 24 passed. Also `cargo clippy -p lotar-agent --all-targets`, `rustfmt --check` and `prettier --check` on the changed files: all clean.
     - Findings: none. No tickets filed.
+- date: 2026-12-06T23:50:49.580097+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1108` is in `main`.
+
+    - Rebased `agent/DEV-1108` onto `main` (`9a1bf1e83b66`): `462f2f70176e`
+    - Waited 29 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `462f2f70176e`: https://github.com/localtaskrepo/lotar/actions/runs/47717568513
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1108` onto `main` (`4787b5ae1c95`): `7f94ed60d70e`
+    - The CI run passed on `462f2f70176e`, and the rebase onto `main` was clean: `7f94ed60d70e` landed without a new run
+    - Fast-forwarded `main` to `7f94ed60d70e`
+    - Amended the pending `.tasks` changes into the merged commit: `96279b24428d`
+    - Pushed 6 commits to `origin/main`
+  report:
+    commits:
+    - hash: cf17e4d83
+      what: DEV-1024 Dependencies unit tests warn about a missing Vue Router route record
+    - hash: c99e92ae4
+      what: DEV-1028 Description history stores the full old and new text on every edit
+    - hash: 9f075be2e
+      what: 'DEV-974 config validate: a typo in an automation rule says only "data did not match any variant of untagged enum AutomationRuleSet"'
+    - hash: 284bfee06
+      what: DEV-307 Board view columns overflow not handled well
+    - hash: 4787b5ae1
+      what: DEV-898 Disk-gate state is keyed by the tasks dir as given, not its canonical path (DEV-887 missed it)
+    - hash: 96279b244
+      what: 'DEV-1108 Provider gate: a job back from its agent host claims its Mac slot without a ledger reservation'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47717568513, on `462f2f70176e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47717568513, on `462f2f70176e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47717568513, on `462f2f70176e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A114423a3a2d9fcbfb5e9487c2781075d2ec99f343b79e98691fe8f769c798530
 description: |-
@@ -51,6 +90,8 @@ description: |-
   ## Done when
   - [ ] A job back from its host reserves its provider slot in the ledger when it claims its Mac slot, and gives it back if it doesn't start.
   - [ ] Test: two claimers in separate tasks folders at a gate with one free slot start one job.
+tags:
+- live-pending
 history:
 - at: 2026-12-06T20:04:44.160412+00:00
   actor: claude
@@ -103,3 +144,18 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-06T23:50:49.580097+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:50:51.216+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-06T23:55:21.067827+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1022"]}'

@@ -1,17 +1,21 @@
 title: 'CPU gate: skip the load sample when max_load_per_core is zero'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-02T21:16:06.519638+00:00
-modified: 2026-12-06T20:36:26.485353+00:00
+modified: 2026-12-06T23:57:10.308857+00:00
 relationships:
   depends_on:
   - DEV-978
   - standards:STD-649
   related:
   - DEV-978
+  - DEV-1086
+  - DEV-1101
+  - DEV-898
+  - DEV-997
 comments:
 - date: 2026-12-02T22:52:09.698977+00:00
   author: codex
@@ -70,9 +74,47 @@ comments:
 - date: 2026-12-06T20:36:26.485353+00:00
   author: claude
   text: 'Stalled since 2026-12-06T19:22Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-06T23:52:22.244823+00:00
+  author: claude
+  text: |-
+    Fix checked: branch ready for review again (answers the open question with "fix")
+
+    - The work from `f4428cfba` is unchanged. I gave the commit the ticket's title, so it is now `72878be56`. It was never pushed
+    - `crates/lotar-agent/src/services/memory_gate.rs`: `with_load` calls `read_load` (`sysctl` on macOS) only when `max_load_per_core > 0`. `read_system()` still runs, so the memory gate still works
+    - Test `a_zero_load_limit_skips_the_load_probe_and_keeps_the_memory_gate`: at 0 the load probe isn't called, and a memory-pressure hold still applies
+    - STD-649 is done, so the next review can tag its verdict
+  report:
+    commits:
+    - hash: 72878be56
+      what: a zero max_load_per_core skips the load probe; focused test
+    checks:
+    - command: cargo nextest run -p lotar-agent memory_gate
+      result: passed
+      reason: 18 passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check memory_gate.rs
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review the branch again, then merge
+- date: 2026-12-06T23:57:01.692376+00:00
+  author: claude
+  text: |-
+    Review: passed. `72878be56` skips the load probe at `max_load_per_core: 0` and the memory gate keeps working.
+
+    - Read: the ticket, its comments, `docs/help/config-reference.md:50` (it says `0` turns the load reading off), and the commits on main that touched `memory_gate.rs` (DEV-898, DEV-997, DEV-1101, DEV-1086)
+    - `crates/lotar-agent/src/services/memory_gate.rs:400-415`: `read_memory` still runs `read_system()`. `with_load` calls `read_load` (`sysctl` on macOS) only when `max_load_per_core > 0`. Both callers (`check`, `status`) pass the config. `read_load` has no other callers
+    - The test `a_zero_load_limit_skips_the_load_probe_and_keeps_the_memory_gate` uses a load probe that panics, so it fails if 0 still reads the load. It also checks that a memory-pressure hold still applies at 0, and that a value above 0 still reads the load
+    - Only the DEV-999 commit is new: the other 22 branch commits are already on main under new hashes. `git merge-tree` shows the commit applies to main `96279b244` without conflicts. No stray files
+    - Reran: `npm ci` passed; `cargo nextest run -p lotar-agent memory_gate` passed (18); `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed; `rustfmt --edition 2024 --check` on the file passed
+    - Not run: the full suites, which the merge runs. No UI changes, so no screenshots
+    - Findings: none, no tickets filed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab210809044e6852c403de003426c18e7cf0e003308291d2ac23a77f8a913c780
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ad0e3a5604cf171e23a0c7a2bdda2903337fe6e2f75fa16ea3de8467e8f22e77d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada57078aaad49b8712b6394686dd5397b6f8a88cbfb1f80ffa7d56ff76996a52
 description: |-
   Found in review of `390798faf`: `docs/help/config-reference.md` says `agent.memory_gate.max_load_per_core: 0` turns the load reading off, but `crates/lotar-agent/src/services/memory_gate.rs:400` still samples load, including a new sysctl subprocess on macOS. The decision ignores the sample afterward.
 
@@ -214,3 +256,48 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T23:51:28.397170+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada57078aaad49b8712b6394686dd5397b6f8a88cbfb1f80ffa7d56ff76996a52
+- at: 2026-12-06T23:52:22.244823+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:52:32.300782+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T23:57:01.692376+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:57:02.215853+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1086","DEV-1101","DEV-898","DEV-997"]}'
+- at: 2026-12-06T23:57:02.870636+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-06T23:57:10.308857+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

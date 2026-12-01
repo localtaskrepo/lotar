@@ -1,11 +1,11 @@
 title: Merge check-lock tests can leave their scratch directory behind
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-01T20:48:26.928096+00:00
-modified: 2026-12-06T20:22:01.131670+00:00
+modified: 2026-12-06T23:54:55.017844+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1265,10 +1265,44 @@ comments:
 - date: 2026-12-06T20:22:01.131670+00:00
   author: claude
   text: 'Stalled since 2026-12-06T19:12Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-06T23:51:45.558637+00:00
+  author: claude
+  text: |-
+    Ready for review again: STD-649 is done, the branch needs no change.
+
+    - Branch `agent/DEV-982` is still `2c27c24ce` (test-only, `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`); 138 commits behind main, `git merge-tree` merges cleanly
+    - `AgentJobService::job_settled` still exists on main (`crates/lotar-agent/src/services/agent_job_service.rs:1086`)
+    - Reran the module: 5/5 passed, no `.lotar-test-scratch` left
+    - The last review said "Review: passed" but couldn't tag it on dyson (STD-649); it needs a review that can set `review-passed`
+  report:
+    commits:
+    - hash: 2c27c24ce
+      what: wait for the merge job's worker to settle before fixture teardown
+    checks:
+    - command: RUSTC_WRAPPER= node scripts/rust-test-runner.mjs --cargo-profile dev dev797_one_merge
+      result: passed
+      reason: 5/5, temp guard clean
+    - command: npm run lint
+      result: not_run
+      reason: no change in this job
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again (STD-649 done), then merge
+- date: 2026-12-06T23:54:52.020726+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `2c27c24ce`: test-only, `wait_for_end` in `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs` now also waits for `AgentJobService::job_settled`, so the worker finishes before fixture teardown. No stray files, no other changes.
+    - `job_settled` still exists on main (`agent_job_service.rs`); branch merges cleanly per the fix comment.
+    - Reran `node scripts/rust-test-runner.mjs --cargo-profile dev dev797_one_merge`: 5/5 passed, runner temp guard clean, no `.lotar-test-scratch` left.
+    - Not run: lint and full suites (the merge runs them). No minor findings.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a485cb130ab121177a498a83097c380010847851f4a90bf9a90a93ae09b6658
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9d01f7072018101ce407089db0f5eeefe8c0ff80d29a90036fcc8de0156ced4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcfc045ef6c604070473759a3bf8dd5c7377e0fb809eab339bc6232e27e9d32c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8d3c09e061deff6f50a52eb06afd0224caf2b6faacb8ded239344ca34f78571
 description: |-
   In the DEV-967 review, the nextest assertions passed but the Rust runner failed its temp guard with `.lotar-test-scratch` left behind. Reproduced with the new DEV-967 test excluded and then individually on `lotars_merge_waits_for_another_merges_checks` and `a_merge_agent_waits_for_another_merges_checks_and_holds_the_lock_while_it_runs` in `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`. The new DEV-967 test on its own passed the same guard.
 
@@ -2682,3 +2716,43 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T23:50:47.056520+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8d3c09e061deff6f50a52eb06afd0224caf2b6faacb8ded239344ca34f78571
+- at: 2026-12-06T23:51:45.558637+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:51:56.116931+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-06T23:54:52.020726+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:54:52.249506+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents, small-diff
+    new: health, agents, small-diff, review-passed
+- at: 2026-12-06T23:54:55.017844+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, agents, small-diff, review-passed
+    new: health, agents, small-diff
