@@ -102,7 +102,7 @@ fn queue(tasks_dir: &Path, ticket_url: &dyn Fn(&str) -> String) -> StatusQueue {
     };
     let mut reasons: Vec<String> = Vec::new();
     if let Some(hold) = &overview.memory.hold {
-        reasons.push(format!("waiting for memory: {}", hold.describe()));
+        reasons.push(format!("waiting for memory or CPU: {}", hold.describe()));
     }
     if let Some(hold) = &overview.disk {
         reasons.push(format!("waiting for disk space: {}", hold.describe()));

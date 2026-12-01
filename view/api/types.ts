@@ -1331,11 +1331,13 @@ export interface AgentWorktreeConfig {
     waiting_run?: string[]
 }
 
-/** `agent.memory_gate` (DEV-623, global only): new jobs wait while the machine is short of memory. */
+/** `agent.memory_gate` (DEV-623, DEV-978, global only): new jobs wait while the machine is short of memory or its CPU load is high. */
 export interface AgentMemoryGateConfig {
     /** Unset: on on macOS, off elsewhere. */
     enabled?: boolean
     max_swap_percent: number
+    /** 5-minute load average per CPU core over which new jobs wait; 0: off. */
+    max_load_per_core: number
     settle_seconds: number
 }
 

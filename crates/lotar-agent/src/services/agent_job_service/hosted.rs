@@ -1588,7 +1588,7 @@ done
         }
         let job_id = "job-dev998-t3-gone";
         let (tasks_dir, _, profile) = headless_job_to_take_over(&fixture, job_id, &[]);
-        agent_hosts::assign(job_id, "dyson");
+        agent_hosts::assign_resumed(job_id, "dyson");
 
         resume_session_to_end(
             job_id,

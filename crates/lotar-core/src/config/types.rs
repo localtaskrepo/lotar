@@ -543,7 +543,8 @@ impl Default for AgentWorktreeConfig {
 }
 
 /// When the agent queue holds new jobs because the machine is short of
-/// memory (DEV-623): `agent.memory_gate` in the global config.
+/// memory (DEV-623) or its CPU load is high (DEV-978): `agent.memory_gate`
+/// in the global config.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentMemoryGateConfig {
@@ -554,6 +555,10 @@ pub struct AgentMemoryGateConfig {
     /// little memory is free (DEV-819).
     #[serde(default = "default_memory_gate_max_swap_percent")]
     pub max_swap_percent: u8,
+    /// The 5-minute load average, per CPU core, over which new jobs wait
+    /// (DEV-978); 0 turns the load reading off.
+    #[serde(default = "default_memory_gate_max_load_per_core")]
+    pub max_load_per_core: u8,
     /// How long memory has to stay normal before held jobs start.
     #[serde(default = "default_memory_gate_settle_seconds")]
     pub settle_seconds: u64,
@@ -561,7 +566,12 @@ pub struct AgentMemoryGateConfig {
 
 impl Default for AgentMemoryGateConfig {
     fn default() -> Self {
-        Self { enabled: None, max_swap_percent: default_memory_gate_max_swap_percent(), settle_seconds: default_memory_gate_settle_seconds() }
+        Self {
+            enabled: None,
+            max_swap_percent: default_memory_gate_max_swap_percent(),
+            max_load_per_core: default_memory_gate_max_load_per_core(),
+            settle_seconds: default_memory_gate_settle_seconds(),
+        }
     }
 }
 
@@ -574,6 +584,10 @@ impl AgentMemoryGateConfig {
 
 const fn default_memory_gate_max_swap_percent() -> u8 {
     85
+}
+
+const fn default_memory_gate_max_load_per_core() -> u8 {
+    4
 }
 
 const fn default_memory_gate_settle_seconds() -> u64 {

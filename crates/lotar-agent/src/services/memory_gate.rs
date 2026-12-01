@@ -1,7 +1,8 @@
 //! The agent queue starts no new job while the machine is short of memory
 //! (DEV-623): macOS reports memory pressure, or swap is nearly full while
 //! little memory is free. macOS keeps pages in swap long after a shortage,
-//! so full swap with free memory holds nothing (DEV-819).
+//! so full swap with free memory holds nothing (DEV-819). A 5-minute load
+//! average over `max_load_per_core` times the CPU cores holds too (DEV-978).
 //!
 //! The last reading and the hold it found are kept next to the queue file,
 //! so the queue worker, `lotar serve` and `lotar agent queue` in another
@@ -35,7 +36,7 @@ pub enum Pressure {
     Critical,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MemoryReading {
     /// `None` where the system reports no pressure level (Linux).
     pub pressure: Option<Pressure>,
@@ -44,6 +45,14 @@ pub struct MemoryReading {
     /// Free memory in percent of RAM (`kern.memorystatus_level`,
     /// `MemAvailable`); `None` where unknown.
     pub free_percent: Option<u8>,
+    /// The 5-minute load average and the CPU cores; `None` where unknown.
+    pub load: Option<Load>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Load {
+    pub five_minutes: f64,
+    pub cores: usize,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -251,7 +260,8 @@ fn decide(previous: &GateState, reading: Result<MemoryReading, String>, now: Tim
     if now - normal_since >= seconds(config.settle_seconds) {
         return GateState { checked_at: Some(now), last_hold: ended(previous), ..GateState::default() };
     }
-    let reason = format!("memory is normal again since {}; held jobs start after {} s of normal memory", stamp(normal_since), config.settle_seconds);
+    let reason =
+        format!("memory and load are normal again since {}; held jobs start after {} s of normal memory and load", stamp(normal_since), config.settle_seconds);
     GateState {
         checked_at: Some(now),
         held_since: Some(held_since),
@@ -330,6 +340,15 @@ fn short_of_memory(reading: &MemoryReading, config: &AgentMemoryGateConfig) -> O
         let free = reading.free_percent.map(|free| format!(", {free}% of memory free")).unwrap_or_default();
         reasons.push(format!("swap {used:.1} of {total:.1} GB used ({percent}%, limit {limit}%{free})"));
     }
+    if let Some(load) = reading.load.filter(|load| config.max_load_per_core > 0 && load.cores > 0) {
+        let limit = f64::from(config.max_load_per_core) * load.cores as f64;
+        if load.five_minutes > limit {
+            reasons.push(format!(
+                "load average {:.1} over 5 minutes on {} cores (limit {} per core: {limit:.0})",
+                load.five_minutes, load.cores, config.max_load_per_core
+            ));
+        }
+    }
     (!reasons.is_empty()).then(|| reasons.join("; "))
 }
 
@@ -375,13 +394,40 @@ fn load(path: &Path) -> GateState {
 }
 
 /// `LOTAR_MEMORY_READING` replaces the system's reading, for tests:
-/// `normal`, or `pressure=warn,swap=9.5/10,free=12` (swap in GB, free
-/// memory in percent; without `free` it is unknown).
+/// `normal`, or `pressure=warn,swap=9.5/10,free=12,load=60/14` (swap in
+/// GB, free memory in percent, the 5-minute load average on cores; without
+/// `free` or `load` it is unknown).
 fn read_memory() -> Result<MemoryReading, String> {
     if let Ok(fake) = std::env::var("LOTAR_MEMORY_READING") {
         return parse_fake(&fake);
     }
-    read_system()
+    let mut reading = read_system()?;
+    reading.load = read_load();
+    Ok(reading)
+}
+
+/// The 5-minute load average (`sysctl -n vm.loadavg` on macOS,
+/// `/proc/loadavg` on Linux) and the cores; a load that can't be read holds nothing.
+fn read_load() -> Option<Load> {
+    #[cfg(target_os = "macos")]
+    let raw = std::process::Command::new("/usr/sbin/sysctl")
+        .args(["-n", "vm.loadavg"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())?;
+    #[cfg(target_os = "linux")]
+    let raw = std::fs::read_to_string("/proc/loadavg").ok()?;
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    let raw = String::new();
+    let cores = std::thread::available_parallelism().ok()?.get();
+    Some(Load { five_minutes: parse_loadavg(&raw)?, cores })
+}
+
+/// The 5-minute average of `{ 34.55 45.03 61.01 }` (macOS) or
+/// `34.55 45.03 61.01 3/1200 4242` (Linux).
+fn parse_loadavg(raw: &str) -> Option<f64> {
+    raw.split_whitespace().filter(|part| *part != "{").nth(1)?.parse::<f64>().ok().filter(|load| load.is_finite() && *load >= 0.0)
 }
 
 #[cfg(target_os = "macos")]
@@ -427,7 +473,7 @@ fn parse_sysctl(output: &str) -> Result<MemoryReading, String> {
     };
     let free = lines.next().ok_or("sysctl printed no kern.memorystatus_level")?;
     let free_percent = Some(free.parse::<u8>().map_err(|_| format!("unknown kern.memorystatus_level '{free}'"))?.min(100));
-    Ok(MemoryReading { pressure: Some(pressure), swap_used: size_after("used =")?, swap_total: size_after("total =")?, free_percent })
+    Ok(MemoryReading { pressure: Some(pressure), swap_used: size_after("used =")?, swap_total: size_after("total =")?, free_percent, load: None })
 }
 
 /// `9216.00M` in bytes.
@@ -462,11 +508,11 @@ fn parse_meminfo(meminfo: &str) -> Result<MemoryReading, String> {
         (Ok(ram), Ok(available)) if ram > 0 => u8::try_from(u128::from(available.min(ram)) * 100 / u128::from(ram)).ok(),
         _ => None,
     };
-    Ok(MemoryReading { pressure: None, swap_used: total.saturating_sub(free), swap_total: total, free_percent })
+    Ok(MemoryReading { pressure: None, swap_used: total.saturating_sub(free), swap_total: total, free_percent, load: None })
 }
 
 fn parse_fake(raw: &str) -> Result<MemoryReading, String> {
-    let mut reading = MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: None };
+    let mut reading = MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: None, load: None };
     for part in raw.split(',').map(str::trim).filter(|part| !part.is_empty() && *part != "normal") {
         match part.split_once('=') {
             Some(("pressure", "normal")) => reading.pressure = Some(Pressure::Normal),
@@ -485,6 +531,12 @@ fn parse_fake(raw: &str) -> Result<MemoryReading, String> {
             Some(("free", free)) => {
                 let free = free.trim().parse::<u8>().ok().filter(|free| *free <= 100).ok_or_else(|| format!("LOTAR_MEMORY_READING: bad free '{free}'"))?;
                 reading.free_percent = Some(free);
+            }
+            Some(("load", load)) => {
+                let parsed = load.split_once('/').and_then(|(average, cores)| {
+                    Some(Load { five_minutes: average.trim().parse::<f64>().ok().filter(|load| *load >= 0.0)?, cores: cores.trim().parse::<usize>().ok()? })
+                });
+                reading.load = Some(parsed.ok_or_else(|| format!("LOTAR_MEMORY_READING: bad load '{load}'"))?);
             }
             _ => return Err(format!("LOTAR_MEMORY_READING: unknown reading '{part}'")),
         }
@@ -540,7 +592,7 @@ mod tests {
         assert_eq!(hold_of(&low).unwrap().reason, "swap 3.6 of 4.0 GB used (90%, limit 85%, 19% of memory free)");
         // A held queue whose memory is free again settles and starts.
         let settling = decide(&low, reading("swap=3.6/4,free=63"), at(30), &config());
-        assert!(hold_of(&settling).unwrap().reason.starts_with("memory is normal again since "));
+        assert!(hold_of(&settling).unwrap().reason.starts_with("memory and load are normal again since "));
         assert!(hold_of(&decide(&settling, reading("swap=3.6/4,free=63"), at(150), &config())).is_none());
     }
 
@@ -554,12 +606,34 @@ mod tests {
     }
 
     #[test]
+    fn a_load_average_over_the_limit_per_core_holds_and_settles() {
+        // 14 cores at the default 4 per core: over 56 holds.
+        let held = decide(&GateState::default(), reading("load=92.4/14"), at(0), &config());
+        assert_eq!(hold_of(&held).unwrap().reason, "load average 92.4 over 5 minutes on 14 cores (limit 4 per core: 56)");
+        assert!(hold_of(&decide(&GateState::default(), reading("load=56/14"), at(0), &config())).is_none());
+        let settling = decide(&held, reading("load=40/14"), at(30), &config());
+        assert!(hold_of(&settling).unwrap().reason.starts_with("memory and load are normal again since "));
+        assert!(hold_of(&decide(&settling, reading("load=40/14"), at(150), &config())).is_none());
+        // 0 turns the load reading off.
+        let off = AgentMemoryGateConfig { max_load_per_core: 0, ..config() };
+        assert!(hold_of(&decide(&GateState::default(), reading("load=200/14"), at(0), &off)).is_none());
+    }
+
+    #[test]
+    fn parses_load_averages() {
+        assert_eq!(parse_loadavg("{ 34.55 45.03 61.01 }\n"), Some(45.03));
+        assert_eq!(parse_loadavg("34.55 45.03 61.01 3/1200 4242\n"), Some(45.03));
+        assert_eq!(parse_loadavg("{ 1.0 }"), None);
+        assert_eq!(parse_loadavg(""), None);
+    }
+
+    #[test]
     fn a_hold_ends_after_the_settle_time_of_normal_memory() {
         let held = decide(&GateState::default(), reading("pressure=warn"), at(0), &config());
         let settling = decide(&held, reading("normal"), at(30), &config());
         let hold = hold_of(&settling).unwrap();
         assert_eq!(hold.since, at(0));
-        assert!(hold.reason.starts_with("memory is normal again since "), "{}", hold.reason);
+        assert!(hold.reason.starts_with("memory and load are normal again since "), "{}", hold.reason);
         let still = decide(&settling, reading("normal"), at(149), &config());
         assert!(hold_of(&still).is_some(), "119 s of normal memory are not 120");
         // Short of memory again: the settle time starts over.
@@ -658,7 +732,7 @@ mod tests {
         assert_eq!(reading.swap_total, 9216 * 1024 * 1024);
         assert_eq!(reading.swap_used / (1024 * 1024), 7894);
         let none = parse_sysctl("1\ntotal = 0.00M  used = 0.00M  free = 0.00M  (encrypted)\n90\n").unwrap();
-        assert_eq!(none, MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: Some(90) });
+        assert_eq!(none, MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: Some(90), load: None });
         assert_eq!(parse_sysctl("4\ntotal = 1.00G  used = 1.00G  free = 0.00M\n5").unwrap().pressure, Some(Pressure::Critical));
         assert!(parse_sysctl("1\ntotal = 1.00G  used = 1.00G  free = 0.00M").is_err());
         assert!(parse_sysctl("1\ntotal = 1.00G  used = 1.00G  free = 0.00M\nlots").is_err());
@@ -671,7 +745,10 @@ mod tests {
     fn parses_proc_meminfo() {
         let reading =
             parse_meminfo("MemTotal:       16000000 kB\nMemAvailable:    4000000 kB\nSwapTotal:       2097148 kB\nSwapFree:        1048576 kB\n").unwrap();
-        assert_eq!(reading, MemoryReading { pressure: None, swap_used: (2_097_148 - 1_048_576) * 1024, swap_total: 2_097_148 * 1024, free_percent: Some(25) });
+        assert_eq!(
+            reading,
+            MemoryReading { pressure: None, swap_used: (2_097_148 - 1_048_576) * 1024, swap_total: 2_097_148 * 1024, free_percent: Some(25), load: None }
+        );
         // Without MemAvailable free memory is unknown, and full swap alone holds.
         assert_eq!(parse_meminfo("SwapTotal: 2 kB\nSwapFree: 1 kB\n").unwrap().free_percent, None);
         assert!(parse_meminfo("MemTotal: 1 kB\n").is_err());
@@ -694,7 +771,7 @@ mod tests {
         let old = GateState { checked_at: Some(Timestamp::now() - SignedDuration::from_secs(31)), ..held };
         std::fs::write(&path, serde_json::to_string(&old).unwrap()).unwrap();
         let settling = check(&tasks_dir).unwrap();
-        assert!(settling.reason.starts_with("memory is normal again since"), "{}", settling.reason);
+        assert!(settling.reason.starts_with("memory and load are normal again since"), "{}", settling.reason);
         let _ = std::fs::remove_file(&path);
     }
 

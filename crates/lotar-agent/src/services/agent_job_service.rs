@@ -542,13 +542,18 @@ impl AgentJobService {
             return Ok(queued_job(job_id, req, profile, created_at, Some(pause.waits_for_scope(&scope))));
         }
 
-        // Short of memory (DEV-623) or of disk (DEV-837): the job waits as
-        // queued. A merge job passes the disk gate: a merged ticket's
-        // worktree goes, which frees disk.
-        let memory_hold = respect_limits
-            && (crate::services::memory_gate::check(tasks_dir).is_some() || (!is_merge_job && crate::services::disk_gate::check(tasks_dir).is_some()));
+        // From the slot check until the job's record is saved, no other
+        // start takes this Mac's slots, in any process (DEV-978). The queue
+        // worker holds it already for the entries it took.
+        let slots_lock = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir);
+        // Short of memory or CPU (DEV-623, DEV-978) or of disk (DEV-837):
+        // the job waits as queued. Short of memory or CPU only, its
+        // profile's agent host may take it. Read under the slot lock, so a
+        // hold another process records meanwhile counts.
+        let mut memory_hold = respect_limits && mac_held(tasks_dir, is_merge_job);
         let should_queue: bool;
         let queued_at: Option<String>;
+        let mut setup = None;
         {
             let registry = JOB_REGISTRY.lock().map_err(|_| LoTaRError::ValidationError("Job registry unavailable".to_string()))?;
             let mut registry = wait_for_cleanup(registry, &ticket_id);
@@ -560,20 +565,29 @@ impl AgentJobService {
             // The limits are the queue worker's, counting every process's jobs (DEV-646).
             // The Mac first; when it is full, the profile's agent host (DEV-901).
             let slot_wait = match mode {
+                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld
+                    if !held
+                        && memory_hold
+                        && host_takes_held(tasks_dir, is_merge_job)
+                        && host_while_held(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id) =>
+                {
+                    memory_hold = false;
+                    None
+                }
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld if !held => {
                     host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id)?
                 }
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld => None,
                 JobStartMode::Immediate => {
-                    if let Some(host) = crate::services::agent_hosts::take_reserved(&ticket_id) {
-                        crate::services::agent_hosts::assign(&job_id, &host);
+                    if let Some(placement) = crate::services::agent_hosts::take_reserved(&ticket_id) {
+                        crate::services::agent_hosts::assign(&job_id, placement);
                     }
                     None
                 }
             };
             let merge_slot_busy = is_merge_job && has_active_merge_job(&registry);
 
-            should_queue = respect_limits && (memory_hold || held || slot_wait.is_some() || merge_slot_busy);
+            should_queue = respect_limits && (slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy);
             if should_queue {
                 crate::services::agent_hosts::release(&job_id);
             }
@@ -657,8 +671,13 @@ impl AgentJobService {
             } else {
                 // Slot available - increment running count
                 registry.running_count += 1;
+                setup = setup_record(&registry, &job_id, &ticket_id);
             }
         }
+        if let Some(record) = setup.as_ref() {
+            crate::services::agent_active_jobs::register(tasks_dir, record);
+        }
+        drop(slots_lock);
 
         if should_queue {
             watch_pending_queue();
@@ -834,7 +853,7 @@ impl AgentJobService {
             return Some(pause.waits_for_scope(&scope));
         }
         if let Some(hold) = crate::services::memory_gate::status(&tasks_dir).hold {
-            return Some(format!("it waits for memory: {}", hold.describe()));
+            return Some(format!("it waits for memory or CPU: {}", hold.describe()));
         }
         if let Some(hold) = crate::services::disk_gate::status(&tasks_dir).filter(|_| !is_merge_job) {
             return Some(format!("it waits for disk space: {}", hold.describe()));
@@ -4200,13 +4219,8 @@ fn run_job(
     }
     // A process killed during the worktree setup leaves this record, so the
     // next worker or server ends the job (DEV-598).
-    let setup_record = JOB_REGISTRY.lock().ok().and_then(|registry| {
-        registry
-            .jobs
-            .get(&job_id)
-            .map(|state| crate::services::agent_active_jobs::ActiveJob { in_setup: true, ..active_record_of(state, &ticket_id, &time::now_rfc3339(), None) })
-    });
-    if let Some(record) = setup_record.as_ref() {
+    let setup = JOB_REGISTRY.lock().ok().and_then(|registry| setup_record(&registry, &job_id, &ticket_id));
+    if let Some(record) = setup.as_ref() {
         crate::services::agent_active_jobs::register(&tasks_dir, record);
     }
     // A paused job's retry that makes only its commit, in the worktree that
@@ -4355,15 +4369,9 @@ fn run_job(
     }
     // A job on an agent host continues only a thread that runs there, and
     // a job on the Mac only one here (DEV-901); else a new one, with a handoff.
-    let placed = crate::services::agent_hosts::job_host(&job_id).and_then(|name| {
-        let host = config.agent_hosts.get(&name).cloned();
-        if host.is_none() {
-            crate::services::agent_hosts::release(&job_id);
-        }
-        Some((name, host?))
-    });
+    let placed = placed_host(&job_id, &tasks_dir, &ticket_id, &config);
     if let Some(record) = continued.as_ref() {
-        let wanted = placed.as_ref().map(|(_, host)| host.t3_environment.as_str());
+        let wanted = placed.as_ref().and_then(|(_, host)| host.as_ref()).map(|host| host.t3_environment.as_str());
         let had = record.profile.environment.as_deref();
         if had != wanted {
             let machine = |environment: Option<&str>| environment.map_or_else(|| "on this Mac".to_string(), |environment| format!("on {environment}"));
@@ -4528,12 +4536,13 @@ fn run_job(
     // once the Mac has a slot (DEV-901).
     let mut on_host = None;
     if let Some((host_name, host)) = placed {
-        let set_up = match (worktree_context.worktree_path.as_ref(), worktree_context.worktree_branch.as_ref(), resolve_repo_root(&tasks_dir)) {
+        let set_up = match (host.as_ref(), worktree_context.worktree_path.as_ref(), worktree_context.worktree_branch.as_ref(), resolve_repo_root(&tasks_dir)) {
             _ if commit_retry.is_some() => Err("the job only makes a commit".to_string()),
-            (Some(worktree), Some(branch), Some(root)) => hosted::Hosted::set_up(
+            (None, ..) => Err("the config no longer names the host".to_string()),
+            (Some(host), Some(worktree), Some(branch), Some(root)) => hosted::Hosted::set_up(
                 &job_id,
                 &host_name,
-                &host,
+                host,
                 &hosted::Checkout { repo_root: &root, worktree, branch },
                 &host_thread_settings(&profile),
                 Some(host_mcp_server(
@@ -4556,7 +4565,9 @@ fn run_job(
             }
             Err(why) => {
                 crate::services::agent_hosts::release(&job_id);
-                crate::services::agent_hosts::forget_probe(&host_name, &host);
+                if let Some(host) = host.as_ref() {
+                    crate::services::agent_hosts::forget_probe(&host_name, host);
+                }
                 let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.clone());
                 let logs_dir = crate::services::agent_log_service::effective_logs_dir(&tasks_dir, config.agent_logs_dir.as_deref());
                 let _ = AgentLogService::update_header(&workspace_root, logs_dir.as_deref(), &job_id, |header| header.host = None);
@@ -4564,6 +4575,9 @@ fn run_job(
                 update_job(&job_id, |state| {
                     record_and_emit(state, "agent_job_progress", Some(note.clone()));
                 });
+                // Until it claims a slot here, the job holds none: two
+                // jobs that wait so don't count each other.
+                crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, &job_id, &ticket_id);
                 if let Some(record) = JOB_REGISTRY
                     .lock()
                     .ok()
@@ -4571,7 +4585,7 @@ fn run_job(
                 {
                     crate::services::agent_active_jobs::register(&tasks_dir, &record);
                 }
-                if !wait_for_mac_slot(&job_id, &tasks_dir, &ticket_id) {
+                if !wait_for_mac_slot(&job_id, &tasks_dir, &ticket_id, is_merge_job) {
                     return;
                 }
             }
@@ -4711,7 +4725,7 @@ const HOST_WAIT_STEP: Duration = if cfg!(test) { Duration::from_millis(50) } els
 /// job keeps its slot there meanwhile. `false` when it was cancelled.
 fn wait_for_host_hours(job_id: &str, tasks_dir: &std::path::Path, name: &str, host: &crate::config::types::AgentHostConfig) -> bool {
     use crate::services::agent_hosts::{HostWait, host_clock, host_wait, wake};
-    crate::services::agent_hosts::assign(job_id, name);
+    crate::services::agent_hosts::assign_resumed(job_id, name);
     let ssh = crate::services::agent_hosts::Ssh::new(&host.ssh);
     let progress = |note: String| {
         update_job(job_id, |state| {
@@ -5053,30 +5067,87 @@ fn resumed_on_host(
             })
             .ok()
     })?;
-    crate::services::agent_hosts::assign(job_id, &hosted.name);
+    crate::services::agent_hosts::assign_resumed(job_id, &hosted.name);
     let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf());
     let logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent_logs_dir.as_deref());
     let _ = AgentLogService::update_header(&workspace_root, logs_dir.as_deref(), job_id, |header| header.host = Some(hosted.name.clone()));
     Some(hosted)
 }
 
-/// Wait for a slot on the Mac for a job its agent host couldn't take
-/// (DEV-901); `false` when it was cancelled meanwhile.
-fn wait_for_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
-    let mut noted = false;
+/// The agent host the job was placed on, with the definition that admitted
+/// this job (DEV-978): a queued job is placed with the config as it is when
+/// it starts, not its saved one, and a later placement doesn't change it. A
+/// job resumed there: the current config's, else the saved one's. No
+/// definition: the host is gone, and the job takes the gated way to this Mac.
+fn placed_host(
+    job_id: &str,
+    tasks_dir: &std::path::Path,
+    ticket_id: &str,
+    config: &ResolvedConfig,
+) -> Option<(String, Option<crate::config::types::AgentHostConfig>)> {
+    let (name, admitted) = crate::services::agent_hosts::job_placement(job_id)?;
+    let host = admitted
+        .or_else(|| {
+            let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
+            crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent_hosts.get(&name).cloned()
+        })
+        .or_else(|| config.agent_hosts.get(&name).cloned());
+    Some((name, host))
+}
+
+/// Why a job its agent host couldn't take waits for this Mac: its gates,
+/// then a slot, the jobs that also wait so not counted.
+fn mac_wait_reason(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, is_merge_job: bool) -> Option<String> {
+    if let Some(hold) = crate::services::memory_gate::check(tasks_dir) {
+        return Some(format!("waits for memory or CPU on this Mac: {}", hold.describe()));
+    }
+    if let Some(hold) = crate::services::disk_gate::check(tasks_dir).filter(|_| !is_merge_job) {
+        return Some(format!("waits for disk space on this Mac: {}", hold.describe()));
+    }
+    let own = JOB_REGISTRY.lock().map(|registry| slot_jobs(&registry)).unwrap_or_default();
+    crate::services::agent_queue_service::AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own)
+        .ok()
+        .flatten()
+        .map(|why| format!("waits for a slot on this Mac: {why}"))
+}
+
+/// The waiting job takes a slot on this Mac when its gates are open and
+/// one is free: `None`, and it counts from now on; else why it waits. The
+/// jobs of all processes that wait so hold no slot, and claim one at a
+/// time under a shared lock (DEV-978).
+fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, is_merge_job: bool) -> Option<String> {
+    let Some(_lock) = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir) else {
+        return Some("waits for a slot on this Mac: another job claims one".to_string());
+    };
+    let why = mac_wait_reason(job_id, tasks_dir, ticket_id, is_merge_job);
+    if why.is_none() {
+        crate::services::agent_active_jobs::clear_mac_waiting(tasks_dir, job_id);
+    }
+    why
+}
+
+/// Wait until this Mac takes a job its agent host couldn't take (DEV-901,
+/// DEV-978); `false` when it was cancelled meanwhile.
+fn wait_for_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, is_merge_job: bool) -> bool {
+    // Each kind of wait is noted once, not each changed reading.
+    let mut noted: Option<String> = None;
     loop {
-        let own = JOB_REGISTRY.lock().map(|registry| slot_jobs(&registry)).unwrap_or_default();
-        match crate::services::agent_queue_service::AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own) {
-            Ok(None) | Err(_) => return true,
-            Ok(Some(why)) if !noted => {
-                noted = true;
+        match claim_mac_slot(job_id, tasks_dir, ticket_id, is_merge_job) {
+            None => return true,
+            Some(why) if noted.as_deref() != why.split(':').next() => {
                 update_job(job_id, |state| {
-                    record_and_emit(state, "agent_job_progress", Some(format!("Waits for a slot on this Mac: {why}")));
+                    let mut text = why.clone();
+                    if let Some(first) = text.get_mut(..1) {
+                        first.make_ascii_uppercase();
+                    }
+                    record_and_emit(state, "agent_job_progress", Some(text));
                 });
+                noted = why.split(':').next().map(str::to_string);
             }
-            Ok(Some(_)) => {}
+            Some(_) => {}
         }
         if wait_cancelled(job_id, tasks_dir) {
+            crate::services::agent_active_jobs::clear_mac_waiting(tasks_dir, job_id);
             return false;
         }
         std::thread::sleep(Duration::from_secs(5));
@@ -7808,6 +7879,15 @@ fn mark_started(state: &mut AgentJobState, tasks_dir: &std::path::Path, ticket_i
     record_and_emit(state, "agent_job_started", None);
 }
 
+/// The record of a job in its setup (DEV-598). Also saved as the job takes
+/// its slot on this Mac, so other processes count it from then on (DEV-978).
+fn setup_record(registry: &JobRegistry, job_id: &str, ticket_id: &str) -> Option<crate::services::agent_active_jobs::ActiveJob> {
+    registry
+        .jobs
+        .get(job_id)
+        .map(|state| crate::services::agent_active_jobs::ActiveJob { in_setup: true, ..active_record_of(state, ticket_id, &time::now_rfc3339(), None) })
+}
+
 /// The record other processes see of a job this process runs (DEV-279).
 fn active_record_of(state: &AgentJobState, ticket_id: &str, started_at: &str, session_id: Option<String>) -> crate::services::agent_active_jobs::ActiveJob {
     crate::services::agent_active_jobs::ActiveJob {
@@ -7862,6 +7942,14 @@ where
 
 /// Start the waiting jobs that have a free slot, in queue order.
 fn process_pending_queue() {
+    // From the slot checks until the started jobs' records are saved, no
+    // other start takes this Mac's slots, in any process (DEV-978). A queue
+    // folder whose lock is busy waits for the next round.
+    let dirs: HashSet<std::path::PathBuf> =
+        JOB_REGISTRY.lock().map(|registry| registry.pending_queue.iter().map(|pending| pending.tasks_dir.clone()).collect()).unwrap_or_default();
+    let locks: Vec<_> = dirs.iter().filter_map(|dir| crate::services::agent_active_jobs::lock_mac_slots(dir).map(|lock| (dir.clone(), lock))).collect();
+    let locked: HashSet<&std::path::Path> = locks.iter().map(|(dir, _)| dir.as_path()).collect();
+    let mut setups = Vec::new();
     let started: Vec<PendingJob> = {
         let Ok(mut registry) = JOB_REGISTRY.lock() else {
             return;
@@ -7876,49 +7964,49 @@ fn process_pending_queue() {
             // removes idle builds outside this lock. A paused queue holds the
             // jobs in its scope until it ends, but one of them takes its due
             // try when no queue entry waits for it (DEV-604).
-            let next = registry.pending_queue.iter().enumerate().find_map(|(index, pending)| {
-                let pauses = AgentQueueService::pauses(&pending.tasks_dir);
-                let mut profile = pending.profile.clone();
-                if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, &pauses) {
-                    selection.apply(&mut profile);
-                }
-                let scope = JobScope { commits: pending.scope.commits, provider: job_provider(&profile) };
-                let fallback = registry
-                    .jobs
-                    .get(&pending.job_id)
-                    .filter(|state| !crate::services::agent_queue_service::fallback_waits(state.fallback_not_before.as_deref()))
-                    .and_then(|state| provider_fallback(&pending.tasks_dir, state.request.as_ref()?, &profile, &scope, &pauses));
-                let scope = fallback.as_ref().map_or_else(
-                    || scope.clone(),
-                    |fallback| JobScope { commits: pending.scope.commits, provider: canonical_provider(&fallback.provider).to_string() },
-                );
-                if pending.is_merge_job && merge_busy {
-                    return None;
-                }
-                let place = || {
-                    if !matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id), Ok(None)) {
-                        return false;
+            let next =
+                registry.pending_queue.iter().enumerate().filter(|(_, pending)| locked.contains(pending.tasks_dir.as_path())).find_map(|(index, pending)| {
+                    let pauses = AgentQueueService::pauses(&pending.tasks_dir);
+                    let mut profile = pending.profile.clone();
+                    if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, &pauses) {
+                        selection.apply(&mut profile);
                     }
-                    let ready = crate::services::memory_gate::check(&pending.tasks_dir).is_none()
-                        && (pending.is_merge_job || crate::services::disk_gate::check(&pending.tasks_dir).is_none());
-                    if !ready {
-                        crate::services::agent_hosts::release(&pending.job_id);
+                    let scope = JobScope { commits: pending.scope.commits, provider: job_provider(&profile) };
+                    let fallback = registry
+                        .jobs
+                        .get(&pending.job_id)
+                        .filter(|state| !crate::services::agent_queue_service::fallback_waits(state.fallback_not_before.as_deref()))
+                        .and_then(|state| provider_fallback(&pending.tasks_dir, state.request.as_ref()?, &profile, &scope, &pauses));
+                    let scope = fallback.as_ref().map_or_else(
+                        || scope.clone(),
+                        |fallback| JobScope { commits: pending.scope.commits, provider: canonical_provider(&fallback.provider).to_string() },
+                    );
+                    if pending.is_merge_job && merge_busy {
+                        return None;
                     }
-                    ready
-                };
-                let starts = if pauses.iter().any(|pause| pause.holds(&scope)) {
-                    AgentQueueService::take_held_try(
-                        &pending.tasks_dir,
-                        &pending.ticket_id,
-                        &scope,
-                        |ticket| registry.active_by_ticket.contains_key(ticket) && !registry.pending_queue.iter().any(|queued| queued.ticket_id == ticket),
-                        place,
-                    )
-                } else {
-                    place()
-                };
-                starts.then_some((index, fallback, scope, profile))
-            });
+                    // A Mac held by memory or CPU starts the job only on its
+                    // profile's agent host; a held disk keeps it waiting (DEV-978).
+                    let place = || {
+                        if mac_held(&pending.tasks_dir, pending.is_merge_job) {
+                            host_takes_held(&pending.tasks_dir, pending.is_merge_job)
+                                && host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
+                        } else {
+                            matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id), Ok(None))
+                        }
+                    };
+                    let starts = if pauses.iter().any(|pause| pause.holds(&scope)) {
+                        AgentQueueService::take_held_try(
+                            &pending.tasks_dir,
+                            &pending.ticket_id,
+                            &scope,
+                            |ticket| registry.active_by_ticket.contains_key(ticket) && !registry.pending_queue.iter().any(|queued| queued.ticket_id == ticket),
+                            place,
+                        )
+                    } else {
+                        place()
+                    };
+                    starts.then_some((index, fallback, scope, profile))
+                });
             let Some((mut pending, fallback, scope, profile)) =
                 next.and_then(|(index, fallback, scope, profile)| Some((registry.pending_queue.remove(index)?, fallback, scope, profile)))
             else {
@@ -7944,10 +8032,15 @@ fn process_pending_queue() {
             }
             crate::services::agent_active_jobs::unregister_queued(&pending.tasks_dir, &pending.job_id);
             registry.running_count += 1;
+            setups.extend(setup_record(&registry, &pending.job_id, &pending.ticket_id).map(|record| (pending.tasks_dir.clone(), record)));
             started.push(pending);
         }
         started
     };
+    for (tasks_dir, record) in &setups {
+        crate::services::agent_active_jobs::register(tasks_dir, record);
+    }
+    drop(locks);
 
     // Start the jobs outside the lock
     for pending in started {
@@ -8042,8 +8135,8 @@ fn host_or_wait(registry: &JobRegistry, tasks_dir: &std::path::Path, ticket_id: 
         return Ok(None);
     };
     Ok(match place_on_host(tasks_dir, ticket_id, agent, &HashMap::new(), true) {
-        Some(Ok(host)) => {
-            crate::services::agent_hosts::assign(job_id, &host);
+        Some(Ok(placement)) => {
+            crate::services::agent_hosts::assign(job_id, placement);
             None
         }
         Some(Err(why)) => Some(format!("{reason}; {why}")),
@@ -8051,16 +8144,42 @@ fn host_or_wait(registry: &JobRegistry, tasks_dir: &std::path::Path, ticket_id: 
     })
 }
 
-/// Where a job of `agent` on the ticket may run now the Mac is full (see
-/// [`crate::services::agent_hosts::place`]); `taken` holds the placements
-/// a queue pass made so far.
+/// Whether this Mac takes no new job now: short of memory or CPU (DEV-623,
+/// DEV-978), or of disk (DEV-837), which a merge job passes: a merged
+/// ticket's worktree goes, which frees disk.
+fn mac_held(tasks_dir: &std::path::Path, is_merge_job: bool) -> bool {
+    crate::services::memory_gate::check(tasks_dir).is_some() || (!is_merge_job && crate::services::disk_gate::check(tasks_dir).is_some())
+}
+
+/// Whether a job this Mac holds back may go to its agent host: memory or
+/// CPU hold it, not disk (DEV-978). A hosted job sets up its worktree here
+/// first, which a full disk would fail; a merge job passes the disk gate.
+fn host_takes_held(tasks_dir: &std::path::Path, is_merge_job: bool) -> bool {
+    crate::services::memory_gate::check(tasks_dir).is_some() && (is_merge_job || crate::services::disk_gate::check(tasks_dir).is_none())
+}
+
+/// While the Mac is held, the job runs on its profile's agent host when that
+/// has room (DEV-978): `true`, and the job holds a slot there.
+fn host_while_held(tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>, job_id: &str) -> bool {
+    match place_on_host(tasks_dir, ticket_id, agent, &HashMap::new(), true) {
+        Some(Ok(placement)) => {
+            crate::services::agent_hosts::assign(job_id, placement);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Where a job of `agent` on the ticket may run now the Mac is full or
+/// held (see [`crate::services::agent_hosts::place`]); `taken` holds the
+/// placements a queue pass made so far.
 pub(crate) fn place_on_host(
     tasks_dir: &std::path::Path,
     ticket_id: &str,
     agent: Option<&str>,
     taken: &HashMap<String, usize>,
     may_wake: bool,
-) -> Option<Result<String, String>> {
+) -> Option<Result<crate::services::agent_hosts::Placement, String>> {
     crate::services::agent_hosts::place(tasks_dir, ticket_id, agent, taken, || saved_jobs(tasks_dir), host_check, may_wake)
 }
 
@@ -8962,7 +9081,282 @@ mod tests {
         let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
         assert_eq!(job.status, "queued");
         process_pending_queue();
-        assert!(AgentJobService::waiting_reason(&job.id).unwrap().starts_with("it waits for memory: macOS reports memory pressure warn"));
+        assert!(AgentJobService::waiting_reason(&job.id).unwrap().starts_with("it waits for memory or CPU: macOS reports memory pressure warn"));
+    }
+
+    /// DEV-978 review: a start reads the gates under the slot lock, so a
+    /// hold another process records while the start waits for that lock
+    /// keeps the job queued.
+    #[test]
+    fn a_hold_recorded_while_a_start_waits_for_the_slot_lock_keeps_it_queued() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join("main").join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  worktree:\n    enabled: false\n",
+        )
+        .unwrap();
+        Storage::new(&tasks_dir)
+            .add(&crate::storage::task::Task::new(tasks_dir.clone(), "Raced job".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+            .unwrap();
+        // SAFETY: test-local overrides (nextest runs each test in its own
+        // process): the queue directory, and memory reads as normal.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+            std::env::set_var("LOTAR_MEMORY_READING", "normal");
+        }
+        assert!(crate::services::memory_gate::check(&tasks_dir).is_none(), "open before the start");
+
+        // Another start holds the slot lock and records a hold before it lets go.
+        let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+        let holder_dir = tasks_dir.clone();
+        let holder = thread::spawn(move || {
+            let lock = crate::services::agent_active_jobs::lock_mac_slots(&holder_dir).unwrap();
+            locked_tx.send(()).unwrap();
+            thread::sleep(Duration::from_millis(300));
+            crate::services::memory_gate::hold_for_test(&holder_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+            drop(lock);
+        });
+        locked_rx.recv().unwrap();
+        let job = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-1"), &tasks_dir).unwrap();
+        holder.join().unwrap();
+        assert!(job.queued_at.is_some(), "the hold recorded under the lock keeps it in the queue");
+        assert!(AgentJobService::waiting_reason(&job.id).is_some_and(|why| why.starts_with("it waits for memory or CPU")));
+    }
+
+    /// DEV-978: a job sent to its agent host because a gate held this Mac
+    /// doesn't run here when the host's setup fails, slots free or not,
+    /// until the gate opens.
+    #[test]
+    fn a_job_whose_host_setup_failed_waits_for_the_gate_not_only_a_slot() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join("main").join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let config = crate::utils::paths::global_config_path(&tasks_dir);
+        std::fs::write(&config, "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  worktree:\n    enabled: false\n").unwrap();
+        // SAFETY: test-local override of the queue directory (nextest runs
+        // each test in its own process).
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+        crate::services::memory_gate::hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+
+        let why = claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).unwrap();
+        assert!(why.starts_with("waits for memory or CPU on this Mac: load 70.0"), "{why}");
+        assert!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", true).is_some(), "a merge job waits for memory too");
+
+        std::fs::write(&config, "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: false\n  worktree:\n    enabled: false\n").unwrap();
+        assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the gate opened and a slot is free");
+    }
+
+    /// DEV-978: two jobs whose host setups failed during the same hold, at
+    /// a one-slot limit, one in this process and one in another (`lotar
+    /// serve` and its queue worker), don't count each other: once the gate
+    /// opens, the first claims the slot, and the second runs after it.
+    #[cfg(unix)]
+    #[test]
+    fn two_jobs_back_from_their_host_take_the_one_slot_in_turn() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join("main").join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let config = crate::utils::paths::global_config_path(&tasks_dir);
+        let gate = |enabled: bool| {
+            format!("default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: {enabled}\n  worktree:\n    enabled: false\n    max_parallel_jobs: 1\n")
+        };
+        std::fs::write(&config, gate(true)).unwrap();
+        // SAFETY: test-local override of the queue directory (nextest runs
+        // each test in its own process).
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+        crate::services::memory_gate::hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+        // Both hold their record, as a job back from its host does; the
+        // parent process (the test runner) stands for the other one.
+        let other = std::os::unix::process::parent_id();
+        for (job, ticket, owner) in [("job-1", "AJB-1", std::process::id()), ("job-2", "AJB-2", other)] {
+            let record = crate::services::agent_active_jobs::ActiveJob {
+                job_id: job.to_string(),
+                ticket_id: ticket.to_string(),
+                runner: "command".to_string(),
+                agent: None,
+                owner_pid: owner,
+                child_pid: 0,
+                started_at: time::now_rfc3339(),
+                session_id: None,
+                merge: false,
+                assignee_at_start: None,
+                in_setup: false,
+                request: None,
+                unrouted_request: None,
+                host: None,
+            };
+            crate::services::agent_active_jobs::register(&tasks_dir, &record);
+            crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, job, ticket);
+        }
+        assert!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).is_some_and(|why| why.starts_with("waits for memory or CPU")));
+        assert!(claim_mac_slot("job-2", &tasks_dir, "AJB-2", false).is_some_and(|why| why.starts_with("waits for memory or CPU")));
+
+        std::fs::write(&config, gate(false)).unwrap();
+        assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the other process's waiting job holds no slot");
+        let why = claim_mac_slot("job-2", &tasks_dir, "AJB-2", false).unwrap();
+        assert!(why.starts_with("waits for a slot on this Mac"), "{why}");
+
+        crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
+        assert_eq!(claim_mac_slot("job-2", &tasks_dir, "AJB-2", false), None, "the first job ended");
+        assert!(crate::services::agent_active_jobs::mac_waiting(&tasks_dir).is_empty());
+    }
+
+    /// DEV-978: memory or CPU send a held job to its agent host; a held disk
+    /// doesn't, as the hosted job sets up its worktree here first. A merge
+    /// job passes the disk gate.
+    #[test]
+    fn only_memory_or_cpu_send_a_held_job_to_its_host() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join("main").join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let config = crate::utils::paths::global_config_path(&tasks_dir);
+        let gates = |min_free_gb: u64| {
+            format!(
+                "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  disk_gate:\n    min_free_gb: {min_free_gb}\n  worktree:\n    enabled: true\n"
+            )
+        };
+        std::fs::write(&config, gates(0)).unwrap();
+        // SAFETY: test-local override of the queue directory (nextest runs
+        // each test in its own process).
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+        assert!(!host_takes_held(&tasks_dir, false), "nothing holds the Mac");
+        crate::services::memory_gate::hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+        assert!(host_takes_held(&tasks_dir, false));
+
+        std::fs::write(&config, gates(1_000_000)).unwrap();
+        assert!(crate::services::disk_gate::check(&tasks_dir).is_some(), "the disk is held");
+        assert!(!host_takes_held(&tasks_dir, false), "a held disk keeps the job queued");
+        assert!(host_takes_held(&tasks_dir, true), "a merge job passes the disk gate");
+    }
+
+    /// DEV-978: at a one-slot limit, a normal start and a job back from its
+    /// host don't both take the slot. The waiting job holds none, so the
+    /// normal start finds it free; the waiting job's claim waits for the
+    /// slot lock the start holds until its record is saved, then sees the
+    /// slot taken.
+    #[cfg(unix)]
+    #[test]
+    fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join("main").join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let config = crate::utils::paths::global_config_path(&tasks_dir);
+        std::fs::write(&config, "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n    max_parallel_jobs: 1\n").unwrap();
+        // SAFETY: test-local override of the queue directory (nextest runs
+        // each test in its own process).
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+        let record = |job: &str, ticket: &str| crate::services::agent_active_jobs::ActiveJob {
+            job_id: job.to_string(),
+            ticket_id: ticket.to_string(),
+            runner: "command".to_string(),
+            agent: None,
+            owner_pid: std::process::id(),
+            child_pid: 0,
+            started_at: time::now_rfc3339(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: true,
+            request: None,
+            unrouted_request: None,
+            host: None,
+        };
+        crate::services::agent_active_jobs::register(&tasks_dir, &record("job-1", "AJB-1"));
+        crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, "job-1", "AJB-1");
+        assert_eq!(
+            crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-2", Vec::new()).unwrap(),
+            None,
+            "the waiting job holds no slot"
+        );
+
+        // The normal start checked the slot and holds the lock until its record is saved.
+        let (checked, start_checked) = std::sync::mpsc::channel();
+        let start = {
+            let tasks_dir = tasks_dir.clone();
+            std::thread::spawn(move || {
+                let _lock = crate::services::agent_active_jobs::lock_mac_slots(&tasks_dir).unwrap();
+                checked.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(300));
+                crate::services::agent_active_jobs::register(&tasks_dir, &record("job-2", "AJB-2"));
+            })
+        };
+        start_checked.recv().unwrap();
+        let why = claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).unwrap();
+        assert!(why.starts_with("waits for a slot on this Mac"), "{why}");
+        start.join().unwrap();
+        assert!(crate::services::agent_active_jobs::mac_waiting(&tasks_dir).contains("job-1"), "it still waits");
+
+        crate::services::agent_active_jobs::unregister(&tasks_dir, "job-2");
+        assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the normal job ended");
+        assert!(
+            crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-3", Vec::new()).unwrap().is_some(),
+            "the claimed slot counts"
+        );
+        crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
+    }
+
+    /// DEV-978: a job launches on the host definition that admitted it, not
+    /// its saved config's, nor one a later placement read: a refused
+    /// placement of another job under the same host name, with an edited ssh
+    /// target, doesn't change it. A job resumed on a host takes the current
+    /// config's definition; a host gone from every definition sends the job
+    /// the gated way to this Mac.
+    #[test]
+    fn a_job_launches_with_the_host_definition_that_admitted_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join("main").join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let config = crate::utils::paths::global_config_path(&tasks_dir);
+        std::fs::write(&config, "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n").unwrap();
+        let saved = crate::config::resolution::config_for_project(&tasks_dir, Some("AJB")).unwrap();
+        assert!(saved.agent_hosts.is_empty());
+        assert_eq!(placed_host("job-1", &tasks_dir, "AJB-1", &saved), None, "a job not placed on a host");
+        let ssh = |placed: Option<(String, Option<crate::config::types::AgentHostConfig>)>| placed.and_then(|(_, host)| host).map(|host| host.ssh);
+
+        // Placed with the definition the placement read.
+        std::fs::write(&config, "default:\n  project: AJB\nagents:\n  fix:\n    runner: t3\n").unwrap();
+        let dyson = |ssh: &str| crate::config::types::AgentHostConfig {
+            ssh: ssh.into(),
+            t3_environment: format!("{ssh}-env"),
+            max_jobs: 1,
+            hours: None,
+            timezone: Some("UTC".into()),
+            wake: None,
+        };
+        crate::services::agent_hosts::fake_host("fix", "dyson", dyson("dyson"));
+        crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
+        let placement = place_on_host(&tasks_dir, "AJB-1", Some("fix"), &HashMap::new(), false).unwrap().unwrap();
+        assert_eq!(placement.name, "dyson");
+        crate::services::agent_hosts::assign("job-1", placement);
+
+        // The host's ssh target is edited, and another job's placement under
+        // the same name reads it, refused: job-1 holds dyson's one slot.
+        crate::services::agent_hosts::fake_host("fix", "dyson", dyson("dyson2"));
+        let refused = place_on_host(&tasks_dir, "AJB-2", Some("fix"), &HashMap::new(), false).unwrap();
+        assert!(refused.is_err(), "{refused:?}");
+        assert_eq!(ssh(placed_host("job-1", &tasks_dir, "AJB-1", &saved)).as_deref(), Some("dyson"), "job-1 keeps the target that admitted it");
+
+        // Its slot freed, the next job is admitted with the edited target;
+        // job-1 still launches with its own.
+        crate::services::agent_hosts::release("job-1");
+        let placement = place_on_host(&tasks_dir, "AJB-2", Some("fix"), &HashMap::new(), false).unwrap().unwrap();
+        crate::services::agent_hosts::assign("job-2", placement);
+        assert_eq!(ssh(placed_host("job-2", &tasks_dir, "AJB-2", &saved)).as_deref(), Some("dyson2"));
+        crate::services::agent_hosts::release("job-2");
+
+        // Resumed on a host: the current config's definition, else none.
+        std::fs::write(
+            &config,
+            "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n  hosts:\n    dyson:\n      ssh: dyson3\n      t3_environment: dyson3-env\n",
+        )
+        .unwrap();
+        crate::services::agent_hosts::assign_resumed("job-1", "dyson");
+        assert_eq!(ssh(placed_host("job-1", &tasks_dir, "AJB-1", &saved)).as_deref(), Some("dyson3"));
+        crate::services::agent_hosts::assign_resumed("job-1", "gone");
+        assert_eq!(placed_host("job-1", &tasks_dir, "AJB-1", &saved), Some(("gone".to_string(), None)));
+        crate::services::agent_hosts::release("job-1");
     }
 
     #[cfg(unix)]

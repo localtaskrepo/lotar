@@ -162,9 +162,9 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
   "running": [ { "job_id": "job-1", "ticket_id": "DEV-12", "title": "Fix the login", "profile": "fix", "runner": "t3",
                  "started_at": "2026-11-25T21:40:00Z", "job_url": "https://lotar.example.com/agents?job=job-1",
                  "ticket_url": "https://lotar.example.com/task/DEV-12" } ],
-  "queue": { "count": 1, "held": true, "held_reason": "waiting for memory: ...",
+  "queue": { "count": 1, "held": true, "held_reason": "waiting for memory or CPU: ...",
              "entries": [ { "ticket_id": "DEV-14", "profile": "review", "queued_at": "2026-11-25T21:50:00Z",
-                            "waits_for": "waiting for memory: ...", "ticket_url": "https://lotar.example.com/task/DEV-14" } ] },
+                            "waits_for": "waiting for memory or CPU: ...", "ticket_url": "https://lotar.example.com/task/DEV-14" } ] },
   "waiting": [ { "ticket_id": "DEV-9", "title": "Pick a name", "status": "HelpNeeded", "assignee": "mallox",
                  "since": "2026-11-25T20:00:00Z", "ticket_url": "https://lotar.example.com/task/DEV-9" } ]
 } }
@@ -173,7 +173,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 - `version`: the format's version. New fields may be added; existing ones keep their meaning. Ignore fields you don't know.
 - `instance.name`: `ui.name`, else the repository's folder name. `instance.url`: `server.public_url`, else `http://` and the request's `Host`. Every link starts with it.
 - `running`: the jobs running now in any process for this tasks directory, oldest first; `profile` is the agent profile (empty for a bare runner) and `job_url` opens the job's log on the Agents page.
-- `queue`: the waiting entries in start order, as `lotar agent queue` lists them, with what each waits for. `held` is true while new jobs wait for memory or disk space or the queue is paused, and `held_reason` says why (several reasons joined by `; `).
+- `queue`: the waiting entries in start order, as `lotar agent queue` lists them, with what each waits for. `held` is true while new jobs wait for memory, CPU or disk space or the queue is paused, and `held_reason` says why (several reasons joined by `; `).
 - `waiting`: tickets HelpNeeded or Blocked, longest waiting first, with `assignee` (who it waits on) and `since` (when it got that status, the date of its question).
 
 Access is as for the other endpoints (see [Host checks](#host-checks)): a program on the same machine reads `http://localhost:<port>/api/status`; through a reverse proxy, the proxy's domain. A web page on another origin can't read it from the browser: fetch it from the page's server.

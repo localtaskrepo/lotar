@@ -711,13 +711,33 @@ fn sanitize(name: &str) -> String {
     name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
 }
 
-/// This process's jobs that run on a host: job id to host name.
-static HOST_JOBS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// A host a placement admitted a job to, with the definition it read: the
+/// job launches with that, whatever a later placement or config edit reads
+/// (DEV-978).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Placement {
+    pub name: String,
+    pub host: AgentHostConfig,
+}
 
-/// The job runs on `host`: it holds a slot there, none on the Mac.
-pub(crate) fn assign(job_id: &str, host: &str) {
+/// This process's jobs that run on a host: job id to host name, with the
+/// definition that admitted the job when a placement did.
+static HOST_JOBS: LazyLock<Mutex<HashMap<String, HostJob>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// A job's host name, with the definition that admitted it.
+type HostJob = (String, Option<AgentHostConfig>);
+
+/// The job runs on the placement's host: it holds a slot there, none on the Mac.
+pub(crate) fn assign(job_id: &str, placement: Placement) {
     if let Ok(mut jobs) = HOST_JOBS.lock() {
-        jobs.insert(job_id.to_string(), host.to_string());
+        jobs.insert(job_id.to_string(), (placement.name, Some(placement.host)));
+    }
+}
+
+/// The job, resumed, runs on `host` again, as the config defines it now.
+pub(crate) fn assign_resumed(job_id: &str, host: &str) {
+    if let Ok(mut jobs) = HOST_JOBS.lock() {
+        jobs.insert(job_id.to_string(), (host.to_string(), None));
     }
 }
 
@@ -730,6 +750,12 @@ pub(crate) fn release(job_id: &str) {
 
 /// The host this process runs the job on.
 pub(crate) fn job_host(job_id: &str) -> Option<String> {
+    HOST_JOBS.lock().ok()?.get(job_id).map(|(name, _)| name.clone())
+}
+
+/// The host this process runs the job on, with the definition that
+/// admitted it, if a placement did.
+pub(crate) fn job_placement(job_id: &str) -> Option<HostJob> {
     HOST_JOBS.lock().ok()?.get(job_id).cloned()
 }
 
@@ -738,18 +764,18 @@ pub(crate) fn on_host(job_id: &str, others: &[crate::services::agent_active_jobs
     job_host(job_id).is_some() || others.iter().any(|job| job.job_id == job_id && job.host.is_some())
 }
 
-/// Queue entries placed on a host whose job doesn't exist yet: ticket to host.
-static RESERVED: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Queue entries placed on a host whose job doesn't exist yet: ticket to placement.
+static RESERVED: LazyLock<Mutex<HashMap<String, Placement>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// The queue placed the ticket's entry on `host`; its job takes the slot as it starts.
-pub(crate) fn reserve(ticket_id: &str, host: &str) {
+/// The queue placed the ticket's entry on a host; its job takes the slot as it starts.
+pub(crate) fn reserve(ticket_id: &str, placement: Placement) {
     if let Ok(mut reserved) = RESERVED.lock() {
-        reserved.insert(ticket_id.to_string(), host.to_string());
+        reserved.insert(ticket_id.to_string(), placement);
     }
 }
 
-/// The host the queue placed the ticket's entry on, once: its job starts now.
-pub(crate) fn take_reserved(ticket_id: &str) -> Option<String> {
+/// Where the queue placed the ticket's entry, once: its job starts now.
+pub(crate) fn take_reserved(ticket_id: &str) -> Option<Placement> {
     RESERVED.lock().ok()?.remove(ticket_id)
 }
 
@@ -757,10 +783,10 @@ pub(crate) fn take_reserved(ticket_id: &str) -> Option<String> {
 pub(crate) fn running_per_host(others: &[crate::services::agent_active_jobs::ActiveJob]) -> HashMap<String, usize> {
     let mut jobs: HashMap<String, String> = others.iter().filter_map(|job| Some((job.job_id.clone(), job.host.clone()?))).collect();
     if let Ok(own) = HOST_JOBS.lock() {
-        jobs.extend(own.iter().map(|(job, host)| (job.clone(), host.clone())));
+        jobs.extend(own.iter().map(|(job, (host, _))| (job.clone(), host.clone())));
     }
     if let Ok(reserved) = RESERVED.lock() {
-        jobs.extend(reserved.iter().map(|(ticket, host)| (format!("reserved:{ticket}"), host.clone())));
+        jobs.extend(reserved.iter().map(|(ticket, placement)| (format!("reserved:{ticket}"), placement.name.clone())));
     }
     let mut counts = HashMap::new();
     for host in jobs.into_values() {
@@ -831,9 +857,10 @@ pub(crate) fn profile_host(tasks_dir: &Path, ticket_id: &str, agent: Option<&str
     Some((profile, detail, host, host_config))
 }
 
-/// Where a job of `agent` on the ticket may run now that the Mac is full:
-/// `None` when its profile has no host; else the host, or why it waits. A
-/// host that doesn't answer within its hours is woken only with `may_wake`.
+/// Where a job of `agent` on the ticket may run now that the Mac is full
+/// or held: `None` when its profile has no host; else the host, or why it
+/// waits. With `may_wake`, a host that doesn't answer within its hours is
+/// woken; without, the answer only says why it waits (DEV-978).
 pub(crate) fn place(
     tasks_dir: &Path,
     ticket_id: &str,
@@ -842,7 +869,7 @@ pub(crate) fn place(
     jobs: impl FnOnce() -> Vec<crate::services::agent_log_service::SavedJob>,
     check: impl FnOnce(&AgentProfileDetail) -> Result<Check, String>,
     may_wake: bool,
-) -> Option<Result<String, String>> {
+) -> Option<Result<Placement, String>> {
     let (profile, detail, name, host) = profile_host(tasks_dir, ticket_id, agent)?;
     let others = crate::services::agent_active_jobs::list(tasks_dir);
     let running = running_per_host(&others).get(&name).copied().unwrap_or(0) + taken.get(&name).copied().unwrap_or(0);
@@ -853,7 +880,7 @@ pub(crate) fn place(
     if may_wake && matches!(probe, Probe::Down(_)) && wake(&name, &host, now) {
         return Some(Err(format!("{name}: doesn't answer; woken at {}", clock(now, &host.time_zone().unwrap_or(TimeZone::UTC)))));
     }
-    Some(decided.map(|()| name))
+    Some(decided.map(|()| Placement { name, host }))
 }
 
 #[cfg(test)]

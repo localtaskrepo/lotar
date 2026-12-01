@@ -157,6 +157,7 @@ pub fn unregister(tasks_dir: &Path, job_id: &str) {
     let _ = std::fs::remove_file(dir.join(format!("{name}.cancel")));
     let _ = std::fs::remove_file(dir.join(format!("{name}.prompt")));
     let _ = std::fs::remove_file(dir.join(format!("{name}.queued")));
+    let _ = std::fs::remove_file(dir.join(format!("{name}.macwait")));
     let _lock = lock_outcome(&dir, name);
     mark_ended(&dir, name);
     let _ = std::fs::remove_file(dir.join(format!("{name}.outcome.json")));
@@ -566,6 +567,88 @@ pub fn queued_elsewhere(tasks_dir: &Path) -> Vec<QueuedJob> {
         }
     }
     jobs
+}
+
+/// Record that the job, back from an agent host that couldn't take it,
+/// waits for a slot on this Mac (DEV-978): every process leaves it out of
+/// this Mac's slots until it claims one under [`lock_mac_slots`].
+pub fn mark_mac_waiting(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
+    let Some(name) = safe_name(job_id) else {
+        return;
+    };
+    let dir = dir(tasks_dir);
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let record = QueuedJob { job_id: job_id.to_string(), ticket_id: ticket_id.to_string(), owner_pid: std::process::id() };
+    if let Ok(json) = serde_json::to_string(&record) {
+        let _ = crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.macwait")), &json);
+    }
+}
+
+/// The job claimed its slot on this Mac, or stopped waiting.
+pub fn clear_mac_waiting(tasks_dir: &Path, job_id: &str) {
+    if let Some(name) = safe_name(job_id) {
+        let _ = std::fs::remove_file(dir(tasks_dir).join(format!("{name}.macwait")));
+    }
+}
+
+/// The jobs of every live process that wait for a slot on this Mac
+/// ([`mark_mac_waiting`]). Records of processes that are gone are removed.
+pub fn mac_waiting(tasks_dir: &Path) -> std::collections::HashSet<String> {
+    let Ok(entries) = std::fs::read_dir(dir(tasks_dir)) else {
+        return std::collections::HashSet::new();
+    };
+    let mut jobs = std::collections::HashSet::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|ext| ext != "macwait") {
+            continue;
+        }
+        let Some(record) = std::fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str::<QueuedJob>(&text).ok()) else {
+            continue;
+        };
+        if process_alive(record.owner_pid) {
+            jobs.insert(record.job_id);
+        } else {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    jobs
+}
+
+thread_local! {
+    /// The queue directories whose slot lock this thread holds.
+    static MAC_SLOTS_HELD: std::cell::RefCell<std::collections::HashSet<PathBuf>> = std::cell::RefCell::new(std::collections::HashSet::new());
+}
+
+/// This Mac's slot lock ([`lock_mac_slots`]); released when dropped.
+pub struct MacSlots {
+    held: Option<(PathBuf, std::fs::File)>,
+}
+
+impl Drop for MacSlots {
+    fn drop(&mut self) {
+        if let Some((dir, _file)) = self.held.take() {
+            MAC_SLOTS_HELD.with(|held| held.borrow_mut().remove(&dir));
+        }
+    }
+}
+
+/// Held from the check for a free slot on this Mac until the job that takes
+/// it has its record, by every start that takes one: a job back from its
+/// agent host, `lotar serve`'s and the queue worker's starts (DEV-978). So
+/// two processes don't take the same slot. A thread that holds it already
+/// (the queue worker starting the jobs it took) gets it again.
+pub fn lock_mac_slots(tasks_dir: &Path) -> Option<MacSlots> {
+    let dir = dir(tasks_dir);
+    if MAC_SLOTS_HELD.with(|held| held.borrow().contains(&dir)) {
+        return Some(MacSlots { held: None });
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    let file = crate::storage::safety::acquire_storage_lock_within(&dir, "mac-slots", std::time::Duration::from_secs(5)).ok()?;
+    MAC_SLOTS_HELD.with(|held| held.borrow_mut().insert(dir.clone()));
+    Some(MacSlots { held: Some((dir, file)) })
 }
 
 #[cfg(test)]
