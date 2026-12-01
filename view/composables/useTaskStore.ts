@@ -90,6 +90,7 @@ import type {
     TaskUpdate,
 } from '../api/types'
 import { isListRow } from '../api/types'
+import { track } from '../utils/reactivity'
 import { displayText, isDeletedTask, projectOf } from '../utils/text'
 import { registerTaskQueryInvalidator } from './useCompletionPolicy'
 import { useSse } from './useSse'
@@ -894,7 +895,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         // in the shared map must never leak into an active query's rows (and
         // vice versa) during the window before the authoritative refresh lands.
         const tasks = computed<TaskDTO[]>(() => {
-            void version.value
+            track(version.value)
             const out: TaskDTO[] = []
             for (const id of entry.ids.value) {
                 const task = _map.value.get(id)
@@ -936,20 +937,20 @@ function createTaskStore(client: ApiClient): TaskStoreState {
     // ---- derived (legacy) state ---------------------------------------------
 
     const activeEntry = computed<QueryEntry | null>(() => {
-        void queriesVersion.value
+        track(queriesVersion.value)
         const key = activeQueryKey.value
         return key ? (queries.get(key) ?? null) : null
     })
 
     const items = computed<TaskDTO[]>(() => {
-        void version.value
+        track(version.value)
         const entry = activeEntry.value
         if (!entry) {
             // No query yet: the flat fallback only ever shows active entities —
             // trash rows belong to deletion=deleted queries.
             return Array.from(_map.value.values()).filter((task) => matchesVisibility(task))
         }
-        void entry.ids.value
+        track(entry.ids.value)
         const out: TaskDTO[] = []
         for (const id of entry.ids.value) {
             const task = _map.value.get(id)

@@ -23,6 +23,7 @@ import { routerKey } from 'vue-router'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
 import { useTaskStore } from '../composables/useTaskStore'
 import { forgetRecentTask } from '../utils/recentTasks'
+import { track } from '../utils/reactivity'
 import { isDeletedTask } from '../utils/text'
 import { showToast } from './toast'
 import TaskPanel from './TaskPanel.vue'
@@ -94,7 +95,7 @@ type PanelLifecycle = 'inactive' | 'unknown' | 'active' | 'deleted' | 'gone'
 const lifecycleState = computed<PanelLifecycle>(() => {
   const id = panelState.taskId
   if (!panelState.open || !id || id === 'new') return 'inactive'
-  void store.version.value
+  track(store.version.value)
   const entity = store._map.value.get(id)
   if (entity) return isDeletedTask(entity) ? 'deleted' : 'active'
   return store.isHardDeleted(id) ? 'gone' : 'unknown'

@@ -1,4 +1,5 @@
 import { formatProjectLabel } from '../utils/projectLabels'
+import { track } from '../utils/reactivity'
 import { computed, hasInjectionContext, inject, onScopeDispose, reactive, ref, watch } from 'vue'
 import { routerKey } from 'vue-router'
 import { api } from '../api/client'
@@ -629,7 +630,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
             task.id === props.taskId &&
             form.id === task.id,
         entity: () => {
-            void taskStore.version.value
+            track(taskStore.version.value)
             return task.id ? taskStore._map.value.get(task.id) : undefined
         },
         fetchFull: (id) => taskStore.fetchOne(id),

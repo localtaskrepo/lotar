@@ -151,14 +151,16 @@ const missingTotal: TaskListResponse = { limit: 50, offset: 0 }
 // @ts-expect-error skip_defaults is a bool and cannot be null
 const nullSkipDefaults: SprintCreateRequest = { skip_defaults: null }
 
-void [
-    createRequest,
-    updateRequest,
-    missingRules,
-    missingTaskAfter,
-    stringTaskAfter,
-    missingTaskBefore,
-    nullLabel,
-    missingTotal,
-    nullSkipDefaults,
-]
+it('keeps the compile-time fixtures in the module', () => {
+    expect([
+        createRequest,
+        updateRequest,
+        missingRules,
+        missingTaskAfter,
+        stringTaskAfter,
+        missingTaskBefore,
+        nullLabel,
+        missingTotal,
+        nullSkipDefaults,
+    ]).toHaveLength(9)
+})

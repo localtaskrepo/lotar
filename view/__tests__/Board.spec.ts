@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, h, nextTick, reactive, ref, shallowRef } from 'vue'
 import type { SprintListItem, TaskDTO } from '../api/types'
+import { track } from '../utils/reactivity'
 
 let routeState: { query: Record<string, any> } = { query: { project: 'ACME' } }
 const routerPushMock = vi.fn()
@@ -34,7 +35,7 @@ function createBoardHandle(
         error,
         lastSyncAt: shallowRef(0),
         tasks: computed(() => {
-            void taskVersion.value
+            track(taskVersion.value)
             const all = Array.from(taskMap.value.values())
             // Optional per-query membership: when set, the handle serves only
             // its member rows, mirroring the server-scoped query contract.
@@ -74,7 +75,7 @@ const tasksStore = {
     _map: taskMap,
     version: taskVersion,
     items: computed(() => {
-        void taskVersion.value
+        track(taskVersion.value)
         return Array.from(taskMap.value.values())
     }),
     count: computed(() => taskMap.value.size),

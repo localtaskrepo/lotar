@@ -21,6 +21,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import type { AgentJobT3Thread } from '../api/types'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
+import { track } from '../utils/reactivity'
 import UiButton from './UiButton.vue'
 
 const props = defineProps<{ jobId: string }>()
@@ -64,7 +65,7 @@ const note = computed(() => {
 })
 
 const checkedAgo = computed(() => {
-  void now.value
+  track(now.value)
   return thread.value ? formatRelativeTime(thread.value.checked_at) : ''
 })
 
