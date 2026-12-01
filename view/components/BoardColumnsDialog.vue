@@ -16,7 +16,13 @@
         </p>
       </header>
 
-      <div ref="boardEl" class="board-columns-dialog__board" @dragend="endDrag" @scroll="repositionOpenMenus">
+      <div
+        ref="boardEl"
+        class="board-columns-dialog__board"
+        @dragend="endDrag"
+        @scroll="repositionOpenMenus"
+        @wheel="scrollSideways"
+      >
         <section
           v-for="(column, index) in draft"
           :key="column.id"
@@ -304,6 +310,20 @@ function positionMenu(event: Event) {
 /** Keep open menus attached to their trigger while the column area scrolls. */
 function repositionOpenMenus() {
   boardEl.value?.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(placeMenu)
+}
+
+/**
+ * A plain mouse wheel only scrolls down, so once the columns can't scroll further that way,
+ * it scrolls them sideways to reach the columns on the right (DEV-307).
+ */
+function scrollSideways(event: WheelEvent) {
+  const board = boardEl.value
+  if (!board || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
+  if (board.scrollWidth <= board.clientWidth) return
+  const canScrollDown = board.scrollTop + board.clientHeight < board.scrollHeight - 1
+  if (event.deltaY > 0 ? canScrollDown : board.scrollTop > 0) return
+  event.preventDefault()
+  board.scrollLeft += event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 16 : event.deltaY
 }
 
 function closeMenu(event: Event) {

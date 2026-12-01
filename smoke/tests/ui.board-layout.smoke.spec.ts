@@ -59,6 +59,18 @@ describe.concurrent('UI board columns dialog (DEV-130)', () => {
                             dialog.getByTestId('board-columns-apply').evaluate((el) => el === document.activeElement),
                         )
                         .toBe(true);
+                    // DEV-307: in a narrow window a plain mouse wheel reaches the columns on the right.
+                    await page.setViewportSize({ width: 720, height: 900 });
+                    const columnsArea = dialog.locator('.board-columns-dialog__board');
+                    await columnsArea.hover();
+                    await expect
+                        .poll(async () => {
+                            await page.mouse.wheel(0, 200);
+                            return columnsArea.evaluate((el) => el.scrollLeft);
+                        })
+                        .toBeGreaterThan(0);
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    await columnsArea.evaluate((el) => el.scrollTo(0, 0));
                     // Stack non-adjacent statuses through the status menus: WontDo with Todo, QA with NeedsReview.
                     const moveVia = async (status: string, item: string) => {
                         const trigger = dialog.getByLabel(`Move ${status}`, { exact: true });

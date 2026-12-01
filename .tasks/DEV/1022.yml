@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-03T12:45:40.401441+00:00
-modified: 2026-12-06T20:11:55.862035+00:00
+modified: 2026-12-06T23:49:51.030140+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -84,6 +84,7 @@ comments:
   text: 'Stalled since 2026-12-06T19:04Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab006bf742d2cb87f58766fdb5e9eca2887e118b06aaea0993e87d9ab74e59579
 description: |-
   A saved job's REST snapshot can replace its progress line with a takeover or stall note. The live Jobs card preserves progress through both notes, so a reload can change its summary.
 
@@ -214,3 +215,8 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T23:49:51.030140+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab006bf742d2cb87f58766fdb5e9eca2887e118b06aaea0993e87d9ab74e59579

@@ -125,6 +125,35 @@ describe('BoardColumnsDialog (DEV-130)', () => {
         }
     })
 
+    it('scrolls the columns sideways with a plain mouse wheel once they cannot scroll down (DEV-307)', async () => {
+        const wrapper = mountDialog()
+        await flushPromises()
+        const board = wrapper.find('.board-columns-dialog__board')
+        const el = board.element as HTMLElement
+        const size = { scrollWidth: 2000, clientWidth: 800, scrollHeight: 600, clientHeight: 400 }
+        for (const [key, value] of Object.entries(size)) Object.defineProperty(el, key, { configurable: true, value })
+
+        // Taller than the dialog: the wheel scrolls down first.
+        await board.trigger('wheel', { deltaY: 100 })
+        expect(el.scrollLeft).toBe(0)
+
+        el.scrollTop = 200
+        const down = new WheelEvent('wheel', { deltaY: 120, cancelable: true })
+        el.dispatchEvent(down)
+        expect(el.scrollLeft).toBe(120)
+        expect(down.defaultPrevented).toBe(true)
+
+        // A trackpad's sideways swipe and Shift+wheel keep the browser's own handling.
+        await board.trigger('wheel', { deltaX: 80, deltaY: 10 })
+        await board.trigger('wheel', { deltaY: 100, shiftKey: true })
+        expect(el.scrollLeft).toBe(120)
+
+        Object.defineProperty(el, 'scrollHeight', { configurable: true, value: 400 })
+        el.scrollTop = 0
+        await board.trigger('wheel', { deltaY: -50 })
+        expect(el.scrollLeft).toBe(70)
+    })
+
     it('keeps per-column settings with the column and resets to one column per status', async () => {
         const wrapper = mountDialog({
             columns: [
