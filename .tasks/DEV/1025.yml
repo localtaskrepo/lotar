@@ -1,11 +1,10 @@
 title: 'Live-step retry loop on a blocked ticket adds a comment every few minutes: QIS-254 reached 390 comments and 365 KB'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T14:18:32.806763+00:00
-modified: 2026-12-04T23:26:52.601798+00:00
+modified: 2026-12-05T02:31:53.974227+00:00
 relationships:
   depends_on:
   - DEV-1026
@@ -230,6 +229,15 @@ comments:
 - date: 2026-12-03T15:55:29.316248+00:00
   author: automation
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T02:31:37.052163+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: dfa11dd0dc49bbe25717da828cfbf12c8e51762c
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A569627a4d6c9013ae820adc82a814ba3df0b93b44896a03b4a280e058fa4c489
 releases:
@@ -261,8 +269,6 @@ description: |-
   - [ ] The check runs under the task lock with the write; an earlier copy whose date doesn't parse doesn't count, so the comment is written.
   - [ ] `docs/help/automation.md` says so under the `comment` action.
   - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
-tags:
-- live-pending
 history:
 - at: 2026-12-03T14:18:33.414160+00:00
   actor: claude
@@ -535,3 +541,24 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949","DEV-1027"]}'
     new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949","DEV-1027","DEV-1036"]}'
+- at: 2026-12-05T02:31:37.052163+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:31:37.211805+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T02:31:53.784649+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T02:31:53.974227+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

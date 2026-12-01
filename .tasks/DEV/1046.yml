@@ -1,0 +1,20 @@
+title: Antigravity jobs started in a burst hang before their session starts and count as running forever
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: claude
+created: 2026-12-05T03:02:55.048255+00:00
+modified: 2026-12-05T03:02:55.769407+00:00
+relationships:
+  related:
+  - DEV-986
+description: 'Found 2026-12-04 19:10 PST by the chief of staff. After lotar 0.16.7 was installed with Gemini as the reviewer of Claude''s work (standards STD-562), the workers started about 52 antigravity review jobs within 7 minutes (02:29-02:36 UTC) across 8 repos. 5 ran and finished (STAF-47, STAF-43 passed). 3 failed with incoming_transport_closed. The other 44 have hung since then: each lotar worker holds an `antigravity acp --sandbox` child (0% CPU), the harnessmux session is idle with ''agent session: -'' and an empty events.jsonl, and the job log ends after ''Jobs: set up the worktree''. stall_timeout_seconds never fires because no session started, so list-running and /api/status count them as running (the status dashboard showed 44 running with dyson off), and DEV-986''s hung review holds one of DEV''s 4 slots while 75 tickets wait. Also: the profile is permissions full, yet agy runs with --sandbox (a review log said ''Sandbox restrictions blocking git configuration access''). Check: lotar agent list-running --all; harnessmux status <session> shows ''agent session: -''. Done when a job whose agent session doesn''t start within a set time fails (with its reason) into the retry rules, antigravity starts are spread out or capped so a burst doesn''t hang them, the --sandbox at full is explained or fixed, and a test covers the start timeout.'
+tags:
+- agent-jobs
+history:
+- at: 2026-12-05T03:02:55.769407+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-986"]}'

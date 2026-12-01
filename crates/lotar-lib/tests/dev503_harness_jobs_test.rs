@@ -919,7 +919,7 @@ fn a_ticket_hands_its_context_from_harness_to_harness_through_its_states() {
 /// status `failed` while `failed-<id>` is (the status in `listed-<id>` while that is), and as waiting on a background command (status `waiting`,
 /// `pendingBackgroundTasks`) for as many more shows as the number in `background-<id>`; it logs `show <id>` to `t3-show.log` there.
 /// While `list-threads` is there, `thread list` lists the threads with those statuses, their title (`title` in the
-/// thread's folder), their runtime mode (`auto` while a file `auto` is there, else `full-access`) and whether they are settled,
+/// thread's folder), their creation time (`created` there, when it is), their runtime mode (`auto` while a file `auto` is there, else `full-access`) and whether they are settled,
 /// leaving out each thread with a file `hidden-<id>` next to the script, as T3 Code leaves out older settled and archived ones. `thread start` (a session in the
 /// main checkout, before DEV-652) makes a thread in the project and runs it the same way. `auth pairing create` prints
 /// the pairing code `pair-1`.
@@ -969,7 +969,9 @@ case "$1 $2" in
       [ -f "$t/settled" ] && settled=true
       mode=full-access
       [ -f "$t/auto" ] && mode=auto
-      printf '%s{"threadId":"%s","title":"%s","runtimeMode":"%s","link":"https://t3.test/%s","status":"%s","latestRunId":"%s","settled":%s}' "$sep" "$id" "$(cat "$t/title" 2>/dev/null)" "$mode" "$id" "$status" "$(cat "$t/latest" 2>/dev/null)" "$settled"
+      created=''
+      [ -f "$t/created" ] && created=",\"createdAt\":\"$(cat "$t/created")\""
+      printf '%s{"threadId":"%s","title":"%s","runtimeMode":"%s","link":"https://t3.test/%s","status":"%s","latestRunId":"%s","settled":%s%s}' "$sep" "$id" "$(cat "$t/title" 2>/dev/null)" "$mode" "$id" "$status" "$(cat "$t/latest" 2>/dev/null)" "$settled" "$created"
       sep=,
     done
     echo ']'; exit 0 ;;
@@ -999,7 +1001,8 @@ printf '{"thread":{"threadId":"%s","link":"https://t3.test/%s","status":"%s","ac
 
 /// A fake T3 Code server for the fake `t3` in `dir`, with one project, the repository at `project`: the MCP OAuth
 /// sign-in with the pairing code `pair-1`, and `/mcp`. `t3_thread_launch` makes thread `thread-<n>` in its
-/// `existing_worktree` (the same thread for a repeated `clientRequestId`) and `t3_thread_send` gives a thread a run;
+/// `existing_worktree` (the same thread for a repeated `clientRequestId`), or fails with the text in `launch-error` while
+/// that file is there, and `t3_thread_send` gives a thread a run;
 /// the fake `t3 thread show` does it. `t3_thread_organize` fails with the text in `organize-error` while that file is
 /// there; else it marks the thread settled. `t3_thread_read` gives the thread's latest run the error in `limit-<id>` while
 /// that file is there. Each tool call is logged to `t3-mcp.log` (`<tool> <arguments>`). A WebSocket on `/ws` takes T3 Code's
@@ -1182,6 +1185,9 @@ fn fake_t3_server(dir: &Path, project: &Path) -> String {
                         };
                         let result = match tool {
                             "t3_project_list" => Ok(serde_json::json!({"projects": [{"id": "p1", "workspaceRoot": project}], "nextCursor": null})),
+                            "t3_thread_launch" if dir.join("launch-error").exists() => {
+                                Err(std::fs::read_to_string(dir.join("launch-error")).unwrap_or_default().trim().to_string())
+                            }
                             "t3_thread_launch" => {
                                 let request = arguments["clientRequestId"].as_str().unwrap().to_string();
                                 match launched.get(&request) {
@@ -1353,6 +1359,77 @@ fn t3_codex_launch_uses_the_models_reasoning_effort_option() {
         .find(|line| line["type"] == "run_inputs" && line["settings"]["session"]["mode"] == "resumed")
         .expect("continued job's run inputs");
     assert_eq!(resumed["settings"]["effort"], "medium");
+}
+
+/// DEV-966: a t3 job's `--provider claude` launches on T3 Code's `claudeAgent`. A `session: continue` retry after T3
+/// Code refused that launch looks for a thread the launch made and, finding none, launches on its own profile's
+/// provider and model in the same session, whose event log keeps the refused round.
+#[test]
+fn dev966_t3_claude_provider_and_a_retry_after_a_refused_launch() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", ""), ("fix-retry", "", "    provider: codex\n    model: gpt-6.2-sol\n    session: continue\n")]);
+    let root = fixtures.get_temp_path();
+    std::fs::write(root.join("launch-error"), "Provider instance \"claudeAgent\" is disabled for project p1").unwrap();
+    run_t3_with(&fixtures, "fix", &["--provider", "claude", "--model", "claude-opus-5-5"]);
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 1, "{launches:?}");
+    assert_eq!(launches[0]["modelSelection"]["instanceId"], "claudeAgent");
+    let sessions = root.join("harnessmux/state/sessions");
+    let record_path = std::fs::read_dir(&sessions)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.to_string_lossy().ends_with("-TEST-1-fix.json"))
+        .expect("the fix session");
+    let record: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&record_path).unwrap()).unwrap();
+    assert!(record["agent_session"].is_null(), "no thread: {record}");
+    assert!(record["agent_session_asked"].is_string(), "harnessmux leaves the asked mark on a refusal: {record}");
+
+    std::fs::remove_file(root.join("launch-error")).unwrap();
+    std::fs::write(root.join("list-threads"), "").unwrap();
+    run_t3(&fixtures, "fix-retry").success();
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 2, "a new thread: {launches:?}");
+    assert_eq!(launches[1]["modelSelection"]["instanceId"], "codex");
+    assert_eq!(launches[1]["modelSelection"]["model"], "gpt-6.2-sol");
+    assert!(mcp_calls(root, "t3_thread_send").is_empty(), "no thread to send to");
+    assert!(job_logs(&fixtures).contains("has no T3 Code thread: unless T3 Code made one for its last launch"), "the job says why");
+    let events = std::fs::read_to_string(record_path.with_extension("events.jsonl")).unwrap();
+    assert!(events.contains("is disabled for project p1"), "the refused round's log is kept: {events}");
+    assert!(events.contains("thread-0"), "the new thread's round follows it");
+}
+
+/// DEV-966: a `session: continue` retry of a t3 session whose last launch made a thread but lost its id (harnessmux's
+/// `agent_session_asked`) continues that thread on the provider, model and effort it runs on, not the retry's, and the
+/// session keeps them, so a later job on another provider doesn't continue it.
+#[test]
+fn dev966_t3_retry_that_finds_the_lost_thread_keeps_its_provider() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", ""), ("fix-retry", "", "    provider: codex\n    model: gpt-6.2-sol\n    session: continue\n")]);
+    let root = fixtures.get_temp_path();
+    run_t3_with(&fixtures, "fix", &["--provider", "claude", "--model", "claude-opus-5-5"]).success();
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 1, "{launches:?}");
+    let sessions = root.join("harnessmux/state/sessions");
+    let record_path = std::fs::read_dir(&sessions)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.to_string_lossy().ends_with("-TEST-1-fix.json"))
+        .expect("the fix session");
+    // The launch's answer was lost: harnessmux saved only when it asked for the thread.
+    let mut record: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&record_path).unwrap()).unwrap();
+    let thread = record["agent_session"].as_str().expect("the launched thread").to_string();
+    record["agent_session"] = serde_json::Value::Null;
+    record["agent_session_asked"] = serde_json::json!("2026-01-01T00:00:00.000Z");
+    std::fs::write(&record_path, record.to_string()).unwrap();
+    std::fs::write(root.join("t3-threads").join(&thread).join("created"), "2026-01-01T00:00:01.000Z").unwrap();
+    std::fs::write(root.join("list-threads"), "").unwrap();
+
+    run_t3(&fixtures, "fix-retry").success();
+    assert_eq!(mcp_calls(root, "t3_thread_launch").len(), 1, "no second thread");
+    let record: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&record_path).unwrap()).unwrap();
+    assert_eq!(record["agent_session"], thread.as_str(), "{record}");
+    assert_eq!(record["profile"]["provider"], "claudeAgent", "{record}");
+    assert_eq!(record["profile"]["model"], "claude-opus-5-5", "{record}");
+    let logs = job_logs(&fixtures);
+    assert!(logs.contains(&format!("found the T3 Code thread {thread} its last launch made; it continues there on claude-opus-5-5")), "{logs}");
 }
 
 #[test]

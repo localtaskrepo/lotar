@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-05T01:49:37.383375+00:00
+modified: 2026-12-05T03:02:41.495011+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -24,6 +24,7 @@ relationships:
   - DEV-1016
   - DEV-1042
   - DEV-977
+  - DEV-1045
 comments:
 - date: 2026-12-01T16:21:55.480544+00:00
   author: claude
@@ -2488,6 +2489,9 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-05T02:45:34.198065+00:00
+  author: automation
+  text: Waited 56 min for the machine's check lock, held by lotar's merge checks of QIS-255 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-255 (pid 73844), since 00:54 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
@@ -5220,3 +5224,12 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-972"],"related":["DEV-815","DEV-963","DEV-961","DEV-955","DEV-972","DEV-820","DEV-949","DEV-950","DEV-969","DEV-970","DEV-994","DEV-1016","DEV-1042"]}'
     new: '{"depends_on":["DEV-972"],"related":["DEV-815","DEV-963","DEV-961","DEV-955","DEV-972","DEV-820","DEV-949","DEV-950","DEV-969","DEV-970","DEV-994","DEV-1016","DEV-1042","DEV-977"]}'
+- at: 2026-12-05T02:45:34.198065+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:02:41.495011+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1045"]}'

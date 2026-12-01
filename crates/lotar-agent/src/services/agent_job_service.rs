@@ -1520,6 +1520,12 @@ fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateRequest) -> LoTa
     profile.model = non_blank(profile.model.as_deref());
     profile.effort = non_blank(profile.effort.as_deref());
     profile.provider = non_blank(profile.provider.as_deref());
+    if profile.runner.parse::<AgentRunnerKind>() == Ok(AgentRunnerKind::T3) {
+        profile.provider = profile.provider.map(t3_provider_instance);
+        if let Some(fallback) = profile.usage_fallback.as_mut() {
+            fallback.provider = t3_provider_instance(std::mem::take(&mut fallback.provider));
+        }
+    }
     if let Some(provider) = profile.provider.as_deref() {
         crate::services::agent_runner::validate_run_setting("provider", provider)?;
     }
@@ -1540,6 +1546,13 @@ fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateRequest) -> LoTa
         crate::services::agent_runner::validate_run_setting("model", &fallback.model)?;
     }
     Ok(profile)
+}
+
+/// The T3 Code provider instance a t3 job's provider names: `claude` is
+/// T3 Code's `claudeAgent`, which T3 Code refuses under the other name
+/// (DEV-966); another name as it is.
+fn t3_provider_instance(provider: String) -> String {
+    if provider.eq_ignore_ascii_case("claude") { "claudeAgent".to_string() } else { provider }
 }
 
 fn non_blank(value: Option<&str>) -> Option<String> {
@@ -4399,9 +4412,21 @@ fn run_job(
             handoff_why = "its thread runs on another machine";
         }
     }
+    // A continued t3 session without a thread launches one on this job's
+    // provider and model, unless harnessmux finds one its last launch made
+    // (DEV-966).
+    if let Some(record) = continued.as_ref()
+        && crate::services::agent_runner::t3_session_without_thread(record)
+    {
+        let note = format!(
+            "The session {} has no T3 Code thread: unless T3 Code made one for its last launch, it starts one on this job's provider and model.",
+            record.name
+        );
+        session_reason = Some(session_reason.map_or(note.clone(), |reason| format!("{reason} {note}")));
+    }
     // A resumed session runs on the model and effort it started with, also
     // a merge that continues the reviewer's (DEV-672): the job shows those.
-    if let Some(record) = continued.as_ref() {
+    if let Some(record) = continued.as_ref().filter(|record| !crate::services::agent_runner::t3_session_without_thread(record)) {
         profile.model = record.profile.model.clone();
         profile.effort = record.profile.effort.map(|effort| effort.as_str().to_string()).or_else(|| {
             // T3 launches store the resolved option in harnessmux and the requested effort in the job log.
@@ -5786,15 +5811,21 @@ fn run_session(
     // harnessmux starts the thread of a t3 session in a worktree there
     // (`t3_thread_launch`, DEV-657); T3 Code makes no worktree of its own.
     let mut t3_rename_to = None;
+    // A continued t3 session without a thread launches one (DEV-966).
+    let t3_launches = launch.runner_kind == AgentRunnerKind::T3
+        && (!launch.resume
+            || crate::services::agent_runner::registry()
+                .load(launch.name)
+                .is_ok_and(|record| crate::services::agent_runner::t3_session_without_thread(&record)));
     if launch.runner_kind == AgentRunnerKind::T3 {
         let task = Storage::try_open(tasks_dir).and_then(|storage| TaskService::get(&storage, ticket_id, None).ok());
         let title = t3_thread_title(ticket_id, task.as_ref(), profile.thread_name.as_deref());
-        if launch.resume && profile.thread_name.is_some() {
+        if !t3_launches && profile.thread_name.is_some() {
             t3_rename_to = Some(title.clone());
         }
         session_profile.title = Some(title);
         // A new thread's Claude settings (DEV-618), in the worktree lotar made.
-        if !launch.resume && launch.hosted.is_none() && worktree_context_at(tasks_dir, launch.cwd).worktree_path.is_some() {
+        if t3_launches && launch.hosted.is_none() && worktree_context_at(tasks_dir, launch.cwd).worktree_path.is_some() {
             notes.extend(write_t3_claude_settings(launch.cwd, profile, session_profile.provider.as_deref()));
         }
     }
@@ -5815,7 +5846,7 @@ fn run_session(
             session_profile.mcp_servers.insert("lotar".to_string(), server);
         }
     }
-    if launch.runner_kind == AgentRunnerKind::T3 && !launch.resume {
+    if t3_launches {
         notes.extend(resolve_t3_effort(launch, &table, &mut session_profile));
     }
     for note in notes {
@@ -5861,6 +5892,26 @@ fn run_session(
         }
         Err(err) => return failed(&err),
     };
+    // A thread the last launch of a session without one made after all keeps its provider, model and effort: the job
+    // shows and records those (DEV-966).
+    let mut recorded_profile = recorded_profile;
+    if t3_launches
+        && launch.resume
+        && let Ok(record) = crate::services::agent_runner::registry().load(launch.name)
+        && let Some(thread) = record.agent_session.as_deref()
+    {
+        let note = format!(
+            "The session {} found the T3 Code thread {thread} its last launch made; it continues there on {}.",
+            launch.name,
+            record.profile.model.as_deref().unwrap_or("its model")
+        );
+        update_job(job_id, |state| {
+            state.record.model = record.profile.model.clone();
+            state.record.effort = record.profile.effort.map(|effort| effort.as_str().to_string());
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
+        recorded_profile = harnessmux::Profile { env: recorded_profile.env, mcp_servers: recorded_profile.mcp_servers, ..record.profile };
+    }
     let start = run_inputs::SessionStart {
         agent: launch.agent,
         name: launch.name,
@@ -10323,6 +10374,31 @@ mod tests {
         };
         let profile = resolve_profile(&config, &req).unwrap();
         assert_eq!(profile.runner, "codex");
+    }
+
+    /// DEV-966: T3 Code knows Claude only as `claudeAgent`, so a t3 job's
+    /// `--provider claude` (and a fallback's) launches there; other runners
+    /// keep the name.
+    #[test]
+    fn a_t3_jobs_claude_provider_is_t3s_claude_agent() {
+        let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+        let mut t3 = AgentProfileConfig::Runner("t3".to_string()).to_detail();
+        t3.provider = Some("codex".to_string());
+        t3.usage_fallback = Some(crate::config::types::AgentUsageFallback { provider: "Claude".to_string(), model: "claude-opus-5-5".to_string() });
+        config.agent_profiles.insert("fix".to_string(), t3);
+        config.agent_profiles.insert("headless".to_string(), AgentProfileConfig::Runner("claude".to_string()).to_detail());
+        let req = |agent: &str, provider: Option<&str>| AgentJobCreateRequest {
+            ticket_id: "TEST-1".to_string(),
+            prompt: "hello".to_string(),
+            agent: Some(agent.to_string()),
+            provider: provider.map(str::to_string),
+            ..Default::default()
+        };
+        let profile = resolve_profile(&config, &req("fix", Some("claude"))).unwrap();
+        assert_eq!(profile.provider.as_deref(), Some("claudeAgent"));
+        assert_eq!(profile.usage_fallback.map(|fallback| fallback.provider).as_deref(), Some("claudeAgent"));
+        assert_eq!(resolve_profile(&config, &req("fix", None)).unwrap().provider.as_deref(), Some("codex"));
+        assert_eq!(resolve_profile(&config, &req("headless", Some("claude"))).unwrap().provider.as_deref(), Some("claude"));
     }
 
     /// DEV-512: a profile's command and args reach its harnessmux agent

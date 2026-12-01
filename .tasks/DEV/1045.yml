@@ -1,0 +1,38 @@
+title: 'Flaky smoke again: ''preserves plot height ... delayed root reload'' shifts the plot by 262 px (DEV-873 regressed)'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T03:02:40.295904+00:00
+modified: 2026-12-05T03:02:42.000098+00:00
+relationships:
+  related:
+  - DEV-873
+  - DEV-966
+  - DEV-978
+  - DEV-998
+description: |-
+  `smoke/tests/ui.relationships.smoke.spec.ts` "preserves plot height and page/plot scroll through a delayed root reload" fails again with the DEV-873 symptom: `plotTop` moves 262 px (`expected 262 to be less than 2`, line 1346).
+
+  ## Evidence (2026-12-05)
+  - DEV-966 merge, main `5462cbb28` + branch: failed in 1 of 2 full `npm run -s smoke` runs, in a run of its file alone, and in 1 of 3 runs of the single test (`-t 'preserves plot height'`). So it also fails alone, not only under load.
+  - Same failure in the DEV-978 and DEV-998 merges this week; both landed after a full rerun passed.
+  - Already in the `wall-clock` group.
+
+  ## Done when
+  - [ ] The test passes 10/10 alone and in full smoke runs.
+tags:
+- health
+- flaky
+history:
+- at: 2026-12-05T03:02:41.494357+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-873","DEV-966","DEV-978","DEV-998"]}'
+- at: 2026-12-05T03:02:42.000098+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

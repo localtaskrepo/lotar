@@ -1,11 +1,10 @@
 title: 'sse_project_changed_emitted_on_fs_change is flaky: first event is ready, not project_changed'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T05:25:53.910685+00:00
-modified: 2026-12-04T23:26:52.605272+00:00
+modified: 2026-12-05T02:31:35.233696+00:00
 relationships:
   depends_on:
   - DEV-1026
@@ -353,6 +352,15 @@ comments:
 - date: 2026-12-03T16:50:39.721827+00:00
   author: automation
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T02:31:09.154148+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 4acf4c91ec7283203f0496ddf52fde6676641eb0
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76331ff70bb12c8455245649e4199f09bfc69f001c8115ac87a7b322e4f3dbd3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41694d3e617639cabf87348d975984dfa57adaa5f9965c70fe29a034150bead7
@@ -371,7 +379,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: test:sse_project_changed_emitted_on_fs_change
 history:
@@ -620,3 +627,24 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-1026"],"related":["DEV-963","DEV-969","DEV-1008","DEV-797","DEV-972","DEV-982","DEV-988","DEV-991","DEV-996","DEV-1001","DEV-997","DEV-1015","DEV-1014","DEV-1016","DEV-960"]}'
     new: '{"depends_on":["DEV-1026"],"related":["DEV-963","DEV-969","DEV-1008","DEV-797","DEV-972","DEV-982","DEV-988","DEV-991","DEV-996","DEV-1001","DEV-997","DEV-1015","DEV-1014","DEV-1016","DEV-960","DEV-1036"]}'
+- at: 2026-12-05T02:31:09.154148+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:31:09.427694+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T02:31:35.064713+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T02:31:35.233696+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

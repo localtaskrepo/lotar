@@ -1,11 +1,10 @@
 title: 'Relationship history stores the full list on every change: ticket files grow quadratically'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T21:29:49.539351+00:00
-modified: 2026-12-05T01:42:31.874193+00:00
+modified: 2026-12-05T02:31:07.299438+00:00
 relationships:
   depends_on:
   - DEV-1026
@@ -294,6 +293,15 @@ comments:
 - date: 2026-12-03T15:30:33.039589+00:00
   author: automation
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T02:30:28.573991+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: f2cdb832bcd5fad4c6d2c2a76da15c9ba6bea925
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5bbe58478e2d87fcfe5862764513cd8a9d46edfdef28cf8c3e51b657032f707
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a399344a2f053e67a7141b954895213ea80ce0a9dcf810014a97a4bba75d77b
@@ -302,7 +310,6 @@ releases:
 description: 'Found (standards STD-512, 2026-12-02): standards/.tasks/STD/493.yml reached 3.1 MB with ~495 related INBOX tickets; every link adds a history entry whose old and new hold the whole related list as JSON (crates/lotar-tasks/src/services/relationships.rs stage_tasks). Check: link 500 tickets to one; its file stays under 200 KB. Done: relationship history records only what was added or removed; existing histories compacted the same way (lotar repair or a migration).'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: history:relationships
 history:
@@ -559,3 +566,24 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-1026"],"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025","DEV-1027","DEV-1028","DEV-1035","DEV-1036","DEV-815"]}'
     new: '{"depends_on":["DEV-1026"],"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025","DEV-1027","DEV-1028","DEV-1035","DEV-1036","DEV-815","DEV-970"]}'
+- at: 2026-12-05T02:30:28.573991+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:30:28.938791+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T02:31:07.069481+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T02:31:07.299438+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

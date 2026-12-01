@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-02T03:50:39.188519+00:00
-modified: 2026-12-04T23:57:46.868492+00:00
+modified: 2026-12-05T03:02:55.769835+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -14,6 +14,7 @@ relationships:
   - DEV-797
   - DEV-972
   - DEV-997
+  - DEV-1046
 comments:
 - date: 2026-12-02T04:02:52.691402+00:00
   author: claude
@@ -460,3 +461,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T03:02:55.769835+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1046"]}'

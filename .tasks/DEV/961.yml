@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-11-30T23:38:09.367336+00:00
-modified: 2026-12-05T01:55:10.389624+00:00
+modified: 2026-12-05T02:30:14.359046+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -24,6 +24,10 @@ relationships:
   - DEV-604
   - DEV-977
   - DEV-969
+  - DEV-1017
+  - DEV-1026
+  - DEV-815
+  - DEV-978
 comments:
 - date: 2026-11-30T23:45:32.200935+00:00
   author: automation
@@ -1397,6 +1401,30 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-05T02:30:05.838156+00:00
+  author: claude
+  text: |-
+    Merged: `5462cbb28` is on `main`. Not pushed: someone else's uncommitted work is in the main checkout.
+
+    - lotar's lint failure was a conflict between the rebased code and main, with no text conflict: main (DEV-978) added a `disk_held` parameter to `dequeue_startable`, and 2 of this branch's new tests still passed 2 arguments. I added `false` to both calls (`agent_queue_service.rs:3525,3567`) and amended the commit.
+    - Main moved on during the checks (DEV-969, DEV-815, DEV-1026). I rebased onto `4137283ab` with no conflicts, ran `npm ci` and reran all 3 checks on `f1107c106`.
+    - `npm run -s lint:agent` passed. `npm run -s test:agent` passed: Rust 2815/2815, view 1639/1639.
+    - `npm run -s smoke` passed 417/417. Before that, one full run on each base failed once, each time a different UI test in the `wall-clock` group: `ui.relationships` plot scroll, the Preferences visibility test (DEV-1017's flake) and `ui.sync-scope` remote dialog. Each passed when run alone (3/3, 3/3, 2/2). This change touches only queue code in Rust and a help doc.
+    - Fast-forwarded the main checkout and amended the pending `.tasks` edits into the commit.
+    - No rules or agent profiles changed, so `lotar trust` wasn't needed.
+    - No push: the main checkout has uncommitted `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts`, which belong to another session. The push rule needs a clean checkout.
+  report:
+    commits:
+    - hash: 5462cbb28
+      what: Fix job started for an already completed release ticket (with pending .tasks edits)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Push main when the main checkout is clean (uncommitted view/QuestionPrompt work from another session blocks it)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea49d8eae667eaabbbefb2100afe0c4b21d52915ee1d5914489505f7350cf9d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55c36460848c9da7511f1adb0ce93f66276987c8e51db976b158737f214ba680
@@ -1410,8 +1438,7 @@ description: |-
   - Done when a regression test covers the observed dispatch path and a completed ticket stays Done unless a new action explicitly reopens it.
 tags:
 - health
-- review-returned
-- review-returned-twice
+- live-pending
 custom_fields:
   finding: agent:fix-started-on-done
 history:
@@ -2856,3 +2883,18 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-972"],"related":["DEV-940","DEV-948","DEV-966","DEV-950","DEV-972","DEV-988","DEV-991","DEV-138","DEV-307","DEV-994","DEV-297","DEV-604","DEV-977"]}'
     new: '{"depends_on":["DEV-972"],"related":["DEV-940","DEV-948","DEV-966","DEV-950","DEV-972","DEV-988","DEV-991","DEV-138","DEV-307","DEV-994","DEV-297","DEV-604","DEV-977","DEV-969"]}'
+- at: 2026-12-05T02:30:05.838156+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:30:06.556020+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1017","DEV-1026","DEV-815","DEV-978"]}'
+- at: 2026-12-05T02:30:14.359046+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, live-pending

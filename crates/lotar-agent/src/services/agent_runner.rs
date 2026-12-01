@@ -207,6 +207,15 @@ pub fn continuable_session(name: &str, agent: &str, tasks_dir: &std::path::Path)
     Ok(record)
 }
 
+/// Whether a t3 session has no saved T3 Code thread, as when T3 Code refused
+/// its launch (DEV-966). On resume harnessmux looks for a thread its last
+/// launch may have made (`agent_session_asked`) and, finding none, launches
+/// one with the session's profile: a job that continues it launches on its
+/// own profile once that lookup found none ([`open_session`]).
+pub fn t3_session_without_thread(record: &harnessmux::SessionRecord) -> bool {
+    record.agent == harness_agent(AgentRunnerKind::T3).unwrap_or_default() && record.agent_session.is_none()
+}
+
 /// Why a job's session didn't open.
 #[derive(Debug)]
 pub enum OpenSessionError {
@@ -264,14 +273,47 @@ pub fn open_session(
             }
             // Its agent runs with this job's environment (its profile's env and the ticket's LOTAR_ variables), not the
             // one of the job that started it: a merge that continues the review's session runs as the merge profile.
-            if let Ok(mut record) = registry.load(name) {
-                record.profile.env = profile.env;
-                registry.save(&record).map_err(|err| OpenSessionError::Other(err.to_string()))?;
+            let resume = |registry: harnessmux::Registry| async move {
+                harnessmux::Session::resume(registry, table, name, Some(SESSION_IDLE_TTL)).await.map_err(|err| match err {
+                    harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(err.to_string()),
+                    err => OpenSessionError::Other(err.to_string()),
+                })
+            };
+            let save = |record: &harnessmux::SessionRecord| registry.save(record).map_err(|err| OpenSessionError::Other(err.to_string()));
+            let Ok(mut record) = registry.load(name) else { return resume(registry.clone()).await };
+            let without_thread = t3_session_without_thread(&record);
+            // harnessmux looks for a thread the last launch may have made when that launch was asked for, or, in a
+            // record from before it noted that, since its last use when its owner stopped during a turn.
+            if without_thread
+                && record.agent_session_asked.is_none()
+                && matches!(record.state, harnessmux::SessionState::Running | harnessmux::SessionState::Waiting)
+            {
+                record.agent_session_asked = Some(record.last_used.clone());
             }
-            return harnessmux::Session::resume(registry, table, name, Some(SESSION_IDLE_TTL)).await.map_err(|err| match err {
-                harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(err.to_string()),
-                err => OpenSessionError::Other(err.to_string()),
-            });
+            let looks = without_thread && record.agent_session_asked.is_some();
+            record.profile.env = profile.env.clone();
+            if !without_thread || looks {
+                save(&record)?;
+            }
+            // A t3 session without a thread launches one on this job's profile, under the title its last launch asked
+            // for (DEV-966); once harnessmux's lookup found no thread the last launch made, as a found thread keeps the
+            // provider, model and effort it runs on.
+            if looks {
+                let session = resume(registry.clone()).await?;
+                match t3_thread_lookup(&registry, name).await {
+                    Some(true) | None => return Ok(session),
+                    Some(false) => {}
+                }
+                let _ = session.close().await;
+                record = registry.load(name).map_err(|err| OpenSessionError::Other(err.to_string()))?;
+                record.state = harnessmux::SessionState::Idle;
+            }
+            if without_thread {
+                let title = record.profile.title.take().or(profile.title.clone());
+                record.profile = harnessmux::Profile { title, ..profile };
+                save(&record)?;
+            }
+            return resume(registry.clone()).await;
         }
         if let Ok(existing) = registry.load(name)
             && existing.state != harnessmux::SessionState::Ended
@@ -294,6 +336,24 @@ pub fn open_session(
     }
     Ok(session)
 }
+
+/// Whether harnessmux, resuming the t3 session `name`, found a thread its last launch made: `None` while its lookup
+/// hasn't decided ([`T3_THREAD_LOOKUP`]; T3 Code's thread list unreadable), and the session's next prompt looks again.
+async fn t3_thread_lookup(registry: &harnessmux::Registry, name: &str) -> Option<bool> {
+    let until = tokio::time::Instant::now() + T3_THREAD_LOOKUP;
+    loop {
+        match registry.load(name) {
+            Ok(record) if record.agent_session.is_some() => return Some(true),
+            Ok(record) if record.agent_session_asked.is_none() => return Some(false),
+            _ if tokio::time::Instant::now() >= until => return None,
+            _ => tokio::time::sleep(Duration::from_millis(100)).await,
+        }
+    }
+}
+
+/// How long a resumed t3 session waits for harnessmux's lookup of the thread its last launch may have made: three
+/// reads of T3 Code's thread list, two seconds apart.
+const T3_THREAD_LOOKUP: Duration = Duration::from_secs(30);
 
 /// Whether the agent takes MCP servers with its session (ACP agents; not Amp, T3 Code or a command).
 pub fn takes_mcp_servers(kind: AgentRunnerKind) -> bool {
@@ -495,6 +555,21 @@ mod tests {
     fn a_call_that_never_answers_gives_up_at_its_limit() {
         assert_eq!(block_on_within(std::time::Duration::from_millis(50), std::future::pending::<()>()), None);
         assert_eq!(block_on_within(std::time::Duration::from_secs(60), async { 7 }), Some(7));
+    }
+
+    /// DEV-966: a t3 session whose launch T3 Code refused has no thread, also
+    /// with the asked-for mark harnessmux leaves on a refusal.
+    #[test]
+    fn a_t3_session_without_a_saved_thread_has_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut record = harnessmux::SessionRecord::new("lotar-DEV-1-fix", "t3", dir.path(), harnessmux::Profile::default()).unwrap();
+        assert!(t3_session_without_thread(&record));
+        record.agent_session_asked = Some("2026-12-01T16:12:21Z".to_string());
+        assert!(t3_session_without_thread(&record));
+        record.agent_session = Some("thread-1".to_string());
+        assert!(!t3_session_without_thread(&record));
+        let claude = harnessmux::SessionRecord::new("lotar-DEV-1-fix", "claude", dir.path(), harnessmux::Profile::default()).unwrap();
+        assert!(!t3_session_without_thread(&claude));
     }
 
     #[test]
