@@ -1,11 +1,10 @@
 title: Five t3 jobs listed running since 09:02 PST 12-03 with no T3 thread on the Mac or on dyson
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T19:59:31.307513+00:00
-modified: 2026-12-05T16:17:45.434109+00:00
+modified: 2026-12-05T17:56:53.110911+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -211,6 +210,15 @@ comments:
 - date: 2026-12-05T07:55:50.360461+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:56:39.880132+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 7cc126fc863c9249ef0588688696dde1c25ad56d
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03aeb66331fd4d4d214716e2b5ed48ba134920b65a95ce916288475c69b8f2d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4067b7e750d0623d5dd38dd10f8b033db98cb2a8f1abe30fb0329dcdb81fd863
@@ -231,8 +239,6 @@ description: |-
   - [x] Jobs waiting for a Mac slot after their host fell through hold no slot and claim one at a time (DEV-978, `claim_mac_slot`). With 5 waiters and a limit of 4, four start, the fifth waits for one of them.
   - [x] A regression test covers it: `five_jobs_back_from_their_host_at_four_slots_start_four`.
   - [x] The five tickets moved on: done 2026-12-04 by `lotar agent cancel` (comment 1); their fix threads ran 03:33 UTC.
-tags:
-- live-pending
 history:
 - at: 2026-12-03T19:59:31.843270+00:00
   actor: claude
@@ -502,3 +508,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:56:39.880132+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:56:40.605583+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:56:52.935787+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:56:53.110911+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

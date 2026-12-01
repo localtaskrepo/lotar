@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-11-23T07:51:28.704039+00:00
-modified: 2026-12-01T16:34:24.872454+00:00
+modified: 2026-12-05T18:14:34.904049+00:00
 relationships:
   depends_on:
   - local:LOCA-601
@@ -15,9 +15,9 @@ relationships:
   - DEV-832
   - DEV-279
   - DEV-788
-  - DEV-834
   - DEV-833
   - DEV-968
+  - DEV-1075
 comments:
 - date: 2026-11-23T09:18:20.914631+00:00
   author: automation
@@ -399,3 +399,8 @@ history:
   - field: relationships
     old: '{"depends_on":["local:LOCA-601"],"related":["DEV-796","DEV-800","DEV-820","DEV-832","DEV-279","DEV-788","DEV-834","DEV-833"]}'
     new: '{"depends_on":["local:LOCA-601"],"related":["DEV-796","DEV-800","DEV-820","DEV-832","DEV-279","DEV-788","DEV-834","DEV-833","DEV-968"]}'
+- at: 2026-12-05T18:14:34.904049+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1075"]}'

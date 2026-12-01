@@ -1,11 +1,10 @@
 title: 'Agent queue: a review waits up to a week for its held provider instead of falling back'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T03:50:39.188519+00:00
-modified: 2026-12-05T16:17:46.038595+00:00
+modified: 2026-12-05T17:54:44.120124+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -296,6 +295,15 @@ comments:
 - date: 2026-12-05T07:15:30.614573+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:54:17.971422+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 2faa24f507887295673c7a17e72b97112e5d79ce
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A972c4694c619f221afc2b2445c087f7e8276f3fbc0e75717c0c46078a18cb002
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af25fefd5bddbfb936c9c8a3163f06acbcfd39bb101a2ddf807260804b50c61e0
@@ -319,8 +327,6 @@ description: |-
   - [ ] Test: a review queued under a codex hold until a week ahead runs on claude; under a 2 h hold it waits.
   - [ ] docs/help/agent.md (Provider usage holds) describes the above.
   - [ ] Standards `configs/lotar/agents.yml` fallbacks: a STD ticket, after a lotar release with this (older lotar refuses `usage_fallback` on headless profiles).
-tags:
-- live-pending
 history:
 - at: 2026-12-02T03:50:39.754950+00:00
   actor: claude
@@ -665,3 +671,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:54:17.971422+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:54:18.624463+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:54:43.736136+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:54:44.120124+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

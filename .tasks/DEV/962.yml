@@ -1,11 +1,10 @@
 title: Agents page job list takes over 15 seconds on the standards server
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-11-30T23:41:08.059404+00:00
-modified: 2026-12-05T16:17:45.734052+00:00
+modified: 2026-12-05T17:55:47.729325+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -498,6 +497,15 @@ comments:
 - date: 2026-12-05T06:50:38.359933+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:55:25.060852+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 5cd654895b0f7be104cd57c19eac8f0184cbef8e
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14b8b230cbc8423621ac6dd78859b8279f3fa916fcdef74005f6f7f24b4e3c02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A325bd8b30e8e50dc60da0baeb9d6f4f93a49bdbf206b757ee9c82ea0c7ce4277
@@ -513,7 +521,6 @@ description: |-
   Done when: identify the slow phase, eliminate the reproduced delay, and verify the Agents list still includes historical records and the live queue.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: performance:agents-job-list
 history:
@@ -923,3 +930,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:55:25.060852+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:55:26.079101+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:55:47.505049+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:55:47.729325+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

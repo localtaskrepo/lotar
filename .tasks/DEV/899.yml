@@ -1,11 +1,10 @@
 title: Cancelling a t3 job leaves its T3 thread running, and lotar takes it over as a new job
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-11-26T14:08:41.238397+00:00
-modified: 2026-12-05T17:01:18.513518+00:00
+modified: 2026-12-05T18:15:16.746444+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -18,6 +17,7 @@ relationships:
   - DEV-969
   - DEV-1034
   - DEV-1060
+  - DEV-1037
 comments:
 - date: 2026-11-28T19:07:04.129343+00:00
   author: claude
@@ -242,6 +242,15 @@ comments:
 - date: 2026-12-05T15:10:41.053350+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:52:08.144940+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: eea9232c81bb216a3de8fed68eb19eb17046712f
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c591e83dc727ece32c20f9c50db36de148fef6b9a6bd7ee07c19dce02ceba73
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e90595f4ca83d90a05e6f46792fccaeb17b4f1a59987f1e36d35abbc672ab30
@@ -271,7 +280,6 @@ description: |-
   - [ ] A test covers cancel, then T3 still running the thread: no new job.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: comms:cancel-takeover
 history:
@@ -490,3 +498,29 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1060"]}'
+- at: 2026-12-05T17:52:08.144940+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:52:08.779858+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:52:21.112937+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:52:21.353398+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-05T18:15:16.746444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1037"]}'

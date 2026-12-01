@@ -1,11 +1,10 @@
 title: 'Disk gate reads the container''s free space on a quota volume: no hold or cleanup while /Volumes/Builds fills'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-04T23:53:01.423798+00:00
-modified: 2026-12-05T16:19:03.355835+00:00
+modified: 2026-12-05T17:52:49.644241+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -91,6 +90,15 @@ comments:
 - date: 2026-12-05T05:15:51.035946+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:52:39.118500+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 1c39e3d3938cd2a51bcfbd25ba5cea562f35529b
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b448fce9d69af8182ec9dfcc5db177dac64cf4d5c0ec147153a0c9fcee306f2
 releases:
@@ -109,7 +117,6 @@ description: |-
   - [ ] Test for the min rule
 tags:
 - health
-- live-pending
 custom_fields:
   finding: disk:builds:disk-gate-quota
 history:
@@ -213,3 +220,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1071"]}'
+- at: 2026-12-05T17:52:39.118500+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:52:39.806869+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:52:49.464512+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:52:49.644241+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

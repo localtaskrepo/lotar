@@ -1,11 +1,10 @@
 title: agent run --provider accepts a name the t3 runner can't launch, and the retry keeps it
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-05T16:17:45.878407+00:00
+modified: 2026-12-05T17:55:21.131114+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2529,6 +2528,15 @@ comments:
 - date: 2026-12-05T06:51:11.106405+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:55:01.590898+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 025c94e6d6eff246ebd4bcf078d7af5ae1632047
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
@@ -2552,7 +2560,6 @@ description: |-
   - [ ] A retry after a failed overridden job uses the retry profile's provider, with a test
 tags:
 - health
-- live-pending
 custom_fields:
   finding: fresh-credits:provider-override-unchecked
 history:
@@ -5309,3 +5316,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:55:01.590898+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:55:02.308179+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:55:20.716101+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:55:21.131114+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

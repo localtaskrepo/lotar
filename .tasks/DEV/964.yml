@@ -1,11 +1,10 @@
 title: 'Agent queue: a job already starting when a provider hold is set still launches on that provider'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T16:02:11.779875+00:00
-modified: 2026-12-05T16:19:13.375377+00:00
+modified: 2026-12-05T18:15:16.747176+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -26,6 +25,7 @@ relationships:
   - DEV-1053
   - DEV-1060
   - DEV-1071
+  - DEV-1037
 comments:
 - date: 2026-12-01T16:08:18.472536+00:00
   author: claude
@@ -407,6 +407,15 @@ comments:
 - date: 2026-12-05T09:35:49.283292+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:52:23.787459+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 80b5ec96740ce2887c58f8046a871211dfbb9ff4
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f067423b1a040fbfdcdaddb173419cdc6dae54c049e61b2a43f18e3ba8d7dc5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74c5a45fc8df0b465b7e4be30be2f1b0976beb3e5993b592ffe1f694e61894e0
@@ -422,7 +431,6 @@ description: |-
   Done: dispatch rechecks provider holds right before the runner launches (after the slow T3 lookups), and reroutes or re-queues the job without losing its place, prompt or settings.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: provider-hold:starting-ignores-hold
 history:
@@ -749,3 +757,29 @@ history:
   - field: status
     old: InProgress
     new: Merging
+- at: 2026-12-05T17:52:23.787459+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:52:24.378948+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:52:36.266574+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:52:36.451117+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-05T18:15:16.747176+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1037"]}'

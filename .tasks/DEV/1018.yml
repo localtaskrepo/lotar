@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@review-after-codex'
 created: 2026-12-03T10:29:50.966834+00:00
-modified: 2026-12-04T22:36:22.684882+00:00
+modified: 2026-12-05T18:22:14.294600+00:00
 relationships:
   related:
   - DEV-963
@@ -36,6 +36,9 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review, then merge
+- date: 2026-12-05T18:22:14.294600+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-1018 is assigned to @review-after-codex now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ccd3f83a8083ed4b16ae2409e28392219e5f896d890c98ee1e88e52d32754a
 description: |-
@@ -82,3 +85,7 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
+- at: 2026-12-05T18:22:14.294600+00:00
+  actor: automation
+  changes:
+  - field: comment_added

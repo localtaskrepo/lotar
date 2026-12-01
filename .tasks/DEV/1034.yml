@@ -1,11 +1,10 @@
 title: 'Agent jobs deadlock on max_parallel_jobs: 5 started DEV jobs each wait for a free slot they hold themselves'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T22:51:29.796148+00:00
-modified: 2026-12-05T17:27:52.720862+00:00
+modified: 2026-12-05T17:51:28.291703+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -110,6 +109,15 @@ comments:
 - date: 2026-12-05T16:20:50.297023+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:51:15.345061+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: f3462ed9b478413f421ae5a247fd809b4fe9538b
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15140ce700c575f043d916455bdfb38938dd7a6335378afe1555e2370ff076de
 releases:
@@ -120,7 +128,6 @@ description: |-
   Done when: a job waiting for a slot does not count against max_parallel_jobs (or the fallback from dyson reserves a slot before it starts), the five jobs either run or go back to the queue, and why `t3 project add` fails on dyson without output is found or filed.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: status-overview:slot-deadlock
 history:
@@ -258,3 +265,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1017"]}'
+- at: 2026-12-05T17:51:15.345061+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:51:16.206639+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:51:28.147897+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:51:28.291703+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

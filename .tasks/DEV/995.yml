@@ -1,11 +1,10 @@
 title: Task panel jumps back to the previous ticket when a slow comment or answer request finishes after switching tickets
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T21:00:33.503893+00:00
-modified: 2026-12-05T16:17:46.262971+00:00
+modified: 2026-12-05T17:53:43.956358+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -619,6 +618,15 @@ comments:
 - date: 2026-12-05T06:51:15.324412+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:53:33.171418+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: bf775096532908882916ff68067a4e2b9ff923b1
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - file: view/composables/useTaskComments.ts
 - file: view/composables/task-panel/useTaskPanelReferenceMutations.ts
@@ -677,7 +685,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- live-pending
 history:
 - at: 2026-12-02T21:00:35.215709+00:00
   actor: claude
@@ -1241,3 +1248,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:53:33.171418+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:53:33.828587+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:53:43.749930+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:53:43.956358+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui

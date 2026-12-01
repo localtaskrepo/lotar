@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T06:54:15.531449+00:00
-modified: 2026-12-05T17:27:52.713992+00:00
+modified: 2026-12-05T18:30:17.393523+00:00
 relationships:
   related:
   - DEV-1003
@@ -19,6 +19,11 @@ relationships:
   - DEV-1008
   - DEV-1061
   - DEV-1034
+  - DEV-1073
+  - DEV-1045
+  - DEV-1058
+  - DEV-339
+  - DEV-1060
 comments:
 - date: 2026-12-03T07:03:15.624484+00:00
   author: claude
@@ -376,6 +381,27 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-05T17:45:28.076519+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `bc145201b` is on `main` and `origin/main`.
+
+    - lotar's `test:agent` failure wasn't this branch: the owner's `~/.lotar` became invalid at 09:23 PST (standards `043d0554`, STD-555, put `host: dyson` on the antigravity profile `review-gemini`). lotar 0.16.8 refuses it, so **every lotar command on this Mac fails** until it's fixed. Evidence and what's needed are on [STD-555](https://standards.pyxzl.net/task/STD-555).
+    - Workaround for the checks: I ran all three with `LOTAR_IGNORE_HOME_CONFIG=1` (tests aren't meant to read the home config: DEV-339). Rust tests reading `~/.lotar` under nextest is filed as [DEV-1073](https://lotar.pyxzl.net/task/DEV-1073).
+    - Rebased onto `80827449f`, then `npm ci`. `lint:agent` passed. `test:agent` passed (2886 Rust, 1690 frontend tests).
+    - `smoke`: the first run failed 1 of 421, "preserves plot height … delayed root reload" (262 px, the known `main` flake [DEV-1045](https://lotar.pyxzl.net/task/DEV-1045)/[DEV-1058](https://lotar.pyxzl.net/task/DEV-1058), already `wall-clock`). It passed 3 of 3 alone, and the full rerun passed 421 of 421.
+    - No rule or profile changes, so no `lotar trust`. The main checkout's `.tasks` changes were amended into the commit.
+  report:
+    commits:
+    - hash: bc145201b
+      what: Dependencies page stops rewriting the URL once navigating away (rebased onto 80827449f, .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6497e36e6d777343f1477bd49788c6cf76d72f370419ebbc9a30860a0e50f3d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A175bc689fec47d6b081fff5e7b294f397925752b6bf61f41c3d22733b2653b45
@@ -758,3 +784,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1034"]}'
+- at: 2026-12-05T17:45:19.445446+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1073"]}'
+- at: 2026-12-05T17:45:28.076519+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:45:28.544340+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1045","DEV-1058","DEV-339"]}'
+- at: 2026-12-05T18:30:17.393523+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1060"]}'

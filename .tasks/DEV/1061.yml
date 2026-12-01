@@ -1,11 +1,10 @@
 title: 'Epics: progress and status of the children in show, list, the web UI and a parent: filter'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T12:48:19.420425+00:00
-modified: 2026-12-05T17:08:48.658495+00:00
+modified: 2026-12-05T17:52:05.612006+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -288,6 +287,15 @@ comments:
 - date: 2026-12-05T14:35:37.250630+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:51:54.259390+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 78378d404af6ca08ec3e748a178232debc8e9374
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbd8a569a43195f6a1cd2ad0a3cffcc142195034d4540cbf49aa248a06c9f9d
 - attachment: before-list.a68c685884a0b57b21312d1bfca11922.png
@@ -355,7 +363,6 @@ description: |-
   - [x] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-05T12:48:20.122926+00:00
   actor: claude
@@ -893,3 +900,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:51:54.259390+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:51:54.962766+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:52:05.398472+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:52:05.612006+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

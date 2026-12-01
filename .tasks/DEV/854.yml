@@ -7,10 +7,6 @@ assignee: '@fix'
 created: 2026-11-24T21:03:56.346204+00:00
 modified: 2026-11-24T21:04:39.188396+00:00
 deleted_at: 2026-11-24T21:04:41.552797+00:00
-relationships:
-  related:
-  - DEV-796
-  - DEV-853
 comments:
 - date: 2026-11-24T21:04:37.144920+00:00
   author: claude

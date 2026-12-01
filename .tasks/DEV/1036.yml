@@ -145,6 +145,7 @@ tags:
 - recurring-fix
 custom_fields:
   finding: health:2026-12-04
+  finding_seen: 2026-12-05
 history:
 - at: 2026-12-04T18:08:08.393109+00:00
   actor: claude

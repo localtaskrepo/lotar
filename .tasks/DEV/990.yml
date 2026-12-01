@@ -1,11 +1,10 @@
 title: lotar polls dyson's T3 threads every ~20 s with no job there, keeping dyson on
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T05:46:05.824441+00:00
-modified: 2026-12-05T16:17:46.183987+00:00
+modified: 2026-12-05T17:53:58.420041+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -570,6 +569,15 @@ comments:
 - date: 2026-12-05T06:35:59.083018+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:53:46.428893+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: bd05ebfae61e56c10c7cda1dcf47df717f364321
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A854e76ed93496387f3f860318c3260da8a3165270252cc9d74c08e0873fc2cf2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e2352fcc7dc64535a562c85d7a2989e56bdaae48313157247f8b2b36dfb131
@@ -584,7 +592,6 @@ description: |-
   Done: lotar asks a host for threads only while a job it sent there, or its kept thread, lives on that host (and not outside the host's hours), so dyson idles 20 min after its last job and powers off. Related: Forward/Bridge `ssh -N` also go through ControlMaster auto, where a first `-N` forks a detached master that lotar can't stop; consider `ControlMaster=no`/`ControlPath=none` there as `agent_over_ssh` does.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: dyson-idle:thread-list-poll
 history:
@@ -1072,3 +1079,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:53:46.428893+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:53:46.975198+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:53:58.245262+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:53:58.420041+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

@@ -1,17 +1,42 @@
 title: 'Agent queue: hold Claude jobs by quota function'
-status: Blocked
+status: InProgress
 priority: High
 type: Feature
 reporter: codex
+assignee: '@fix'
 created: 2026-12-02T23:13:23.225261+00:00
-modified: 2026-12-02T23:13:33.564156+00:00
+modified: 2026-12-05T18:43:31.596510+00:00
 relationships:
   depends_on:
   - DEV-987
   related:
   - DEV-987
+comments:
+- date: 2026-12-05T18:36:03.686820+00:00
+  author: claude
+  text: |-
+    Review: blocking at `d11ea154b`. The queue logic, CLI, API and tests are sound, but the Agents page shows a function hold as a hold on all of Claude, and a restart loses the job's classification.
+
+    **Blocking**
+    1. `view/pages/AgentJobs.vue:59-61`: `provider_holds` can now hold several entries per provider, but the page still uses `:key="hold.provider"` and prints "`<provider>` held for usage until …". A `research` hold reads as "claude held for usage", and a provider hold next to a function hold gives a duplicate Vue key. That is wrong information for the owner. Fix: key on provider plus function, show the function and reason, and add before/after screenshots and a smoke check.
+    2. `crates/lotar-core/src/api_types.rs:1077`: `quota_function` is `#[serde(skip)]`, but a running job's record saves `request` (`agent_active_jobs.rs:48`, also `unrouted_request`). After a server restart, `adopt_orphaned_job` and its retry take the profile's current function, not the one the job was queued with. That breaks Done-when 1 and the doc line "also once the profile's `quota_function` changes" (`docs/help/agent.md`, Classification). Fix: save the function in the job record (or in the request, ignored in REST bodies) and add a test with a restart after the profile changed.
+    3. Small, same rework: `docs/help/agent.md:343` still says `provider_holds` has "one per provider". It is now one per provider and per function.
+
+    **Checked, fine**
+    - Gate: `QueuePause::holds` matches only the function. Jobs with no function (owner work, `--runner`) are never held by it. A fallback's scope keeps the function. Usage readings, rechecks and `end_pause` never lift a function hold. A failed batch writes nothing. The sidecar's `function_holds` is invisible to older builds.
+    - Done-when 5 (first released CLI version for STD-502) can only happen after the release. The ticket must stay open after the merge for it.
+    - The fix agent's hand-off comment never reached the ticket; only the job summary did (dyson had no lotar CLI). No instruction files changed, so STD-390 lines aren't needed.
+
+    **Reran**
+    - `npm ci`: passed.
+    - `npm run lint` (clippy, `cargo fmt --check`), `npx oxlint`: passed.
+    - `cargo nextest run -p lotar-agent -E 'test(/dev1010|provider_gate|hold/)'`: 48/48 passed.
+    - `cargo nextest run -p lotar-lib -E 'test(/dev1010|dev592|dev987|openapi|api_types/)'`: 19/19 passed after `cargo build --bins`. With the Dec 4 binary, `dev1010_…` and `dev987_a_t3_default…` failed because the binary was stale, not because of the change.
+    - The UI was not run in a browser: the diff changes no page, and finding 1 is visible in the template.
 references:
 - link: https://standards.pyxzl.net/task/STD-502
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A5e3e5df9240af0b7ec143e4c597e045dd8cf3b4a169c7a3e95a1d7b9ad5c767b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d23843831e4dd8075aaf7dfae7a83974c2675159e2d927a3d33eb21ba928e98
 description: |-
   Standards STD-502 implements the owner’s “Shares and alarm” decision. The installed queue can hold only a whole provider, and DEV-987 paces whole providers. STD-502 needs a function-scoped dispatch hold so it can control one group while the other groups and owner-facing work keep their access. Extend the DEV-987 dispatch gate after it lands.
 
@@ -23,8 +48,8 @@ description: |-
   - [ ] Tests cover isolation between functions, owner-facing work, durable queued jobs, combined holds, expiry and early release, and a failed update preserving the previous hold.
   - [ ] Record the first released CLI version supporting the command for standards consumers.
 tags:
-- waits
 - finance
+- review-returned
 history:
 - at: 2026-12-02T23:13:24.706588+00:00
   actor: codex
@@ -43,3 +68,61 @@ history:
   changes:
   - field: reference_added
     new: link:https://standards.pyxzl.net/task/STD-502
+- at: 2026-12-05T17:54:12.438830+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits, finance
+    new: finance
+- at: 2026-12-05T17:54:12.625472+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-05T18:11:23.914363+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A5e3e5df9240af0b7ec143e4c597e045dd8cf3b4a169c7a3e95a1d7b9ad5c767b
+- at: 2026-12-05T18:32:00.430014+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T18:36:03.686820+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T18:36:04.273836+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: finance
+    new: finance, review-blocked
+- at: 2026-12-05T18:36:12.320784+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: finance, review-blocked
+    new: finance, review-returned
+- at: 2026-12-05T18:43:29.748882+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-05T18:43:31.596510+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d23843831e4dd8075aaf7dfae7a83974c2675159e2d927a3d33eb21ba928e98

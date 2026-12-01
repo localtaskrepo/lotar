@@ -1,11 +1,10 @@
 title: 'Agent queue: a provider''s reset is used up by a burst of jobs starting at once'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T03:50:40.507697+00:00
-modified: 2026-12-05T16:17:46.112915+00:00
+modified: 2026-12-05T17:54:15.469525+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -608,6 +607,15 @@ comments:
 - date: 2026-12-05T04:45:52.525578+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:54:00.867672+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 11070744409f79ff80037c2ae725eda89b92de50
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeffa743185c73bd3a45f2ecbac129b9676ea91af3558dddd74989be5d1e28255
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30476ffcbb289b7b7f99ab11f179ef04e8713420e44f388e1726d649ab05cfa6
@@ -632,8 +640,6 @@ description: |-
   - [x] `lotar agent queue` (and the API's `waits_for`) says why: "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)" or "waiting for the codex usage hold until <reset>: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)".
   - [x] A usage file that can't be read holds nothing.
   - [x] Tests: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude; a rejected or stale reading holds nothing.
-tags:
-- live-pending
 history:
 - at: 2026-12-02T03:50:40.973604+00:00
   actor: claude
@@ -1191,3 +1197,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:54:00.867672+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:54:01.318440+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:54:15.228162+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:54:15.469525+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

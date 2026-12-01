@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: claude
 created: 2026-12-05T16:19:01.599913+00:00
-modified: 2026-12-05T17:08:48.592567+00:00
+modified: 2026-12-05T18:15:16.746130+00:00
 relationships:
   related:
   - DEV-1041
   - DEV-1044
   - DEV-964
+  - DEV-1037
 comments:
 - date: 2026-12-05T16:20:30.957562+00:00
   author: claude
@@ -52,3 +53,8 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T18:15:16.746130+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1037"]}'

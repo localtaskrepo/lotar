@@ -5,11 +5,12 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-29T21:12:23.803808+00:00
-modified: 2026-12-05T17:23:03.617567+00:00
+modified: 2026-12-05T17:51:34.084860+00:00
 relationships:
   depends_on:
   - standards:STD-451
   - DEV-1044
+  - DEV-1072
   related:
   - DEV-952
   - DEV-1034
@@ -496,6 +497,9 @@ comments:
 - date: 2026-12-05T17:20:36.486480+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:51:34.084860+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac94730361fe45a8af2316ab03e5bdd724d737d8d1321db57629e5b39ef041e63
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c9924ae607082d275e534dcaba818598f32732507f181f9a9de39a3abd17455
@@ -1201,3 +1205,12 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-05T17:51:31.869816+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-05T17:51:34.084860+00:00
+  actor: automation
+  changes:
+  - field: comment_added

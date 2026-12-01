@@ -9,8 +9,6 @@ modified: 2026-11-26T17:48:48.210215+00:00
 relationships:
   related:
   - DEV-768
-  - TEST-1
-  - TEST-2
   - DEV-762
   - DEV-763
   - DEV-784

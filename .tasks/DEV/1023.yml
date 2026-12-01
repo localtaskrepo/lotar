@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: '@review-light-after-codex'
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-04T22:36:24.834888+00:00
+modified: 2026-12-05T18:10:58.503471+00:00
 relationships:
   related:
   - DEV-1001
@@ -37,6 +37,9 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review, then merge
+- date: 2026-12-05T18:10:58.503471+00:00
+  author: automation
+  text: 'The queued @review-light-after-claude job didn''t start: DEV-1023 is assigned to @review-light-after-codex now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcba06d79b4d7de4a5aad279b62701fe10a3edd3b4ff5e5c36d23f1164e21c4c
 description: |-
@@ -113,3 +116,7 @@ history:
   - field: assignee
     old: '@review-light-after-claude'
     new: '@review-light-after-codex'
+- at: 2026-12-05T18:10:58.503471+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -1,11 +1,10 @@
 title: lotar add in INBOX held standards' STD task lock for about 5 minutes
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T21:06:40.477007+00:00
-modified: 2026-12-05T16:17:46.352948+00:00
+modified: 2026-12-05T17:53:30.933535+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -394,6 +393,15 @@ comments:
 - date: 2026-12-05T06:50:33.790656+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:53:19.879304+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 76190020e7771bad63db6f8233af3b55822d0264
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af993510d4c3b9af30e03d0b7e247e4544fcb7341720e0ecff8be442ff8f18fed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d410253b4078cb21d9413b58107198f741b4fb9ea5a4ef2392b38597b48069c
@@ -403,7 +411,6 @@ releases:
 description: 'Found 2026-12-02 (standards STD-448 job): pid 82103 ''lotar add QIS-230 ... --finding inbox:QIS-230 --project INBOX'', started by the scheduled ''node scripts/repos.ts --live --report'', held /Users/mallox/Development/standards/.tasks/STD/.task.lock for about 5 minutes in state R. Every ''lotar comment STD-...'' failed meanwhile with ''Storage lock ... still busy after 2 seconds''. Check: time ''lotar add --finding ... --project INBOX'' in standards and lsof the STD .task.lock while it runs. Done when: an add to one project holds no other project''s lock, or holds it only briefly, with a test.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: lock:std-task-lock
 history:
@@ -795,3 +802,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:53:19.879304+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:53:20.328017+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:53:30.700657+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:53:30.933535+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

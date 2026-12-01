@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@review-light-after-codex'
 created: 2026-12-03T14:09:53.802626+00:00
-modified: 2026-12-04T22:36:25.366454+00:00
+modified: 2026-12-05T18:10:59.203611+00:00
 relationships:
   related:
   - DEV-1017
@@ -32,6 +32,9 @@ comments:
       result: not_run
       reason: merge runs the full suites (DEV-797)
     next: Light review, then merge
+- date: 2026-12-05T18:10:59.203611+00:00
+  author: automation
+  text: 'The queued @review-light-after-claude job didn''t start: DEV-1024 is assigned to @review-light-after-codex now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae528af573d56d86174d387425d1689aba06bb97733852b4a78fe34d94a112f13
 description: |-
@@ -84,3 +87,7 @@ history:
   - field: assignee
     old: '@review-light-after-claude'
     new: '@review-light-after-codex'
+- at: 2026-12-05T18:10:59.203611+00:00
+  actor: automation
+  changes:
+  - field: comment_added

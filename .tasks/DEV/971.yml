@@ -1,11 +1,10 @@
 title: Soft-deleting a linked ticket makes task relationships check fail on every link to it
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T16:38:01.340168+00:00
-modified: 2026-12-05T16:17:45.958027+00:00
+modified: 2026-12-05T17:54:59.075916+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1446,6 +1445,15 @@ comments:
 - date: 2026-12-05T10:40:43.186202+00:00
   author: automation
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-05T17:54:47.178134+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 5af4383c2e79d413e7e8ca68f568a9e99fba4591
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe9cf372efc8ad2be943bf09eec161098d8ec40f3f6f3373f4516b0511e01803
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8889e0aeebe447fad3576cf0a6cea4dc1dae1b7f56fcc7fc8347cadecbea0827
@@ -1455,7 +1463,6 @@ releases:
 description: 'Found in DEV-968: soft delete (`delete_with_receipt`, `crates/lotar-tasks/src/services/task_service.rs`) keeps the deleted ticket''s links and their mirrors (so restore can bring them back), but `lotar task relationships check` reports every link to or from a deleted ticket as a `deleted` error. DEV-699, DEV-834, DEV-851 and DEV-854 left 16 such errors in the DEV backlog; DEV-968 removed them by hand, and `repair` refuses to delete edges. Check: soft-delete a ticket with a `related` link in a scratch workspace, run `lotar task relationships check`. Done: soft delete and check agree (e.g. check ignores or warns on links of tombstones, or repair can drop them), owner decides which.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: relationships:soft-delete-keeps-links
 history:
@@ -2958,3 +2965,24 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:54:47.178134+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:54:47.850753+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T17:54:58.851244+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T17:54:59.075916+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

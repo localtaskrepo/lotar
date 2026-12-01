@@ -10,7 +10,6 @@ relationships:
   related:
   - DEV-362
   - DEV-367
-  - TEST-1
   - DEV-376
   - DEV-377
   - DEV-420

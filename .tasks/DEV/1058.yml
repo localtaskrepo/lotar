@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T11:28:42.520100+00:00
-modified: 2026-12-05T11:28:43.918257+00:00
+modified: 2026-12-05T17:45:28.545493+00:00
 relationships:
   related:
   - DEV-138
+  - DEV-1017
 description: |-
   Found by the DEV-138 merge job (2026-12-05) on `agent/DEV-138` rebased onto `365f182c7`; DEV-138 changes no UI or smoke files.
 
@@ -33,3 +34,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-05T17:45:28.545493+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1017"]}'

@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-11-17T18:08:11.962632+00:00
-modified: 2026-11-19T18:55:06.967805+00:00
+modified: 2026-12-05T18:14:31.935210+00:00
 relationships:
   depends_on:
   - DEV-530
@@ -25,6 +25,7 @@ relationships:
   - DEV-686
   - DEV-636
   - DEV-524
+  - DEV-1075
 comments:
 - date: 2026-11-17T18:13:17.083588+00:00
   author: claude
@@ -574,3 +575,8 @@ history:
   - field: tags
     old: health, light, fix-retried
     new: health, light
+- at: 2026-12-05T18:14:31.935210+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1075"]}'

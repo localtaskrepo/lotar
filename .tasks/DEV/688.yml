@@ -10,7 +10,6 @@ relationships:
   - DEV-658
   related:
   - DEV-687
-  - TEST-1
   - DEV-673
   - DEV-682
 comments:

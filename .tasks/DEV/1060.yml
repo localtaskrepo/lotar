@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T12:48:17.371921+00:00
-modified: 2026-12-05T17:23:03.420893+00:00
+modified: 2026-12-05T18:31:35.561017+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-1061
   - DEV-1065
@@ -17,6 +19,8 @@ relationships:
   - DEV-951
   - DEV-1057
   - DEV-899
+  - DEV-1037
+  - DEV-1017
 comments:
 - date: 2026-12-05T13:03:48.778854+00:00
   author: claude
@@ -115,6 +119,32 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-05T18:29:53.724239+00:00
+  author: automation
+  text: Waited 89 min for the machine's check lock, held by lotar's merge checks of DEV-951 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-951 (pid 69729), since 16:47 UTC; the merge agent starts now.
+- date: 2026-12-05T18:30:16.950868+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `83ef52d58` is on `main` and `origin/main`.
+
+    - lotar's merge fast-forwarded `main` and amended `.tasks` into `83ef52d58`; its checks passed on `5d2fba1b8` (lint:agent, test:agent, smoke). I reran none.
+    - The refused push was the pre-push hook's `cargo clippy` failing on a missing build-script binary in `target/` (`No such file or directory`), not a finding in the code. Likely a `cargo clean` racing the hook. A later push (DEV-951, DEV-1017) has since pushed `83ef52d58` with the hook, so nothing is left to push.
+    - Rules/config: this merge changes no `automation.yml` or `config.yml`; `lotar trust --status` says Trusted.
+    - Main checkout has only uncommitted `.tasks` changes from other tickets; I left them.
+  report:
+    commits:
+    - hash: 83ef52d58
+      what: 'DEV-1060 Epics: an Epic type that never starts an agent job'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-05T18:31:35.561017+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae829ca77b657774fdb60fa5a4a6bba147e587b02f0f517f270c2fef95db46d6
 releases:
@@ -133,6 +163,8 @@ description: |-
   - [ ] Epic match is case-insensitive on the type name; whatever the automation rules say, the Epic check wins.
   - [ ] Other types: automation unchanged (existing tests pass).
   - [ ] Help (templates, add, agents/automation) and tests updated.
+tags:
+- live-pending
 history:
 - at: 2026-12-05T12:48:18.930312+00:00
   actor: claude
@@ -239,3 +271,36 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-05T18:15:16.745491+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-05T18:29:53.724239+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T18:30:16.950868+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T18:30:17.394518+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1017"]}'
+- at: 2026-12-05T18:30:23.429180+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-05T18:31:33.297703+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-05T18:31:35.561017+00:00
+  actor: automation
+  changes:
+  - field: comment_added

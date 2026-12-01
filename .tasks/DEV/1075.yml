@@ -1,0 +1,43 @@
+title: 'Commits only on this Mac: branches'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix-light'
+created: 2026-12-05T18:14:28.294117+00:00
+modified: 2026-12-05T18:14:36.746660+00:00
+relationships:
+  related:
+  - DEV-664
+  - DEV-830
+description: |-
+  3 commits on no remote, only on this Mac: backup/DEV-978-pre-rework-d7216cde4 3 (git log <branch> --not --remotes)
+
+  Recurs after DEV-830 (closed 2026-12-01, no commit reported): read that fix first and why it didn't hold.
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `unpushed:branches`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[unpushed:branches]` while the problem is there.
+
+  ## Done when
+
+  git log <branch> --not --remotes is empty for each branch it lists: the commits are pushed, merged or on a branch with its worktree.
+tags:
+- health
+- light
+- recurring-fix
+custom_fields:
+  finding: unpushed:branches
+history:
+- at: 2026-12-05T18:14:34.903513+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-830"]}'
+- at: 2026-12-05T18:14:36.746660+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix-light'

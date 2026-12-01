@@ -13,7 +13,6 @@ relationships:
   related:
   - DEV-849
   - DEV-872
-  - TEST-1
   - DEV-908
   - DEV-853
   - DEV-786
