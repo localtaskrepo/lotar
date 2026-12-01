@@ -717,6 +717,7 @@ fn adopt(
                 scope: super::JobScope { commits: super::job_commits_with(&config, &profile, AgentRunnerKind::T3), provider: super::job_provider(&profile) },
                 antigravity_usage: None,
                 handed_back: false,
+                queue_entry: None,
             },
         );
         // It counts toward max_parallel_jobs, so queued jobs wait for it.

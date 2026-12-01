@@ -209,6 +209,11 @@ struct AgentJobState {
     /// (DEV-901, DEV-998): it fails, and neither a usage limit nor a queue
     /// pause runs it again.
     handed_back: bool,
+    /// The queue entry the queue worker started the job from, until the
+    /// runner launches: the entry stays taken in the queue till then, and
+    /// goes back in its place when a usage hold takes the job's provider
+    /// before that (DEV-964).
+    queue_entry: Option<AgentQueueEntry>,
 }
 
 /// Data needed to start a queued job when a slot becomes available
@@ -544,6 +549,7 @@ impl AgentJobService {
             let regular = resolve_profile(&config, &entry.request()).ok()?;
             Some(usage_fallback_note(req.agent.as_deref(), fallback, &job_provider(&regular)))
         });
+        let queue_entry = queued.clone();
         let (commit_retry, carried_outcome) = queued.map(|entry| (entry.commit_retry, entry.carried_outcome)).unwrap_or_default();
         let inputs = PromptInputs { tasks_dir, config: &config, profile: &profile, runner_kind, agent: req.agent.as_deref(), job_id: &job_id, is_merge_job };
         let (prompt, user_prompt) = inputs.build(&task, request)?;
@@ -695,6 +701,7 @@ impl AgentJobService {
                     scope: scope.clone(),
                     antigravity_usage: None,
                     handed_back: false,
+                    queue_entry,
                 },
             );
 
@@ -943,6 +950,18 @@ impl AgentJobService {
         JOB_REGISTRY.lock().map(|registry| registry.active_by_ticket.iter().map(|(ticket, job)| (ticket.clone(), job.clone())).collect()).unwrap_or_default()
     }
 
+    /// Whether a job of this process holds the taken queue entry of this
+    /// ticket, profile and runner until its runner launches (DEV-964).
+    pub fn starts_queue_entry(ticket_id: &str, agent: &str, runner: Option<&str>) -> bool {
+        JOB_REGISTRY.lock().is_ok_and(|registry| {
+            registry
+                .jobs
+                .values()
+                .filter_map(|state| state.queue_entry.as_ref())
+                .any(|entry| entry.ticket_id == ticket_id && entry.agent == agent && entry.runner.as_deref() == runner)
+        })
+    }
+
     /// The job this process runs (or queues) for the ticket.
     pub fn active_job_id(ticket_id: &str) -> Option<String> {
         JOB_REGISTRY.lock().ok().and_then(|registry| registry.active_by_ticket.get(ticket_id).cloned())
@@ -1004,16 +1023,23 @@ impl AgentJobService {
             let job = state.record.to_dto_with_cancelled(cancelled);
             (job, cancelled, was_pending, process)
         };
+        let mut unlaunched = None;
         if cancelled {
             // Remove from pending queue if it was queued
             if let Some(index) = registry.pending_queue.iter().position(|p| p.job_id == id)
                 && let Some(pending) = registry.pending_queue.remove(index)
             {
                 crate::services::agent_active_jobs::unregister_queued(&pending.tasks_dir, id);
+                let entry = registry.jobs.get_mut(id).and_then(|state| state.queue_entry.take());
+                unlaunched = entry.map(|entry| (pending.tasks_dir, entry));
             }
             // A dispatched job owns its slot until its thread (and child) has exited.
         }
         drop(registry);
+        // Its queue entry leaves the queue with it (DEV-964).
+        if let Some((tasks_dir, entry)) = unlaunched {
+            let _ = AgentQueueService::launched(&tasks_dir, &entry);
+        }
         // Stopped outside the lock: listing the processes is slow. A runner
         // its thread already reaped is left alone, its pid may be reused.
         if let Some(child) = process
@@ -2821,6 +2847,7 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
                 scope: JobScope { commits: true, provider: job_provider(&profile) },
                 antigravity_usage: None,
                 handed_back: false,
+                queue_entry: None,
             },
         );
         registry.running_count += 1;
@@ -4717,8 +4744,11 @@ fn run_job(
     }
     let watch = on_host.as_ref().and_then(|hosted| watch_host(&job_id, hosted));
     let end = match agent {
-        _ if commit_retry.is_some() => RunEnd::Exited(Some(0)),
-        None => run_command(&job_id, &profile, &prompt, env, &worktree_context.working_dir, &tasks_dir, &ticket_id, active_record),
+        _ if commit_retry.is_some() => launch_gate(&job_id, &tasks_dir).unwrap_or(RunEnd::Exited(Some(0))),
+        None => match launch_gate(&job_id, &tasks_dir) {
+            Some(held) => held,
+            None => run_command(&job_id, &profile, &prompt, env, &worktree_context.working_dir, &tasks_dir, &ticket_id, active_record),
+        },
         Some(agent) => {
             let launch = SessionLaunch {
                 agent,
@@ -4737,6 +4767,20 @@ fn run_job(
     // and a resume after a cut-off don't hold the lock, so it's free once
     // the job counts as ended (DEV-967).
     drop(held_lock);
+    // The runner didn't launch: the job leaves its host and ends (DEV-964).
+    if let RunEnd::Held { paused, note } = end {
+        if let Some(hosted) = on_host.take() {
+            drop(watch);
+            crate::services::agent_hosts::clear_cut_off(&job_id);
+            finish_on_host(&job_id, &ticket_id, hosted, RunEnd::Stopped, &name);
+        }
+        if paused {
+            end_unfinished_job(&job_id, &ticket_id, note, true, None, &tasks_dir);
+        } else {
+            update_job_failure(&job_id, &ticket_id, note, &tasks_dir);
+        }
+        return;
+    }
     let end = match on_host {
         Some(hosted) => {
             let run =
@@ -5363,8 +5407,21 @@ fn start_job(
     started_at: &str,
     worktree: Option<(Option<String>, Option<String>)>,
 ) -> bool {
+    // Held before it has a log: the job leaves no record (DEV-964).
+    let hold = launch_hold(job_id, tasks_dir, false);
+    if matches!(hold, LaunchHold::PutBack(_)) {
+        crate::services::agent_hosts::release(job_id);
+        if let Ok(mut registry) = JOB_REGISTRY.lock() {
+            registry.jobs.remove(job_id);
+        }
+        return false;
+    }
     let (worktree_path, worktree_branch) = worktree.unwrap_or_default();
     init_job_log(job_id, runner_kind, profile, tasks_dir, ticket_id, config, started_at, worktree_path, worktree_branch);
+    if let LaunchHold::NotSaved(why) = hold {
+        update_job_failure(job_id, ticket_id, why, tasks_dir);
+        return false;
+    }
 
     let mut cancelled = false;
     update_job(job_id, |state| {
@@ -5403,6 +5460,100 @@ fn start_job(
         update_job(job_id, |state| state.assignee_at_start = Some(assignee.clone()));
     }
     true
+}
+
+/// A usage hold on the provider of a job the queue worker started, checked
+/// as it starts and right before its runner launches: the T3 Code lookups,
+/// worktree setup, `job_started` rules, the check lock, an agent host's
+/// setup and a new thread's model lookup before that can take minutes
+/// (STD-441, DEV-964).
+enum LaunchHold {
+    /// No usage hold takes its provider, or the queue didn't start it.
+    Free,
+    /// One does: its queue entry went back in its place with its prompt,
+    /// settings and tries. The job's note.
+    PutBack(String),
+    /// The runner doesn't launch, and the queue couldn't be written: the
+    /// entry stays taken, and the queue worker queues it again. The job
+    /// fails with this note.
+    NotSaved(String),
+}
+
+/// Whether a usage hold keeps the job from launching. `launch`: its runner
+/// launches next when none does, so its entry leaves the queue now; a held
+/// entry goes back as a new job. Else the job leaves no record when held,
+/// and its entry keeps the job ID its caller got.
+fn launch_hold(job_id: &str, tasks_dir: &std::path::Path, launch: bool) -> LaunchHold {
+    let Some((mut entry, scope)) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+        let state = registry.jobs.get(job_id)?;
+        Some((state.queue_entry.clone()?, state.scope.clone()))
+    }) else {
+        return LaunchHold::Free;
+    };
+    // The job lets go of the entry once the queue says where it is, so the
+    // worker doesn't queue it again meanwhile.
+    let release = || {
+        if let Ok(mut registry) = JOB_REGISTRY.lock()
+            && let Some(state) = registry.jobs.get_mut(job_id)
+        {
+            state.queue_entry = None;
+        }
+    };
+    let held = AgentQueueService::pauses(tasks_dir).iter().any(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope));
+    if !held && !launch {
+        return LaunchHold::Free;
+    }
+    if !held {
+        let saved = with_retries(|| AgentQueueService::launched(tasks_dir, &entry));
+        release();
+        return match saved {
+            Ok(()) => LaunchHold::Free,
+            Err(err) => LaunchHold::NotSaved(format!(
+                "Not launched: the queue couldn't take its entry off as the runner was about to launch: {err}. The entry stays in the queue and runs again."
+            )),
+        };
+    }
+    if launch {
+        entry.job_id = None;
+    }
+    let provider = &scope.provider;
+    let saved = with_retries(|| AgentQueueService::put_back(tasks_dir, &entry));
+    release();
+    match saved {
+        Ok(true) => LaunchHold::PutBack(format!(
+            "Paused, not failed: a usage hold on {provider} took the job before its runner launched; its queue entry is back in its place, with its prompt, settings and tries."
+        )),
+        Ok(false) => LaunchHold::PutBack(format!(
+            "Paused, not failed: a usage hold on {provider} took the job before its runner launched; its queue entry was removed meanwhile, so it doesn't run again."
+        )),
+        Err(err) => LaunchHold::NotSaved(format!(
+            "Not launched: a usage hold on {provider} took the job before its runner launched, and its queue entry couldn't go back to its place yet: {err}. The entry stays in the queue, with its prompt, settings and tries, and the queue worker queues it again."
+        )),
+    }
+}
+
+/// A queue write, tried twice more when it fails.
+fn with_retries<T>(mut write: impl FnMut() -> LoTaRResult<T>) -> LoTaRResult<T> {
+    let mut result = write();
+    for _ in 0..2 {
+        if result.is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        result = write();
+    }
+    result
+}
+
+/// The last check before the runner launches (DEV-964): `Some` when a usage
+/// hold set while the job started keeps it from launching, or the queue
+/// couldn't record the launch.
+fn launch_gate(job_id: &str, tasks_dir: &std::path::Path) -> Option<RunEnd> {
+    match launch_hold(job_id, tasks_dir, true) {
+        LaunchHold::Free => None,
+        LaunchHold::PutBack(note) => Some(RunEnd::Held { paused: true, note }),
+        LaunchHold::NotSaved(note) => Some(RunEnd::Held { paused: false, note }),
+    }
 }
 
 /// Take the machine's check lock for a merge agent; `None` when the job
@@ -5498,6 +5649,9 @@ enum RunEnd {
     /// The run ended well, but its work isn't on the Mac (a host job's
     /// commits didn't come back, DEV-901): the ticket goes back with why.
     HandedBack(String),
+    /// The runner didn't launch (DEV-964): a usage hold took its provider
+    /// (`paused`), or the queue couldn't be written. The job's note.
+    Held { paused: bool, note: String },
 }
 
 fn end_job(
@@ -5957,6 +6111,11 @@ fn run_session(
     // The run's inputs are recorded once the session is open, with the prompt
     // and session mode it really got (DEV-767).
     let recorded_profile = session_profile.clone();
+    // A hold set during the lookups above (a new T3 Code thread's model
+    // catalog) keeps the session from opening (DEV-964).
+    if let Some(held) = launch_gate(job_id, tasks_dir) {
+        return held;
+    }
     let session = match crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, session_profile, launch.resume) {
         Ok(session) => session,
         Err(crate::services::agent_runner::OpenSessionError::NotResumable(err)) if fallback_profile.is_some() => {
@@ -6994,6 +7153,11 @@ impl Drop for RunningJobSlot<'_> {
         // All process/output teardown and context writes precede ownership transfer.
         // Keep this slot counted while cancellation automation schedules a successor.
         finalize_cancelled_job(self.job_id);
+        // A job that ended before its runner launched leaves the queue (DEV-964).
+        let unlaunched = JOB_REGISTRY.lock().ok().and_then(|mut registry| registry.jobs.get_mut(self.job_id)?.queue_entry.take());
+        if let Some(entry) = unlaunched {
+            let _ = AgentQueueService::launched(self.tasks_dir, &entry);
+        }
         crate::services::agent_active_jobs::unregister(self.tasks_dir, self.job_id);
         if let Ok(mut registry) = JOB_REGISTRY.lock() {
             if registry.active_by_ticket.get(self.ticket_id).is_some_and(|id| id == self.job_id) {
@@ -9104,6 +9268,103 @@ mod tests {
         assert_eq!(resolved, "You are in the TESTING phase.");
     }
 
+    /// DEV-964: a usage hold set after the queue let a job go (its T3 Code
+    /// lookups and worktree setup took minutes in STD-441) keeps the runner
+    /// from launching. Checked as the job starts, the entry goes back with
+    /// its prompt, tries and job ID and the job leaves no record; checked
+    /// right before the launch, the entry goes back as a new job. Until the
+    /// launch the entry stays taken in the queue: one that can't go back is
+    /// queued again from there, the same request. A job the queue didn't
+    /// start runs as asked.
+    #[test]
+    fn a_hold_set_before_the_runner_launches_puts_the_entry_back() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempdir().unwrap();
+        let tasks_dir = dir.path().join(".tasks");
+        fs::create_dir_all(&tasks_dir).unwrap();
+        // SAFETY: test-local override, as in the tests around it.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue")) };
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1") };
+        let request = AgentJobCreateRequest { ticket_id: "HLD-1".into(), prompt: "p".into(), runner: Some("codex".into()), ..Default::default() };
+        let mut entry = AgentQueueEntry::retry_of(&request, None, None);
+        entry.attempts = 1;
+        // The worker takes the queued entry and starts its job.
+        let job = |id: &str| {
+            AgentQueueService::requeue_first(&tasks_dir, &entry).unwrap();
+            let mut taken = AgentQueueService::take_all_for_tests(&tasks_dir);
+            assert_eq!(taken.len(), 1);
+            let mut queue_entry = taken.remove(0);
+            queue_entry.job_id = Some(id.to_string());
+            let mut state = unit_job_state(id);
+            state.record.ticket_id = "HLD-1".into();
+            state.record.status = AgentJobStatus::Queued;
+            state.scope = JobScope { commits: true, provider: "codex".into() };
+            state.queue_entry = Some(queue_entry);
+            JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
+        };
+        let profile = AgentProfileDetail { runner: "codex".into(), ..Default::default() };
+        let config = ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
+        let start = |id: &str| start_job(id, AgentRunnerKind::Codex, &profile, &tasks_dir, "HLD-1", &config, "2026-12-03T00:00:00Z", None);
+        let pending = || {
+            AgentQueueService::list_pending(&tasks_dir)
+                .unwrap()
+                .into_iter()
+                .map(|entry| (entry.ticket_id, entry.attempts, entry.prompt, entry.runner, entry.job_id))
+                .collect::<Vec<_>>()
+        };
+        let back = |job_id: Option<&str>| vec![("HLD-1".to_string(), 1, "p".to_string(), Some("codex".to_string()), job_id.map(str::to_string))];
+        let queued_after = |id: &str| JOB_REGISTRY.lock().unwrap().jobs.get(id).is_some_and(|state| state.queue_entry.is_some());
+
+        // No hold: the entry stays taken until the runner launches, then leaves the queue.
+        job("dev964-free");
+        assert!(start("dev964-free"));
+        assert_eq!(pending(), back(None), "still taken, listed as starting");
+        assert!(launch_gate("dev964-free", &tasks_dir).is_none());
+        assert!(pending().is_empty() && !queued_after("dev964-free"));
+
+        // The hold comes after the job started, before its runner launches.
+        job("dev964-late");
+        assert!(start("dev964-late"), "no hold yet");
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-01T17:00:00Z").unwrap();
+        assert!(matches!(launch_gate("dev964-late", &tasks_dir), Some(RunEnd::Held { paused: true, .. })));
+        assert_eq!(pending(), back(None), "the next try is a new job");
+        AgentQueueService::remove(&tasks_dir, "HLD-1").unwrap();
+
+        // The hold is there as the job starts.
+        job("dev964-early");
+        assert!(!start("dev964-early"));
+        assert!(!JOB_REGISTRY.lock().unwrap().jobs.contains_key("dev964-early"), "the held job leaves no record");
+        assert_eq!(pending(), back(Some("dev964-early")));
+        AgentQueueService::remove(&tasks_dir, "HLD-1").unwrap();
+
+        JOB_REGISTRY.lock().unwrap().jobs.insert("dev964-direct".into(), unit_job_state("dev964-direct"));
+        assert!(launch_gate("dev964-direct", &tasks_dir).is_none(), "a job the queue didn't start runs as asked");
+
+        // A queue that can't take the entry back still keeps the runner from
+        // launching; the worker queues the taken entry again later.
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2000-01-01T00:00:00Z").unwrap();
+        job("dev964-unsaved");
+        assert!(start("dev964-unsaved"));
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-01T17:00:00Z").unwrap();
+        let files: Vec<_> =
+            fs::read_dir(dir.path().join("queue/agent-queue")).unwrap().map(|file| file.unwrap().path()).filter(|path| path.is_file()).collect();
+        let mode = |mode| files.iter().for_each(|file| fs::set_permissions(file, fs::Permissions::from_mode(mode)).unwrap());
+        mode(0o444);
+        let held = launch_gate("dev964-unsaved", &tasks_dir);
+        mode(0o644);
+        let Some(RunEnd::Held { paused: false, note }) = held else { panic!("not launched, not paused") };
+        assert!(note.contains("queue worker queues it again"), "{note}");
+        assert!(!queued_after("dev964-unsaved"), "the job lets go of the entry");
+        AgentQueueService::restore_taken_for_tests(&tasks_dir);
+        assert_eq!(pending(), back(None), "the same request is queued again");
+
+        for id in ["dev964-free", "dev964-late", "dev964-direct", "dev964-unsaved"] {
+            JOB_REGISTRY.lock().unwrap().jobs.remove(id);
+        }
+        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
+        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER") };
+    }
+
     /// Worktree cleanup holds the registry through slow git commands; an
     /// update waiting for it must not hold the task and sprint locks
     /// meanwhile, or CLI writes fail as busy (DEV-643).
@@ -9850,6 +10111,7 @@ mod tests {
             scope: JobScope { commits: true, provider: String::new() },
             antigravity_usage: None,
             handed_back: false,
+            queue_entry: None,
         }
     }
 

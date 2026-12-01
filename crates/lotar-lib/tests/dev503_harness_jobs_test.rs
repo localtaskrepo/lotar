@@ -1135,6 +1135,10 @@ fn fake_t3_server(dir: &Path, project: &Path) -> String {
                     let mut log = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("t3-mcp.log")).unwrap();
                     let payload = &request["payload"];
                     if request["tag"] == "server.getConfig" {
+                        // A script the test runs while T3 Code looks up its models.
+                        if let Ok(hook) = std::fs::read_to_string(dir.join("on-get-config")) {
+                            let _ = std::process::Command::new(hook.trim()).status();
+                        }
                         let reasoning =
                             |id| serde_json::json!({"id": id, "type": "select", "label": "Reasoning", "options": [{"id": "medium", "label": "Medium"}]});
                         let catalog = serde_json::json!({"providers": [
@@ -1586,6 +1590,81 @@ fn dev987_a_t3_default_job_counts_on_the_default_provider() {
         "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)",
         "{queue}"
     );
+}
+
+/// DEV-964: a usage hold set while a queued job starts (STD-441: its T3 Code lookups took minutes; here its
+/// `job_started` rule sets the hold) keeps its runner from launching. The job ends paused, its entry goes back to
+/// the queue with its prompt, and it launches once the hold ends.
+#[test]
+fn a_hold_set_while_a_queued_job_starts_keeps_its_runner_from_launching() {
+    hold_set_while_a_queued_job_starts(false);
+}
+
+/// DEV-964: the same for a hold set while T3 Code looks up the new thread's models, the last wait before it
+/// launches.
+#[test]
+fn a_hold_set_during_the_t3_model_lookup_keeps_the_thread_from_launching() {
+    hold_set_while_a_queued_job_starts(true);
+}
+
+/// A queued fix job on codex whose start sets the codex hold: its `job_started` rule, or T3 Code's model lookup
+/// (`during_lookup`).
+fn hold_set_while_a_queued_job_starts(during_lookup: bool) {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", "    provider: codex\n    model: gpt-6.2-sol\n    effort: medium\n")]);
+    let root = fixtures.get_temp_path();
+    let tasks_dir = fixtures.tasks_root.clone();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let _trust = EnvVarGuard::set("LOTAR_TRUST_ALL", "1");
+    // The first job's start sets the hold; the next one's leaves it. The model lookup the queue makes as it takes
+    // the entry, before the job starts, leaves it too.
+    let hold = root.join("hold.sh");
+    std::fs::write(
+        &hold,
+        format!(
+            "#!/bin/sh\n[ -f \"{held}\" ] && exit 0\ngrep -rqs agent_job_started \"{tasks}/@agent-logs\" || exit 0\ntouch \"{held}\"\nexec \"{lotar}\" --tasks-dir \"{tasks}\" agent queue hold codex --until 2099-12-01T16:00:00Z\n",
+            held = root.join("held").display(),
+            lotar = crate::common::lotar_bin().display(),
+            tasks = tasks_dir.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&hold, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if during_lookup {
+        std::fs::write(root.join("on-get-config"), hold.display().to_string()).unwrap();
+    } else {
+        std::fs::write(
+            tasks_dir.join("automation.yml"),
+            format!("automation:\n  rules:\n    - name: Hold\n      on:\n        job_started:\n          run: '\"{}\"'\n", hold.display()),
+        )
+        .unwrap();
+    }
+    let cli = |args: &[&str]| {
+        crate::common::lotar_cmd().unwrap().current_dir(root).args(args).assert().success();
+    };
+    let request =
+        AgentJobCreateRequest { ticket_id: "TEST-1".into(), prompt: "Keep this queued prompt".into(), agent: Some("fix".into()), ..Default::default() };
+    assert!(AgentQueueService::enqueue(&tasks_dir, request).unwrap());
+    let mut worker = std::process::Command::new(crate::common::lotar_bin())
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .current_dir(root)
+        .args(["--tasks-dir", tasks_dir.to_str().unwrap(), "agent", "worker"])
+        .spawn()
+        .unwrap();
+    let logs = || if tasks_dir.join("@agent-logs").is_dir() { job_logs(&fixtures) } else { String::new() };
+    assert!(settle(|| logs().contains("before its runner launched")), "the held job pauses before its runner launches:\n{}", logs());
+    assert!(root.join("held").exists(), "the start set the hold");
+    assert!(mcp_calls(root, "t3_thread_launch").is_empty(), "the held job's runner didn't launch");
+    let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+    let back: Vec<_> = pending.iter().map(|entry| (entry.ticket_id.as_str(), entry.agent.as_str(), entry.prompt.as_str())).collect();
+    assert_eq!(back, [("TEST-1", "fix", "Keep this queued prompt")]);
+
+    cli(&["agent", "queue", "hold", "codex", "--until", "2000-01-01T00:00:00Z"]);
+    assert!(worker.wait().unwrap().success(), "the worker launches the entry once the hold ends, then exits");
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 1, "{}", logs());
+    assert_eq!(launches[0]["modelSelection"]["instanceId"], "codex");
+    assert!(std::fs::read_to_string(root.join("t3.log.prompt-0")).unwrap().contains("Keep this queued prompt"));
 }
 
 #[test]

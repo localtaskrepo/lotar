@@ -378,10 +378,15 @@ pub struct AgentQueueEntry {
     /// place, and new entries are placed among the others (DEV-786).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
-    /// Where a worker took a pinned entry from, among the entries it left:
-    /// one whose start fails goes back there.
+    /// The entries before and after one a worker took: one whose job doesn't
+    /// launch goes back where it was among the ones still queued (DEV-964).
     #[serde(skip)]
-    pub taken_from: Option<usize>,
+    taken_between: (Vec<EntryKey>, Vec<EntryKey>),
+    /// The process whose worker took the entry. It stays taken until its
+    /// job's runner launches or it goes back, so a worker that finds it
+    /// taken by a process that is gone queues it again (DEV-964).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) taken_by: Option<u32>,
     /// The route chosen when the worker took the entry. The stored entry
     /// keeps its original settings so a failed start can be tried again.
     #[serde(skip)]
@@ -488,7 +493,8 @@ impl AgentQueueEntry {
             fallback_not_before: None,
             priority: None,
             pinned: false,
-            taken_from: None,
+            taken_between: (Vec::new(), Vec::new()),
+            taken_by: None,
             fallback: None,
             t3_default: None,
             ticket_created: None,
@@ -1040,6 +1046,39 @@ impl AgentQueueService {
         Self::ensure_worker(tasks_dir)
     }
 
+    /// Put an entry the worker took back in its place, as it was: its job
+    /// didn't launch (DEV-964). False when it was removed from the queue
+    /// meanwhile, so it stays out.
+    pub(crate) fn put_back(tasks_dir: &Path, entry: &AgentQueueEntry) -> LoTaRResult<bool> {
+        let settled = settle_taken(tasks_dir, entry, Some(entry))?;
+        Self::ensure_worker(tasks_dir)?;
+        Ok(settled)
+    }
+
+    /// The job started from `entry` launched its runner, or ended before it
+    /// would: the entry leaves the queue (DEV-964).
+    pub(crate) fn launched(tasks_dir: &Path, entry: &AgentQueueEntry) -> LoTaRResult<()> {
+        settle_taken(tasks_dir, entry, None).map(|_| ())
+    }
+
+    /// Take every queued entry, as a worker that starts their jobs does.
+    #[cfg(test)]
+    pub(crate) fn take_all_for_tests(tasks_dir: &Path) -> Vec<AgentQueueEntry> {
+        let mut taken = Vec::new();
+        with_locked_queue(tasks_dir, |state| {
+            taken = std::mem::take(&mut state.pending);
+            taken.iter_mut().for_each(|entry| entry.taken_by = Some(std::process::id()));
+            state.taken.extend(taken.iter().cloned());
+        })
+        .expect("take");
+        taken
+    }
+
+    #[cfg(test)]
+    pub(crate) fn restore_taken_for_tests(tasks_dir: &Path) {
+        restore_taken(tasks_dir).expect("restore");
+    }
+
     /// The queue's open pauses.
     /// With the usage holds `agent.provider_gate` derives from the providers'
     /// readings (DEV-987); an operator's hold on a provider wins over its.
@@ -1187,6 +1226,9 @@ impl AgentQueueService {
                 // Jobs of a worker or server that exited before they ended
                 // run here from now on (DEV-378).
                 if !upgraded {
+                    // Entries whose job ended before its runner launched,
+                    // and that couldn't go back then (DEV-964).
+                    restore_taken(tasks_dir)?;
                     AgentJobService::recover_orphaned_jobs(tasks_dir);
                     // Threads T3 Code runs again with no job (DEV-626).
                     AgentJobService::adopt_resumed_t3_threads(tasks_dir);
@@ -1217,7 +1259,11 @@ impl AgentQueueService {
                         // A placement its job didn't take ends with the start.
                         let _ = crate::services::agent_hosts::take_reserved(&entry.ticket_id);
                         match started {
-                            Ok(()) => settle_taken(tasks_dir, &entry, None)?,
+                            // The job settles its entry when its runner launches (DEV-964).
+                            Ok(true) => {}
+                            Ok(false) => {
+                                settle_taken(tasks_dir, &entry, None)?;
+                            }
                             // The ticket's previous job is still running
                             // (maybe in another process): wait for it rather
                             // than spend retries (DEV-279).
@@ -1422,8 +1468,8 @@ fn entries_wait_for(
 
 /// Give up the worker lock after an upgrade and, with entries queued, start
 /// a worker from the upgraded binary to run them while this one finishes
-/// its jobs (DEV-806). Taken entries are settled by now: entries are taken
-/// and settled within one pass.
+/// its jobs (DEV-806). Entries whose jobs still start stay taken by this
+/// process; the next worker leaves them alone while it runs (DEV-964).
 fn hand_off_queue(tasks_dir: &Path, lock: std::fs::File) {
     let _ = lock.unlock();
     drop(lock);
@@ -1451,10 +1497,12 @@ fn worker_slot_free(tasks_dir: &Path) -> LoTaRResult<bool> {
     Ok(true)
 }
 
-fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<()> {
+/// Start a job from a taken entry. True when one started: it settles the
+/// entry once its runner launches (DEV-964).
+fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<bool> {
     if let Some(reason) = entry_ticket_gone(tasks_dir, &entry).or_else(|| entry_ticket_done(tasks_dir, &entry)) {
         drop_stale_entry(tasks_dir, &entry, &reason);
-        return Ok(());
+        return Ok(false);
     }
     let last_try = entry.attempts >= MAX_ATTEMPTS;
     let mut req = entry.request();
@@ -1462,7 +1510,7 @@ fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<()> {
         AgentJobService::apply_fallback_request(&mut req, fallback);
     }
     if entry.job_id.is_none() && !crate::services::automation_service::queued_stage_allows_start(tasks_dir, &req) {
-        return Ok(());
+        return Ok(false);
     }
     // A prerequisite can reopen while the job waits, and a check that failed
     // at assignment is tried again here (DEV-524). An open one parks the job
@@ -1471,10 +1519,10 @@ fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<()> {
         && req.agent.is_some()
         && !crate::services::automation_service::prerequisites_allow_start(tasks_dir, &entry, last_try).map_err(LoTaRError::ValidationError)?
     {
-        return Ok(());
+        return Ok(false);
     }
     let _ = AgentJobService::start_queued_job(req, tasks_dir, entry)?;
-    Ok(())
+    Ok(true)
 }
 
 /// When the ticket `ticket_id` (or the one it moved to) was created; `None`
@@ -1646,15 +1694,20 @@ fn ticket_priority(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
     crate::services::task_service::TaskService::get(&storage, ticket_id, None).ok().map(|task| task.priority.to_string())
 }
 
-/// Put `entry` in its place (DEV-786): a pinned one where a worker took it
-/// from (else first), else after the last entry not pinned that starts
-/// before it by priority (the project's configured order, highest first, an
-/// unknown one as the default), kind and arrival, else before the first
-/// entry not pinned, else at the end.
+/// Put `entry` in its place (DEV-786): a pinned one right after the
+/// nearest entry before it when a worker took it that is still queued (else
+/// first), else after the last entry not pinned that starts before it by
+/// priority (the project's configured order, highest first, an unknown one
+/// as the default), kind and arrival, else before the first entry not
+/// pinned, else at the end. An entry a worker took also goes back before
+/// the pinned ones that were after it then (DEV-964).
 fn place(tasks_dir: &Path, pending: &mut Vec<AgentQueueEntry>, mut entry: AgentQueueEntry) {
+    entry.taken_by = None;
+    let (before, after) = std::mem::take(&mut entry.taken_between);
+    let latest = after.iter().filter_map(|key| pending.iter().position(|item| item.pinned && entry_key(item) == *key)).min().unwrap_or(pending.len());
     if entry.pinned {
-        let index = entry.taken_from.take().unwrap_or(0).min(pending.len());
-        pending.insert(index, entry);
+        let index = before.iter().rev().find_map(|key| pending.iter().position(|item| entry_key(item) == *key)).map_or(0, |index| index + 1);
+        pending.insert(index.min(latest), entry);
         return;
     }
     let mut priorities: HashMap<Option<String>, (Vec<String>, Option<String>)> = HashMap::new();
@@ -1681,7 +1734,14 @@ fn place(tasks_dir: &Path, pending: &mut Vec<AgentQueueEntry>, mut entry: AgentQ
         .map(|index| index + 1)
         .or_else(|| pending.iter().position(|item| !item.pinned))
         .unwrap_or(pending.len());
-    pending.insert(index, entry);
+    pending.insert(index.min(latest), entry);
+}
+
+/// What tells queue entries apart: ticket, agent and runner.
+type EntryKey = (String, String, Option<String>);
+
+fn entry_key(entry: &AgentQueueEntry) -> EntryKey {
+    (entry.ticket_id.clone(), entry.agent.clone(), entry.runner.clone())
 }
 
 fn same_entry(a: &AgentQueueEntry, b: &AgentQueueEntry) -> bool {
@@ -1719,15 +1779,17 @@ fn combined_stats(mut own: AgentQueueStats, recorded_running: usize, pending: us
     own
 }
 
-/// Drop a taken entry, once its job is registered or it is given up, and
-/// queue `again` in its place unless the entry was removed meanwhile.
-/// The provider slot its pass took goes with it, unless its job runs here
-/// (DEV-987).
-fn settle_taken(tasks_dir: &Path, entry: &AgentQueueEntry, again: Option<&AgentQueueEntry>) -> LoTaRResult<()> {
+/// Drop a taken entry, once its job launched its runner or it is given up,
+/// and queue `again` in its place unless the entry was removed meanwhile.
+/// False when it was. The provider slot its pass took goes with it, unless
+/// its job runs here (DEV-987).
+fn settle_taken(tasks_dir: &Path, entry: &AgentQueueEntry, again: Option<&AgentQueueEntry>) -> LoTaRResult<bool> {
+    let mut found = false;
     with_locked_queue(tasks_dir, |state| {
         let Some(pos) = state.taken.iter().position(|item| same_entry(item, entry)) else {
             return;
         };
+        found = true;
         state.taken.remove(pos);
         if let Some(again) = again
             && !state.pending.iter().any(|item| same_entry(item, again))
@@ -1738,17 +1800,43 @@ fn settle_taken(tasks_dir: &Path, entry: &AgentQueueEntry, again: Option<&AgentQ
     if AgentJobService::active_job_id(&entry.ticket_id).is_none() {
         crate::services::provider_gate::release(tasks_dir, &entry.ticket_id, None);
     }
-    Ok(())
+    Ok(found)
 }
 
-/// Queue the taken entries again, ahead of the others, and give up their
-/// provider slots.
+/// Queue the taken entries no job holds any more again, ahead of the
+/// others: those of a worker that is gone, and those of this process whose
+/// job ended before its runner launched without settling them (DEV-964).
+/// One a gone worker's job left a record for is dropped: the job's takeover
+/// runs it (DEV-378). Entries another live worker took are its own. The
+/// restored entries give up their provider slots.
 fn restore_taken(tasks_dir: &Path) -> LoTaRResult<()> {
     let mut tickets = Vec::new();
+    let stranded = |entry: &AgentQueueEntry| match entry.taken_by {
+        Some(pid) if pid == std::process::id() => !AgentJobService::starts_queue_entry(&entry.ticket_id, &entry.agent, entry.runner.as_deref()),
+        Some(pid) => !crate::services::agent_active_jobs::process_alive(pid),
+        None => true,
+    };
+    if !read_state(tasks_dir).is_some_and(|state| state.taken.iter().any(stranded)) {
+        return Ok(());
+    }
+    let records: Vec<String> = crate::services::agent_active_jobs::orphaned(tasks_dir)
+        .into_iter()
+        .chain(crate::services::agent_active_jobs::list(tasks_dir))
+        .map(|job| job.ticket_id)
+        .collect();
+    let taken_over = |entry: &AgentQueueEntry| {
+        entry.taken_by.is_some_and(|pid| pid != std::process::id())
+            && records.iter().any(|ticket| crate::storage::identity::aliases_match(ticket, &entry.ticket_id))
+    };
     with_locked_queue(tasks_dir, |state| {
-        tickets.extend(state.taken.iter().map(|entry| entry.ticket_id.clone()));
-        let mut restored: Vec<_> =
-            std::mem::take(&mut state.taken).into_iter().filter(|entry| !state.pending.iter().any(|item| same_entry(item, entry))).collect();
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut state.taken).into_iter().partition(stranded);
+        state.taken = kept;
+        tickets.extend(gone.iter().map(|entry| entry.ticket_id.clone()));
+        let mut restored: Vec<_> = gone
+            .into_iter()
+            .filter(|entry| !taken_over(entry) && !state.pending.iter().any(|item| same_entry(item, entry)))
+            .map(|entry| AgentQueueEntry { taken_by: None, ..entry })
+            .collect();
         restored.append(&mut state.pending);
         state.pending = restored;
     })?;
@@ -1813,7 +1901,8 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
             own.iter().cloned().chain(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| job.ticket_id)).collect();
         let mut take = Vec::new();
         let mut keep = Vec::new();
-        for mut entry in std::mem::take(&mut state.pending) {
+        let keys: Vec<EntryKey> = state.pending.iter().map(entry_key).collect();
+        for (index, mut entry) in std::mem::take(&mut state.pending).into_iter().enumerate() {
             // A job paused on a usage limit waits for the reset (DEV-584).
             // Short of disk, only merge entries start: a hosted job also
             // sets up its worktree here first (DEV-837, DEV-978).
@@ -1875,7 +1964,8 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 }
             }
             busy.push(entry.ticket_id.clone());
-            entry.taken_from = entry.pinned.then_some(keep.len());
+            entry.taken_between = (keys[..index].to_vec(), keys[index + 1..].to_vec());
+            entry.taken_by = Some(std::process::id());
             entry.t3_default = t3_default.filter(|_| fallback.is_none());
             entry.fallback = fallback;
             take.push(entry);
@@ -2716,6 +2806,115 @@ mod tests {
             None,
             None,
         )
+    }
+
+    /// DEV-964: pinned entries a worker took and puts back keep their order,
+    /// among themselves and around one that stayed queued, in whichever order
+    /// they go back.
+    #[test]
+    fn pinned_entries_put_back_keep_their_order() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let label = |entry: &AgentQueueEntry| format!("{}:{}", entry.ticket_id, entry.runner.as_deref().unwrap_or_default());
+        // Pinned entries in this order; two slots, so the worker takes two.
+        let run = |name: &str, pinned: &[(&str, &str)], put_back: &[&str]| {
+            let tasks_dir = dir.path().join(name).join(".tasks");
+            std::fs::create_dir_all(&tasks_dir).unwrap();
+            std::fs::write(tasks_dir.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 2\n").unwrap();
+            for (ticket, runner) in pinned.iter().rev() {
+                AgentQueueService::requeue_first(&tasks_dir, &runner_entry(ticket, runner)).unwrap();
+            }
+            let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+            for wanted in put_back {
+                let entry = taken.iter().find(|entry| label(entry) == *wanted).unwrap();
+                AgentQueueService::put_back(&tasks_dir, entry).unwrap();
+            }
+            for entry in taken.iter().filter(|entry| !put_back.contains(&label(entry).as_str())) {
+                AgentQueueService::launched(&tasks_dir, entry).unwrap();
+            }
+            AgentQueueService::list_pending(&tasks_dir).unwrap().iter().map(label).collect::<Vec<_>>()
+        };
+        let in_a_row = [("PIN-1", "codex"), ("PIN-2", "codex"), ("PIN-3", "codex")];
+        assert_eq!(run("row", &in_a_row, &["PIN-1:codex", "PIN-2:codex"]), ["PIN-1:codex", "PIN-2:codex", "PIN-3:codex"]);
+        assert_eq!(run("row-reversed", &in_a_row, &["PIN-2:codex", "PIN-1:codex"]), ["PIN-1:codex", "PIN-2:codex", "PIN-3:codex"]);
+        assert_eq!(run("one", &in_a_row, &["PIN-2:codex"]), ["PIN-2:codex", "PIN-3:codex"]);
+        // The second waits for the first's ticket, so the worker takes the first and third.
+        let around = [("PIN-1", "codex"), ("PIN-1", "claude"), ("PIN-2", "codex")];
+        assert_eq!(run("around", &around, &["PIN-1:codex", "PIN-2:codex"]), ["PIN-1:codex", "PIN-1:claude", "PIN-2:codex"]);
+        assert_eq!(run("around-reversed", &around, &["PIN-2:codex", "PIN-1:codex"]), ["PIN-1:codex", "PIN-1:claude", "PIN-2:codex"]);
+
+        // One not pinned, then one moved behind it by hand: both go back in that order, whichever goes first.
+        for (name, first) in [("mixed", "MIX-2"), ("mixed-reversed", "MIX-1")] {
+            let tasks_dir = dir.path().join(name).join(".tasks");
+            std::fs::create_dir_all(&tasks_dir).unwrap();
+            std::fs::write(tasks_dir.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 2\n").unwrap();
+            queue(&tasks_dir, "MIX-1", "fix");
+            queue(&tasks_dir, "MIX-2", "fix");
+            AgentQueueService::move_entry(&tasks_dir, "MIX-2", None, QueueMove::Last).unwrap();
+            let mut taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+            assert_eq!(taken.len(), 2);
+            if taken[0].ticket_id != first {
+                taken.reverse();
+            }
+            for entry in &taken {
+                assert!(AgentQueueService::put_back(&tasks_dir, entry).unwrap());
+            }
+            assert_eq!(order(&tasks_dir), ["fix MIX-1", "fix MIX-2"], "{name}");
+        }
+    }
+
+    /// DEV-964: an entry stays taken while the live worker that took it
+    /// starts its job, also for the worker it handed the queue to; once that
+    /// worker is gone it is queued again, unless its job left a record that
+    /// a takeover runs.
+    #[test]
+    fn a_taken_entry_waits_for_the_worker_that_took_it() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        queue(&tasks_dir, "TKB-1", "fix");
+        queue(&tasks_dir, "TKB-2", "fix");
+        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().len(), 2);
+        let mut gone = std::process::Command::new("true").spawn().unwrap();
+        let gone_pid = gone.id();
+        gone.wait().unwrap();
+        let owners = |owner: u32| {
+            with_locked_queue(&tasks_dir, |state| state.taken.iter_mut().for_each(|entry| entry.taken_by = Some(owner))).unwrap();
+        };
+        let taken = || read_state(&tasks_dir).unwrap().taken.iter().map(|entry| entry.ticket_id.clone()).collect::<Vec<_>>();
+
+        owners(std::os::unix::process::parent_id());
+        restore_taken(&tasks_dir).unwrap();
+        assert_eq!(taken(), ["TKB-1", "TKB-2"], "another live worker's entries stay taken");
+        assert!(read_state(&tasks_dir).unwrap().pending.is_empty());
+
+        owners(gone_pid);
+        let orphan = crate::services::agent_active_jobs::ActiveJob {
+            job_id: "job-tkb-1".into(),
+            ticket_id: "TKB-1".into(),
+            runner: "codex".into(),
+            agent: Some("fix".into()),
+            owner_pid: gone_pid,
+            child_pid: 0,
+            started_at: time::now_rfc3339(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: None,
+            unrouted_request: None,
+            host: Default::default(),
+            provider: None,
+        };
+        crate::services::agent_active_jobs::register(&tasks_dir, &orphan);
+        restore_taken(&tasks_dir).unwrap();
+        crate::services::agent_active_jobs::unregister(&tasks_dir, "job-tkb-1");
+        assert!(taken().is_empty());
+        assert_eq!(order(&tasks_dir), ["fix TKB-2"], "a gone worker's entry is queued again; one its job's takeover runs is not");
+        assert!(AgentQueueService::list_pending(&tasks_dir).unwrap().iter().all(|entry| entry.taken_by.is_none()));
     }
 
     #[test]
