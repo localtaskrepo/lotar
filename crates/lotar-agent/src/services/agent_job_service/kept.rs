@@ -115,7 +115,7 @@ pub(super) fn settle_superseded(tasks_dir: &Path, ticket_id: &str, own: Option<&
         let link = shown.link.as_deref().unwrap_or(&thread.thread);
         let Some((job, _)) = thread.job.as_ref() else { continue };
         let status = &shown.status;
-        let note = match crate::services::t3_thread_api::settle_thread(&program, &env, &cwd, &thread.thread) {
+        let note = match crate::services::t3_thread_api::settle_thread(&program, &[], &env, &cwd, &thread.thread) {
             Ok(()) => format!("Settled the T3 Code thread {link} of the earlier job {job} ({status}): this job is the ticket's attempt now."),
             Err(err) => format!("Could not settle the T3 Code thread {link} of the earlier job {job} ({status}), so it stays in T3 Code's sidebar: {err}"),
         };
@@ -212,7 +212,7 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
 /// Settle `thread`, whose run ended otherwise than `completed`, through T3 Code's internal API (`thread.settle`).
 fn settle_ended(tasks_dir: &Path, thread: &str) -> Result<(), String> {
     let (program, env, cwd) = super::t3_cli(tasks_dir).ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".to_string())?;
-    crate::services::t3_thread_api::settle_thread(&program, &env, &cwd, thread)
+    crate::services::t3_thread_api::settle_thread(&program, &[], &env, &cwd, thread)
 }
 
 /// The harnessmux record to settle `thread` with: the session that holds it, else one made for it, as a ticket's next

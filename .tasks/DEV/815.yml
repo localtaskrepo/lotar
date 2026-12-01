@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-12-02T23:17:33.712327+00:00
+modified: 2026-12-03T11:10:53.158765+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -483,12 +483,124 @@ comments:
 
     - LOCA-806 captured a 2-second timeout from `lotar assignee STD-405 --clear` on `standards/.tasks/@sprints/.sprints.lock`.
     - Clearing and restoring `@merge` succeeded on retry at 23:17 UTC, and `lotar agent queue` confirmed the job. The lock holder was unverified.
+- date: 2026-12-03T10:44:47.613573+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2217)
+  answer:
+    to: 2026-12-02T22:30:02.140421+00:00
+    choice:
+    - fix
+    note: 'By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2217)'
+- date: 2026-12-03T11:05:43.471091+00:00
+  author: claude
+  text: |-
+    Both sprint-removal races from review 4 (comment 22) fixed; commit amended as `5bcd7673f`.
+
+    - **Partial write + 409**: the removal now checks for missed moves (`cache.complete()`) right after `apply_memberships_to_records`, before anything is staged (`task_service.rs`). A missed alias makes the attempt try again with nothing written.
+    - **Stale cached move → 200 with sprint kept**: each cached move keeps the files its lookup read, hashed (`moves::current_id_traced`, `MoveTrace`). `RelationshipCache::complete()` re-hashes only the files of moves the attempt used, under the locks; a changed file drops that move, the locks are released, it is looked up again and the update retries.
+    - Tests, both failing on `a0a7fa538`: `a_moved_alias_added_after_the_warm_up_is_removed_in_one_update` (with `expected_modified`, one history entry) and `a_move_stub_written_after_the_warm_up_is_followed`.
+  report:
+    commits:
+    - hash: 5bcd7673f
+      what: verify cached sprint moves under the locks; retry a missed move before staging (amends a0a7fa538)
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks
+      result: passed
+      reason: 359 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -p lotar -E test(/sprint|move|update|archiv|edit|relationship/)
+      result: passed
+      reason: 321 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: new tests fail on a0a7fa538
+      result: passed
+      reason: both fail (409 conflict; sprint left assigned)
+    - command: npm test
+      result: not_run
+      reason: full suite at merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge (DEV-797)
+    - command: Standards flock probe
+      result: not_run
+      reason: needs release and install
+    next: Review 5bcd7673f, then merge
+- date: 2026-12-03T11:10:41.196112+00:00
+  author: codex
+  text: |-
+    Review: blocking. A sprint removal can still return 200 and leave the membership in place when a move stub appears in a nested task folder.
+
+    - `crates/lotar-core/src/storage/moves.rs:94` and `crates/lotar-tasks/src/services/relationships.rs:78` record the missing flat path when the fallback identity lookup finds no task. An alias can appear under a supported nested folder while the flat path stays missing, so the cached answer still passes validation. Revalidate the fallback lookup's matching locations, including an empty result, and refresh the move outside the locks before retrying.
+    - Reproduced in a scratch `POST /api/tasks/update` for `BB-1` with `sprints: []` and `expected_modified`. Sprint 1 listed `AA-2`. Once the server opened the held sprint lock, I added `AA/group/2.yml` pointing to `BB-1` and released the lock. `5bcd7673f` returned 200 with `sprints: [1]` and kept `AA-2` in the sprint file. Installed `0.16.5` removed it. The branch also removed it when the stub was added at the flat path `AA/2.yml`.
+    - Reviewed the full Rust diff, ticket comments and related work, owner decisions, repository guidance, and touched-file history on `main`. Install, lint and 693 targeted Rust tests passed. No visual changes or separate follow-up tickets.
+  report:
+    commits:
+    - hash: 5bcd7673f
+      what: rework reviewed against main 96f97dfaf
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks
+      result: passed
+      reason: 359 tests, including both regressions from review 4
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -p lotar -E test(/sprint|move|update|archiv|edit|relationship/)
+      result: passed
+      reason: 321 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E test(/pending_outcome_tests|a_task_update_waits_for_the_registry_without_holding_the_storage_locks|relationship|waiting_command/)
+      result: passed
+      reason: 13 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree --name-only main HEAD
+      result: passed
+    - command: Scratch POST /api/tasks/update with concurrent nested move stub
+      result: failed
+      reason: HTTP 200 with sprint membership still present
+    - command: npm test
+      result: not_run
+      reason: full suite at merge under DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge under DEV-797
+    - command: Standards flock probe
+      result: not_run
+      reason: requires release and install
+    next: Revalidate fallback task locations, including a lookup that found no file. Add the nested-stub race to the sprint removal tests.
+- date: 2026-12-03T11:10:53.158765+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac511ed2234431868156fac482dcb0d600259367e18be7e2edbe853f3ad1d1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa211dea8e956ef6b630e1b75252f3a1357f578af567d42555661049c94a11c3e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c9b5241b8b12b5c073895ab2364e476d3e961de2046027ce5c25e3cf3ac146
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41d4b83462b9888736471afeeeb1b2fc1b718d46684acdc46b0d16e8f1217160
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae45ce0edaeab85eb8cdcd899acb149db6e6c4c35d69e7f3f69e0963691d52f4f
 description: |-
   The owner keeps getting sprint lock errors in the web UI (2026-11-22). Writes wait 2 s for `@sprints/.sprints.lock` (`acquire_storage_lock`, `DEFAULT_STORAGE_LOCK_WAIT`) and then fail with "Storage lock .../@sprints/.sprints.lock is still busy after 2 seconds".
 
@@ -1017,5 +1129,65 @@ history:
   - field: comment_added
 - at: 2026-12-02T23:17:33.712327+00:00
   actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:44:47.613573+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:44:47.613626+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T11:01:07.886381+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T11:01:11.237277+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae45ce0edaeab85eb8cdcd899acb149db6e6c4c35d69e7f3f69e0963691d52f4f
+- at: 2026-12-03T11:05:43.471091+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:06:00.492949+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T11:10:41.196112+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:10:46.198036+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: job-paused, fix-retried, review-returned, review-returned-twice
+    new: job-paused, fix-retried, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-03T11:10:52.711919+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: job-paused, fix-retried, review-returned, review-returned-twice, review-blocked
+    new: job-paused, fix-retried, review-returned, review-returned-twice
+- at: 2026-12-03T11:10:53.158765+00:00
+  actor: automation
   changes:
   - field: comment_added

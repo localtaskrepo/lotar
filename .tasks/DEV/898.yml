@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-11-26T13:56:07.744941+00:00
-modified: 2026-12-02T09:10:01.395832+00:00
+modified: 2026-12-03T10:50:25.294721+00:00
 relationships:
   related:
   - DEV-837
@@ -15,6 +15,8 @@ relationships:
   - DEV-977
   - DEV-988
   - DEV-991
+  - DEV-1014
+  - DEV-972
 comments:
 - date: 2026-11-28T21:16:54.355870+00:00
   author: claude
@@ -138,6 +140,17 @@ comments:
     - key: drop991
       label: Same, and close DEV-991 as a duplicate of DEV-988
     recommended: drop991
+- date: 2026-12-03T10:50:23.905886+00:00
+  author: mallox
+  text: |-
+    Answer: drop991 (Same, and close DEV-991 as a duplicate of DEV-988)
+
+    Main is green again (DEV-972 and DEV-1014 Done 12-03), so the merge can run now. Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-1364)
+  answer:
+    to: 2026-12-02T09:09:55.377355+00:00
+    choice:
+    - drop991
+    note: 'Main is green again (DEV-972 and DEV-1014 Done 12-03), so the merge can run now. Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-1364)'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b5e4f1925217a3d62ecd9cffe8cb8230f699509ad1be67a14453683ea74e5da
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb7225345e988ea049db748695c12c04996ee72af53357041bfd7646ef159ffb
@@ -267,3 +280,19 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
+- at: 2026-12-03T10:50:23.905886+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:50:24.338945+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-837","DEV-887","DEV-982","DEV-950","DEV-977","DEV-988","DEV-991"]}'
+    new: '{"related":["DEV-837","DEV-887","DEV-982","DEV-950","DEV-977","DEV-988","DEV-991","DEV-1014","DEV-972"]}'
+- at: 2026-12-03T10:50:25.294721+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

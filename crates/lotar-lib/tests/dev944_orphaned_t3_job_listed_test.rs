@@ -20,6 +20,7 @@ fn job(id: &str, ticket: &str, runner: &str, owner_pid: u32) -> ActiveJob {
         assignee_at_start: None,
         in_setup: false,
         request: None,
+        unrouted_request: None,
         host: Default::default(),
     }
 }

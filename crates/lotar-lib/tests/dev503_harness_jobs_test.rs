@@ -1439,6 +1439,210 @@ fn t3_usage_hold_dispatches_the_same_work_on_its_fallback() {
     assert_eq!(launches.len(), 3, "returning to Claude starts a new thread");
 }
 
+/// DEV-963: a T3 harness whose `fix` profile runs on `provider` (none: T3 Code's project default, Claude) with
+/// `session: continue` and a Codex usage fallback. Claude is held, the job moves to Codex and stops at Codex's usage
+/// limit. Returns the fixtures, the env guards and the job's retry.
+fn dev963_fallback_hits_its_limit(provider: &str) -> (TestFixtures, Vec<EnvVarGuard>, lotar::services::agent_queue_service::AgentQueueEntry) {
+    dev963_fallback_hits_its_limit_after(provider, |_| {})
+}
+
+/// [`dev963_fallback_hits_its_limit`], with `setup` run on the fixtures before the job.
+fn dev963_fallback_hits_its_limit_after(
+    provider: &str,
+    setup: impl FnOnce(&TestFixtures),
+) -> (TestFixtures, Vec<EnvVarGuard>, lotar::services::agent_queue_service::AgentQueueEntry) {
+    let (fixtures, mut env) =
+        t3_harness_with(&[("fix", "", &format!("{provider}    session: continue\n    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n"))]);
+    let root = fixtures.get_temp_path().to_path_buf();
+    env.push(EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap()));
+    env.push(EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1"));
+    std::fs::write(root.join("list-threads"), "").unwrap();
+    std::fs::write(root.join("project-default"), r#"{"instanceId": "claudeAgent", "model": "claude-sonnet-test"}"#).unwrap();
+    dev963_cli(&root, &["agent", "queue", "hold", "claude", "--until", "2099-12-01T16:00:00Z"]);
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
+    std::fs::write(root.join("limit-thread-0"), "Codex usage limit reached. Try again later.").unwrap();
+    setup(&fixtures);
+    let _ = run_t3(&fixtures, "fix");
+    assert_eq!(mcp_calls(&root, "t3_thread_launch")[0]["modelSelection"]["instanceId"], "codex");
+    std::fs::remove_file(root.join("failed-thread-0")).unwrap();
+    std::fs::remove_file(root.join("limit-thread-0")).unwrap();
+    let retry = dev963_retry(&fixtures);
+    (fixtures, env, retry)
+}
+
+fn dev963_cli(root: &Path, args: &[&str]) {
+    crate::common::lotar_cmd().unwrap().current_dir(root).args(args).assert().success();
+}
+
+fn dev963_retry(fixtures: &TestFixtures) -> lotar::services::agent_queue_service::AgentQueueEntry {
+    let pending = AgentQueueService::list_pending(&fixtures.tasks_root).unwrap();
+    pending.into_iter().find(|entry| entry.ticket_id == "TEST-1").unwrap_or_else(|| panic!("the job is queued again"))
+}
+
+/// The retry of a job on its fallback: the profile's own route, a fresh thread, no wait for the fallback's reset but
+/// kept off the fallback until then; the fallback's thread is settled so T3 Code doesn't resume it at the reset, and
+/// the fallback's provider isn't held for other jobs.
+fn dev963_assert_rerouted(fixtures: &TestFixtures, retry: &lotar::services::agent_queue_service::AgentQueueEntry) {
+    let root = fixtures.get_temp_path();
+    assert_eq!((retry.provider.as_deref(), retry.model.as_deref()), (None, None), "{retry:?}");
+    assert_eq!(retry.session, Some(lotar::config::types::AgentSession::Fresh), "{retry:?}");
+    assert!(retry.not_before.is_none(), "the retry waits for Claude's hold, not Codex's reset: {retry:?}");
+    assert!(retry.fallback_not_before.is_some(), "the retry keeps off Codex until its reset: {retry:?}");
+    let pauses = AgentQueueService::pauses(&fixtures.tasks_root);
+    assert!(pauses.iter().all(|pause| pause.provider.as_deref() != Some("codex")), "other Codex jobs aren't held: {pauses:?}");
+    assert!(root.join("t3-threads/thread-0/settled").exists(), "the Codex thread is settled, so T3 Code doesn't resume it");
+}
+
+/// DEV-963: a job the Claude hold moved to Codex hit Codex's usage limit, and its retry was queued as a Codex job
+/// continuing the Codex thread, so it waited for Codex's reset after Claude's hold ended. Claude's hold ends first:
+/// the retry starts on Claude, in a fresh thread.
+#[test]
+fn dev963_a_fallback_jobs_usage_limit_retry_takes_the_usual_route() {
+    let (fixtures, _env, retry) = dev963_fallback_hits_its_limit("    provider: claudeAgent\n    model: sonnet\n");
+    let root = fixtures.get_temp_path();
+    dev963_assert_rerouted(&fixtures, &retry);
+
+    let queue = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", "json", "agent", "queue"]).assert().success();
+    let queue: serde_json::Value = serde_json::from_slice(&queue.get_output().stdout).unwrap();
+    assert!(queue["pending"][0]["waits_for"].as_str().unwrap_or_default().contains("claude usage hold"), "it keeps off Codex: {queue}");
+
+    dev963_cli(root, &["agent", "queue", "hold", "claude", "--until", "2000-01-01T00:00:00Z"]);
+    AgentQueueService::run_worker(&fixtures.tasks_root).unwrap();
+    wait_for_jobs_to_end(&fixtures.tasks_root);
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 2, "the retry starts a fresh thread: {launches:?}");
+    assert_eq!(launches[1]["modelSelection"]["instanceId"], "claudeAgent");
+    assert!(mcp_calls(root, "t3_thread_send").is_empty(), "the retry must not continue the Codex thread");
+}
+
+/// DEV-963 review: a profile with its own `T3CODE_HOME` runs on another T3 Code server than harnessmux's agent table
+/// names. The Codex thread is settled on the profile's server, so the retry still takes the usual route rather than
+/// waiting in that thread for Codex's reset.
+#[test]
+fn dev963_a_profiles_own_t3_home_settles_the_fallbacks_thread_there() {
+    let (fixtures, _env, retry) = dev963_fallback_hits_its_limit_after("    provider: claudeAgent\n    model: sonnet\n", |fixtures| {
+        let root = fixtures.get_temp_path();
+        let agents = root.join("harnessmux/config/agents.toml");
+        let home = root.join("t3home").display().to_string();
+        let elsewhere = root.join("no-t3-server").display().to_string();
+        std::fs::write(&agents, std::fs::read_to_string(&agents).unwrap().replace(&format!("{home:?}"), &format!("{elsewhere:?}"))).unwrap();
+        let config = fixtures.tasks_root.join("config.yml");
+        let profile_home = format!("    env:\n      T3CODE_HOME: {home:?}\n");
+        std::fs::write(&config, std::fs::read_to_string(&config).unwrap().replacen("    env:\n", &profile_home, 1)).unwrap();
+    });
+    let root = fixtures.get_temp_path();
+    dev963_assert_rerouted(&fixtures, &retry);
+
+    dev963_cli(root, &["agent", "queue", "hold", "claude", "--until", "2000-01-01T00:00:00Z"]);
+    AgentQueueService::run_worker(&fixtures.tasks_root).unwrap();
+    wait_for_jobs_to_end(&fixtures.tasks_root);
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 2, "the retry starts a fresh thread: {launches:?}");
+    assert_eq!(launches[1]["modelSelection"]["instanceId"], "claudeAgent");
+    assert!(mcp_calls(root, "t3_thread_send").is_empty(), "the retry must not continue the Codex thread");
+}
+
+/// DEV-963: Codex resets while Claude is still held: the retry goes to Codex again, in a fresh thread, and the
+/// settled Codex thread is not resumed beside it.
+#[test]
+fn dev963_a_fallback_jobs_retry_falls_back_again_after_the_fallbacks_reset() {
+    let (fixtures, _env, retry) = dev963_fallback_hits_its_limit("    provider: claudeAgent\n    model: sonnet\n");
+    let root = fixtures.get_temp_path();
+    dev963_assert_rerouted(&fixtures, &retry);
+
+    AgentQueueService::remove(&fixtures.tasks_root, "TEST-1").unwrap();
+    let mut reset = retry.clone();
+    reset.fallback_not_before = Some("2000-01-01T00:00:00Z".into());
+    AgentQueueService::requeue_first(&fixtures.tasks_root, &reset).unwrap();
+    AgentQueueService::run_worker(&fixtures.tasks_root).unwrap();
+    wait_for_jobs_to_end(&fixtures.tasks_root);
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 2, "the retry starts a fresh thread: {launches:?}");
+    assert_eq!(launches[1]["modelSelection"]["instanceId"], "codex");
+    assert!(mcp_calls(root, "t3_thread_send").is_empty(), "the retry must not continue the old Codex thread");
+}
+
+/// DEV-963: a profile on T3 Code's project default: once both holds are gone, the retry doesn't continue the Codex
+/// thread, the ticket's newest.
+#[test]
+fn dev963_a_project_default_retry_does_not_continue_the_fallbacks_thread() {
+    let (fixtures, _env, retry) = dev963_fallback_hits_its_limit("");
+    let root = fixtures.get_temp_path();
+    dev963_assert_rerouted(&fixtures, &retry);
+
+    AgentQueueService::remove(&fixtures.tasks_root, "TEST-1").unwrap();
+    let mut reset = retry.clone();
+    reset.fallback_not_before = Some("2000-01-01T00:00:00Z".into());
+    AgentQueueService::requeue_first(&fixtures.tasks_root, &reset).unwrap();
+    dev963_cli(root, &["agent", "queue", "hold", "claude", "--until", "2000-01-01T00:00:00Z"]);
+    AgentQueueService::run_worker(&fixtures.tasks_root).unwrap();
+    wait_for_jobs_to_end(&fixtures.tasks_root);
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 2, "the retry starts a fresh thread: {launches:?}");
+    assert_ne!(launches[1]["modelSelection"]["instanceId"], "codex", "{launches:?}");
+    assert!(mcp_calls(root, "t3_thread_send").is_empty(), "the retry must not continue the Codex thread");
+}
+
+/// DEV-963: the process that ran a fallback job exits, another one takes the job over, and then Codex's limit
+/// stops it: the retry still takes the profile's usual route.
+#[test]
+fn dev963_a_taken_over_fallback_job_keeps_its_usual_route() {
+    let (fixtures, _env) = t3_harness_with(&[(
+        "fix",
+        "",
+        "    provider: claudeAgent\n    model: sonnet\n    session: continue\n    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n",
+    )]);
+    let root = fixtures.get_temp_path().to_path_buf();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let tasks_dir = fixtures.tasks_root.clone();
+    // A first job leaves the ticket's session, whose thread the taken-over job runs.
+    run_t3(&fixtures, "fix").success();
+    let sessions = root.join("harnessmux/state/sessions");
+    let session = std::fs::read_dir(&sessions)
+        .unwrap()
+        .filter_map(|entry| entry.unwrap().file_name().to_string_lossy().strip_suffix(".json").map(str::to_string))
+        .find(|name| name.contains("TEST-1"))
+        .unwrap_or_else(|| panic!("the first job's session"));
+    let request = |provider: Option<&str>, model: Option<&str>, session| AgentJobCreateRequest {
+        ticket_id: "TEST-1".into(),
+        prompt: "Work on it".into(),
+        agent: Some("fix".into()),
+        provider: provider.map(str::to_string),
+        model: model.map(str::to_string),
+        session,
+        ..Default::default()
+    };
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
+    std::fs::write(root.join("limit-thread-0"), "Codex usage limit reached. Try again later.").unwrap();
+    lotar::services::agent_active_jobs::register(
+        &tasks_dir,
+        &lotar::services::agent_active_jobs::ActiveJob {
+            job_id: "job-dev963-takeover".into(),
+            ticket_id: "TEST-1".into(),
+            runner: "t3".into(),
+            agent: Some("fix".into()),
+            owner_pid: 0,
+            child_pid: 0,
+            started_at: time::now_rfc3339(),
+            session_id: Some(session),
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: Some(request(Some("codex"), Some("gpt-6.2-sol"), Some(lotar::config::types::AgentSession::Fresh))),
+            unrouted_request: Some(request(None, None, None)),
+            host: None,
+        },
+    );
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+    wait_for("the taken-over job's end", || AgentJobService::job_settled("job-dev963-takeover"));
+    wait_for_jobs_to_end(&tasks_dir);
+    let retry = dev963_retry(&fixtures);
+    assert_eq!((retry.provider.as_deref(), retry.model.as_deref()), (None, None), "{retry:?}");
+    assert_eq!(retry.session, Some(lotar::config::types::AgentSession::Fresh), "{retry:?}");
+    assert!(retry.not_before.is_none() && retry.fallback_not_before.is_some(), "{retry:?}");
+}
+
 #[test]
 fn t3_launch_uses_advertised_effort_for_claude_and_other_providers() {
     let (fixtures, _env) = t3_harness_with(&[("fix", "", "    effort: medium\n"), ("review", "", "    effort: medium\n")]);
@@ -2750,6 +2954,7 @@ fn a_taken_over_merge_job_waits_for_the_check_lock_before_it_resumes_its_session
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             host: None,
         },
     );

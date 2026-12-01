@@ -1,11 +1,11 @@
 title: 'Agent hosts: send jobs to the host when the memory gate holds or CPU load is high'
-status: HelpNeeded
+status: InProgress
 priority: High
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-03T03:04:50.842353+00:00
+modified: 2026-12-03T11:27:30.835705+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -1958,11 +1958,23 @@ comments:
 - date: 2026-12-02T22:31:06.866353+00:00
   author: automation
   text: 'Automation rule ''Review blocked a third time: hand to mallox'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T22:09:58.275722+00:00.'
+- date: 2026-12-03T10:45:03.450989+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2221)
+  answer:
+    to: 2026-12-02T22:31:06.505983+00:00
+    choice:
+    - fix
+    note: 'By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2221)'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8910c636587631dffeaaeed5b6fe5405da19560e64a28b00f4988897ac35f3b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29290a7fa513f58a33b8e98b3694774257dbd2f1519314311732db6bf30ca702
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17c93e88cb18817cc2eb81d514f0759f487689523f3e1b1e2377e2086b1a06c5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeef35ead962de5ead0704fdd46919dcb87a940f31bc07758c95021ba3ec65d27
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f220d201ff7c742813d001ccac7dab3cc8ff18760e31d5d6d87c7b6b2b11909
 description: |-
   Today a job goes to an agent host (DEV-901) only when this machine's slots (`max_parallel_jobs`) are full. The Mac's real limits are memory and CPU: on 2026-12-01 ~11:37 PST the load average was 85-105 on 14 cores with 7 jobs running, and the memory gate held every new job 19:35-19:41Z, including jobs dyson could have taken. CPU load doesn't count anywhere.
 
@@ -3984,3 +3996,24 @@ history:
   - field: relationships
     old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991"]}'
     new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008"]}'
+- at: 2026-12-03T10:45:03.450989+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:45:03.451156+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T11:27:29.378054+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T11:27:30.835705+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f220d201ff7c742813d001ccac7dab3cc8ff18760e31d5d6d87c7b6b2b11909

@@ -168,6 +168,13 @@ struct AgentJobState {
     assignee_at_start: Option<Option<String>>,
     /// The request that started the job, for its retry after a pause.
     request: Option<AgentJobCreateRequest>,
+    /// The request before a usage fallback moved the job to another
+    /// provider: its retry after a pause takes the profile's usual route
+    /// again, not the fallback's provider (DEV-963).
+    unrouted_request: Option<AgentJobCreateRequest>,
+    /// The job goes to its usage fallback no earlier than this: an earlier
+    /// run hit the fallback provider's usage limit (DEV-963).
+    fallback_not_before: Option<String>,
     /// The job only retries a paused job's commit (DEV-604).
     commit_retry: Option<CommitRetry>,
     /// The status and assignee change of the paused job this one retries.
@@ -492,6 +499,8 @@ impl AgentJobService {
         let queued_from = queued.as_ref().map(|entry| entry.queued_at.clone());
         let created_at = queued.as_ref().filter(|entry| entry.job_id.is_some()).map_or_else(time::now_rfc3339, |entry| entry.queued_at.clone());
         let after_limit = queued.as_ref().is_some_and(|entry| entry.not_before.is_some());
+        let unrouted_request = queued.as_ref().and_then(AgentQueueEntry::unrouted_request);
+        let fallback_not_before = queued.as_ref().and_then(|entry| entry.fallback_not_before.clone());
         let (commit_retry, carried_outcome) = queued.map(|entry| (entry.commit_retry, entry.carried_outcome)).unwrap_or_default();
         let inputs = PromptInputs { tasks_dir, config: &config, profile: &profile, runner_kind, agent: req.agent.as_deref(), job_id: &job_id, is_merge_job };
         let (prompt, user_prompt) = inputs.build(&task, request)?;
@@ -610,6 +619,8 @@ impl AgentJobService {
                     checks_since: None,
                     assignee_at_start: None,
                     request: Some(req.clone()),
+                    unrouted_request,
+                    fallback_not_before,
                     commit_retry,
                     carried_outcome,
                     after_limit,
@@ -2664,6 +2675,8 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
                 checks_since: None,
                 assignee_at_start: restored_assignee(job.assignee_at_start.clone()),
                 request: job.request.clone(),
+                unrouted_request: job.unrouted_request.clone(),
+                fallback_not_before: None,
                 commit_retry: None,
                 carried_outcome: None,
                 after_limit: false,
@@ -5625,6 +5638,9 @@ fn t3_thread_show(program: &std::path::Path, env: &[(String, String)], cwd: &std
 
 type T3Cli = (std::path::PathBuf, Vec<(String, String)>, std::path::PathBuf);
 
+/// A [`T3Cli`] with the arguments that go before each `t3` subcommand.
+type T3CliWithArgs = (std::path::PathBuf, Vec<String>, Vec<(String, String)>, std::path::PathBuf);
+
 /// T3's CLI as harnessmux's t3 agent runs it, its environment, and the
 /// directory to run it in (the tasks directory's repository).
 fn t3_cli(tasks_dir: &std::path::Path) -> Option<T3Cli> {
@@ -7048,10 +7064,12 @@ fn pause_cause(job_id: &str, note: Option<&str>) -> Option<(PauseReason, String)
 /// tool calls are its words, and a failed job that only talked about a rate
 /// limit fails.
 fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) -> Option<(String, String)> {
-    let (mut request, ticket_id, runner, errors, session) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let (request, unrouted, fallback_not_before, ticket_id, runner, errors, session) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
         Some((
             state.request.clone()?,
+            state.unrouted_request.clone(),
+            state.fallback_not_before.clone(),
             state.record.ticket_id.clone(),
             state.record.runner.clone(),
             state.runner_errors.clone(),
@@ -7077,21 +7095,39 @@ fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &Resolve
     let named_reset = limit.resets_at.filter(|_| limit.ignored_reset(now).is_none());
     crate::services::provider_usage::record(crate::services::provider_usage::UsageReading::rejected(&source, &limit.line, named_reset, job_id, now));
     let resumes_at = limit.resume_at(now).to_rfc3339();
+    let provider = profile.provider.clone().unwrap_or_else(|| runner.clone());
+    let record =
+        (runner == AgentRunnerKind::T3.as_str()).then(|| session.and_then(|name| crate::services::agent_runner::registry().load(&name).ok())).flatten();
+    let thread = record.as_ref().and_then(|record| record.agent_session.clone());
+    // A job on its usage fallback retries on the profile's usual route, in
+    // a fresh thread, without waiting for the reset; only this retry keeps
+    // off the fallback until then. T3 Code would resume the paused turn at
+    // the reset beside the retry: the thread is settled first, which turns
+    // that off, and the job waits for the reset as before when it can't be
+    // (DEV-963).
+    let rerouted =
+        unrouted.is_some() && record.as_ref().zip(thread.as_deref()).is_none_or(|(record, thread)| settle_paused_thread(tasks_dir, record, &profile, thread));
+    let (mut request, fallback_not_before) = match unrouted.filter(|_| rerouted) {
+        Some(mut unrouted) => {
+            unrouted.session = Some(AgentSession::Fresh);
+            (unrouted, Some(resumes_at.clone()))
+        }
+        None => (request, fallback_not_before),
+    };
     request.ticket_id = ticket_id;
     // T3 Code pauses the thread's turn and resumes it at the reset by
     // itself: the retry runs in that thread, so each retry while the limit
     // lasts doesn't leave one more thread that comes back then (DEV-833).
-    let same_thread = runner == AgentRunnerKind::T3.as_str()
-        && session.is_some_and(|name| crate::services::agent_runner::registry().load(&name).is_ok_and(|record| record.agent_session.is_some()));
+    let same_thread = !rerouted && thread.is_some();
     if same_thread {
         request.session = Some(AgentSession::Continue);
     }
     save_retry(tasks_dir, job_id, &request.ticket_id, |carried| {
         let mut retry = AgentQueueEntry::retry_of(&request, None, carried);
-        retry.not_before = Some(resumes_at.clone());
+        retry.not_before = (!rerouted).then(|| resumes_at.clone());
+        retry.fallback_not_before = fallback_not_before;
         AgentQueueService::requeue_first(tasks_dir, &retry)
     })?;
-    let provider = profile.provider.clone().unwrap_or_else(|| runner.clone());
     let profile = request.agent.as_deref().map_or_else(|| format!("the {runner} runner"), |agent| format!("@{agent}"));
     let when = match (limit.resets_at, limit.ignored_reset(now)) {
         (_, Some(ignored)) => format!("after the default wait (ignored the named reset {}, more than 7 days away)", ignored.to_rfc3339()),
@@ -7099,8 +7135,41 @@ fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &Resolve
         (None, None) => "after the default wait (the provider named no reset time)".to_string(),
     };
     let thread = if same_thread { ", in the same T3 Code thread" } else { "" };
-    let note = format!("Paused, not failed: {provider} hit its usage limit ({}). The job runs again on {profile}{thread} at {resumes_at}, {when}.", limit.line);
+    let note = if rerouted {
+        format!(
+            "Paused, not failed: {provider}, this job's usage fallback, hit its usage limit ({}). The job runs again on {profile}'s usual route, in a fresh thread, once its provider's hold ends; it keeps off {provider} until {resumes_at}, {when}.",
+            limit.line
+        )
+    } else {
+        format!("Paused, not failed: {provider} hit its usage limit ({}). The job runs again on {profile}{thread} at {resumes_at}, {when}.", limit.line)
+    };
     Some((note, resumes_at))
+}
+
+/// Settle the T3 Code thread whose turn T3 Code paused at a usage limit, so
+/// it doesn't resume the turn at the reset. Whether it is settled. It goes
+/// to the T3 Code the session ran on: a profile's own `T3CODE_HOME` or
+/// command names another server than the global agent table.
+fn settle_paused_thread(tasks_dir: &std::path::Path, record: &harnessmux::registry::SessionRecord, profile: &AgentProfileDetail, thread: &str) -> bool {
+    let settle = |program: &std::path::Path, args: &[String], env: &[(String, String)], cwd: &std::path::Path| {
+        crate::services::t3_thread_api::settle_thread(program, args, env, cwd, thread).is_ok()
+    };
+    match session_t3_cli(record, profile) {
+        Some((program, args, env, cwd)) => settle(&program, &args, &env, &cwd),
+        None => t3_cli(tasks_dir).is_some_and(|(program, env, cwd)| settle(&program, &[], &env, &cwd)),
+    }
+}
+
+/// T3's CLI as harnessmux's t3 backend ran it for the session: the job's
+/// agent command with its arguments (a profile's `command` and `args` win),
+/// the agent table's env with the session's on top, in the session's
+/// directory.
+fn session_t3_cli(record: &harnessmux::registry::SessionRecord, profile: &AgentProfileDetail) -> Option<T3CliWithArgs> {
+    let table = crate::services::agent_runner::job_agent_table(&record.agent, profile).ok()?;
+    let spec = table.get(&record.agent).ok()?;
+    let (program, args) = block_on(spec.launch_command()).ok()?;
+    let env = spec.env.iter().chain(&record.profile.env).map(|(key, value)| (key.clone(), value.clone())).collect();
+    Some((program, args, env, record.cwd.clone()))
 }
 
 /// Save the job's retry with the status and assignee change the agent
@@ -7140,11 +7209,15 @@ fn save_retry<T, E>(tasks_dir: &std::path::Path, job_id: &str, ticket_id: &str, 
 /// login pause holds the jobs on the job's provider. Also whether this job
 /// opened the pause, rather than joined an open one.
 fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: PauseReason, line: &str, retry_commit: bool) -> Option<(String, bool)> {
-    let (mut request, ticket_id, worktree, branch, provider, since, main_head) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let (mut request, fallback_not_before, ticket_id, worktree, branch, provider, since, main_head) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id).filter(|state| reason != PauseReason::Signing || state.scope.commits || state.commit_retry.is_some())?;
         let provider = (reason == PauseReason::Auth).then(|| state.scope.provider.clone());
+        // A job on its usage fallback retries on the profile's usual route,
+        // in a fresh thread rather than the fallback's (DEV-963).
+        let unrouted = state.unrouted_request.clone().map(|request| AgentJobCreateRequest { session: Some(AgentSession::Fresh), ..request });
         Some((
-            state.request.clone()?,
+            unrouted.or_else(|| state.request.clone())?,
+            state.fallback_not_before.clone(),
             state.record.ticket_id.clone(),
             state.record.worktree_path.clone(),
             state.record.worktree_branch.clone(),
@@ -7165,7 +7238,9 @@ fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: PauseReason, l
     // with the retry, which applies it when it ends.
     request.ticket_id = ticket_id;
     let (pause, opened) = save_retry(tasks_dir, job_id, &request.ticket_id, |carried| {
-        AgentQueueService::pause(tasks_dir, reason, provider.as_deref(), line, job_id, &AgentQueueEntry::retry_of(&request, commit_retry, carried))
+        let mut retry = AgentQueueEntry::retry_of(&request, commit_retry, carried);
+        retry.fallback_not_before = fallback_not_before;
+        AgentQueueService::pause(tasks_dir, reason, provider.as_deref(), line, job_id, &retry)
     })?;
     let note = format!(
         "Paused, not failed: {} ({line}). The queue holds {} and tries one again at {}; this job {retry} first. The first of them that completes ends the pause.",
@@ -7436,6 +7511,7 @@ fn active_record_of(state: &AgentJobState, ticket_id: &str, started_at: &str, se
         assignee_at_start: recorded_assignee(state.assignee_at_start.clone()),
         in_setup: false,
         request: state.request.clone(),
+        unrouted_request: state.unrouted_request.clone(),
         host: crate::services::agent_hosts::job_host(&state.record.id),
     }
 }
@@ -7498,6 +7574,7 @@ fn process_pending_queue() {
                 let fallback = registry
                     .jobs
                     .get(&pending.job_id)
+                    .filter(|state| !crate::services::agent_queue_service::fallback_waits(state.fallback_not_before.as_deref()))
                     .and_then(|state| provider_fallback(&pending.tasks_dir, state.request.as_ref()?, &profile, &scope, &pauses));
                 let scope = fallback.as_ref().map_or_else(
                     || scope.clone(),
@@ -7537,8 +7614,13 @@ fn process_pending_queue() {
             };
             pending.profile = profile;
             if let Some(fallback) = fallback {
-                if let Some(req) = registry.jobs.get_mut(&pending.job_id).and_then(|state| state.request.as_mut()) {
-                    AgentJobService::apply_fallback_request(req, &fallback);
+                if let Some(state) = registry.jobs.get_mut(&pending.job_id) {
+                    if state.unrouted_request.is_none() {
+                        state.unrouted_request = state.request.clone();
+                    }
+                    if let Some(req) = state.request.as_mut() {
+                        AgentJobService::apply_fallback_request(req, &fallback);
+                    }
                 }
                 pending.profile.provider = Some(fallback.provider);
                 pending.profile.model = Some(fallback.model);
@@ -8714,6 +8796,8 @@ mod tests {
             main_head_at_start: None,
             assignee_at_start: None,
             request: None,
+            unrouted_request: None,
+            fallback_not_before: None,
             commit_retry: None,
             carried_outcome: None,
             after_limit: false,
@@ -9088,6 +9172,7 @@ mod tests {
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             merge,
             host: Default::default(),
         }

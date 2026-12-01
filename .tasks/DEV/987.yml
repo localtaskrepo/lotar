@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-02T03:50:40.507697+00:00
-modified: 2026-12-02T23:13:32.756909+00:00
+modified: 2026-12-03T11:19:42.472744+00:00
 relationships:
   blocks:
   - DEV-1010
@@ -309,9 +309,121 @@ comments:
 - date: 2026-12-02T22:31:05.542721+00:00
   author: automation
   text: 'Automation rule ''Review blocked a third time: hand to mallox'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T22:09:42.298880+00:00.'
+- date: 2026-12-03T10:44:52.313969+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2218)
+  answer:
+    to: 2026-12-02T22:31:04.805939+00:00
+    choice:
+    - fix
+    note: 'By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2218)'
+- date: 2026-12-03T11:15:18.125496+00:00
+  author: claude
+  text: |-
+    Fixed all four findings of review #17; amended into `87b190a0c`.
+
+    - **Old-format hold** (`provider_gate.rs`): a saved hold without `limit` now takes the provider's newest at-limit reading from before it began (`limit_before`) and lifts on that window's newer reading with room. No such reading: it stays until its deadline, as before. Regression: `dev987_a_hold_saved_without_its_limit_lifts_when_its_window_recovers`, which parses a hold in the old JSON format.
+    - **Codex sessions** (`provider_usage.rs`): it now reads the 8 newest `rollout-*.jsonl` files in the two newest day folders and keeps the newest `token_count` event across them. A session with only `session_meta` no longer hides another session's 92%. Regression: `dev987_a_newer_session_without_a_reading_hides_nothing`.
+    - **Overlapping holds** (`with_gate_holds`): a gate hold now comes before a saved hold that ends earlier, so the CLI and API report the later deadline and the threshold reason. A saved hold that lasts at least as long still covers it. Regression: `dev987_overlapping_holds_report_the_one_that_lasts`. The old assertion in `dev987_a_reading_over_the_threshold_holds_…` expected the hidden hold, so I updated it.
+    - **Windows** (`dev987_an_ending_job_releases_only_its_own_slot`): the `parent_id()` part is now under `#[cfg(unix)]`. The portable assertions still run on every platform.
+    - Main moved ahead of the branch (8 commits); the merge rebases.
+  report:
+    commits:
+    - hash: 87b190a0c
+      what: 'fix review #17 findings (amended)'
+    checks:
+    - command: npm run -s lint
+      result: passed
+    - command: git diff --check
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -p lotar-lib -p lotar-core -E 'test(/dev987|dev503|t3_|provider_gate|provider_usage|dev771|dev763|config_validation_test|usage_hold|dev604|dev835|dev956/)'
+      result: passed
+      reason: 200 passed
+    - command: Windows cargo check --all-targets
+      result: not_run
+      reason: no Windows target on this Mac; the only new Unix-only call is now under cfg(unix)
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge (DEV-797)
+    next: Review on another model, then merge (branch is behind main; rebase at merge)
+- date: 2026-12-03T11:19:32.090769+00:00
+  author: codex
+  text: |-
+    Review: blocking at `87b190a0c`. A reset can leave an old hold active, and a fresh weekly reading can still disappear.
+
+    - `crates/lotar-agent/src/services/provider_gate.rs:103` recovers an old hold's provenance only if the prior at-limit reading still exists. The regression at `provider_gate.rs:502` supplies two readings for the same key, but `provider_usage.rs:322` replaces the earlier one. In scratch state, a hold written by the installed CLI stayed active after the persisted weekly reading changed to 4%. Recover legacy holds from available reset evidence or a confirmed recheck, while preserving deliberate operator holds. Test through the real single-reading store.
+    - `crates/lotar-agent/src/services/provider_usage.rs:184` keeps the newest event as a whole. With an empty usage store, a five-hour-only event at 4% hid a two-minute-old weekly reading at 92%. `lotar usage` returned only `five_hour` and `lotar agent queue` showed no hold. Select the newest reading per window within the bounded scan, including when one session has both events.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1248` publishes both overlapping holds in `provider_holds`. Scratch CLI JSON returned Codex twice with different deadlines. The Agents page keys the rows by provider at `view/pages/AgentJobs.vue:59`. Publish one effective hold per provider in the CLI and API while keeping both constraints for dispatch. Assert the public list as well as `waits_for`.
+    - Read the 30-file diff, recent touched-file history, prior findings and rework, DEV-972, DEV-771, DEV-1010 and the owner decisions. The previous review reproduced the failing CLI behaviors before the rework. This review did not rerun the new test bodies on the old revision. The Unix PID fixture is now guarded.
+    - `npm ci`, lint and all 200 targeted tests passed with the rebuilt CLI. `git merge-tree --write-tree main HEAD` found conflicts in `agent_job_service.rs` and `agent_queue_service.rs` against `96f97dfaf`. Preserve the current main host-wake and queue-reporting fixes when resolving them. No minor tickets filed.
+  report:
+    commits:
+    - hash: 87b190a0c
+      what: reviewed provider gate rework
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo build --bin lotar --bin lotar-agent-wrapper
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -p lotar-lib -p lotar-core -E 'test(/dev987|dev503|t3_|provider_gate|provider_usage|dev771|dev763|config_validation_test|usage_hold|dev604|dev835|dev956/)'
+      result: passed
+      reason: 200 tests with rebuilt CLI
+    - command: Isolated CLI legacy hold reset
+      result: failed
+      reason: persisted 4% reading left the saved hold active
+    - command: Isolated CLI partial Codex windows
+      result: failed
+      reason: five-hour-only event hid a fresh 92% weekly reading
+    - command: Isolated CLI overlapping holds
+      result: failed
+      reason: provider_holds contains two Codex entries
+    - command: Windows cargo check
+      result: not_run
+      reason: macOS review host
+    - command: npm test
+      result: not_run
+      reason: full suites run at merge per DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: full suites run at merge per DEV-797
+    next: Fix the three reproduced cases with persisted-state and CLI/API regressions. Reconcile both dispatch-file conflicts with current main before integration.
+- date: 2026-12-03T11:19:42.472744+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeffa743185c73bd3a45f2ecbac129b9676ea91af3558dddd74989be5d1e28255
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30476ffcbb289b7b7f99ab11f179ef04e8713420e44f388e1726d649ab05cfa6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1e7ffa93e1d67c7c67a1c157b7e06e229f41a72464046b2e445cf7cece8c306
 description: |-
   Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
 
@@ -646,3 +758,63 @@ history:
   - field: relationships
     old: '{"related":["DEV-972","DEV-771","DEV-1010"]}'
     new: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010"]}'
+- at: 2026-12-03T10:44:52.313969+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:44:52.314006+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T11:11:14.265661+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T11:11:17.738497+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1e7ffa93e1d67c7c67a1c157b7e06e229f41a72464046b2e445cf7cece8c306
+- at: 2026-12-03T11:15:18.125496+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:15:31.789063+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T11:19:32.090769+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:19:36.245630+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: review-returned, review-returned-twice, review-blocked
+- at: 2026-12-03T11:19:42.297017+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: review-returned, review-returned-twice, review-blocked
+    new: review-returned, review-returned-twice
+- at: 2026-12-03T11:19:42.472744+00:00
+  actor: automation
+  changes:
+  - field: comment_added

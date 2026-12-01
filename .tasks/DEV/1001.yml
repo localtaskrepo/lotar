@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-02T21:29:49.539351+00:00
-modified: 2026-12-03T02:45:03.184057+00:00
+modified: 2026-12-03T10:50:36.243437+00:00
 relationships:
   related:
   - DEV-989
@@ -174,6 +174,17 @@ comments:
     - key: wait
       label: Wait until DEV-988 and DEV-1014 are fixed, then merge again
     recommended: land
+- date: 2026-12-03T10:50:35.231163+00:00
+  author: mallox
+  text: |-
+    Answer: land (Land it now, the failures aren't from this change)
+
+    Both failing checks are fixed on main now (DEV-972, DEV-1014 Done 12-03). Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2370)
+  answer:
+    to: 2026-12-03T02:24:06.257021+00:00
+    choice:
+    - land
+    note: 'Both failing checks are fixed on main now (DEV-972, DEV-1014 Done 12-03). Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2370)'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5bbe58478e2d87fcfe5862764513cd8a9d46edfdef28cf8c3e51b657032f707
 description: 'Found (standards STD-512, 2026-12-02): standards/.tasks/STD/493.yml reached 3.1 MB with ~495 related INBOX tickets; every link adds a history entry whose old and new hold the whole related list as JSON (crates/lotar-tasks/src/services/relationships.rs stage_tasks). Check: link 500 tickets to one; its file stays under 200 KB. Done: relationship history records only what was added or removed; existing histories compacted the same way (lotar repair or a migration).'
@@ -284,3 +295,13 @@ history:
   - field: relationships
     old: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991"]}'
     new: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002"]}'
+- at: 2026-12-03T10:50:35.231163+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:50:36.243437+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

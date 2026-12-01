@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: triage
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-02T05:09:28.984344+00:00
-modified: 2026-12-03T03:12:35.758049+00:00
+modified: 2026-12-03T10:50:40.455669+00:00
 relationships:
   blocks:
   - DEV-973
@@ -135,6 +135,17 @@ comments:
     - key: first
       label: Whichever merges first lands; the others take main's file on rebase
     recommended: '972'
+- date: 2026-12-03T10:50:39.443551+00:00
+  author: mallox
+  text: |-
+    Answer: 972 (Land DEV-972 (oldest); close DEV-988 and DEV-991 as duplicates; DEV-978 drops its copy on rebase)
+
+    Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2466)
+  answer:
+    to: 2026-12-03T03:00:15.514200+00:00
+    choice:
+    - '972'
+    note: 'Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2466)'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14e7f71f4caf72303a37d2622565b1b9aa47994b849203763edd4081dbf61e66
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cde63ec01b91738321830b822a1328baccdac44e8a4af5768ab69a85fa06da5
@@ -434,3 +445,13 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982","DEV-1008","DEV-991"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001","DEV-979"]}'
     new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982","DEV-1008","DEV-991","DEV-996"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001","DEV-979"]}'
+- at: 2026-12-03T10:50:39.443551+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:50:40.455669+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

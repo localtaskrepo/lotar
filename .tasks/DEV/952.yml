@@ -1,11 +1,11 @@
 title: Comments render Mermaid diagrams
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-03T03:09:04.742392+00:00
+modified: 2026-12-03T10:56:07.205678+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -299,6 +299,51 @@ comments:
     - key: zero
       label: 'Back to the fix agent: get the growth to zero, even by changing the app''s chunk setup'
     recommended: allow
+- date: 2026-12-03T10:43:56.035354+00:00
+  author: claude
+  text: |-
+    Answer: allow (Allow the 0.39 kB and review again)
+
+    Owner in the T3 thread, 2026-12-03: "Okay I think that growth is acceptable. [Use] common sense when possible to avoid delays for something so trivial."
+  answer:
+    to: 2026-12-03T03:08:48.997571+00:00
+    choice:
+    - allow
+    note: 'Owner in the T3 thread, 2026-12-03: "Okay I think that growth is acceptable. [Use] common sense when possible to avoid delays for something so trivial."'
+- date: 2026-12-03T10:55:37.300915+00:00
+  author: codex
+  text: |-
+    Review: blocking at `d6b5ac52d`. A failed Mermaid download reloads the ticket and leaves the source without an error or recovery action.
+
+    - `view/components/MarkdownContent.vue:186`, `view/utils/mermaid.ts:43–52`: Playwright aborted only the `mermaid.core-*.js` request against the rebuilt app. The optional chunk triggered the page-level reload in `view/main.ts:18–31`. When the download failed again, the browser logged unhandled errors, and all three blocks showed raw code with zero visible errors. Handle renderer and Mermaid load failures in place, clear the drawing state for retry, and keep the fenced source with a visible error and recovery action. Cover this by failing the chunk request in smoke.
+    - The prior findings are resolved. The delayed-load theme regression passes. Fresh builds of `main` and the branch confirm the owner-approved JS increase of 0.39 kB gzip and unchanged entry CSS. A diagram-free ticket requested neither the renderer nor Mermaid assets. The chunk guard still warns for the existing DEV-992 entry.
+    - Inspected all 24 attached before/after screenshots and 12 new captures of the ticket view and Comments tab at 1920, 1440 and 390 px in both themes. Flowcharts and invalid-block errors display in normal loads. Sequence, state, pie and XY diagrams rendered, and the CLI preserved the source.
+    - Read the ticket history, related tickets, owner decisions, full diff and touched-file history on `main`. The branch merges cleanly in a dry run. Strict mode and the example in `docs/help/comment.md` are present, and DEV-951 remains separate. No minor findings to file.
+  report:
+    commits:
+    - hash: d6b5ac52d
+      what: reviewed Mermaid rework
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s build:web && cargo build --bin lotar
+      result: passed
+      reason: existing entry-size warning only
+    - command: npm run -s test:ui:agent -- view/__tests__/mermaid.spec.ts view/__tests__/MarkdownContent view/__tests__/TaskPanel.integration
+      result: passed
+      reason: 28 tests
+    - command: npm run -s test:smoke:quick:agent -- smoke/tests/ui.mermaid.smoke.spec.ts smoke/tests/ui.comments.smoke.spec.ts smoke/tests/ui.task-panel-values.smoke.spec.ts
+      result: passed
+      reason: 7 tests
+    - command: Playwright diagram load failure
+      result: failed
+      reason: ticket reloaded and showed raw source without an error or recovery action
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate
+    next: Handle optional Mermaid chunk failures in place and add a failed-download regression.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
@@ -353,6 +398,7 @@ tags:
 - ui
 - live-pending
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-11-29T21:12:29.526944+00:00
   actor: claude
@@ -814,3 +860,35 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-03T10:43:56.035354+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:43:56.680740+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Reviewing
+  - field: assignee
+    old: mallox
+    new: '@review-after-claude'
+- at: 2026-12-03T10:55:37.300915+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:55:54.618144+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, live-pending, review-returned
+    new: ui, live-pending, review-returned, review-blocked
+- at: 2026-12-03T10:56:07.205678+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, live-pending, review-returned, review-blocked
+    new: ui, live-pending, review-returned, review-returned-twice

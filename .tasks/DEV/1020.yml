@@ -1,0 +1,32 @@
+title: 'Agent queue: unblocking a dependency loses the fallback retry deadline'
+status: Blocked
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-03T10:40:41.769043+00:00
+modified: 2026-12-03T10:40:49.011371+00:00
+relationships:
+  depends_on:
+  - DEV-963
+  related:
+  - DEV-963
+comments:
+- date: 2026-12-03T10:40:49.011371+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-963. It starts once they are done.'
+description: A DEV-963 retry that reaches dispatch before the fallback provider resets can be parked if a dependency is open. `prerequisites_allow_start` parks the full entry, but `crates/lotar-agent/src/services/agent_queue_service.rs:572` rebuilds it from `request()` when the dependency closes, dropping `fallback_not_before`. If the usual provider is held again at that point, the retry can run on the fallback before its reset. Found by code review of `07e30bd8b`. Preserve the fallback deadline when unparking, and cover requeue through a dependency closing while the usual provider is held.
+tags:
+- health
+custom_fields:
+  finding: provider-hold:dependency-drops-fallback-deadline
+history:
+- at: 2026-12-03T10:40:47.998369+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T10:40:49.011371+00:00
+  actor: automation
+  changes:
+  - field: comment_added

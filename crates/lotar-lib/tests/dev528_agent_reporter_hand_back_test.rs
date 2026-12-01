@@ -54,6 +54,7 @@ fn fail_job_after_hand_back(reporter: &str, hand_back_to: &str) -> (String, Opti
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             host: Default::default(),
         },
     );

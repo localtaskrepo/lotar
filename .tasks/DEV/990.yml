@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-02T05:46:05.824441+00:00
-modified: 2026-12-02T22:30:53.950381+00:00
+modified: 2026-12-03T11:27:21.067576+00:00
 relationships:
   related:
   - DEV-797
@@ -294,9 +294,109 @@ comments:
 - date: 2026-12-02T22:30:53.950381+00:00
   author: automation
   text: 'Automation rule ''Review blocked a third time: hand to mallox'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:59:22.715445+00:00.'
+- date: 2026-12-03T10:44:56.632194+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2220)
+  answer:
+    to: 2026-12-02T22:30:53.590017+00:00
+    choice:
+    - fix
+    note: 'By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2220)'
+- date: 2026-12-03T11:23:59.520405+00:00
+  author: claude
+  text: |-
+    Reworked: both findings of the review of `93b1ebff0` are fixed; amended to `f5aeca4f7`.
+
+    - **Same thread, new job** (`kept.rs` `HostThread::key`, `resumed.rs`): the backoff note, `KNOWN_SETTLED` and the unknown check now key a host thread by thread id plus its newest job id. A `session: continue` job that ends between looks is new work: the host is asked despite a failed list, and the thread's old settlement no longer counts. Test: `a_job_that_continues_a_host_thread_is_new_work_there`.
+    - **Pruned log** (`resumed.rs` `with_pending`, `note_pending`): each look writes the host job threads not yet shown settled to `<queue dir>/host-lists-<hash>/<host>.pending`, shared by worker and serve. A thread whose last log was pruned stays in that note, so its host is still asked within its hours, and `kept.rs` `unlogged` can settle it. Once a list shows it settled, the note drops it (and the file goes), so an idle host isn't asked again. Test: `a_pending_host_thread_outlives_its_pruned_log`.
+    - Both new tests fail when the key is the thread id alone (checked by mutation).
+    - Docs: `docs/help/agent.md` (T3 Code).
+  report:
+    commits:
+    - hash: f5aeca4f7
+      what: host threads keyed by thread and newest job; pending host threads kept in a shared note past log pruning
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_hosts|hosted|resumed|kept/)'
+      result: passed
+      reason: 49 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 75 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check
+      result: passed
+    - command: Live Dyson ssh and idle shutdown
+      result: not_run
+      reason: needs the build running in worker and serve
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge gate (DEV-797)
+    next: Review f5aeca4f7, then merge; after the merge, watch dyson's idle shutdown one evening
+- date: 2026-12-03T11:27:09.192606+00:00
+  author: codex
+  text: |-
+    Review: blocking. A pruned Dyson thread can lose its polling record or be settled against the Mac after a restart.
+
+    - `crates/lotar-agent/src/services/agent_job_service/resumed.rs:216`, `:223` and `kept.rs:240`: a pending record can keep a failed or interrupted thread on the poll list after its final job log is pruned. On restart, `agent_hosts.rs:197` can no longer learn its route from that log, and the remote listing doesn't restore it. Cleanup sees the thread but `t3_thread_api.rs:56` falls back to the Mac's T3 server. Dyson's thread stays unsettled and keeps triggering polls during host hours. Restore the route from the pending host or the successful remote list. Test a fresh worker settling a failed remote thread on a closed ticket after pruning.
+    - `crates/lotar-agent/src/services/agent_job_service/resumed.rs:298`: worker and serve rewrite or delete the same `.pending` file from snapshots taken before listing. If one reads an empty snapshot and another records a newly ended hosted job before the first writes, the first deletes that record without observing settlement. After pruning, neither process has evidence to poll the still-kept thread. A scratch fixture using the candidate's helpers reproduced the deletion. Merge updates under a shared lock, remove only the exact job keys confirmed settled, and publish the file atomically. Cover overlapping looks.
+    - Reviewed `f5aeca4f7` against `main`, touched-file history, ticket comments, repo guidance, DEV-797/901/941 and the Dyson idle and hours decisions. Install, lint, diff check, build and all 124 targeted tests passed. No minor tickets filed.
+  report:
+    commits:
+    - hash: f5aeca4f7
+      what: reviewed host polling and kept-thread cleanup
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo build --locked
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_hosts|hosted|resumed|kept/)'
+      result: passed
+      reason: 49 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 75 tests against rebuilt lotar
+    - command: Live Dyson SSH and idle shutdown
+      result: not_run
+      reason: requires the candidate running in worker and serve
+    - command: Full test and smoke suites
+      result: not_run
+      reason: DEV-797 merge gate
+    next: Preserve the remote route after restart and update shared pending state without losing newer records. Cover restart after pruning and overlapping worker and serve looks.
+- date: 2026-12-03T11:27:21.067576+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A854e76ed93496387f3f860318c3260da8a3165270252cc9d74c08e0873fc2cf2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e2352fcc7dc64535a562c85d7a2989e56bdaae48313157247f8b2b36dfb131
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A411edd49af55b99d8831bb13a2ca87e591a493a2170658866024bf9c165a0da4
 description: |-
   Found 2026-12-01 21:45 PST (LOCA-792, home-network repo): the lotar project's `agent worker` (pid 93819) and `lotar serve` (pid 93791) each run `ssh dyson sh -lc 't3 thread list --project …/lotar --json'` every 15-30 s, with no job on dyson and after its hours. `resumed::list_threads` (`crates/lotar-agent/src/services/agent_job_service/resumed.rs:188`) asks every `routed_hosts()` host on each pass. Each call reuses the Mac's ssh ControlMaster, so that master never reaches ControlPersist 1m, and dyson's idle poweroff (dyson-power) sees an ssh session or a running `t3` and stays on past 21:00.
   Check: on dyson, watch the children of the Mac's sshd-session for 90 s (or `journalctl -u dyson-idle-shutdown` saying busy all evening); on the Mac, `ps` shows `ssh … dyson sh -lc 't3 thread list …'` with a lotar parent.
@@ -541,6 +641,66 @@ history:
   changes:
   - field: comment_added
 - at: 2026-12-02T22:30:53.950381+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:44:56.632194+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:44:56.632229+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T11:19:50.409908+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T11:19:52.064151+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A411edd49af55b99d8831bb13a2ca87e591a493a2170658866024bf9c165a0da4
+- at: 2026-12-03T11:23:59.520405+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:24:13.221616+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T11:27:09.192606+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:27:14.147508+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-03T11:27:20.890945+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: health, review-returned, review-returned-twice, review-blocked
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-03T11:27:21.067576+00:00
   actor: automation
   changes:
   - field: comment_added

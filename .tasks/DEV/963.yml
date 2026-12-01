@@ -1,16 +1,17 @@
 title: 'Agent queue: a usage-limit pause re-queues a fallback job pinned to the held provider, so it waits for that provider''s reset after the original provider is back'
-status: InProgress
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-01T16:02:09.940484+00:00
-modified: 2026-12-03T10:34:18.220308+00:00
+modified: 2026-12-03T11:01:42.801015+00:00
 relationships:
   depends_on:
   - DEV-972
   blocks:
   - DEV-986
+  - DEV-1020
   related:
   - DEV-956
   - DEV-948
@@ -22,6 +23,8 @@ relationships:
   - DEV-969
   - DEV-962
   - DEV-1018
+  - DEV-1020
+  - DEV-1021
 comments:
 - date: 2026-12-01T16:02:24.255229+00:00
   author: claude
@@ -340,6 +343,152 @@ comments:
       result: not_run
       reason: merge gate under DEV-797
     next: Route thread.settle using the paused session's T3 settings and add a regression with a different profile T3 home.
+- date: 2026-12-03T10:37:57.103310+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the paused Codex thread is now settled on the T3 Code server the session ran on.
+
+    - Review read HEAD `38237bed6`.
+    - `settle_paused_thread` in `crates/lotar-agent/src/services/agent_job_service.rs` now uses the new `session_t3_cli`. It builds the `t3` command from the job's profile (`job_agent_table`, so a profile `command` wins), and takes the agent table's env with the session record's env on top, plus the session's `cwd`. That is how harnessmux's t3 backend reaches T3 Code. If that can't be built, it falls back to the global `t3_cli`.
+    - Host routing is unchanged: `t3_thread_api::send` still sends a hosted thread over ssh first.
+    - New test `dev963_a_profiles_own_t3_home_settles_the_fallbacks_thread_there`: the global `T3CODE_HOME` points at a home with no server, and the profile's `T3CODE_HOME` at the live one. Without the fix it fails, and the retry stays `codex` with `session: continue`. With the fix, the retry starts on Claude in a fresh thread once Claude's hold ends.
+    - Amended into the one signed commit, now `07e30bd8b`. The ticket has no `small-diff` tag, so tags are unchanged.
+  report:
+    commits:
+    - hash: 07e30bd8b
+      what: settle the paused thread on the session's own T3 Code server
+    checks:
+    - command: cargo nextest run --workspace -E 'binary(integration) & test(/dev503_|dev892_|agent_safety|dev320_|dev528_|dev763_|dev771_|dev800_|dev881_|dev944_|dev1000_/)'
+      result: passed
+      reason: 149 tests
+    - command: dev963_a_profiles_own_t3_home test without the fix
+      result: failed
+      reason: as expected, the retry stayed codex with session continue
+    - command: cargo nextest run -p lotar-agent (fallback, usage, pause, hold, orphan, active, settle, t3)
+      result: passed
+      reason: 89 tests
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check on changed files
+      result: passed
+    - command: full lint, test:agent, smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+- date: 2026-12-03T10:43:40.121430+00:00
+  author: codex
+  text: |-
+    Review: blocking. Settlement drops the T3 command arguments, so a fallback retry can still wait for Codex after Claude is back.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:7162` discards the arguments returned by `launch_command()`. Harnessmux passes them before its T3 subcommands. Settlement runs the bare program with `auth session issue` and `auth session revoke` (`crates/lotar-agent/src/services/t3_thread_api.rs:408`). A supported profile such as `command: /usr/bin/env` with `args: [t3]` launches via `env t3`, but settlement calls `env auth …` and cannot settle. The retry then retains Codex, `session: continue`, and `not_before` at `agent_job_service.rs:7105–7125`. Pass the full launch arguments through settlement while preserving SSH host routing. Add a fixture where the prefix is required and Claude is released before Codex resets.
+    - Reviewed `07e30bd8b`, the full diff, ticket history and related decisions, and recent commits to the touched files on `main`. The fix log shows the separate `T3CODE_HOME` regression failed before the rework. It passed here along with both reset orders, the T3 default, takeover, and the former DEV-972 merge blocker.
+    - `npm ci`, lint and 238 targeted tests passed. The live QIS queue contains none of the four original entries. Full test and smoke suites stay with the merge job.
+    - Filed DEV-1020 for the fallback deadline dropped when a dependency closes. DEV-1018 already tracks the separate takeover edge case.
+  report:
+    commits:
+    - hash: 07e30bd8b
+      what: reviewed signed fallback retry rework
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace (affected integration modules)
+      result: passed
+      reason: 149 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (fallback, usage, pause, hold, orphan, active, settle, t3)
+      result: passed
+      reason: 89 tests
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: Lint components (frontend and smoke typecheck, oxlint, ESLint, Prettier, all-features Clippy, cargo fmt)
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Live QIS queue read
+      result: passed
+      reason: none of the four original entries pending
+    - command: T3 command prefix arguments regression
+      result: not_run
+      reason: code-path finding, fixture still needed
+    - command: Full test:agent and smoke
+      result: not_run
+      reason: merge checks under DEV-797
+    next: Preserve the T3 launch arguments for settlement and add a regression that releases Claude before Codex resets.
+- date: 2026-12-03T10:51:05.821993+00:00
+  author: claude
+  text: |-
+    Review finding fixed: settling the paused thread now passes the t3 command's arguments.
+
+    - Review read HEAD `07e30bd8b`.
+    - `t3_thread_api::settle_thread` takes `args`, and `send`, `issue_session`, `revoke_session` and `t3()` put them before each subcommand. `session_t3_cli` keeps the args that `launch_command()` returns. Other callers pass `&[]`, so they behave as before. Host routing is unchanged: a hosted thread still goes over ssh first.
+    - New unit test `settle_runs_the_t3_command_with_its_arguments` in `t3_thread_api.rs` settles with `/bin/sh` plus a t3 script against the fake server. Without the args it fails with `/bin/sh: auth: No such file or directory`.
+    - An end-to-end fixture as the review asked isn't possible yet. harnessmux 0.5.0 runs its own `thread show` without the args (`backend/t3.rs:769`), so a job on such a profile fails before it reaches the usage-limit pause. I tried it: no retry is queued.
+    - Filed DEV-1021 for the remaining argument drops: lotar's global `t3_launch` callers and harnessmux's `thread show`.
+    - Amended into the one signed commit, now `50bd3ff46`. No `small-diff` tag, so tags are unchanged.
+  report:
+    commits:
+    - hash: 50bd3ff46
+      what: settlement passes the t3 command's arguments
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(settle_runs_the_t3_command_with_its_arguments)' without the args
+      result: failed
+      reason: 'as expected, /bin/sh: auth: No such file or directory'
+    - command: cargo nextest run --workspace -E 'binary(integration) & test(/dev503_|dev892_|agent_safety|dev320_|dev528_|dev763_|dev771_|dev800_|dev881_|dev944_|dev1000_|kept|settle|resumed/)'
+      result: passed
+      reason: 163 tests
+    - command: cargo nextest run -p lotar-agent (fallback, usage, pause, hold, orphan, active, settle, t3, kept, rename, stop)
+      result: passed
+      reason: 100 tests
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check on changed files
+      result: passed
+    - command: end-to-end fixture with a /bin/sh plus args profile
+      result: not_run
+      reason: harnessmux 0.5.0 drops the args in thread show, so such a job fails before any usage-limit pause; tracked in DEV-1021
+    - command: full lint, test:agent, smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+- date: 2026-12-03T11:01:35.194517+00:00
+  author: codex
+  text: |-
+    Review: passed for `50bd3ff46`.
+
+    - Reviewed the full diff against `main`, the ticket and related decisions, and the touched-file history. The regression covers Claude held → Codex limited → Claude released → a fresh Claude thread. The reverse reset order, the profile-specific T3 home, the project default, takeover, and the former `dev892` merge blocker also passed.
+    - `agent_job_service.rs:7161` carries the T3 command prefix through to settlement. `t3_thread_api.rs:55` still routes hosted threads over SSH first. The fix log shows the prefix test failed before the change, and it passed here. Harnessmux's separate `thread show` argument drop prevents the prefixed-command end-to-end fixture and is tracked in DEV-1021.
+    - `npm ci`, `npm run lint:agent`, and all 263 targeted tests passed. The persisted QIS queue contains none of the four original entries. Existing follow-ups DEV-1018 and DEV-1020 cover deadline preservation. No new tickets filed.
+  report:
+    commits:
+    - hash: 50bd3ff46
+      what: reviewed signed fallback retry fix
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace (affected integration modules)
+      result: passed
+      reason: 163 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (affected services)
+      result: passed
+      reason: 100 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Persisted QIS queue read
+      result: passed
+      reason: none of the four original entries is pending, taken or parked
+    - command: Prefixed T3 command end-to-end fixture
+      result: not_run
+      reason: Harnessmux 0.5.0 drops the prefix in thread show before the pause; DEV-1021
+    - command: npm run test:agent
+      result: not_run
+      reason: merge gate under DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate under DEV-797
+    next: Run the required merge checks on the reviewed branch.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adae2d831d9eeb491ea2d5ada43bfea547e595fa876a3d879d10c261fc2a82359
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab774a867461efd49ca7cb282e3858b3388eaaee465b1ab19192f404d258fb2c7
@@ -354,6 +503,7 @@ description: |-
 tags:
 - health
 - review-returned
+- review-returned-twice
 custom_fields:
   finding: provider-hold:usage-pause-pins-provider
 history:
@@ -678,3 +828,79 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-03T10:37:57.103310+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:38:09.995522+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T10:40:45.984627+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-986"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020"]}'
+- at: 2026-12-03T10:43:40.121430+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:43:44.507202+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-blocked
+- at: 2026-12-03T10:43:53.049473+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-returned, review-blocked
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-03T10:44:01.632404+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T10:50:55.623197+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020","DEV-1021"]}'
+- at: 2026-12-03T10:51:05.821993+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:51:43.666471+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T11:01:35.194517+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:01:42.801015+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

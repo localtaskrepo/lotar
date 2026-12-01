@@ -35,31 +35,33 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 /// Rename `thread` to `title`. `program` is the `t3` CLI, `env` its
 /// environment; the error says which step failed.
 pub(crate) fn rename_thread(program: &Path, env: &[(String, String)], cwd: &Path, thread: &str, title: &str) -> Result<(), String> {
-    send(program, env, cwd, &rename_command(thread, title))
+    send(program, &[], env, cwd, &rename_command(thread, title))
 }
 
 /// Move `thread` to T3 Code's Settled group. T3 Code never resumes a settled
 /// thread at a usage limit's reset: settling turns its auto-resume off.
-pub(crate) fn settle_thread(program: &Path, env: &[(String, String)], cwd: &Path, thread: &str) -> Result<(), String> {
-    send(program, env, cwd, &command("thread.settle", thread))
+/// `args` go before the `t3` subcommands, as the agent table's command
+/// gives them (`env t3`).
+pub(crate) fn settle_thread(program: &Path, args: &[String], env: &[(String, String)], cwd: &Path, thread: &str) -> Result<(), String> {
+    send(program, args, env, cwd, &command("thread.settle", thread))
 }
 
 /// Stop the run `thread` is running, as T3 Code's Stop button does.
 pub(crate) fn stop_thread(program: &Path, env: &[(String, String)], cwd: &Path, thread: &str, reason: &str) -> Result<(), String> {
     let mut stop = command("thread.stop", thread);
     stop["reason"] = serde_json::Value::from(reason);
-    send(program, env, cwd, &stop)
+    send(program, &[], env, cwd, &stop)
 }
 
-fn send(program: &Path, env: &[(String, String)], cwd: &Path, command: &serde_json::Value) -> Result<(), String> {
+fn send(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, command: &serde_json::Value) -> Result<(), String> {
     let thread = command.get("threadId").and_then(serde_json::Value::as_str).unwrap_or_default();
     if let Some(ssh) = crate::services::agent_hosts::thread_route(thread) {
         return with_remote_session(&ssh, "orchestration:operate", |origin, token| dispatch(origin, token, command));
     }
     let origin = server_origin(env)?;
-    let (session_id, token) = issue_session(program, env, cwd)?;
+    let (session_id, token) = issue_session(program, prefix, env, cwd)?;
     let sent = dispatch(&origin, &token, command);
-    revoke_session(program, env, cwd, &session_id);
+    revoke_session(program, prefix, env, cwd, &session_id);
     sent
 }
 
@@ -120,9 +122,9 @@ fn server_origin(env: &[(String, String)]) -> Result<String, String> {
 }
 
 /// A bearer session that may only operate threads, for two minutes.
-fn issue_session(program: &Path, env: &[(String, String)], cwd: &Path) -> Result<(String, String), String> {
+fn issue_session(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path) -> Result<(String, String), String> {
     let args = ["auth", "session", "issue", "--scope", "orchestration:operate", "--ttl", "2m", "--label", "lotar thread command", "--json"];
-    let output = t3(program, env, cwd, &args)?;
+    let output = t3(program, prefix, env, cwd, &args)?;
     let issued: serde_json::Value = serde_json::from_slice(&output).map_err(|err| format!("`t3 auth session issue` printed no JSON: {err}"))?;
     let field = |name: &str| issued.get(name).and_then(serde_json::Value::as_str).map(str::to_string);
     field("sessionId").zip(field("token")).ok_or_else(|| "`t3 auth session issue` printed no sessionId and token".to_string())
@@ -142,7 +144,7 @@ fn list_session(program: &Path, env: &[(String, String)], cwd: &Path, home: &Pat
     }
     let ttl = format!("{}m", LIST_SESSION_TTL.as_secs() / 60);
     let args = ["auth", "session", "issue", "--scope", "orchestration:read", "--ttl", &ttl, "--label", "lotar thread list", "--json"];
-    let output = t3(program, env, cwd, &args)?;
+    let output = t3(program, &[], env, cwd, &args)?;
     let issued: serde_json::Value = serde_json::from_slice(&output).map_err(|err| format!("`t3 auth session issue` printed no JSON: {err}"))?;
     let token = issued.get("token").and_then(serde_json::Value::as_str).ok_or("`t3 auth session issue` printed no token")?.to_string();
     if let Ok(mut sessions) = LIST_SESSIONS.lock() {
@@ -401,12 +403,13 @@ fn hosted_segment(id: &str) -> String {
 }
 
 /// Revoke the session; it expires within two minutes if this fails.
-fn revoke_session(program: &Path, env: &[(String, String)], cwd: &Path, session_id: &str) {
-    let _ = t3(program, env, cwd, &["auth", "session", "revoke", session_id]);
+fn revoke_session(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, session_id: &str) {
+    let _ = t3(program, prefix, env, cwd, &["auth", "session", "revoke", session_id]);
 }
 
-fn t3(program: &Path, env: &[(String, String)], cwd: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+fn t3(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     let output = Command::new(program)
+        .args(prefix)
         .args(args)
         .envs(env.iter().map(|(key, value)| (key, value)))
         .current_dir(cwd)
@@ -581,6 +584,22 @@ mod tests {
         let refused = dispatch(&origin, "secret", &command("thread.stop", "mcp:abc"));
         assert_eq!(refused, Err("T3 Code refused thread.stop: Thread mcp:abc is archived.".to_string()));
         server.join().unwrap();
+    }
+
+    /// DEV-963: a `t3` command that needs its arguments (`/bin/sh t3.sh`, as `env t3`) gets them before each
+    /// subcommand, so the thread is settled.
+    #[test]
+    fn settle_runs_the_t3_command_with_its_arguments() {
+        let (origin, server) = fake_server(serde_json::json!({"_tag": "Success", "value": {"sequence": 9}}));
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(home.path().join("userdata")).unwrap();
+        std::fs::write(home.path().join("userdata/server-runtime.json"), format!(r#"{{"origin":"{origin}"}}"#)).unwrap();
+        let t3 = home.path().join("t3.sh");
+        std::fs::write(&t3, "case \"$1 $2 $3\" in\n  'auth session issue') echo '{\"sessionId\":\"s1\",\"token\":\"secret\"}' ;;\n  'auth session revoke') ;;\n  *) exit 1 ;;\nesac\n").unwrap();
+        let env = vec![("T3CODE_HOME".to_string(), home.path().to_string_lossy().to_string())];
+        let args = vec![t3.to_string_lossy().to_string()];
+        assert_eq!(settle_thread(Path::new("/bin/sh"), &args, &env, home.path(), "mcp:abc"), Ok(()));
+        assert_eq!(server.join().unwrap()["payload"]["type"], "thread.settle");
     }
 
     #[test]

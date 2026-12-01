@@ -1,16 +1,19 @@
 title: 'Smoke: ui.panel-safety spec''s route callback calls route.fetch after the context is disposed (unhandled rejection under load)'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T02:23:54.717078+00:00
-modified: 2026-12-03T10:30:13.536573+00:00
+modified: 2026-12-03T10:50:31.466300+00:00
 relationships:
   related:
   - DEV-1001
   - DEV-797
   - DEV-967
+  - DEV-962
+  - DEV-898
+  - DEV-989
+  - DEV-1002
 comments:
 - date: 2026-12-03T03:14:18.306503+00:00
   author: claude
@@ -67,6 +70,35 @@ comments:
       result: not_run
       reason: full suite runs at merge under DEV-797
     next: Run the full smoke suite at merge and verify it exits cleanly.
+- date: 2026-12-03T10:36:45.688169+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1014` is in `main`.
+
+    - Rebased `agent/DEV-1014` onto `main` (`3bb2c6ba57ce`): `bd4865b546b0`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `bd4865b546b0`
+    - Amended the pending `.tasks` changes into the merged commit: `96f97dfaf609`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test:ui-panel-safety-route-disposed]`
+  report:
+    commits:
+    - hash: 96f97dfaf
+      what: 'DEV-1014 Smoke: ui.panel-safety spec''s route callback calls route.fetch after the context is disposed (unhandled rejection under load)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-03T10:40:32.390747+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f2a2e1ecfa9792d2a92da9837742210bf0aaf6cba7e868076df6f9a5402e920
 description: 'Found in DEV-1001''s merge (2026-12-02): full `npm run -s smoke` ran 416/416 passed but exited 1 with an unhandled rejection `route.fetch: Request context disposed` at `smoke/tests/ui.panel-safety.smoke.spec.ts:41` (GET /api/config/show?project=PANB in flight at teardown). The spec alone passed 3 of 3 runs; it''s already in the wall-clock group. Check: `npm run -s smoke` has no unhandled errors. Done: the spec drains or ignores routes in flight before teardown (Playwright suggests `await page.unrouteAll({ behavior: ''ignoreErrors'' })`), or the route callback tolerates a disposed context.'
@@ -142,3 +174,58 @@ history:
   - field: relationships
     old: '{"related":["DEV-1001","DEV-797"]}'
     new: '{"related":["DEV-1001","DEV-797","DEV-967"]}'
+- at: 2026-12-03T10:36:45.688169+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:36:47.065581+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-03T10:40:32.390747+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:40:33.324648+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-03T10:41:36.913029+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-03T10:41:37.032932+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff
+- at: 2026-12-03T10:50:21.201688+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-797","DEV-967"]}'
+    new: '{"related":["DEV-1001","DEV-797","DEV-967","DEV-962"]}'
+- at: 2026-12-03T10:50:24.338471+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-797","DEV-967","DEV-962"]}'
+    new: '{"related":["DEV-1001","DEV-797","DEV-967","DEV-962","DEV-898"]}'
+- at: 2026-12-03T10:50:27.399325+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-797","DEV-967","DEV-962","DEV-898"]}'
+    new: '{"related":["DEV-1001","DEV-797","DEV-967","DEV-962","DEV-898","DEV-989"]}'
+- at: 2026-12-03T10:50:31.466300+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-797","DEV-967","DEV-962","DEV-898","DEV-989"]}'
+    new: '{"related":["DEV-1001","DEV-797","DEV-967","DEV-962","DEV-898","DEV-989","DEV-1002"]}'

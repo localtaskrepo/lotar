@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-03T06:46:32.395063+00:00
+modified: 2026-12-03T10:59:21.920286+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1374,6 +1374,9 @@ comments:
     choice:
     - live-wait
     note: 'Same answer as #15 to #144: owner''s ''wait'' (#8) stands. Branch agent/DEV-297 (aee4a18e7) merges once DEV-972 is done (depends-on).'
+- date: 2026-12-03T10:59:21.920286+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aae735f9f3ba76e0f5a61aad34e6c5a8d4b1eff32840c4331e3cbb5f1bdbfb0
@@ -2837,3 +2840,7 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
+- at: 2026-12-03T10:59:21.920286+00:00
+  actor: automation
+  changes:
+  - field: comment_added

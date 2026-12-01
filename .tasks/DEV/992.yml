@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-03T10:19:27.296006+00:00
+modified: 2026-12-03T10:44:41.358882+00:00
 relationships:
   related:
   - DEV-274
@@ -168,6 +168,37 @@ comments:
       result: not_run
       reason: merge runs them under DEV-797
     next: Keep panel recovery available on first failure and delayed Retry, use modal keyboard handling, and cover both cases in Chromium.
+- date: 2026-12-03T10:44:26.730060+00:00
+  author: claude
+  text: |-
+    Rework done: a failed panel download no longer reloads the page, and the error dialog is now a `UiModal` with its focus trap and Escape. Entry: 500.40 kB.
+
+    - Review read HEAD `f95f36bbe`, so this round reworks that commit (now `ea08b1cd6`).
+    - **Reload drops the task** (`view/main.ts`, new `view/utils/chunkLoad.ts`): the panel loads through `loadWithInPlaceRecovery()`. While it runs, the global `vite:preloadError` handler skips its reload, so the error goes to the dialog. This covers the first open in a fresh tab and a failed Retry after the 10-second window. For a tab left open across an upgrade (the case the reload was for), the dialog now has **Reload page**. It reloads with `?taskPanel=<id>`, so the new build opens the same task.
+    - **Focus** (`view/components/TaskPanelHost.vue`): the dialog uses `UiModal` (`role="dialog"`, `size="sm"`, Retry focused first). Tab and Shift+Tab stay inside it, and Escape closes it.
+    - **Tests**: `view/__tests__/TaskPanelHost.load.spec.ts` checks that the load runs in recover-in-place mode, that Tab and Shift+Tab wrap, and that Escape closes the dialog. `smoke/tests/ui.task-panel-load.smoke.spec.ts` no longer pre-seeds the cooldown. It uses a fresh tab and an HTTP 503. It checks for no reload (a window marker survives), Tab wrapping through Retry → Reload page → Close → Retry, and Escape. It also covers a failed Retry with the cooldown set 60 s back, then Retry after the chunk is restored → panel. With the `main.ts` check disabled, the smoke fails (dialog never shows), as the review describes.
+    - Dialog screenshots, light and dark at 1920, 1440 and 390 px: ![light 1440](attachment:DEV-992-dialog-light-1440.31daa08f878e8a8903a88cb0f6b12c5c.png) ![dark 390](attachment:DEV-992-dialog-dark-390.cb8d1edc34a0bdbd1e85c07689f921c5.png). The other four are attached to the ticket.
+    - The **Reload page** button isn't covered by an automated test. jsdom can't navigate, and the smoke run would lose the page under test.
+  report:
+    commits:
+    - hash: ea08b1cd6
+      what: panel chunk out of the entry, load failures recover in a modal dialog
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts TaskPanelHost UiModal App
+      result: passed
+      reason: 41 tests
+    - command: npx vitest run --config smoke/vitest.config.ts ui.task-panel-load ui.relationships
+      result: passed
+      reason: 20 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab1ad32f9d8fb9530c86c19fb7425addc9400c989ade462f56a5252c015b7a0
 - attachment: DEV-992-panel-before.5620b15483bd6f48ab7709f2b4cd598d.png
@@ -178,6 +209,13 @@ references:
 - attachment: DEV-992-panel-dark-390.e6eb0a695d526eaa4121703c4ff41e18.png
 - attachment: DEV-992-load-error-wide.7e2f755010e5cf35c95b0ba57e5c4a34.png
 - attachment: DEV-992-load-error-390.c4ed571b1e52a9b9e71f1347f0c2d9d8.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa30ba9de587438110a48ac29ef3732897dc6ee44e2767aaa7ba9870e8920c747
+- attachment: DEV-992-dialog-light-1920.f94aaf11bbcdaa81191667508c665b91.png
+- attachment: DEV-992-dialog-dark-1920.f520ddfaf0740ba0a416f676a8b0398e.png
+- attachment: DEV-992-dialog-light-1440.31daa08f878e8a8903a88cb0f6b12c5c.png
+- attachment: DEV-992-dialog-dark-1440.dbc1f0c0047d3e2462de554d2c4d8fd3.png
+- attachment: DEV-992-dialog-light-390.cdad2088cfe53f19ee3daa624e605d18.png
+- attachment: DEV-992-dialog-dark-390.cb8d1edc34a0bdbd1e85c07689f921c5.png
 description: 'Found while fixing DEV-952 (2026-12-02): on main f1cad40c7, `vite build` warns that `assets/index-*.js` is 748.63 kB, above the 520 kB limit DEV-274 set in `vite.config.mts` (it was ~513 kB then). Check: `npx vite build` prints the chunk-size warning (after DEV-952 lands: ''[plugin lotar-chunk-size-guard] ... above the 520 kB limit''). Done when the entry chunk is back under the limit, e.g. by moving more out of the entry with lazy imports, or the owner sets a new limit with a reason.'
 tags:
 - health
@@ -351,3 +389,57 @@ history:
   - field: tags
     old: health, ui, review-returned, review-blocked
     new: health, ui, review-returned, review-returned-twice
+- at: 2026-12-03T10:40:12.074024+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T10:40:14.221903+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa30ba9de587438110a48ac29ef3732897dc6ee44e2767aaa7ba9870e8920c747
+- at: 2026-12-03T10:44:15.542662+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-992-dialog-light-1920.f94aaf11bbcdaa81191667508c665b91.png
+- at: 2026-12-03T10:44:15.595279+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-992-dialog-dark-1920.f520ddfaf0740ba0a416f676a8b0398e.png
+- at: 2026-12-03T10:44:15.648694+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-992-dialog-light-1440.31daa08f878e8a8903a88cb0f6b12c5c.png
+- at: 2026-12-03T10:44:15.699309+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-992-dialog-dark-1440.dbc1f0c0047d3e2462de554d2c4d8fd3.png
+- at: 2026-12-03T10:44:15.750650+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-992-dialog-light-390.cdad2088cfe53f19ee3daa624e605d18.png
+- at: 2026-12-03T10:44:15.803298+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-992-dialog-dark-390.cb8d1edc34a0bdbd1e85c07689f921c5.png
+- at: 2026-12-03T10:44:26.730060+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:44:41.358882+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

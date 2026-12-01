@@ -1,0 +1,36 @@
+title: 'T3 calls drop the t3 command''s arguments: an agent table or profile command such as env t3 can''t reach T3 Code'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T10:50:54.250361+00:00
+modified: 2026-12-03T10:50:56.130220+00:00
+relationships:
+  related:
+  - DEV-963
+description: |-
+  Found (DEV-963 review, 2026-12-03): a t3 command with arguments (`command = ["env", "t3"]`, or a profile `command: /usr/bin/env` with `args: [t3]`) loses them on most T3 calls.
+
+  - lotar: `t3_launch` in `crates/lotar-agent/src/services/agent_job_service.rs` drops what `launch_command()` returns as args. Every `t3_cli` caller then runs the bare program: `t3_thread_show`, `resumed::list_threads`, `kept.rs` settle and rename, `stop_thread`, `project_default`, `t3_state`. DEV-963 passes them only when it settles a paused fallback thread (`settle_thread` takes `args`).
+  - harnessmux 0.5.0: `backend/t3.rs:769` runs `thread show` as `cli.program` without `cli.args`, so a T3 job on such a command fails with "could not read the T3 Code thread … with `t3 thread show`". That fix belongs in harnessmux; lotar picks it up when it updates the dependency.
+
+  Check: a T3 profile with `command: /bin/sh` and `args: [<path to t3>]` runs a job end to end, and lotar's thread reads, settles, renames and stops reach T3 Code.
+
+  Done: every lotar T3 CLI call passes the command's args before the subcommand (`T3Cli` carries them), and harnessmux's `thread show` does too (filed there or updated).
+tags:
+- health
+custom_fields:
+  finding: t3-command-args:t3-calls-drop-args
+history:
+- at: 2026-12-03T10:50:55.622771+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-963"]}'
+- at: 2026-12-03T10:50:56.130220+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

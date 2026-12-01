@@ -46,6 +46,11 @@ pub struct ActiveJob {
     /// resumed runs the job again instead of failing it (DEV-734).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request: Option<crate::api_types::AgentJobCreateRequest>,
+    /// The request before a usage fallback moved the job to another
+    /// provider, so a takeover's pause retries on the profile's usual route
+    /// (DEV-963).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unrouted_request: Option<crate::api_types::AgentJobCreateRequest>,
     /// The agent host the job runs on (DEV-901): it holds a slot there, none
     /// on the Mac.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -586,6 +591,7 @@ mod tests {
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             host: Default::default(),
         };
         register(tasks.path(), &job);

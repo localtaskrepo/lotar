@@ -306,6 +306,12 @@ pub struct AgentQueueEntry {
     /// provider's usage limit runs again after the reset (DEV-584).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_before: Option<String>,
+    /// The entry goes to its profile's usage fallback no earlier than this
+    /// (RFC 3339): its job ran on the fallback and hit that provider's usage
+    /// limit, which resets then. Until then the entry waits for its usual
+    /// provider (DEV-963).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_not_before: Option<String>,
     /// The ticket's priority when the entry was queued: the queue starts the
     /// higher ones first (DEV-786).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -416,6 +422,7 @@ impl AgentQueueEntry {
             commit_retry,
             carried_outcome,
             not_before: None,
+            fallback_not_before: None,
             priority: None,
             pinned: false,
             taken_from: None,
@@ -423,6 +430,12 @@ impl AgentQueueEntry {
             t3_default: None,
             ticket_created: None,
         }
+    }
+
+    /// The entry's own request when the worker moved it to its usage
+    /// fallback: a pause of its job retries this one (DEV-963).
+    pub(crate) fn unrouted_request(&self) -> Option<AgentJobCreateRequest> {
+        self.fallback.is_some().then(|| self.request())
     }
 
     /// Whether its job would start as a merge job, which the disk gate lets pass (DEV-837).
@@ -1699,10 +1712,16 @@ fn entry_route(tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause])
     if pauses.iter().all(|pause| pause.reason == PauseReason::Disk) {
         return QueueRoute::default();
     }
-    let allow_fallback = entry.commit_retry.is_none() && entry.not_before.is_none();
+    let allow_fallback = entry.commit_retry.is_none() && entry.not_before.is_none() && !fallback_waits(entry.fallback_not_before.as_deref());
     let mut route = AgentJobService::queue_route(tasks_dir, &entry.request(), pauses, allow_fallback);
     route.scope.commits |= entry.commit_retry.is_some();
     route
+}
+
+/// Whether a job whose fallback starts no earlier than `until` still keeps
+/// off it (DEV-963).
+pub(crate) fn fallback_waits(until: Option<&str>) -> bool {
+    until.is_some_and(|at| time::parse_rfc3339(at).is_ok_and(|at| at > jiff::Timestamp::now()))
 }
 
 /// How long a pause waits before its next try: `LOTAR_AGENT_PAUSE_RETRY_SECONDS`,
@@ -2793,6 +2812,7 @@ mod tests {
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             host: Default::default(),
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &elsewhere);
@@ -3000,6 +3020,7 @@ mod tests {
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             host: Default::default(),
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &running);

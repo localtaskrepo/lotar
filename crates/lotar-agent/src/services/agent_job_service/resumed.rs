@@ -486,6 +486,8 @@ fn adopt(
                 checks_since: None,
                 assignee_at_start: None,
                 request: Some(request),
+                unrouted_request: None,
+                fallback_not_before: None,
                 commit_retry: None,
                 carried_outcome: None,
                 after_limit: false,

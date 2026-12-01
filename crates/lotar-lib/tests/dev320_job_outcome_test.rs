@@ -195,6 +195,7 @@ fn rest_and_mcp_changes_during_a_job_wait_for_its_end() {
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             host: Default::default(),
         },
     );
@@ -305,6 +306,7 @@ fn setting_the_current_value_back_lets_the_job_completed_rule_decide() {
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             host: Default::default(),
         },
     );
@@ -387,6 +389,7 @@ fn clearing_the_assignee_during_a_job_records_a_cleared_assignee() {
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             host: Default::default(),
         },
     );
@@ -422,6 +425,7 @@ fn an_assignment_recorded_after_the_job_ended_applies_directly() {
         assignee_at_start: None,
         in_setup: false,
         request: None,
+        unrouted_request: None,
         host: Default::default(),
     };
     agent_active_jobs::register(&tasks_dir, &job);
@@ -499,6 +503,7 @@ fn the_outcome_fires_the_updated_and_assigned_rules() {
             assignee_at_start: None,
             in_setup: false,
             request: None,
+            unrouted_request: None,
             host: Default::default(),
         },
     );

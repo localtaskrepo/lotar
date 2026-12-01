@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: codex
-assignee: mallox
+assignee: '@fix'
 created: 2026-11-30T23:41:08.059404+00:00
-modified: 2026-12-02T21:38:50.804338+00:00
+modified: 2026-12-03T10:50:22.208477+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -17,6 +17,8 @@ relationships:
   - DEV-983
   - DEV-307
   - DEV-997
+  - DEV-1014
+  - DEV-972
 comments:
 - date: 2026-11-30T23:45:37.423522+00:00
   author: automation
@@ -189,6 +191,17 @@ comments:
     - key: fix-here
       label: Fix the dev892 test in this merge as its own commit
     recommended: wait
+- date: 2026-12-03T10:50:20.712927+00:00
+  author: mallox
+  text: |-
+    Answer: wait (Wait for DEV-988, then rerun the merge)
+
+    Main is green again (DEV-972 and DEV-1014 Done 12-03), so the merge can run now. Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-1227)
+  answer:
+    to: 2026-12-02T07:46:40.996581+00:00
+    choice:
+    - wait
+    note: 'Main is green again (DEV-972 and DEV-1014 Done 12-03), so the merge can run now. Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-1227)'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14b8b230cbc8423621ac6dd78859b8279f3fa916fcdef74005f6f7f24b4e3c02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A325bd8b30e8e50dc60da0baeb9d6f4f93a49bdbf206b757ee9c82ea0c7ce4277
@@ -389,3 +402,19 @@ history:
   - field: relationships
     old: '{"depends_on":["standards:STD-451"],"related":["DEV-950","DEV-963","DEV-970","DEV-988","DEV-983","DEV-307"]}'
     new: '{"depends_on":["standards:STD-451"],"related":["DEV-950","DEV-963","DEV-970","DEV-988","DEV-983","DEV-307","DEV-997"]}'
+- at: 2026-12-03T10:50:20.712927+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:50:21.202131+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"related":["DEV-950","DEV-963","DEV-970","DEV-988","DEV-983","DEV-307","DEV-997"]}'
+    new: '{"depends_on":["standards:STD-451"],"related":["DEV-950","DEV-963","DEV-970","DEV-988","DEV-983","DEV-307","DEV-997","DEV-1014","DEV-972"]}'
+- at: 2026-12-03T10:50:22.208477+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
