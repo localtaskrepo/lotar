@@ -1,0 +1,21 @@
+/* Diagrams drawn from ```mermaid blocks (utils/mermaid.ts). Here, not in
+   MarkdownContent.vue, so they load with Mermaid and not in every page. */
+.markdown-content .markdown-mermaid {
+    margin: var(--space-2) 0;
+    overflow-x: auto;
+}
+
+.markdown-content .markdown-mermaid svg {
+    max-width: 100%;
+    height: auto;
+}
+
+.markdown-content .markdown-mermaid__error {
+    margin: calc(-1 * var(--space-1)) 0 var(--space-2);
+    color: var(--color-danger);
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    /* Mermaid's message points at the error with a caret on its own line. */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

@@ -1,6 +1,7 @@
 <template>
   <!-- eslint-disable vue/no-v-html -- html comes from renderMarkdown, which sanitizes with DOMPurify -->
   <div
+    ref="root"
     class="markdown-content"
     v-bind="$attrs"
     @click="onClick"
@@ -17,6 +18,20 @@
     </template>
   </div>
   <!-- eslint-enable vue/no-v-html -->
+  <!-- Inside the description's edit area: keep presses on Try again to itself. -->
+  <p
+    v-if="diagramError"
+    class="markdown-content__diagram-error"
+    role="alert"
+    data-testid="markdown-mermaid-load-error"
+    @click.stop
+    @pointerdown.stop
+    @keydown.enter.stop
+    @keydown.space.stop
+  >
+    Diagrams didn't load: {{ diagramError }}
+    <button type="button" class="btn small" @click="drawDiagrams">Try again</button>
+  </p>
   <TaskHoverCard v-if="hoverTask && hoverAnchor" :task="hoverTask" :anchor="hoverAnchor" :fields="hoverFields" />
 </template>
 
@@ -38,13 +53,14 @@ function loadPreview(id: string, fetch: (id: string) => Promise<TaskDTO>): Promi
 </script>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, shallowRef, useTemplateRef, watch } from 'vue'
 import { routerKey } from 'vue-router'
 import { api } from '../api/client'
 import { lookupFile } from '../composables/useFileReferences'
 import { useFileViewer } from '../composables/useFileViewer'
 import { useProjectNames } from '../composables/useProjectNames'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
+import { loadWithInPlaceRecovery } from '../utils/chunkLoad'
 import {
   FILE_END_LINE_ATTRIBUTE,
   FILE_LINE_ATTRIBUTE,
@@ -186,6 +202,26 @@ function hideCard() {
 
 // A re-render replaces the links, so the hovered one is gone.
 watch(html, hideCard)
+
+// ```mermaid blocks become diagrams once the html is in the page. The
+// renderer, its styles and Mermaid load only then (DEV-952).
+// A failed download shows an error with a retry, and the blocks stay code.
+const root = useTemplateRef<HTMLElement>('root')
+const diagramError = shallowRef('')
+
+async function drawDiagrams() {
+  const element = root.value
+  if (!element?.querySelector('pre > code.language-mermaid')) return
+  diagramError.value = ''
+  try {
+    await (await loadWithInPlaceRecovery(() => import('../utils/mermaid'))).drawDiagrams(element)
+  } catch (error) {
+    if (element !== root.value) return
+    diagramError.value = (error instanceof Error ? error.message : String(error)).trim() || 'download failed'
+  }
+}
+
+watch([html, root], () => void drawDiagrams(), { flush: 'post', immediate: true })
 </script>
 
 <style scoped>
@@ -260,6 +296,17 @@ watch(html, hideCard)
 
 .markdown-content :deep(th) {
   background: var(--color-surface);
+}
+
+.markdown-content__diagram-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  color: var(--color-danger);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
 }
 
 .markdown-content :deep(blockquote) {

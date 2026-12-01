@@ -237,6 +237,28 @@ lotar comment AUTH-1 --review block --commit 5b7385dc \
 - The comment's `text` starts with "Review passed." or "Review blocked." (with " at <commit>"), then the summary, then the findings in prose, blocking ones first, so `lotar show`, older lotar versions and agents reading the YAML see everything. `lotar comment <ID>` and `lotar show` mark the comment `[review: pass]` or `[review: block]`.
 - The stored comment adds `review: { verdict, commit?, findings?: [{summary, file?, line?, blocking?}] }`; REST (`POST /api/tasks/comment`) and MCP (`task_comment_add`) take the same `review` field, with `text` as the summary.
 
+## Diagrams
+
+Comment and description text is Markdown. In the web UI, a fenced ```` ```mermaid ```` block is drawn as a [Mermaid](https://mermaid.js.org) diagram: flowcharts, sequence and state diagrams, and Mermaid's other diagram types. Text views (`lotar show`, `lotar comment`, MCP, REST) keep the block as code, so agents and older versions still read it.
+
+````bash
+lotar comment DEV-12 -F - <<'EOF'
+How a fix job ends:
+
+```mermaid
+flowchart LR
+  fix[Fix agent] --> review{Review}
+  review -- pass --> merge[Merge agent]
+  review -- block --> fix
+```
+EOF
+````
+
+- Diagrams follow the light or dark mode and shrink to the page width.
+- Labels are plain text: Mermaid runs with `securityLevel: 'strict'`, so a diagram can't run scripts or open links.
+- A block Mermaid can't read stays code, with Mermaid's error below it ("Diagram not drawn: …").
+- The page loads Mermaid only when it shows a diagram.
+
 ## Notes
 
 - Each comment stores a UTC timestamp (RFC3339), its author and the text. The author is the identity the history records as actor (`default_reporter` such as `LOTAR_DEFAULT_REPORTER`, then git or system user; see [Identity & Users](./identity.md)). Comments written before lotar stored authors have no `author` and show without one.

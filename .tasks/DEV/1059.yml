@@ -1,12 +1,14 @@
 title: 'Design round: redesign lotar''s web UI with the design pilot'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T12:41:38.547389+00:00
-modified: 2026-12-06T21:51:05.893082+00:00
+modified: 2026-12-06T22:01:01.622841+00:00
 relationships:
+  blocks:
+  - DEV-1118
   related:
   - DEV-1061
   - DEV-1063
@@ -76,9 +78,114 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): merge stopped on 4 failing smoke tests after 3 runs; a fix agent adapts the layout or tests and moves the design JPGs from git to ticket attachments.'
+- date: 2026-12-06T22:00:41.764719+00:00
+  author: claude
+  text: |-
+    Fixed the 4 smoke failures and moved the design files to ticket attachments. Branch amended to `3b40465bc`.
+
+    - **Delayed root reload (`ui.relationships:1348`)**: a real glitch. While the new root loads, the stale graph showed "The focal task could not be uniquely identified", pushing the plot down 49 px. The old, longer page hid it through scroll anchoring. It now stays hidden while the view is stale (`view/components/DependencyGraph.vue`).
+    - **Drag at 390 px (`ui.backlog-order:182`)**: the sticky top bar and fixed bottom nav covered rows scrolled into view. Phones now get `scroll-padding` for both bars, so focus, links and drags stop clear of them (`view/styles.css`).
+    - **Nav next to New task (`ui.relationships:460`) and problem-card preview (`:1407`)**: both measured the old horizontal `.topbar`. They now check the intent in both layouts: the nav doesn't overlap the button, and the preview's top isn't covered (`elementFromPoint`).
+    - **Phone More sheet (review finding)**: it's now opaque with no blur, Close comes first and stays on top, rows are 40 px, and Escape or a tap outside closes it. Unit test in `view/__tests__/App.spec.ts`. I checked it in Chromium at 390 px, light and dark (`after-more-sheet-*-390.png`).
+    - **Design files**: the 69 shots, the README (brief, critique, selection) and `dev-1059-design-previews.zip` (the HTML previews with `data.js`) are attached here. I removed `docs/design/web-ui-2026-12/` from the branch. I amended the single unpushed commit, so the JPGs aren't in its history either.
+    - **Follow-up**: filed the review's minor finding as [DEV-1118](https://lotar.pyxzl.net/task/DEV-1118) (statusKind substring match). It depends on this ticket.
+    - **Not done here**: the STD-521 outcome record from "Done when" is still open.
+  report:
+    commits:
+    - hash: 3b40465bc
+      what: 'redesign (amended: smoke fixes, More sheet, design files out of git)'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest view/__tests__/App.spec.ts DependencyGraph.spec.ts
+      result: passed
+      reason: 82 tests
+    - command: test:smoke:quick:agent smoke/tests/ui.* (after build:web + cargo build)
+      result: passed
+      reason: 230 tests, 81 files
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke (build-first, full)
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: rebase on main, run the merge checks, land'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A03b3d0693e0bf3b6d06338f5d1622bcda620f39af673ccfc4dcef2cc866e60d0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d14eef7690ef33f06e1f0007ad4faed91feb1affe48474ed564b6f5088e6da2
+- attachment: dev-1059-design-previews.f45f9d04174c142b8641370b746717d5.zip
+- attachment: README.8f52c4f6d1ad98c4c1f167f98de9f84b.md
+- attachment: after-agents-dark-1440.d293f9191e549b34bdd0d26c6bf836be.jpg
+- attachment: after-agents-dark-1920.bc575b23b7b7a67624de0c13b4127d24.jpg
+- attachment: after-agents-dark-390.ada7943cbde4b7b6c802194d9d2a3842.jpg
+- attachment: after-agents-light-1440.65fc9a19c8503896aaa5f646a5f84e4b.jpg
+- attachment: after-agents-light-1920.d6dac10720d4a549cda0aef5fa24ddbe.jpg
+- attachment: after-agents-light-390.3e06113e64654baf545b1d1323a9e904.jpg
+- attachment: after-board-dark-1440.139cee0ada03e86b9e5fb83cab2b0758.jpg
+- attachment: after-board-dark-1920.293075f69982311608a3a01cd80dca1f.jpg
+- attachment: after-board-dark-390.fcdd0f30b2d422ddffd38f4da658bc6b.jpg
+- attachment: after-board-light-1440.a004ca4647185347d699ffb0bcad7b4f.jpg
+- attachment: after-board-light-1920.d051e4b1cb434328d88fbdf119e7dd51.jpg
+- attachment: after-board-light-390.ec2a2b4b436ec71d44f4bda54abd2761.jpg
+- attachment: after-list-dark-1440.a8c9b8192823f0e4bf3e173443079716.jpg
+- attachment: after-list-dark-1920.d1f259d6fbdfa98b572bbcc27f14d0b3.jpg
+- attachment: after-list-dark-390.4308233d6511efff46406791ca89d368.jpg
+- attachment: after-list-light-1440.9f2b0c41f1333f894e7d3ee967317c36.jpg
+- attachment: after-list-light-1920.dfb87f8eebeecd3bc458e43b417a5215.jpg
+- attachment: after-list-light-390.aa964cc9e646cbd8343b327fa72e1180.jpg
+- attachment: after-task-dark-1440.8bf47b78d506b058c8132d9415824cec.jpg
+- attachment: after-task-dark-1920.ea8c6c6b1f73c8e35ffd796ad17190ef.jpg
+- attachment: after-task-dark-390.bb76630382912fc64364def1b92e4877.jpg
+- attachment: after-task-light-1440.1835284f5a65e7cf56f73aadcd3d771d.jpg
+- attachment: after-task-light-1920.a14e5189578664b58fa082b6a03ce114.jpg
+- attachment: after-task-light-390.8fff5c11e5152f9753a6946d0c3ffa03.jpg
+- attachment: before-agents-dark-1440.429c952fbc1e766eeeff0d9a6e0e538d.jpg
+- attachment: before-agents-dark-1920.8c3fe3fdf7cfe1fde34da549edc6f6d7.jpg
+- attachment: before-agents-dark-390.143a406939348654d6b05cf6a96b0c24.jpg
+- attachment: before-agents-light-1440.1b0fb901292156dace878a93016327a0.jpg
+- attachment: before-agents-light-1920.630b07f83c7363d7ae81e8d99ca3afc4.jpg
+- attachment: before-agents-light-390.735fa4db66edf45523a83b250f72bde7.jpg
+- attachment: before-board-dark-1440.ea7dd283533d51eac37f0fba2e79d979.jpg
+- attachment: before-board-dark-1920.1e044d2ea07cf323ee1ad191a4d9b587.jpg
+- attachment: before-board-dark-390.02ed098ebb5d26fc155c61d5bae8cd0c.jpg
+- attachment: before-board-light-1440.48d98d94687b0edd4fd8bce10a97a312.jpg
+- attachment: before-board-light-1920.aeca8d9259a9dfb324e21b9faad949ff.jpg
+- attachment: before-board-light-390.88baf9eba26ebed630a7db3e2edcafb1.jpg
+- attachment: before-list-dark-1440.97268978b0fb1eed391979396b959e3f.jpg
+- attachment: before-list-dark-1920.01bb2a88b7467a33429fe910987be211.jpg
+- attachment: before-list-dark-390.bb72427a12c656e5e35a11bb9d6f5c36.jpg
+- attachment: before-list-light-1440.f7fdc1bd0d9f2658397cbf5cb12398e1.jpg
+- attachment: before-list-light-1920.4e701ce27315de29121e474d8a668d0b.jpg
+- attachment: before-list-light-390.2a32a5324a5aa6f562aca3c5e8d476ba.jpg
+- attachment: before-task-dark-1440.834f335b1c23c5df6393dc28101de615.jpg
+- attachment: before-task-dark-1920.69ef16c50722fadff28b0f01cf444289.jpg
+- attachment: before-task-dark-390.813a48d6024a1a9b18e2fe4d825c126c.jpg
+- attachment: before-task-light-1440.1122fd912b1347f23ad6d98431f46d5e.jpg
+- attachment: before-task-light-1920.23efc4162f35a33ed2eb42639a18b955.jpg
+- attachment: before-task-light-390.0416624d6dd6bf49c5092ecfa5066f93.jpg
+- attachment: preview-a-ledger-dark-1440.78c591cdb9ae07d2503977ae8b83277f.png
+- attachment: preview-a-ledger-dark-390.321da57ca7c4b76bb881fa272858deaf.png
+- attachment: preview-a-ledger-light-1440.06b3c5dc0e53457298a7e10ffaa66db2.png
+- attachment: preview-a-ledger-light-390.878ff1aec31b7d084ef452821f6ea87e.png
+- attachment: preview-b-triage-dark-1440.f305dbbe44fcc66d3bd5bfa3a8e3520b.png
+- attachment: preview-b-triage-light-1440.bd7db50580c0db9d68d340b11426b4f5.png
+- attachment: preview-b-triage-light-390.4e0689794f14a42dc957a1cd1398343a.png
+- attachment: preview-c-console-dark-1440.db8dd732dcdfbe8d00e2ad57a6212aa1.png
+- attachment: preview-c-console-light-1440.4eb9c1f09fb72d09c8f2ffc500ade1b2.png
+- attachment: preview-c-console-light-390.61f2934f789ca406121344dee2ccc16e.png
+- attachment: prototype-dark-390.d6cc4e09ea1ca52d4d8f08f0233c65c9.png
+- attachment: prototype-empty-1440.d00066fbe785616c5ba90eb6e40a0fd6.png
+- attachment: prototype-error-1440.09a155ee50a85b45fc295cfb5f78836d.png
+- attachment: prototype-error-390.bc11b5bd36c3b3dd136b5d7dea779291.png
+- attachment: prototype-list-1920.1d4c11021797ed66032478f35c957db9.png
+- attachment: prototype-list-390.fa335d7b624e128a639813ea50a525ab.png
+- attachment: prototype-loading-1440.577ec1390d1eb03377a039cf6934c667.png
+- attachment: prototype-long-1440.06f4fbd95a1308f84c8fe7390707f78e.png
+- attachment: prototype-long-390.3e6e6c292ef62622f5b2c576a4397944.png
+- attachment: prototype-open-1440.c5a0f31984e889b56d95a909819152af.png
+- attachment: prototype-open-dark-1440.92499fcee6054620eff5e05854e976b8.png
+- attachment: after-more-sheet-light-390.6014a052d2a0f897a5f34e0787c1aa97.png
+- attachment: after-more-sheet-dark-390.50505bb0c09dc5100aae605bbac06a94.png
 description: |-
   Redesign lotar's web UI (view/). It is public, so other people run it for their own projects. Scope: the task list, a task, the board, and the agent jobs and their logs; add other screens once the selected direction holds up. The main task is seeing what is going on and acting on one ticket quickly, on a computer and on a phone.
 
@@ -225,3 +332,386 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d14eef7690ef33f06e1f0007ad4faed91feb1affe48474ed564b6f5088e6da2
+- at: 2026-12-06T21:59:43.028861+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-1059-design-previews.f45f9d04174c142b8641370b746717d5.zip
+- at: 2026-12-06T21:59:43.083067+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:README.8f52c4f6d1ad98c4c1f167f98de9f84b.md
+- at: 2026-12-06T21:59:47.463114+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-dark-1440.d293f9191e549b34bdd0d26c6bf836be.jpg
+- at: 2026-12-06T21:59:47.517798+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-dark-1920.bc575b23b7b7a67624de0c13b4127d24.jpg
+- at: 2026-12-06T21:59:47.571647+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-dark-390.ada7943cbde4b7b6c802194d9d2a3842.jpg
+- at: 2026-12-06T21:59:47.632933+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-light-1440.65fc9a19c8503896aaa5f646a5f84e4b.jpg
+- at: 2026-12-06T21:59:47.697831+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-light-1920.d6dac10720d4a549cda0aef5fa24ddbe.jpg
+- at: 2026-12-06T21:59:47.754053+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-light-390.3e06113e64654baf545b1d1323a9e904.jpg
+- at: 2026-12-06T21:59:47.815125+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-dark-1440.139cee0ada03e86b9e5fb83cab2b0758.jpg
+- at: 2026-12-06T21:59:47.869355+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-dark-1920.293075f69982311608a3a01cd80dca1f.jpg
+- at: 2026-12-06T21:59:47.922964+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-dark-390.fcdd0f30b2d422ddffd38f4da658bc6b.jpg
+- at: 2026-12-06T21:59:47.977810+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-light-1440.a004ca4647185347d699ffb0bcad7b4f.jpg
+- at: 2026-12-06T21:59:48.036747+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-light-1920.d051e4b1cb434328d88fbdf119e7dd51.jpg
+- at: 2026-12-06T21:59:48.093570+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-light-390.ec2a2b4b436ec71d44f4bda54abd2761.jpg
+- at: 2026-12-06T21:59:48.155324+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-dark-1440.a8c9b8192823f0e4bf3e173443079716.jpg
+- at: 2026-12-06T21:59:48.217823+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-dark-1920.d1f259d6fbdfa98b572bbcc27f14d0b3.jpg
+- at: 2026-12-06T21:59:48.269623+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-dark-390.4308233d6511efff46406791ca89d368.jpg
+- at: 2026-12-06T21:59:48.325761+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-light-1440.9f2b0c41f1333f894e7d3ee967317c36.jpg
+- at: 2026-12-06T21:59:48.382564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-light-1920.dfb87f8eebeecd3bc458e43b417a5215.jpg
+- at: 2026-12-06T21:59:48.438972+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-light-390.aa964cc9e646cbd8343b327fa72e1180.jpg
+- at: 2026-12-06T21:59:48.505766+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-dark-1440.8bf47b78d506b058c8132d9415824cec.jpg
+- at: 2026-12-06T21:59:48.557967+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-dark-1920.ea8c6c6b1f73c8e35ffd796ad17190ef.jpg
+- at: 2026-12-06T21:59:48.609729+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-dark-390.bb76630382912fc64364def1b92e4877.jpg
+- at: 2026-12-06T21:59:48.662282+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-light-1440.1835284f5a65e7cf56f73aadcd3d771d.jpg
+- at: 2026-12-06T21:59:48.716787+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-light-1920.a14e5189578664b58fa082b6a03ce114.jpg
+- at: 2026-12-06T21:59:48.773948+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-light-390.8fff5c11e5152f9753a6946d0c3ffa03.jpg
+- at: 2026-12-06T21:59:48.832169+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-dark-1440.429c952fbc1e766eeeff0d9a6e0e538d.jpg
+- at: 2026-12-06T21:59:48.887833+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-dark-1920.8c3fe3fdf7cfe1fde34da549edc6f6d7.jpg
+- at: 2026-12-06T21:59:48.940681+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-dark-390.143a406939348654d6b05cf6a96b0c24.jpg
+- at: 2026-12-06T21:59:48.992916+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-light-1440.1b0fb901292156dace878a93016327a0.jpg
+- at: 2026-12-06T21:59:49.043804+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-light-1920.630b07f83c7363d7ae81e8d99ca3afc4.jpg
+- at: 2026-12-06T21:59:49.098451+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-light-390.735fa4db66edf45523a83b250f72bde7.jpg
+- at: 2026-12-06T21:59:49.148805+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-dark-1440.ea7dd283533d51eac37f0fba2e79d979.jpg
+- at: 2026-12-06T21:59:49.203433+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-dark-1920.1e044d2ea07cf323ee1ad191a4d9b587.jpg
+- at: 2026-12-06T21:59:49.254930+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-dark-390.02ed098ebb5d26fc155c61d5bae8cd0c.jpg
+- at: 2026-12-06T21:59:49.306007+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-light-1440.48d98d94687b0edd4fd8bce10a97a312.jpg
+- at: 2026-12-06T21:59:49.358976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-light-1920.aeca8d9259a9dfb324e21b9faad949ff.jpg
+- at: 2026-12-06T21:59:49.410899+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-light-390.88baf9eba26ebed630a7db3e2edcafb1.jpg
+- at: 2026-12-06T21:59:49.463967+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-dark-1440.97268978b0fb1eed391979396b959e3f.jpg
+- at: 2026-12-06T21:59:49.515918+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-dark-1920.01bb2a88b7467a33429fe910987be211.jpg
+- at: 2026-12-06T21:59:49.570234+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-dark-390.bb72427a12c656e5e35a11bb9d6f5c36.jpg
+- at: 2026-12-06T21:59:49.627180+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-light-1440.f7fdc1bd0d9f2658397cbf5cb12398e1.jpg
+- at: 2026-12-06T21:59:49.691809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-light-1920.4e701ce27315de29121e474d8a668d0b.jpg
+- at: 2026-12-06T21:59:49.745490+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-light-390.2a32a5324a5aa6f562aca3c5e8d476ba.jpg
+- at: 2026-12-06T21:59:49.798410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-dark-1440.834f335b1c23c5df6393dc28101de615.jpg
+- at: 2026-12-06T21:59:49.853105+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-dark-1920.69ef16c50722fadff28b0f01cf444289.jpg
+- at: 2026-12-06T21:59:49.905256+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-dark-390.813a48d6024a1a9b18e2fe4d825c126c.jpg
+- at: 2026-12-06T21:59:49.958388+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-light-1440.1122fd912b1347f23ad6d98431f46d5e.jpg
+- at: 2026-12-06T21:59:50.018555+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-light-1920.23efc4162f35a33ed2eb42639a18b955.jpg
+- at: 2026-12-06T21:59:50.077437+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-light-390.0416624d6dd6bf49c5092ecfa5066f93.jpg
+- at: 2026-12-06T21:59:50.137046+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-a-ledger-dark-1440.78c591cdb9ae07d2503977ae8b83277f.png
+- at: 2026-12-06T21:59:50.196551+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-a-ledger-dark-390.321da57ca7c4b76bb881fa272858deaf.png
+- at: 2026-12-06T21:59:50.255488+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-a-ledger-light-1440.06b3c5dc0e53457298a7e10ffaa66db2.png
+- at: 2026-12-06T21:59:50.325302+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-a-ledger-light-390.878ff1aec31b7d084ef452821f6ea87e.png
+- at: 2026-12-06T21:59:50.381331+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-b-triage-dark-1440.f305dbbe44fcc66d3bd5bfa3a8e3520b.png
+- at: 2026-12-06T21:59:50.442010+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-b-triage-light-1440.bd7db50580c0db9d68d340b11426b4f5.png
+- at: 2026-12-06T21:59:50.499634+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-b-triage-light-390.4e0689794f14a42dc957a1cd1398343a.png
+- at: 2026-12-06T21:59:50.554456+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-c-console-dark-1440.db8dd732dcdfbe8d00e2ad57a6212aa1.png
+- at: 2026-12-06T21:59:50.608205+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-c-console-light-1440.4eb9c1f09fb72d09c8f2ffc500ade1b2.png
+- at: 2026-12-06T21:59:50.666079+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preview-c-console-light-390.61f2934f789ca406121344dee2ccc16e.png
+- at: 2026-12-06T21:59:50.724047+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-dark-390.d6cc4e09ea1ca52d4d8f08f0233c65c9.png
+- at: 2026-12-06T21:59:50.787586+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-empty-1440.d00066fbe785616c5ba90eb6e40a0fd6.png
+- at: 2026-12-06T21:59:50.846951+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-error-1440.09a155ee50a85b45fc295cfb5f78836d.png
+- at: 2026-12-06T21:59:50.907564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-error-390.bc11b5bd36c3b3dd136b5d7dea779291.png
+- at: 2026-12-06T21:59:50.967+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-list-1920.1d4c11021797ed66032478f35c957db9.png
+- at: 2026-12-06T21:59:51.025122+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-list-390.fa335d7b624e128a639813ea50a525ab.png
+- at: 2026-12-06T21:59:51.080563+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-loading-1440.577ec1390d1eb03377a039cf6934c667.png
+- at: 2026-12-06T21:59:51.135570+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-long-1440.06f4fbd95a1308f84c8fe7390707f78e.png
+- at: 2026-12-06T21:59:51.192619+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-long-390.3e6e6c292ef62622f5b2c576a4397944.png
+- at: 2026-12-06T21:59:51.256355+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-open-1440.c5a0f31984e889b56d95a909819152af.png
+- at: 2026-12-06T21:59:51.312127+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prototype-open-dark-1440.92499fcee6054620eff5e05854e976b8.png
+- at: 2026-12-06T21:59:56.074540+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-more-sheet-light-390.6014a052d2a0f897a5f34e0787c1aa97.png
+- at: 2026-12-06T21:59:56.137262+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-more-sheet-dark-390.50505bb0c09dc5100aae605bbac06a94.png
+- at: 2026-12-06T22:00:24.886147+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1118"]}'
+- at: 2026-12-06T22:00:41.764719+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:01:01.622841+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

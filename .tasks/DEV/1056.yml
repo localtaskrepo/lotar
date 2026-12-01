@@ -5,8 +5,10 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T10:40:55.888353+00:00
-modified: 2026-12-06T21:45:35.889727+00:00
+modified: 2026-12-06T21:56:02.625963+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-138
 comments:
@@ -57,6 +59,44 @@ comments:
     - Failed before the fix: in a scratch worktree with main's `verify_service.rs`, `unreadable_global_config_blocks`, `unreadable_project_config_blocks` and `staged_reads_the_index_not_unreadable_files_on_disk` fail (13/16). Scratch copy removed.
     - Note: these tests run the `lotar` binary. `-p lotar-lib` alone doesn't rebuild it, so the tests run a stale binary and can pass falsely. Build the workspace (`common::workspace_bin` already says so).
     - No minor findings filed, and no stray files.
+- date: 2026-12-06T21:53:36.709008+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1056` is in `main`.
+
+    - Rebase onto `main` changed nothing (`43cc90102595`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `43cc90102595`: https://github.com/localtaskrepo/lotar/actions/runs/47705900938
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1056` onto `main` (`f0d432afb19b`): `7cc365baae9a`
+    - The CI run passed on `43cc90102595`, and the rebase onto `main` was clean: `7cc365baae9a` landed without a new run
+    - Fast-forwarded `main` to `7cc365baae9a`
+    - Amended the pending `.tasks` changes into the merged commit: `e13c886186c2`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: a0a8c6ae4
+      what: 'DEV-1055 Web UI: screen readers don''t announce the change in "N of M questions answered"'
+    - hash: 8a0e6cdd2
+      what: DEV-1100 config set creates a missing project named by default.project
+    - hash: 9e43f15b8
+      what: DEV-1103 Queue test while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue fails while the machine's check lock is held
+    - hash: f0d432afb
+      what: 'DEV-1099 automation run and status read the whole directory above the tasks dir: 30 s with a large parent'
+    - hash: e13c88618
+      what: 'DEV-1056 lotar verify: test a permission-unreadable task/config and a partially staged source file'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47705900938, on `43cc90102595` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47705900938, on `43cc90102595` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47705900938, on `43cc90102595` before a clean rebase'
+- date: 2026-12-06T21:56:02.625963+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A50f84ad0f13036d15bfb171a93f03a67e6bbae298c9401f93729ab212dca64ff
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c9d4b12845588ebd2d36a452257701360e66ca4831873a5933b24002b06488d
@@ -81,7 +121,7 @@ description: |-
   - [ ] The reverse: TODO only in the working tree -> working tree reports it, `--staged` doesn't
   - [ ] Index, Git config, HEAD, stash and status unchanged by every `--staged` run
 tags:
-- merge-retried
+- live-pending
 history:
 - at: 2026-12-05T10:40:57.616570+00:00
   actor: claude
@@ -254,3 +294,22 @@ history:
   - field: tags
     old: merge-retried, review-passed
     new: merge-retried
+- at: 2026-12-06T21:53:36.709008+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:53:37.812306+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: merge-retried
+    new: live-pending
+- at: 2026-12-06T21:55:59.796279+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T21:56:02.625963+00:00
+  actor: automation
+  changes:
+  - field: comment_added

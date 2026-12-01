@@ -1,11 +1,10 @@
 title: 'Epics: a child''s agent job prompt includes the epic''s description and goal'
-status: Todo
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-05T12:48:21.165845+00:00
-modified: 2026-12-06T20:24:44.074023+00:00
+modified: 2026-12-06T21:54:04.957044+00:00
 relationships:
   related:
   - DEV-997
@@ -113,16 +112,17 @@ comments:
     - Comment #5: `agent/DEV-1062` fast-forwarded into `main` (`5afa056c2`), CI passed (lint:agent, test:agent, smoke).
     - `main` has the epic section (`EPIC_DESCRIPTION_CHARS = 2000` in `crates/lotar-agent/src/services/agent_job_service.rs`, test for the cut) and `docs/help/agent.md`.
     - Done criteria met: title, bounded description, siblings; tests for size bound and missing parent (#4).
+- date: 2026-12-06T21:53:56.159896+00:00
+  author: claude
+  text: 'Closed as Done: merged commit `5afa056c2` is in `main`, which has `EPIC_DESCRIPTION_CHARS` in `crates/lotar-agent/src/services/agent_job_service.rs`.'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A852d6d223957c28fcdefee337b600e39dd4d875d0b7722d4236a9533021f94d6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeda9c8ef8ae8a914103bee44826b8fdf2bbc67a061a737dbf86c5d698a8a1fc6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11eab5f05067f5926f73901aef18c6f26aced6808c4782c9be2d83e43f9225b3
 description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
   Today a job prompt names the parent's ID only (crates/lotar-agent/src/services/agent_job_service.rs:1977-1982). Done when a job on a child gets the epic's title, its description (bounded in size) and the siblings' IDs, titles and status, so agents see the whole goal and what the others do. Tests cover the bounded size and a missing parent.
-tags:
-- merge-retried
-- fix-retried
 history:
 - at: 2026-12-05T12:48:21.861391+00:00
   actor: claude
@@ -237,3 +237,32 @@ history:
   - field: status
     old: HelpNeeded
     new: Todo
+- at: 2026-12-06T21:53:46.288574+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T21:53:49.915120+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11eab5f05067f5926f73901aef18c6f26aced6808c4782c9be2d83e43f9225b3
+- at: 2026-12-06T21:53:56.159896+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:54:03.983426+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-06T21:54:04.957044+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: merge-retried, fix-retried
+    new: ''

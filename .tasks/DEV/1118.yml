@@ -1,0 +1,24 @@
+title: 'Web UI status mark: statusKind matches substrings, so Inactive looks in progress'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T22:00:23.526400+00:00
+modified: 2026-12-06T22:00:26.470090+00:00
+relationships:
+  depends_on:
+  - DEV-1059
+description: 'Found in the DEV-1059 review: `view/utils/statusKind.ts` matches substrings of the status name, so a status named "Inactive" gets the in-progress mark and any name containing "qa" gets the review mark. Match whole words of the name (split CamelCase, spaces, _ and -) instead. Done when `statusKind(''Inactive'')` is open and `statusKind(''Aqua'')` is not review, with unit tests in `view/__tests__/statusKind.spec.ts`.'
+history:
+- at: 2026-12-06T22:00:25.927356+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T22:00:26.470090+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked

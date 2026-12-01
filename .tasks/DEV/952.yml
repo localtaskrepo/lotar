@@ -1,11 +1,11 @@
 title: Comments render Mermaid diagrams
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-06T19:59:48.017277+00:00
+modified: 2026-12-06T21:54:36.945301+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -625,6 +625,25 @@ comments:
     commit: 5d4539f1f
     findings:
     - summary: Entry chunk +1.46 kB raw / +0.56 kB gzip (707.92 vs main 706.46), above the 0.39 kB allowance (#21). Reported as triage asked (#36). Main's own entry being over 520 kB is DEV-1084.
+- date: 2026-12-06T21:53:55.690415+00:00
+  author: claude
+  text: |-
+    Review: passed at `5d4539f1f`. Main moved since review #38 and the branch now conflicts in 2 files; both conflicts are mechanical, and the merged result builds and passes.
+
+    - The commit is the same one review #38 passed. The `review-passed` tag was never set (the tag is `review-no-verdict`), so this run sets it.
+    - `git merge-tree --write-tree main HEAD` (main `9e43f15b8`) conflicts in:
+      - `view/components/MarkdownContent.vue` import line: main's DEV-1084 adds `defineAsyncComponent`, the branch adds `useTemplateRef`. Fix: import both.
+      - `vite.config.mts` `chunkSizeWarningLimit`: take the branch's `Number.POSITIVE_INFINITY` with `chunkSizeGuard()`, which keeps the 520 kB limit. Main's DEV-1084 comment can go into the guard's comment.
+    - I resolved those in a scratch worktree off main, then ran: `npm ci` passed. `vue-tsc` passed. oxlint and eslint on the changed files passed. vitest `mermaid`, `MarkdownContent*`, `chunkLoad`, `TaskPanelHost*` passed (34). `npm run build:smoke` passed. Smoke `ui.mermaid`, `ui.comments` passed (9).
+    - Entry chunk merged: 507.77 kB / gzip 168.98 kB, against main at 506.32 / 168.46. That is +1.45 kB raw, +0.52 kB gzip. Back under the 520 kB limit since DEV-1084. It is still above the 0.39 kB gzip allowance (#21), as reported in #37.
+    - UI: same commit as #38, whose screenshots (light/dark, 1920/1440/390 px) I'm relying on. No new screenshots here. On the merged tree, the smoke tests above cover chart and Mermaid rendering together.
+    - No tickets filed.
+- date: 2026-12-06T21:54:36.945301+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-952` onto `main` conflicts in `view/components/MarkdownContent.vue`, `vite.config.mts`; lotar aborted the rebase, `agent/DEV-952` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
@@ -686,7 +705,6 @@ tags:
 - ui
 - review-returned
 - review-returned-twice
-- review-no-verdict
 history:
 - at: 2026-11-29T21:12:29.526944+00:00
   actor: claude
@@ -1399,3 +1417,29 @@ history:
   - field: tags
     old: ui, review-returned, review-returned-twice
     new: ui, review-returned, review-returned-twice, review-no-verdict
+- at: 2026-12-06T21:53:55.690415+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:53:56.503173+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, review-returned, review-returned-twice, review-no-verdict
+    new: ui, review-returned, review-returned-twice, review-no-verdict, review-passed
+- at: 2026-12-06T21:54:04.665480+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-returned, review-returned-twice, review-no-verdict, review-passed
+    new: ui, review-returned, review-returned-twice
+- at: 2026-12-06T21:54:36.945301+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -1,14 +1,52 @@
 title: 'Board Group by Parent: no test for a parent-less card listed in two parents'' children'
-status: Todo
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T20:32:14.059209+00:00
-modified: 2026-12-06T20:32:18.796959+00:00
+modified: 2026-12-06T21:59:16.315972+00:00
 relationships:
   related:
   - DEV-1068
+comments:
+- date: 2026-12-06T21:58:09.369004+00:00
+  author: claude
+  text: |-
+    Added the missing test: a parent-less card listed by two parents shows once in each lane.
+
+    - `view/__tests__/Board.spec.ts`: ACME-1 and ACME-2 both list ACME-3 in `children`; ACME-3 is exactly `['ACME-3']` in each lane, not in `(none)`, no `fetchOne`
+    - Test-only, no change to `view/pages/Board.vue`, so no screenshots
+    - Mutation check: making `parentKeysFor` keep only the first listing parent fails the new test (reverted)
+    - 26 lines, so no `small-diff` tag
+  report:
+    commits:
+    - hash: 523eb82c0
+      what: test for a parent-less card listed by two parents
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/Board.spec.ts
+      result: passed
+      reason: 30/30
+    - command: npx prettier --check + npx oxlint on the spec
+      result: passed
+    - command: npm run lint (full)
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-06T21:59:10.861810+00:00
+  author: claude
+  text: |-
+    Review: passed. The new test covers what Done when asks and fails without the behaviour.
+
+    - Reviewed `523eb82c0` (only commit on `main..HEAD`, based on main `e13c88618`): +26 lines in `view/__tests__/Board.spec.ts`, no other files
+    - Done when: ACME-1 and ACME-2 both list ACME-3 in `children`; test asserts ACME-3 is exactly `['ACME-3']` in each lane, not in `(none)`, and no `fetchOne`. Matches `parentKeysFor` in `view/pages/Board.vue:1108`
+    - `npm ci` ran fine; `npx vitest run --config view/vitest.config.ts view/__tests__/Board.spec.ts`: 30/30 passed, the DEV-1109 test also alone
+    - Mutation rerun: `listed.slice(0, 1)` in `parentKeysFor` makes the new test fail; reverted, tree clean
+    - `npx prettier --check` and `npx oxlint` on the spec: clean
+    - UI tag, but test-only: no page changed, so no screenshots or app run needed
+    - No findings, no tickets filed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68a07503ce7f88f49c4e3bd4b69cf6394b68b5272dce6b85ec491fc4843bd973
 description: |-
   Found in the review of DEV-1068. Its Done when says: several loaded tasks naming a parent-less card in `children`: it shows in each of their lanes. `parentKeysFor` in `view/pages/Board.vue` does this (seen in the browser: SHOP-3 in both epic lanes), but `view/__tests__/Board.spec.ts` only tests one listing parent.
 
@@ -22,3 +60,49 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T21:57:14.701634+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T21:57:16.708638+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68a07503ce7f88f49c4e3bd4b69cf6394b68b5272dce6b85ec491fc4843bd973
+- at: 2026-12-06T21:58:09.369004+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:58:20.721998+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:59:10.861810+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:59:11.638200+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-06T21:59:16.315972+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui

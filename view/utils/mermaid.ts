@@ -1,0 +1,159 @@
+import { loadWithInPlaceRecovery } from './chunkLoad'
+import './mermaid.css'
+
+/** The part of Mermaid's API lotar uses. */
+export interface MermaidApi {
+    initialize: (config: Record<string, unknown>) => void
+    parse: (text: string) => Promise<unknown>
+    render: (id: string, text: string) => Promise<{ svg: string }>
+}
+
+export type ColorMode = 'light' | 'dark'
+
+/** Code blocks fenced as ```mermaid in rendered markdown. */
+const MERMAID_BLOCK_SELECTOR = 'pre > code.language-mermaid'
+const DIAGRAM_CLASS = 'markdown-mermaid'
+const ERROR_CLASS = 'markdown-mermaid__error'
+
+// Mermaid is large: load it only when a page shows a diagram. A failed
+// download shows with a retry (MarkdownContent.vue), so the stale-chunk reload
+// leaves it alone (DEV-992).
+const loadMermaid = (): Promise<MermaidApi> => loadWithInPlaceRecovery(async () => (await import('mermaid')).default)
+
+// A drawn diagram's source, to draw it again when the mode changes.
+const sources = new WeakMap<Element, string>()
+let nextId = 0
+
+/**
+ * Draw the ```mermaid blocks under `root` as diagrams, and redraw diagrams
+ * drawn in another mode. A block Mermaid can't parse stays code, with its
+ * error below. Loads Mermaid only when there is something to draw; when that
+ * load, or of a diagram type's code, fails, leaves the blocks as they were and
+ * rejects.
+ */
+export async function renderMermaidBlocks(
+    root: ParentNode,
+    mode: ColorMode,
+    load: () => Promise<MermaidApi> = loadMermaid,
+): Promise<void> {
+    const blocks = [...root.querySelectorAll<HTMLElement>(MERMAID_BLOCK_SELECTOR)]
+        .map((code) => code.parentElement)
+        // Skip blocks already failed, or being drawn by an earlier call.
+        .filter((pre): pre is HTMLElement => pre !== null && pre.dataset.mermaid === undefined)
+    const stale = [...root.querySelectorAll<HTMLElement>(`.${DIAGRAM_CLASS}`)].filter(
+        (diagram) => diagram.dataset.mode !== mode && diagram.dataset.mermaid === undefined,
+    )
+    if (!blocks.length && !stale.length) return
+    const elements = [...blocks, ...stale]
+    for (const element of elements) element.dataset.mermaid = 'drawing'
+
+    let mermaid: MermaidApi
+    try {
+        mermaid = await load()
+    } catch (error) {
+        // Mermaid didn't download: leave the blocks as they were, to draw on a retry.
+        for (const element of elements) delete element.dataset.mermaid
+        throw error
+    }
+    // Strict: labels are text, no scripts or click handlers.
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: mode === 'dark' ? 'dark' : 'default' })
+
+    let downloadFailure: Error | null = null
+    for (const element of elements) {
+        const source = sources.get(element) ?? element.textContent
+        const id = `lotar-mermaid-${++nextId}`
+        try {
+            // Parsing downloads the diagram type's code: its failure stays here too.
+            await loadWithInPlaceRecovery(() => mermaid.parse(source))
+            const { svg } = await loadWithInPlaceRecovery(() => mermaid.render(id, source))
+            const diagram = document.createElement('div')
+            diagram.className = DIAGRAM_CLASS
+            diagram.dataset.mode = mode
+            diagram.dataset.testid = 'markdown-mermaid'
+            // Mermaid sanitizes the SVG under securityLevel strict.
+            diagram.innerHTML = svg
+            sources.set(diagram, source)
+            element.replaceWith(diagram)
+        } catch (error) {
+            // A failed render can leave its scratch element in the page.
+            document.getElementById(`d${id}`)?.remove()
+            document.getElementById(id)?.remove()
+            // A diagram that drew before keeps its old colors. A block whose
+            // diagram type didn't download (Mermaid loads it while parsing)
+            // stays code, to draw on a retry.
+            const download = isDownloadError(error)
+            if (element.tagName !== 'PRE' || download) {
+                if (download && element.tagName === 'PRE') downloadFailure ??= error
+                delete element.dataset.mermaid
+                continue
+            }
+            element.dataset.mermaid = 'error'
+            const message = document.createElement('p')
+            message.className = ERROR_CLASS
+            message.dataset.testid = 'markdown-mermaid-error'
+            message.textContent = `Diagram not drawn: ${errorMessage(error)}`
+            element.after(message)
+        }
+    }
+    // Left as code, to draw on a retry (MarkdownContent.vue).
+    if (downloadFailure !== null) throw downloadFailure
+}
+
+/** A chunk download failed, in Chromium, Firefox or Safari, or Vite's CSS preload. */
+function isDownloadError(error: unknown): error is Error {
+    return (
+        error instanceof Error &&
+        /dynamically imported module|Importing a module script failed|Unable to preload CSS/i.test(error.message)
+    )
+}
+
+function errorMessage(error: unknown): string {
+    const text = error instanceof Error ? error.message : String(error)
+    return text.trim() || 'Mermaid could not read it'
+}
+
+/** The page's light/dark mode: utils/theme.ts sets `data-mode` on <html>. */
+function pageMode(): ColorMode {
+    return document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light'
+}
+
+// The draws running, by root, and the calls each has had.
+const running = new Map<ParentNode, { requests: number }>()
+let observer: MutationObserver | null = null
+
+/**
+ * Draw the ```mermaid blocks under `root` in the page's mode, and keep them
+ * in the page's mode. A call while a draw runs for `root` draws again after
+ * it, in the mode the page has then.
+ */
+export async function drawDiagrams(root: ParentNode, load: () => Promise<MermaidApi> = loadMermaid): Promise<void> {
+    if (!observer) {
+        // On a mode change, draw again where a draw runs or a diagram shows.
+        observer = new MutationObserver(() => {
+            const drawn = [...document.querySelectorAll(`.${DIAGRAM_CLASS}`)].map(
+                (diagram) => diagram.closest('.markdown-content') ?? diagram.parentElement,
+            )
+            for (const known of new Set([...running.keys(), ...drawn])) {
+                // A failed load shows where the draw started (MarkdownContent.vue).
+                if (known) drawDiagrams(known, load).catch(() => {})
+            }
+        })
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] })
+    }
+
+    const current = running.get(root)
+    if (current) {
+        current.requests += 1
+        return
+    }
+    const state = { requests: 1 }
+    running.set(root, state)
+    try {
+        for (let done = 0; done < state.requests;) {
+            done = state.requests
+            await renderMermaidBlocks(root, pageMode(), load)
+        }
+    } finally {
+        running.delete(root)
+    }
+}

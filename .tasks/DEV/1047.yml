@@ -1,11 +1,11 @@
 title: Job worktree cleanup runs cargo clean in repos without Cargo.toml
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-retry-after-claude'
+assignee: '@merge'
 created: 2026-12-05T03:15:57.139524+00:00
-modified: 2026-12-06T21:52:50.460865+00:00
+modified: 2026-12-06T21:55:17.595631+00:00
 comments:
 - date: 2026-12-06T19:57:12.629336+00:00
   author: automation
@@ -99,6 +99,18 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Review, then merge; STD-658 brings --if-exists to standards' rule
+- date: 2026-12-06T21:55:09.385790+00:00
+  author: claude
+  text: |-
+    Review: passed. `5443b5e3e` adds `lotar agent worktree run --if-exists <PATH>` and the DEV waiting rule passes `--if-exists Cargo.toml`.
+
+    - Read: the diff (5 files, +43/−6), the ticket, [STD-658](https://standards.pyxzl.net/task/STD-658), `AGENTS.md`, and main's newer commits to the touched files. `git merge-tree main HEAD` shows no conflicts.
+    - `crates/lotar-lib/src/cli/handlers/agent.rs:1001` skips each worktree that lacks the path and prints `Skipped <wt>: it has no Cargo.toml`. A skip is not an error, so the exit status stays 0.
+    - The test in `crates/lotar-lib/tests/agent_safety_test.rs:560` covers both cases: the command is skipped without the file and runs with it. Before this change the flag didn't exist.
+    - Docs (`docs/help/agent.md`) and the comment and args in `.tasks/DEV/automation.yml` match the code.
+    - The "Done when" for non-Rust repos also needs standards' copy of the rule changed. That is filed as STD-658 (Blocked, depends on DEV-1047), to be done after the release. Not a blocker for this merge.
+    - Reran: `npm ci` passed, `cargo nextest run -p lotar-lib --test integration -E 'test(cli_worktree_run)'` passed (1/1), `npm run lint` passed. The full suites were not run; the merge runs them.
+    - No new findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A62d968c0d8079090cc8a8871ab1b31eda0f5f00054dfaf3467b3b651326b2f1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaae3242481556d53d55ddc58d56cdb3446688fdf1e5053a5afba855f37e59045
@@ -233,3 +245,25 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-retry-after-claude'
+- at: 2026-12-06T21:55:09.385790+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:55:10.192847+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, merge-retried, fix-retried
+    new: health, merge-retried, fix-retried, review-passed
+- at: 2026-12-06T21:55:17.595631+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-retry-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, merge-retried, fix-retried, review-passed
+    new: health, merge-retried, fix-retried
