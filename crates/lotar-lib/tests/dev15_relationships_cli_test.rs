@@ -115,6 +115,35 @@ fn check_is_read_only_and_fails_closed_for_missing_and_corrupt_data() {
     assert_eq!(snapshot(workspace.path()), before);
 }
 
+/// DEV-971: soft delete keeps links so restore brings them back; check
+/// warns about them instead of failing.
+#[test]
+fn links_of_soft_deleted_tasks_are_warnings_and_survive_restore() {
+    let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let workspace = tempfile::tempdir_in(sandbox.path()).unwrap();
+    let kept = create(workspace.path(), "Kept");
+    let gone = create(workspace.path(), "Deleted");
+    let added = run(workspace.path(), &["task", "relationships", "add", &kept, &gone, "--kind", "related"]);
+    assert!(added.status.success(), "{}", String::from_utf8_lossy(&added.stderr));
+    let deleted = run(workspace.path(), &["task", "delete", &gone, "--yes"]);
+    assert!(deleted.status.success(), "{}", String::from_utf8_lossy(&deleted.stderr));
+
+    let check = run(workspace.path(), &["--format", "json", "task", "relationships", "check"]);
+    let report = json(&check);
+    assert!(check.status.success(), "{report}");
+    let issues = report["issues"].as_array().unwrap();
+    assert!(issues.iter().any(|issue| issue["code"] == "deleted"), "{report}");
+    assert!(issues.iter().all(|issue| issue["severity"] == "warning"), "{report}");
+
+    let restored = run(workspace.path(), &["task", "restore", &gone]);
+    assert!(restored.status.success(), "{}", String::from_utf8_lossy(&restored.stderr));
+    let check = run(workspace.path(), &["--format", "json", "task", "relationships", "check"]);
+    assert!(check.status.success());
+    assert!(json(&check)["issues"].as_array().unwrap().is_empty());
+    let listed = json(&run(workspace.path(), &["--format", "json", "task", "relationships", &gone]));
+    assert_eq!(listed["relationships"]["related"], serde_json::json!([kept]));
+}
+
 #[test]
 fn repair_preview_revision_guard_and_relationship_field_conversion() {
     let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();

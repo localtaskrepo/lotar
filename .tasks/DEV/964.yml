@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:02:11.779875+00:00
-modified: 2026-12-05T09:07:00.611306+00:00
+modified: 2026-12-05T09:35:49.283292+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-983
   - DEV-972
@@ -19,6 +21,9 @@ relationships:
   - DEV-901
   - DEV-967
   - DEV-987
+  - DEV-1032
+  - DEV-961
+  - DEV-1053
 comments:
 - date: 2026-12-01T16:08:18.472536+00:00
   author: claude
@@ -373,6 +378,33 @@ comments:
 - date: 2026-12-05T09:07:00.611306+00:00
   author: automation
   text: Waited 107 min for the machine's check lock, held by the merge agent of STAF-43 (job job-20261205T023247.504Z-7, pid 69747), since 06:39 UTC; the merge agent starts now.
+- date: 2026-12-05T09:31:33.026491+00:00
+  author: claude
+  text: |-
+    Merged: rebased onto main, conflicts resolved, checks passed, main fast-forwarded to `80b5ec967`. Not pushed yet.
+
+    - **Conflicts (all kept both sides):** new struct fields (DEV-1032 `antigravity_usage`, DEV-901/998 `handed_back`, DEV-963 fallback fields) beside `queue_entry`. DEV-967's `drop(held_lock)` comes before the new `RunEnd::Held` return. A held job on a host also drops its host watch and clears its cut-off mark, like `end_on_host` does. `start_entry` keeps DEV-961's done-ticket check and returns `bool`. `settle_taken` keeps DEV-987's slot release and returns `found`. `restore_taken` frees provider slots only for the entries it restores. In `dev503_harness_jobs_test.rs`, the DEV-987 test and the DEV-964 tests are both kept.
+    - **Adapted to main:** the branch's new unit tests now pass the `disk_held` argument and the new `ActiveJob` fields.
+    - **Test fix:** the first `test:agent` run passed all 2873 tests, then failed to clean up its temp folder (`EACCES`). The DEV-964 unit test made everything in the queue folder read-only, including the `active-*` folder that main now creates there. It now does that only to files. The rerun passed.
+    - **Checks** (all on `8e8189e7d`, the same code as `80b5ec967`): `npm run -s lint:agent`, `npm run -s test:agent` (2873 Rust tests plus the node suites) and `npm run -s smoke` (418 tests) passed.
+    - **Not pushed:** the main checkout has uncommitted `view/components/QuestionPrompt.vue` and an untracked `view/__tests__/QuestionPrompt.spec.ts` (another session's work), so it isn't clean.
+    - **Trust:** not needed, because no rules or config changed.
+    - **Health check:** the ticket's check (set a hold while a job is `starting`, and it must not launch) is covered by the two `dev503` hold tests. Both passed in `test:agent`.
+  report:
+    commits:
+    - hash: 80b5ec967
+      what: DEV-964 rebased onto main and fast-forwarded (with the .tasks files amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Push main once the main checkout's uncommitted QuestionPrompt work is committed
+- date: 2026-12-05T09:35:49.283292+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f067423b1a040fbfdcdaddb173419cdc6dae54c049e61b2a43f18e3ba8d7dc5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74c5a45fc8df0b465b7e4be30be2f1b0976beb3e5993b592ffe1f694e61894e0
@@ -386,8 +418,7 @@ description: |-
   Done: dispatch rechecks provider holds right before the runner launches (after the slow T3 lookups), and reroutes or re-queues the job without losing its place, prompt or settings.
 tags:
 - health
-- review-returned
-- review-returned-twice
+- live-pending
 custom_fields:
   finding: provider-hold:starting-ignores-hold
 history:
@@ -655,6 +686,35 @@ history:
   changes:
   - field: comment_added
 - at: 2026-12-05T09:07:00.611306+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:31:33.026491+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:31:33.456418+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1032","DEV-961"]}'
+- at: 2026-12-05T09:31:40.969398+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, live-pending
+- at: 2026-12-05T09:31:57.475068+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1053"]}'
+- at: 2026-12-05T09:35:48.210851+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T09:35:49.283292+00:00
   actor: automation
   changes:
   - field: comment_added

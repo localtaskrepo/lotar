@@ -1043,10 +1043,20 @@ fn inspect_actions(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> LoT
     for (e, provenance) in &assertions {
         let tasks = vec![e.0.clone(), e.1.clone()];
         let valid = inventory.state(&e.0) == "active" && inventory.state(&e.1) == "active";
+        // Soft delete keeps a ticket's links so restore brings them back
+        // (DEV-971): they are warnings, not errors, until then.
+        let tombstoned = !valid && [&e.0, &e.1].iter().all(|id| matches!(inventory.state(id), "active" | "deleted"));
+        let finding = |code: &str, repairable: bool, message: String| {
+            let mut finding = issue(code, tasks.clone(), repairable, message);
+            if tombstoned {
+                finding.severity = "warning".into();
+            }
+            finding
+        };
         for id in [&e.0, &e.1] {
             let state = inventory.state(id);
             if state != "active" {
-                issues.push(issue(state, tasks.clone(), false, format!("Relationship endpoint '{id}' is {state}")));
+                issues.push(finding(state, false, format!("Relationship endpoint '{id}' is {state}")));
             }
         }
         let conflict = conflicting.contains(e);
@@ -1066,14 +1076,14 @@ fn inspect_actions(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> LoT
         for (owner, field, target) in mirrors(e) {
             let found: Vec<_> = provenance.iter().filter(|p| p.task_id == owner && p.field == field).collect();
             if found.is_empty() && !one_sided(&one_sided_projects, e) {
-                let diagnostic = issue("missing_mirror", tasks.clone(), safe, format!("Missing {owner}.{field} = {target}"));
+                let diagnostic = finding("missing_mirror", safe, format!("Missing {owner}.{field} = {target}"));
                 if safe {
                     actions.insert(diagnostic.id.clone(), RepairAction::MissingMirror { owner: owner.clone(), field, target: target.clone() });
                 }
                 issues.push(diagnostic);
             }
             if found.len() > 1 {
-                let diagnostic = issue("duplicate_assertion", tasks.clone(), safe, format!("Duplicate {owner}.{field} = {target}"));
+                let diagnostic = finding("duplicate_assertion", safe, format!("Duplicate {owner}.{field} = {target}"));
                 if safe {
                     actions.insert(diagnostic.id.clone(), RepairAction::DuplicateAssertion { owner: owner.clone(), field, target: target.clone() });
                 }
@@ -1084,7 +1094,7 @@ fn inspect_actions(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> LoT
                 // reference that resolves at run time (DEV-183).
                 let padded = TaskId::parse(&p.value).is_ok_and(|id| id.canonical() == target);
                 if p.value != target && padded && inventory.unique(&p.value).is_some() {
-                    let diagnostic = issue("padded_alias", tasks.clone(), safe, format!("Canonicalize {owner}.{field}: {} -> {target}", p.value));
+                    let diagnostic = finding("padded_alias", safe, format!("Canonicalize {owner}.{field}: {} -> {target}", p.value));
                     if safe {
                         actions.insert(
                             diagnostic.id.clone(),

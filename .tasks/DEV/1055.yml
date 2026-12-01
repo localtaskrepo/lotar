@@ -1,0 +1,25 @@
+title: 'Web UI: screen readers don''t announce the change in "N of M questions answered"'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T09:37:04.455586+00:00
+modified: 2026-12-05T09:37:06.603660+00:00
+relationships:
+  related:
+  - DEV-973
+description: 'The question count line in view/components/task-panel/TaskPanelCommentsTab.vue (DEV-973) has no aria-live, so a screen reader doesn''t announce the new count after an answer. Done when: the line has aria-live="polite" (or role=status) and a unit test checks the attribute.'
+tags:
+- ui
+history:
+- at: 2026-12-05T09:37:06.068541+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-973"]}'
+- at: 2026-12-05T09:37:06.603660+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

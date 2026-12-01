@@ -1,11 +1,11 @@
 title: Soft-deleting a linked ticket makes task relationships check fail on every link to it
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-codex'
+assignee: '@merge'
 created: 2026-12-01T16:38:01.340168+00:00
-modified: 2026-12-05T06:47:42.867938+00:00
+modified: 2026-12-05T09:42:57.963792+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -15,6 +15,8 @@ relationships:
   - DEV-950
   - DEV-972
   - DEV-991
+  - DEV-815
+  - DEV-996
 comments:
 - date: 2026-12-01T16:46:52.847235+00:00
   author: claude
@@ -1336,6 +1338,18 @@ comments:
 - date: 2026-12-05T06:47:42.867938+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-971 is assigned to @review-after-codex now.'
+- date: 2026-12-05T09:42:51.154307+00:00
+  author: claude
+  text: |-
+    Review: passed. `d972824cb` does what you picked (warn, #3): links to or from a soft-deleted ticket are warnings, check passes, restore keeps them.
+
+    - Diff: `crates/lotar-tasks/src/services/relationships.rs:694-703` sets `deleted`, `missing_mirror`, `duplicate_assertion` and `padded_alias` findings to warning only when both ends are active or soft-deleted. Missing or unreadable ends and cycle/parent conflicts stay errors. Repair still never acts on those edges (`safe` needs both ends active)
+    - The CLI's exit code reads `severity == "error"` (`crates/lotar-lib/src/cli/handlers/relationships.rs:25`), so check passes on warnings alone, as `docs/help/task.md` now says
+    - Test `links_of_soft_deleted_tasks_are_warnings_and_survive_restore` failed with main's `relationships.rs` (panic at test line 133: check exits nonzero) and passes with the fix
+    - Main has moved 23 commits since then, and DEV-815/DEV-996 rewrote `inspect_actions`. `git merge-tree` is clean. On `main` + this commit in a scratch worktree, `cargo nextest run --workspace -E 'test(relationship)'` ran 124 tests and all passed (removed afterwards)
+    - In this worktree: `npm ci` ok; `cargo nextest run --workspace -E 'test(relationship) | test(dev892)'` 109 passed; `npm run -s lint` passed
+    - No UI, REST shape or instruction changes; no stray files. Full suites and smoke not run (the merge runs them)
+    - No minor findings, no tickets filed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe9cf372efc8ad2be943bf09eec161098d8ec40f3f6f3373f4516b0511e01803
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8889e0aeebe447fad3576cf0a6cea4dc1dae1b7f56fcc7fc8347cadecbea0827
@@ -2795,3 +2809,21 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T09:42:51.154307+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:42:51.616942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-815","DEV-996"]}'
+- at: 2026-12-05T09:42:57.963792+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'

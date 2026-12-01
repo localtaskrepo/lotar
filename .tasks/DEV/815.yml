@@ -1,11 +1,10 @@
 title: 'Web UI and CLI writes fail with ''sprints lock still busy'': the standards agent worker holds @sprints/.sprints.lock for up to 13.5 s at a time'
-status: Blocked
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-12-05T07:36:24.968857+00:00
+modified: 2026-12-05T09:42:51.614919+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -29,6 +28,7 @@ relationships:
   - DEV-996
   - DEV-961
   - DEV-962
+  - DEV-971
 comments:
 - date: 2026-11-23T05:18:17.237664+00:00
   author: claude
@@ -787,6 +787,9 @@ comments:
     - The `live-verify` in #46 came from triage, not mallox, so the rule `live-verify` (author mallox) did not fire and the ticket stayed HelpNeeded.
     - Evidence (#46): flock probe on `standards/.tasks/@sprints/.sprints.lock`, lotar 0.16.7: busy 1 of 185 samples, longest hold 0.11 s, no hold over 1 s.
     - Set by hand what the rule sets: status Blocked, tag `live-confirmed`.
+- date: 2026-12-05T09:31:57.697565+00:00
+  author: claude
+  text: 'Done: live flock probe on lotar 0.16.7 shows `standards/.tasks/@sprints/.sprints.lock` busy 1 of 185 samples, longest hold 0.11 s, no hold over 1 s (#46); fix is on main (`2ecc540a8`), nothing left to do.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac511ed2234431868156fac482dcb0d600259367e18be7e2edbe853f3ad1d1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
@@ -795,6 +798,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41d4b83462b9888736471afeeeb1b2fc1b718d46684acdc46b0d16e8f1217160
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae45ce0edaeab85eb8cdcd899acb149db6e6c4c35d69e7f3f69e0963691d52f4f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6664f16d412a752d50cbc4857e746ab21989ee7aa20c6f1fdd40e14e6459b92f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bd9f040c3eb3474fc9b1faade28383ac22d6de6f2227cef2ec23a4037163102
 releases:
 - 20
 description: |-
@@ -1590,3 +1594,31 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-05T09:31:47.631890+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-05T09:31:49.373297+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bd9f040c3eb3474fc9b1faade28383ac22d6de6f2227cef2ec23a4037163102
+- at: 2026-12-05T09:31:57.697565+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:32:05.260470+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-05T09:42:51.614919+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-971"]}'

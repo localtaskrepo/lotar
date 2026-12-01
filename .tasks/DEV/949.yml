@@ -1,11 +1,11 @@
 title: A question identical to an open one on the same ticket posts nothing
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-codex'
+assignee: '@merge'
 created: 2026-11-29T20:38:31.538515+00:00
-modified: 2026-12-05T06:47:41.788762+00:00
+modified: 2026-12-05T09:35:57.828305+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -4668,6 +4668,21 @@ comments:
 - date: 2026-12-05T06:47:41.788762+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-949 is assigned to @review-after-codex now.'
+- date: 2026-12-05T09:35:50.899150+00:00
+  author: claude
+  text: |-
+    Review: passed. `aa7840941` and `51cc3d3f1` do what "Done when" asks; no blocking or minor findings.
+
+    - **Read:** `git diff main...HEAD` (16 files), the ticket and its fix comments, the related tickets DEV-852 and DEV-1025, and AGENTS.md.
+    - **Dedup check:** `identical_open_question` (`crates/lotar-tasks/src/services/task_questions.rs:520`) compares the question text and the sorted option keys against open questions only. Answered and withdrawn questions don't count, and labels, `set` and the recommendation are ignored.
+    - **Race safety:** the check runs inside `mutate_task` (`task_service.rs:855`), so parallel jobs can't both post the same question.
+    - **DEV-1025:** main's repeat skip still runs after the check, and `push_comment` keeps its old contract.
+    - **Covered paths:** CLI (exit 0, `status: skipped`, `open_question`), automation `comment:` (the run notes "Not posted…"), MCP and REST. The REST response is typed and agrees across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json`. The help pages `comment.md`, `automation.md`, `mcp-tools.md` and `api-quick-reference.md` describe it.
+    - **Tests:** `dev949_identical_question_test.rs` covers the CLI, the automation rule, MCP and REST. It also covers questions that differ in text or keys and questions re-asked after an answer or a withdrawal, plus a unit test.
+    - **Scope:** nothing beyond the ticket, and no stray files.
+    - **Current main:** `git merge-tree main HEAD` merges cleanly with main `80b5ec967`. The main commits since the rebase don't touch the comment push path.
+    - **Reran:** `npm ci` passed. `cargo nextest run -E 'test(/dev949|identical|question|comment|dev1025|repeat/)'` passed 160 of 160. `cargo nextest run -E 'test(/automation|mcp|api_types|openapi|routes/)'` passed 372 of 372. `npm run lint` passed. Afterwards the worktree was clean.
+    - **Not run:** `npm test` and `npm run smoke`; the merge runs them.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2df9aeb6e76c9a9b032f1cc2ff6762f1819bc233f223d70c5210210356cce55d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73b709212b238c95f1363b0175bee389f7cb791104f84815d0a6549ce1aacaf3
@@ -9929,3 +9944,16 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T09:35:50.899150+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:35:57.828305+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'

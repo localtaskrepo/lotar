@@ -152,7 +152,9 @@ lotar --project APP task relationships repair --apply --expected-revision "<repa
 ```
 
 `check` is read-only and exits nonzero for blocking findings or incomplete data.
-Warnings remain visible but do not alone fail the check. Inspection and repair
+Warnings remain visible but do not alone fail the check. Links to or from a
+soft-deleted task are warnings: soft delete keeps them so `restore` brings them
+back. Inspection and repair
 preview do not initialize missing task directories or recover pending journals.
 Application is explicit and requires the **repair preview's** revision, bound to
 its project, selected issue IDs and inventory; graph/check revisions are not

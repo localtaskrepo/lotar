@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T07:29:38.582170+00:00
-modified: 2026-12-05T08:29:56.530541+00:00
+modified: 2026-12-05T09:35:43.102378+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   blocks:
   - DEV-1054
   related:
@@ -14,6 +16,8 @@ relationships:
   - DEV-1046
   - DEV-976
   - DEV-1054
+  - DEV-961
+  - DEV-964
 comments:
 - date: 2026-12-05T08:02:34.851776+00:00
   author: claude
@@ -94,11 +98,40 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-05T09:31:39.856538+00:00
+  author: automation
+  text: Waited 62 min for the machine's check lock, held by lotar's merge checks of STAF-65 in /Users/mallox/Development/.lotar-worktrees/staff/STAF-65 (pid 69747), since 08:15 UTC; the merge agent starts now.
+- date: 2026-12-05T09:31:57.028080+00:00
+  author: claude
+  text: |-
+    Merged: `9f1f2587b` is on `main`; not pushed yet.
+
+    - **Landed by lotar:** fast-forward of `55367b4c3`, `.tasks` amended in as `9f1f2587b`; `main` has since moved on to `80b5ec967` (DEV-964).
+    - **Checks:** lotar's merge ran `lint:agent`, `test:agent` and `smoke`, all passed; I reran none (nothing changed since).
+    - **Not pushed:** the main checkout isn't clean: `view/components/QuestionPrompt.vue` modified and `view/__tests__/QuestionPrompt.spec.ts` untracked, work of another session, plus `.tasks` edits to DEV-961, 964, 1032 and 1053. The push waits until that work is committed.
+    - **Trust:** no rules or config changed in the merge, so no `lotar trust` needed.
+    - **Health check:** the ticket names no check command to rerun.
+  report:
+    commits:
+    - hash: 9f1f2587b
+      what: check lock waiters queue FIFO and log their place in line
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Push main once the main checkout is clean (another session's uncommitted QuestionPrompt.vue work)
+- date: 2026-12-05T09:35:43.102378+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23d564627fa37832ffc3d6d1993455316712b07a256f5bd7a45bd0f305c9a785
 description: 'Found 2026-12-05 07:30 UTC by the chief of staff. The machine-wide check lock (127.0.0.1:47586) is free-for-all: whoever polls first after a release takes it. LOCA-785 and LOCA-838 (merge jobs since 03:38), STD-553, STD-476, STD-407, STD-544, QIS-257, QIS-274 and LOCA-799 (since 03:37-03:45) never got it in 4 hours, while jobs started later (DEV-1033 at 06:39) did. About 40 merge jobs count as running meanwhile, and lotar''s one-thread-per-ticket guard interrupts the owner''s chat turns in those tickets'' threads (QIS-115 thread stopped 3 times: 03:06, 07:04, 07:26 UTC). DEV-1033''s review noted waiters start in lock order, not start order, and that this needs its own ticket: this is it. Done when: waiters take the lock in the order they started waiting (FIFO), shown with their place in the job log and on the Agents page; a test with three waiters proves the order. Related: DEV-976, DEV-1046 (waiting jobs shown as running).'
 tags:
 - health
+- live-pending
 history:
 - at: 2026-12-05T07:29:40.460549+00:00
   actor: claude
@@ -158,6 +191,34 @@ history:
     old: '@review-after-claude'
     new: '@merge'
 - at: 2026-12-05T08:29:56.530541+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:31:39.856538+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:31:57.028080+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:31:57.471603+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-961","DEV-964"]}'
+- at: 2026-12-05T09:32:02.989068+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-05T09:35:41.580235+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T09:35:43.102378+00:00
   actor: automation
   changes:
   - field: comment_added

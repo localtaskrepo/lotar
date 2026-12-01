@@ -3,15 +3,17 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-codex'
+assignee: '@fix'
 created: 2026-12-01T19:02:44.759737+00:00
-modified: 2026-12-05T06:47:40.745714+00:00
+modified: 2026-12-05T09:37:22.669877+00:00
 relationships:
   depends_on:
   - DEV-988
   related:
   - DEV-950
   - DEV-972
+  - DEV-995
+  - DEV-1055
 comments:
 - date: 2026-12-01T19:07:49.522578+00:00
   author: claude
@@ -2922,6 +2924,32 @@ comments:
 - date: 2026-12-05T06:47:40.745714+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-973 is assigned to @review-after-codex now.'
+- date: 2026-12-05T09:36:57.562471+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code is correct, but the screenshot set is incomplete.
+
+    Read: `git log main..HEAD` (`acfabb031`, 5 files) and its diff, the ticket's Done when, the fix and review comments, `open_questions` in `crates/lotar-core/src/types.rs:530`, and main's recent commits to the touched files.
+
+    Code:
+    - `questionProgress()` (`view/utils/questions.ts:13`) counts the same way `open_questions` does: a withdrawn question counts in neither number, and a deleted answer reopens its question. The line appears only for 2+ questions, counts every comment rather than the filtered list, and updates after an answer.
+    - The fix comment's "none of main's commits touch these files" is out of date: DEV-995 (`bf7750965`) has since changed `smoke/tests/ui.question-comments.smoke.spec.ts` and `useTaskComments.ts`. The merge is still clean (`git merge-tree`), and the merged tree passes the checks below.
+
+    Reran:
+    - `npm ci`: passed
+    - `npm run lint:frontend`, plus `prettier --check` on the changed files: passed
+    - `test:ui:agent questions.spec.ts TaskPanelCommentsTab`: 10 passed on the branch. With `TaskPanel.switchRace` added, 22 passed on the merged tree
+    - `test:smoke:agent ui.question-comments.smoke.spec.ts`: 3 passed on the branch, 4 passed on the merged tree
+    - My own screenshots at 1920, 1440 and 390 px, light and dark: no visual problems. Both themes show "1 of 3 questions answered" clearly at every width
+
+    Blocking:
+    - Screenshots are missing (ui-review, STD-97). The ticket has before and after at 1440 px (light and dark), and after only at 390 px. There is nothing at 1920 px, and no before at 390 px. Also, the shots are crops of the panel, not page screenshots at those widths.
+    - To fix: attach before and after screenshots of the Comments tab in light and dark mode at 1920, 1440 and 390 px (`lotar task reference add upload DEV-973 <file>`) and link them in the hand-off comment. No code change is needed.
+
+    Not filed: the earlier review's `aria-live` note (`TaskPanelCommentsTab.vue:32`) is still open; it's optional.
+- date: 2026-12-05T09:37:11.283881+00:00
+  author: claude
+  text: Filed the minor finding as [DEV-1055](https://lotar.pyxzl.net/task/DEV-1055) (aria-live on the count line), related to this ticket.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e5dd921eebf1d9ec27ceb2a73cb6527e0764b0374f0244efabe5be5577b5bab
 - attachment: dev973-before-light-1440.ddf79adecd0cdddb2ec26b53335e0db1.png
@@ -2943,6 +2971,7 @@ description: |-
   - [ ] Unit test in `view/__tests__/questions.spec.ts`, a smoke test, and a browser check with before/after screenshots.
 tags:
 - ui
+- review-returned
 history:
 - at: 2026-12-01T19:02:46.033698+00:00
   actor: claude
@@ -6333,3 +6362,36 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T09:36:57.562471+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:36:58.154390+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-995"]}'
+- at: 2026-12-05T09:36:58.971771+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-blocked
+- at: 2026-12-05T09:37:06.068931+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1055"]}'
+- at: 2026-12-05T09:37:11.283881+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T09:37:22.669877+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@fix'
+  - field: tags
+    old: ui, review-blocked
+    new: ui, review-returned
