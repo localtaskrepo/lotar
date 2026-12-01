@@ -29,6 +29,10 @@
           Always show open questions
         </label>
       </TaskPanelActivityFilter>
+      <p v-if="progress.total >= 2" class="task-panel__question-progress" data-testid="question-progress">
+        <IconGlyph name="help" />
+        {{ progress.answered }} of {{ progress.total }} questions answered
+      </p>
       <ul class="task-panel__comments">
         <li
           v-for="{ comment, index: commentIndex } in shownComments"
@@ -226,7 +230,7 @@ import { computed, ref, type ComponentPublicInstance } from 'vue'
 import { COMMENT_FILTER_KEY, useActivityFilter } from '../../composables/task-panel/useActivityFilter'
 import type { CommentReview, ReviewFinding, TaskComment } from '../../api/types'
 import { useBranding } from '../../composables/useBranding'
-import { answerLabels, answerTo, questionPrompt } from '../../utils/questions'
+import { answerLabels, answerTo, questionProgress, questionPrompt } from '../../utils/questions'
 import { reviewSummary } from '../../utils/reviews'
 import IconGlyph from '../IconGlyph.vue'
 import MarkdownContent from '../MarkdownContent.vue'
@@ -347,6 +351,7 @@ const hiddenText = computed(() => {
 })
 
 const allComments = computed(() => props.task.comments || [])
+const progress = computed(() => questionProgress(allComments.value))
 
 /** Answers show under their question (DEV-488), so the list leaves them out. */
 const shownComments = computed(() => {
@@ -390,6 +395,20 @@ function onEditingTextareaRef(ref: Element | ComponentPublicInstance | null) {
   align-items: center;
   gap: var(--space-1, 0.25rem);
   font-size: var(--text-xs, 0.75rem);
+}
+
+.task-panel__question-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1, 0.25rem);
+  margin: 0;
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--color-muted, var(--muted));
+}
+
+.task-panel__question-progress .icon-glyph {
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
 .task-panel__comments {

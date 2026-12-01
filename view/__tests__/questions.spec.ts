@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskComment } from '../api/types'
-import { answerLabels, lastOpenQuestion, openQuestions, questionPrompt } from '../utils/questions'
+import { answerLabels, lastOpenQuestion, openQuestions, questionProgress, questionPrompt } from '../utils/questions'
 
 const question = (date: string): TaskComment => ({
     date,
@@ -46,5 +46,31 @@ describe('deleted comments (DEV-809)', () => {
         expect(openQuestions([{ ...asked, deleted_at: '2026-11-21' }])).toEqual([])
         expect(openQuestions([asked, answer])).toEqual([])
         expect(openQuestions([asked, { ...answer, deleted_at: '2026-11-21' }])).toEqual([asked])
+    })
+})
+
+describe('question progress (DEV-973)', () => {
+    it('counts answered questions; withdrawn ones count in neither number, a deleted answer reopens', () => {
+        const first = question('2026-12-01T10:00:00Z')
+        const second = question('2026-12-01T11:00:00Z')
+        const third = question('2026-12-01T12:00:00Z')
+        const answer = (to: string, date: string): TaskComment => ({
+            date,
+            text: 'Answer',
+            answer: { to, choice: ['close'] },
+        })
+        const comments = [first, second, third, answer(first.date, 'a1'), answer(second.date, 'a2')]
+        expect(questionProgress(comments)).toEqual({ answered: 2, total: 3 })
+        expect(
+            questionProgress([...comments.slice(0, 2), { ...third, deleted_at: 'x' }, ...comments.slice(3)]),
+        ).toEqual({
+            answered: 2,
+            total: 2,
+        })
+        expect(questionProgress([first, second, third, { ...answer(first.date, 'a1'), deleted_at: 'x' }])).toEqual({
+            answered: 0,
+            total: 3,
+        })
+        expect(questionProgress(null)).toEqual({ answered: 0, total: 0 })
     })
 })

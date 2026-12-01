@@ -6,13 +6,13 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
 
 const ARTIFACTS = path.join(process.cwd(), 'target/smoke-artifacts/question-comments');
 
-async function ask(workspace: SmokeWorkspace, id: string, extra: string[] = []) {
+async function ask(workspace: SmokeWorkspace, id: string, question = 'Rework or close?') {
     await workspace.runLotar(
         [
             'comment',
             id,
             '--question',
-            'Rework or close?',
+            question,
             '--option',
             'rework: Rework it',
             '--option',
@@ -21,7 +21,6 @@ async function ask(workspace: SmokeWorkspace, id: string, extra: string[] = []) 
             'close:status=Done',
             '--recommend',
             'rework',
-            ...extra,
         ],
         { env: { LOTAR_DEFAULT_REPORTER: 'claude' } },
     );
@@ -280,6 +279,63 @@ describe('DEV-488 question comments (actual backend/browser)', () => {
                 } finally {
                     await server.stop();
                 }
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+    it('shows how many of several questions are answered (DEV-973)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'question-progress-ui-' });
+        try {
+            const single = await workspace.addTask('Example single question', { args: ['--project=QST'] });
+            await ask(workspace, single.id);
+            const task = await workspace.addTask('Example several questions', { args: ['--project=QST'] });
+            await ask(workspace, task.id);
+            await workspace.runLotar(['comment', task.id, '--answer', 'rework'], {
+                env: { LOTAR_DEFAULT_REPORTER: 'mallox' },
+            });
+            // A question identical to an open one posts nothing (DEV-949), so each differs.
+            await ask(workspace, task.id, 'Second question?');
+            await ask(workspace, task.id, 'Third question?');
+            // A withdrawn question counts in neither number.
+            await ask(workspace, task.id, 'Withdrawn question?');
+            await workspace.runLotar(['comment', task.id, '--delete', '5']);
+            const server = await startLotarServer(workspace, { env: { LOTAR_SSE_READY: '1' } });
+            try {
+                await withBrowser({}, async (context) => {
+                    const page = await context.newPage();
+                    try {
+                        await page.goto(`${server.url}/task/${single.id}`);
+                        await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+                        await expect.poll(() => page.locator('[data-testid="comment-question"]').count()).toBe(1);
+                        expect(await page.locator('[data-testid="question-progress"]').count()).toBe(0);
+
+                        await page.goto(`${server.url}/task/${task.id}`);
+                        await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+                        const progress = page.locator('[data-testid="question-progress"]');
+                        await expect.poll(() => progress.textContent()).toContain('1 of 3 questions answered');
+                        await page.locator('.task-panel__tab-panel').screenshot({
+                            path: path.join(ARTIFACTS, 'progress.png'),
+                            animations: 'disabled',
+                        });
+                        const open = page.locator('[data-testid="comment-question"]', {
+                            has: page.locator('[data-testid="question-prompt"]'),
+                        });
+                        await open.first().locator('[data-option="rework"]').click();
+                        await expect.poll(() => progress.textContent()).toContain('2 of 3 questions answered');
+                        // The line counts every question, also those the filter hides.
+                        await page
+                            .getByRole('group', { name: 'Filter comments' })
+                            .getByRole('button', { name: 'Question', exact: true })
+                            .click();
+                        await expect.poll(() => page.locator('[data-testid="comment-question"]').count()).toBe(0);
+                        expect(await progress.textContent()).toContain('2 of 3 questions answered');
+                    } finally {
+                        await page.close();
+                    }
+                });
+            } finally {
+                await server.stop();
             }
         } finally {
             await workspace.dispose();

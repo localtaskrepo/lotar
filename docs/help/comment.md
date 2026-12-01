@@ -93,7 +93,7 @@ Example JSON list response (when no text is provided):
 
 ## Questions and answers
 
-A question comment carries options the reader answers by choosing one, in the web UI by clicking (the Comments tab, board cards and the Tasks list show open questions) or with `--answer`. Use it instead of asking "A, B or C?" in prose.
+A question comment carries options the reader answers by choosing one, in the web UI by clicking (the Comments tab, board cards and the Tasks list show open questions) or with `--answer`. Use it instead of asking "A, B or C?" in prose. With two or more questions on a ticket, the Comments tab says how many are answered ("2 of 3 questions answered"; a withdrawn question counts in neither number).
 
 ```bash
 # Ask; choosing "fix" assigns the ticket to the @fix agent and reopens it

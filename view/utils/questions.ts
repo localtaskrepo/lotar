@@ -6,6 +6,19 @@ export function openQuestions(comments: readonly TaskComment[] | null | undefine
     return list.filter((comment) => comment.question && !comment.deleted_at && !answerTo(list, comment))
 }
 
+/**
+ * DEV-973: how many of a task's questions are answered, counted as the server's
+ * `open_questions` does: a withdrawn (deleted) question counts in neither number.
+ */
+export function questionProgress(comments: readonly TaskComment[] | null | undefined): {
+    answered: number
+    total: number
+} {
+    const list = comments ?? []
+    const total = list.filter((comment) => comment.question && !comment.deleted_at).length
+    return { answered: total - openQuestions(list).length, total }
+}
+
 /** The newest open question: the one an answer without `to` answers. */
 export function lastOpenQuestion(comments: readonly TaskComment[] | null | undefined): TaskComment | null {
     const open = openQuestions(comments)
