@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T14:08:41.238397+00:00
-modified: 2026-12-05T16:17:46.644521+00:00
+modified: 2026-12-05T17:01:18.513518+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -17,6 +17,7 @@ relationships:
   - DEV-901
   - DEV-969
   - DEV-1034
+  - DEV-1060
 comments:
 - date: 2026-11-28T19:07:04.129343+00:00
   author: claude
@@ -484,3 +485,8 @@ history:
   changes:
   - field: releases
     new: '#22'
+- at: 2026-12-05T17:01:18.513518+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1060"]}'

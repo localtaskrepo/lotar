@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T12:48:19.420425+00:00
-modified: 2026-12-05T14:35:37.250630+00:00
+modified: 2026-12-05T17:08:48.658495+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -18,6 +18,7 @@ relationships:
   - DEV-1069
   - DEV-1034
   - DEV-1017
+  - DEV-951
 comments:
 - date: 2026-12-05T13:16:00.147162+00:00
   author: claude
@@ -331,6 +332,8 @@ references:
 - attachment: before-panel-light-1440.800f2a351c530396bf7fa119c3fe3b5f.jpg
 - attachment: before-panel-light-1920.ec19cab42c070636d2062090b4eef007.jpg
 - attachment: before-panel-light-390.f3cc6af1052644bf63110bffa28d7a46.jpg
+releases:
+- 22
 description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
@@ -880,3 +883,13 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T17:01:08.957932+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-951"]}'
+- at: 2026-12-05T17:08:48.658495+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

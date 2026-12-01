@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify'
 import { micromark } from 'micromark'
 import { gfm, gfmHtml } from 'micromark-extension-gfm'
+import { parseChartSpec, type ChartParseResult } from './chartSpec'
 import { codeFileCandidate, parseFileLocation, textFileCandidates, type FileLocation } from './fileReferences'
 import { parseTaskId } from './text'
 
@@ -220,4 +221,37 @@ function linkTaskReferences(
     }
 
     return changed
+}
+
+/** A run of rendered markdown, or a ```chart block with its parsed spec. */
+export type MarkdownPart = { kind: 'html'; html: string } | { kind: 'chart'; html: string; result: ChartParseResult }
+
+/**
+ * Split rendered, sanitized HTML at its top-level ```chart code blocks, so
+ * the view can draw each one. A chart block inside a list or quote stays code.
+ * Returns one html part when there is no chart block.
+ */
+export function splitChartBlocks(html: string): MarkdownPart[] {
+    if (!html.includes('language-chart')) return [{ kind: 'html', html }]
+    const template = document.createElement('template')
+    template.innerHTML = html
+    const parts: MarkdownPart[] = []
+    let run: HTMLElement | null = null
+    // The newlines between blocks make no part of their own.
+    const flush = () => {
+        if (run?.innerHTML.trim()) parts.push({ kind: 'html', html: run.innerHTML })
+        run = null
+    }
+    for (const node of [...template.content.childNodes]) {
+        const code = node instanceof HTMLPreElement ? node.querySelector(':scope > code.language-chart') : null
+        if (code && node instanceof HTMLPreElement) {
+            flush()
+            parts.push({ kind: 'chart', html: node.outerHTML, result: parseChartSpec(code.textContent) })
+            continue
+        }
+        run ??= document.createElement('div')
+        run.append(node)
+    }
+    flush()
+    return parts
 }

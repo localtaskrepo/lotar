@@ -5,13 +5,15 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-29T21:12:23.803808+00:00
-modified: 2026-12-05T16:04:32.015999+00:00
+modified: 2026-12-05T17:01:08.959021+00:00
 relationships:
   depends_on:
   - standards:STD-451
   related:
   - DEV-952
   - DEV-1034
+  - DEV-1060
+  - DEV-1061
 comments:
 - date: 2026-11-30T23:45:18.081460+00:00
   author: automation
@@ -433,6 +435,41 @@ comments:
       result: not_run
       reason: the merge runs the full suites (DEV-797)
     next: Merge 441a15005
+- date: 2026-12-05T17:01:08.268798+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+    sh: npm: command not found
+    ```.
+
+    - Rebased `agent/DEV-951` onto `main` (`9c4ae32ae028`): `106ecaa6553b`
+    - The install `npm ci` passed
+    - Waited 77 min for the machine's check lock, held by lotar's merge checks of DEV-1061 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1061 (pid 69729), since 13:46 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-951` onto `main` (`eea9232c81bb`): `c5d7d46aafbb`
+    - Waited 56 min for the machine's check lock, held by the merge agent of STD-581 (job job-20261205T130759.683Z-236, pid 69701), since 13:38 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-951` onto `main` (`7d1c1c1371bf`): `3e1f2cd26603`
+    - Waited 13 min for the machine's check lock, held by lotar's merge checks of DEV-1060 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1060 (pid 69729), since 16:33 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac94730361fe45a8af2316ab03e5bdd724d737d8d1321db57629e5b39ef041e63
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c9924ae607082d275e534dcaba818598f32732507f181f9a9de39a3abd17455
@@ -1105,3 +1142,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1034"]}'
+- at: 2026-12-05T17:01:08.268798+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:01:08.959021+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1060","DEV-1061"]}'

@@ -10,8 +10,12 @@
     @mouseout="onPointerOut"
     @focusin="onPointerOver"
     @focusout="onPointerOut"
-    v-html="html"
-  ></div>
+  >
+    <template v-for="(part, index) in parts" :key="index">
+      <MarkdownChart v-if="part.kind === 'chart'" :result="part.result" :html="part.html" />
+      <div v-else class="markdown-content__part" v-html="part.html"></div>
+    </template>
+  </div>
   <!-- eslint-enable vue/no-v-html -->
   <TaskHoverCard v-if="hoverTask && hoverAnchor" :task="hoverTask" :anchor="hoverAnchor" :fields="hoverFields" />
 </template>
@@ -47,10 +51,12 @@ import {
   FILE_REFERENCE_ATTRIBUTE,
   FILE_REFERENCE_CLASS,
   renderMarkdownToHtml,
+  splitChartBlocks,
   TASK_REFERENCE_ATTRIBUTE,
   TASK_REFERENCE_CLASS,
 } from '../utils/markdown'
 import { attachmentUrl } from '../utils/taskAttachments'
+import MarkdownChart from './MarkdownChart.vue'
 import TaskHoverCard from './TaskHoverCard.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -93,6 +99,9 @@ const html = computed(() =>
       : undefined,
   }),
 )
+
+// ```chart blocks are drawn by MarkdownChart; the rest stays rendered html.
+const parts = computed(() => splitChartBlocks(html.value))
 
 function referenceLink(target: EventTarget | null): HTMLAnchorElement | null {
   if (!(target instanceof Element)) return null
@@ -177,6 +186,10 @@ watch(html, hideCard)
 </script>
 
 <style scoped>
+.markdown-content__part {
+  display: contents;
+}
+
 .markdown-content :deep(p:first-child) {
   margin-top: 0;
 }

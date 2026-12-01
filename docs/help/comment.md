@@ -121,6 +121,44 @@ lotar list --has question
 - The comment's `text` keeps the question with its options, or the answer with its labels, in prose, so `lotar show`, older lotar versions and agents reading the YAML see everything. `lotar comment <ID>` and `lotar show` mark a question no answer points to as `[open question]`.
 - The stored comment adds `question: { options: [{key, label, set?}], recommended?, multiple?, other? }` or `answer: { to, choice?, note? }`; REST (`POST /api/tasks/comment`) and MCP (`task_comment_add`) take the same `question` and `answer` fields.
 
+## Charts
+
+Comments and descriptions render Markdown. A fenced code block with the language `chart` holds a small JSON spec that the web UI draws as a bar, line or pie chart, so numbers (costs, quota, trends, measurements behind a question) read at a glance. Text views (`lotar comment <ID>`, `lotar show`, MCP, REST) keep the block as code, so agents and older lotar versions still read the numbers.
+
+````bash
+lotar comment AUTH-1 -F - <<'EOF'
+Agent cost this week, per provider:
+
+```chart
+{
+  "type": "bar",
+  "title": "Agent cost",
+  "unit": "USD",
+  "x": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  "series": [
+    { "name": "claude", "values": [4.2, 6.1, 3.8, 5.5, 2.9] },
+    { "name": "codex", "values": [1.1, 0.8, 2.4, 1.9, 1.2] }
+  ]
+}
+```
+EOF
+````
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `type` | yes | `bar`, `line` or `pie` |
+| `x` | yes | the labels: the x axis of a bar or line chart, the slices of a pie (1 to 100; a pie up to 8) |
+| `series` | yes | 1 to 4 entries, each `{ "name": "...", "values": [...] }` with one number per label; a pie takes exactly one |
+| `title` | no | shown above the chart |
+| `unit` | no | the values' unit, such as `USD`, `%` or `jobs`, shown next to the title |
+| `stacked` | no | `true` stacks a bar chart's series into one column per label; bar charts only |
+
+- Values are 0 or numbers from 0.000001 to 1 trillion (scale larger ones, such as to thousands); charts start at zero. A pie needs one value above zero.
+- A spec the web UI can't draw (not JSON, an unknown field, a missing value, text where a number belongs) shows as code with the reason under it, such as `Chart not drawn: series 1 has 4 values for 5 labels in "x".`, never a broken page.
+- The block must stand on its own, not inside a list item or a quote; there it stays code.
+- A chart in a question comment shows above its options.
+- The spec is data only: labels and names show as text, and no HTML or script from it runs.
+
 ## Edit, delete and restore
 
 Each comment in `lotar comment <ID>` and `lotar show` starts with its number, `#N`, counted from 1 in the order stored. In JSON output each comment carries it as `number`; with deleted comments left out, counting the items would name the wrong one. `--edit`, `--delete` and `--restore` take that number or the comment's date (exact, or a unique start of it).

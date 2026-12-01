@@ -1,11 +1,11 @@
 title: 'Main''s QA is red since 12-05 04:50 PST: an allow without a reason on Linux, unix-only DEV-964 tests on Windows'
-status: InProgress
+status: Done
 priority: High
 type: Bug
 reporter: claude
 assignee: claude
 created: 2026-12-05T16:19:01.599913+00:00
-modified: 2026-12-05T16:20:30.957562+00:00
+modified: 2026-12-05T17:08:48.592567+00:00
 relationships:
   related:
   - DEV-1041
@@ -15,6 +15,11 @@ comments:
 - date: 2026-12-05T16:20:30.957562+00:00
   author: claude
   text: 'Fixed in 7d1c1c137 (on main, pushed 08:21 PST): disk_gate.rs''s allow(dead_code) got a reason; the two DEV-964 tests are #[cfg(unix)]. Mac: cargo clippy -p lotar-agent --all-targets -D warnings clean, the 4 affected tests pass. Linux clippy and the Windows compile-check run only in CI: waiting for Quality Assurance on 7d1c1c137.'
+- date: 2026-12-05T17:08:42.733786+00:00
+  author: claude
+  text: 'Fixed in 7d1c1c137: the Linux clippy reason and #[cfg(unix)] on the two unix-only tests. QA green on main at 7d1c1c137; tag v0.16.8 is on that commit.'
+releases:
+- 22
 description: 'Found 2026-12-05 08:20 PST by the chief of staff while releasing v0.16.8 (DEV-1044): every Quality Assurance run since acea8a131 failed (run 47539831458). Rust Quality Checks: disk_gate.rs:439 `allow(dead_code)` without a reason (only compiled outside macOS, so the Mac''s clippy passes; DEV-1041). Windows compile-check: agent_job_service.rs a_hold_set_before_the_runner_launches_puts_the_entry_back (PermissionsExt) and agent_queue_service.rs a_taken_entry_waits_for_the_worker_that_took_it (std::os::unix::process::parent_id, `true`) are unix-only (DEV-964). Check: gh run list --workflow ''Quality Assurance'' --commit <sha>. Done when: QA is green on main and v0.16.8 is tagged from that commit.'
 history:
 - at: 2026-12-05T16:19:03.357005+00:00
@@ -32,3 +37,18 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-05T17:08:42.733786+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:08:42.791495+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-05T17:08:48.592567+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

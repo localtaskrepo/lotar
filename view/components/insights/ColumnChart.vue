@@ -85,7 +85,15 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { labelStride, niceTicks, seriesColor, tooltipX, useChartFrame } from './chartFrame'
+import {
+  formatTick as compactTick,
+  labelStride,
+  niceTicks,
+  seriesColor,
+  tickMargin,
+  tooltipX,
+  useChartFrame,
+} from './chartFrame'
 
 export interface ColumnSeries {
   label: string
@@ -128,10 +136,6 @@ const colorOf = (index: number) => (props.series[index]?.muted ? 'var(--viz-mute
 
 const { host, tooltip, width, tooltipWidth, active } = useChartFrame(() => props.labels, 160)
 
-const plot = { top: 8, right: 8, bottom: 24, left: 40 }
-const plotHeight = computed(() => props.height - plot.top - plot.bottom)
-const band = computed(() => (width.value - plot.left - plot.right) / Math.max(1, props.labels.length))
-
 function totalAt(index: number) {
   return props.series.reduce((sum, entry) => sum + (entry.values[index] ?? 0), 0)
 }
@@ -144,17 +148,25 @@ const ticks = computed(() =>
     props.integer,
   ),
 )
+const tickLabels = computed(() => ticks.value.map(formatTick))
+// The left margin fits the longest tick, so 0.00004 or 2.5M is never cut off.
+const plot = computed(() => ({ top: 8, right: 8, bottom: 24, left: tickMargin(tickLabels.value) }))
+const plotHeight = computed(() => props.height - plot.value.top - plot.value.bottom)
+const band = computed(() => (width.value - plot.value.left - plot.value.right) / Math.max(1, props.labels.length))
 const yMax = computed(() => ticks.value[ticks.value.length - 1] || 1)
-const yOf = (value: number) => plot.top + plotHeight.value * (1 - value / yMax.value)
+const yOf = (value: number) => plot.value.top + plotHeight.value * (1 - value / yMax.value)
 
 const columns = computed(() => (props.stacked ? 1 : Math.max(1, props.series.length)))
+// Grouped bars and their gaps fit in 72% of the band, so a dense chart on a phone never draws
+// one category's bars over the next: gaps shrink below 2px, bars below 2px wide.
+const barGap = computed(() => Math.min(2, (band.value * 0.72) / (4 * columns.value)))
 const barWidth = computed(() => {
-  const room = band.value * 0.72 - 2 * (columns.value - 1)
-  return Math.max(2, Math.min(24, room / columns.value))
+  const room = band.value * 0.72 - barGap.value * (columns.value - 1)
+  return Math.min(24, room / columns.value)
 })
 
 function bandCenter(index: number) {
-  return plot.left + band.value * (index + 0.5)
+  return plot.value.left + band.value * (index + 0.5)
 }
 
 /** Rectangle with an optional 4px rounded top (the data end). */
@@ -185,11 +197,11 @@ function segmentsAt(index: number) {
     })
     return out
   }
-  const groupWidth = columns.value * barWidth.value + 2 * (columns.value - 1)
+  const groupWidth = columns.value * barWidth.value + barGap.value * (columns.value - 1)
   props.series.forEach((entry, s) => {
     const value = entry.values[index] ?? 0
     if (value <= 0) return
-    const x0 = bandCenter(index) - groupWidth / 2 + s * (barWidth.value + 2)
+    const x0 = bandCenter(index) - groupWidth / 2 + s * (barWidth.value + barGap.value)
     out.push({ key: entry.label, d: shape(x0, x0 + barWidth.value, yOf(value), yOf(0), true), color: colorOf(s) })
   })
   return out
@@ -205,7 +217,7 @@ const tooltipLeft = computed(() => {
 })
 
 function formatTick(value: number) {
-  return value >= 1000 ? `${Math.round(value / 100) / 10}K` : props.format(value)
+  return compactTick(value, props.format)
 }
 
 function describe(index: number) {

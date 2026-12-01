@@ -6,18 +6,56 @@ export const seriesColor = (index: number) => SERIES_COLORS[index] ?? 'var(--viz
 
 /** Clean ticks from zero: steps of 1, 2 or 5 times a power of ten, about four gridlines. */
 export function niceTicks(max: number, integer = true): number[] {
-    if (max <= 0) return [0, 1]
+    if (!(max > 0) || !Number.isFinite(max)) return [0, 1]
     const raw = max / 4
     const power = 10 ** Math.floor(Math.log10(raw))
     let step = [1, 2, 5, 10].map((m) => m * power).find((candidate) => candidate >= raw) ?? power * 10
     if (integer) step = Math.max(1, Math.round(step))
+    // A step too small for a float (a subnormal maximum) would never reach it.
+    if (!(step > 0) || !Number.isFinite(step)) return [0, 1]
+    // Multiply instead of adding, rounded to the step's decimals, so 0.1 steps read 0.3, not 0.30000000000000004.
+    const decimals = Math.min(20, Math.max(0, -Math.floor(Math.log10(step))))
+    const out = [0]
     let last = 0
-    const out = [last]
-    while (last < max) {
-        last += step
+    for (let index = 1; last < max && index <= 10; index += 1) {
+        last = Number((index * step).toFixed(decimals))
         out.push(last)
     }
     return out
+}
+
+const COMPACT_UNITS: [number, string][] = [
+    [1e12, 'T'],
+    [1e9, 'B'],
+    [1e6, 'M'],
+    [1e3, 'K'],
+]
+
+/** A y tick: thousands and up shortened (2.5M), smaller values through `format`. */
+export function formatTick(value: number, format: (value: number) => string): string {
+    const unit = COMPACT_UNITS.find(([size]) => value >= size)
+    return unit ? `${Number((value / unit[0]).toPrecision(3))}${unit[1]}` : format(value)
+}
+
+/** Left plot margin that fits the longest y tick (about 7px per character), at least 40px. */
+export function tickMargin(tickLabels: string[]): number {
+    const longest = Math.max(0, ...tickLabels.map((label) => label.length))
+    return Math.max(40, Math.ceil(longest * 7 + 8))
+}
+
+/** Half an x label (about 7px per character) plus 2px: the room a centered label needs past its point. */
+export function labelOverhang(label: string | undefined): number {
+    return Math.ceil(((label ?? '').length * 7) / 2) + 2
+}
+
+/** Characters an x label may keep so half of it, past the plot's edge, takes at most a fifth of the chart. */
+export function edgeLabelChars(width: number): number {
+    return Math.max(4, Math.floor((width * 0.4 - 4) / 7))
+}
+
+/** A label cut to `max` characters, ending in an ellipsis when cut. */
+export function fitLabel(label: string, max: number): string {
+    return label.length <= max ? label : `${label.slice(0, Math.max(1, max - 1))}…`
 }
 
 /** Show every nth x label so labels about 7px per character never collide. */

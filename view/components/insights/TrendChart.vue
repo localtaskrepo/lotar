@@ -19,7 +19,9 @@
       <g class="trend-chart__grid">
         <g v-for="tick in ticks" :key="tick">
           <line :x1="plot.left" :x2="width - plot.right" :y1="yOf(tick)" :y2="yOf(tick)" />
-          <text :x="plot.left - 6" :y="yOf(tick)" text-anchor="end" dominant-baseline="middle">{{ tick }}</text>
+          <text :x="plot.left - 6" :y="yOf(tick)" text-anchor="end" dominant-baseline="middle">
+            {{ formatTick(tick, format) }}
+          </text>
         </g>
       </g>
       <line class="trend-chart__baseline" :x1="plot.left" :x2="width - plot.right" :y1="yOf(0)" :y2="yOf(0)" />
@@ -46,11 +48,11 @@
           :y="yOf(entry.values[lastIndex] ?? 0) - 10"
           text-anchor="end"
         >
-          {{ entry.values[lastIndex] ?? 0 }}
+          {{ format(entry.values[lastIndex] ?? 0) }}
         </text>
       </g>
       <text
-        v-for="(label, index) in labels"
+        v-for="(label, index) in shownLabels"
         v-show="index % labelStep === 0"
         :key="`x-${label}-${index}`"
         class="trend-chart__xlabel"
@@ -79,7 +81,7 @@
       <strong class="trend-chart__tooltip-title">{{ labels[active] }}</strong>
       <div v-for="(entry, index) in series" :key="entry.label" class="trend-chart__tooltip-row">
         <span class="trend-chart__key" :style="{ background: colorOf(index) }" aria-hidden="true"></span>
-        <strong>{{ entry.values[active] ?? 0 }}</strong>
+        <strong>{{ format(entry.values[active] ?? 0) }}</strong>
         <span class="muted">{{ entry.label }}</span>
       </div>
     </div>
@@ -88,7 +90,18 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { labelStride, niceTicks, seriesColor, tooltipX, useChartFrame } from './chartFrame'
+import {
+  edgeLabelChars,
+  fitLabel,
+  formatTick,
+  labelOverhang,
+  labelStride,
+  niceTicks,
+  tickMargin,
+  seriesColor,
+  tooltipX,
+  useChartFrame,
+} from './chartFrame'
 
 export interface TrendSeries {
   label: string
@@ -101,24 +114,42 @@ const props = withDefaults(
     series: TrendSeries[]
     height?: number
     summary: string
+    /** Counts: keep ticks on whole numbers. */
+    integer?: boolean
+    /** Formats values in ticks, the end label and tooltips. */
+    format?: (value: number) => string
   }>(),
-  { height: 180 },
+  { height: 180, integer: true, format: (value: number) => String(value) },
 )
 
 const colorOf = seriesColor
 
 const { host, tooltip, width, tooltipWidth, active } = useChartFrame(() => props.labels, 140)
 
-const plot = { top: 16, right: 12, bottom: 24, left: 40 }
-const plotHeight = computed(() => props.height - plot.top - plot.bottom)
+const ticks = computed(() => niceTicks(Math.max(0, ...props.series.flatMap((entry) => entry.values)), props.integer))
+// Long x labels are cut so an edge label never takes more than a fifth of the chart; the
+// tooltip keeps the whole text.
+const shownLabels = computed(() => props.labels.map((label) => fitLabel(label, edgeLabelChars(width.value))))
+// The left margin fits the longest tick, so 0.00004 or 2.5M is never cut off; both margins fit
+// half of the first and last x label, which are centered on the plot's edges.
+const plot = computed(() => ({
+  top: 16,
+  right: Math.max(12, labelOverhang(shownLabels.value[shownLabels.value.length - 1])),
+  bottom: 24,
+  left: Math.max(
+    tickMargin(ticks.value.map((tick) => formatTick(tick, props.format))),
+    labelOverhang(shownLabels.value[0]),
+  ),
+}))
 const lastIndex = computed(() => Math.max(0, props.labels.length - 1))
-const step = computed(() => (width.value - plot.left - plot.right) / Math.max(1, props.labels.length - 1))
+const step = computed(() => (width.value - plot.value.left - plot.value.right) / Math.max(1, props.labels.length - 1))
 const xOf = (index: number) =>
-  plot.left + (props.labels.length > 1 ? index * step.value : (width.value - plot.left - plot.right) / 2)
+  plot.value.left +
+  (props.labels.length > 1 ? index * step.value : (width.value - plot.value.left - plot.value.right) / 2)
 
-const ticks = computed(() => niceTicks(Math.max(0, ...props.series.flatMap((entry) => entry.values))))
+const plotHeight = computed(() => props.height - plot.value.top - plot.value.bottom)
 const yMax = computed(() => ticks.value[ticks.value.length - 1] || 1)
-const yOf = (value: number) => plot.top + plotHeight.value * (1 - value / yMax.value)
+const yOf = (value: number) => plot.value.top + plotHeight.value * (1 - value / yMax.value)
 
 function linePath(index: number) {
   const values = props.series[index]?.values ?? []
@@ -130,13 +161,13 @@ function areaPath(index: number) {
   return `${linePath(index)} L${xOf(values.length - 1)},${yOf(0)} L${xOf(0)},${yOf(0)} Z`
 }
 
-const labelStep = computed(() => labelStride(props.labels, step.value))
+const labelStep = computed(() => labelStride(shownLabels.value, step.value))
 
 /** The crosshair snaps to the nearest period. */
 function onPointer(event: PointerEvent) {
   const svg = event.currentTarget as SVGSVGElement
   const x = event.clientX - svg.getBoundingClientRect().left
-  const index = Math.round((x - plot.left) / Math.max(1, step.value))
+  const index = Math.round((x - plot.value.left) / Math.max(1, step.value))
   active.value = Math.min(lastIndex.value, Math.max(0, index))
 }
 

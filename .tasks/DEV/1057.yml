@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T11:04:25.907728+00:00
-modified: 2026-12-05T15:27:08.353218+00:00
+modified: 2026-12-05T17:08:48.719881+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -16,6 +16,7 @@ relationships:
   - DEV-1053
   - DEV-1008
   - DEV-1034
+  - DEV-1060
 comments:
 - date: 2026-12-05T11:09:16.058822+00:00
   author: claude
@@ -127,6 +128,8 @@ comments:
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a4adb35479b67ee4e34f91109f306caea8e324d903365b4d01d0fca53f95ab8
+releases:
+- 22
 description: |-
   Found by DEV-1037's merge (2026-12-05) on main 365f182c7 (DEV-1053's check lock).
 
@@ -225,3 +228,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1034"]}'
+- at: 2026-12-05T17:01:18.512617+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1060"]}'
+- at: 2026-12-05T17:08:48.719881+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'
