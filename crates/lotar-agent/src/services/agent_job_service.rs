@@ -2746,11 +2746,11 @@ fn resume_session_to_end(
     why: &str,
     host: Option<&str>,
 ) {
-    // A merge agent holds the machine's check lock until its job ends; the
+    // A merge agent holds the machine's check lock until its run ends; the
     // OS freed it with the process that held it, so the takeover takes it
     // again before the session goes on (DEV-867).
     let is_merge_job = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.record.is_merge_job)).unwrap_or(false);
-    let _held_lock = match is_merge_job.then(|| merge_agent_check_lock(job_id, tasks_dir, ticket_id, "taken-over merge agent goes on")).flatten() {
+    let held_lock = match is_merge_job.then(|| merge_agent_check_lock(job_id, tasks_dir, ticket_id, "taken-over merge agent goes on")).flatten() {
         Some(Ok(lock)) => Some(lock),
         Some(Err(())) => return,
         None => None,
@@ -2786,6 +2786,8 @@ fn resume_session_to_end(
                     Err(err) => message.push_str(&format!(". Its commits on {} didn't come back: {err}; its worktree stays there", hosted.name)),
                 }
             }
+            // The job ends or waits for its next run: its end rules don't hold the lock (DEV-967).
+            drop(held_lock);
             // A t3 job's thread may still run in T3 Code: a new session would start a second thread beside it (DEV-738).
             if runner_kind == AgentRunnerKind::T3 {
                 let note = "It doesn't run again: its T3 Code thread may still run, and a new session would start a second thread.";
@@ -2825,6 +2827,8 @@ fn resume_session_to_end(
         Some(hosted) => finish_on_host(job_id, ticket_id, hosted, end, name),
         None => end,
     };
+    // The agent's checks are over: the job's end rules don't hold the lock (DEV-967).
+    drop(held_lock);
     end_job(job_id, ticket_id, end, &context_messages, tasks_dir, config);
 }
 
@@ -4297,6 +4301,8 @@ fn run_job(
             if config.agent_worktree.enabled {
                 // The failure goes to the job's log, so `agent status` shows it.
                 init_job_log(&job_id, runner_kind, &profile, &tasks_dir, &ticket_id, &config, &time::now_rfc3339(), None, None);
+                // The job ends: its end rules don't hold a lock the hand-off gave it (DEV-967).
+                drop(held_lock);
                 update_job_failure(&job_id, &ticket_id, format!("Worktree setup failed: {err}"), &tasks_dir);
                 return;
             }
@@ -4326,7 +4332,7 @@ fn run_job(
     };
     let is_merge_job = merge::is_merge_job(&job_id);
     // A merge agent runs the checks: it holds the machine's check lock
-    // until the job ends, so no other merge's checks run beside its own
+    // until its run ends, so no other merge's checks run beside its own
     // (DEV-797). A job that only commits runs no agent.
     let in_check_lock = is_merge_job && commit_retry.is_none() && {
         if held_lock.is_none() {
@@ -4338,7 +4344,6 @@ fn run_job(
         }
         held_lock.is_some() || std::env::var(check_lock::HELD_ENV).is_ok_and(|held| held == "1")
     };
-    let _held_lock = held_lock;
     if in_check_lock {
         prompt.append("Check lock", &check_lock_note());
     }
@@ -4369,6 +4374,7 @@ fn run_job(
             Ok(kept) => Some(kept),
             Err(err) => {
                 let end = RunEnd::Failed(format!("Could not keep the session {name} before a new one replaces it: {err}"));
+                drop(held_lock);
                 end_job(&job_id, &ticket_id, end, &context_messages, &tasks_dir, &config);
                 return;
             }
@@ -4461,6 +4467,9 @@ fn run_job(
         Some(hosted) => finish_on_host(&job_id, &ticket_id, hosted, end, &name),
         None => end,
     };
+    // The agent's checks are over: the job's end rules, which may run long,
+    // don't hold the lock, so it's free once the job counts as ended (DEV-967).
+    drop(held_lock);
     end_job(&job_id, &ticket_id, end, &context_messages, &tasks_dir, &config);
 }
 

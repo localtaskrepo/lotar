@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T06:31:33.950898+00:00
-modified: 2026-12-03T10:35:01.940321+00:00
+modified: 2026-12-03T11:35:14.327836+00:00
 relationships:
   blocks:
   - DEV-1016
@@ -13,6 +13,7 @@ relationships:
   - DEV-989
   - DEV-997
   - DEV-1016
+  - DEV-963
 comments:
 - date: 2026-12-03T06:34:28.634473+00:00
   author: claude
@@ -131,3 +132,9 @@ history:
   - field: assignee
     old: '@review-light-after-claude'
     new: '@merge'
+- at: 2026-12-03T11:35:14.327836+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016"]}'
+    new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963"]}'

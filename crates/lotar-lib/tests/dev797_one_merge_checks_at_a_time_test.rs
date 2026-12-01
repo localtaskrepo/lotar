@@ -237,6 +237,94 @@ fn a_merge_agent_waits_for_another_merges_checks_and_holds_the_lock_while_it_run
     }
 }
 
+/// A `wait: true` rule on `event` that the test holds open: it touches
+/// `rule.started`, waits for `rule.release` (30 s at most, so a failed test
+/// doesn't leave it running), then touches `rule.done`.
+fn slow_end_rule(fixtures: &TestFixtures, outside: &Path, event: &str) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+    let (started, release, done) = (outside.join("rule.started"), outside.join("rule.release"), outside.join("rule.done"));
+    fs::write(
+        fixtures.tasks_root.join("automation.yml"),
+        format!(
+            "automation:\n  rules:\n    - name: Slow wrap-up\n      on:\n        {event}:\n          run:\n            command: sh\n            args: ['-c', 'touch \"{}\"; i=0; while [ ! -e \"{}\" ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i+1)); done; touch \"{}\"']\n            wait: true\n",
+            started.display(),
+            release.display(),
+            done.display()
+        ),
+    )
+    .expect("write automation");
+    (started, release, done)
+}
+
+/// While the job's end rule waits, the lock is free; then the rule ends.
+fn assert_free_while_the_end_rule_waits(
+    job: &str,
+    port: u16,
+    status: &str,
+    (started, release, done): (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf),
+) {
+    wait_for_file(job, &started);
+    assert_eq!(AgentJobService::get_job(job).map(|job| job.status).as_deref(), Some(status), "{:?}", progress(job));
+    // The rule waits for the test: a lock held through it stays held.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while is_held(port) {
+        assert!(Instant::now() < deadline, "the lock stayed held while the job's end rule ran");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!done.exists(), "the end rule is still waiting");
+    fs::write(&release, "").expect("release the rule");
+    wait_for_file(job, &done);
+}
+
+/// DEV-967: the lock frees when the merge agent's run ends, not after the
+/// job's end rules: an end rule that runs long doesn't keep every other
+/// full test run on the machine waiting. The merge agent lands the fix, the
+/// job completes, and its `job_completed` rule waits until the test lets it
+/// finish.
+#[test]
+fn a_merge_agent_frees_the_lock_before_its_end_rules_run() {
+    use std::os::unix::fs::PermissionsExt;
+    crate::common::require_git();
+    AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
+    let lock = test_lock();
+    let outside = tempfile::tempdir().expect("tempdir");
+    let agent = outside.path().join("merge-agent.sh");
+    let fixtures = repo("ONE", outside.path(), None, &agent.display().to_string());
+    let root = fixtures.get_temp_path().to_path_buf();
+    fs::write(&agent, format!("#!/bin/sh\ngit -C '{}' merge -q --ff-only agent/ONE-1\n", root.display())).expect("write agent");
+    fs::set_permissions(&agent, fs::Permissions::from_mode(0o755)).expect("chmod agent");
+    let rule = slow_end_rule(&fixtures, outside.path(), "job_completed");
+
+    let job = start_merge(&fixtures, "ONE-1");
+    assert_free_while_the_end_rule_waits(&job, lock.port, "completed", rule);
+}
+
+/// DEV-967: a job that fails before its merge agent runs frees the lock
+/// lotar's merge handed off with before its end rules run. The check fails,
+/// and its rerun also breaks the ticket's worktree and the worktree folder,
+/// so the merge agent's worktree setup fails.
+#[test]
+fn a_merge_that_fails_before_its_agent_runs_frees_the_lock_before_its_end_rules_run() {
+    crate::common::require_git();
+    AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
+    let lock = test_lock();
+    let outside = tempfile::tempdir().expect("tempdir");
+    let (first, fix, worktrees) = (outside.path().join("first-run"), outside.path().join("fix-ONE"), outside.path().join("worktrees-ONE"));
+    let checks = format!(
+        "\"if [ -e '{first}' ]; then git worktree remove --force '{fix}'; rm -rf '{worktrees}'; touch '{worktrees}'; else touch '{first}'; fi; exit 1\"",
+        first = first.display(),
+        fix = fix.display(),
+        worktrees = worktrees.display()
+    );
+    let fixtures = repo("ONE", outside.path(), Some(&checks), "exit 9");
+    let rule = slow_end_rule(&fixtures, outside.path(), "job_failed");
+
+    let job = start_merge(&fixtures, "ONE-1");
+    assert_free_while_the_end_rule_waits(&job, lock.port, "failed", rule);
+    assert!(comments(&fixtures).iter().any(|text| text.contains("failed, and again when rerun")), "lotar's merge handed off from its checks, with the lock");
+    let failure = AgentJobService::events_for(&job).into_iter().find(|event| event.kind == "agent_job_failed").and_then(|event| event.message);
+    assert!(failure.as_deref().is_some_and(|why| why.starts_with("Worktree setup failed")), "the merge agent's worktree setup failed: {failure:?}");
+}
+
 /// A check that fails twice hands off with the lock held: the merge agent
 /// reruns the checks in it, and no other merge's checks start in between.
 #[test]

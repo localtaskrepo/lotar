@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T22:29:03.582716+00:00
-modified: 2026-12-03T08:50:11.727194+00:00
+modified: 2026-12-03T11:45:50.429213+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -194,6 +194,8 @@ comments:
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A131a08b860d56f7282985190fd83d2347fa4ce50c685232d55aef7b97430b8b7
+releases:
+- 19
 description: 'Found while verifying the INBOX lock fix. `npm run test:rust:agent -- --no-fail-fast -E "test(=dev317_finding_report_test::recurring_finding_does_not_lock_unrelated_projects)"` exits before compiling: nextest rejects combining `--no-run` with `--no-fail-fast`. `scripts/rust-test-runner.mjs` passes run-only flags to its separate build invocation. Done when that command builds and runs the selected test with `--no-fail-fast` applied to the test invocation. Cover the split in the runner test.'
 tags:
 - health
@@ -295,3 +297,8 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-960"],"related":["DEV-996","DEV-1007","DEV-1003"]}'
     new: '{"depends_on":["DEV-960"],"related":["DEV-996","DEV-1007","DEV-1003","DEV-1000"]}'
+- at: 2026-12-03T11:45:50.429213+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#19'

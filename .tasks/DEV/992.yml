@@ -1,11 +1,11 @@
 title: Web entry chunk is above the 520 kB size limit
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-03T10:44:41.358882+00:00
+modified: 2026-12-03T11:45:33.809299+00:00
 relationships:
   related:
   - DEV-274
@@ -199,6 +199,66 @@ comments:
       result: not_run
       reason: merge runs the full suites
     next: Review again
+- date: 2026-12-03T11:45:24.071483+00:00
+  author: codex
+  text: |-
+    Review: blocking. The entry is 500.40 kB, but Reload page can lose the selected task and a pending panel load can disable recovery for another page.
+
+    - `view/components/TaskPanelHost.vue:73` and `view/main.ts:65` — With Preferences → startup destination set to Boards, navigate to Tasks, fail the panel download, then click Reload page. Chromium lands on `/boards` without `taskPanel` and no panel opens. The startup guard replaces the URL and drops the query the recovery button just added. Honor an explicit task-panel URL before applying the startup preference, and exercise Reload page with a non-Tasks startup preference.
+    - `view/main.ts:19` and `view/utils/chunkLoad.ts:7` — The global counter treats every preload error during a pending panel import as a panel error. In Chromium, hold the first panel download, click Preferences, and fail its chunk. The same Preferences failure triggers the existing reload when run alone. With the panel load pending, the document survives and navigation stalls on Tasks. Scope the exception to the failing panel import and add overlapping-load coverage so route recovery still runs.
+    - Fresh-tab failure, failed Retry past the cooldown, keyboard wrapping, Escape, and successful Retry passed. Reload page restored the same task with the default startup preference. Read the ticket's before/after attachments and inspected fresh captures in both themes at 1920, 1440 and 390 px. No layout findings.
+    - Reviewed the eight-file diff, ticket history, related tickets, owner decisions and touched-file history. Dry-run merge against `main` at `e645e38c7` was clean. DEV-952 still overlaps at `vite.config.mts`; retain its chunk guard and Mermaid exemption if it lands first. No minor tickets filed.
+  report:
+    commits:
+    - hash: ea08b1cd6
+      what: reviewed lazy task panel and recovery
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npx vite build (scratch output)
+      result: passed
+      reason: entry 500.40 kB
+    - command: npx vitest run --config view/vitest.config.ts TaskPanelHost UiModal App
+      result: passed
+      reason: 41 tests
+    - command: npx vitest run --config smoke/vitest.config.ts ui.task-panel-load ui.relationships
+      result: passed
+      reason: 20 tests against the rebuilt web assets
+    - command: Playwright Reload page with Boards startup preference
+      result: failed
+      reason: pending task lost
+    - command: Playwright overlapping task-panel and Preferences chunk failures
+      result: failed
+      reason: route recovery suppressed
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate
+    next: Preserve the task on startup and scope preload recovery to the failing panel import.
+- date: 2026-12-03T11:45:33.809299+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab1ad32f9d8fb9530c86c19fb7425addc9400c989ade462f56a5252c015b7a0
 - attachment: DEV-992-panel-before.5620b15483bd6f48ab7709f2b4cd598d.png
@@ -443,3 +503,29 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-03T11:45:24.071483+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:45:28.621036+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, ui, review-returned, review-returned-twice
+    new: health, ui, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-03T11:45:33.625402+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: health, ui, review-returned, review-returned-twice, review-blocked
+    new: health, ui, review-returned, review-returned-twice
+- at: 2026-12-03T11:45:33.809299+00:00
+  actor: automation
+  changes:
+  - field: comment_added

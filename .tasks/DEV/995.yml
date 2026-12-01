@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-02T21:00:33.503893+00:00
-modified: 2026-12-03T10:45:08.171750+00:00
+modified: 2026-12-03T11:40:48.966745+00:00
 relationships:
   related:
   - DEV-797
@@ -307,6 +307,93 @@ comments:
     choice:
     - fix
     note: 'By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2222)'
+- date: 2026-12-03T11:37:53.275662+00:00
+  author: claude
+  text: |-
+    Review 3 fixed: a reopened A now shows what the first A's late answer changed, on every path, instead of hiding it.
+
+    - Finding: the reopened form ignored the late answer by object identity (a `WeakSet` in `useTaskPanelState.ts`); the list refresh replaced the object, so the change got through anyway.
+    - Decision: I removed the exclusion instead of extending it. The answer is real server state for A. External sync (`useTaskPanelExternalSync.ts` `merge`) takes it like any SSE change: fields you haven't touched update, unsaved edits stay or become conflicts. Hiding it left A showing a question that was already answered: the "unclear state" the ticket is about, and an invitation to answer twice.
+    - Unchanged: B is never touched by A's late response; the store still drops responses older than what it holds; delete/restore still releases the locks.
+    - Specs (`view/__tests__/TaskPanel.switchRace.spec.ts`): A → B → A with a late Done answer shows Done and keeps text typed meanwhile, both with a direct store write and through the retained-query `ids=A-1` refresh (the reviewer's repro).
+    - No visual change beyond the earlier screenshots (the A → B path is unchanged). No guidance correction.
+  report:
+    commits:
+    - hash: 37a280c28
+      what: guard late comment, answer and reference responses after a ticket switch (amended with review 3 fix)
+    checks:
+    - command: NO_COLOR=1 npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel view/__tests__/useTaskStore view/__tests__/useTaskComments
+      result: passed
+      reason: 25 files, 251 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run build:smoke && npm run test:smoke:quick:agent -- tests/ui.question-comments.smoke.spec.ts
+      result: passed
+      reason: 3 tests
+    - command: npm test / full smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review again, then merge
+- date: 2026-12-03T11:40:39.247596+00:00
+  author: codex
+  text: |-
+    Review: blocking. The delayed answer stays off B, but it still changes A after A is reopened.
+
+    - `view/composables/useTaskPanelState.ts:139` and `view/composables/task-panel/useTaskPanelExternalSync.ts:250` — The old generation sends its response to the store, then the store watcher merges it into the reopened form. With A → B → A and no SSE, both scratch probes changed the form from Open to Done, directly and through the `ids=A-1` refresh. The checked-in specs at `view/__tests__/TaskPanel.switchRace.spec.ts:358` and `:394` now expect that change. Keep the store and list update while carrying the generation exclusion through its follow-up refresh. Preserve ordinary live sync. Comment #34 authorizes rework. Allowing the late response to update the reopened form changes the ticket's stated behavior and needs the owner's decision.
+    - Chromium held A's answer until B was open. B stayed visible and accepted its own answer. Inspected 12 attached before/after crops and six fresh after crops at 1920, 1440 and 390 px in both themes. Fresh crops are in `/private/tmp/dev995-r4.S4n91q/target/smoke-artifacts/question-comments/late-answer`.
+    - Read the full diff, recent main history, repo guidance, ticket and prior reviews, and DEV-797 and STD-97. The original comment and answer regressions fail on main and pass on this branch. No separate follow-ups filed.
+  report:
+    commits:
+    - hash: 37a280c28
+      what: reviewed third rework against main
+    checks:
+    - command: npm ci
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel view/__tests__/useTaskStore view/__tests__/useTaskComments
+      result: passed
+      reason: 251 tests in 25 files
+    - command: Baseline answer and comment specs on main
+      result: failed
+      reason: expected regressions reproduced in scratch
+    - command: npm run build:smoke
+      result: passed
+    - command: Vitest smoke/tests/ui.question-comments.smoke.spec.ts
+      result: passed
+      reason: 3 tests using this worktree's binary, with screenshots written to scratch
+    - command: Scratch Vitest generation-isolation probes
+      result: failed
+      reason: both direct store write and retained-query refresh changed reopened A to Done
+    - command: Full test and smoke suites
+      result: not_run
+      reason: reserved for merge by DEV-797
+    next: Keep the response and its list refresh from changing a newer panel generation, or get the owner's decision to allow that behavior.
+- date: 2026-12-03T11:40:48.966745+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - file: view/composables/useTaskComments.ts
 - file: view/composables/task-panel/useTaskPanelReferenceMutations.ts
@@ -327,6 +414,7 @@ references:
 - attachment: DEV-995-before-light-1440.80a19d0fe5b30f7da643dcea78e5a73e.png
 - attachment: DEV-995-before-light-1920.dabaad355ac5f1094d894df0bc864745.png
 - attachment: DEV-995-before-light-390.e34cdb1ac1f0110fdee3403577ceba5e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ac7eda1491ad5c4c77fcb8e43cdec653b2131f3cf06980bb1795330b6c99ebc
 description: |-
   When the server is slow, the task panel can jump back to a ticket you already closed. The owner reported it on 2026-12-02: "when the server is under load and I answer a ticket, after closing it and opening another tickets, sometimes the UI snaps back and shows the previous ticket again. This is particularly dangerous when it takes a little longer and I try to answer a comment question. The state can be unclear when this happens."
 
@@ -710,3 +798,53 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-03T11:35:20.162050+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T11:35:21.630586+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ac7eda1491ad5c4c77fcb8e43cdec653b2131f3cf06980bb1795330b6c99ebc
+- at: 2026-12-03T11:37:53.275662+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:38:07.166850+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T11:40:39.247596+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:40:43.599090+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice
+    new: web-ui, ui, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-03T11:40:48.781282+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice
+- at: 2026-12-03T11:40:48.966745+00:00
+  actor: automation
+  changes:
+  - field: comment_added

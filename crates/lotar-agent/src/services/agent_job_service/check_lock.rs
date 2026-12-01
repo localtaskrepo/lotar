@@ -10,8 +10,9 @@
 //! wait for it again.
 //!
 //! Every merge job takes it (DEV-797): lotar's own merge around a round's
-//! checks, and a merge agent from before it starts until the job ends, also
-//! when lotar's merge hands off to it in the middle of its checks.
+//! checks, and a merge agent from before it starts until its run ends (not
+//! the job's end rules after it, DEV-967), also when lotar's merge hands off
+//! to it in the middle of its checks.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream};

@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T22:07:43.765576+00:00
-modified: 2026-12-03T10:34:14.842218+00:00
+modified: 2026-12-03T11:45:50.378046+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -155,6 +155,8 @@ comments:
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb0c8076d868c7ec2d44215edbf26a09946721b628d2edc27f8bb01978861660
+releases:
+- 19
 description: |-
   Found reviewing 668acb56f. In crates/lotar-agent/src/services/agent_queue_service.rs:1239, the queue listing passes may_wake=true when all local slots are occupied. With an eligible queued job and a cached unreachable host within its hours, reading the queue can run the wake hook. The gate-held listing already passes false.
 
@@ -253,3 +255,8 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1004","DEV-1003","DEV-1009"]}'
     new: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1004","DEV-1003","DEV-1009","DEV-997"]}'
+- at: 2026-12-03T11:45:50.378046+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#19'

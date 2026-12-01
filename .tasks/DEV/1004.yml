@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:39:04.299965+00:00
-modified: 2026-12-03T06:32:20.902297+00:00
+modified: 2026-12-03T11:45:50.323856+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -144,6 +144,8 @@ comments:
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb8f834474b3b28fe82c234c4a0aeb488862175d3258fca80c0dc6dd686a7ae8
+releases:
+- 19
 description: |-
   Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner chose "Add to DEV-997 (Recommended)", which included tickets for gaps the overview found in the API.
 
@@ -320,3 +322,8 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-960"],"related":["DEV-997","DEV-956","DEV-950"]}'
     new: '{"depends_on":["DEV-960"],"related":["DEV-997","DEV-956","DEV-950","DEV-1007"]}'
+- at: 2026-12-03T11:45:50.323856+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#19'

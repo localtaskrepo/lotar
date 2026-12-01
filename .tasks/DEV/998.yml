@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-02T21:07:23.112172+00:00
-modified: 2026-12-03T10:45:17.587963+00:00
+modified: 2026-12-03T11:49:36.335530+00:00
 relationships:
   related:
   - DEV-901
@@ -325,8 +325,92 @@ comments:
     choice:
     - fix
     note: 'By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2574)'
+- date: 2026-12-03T11:46:33.729942+00:00
+  author: claude
+  text: |-
+    All four review findings from comment #34 are fixed. Amended as `369a9337f`.
+
+    - **Commits must come back before a rerun:** a cut-off job whose commits don't come back from dyson no longer queues a new session. It hands the ticket back with the reason, ending `It doesn't run again by itself.`, and the worktree on dyson stays. The hand-back changes the assignee, so the `@fix-retry` rule doesn't fire. This holds on both paths, the session that can't reopen and the run that doesn't continue. A headless takeover whose commits can't come back is handed back too, where it used to start fresh without them.
+    - **T3 thread not confirmed stopped:** `stop_host_thread` now tries again for up to an hour, because dyson's T3 Code can start after ssh answers. The job keeps its slot while it tries. If the stop still fails, the ticket is handed back, with no failure retry. Dyson's worktree isn't touched while the thread may still run.
+    - **Restart before the runner reports:** `watch_host` writes the `cut-off-<job>` mark as soon as it sees dyson go. `end_on_host` clears the mark when the job turns out not to be cut off. Both host tests now assert that the mark is there before the runner returns.
+    - **Hours shorter than an hour:** `hours_just_ended` (`agent_hosts.rs`) now steps forward from one hour back to the real closing time. With `09:00-09:30`, a loss at 09:40 and 10:29 counts and one at 10:30 doesn't. Unit-tested. A loss at 10:10 is 40 minutes after closing, so it does count.
+    - **New test:** `a_t3_job_cut_off_whose_commits_cant_come_back_runs_no_retry` breaks dyson's worktree before the wake. The job ends handed back and nothing is queued. It shares a helper with the existing T3 cut-off test and is in the `wall-clock` group.
+    - `docs/help/agent.md` describes these changes.
+  report:
+    commits:
+    - hash: 369a9337f
+      what: amended; recovery and T3 stop gate the rerun, cut-off mark on detection, short hours
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(hosted::) | test(agent_hosts::) | test(orphan) | test(resum) | test(agent_job_service::)'
+      result: passed
+      reason: 173 tests
+    - command: live dyson shutdown
+      result: not_run
+      reason: fake-host tests only
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review on another model, then merge
+- date: 2026-12-03T11:49:26.268698+00:00
+  author: codex
+  text: |-
+    Review: blocking. A recorded cutoff can still fail into a retry, resume before opening, or continue without recovering the host's work.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4578` discards a cutoff already observed by the watcher when SSH answers by the time the runner reports failure. That falls through to normal failure. If LoTaR restarts instead, `crates/lotar-agent/src/services/agent_hosts.rs:398` lets takeover resume a marked cutoff while the window is still closed if SSH answers. For example, a 21:30 cutoff followed by the host returning at 22:00 can fail or continue that night instead of waiting for 09:00. Use the recorded cutoff and next opening independently of current reachability. Test a host that returns early, with and without takeover.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:2700` treats a failed host attachment as optional. If the local worktree is missing at takeover, `Hosted::attach` fails its local `git rev-parse` and the code still opens and drives the session. Headless runners then use the local table, and a successful T3 run reaches `:2835` without any commit recovery. Fail closed when a cut-off job has a recorded host but its checkout cannot be attached, and test that no local session or completion starts.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:5211` hands back a cutoff whose work could not be recovered, then calls ordinary failure finalization. If the failed T3 continuation reported a provider limit, `:7014` and `:7280` enqueue its retry directly, regardless of the new assignee. Use a terminal handback path that bypasses retry scheduling and test failed recovery with a recorded usage-limit error.
+    - Reviewed `main...HEAD`, touched-file history, prior reviews and reworks, related DEV tickets, LOCA-799, INBOX-1849, the shutdown script and the standards retry rules. Install, lint, formatting and all 173 targeted tests passed. The fake-host paths do not exercise these counterexamples. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 369a9337f
+      what: reviewed scheduled host cutoff and recovery
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(hosted::) | test(agent_hosts::) | test(orphan) | test(resum) | test(agent_job_service::)'
+      result: passed
+      reason: 173 tests
+    - command: npx --no-install prettier --check docs/help/agent.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: live Dyson shutdown
+      result: not_run
+      reason: fake hosts only
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: merge gate per DEV-797
+    next: Make a recorded cutoff enforce the next opening, require host recovery before continuing, and bypass retry scheduling on recovery handback
+- date: 2026-12-03T11:49:36.335530+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A247c90db20fef140af9e8815fcd2764cbb2ae40ef449b07cdf1d2f8527910d36
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead3a36d11e9b325e8975611126d9da7d849f83f78fa8be0c665a33caee51fad
 description: |-
   Found (local LOCA-799, 2026-12-02): the owner chose for dyson (agent.hosts.dyson, hours 09:00-21:00): "Off at 21:00, wait up to 30 min. dyson stops accepting work at 21:00, powers off once no lotar job or build runs, at 21:30 at the latest. A job still running pauses and continues after 09:00 next day." By voice: "Yes wait up to 30 minutes then shut down" (INBOX-1849).
   dyson now runs `systemctl poweroff` at 21:30 whatever runs (local scripts/dyson/root/usr/local/sbin/dyson-power). On lotar's side a lost host (`hosted.lost()`, crates/lotar-agent/src/services/agent_job_service.rs ~4504) stops the thread and tries to bring commits back, which fails while the host is off; the job ends as failed and standards automation.yml's failure rules can retry it at once (on the Mac or a host outside its hours). Nothing pauses it until the host's hours start.
@@ -617,3 +701,53 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-03T11:41:01.372153+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T11:41:12.974596+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead3a36d11e9b325e8975611126d9da7d849f83f78fa8be0c665a33caee51fad
+- at: 2026-12-03T11:46:33.729942+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:46:49.644276+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T11:49:26.268698+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:49:30.513821+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice, job-paused
+    new: health, review-returned, review-returned-twice, job-paused, review-blocked
+- at: 2026-12-03T11:49:36.032464+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: health, review-returned, review-returned-twice, job-paused, review-blocked
+    new: health, review-returned, review-returned-twice, job-paused
+- at: 2026-12-03T11:49:36.335530+00:00
+  actor: automation
+  changes:
+  - field: comment_added

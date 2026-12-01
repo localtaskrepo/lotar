@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T21:18:27.255408+00:00
-modified: 2026-12-03T10:25:58.002891+00:00
+modified: 2026-12-03T11:45:50.202049+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -157,6 +157,8 @@ comments:
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4806525abbb7fef9f00dff7e26574cf9a338a93a7b07a5890a89d49b1218ef71
+releases:
+- 19
 description: |-
   Found in review of `390798faf`: the direct-start path at `crates/lotar-agent/src/services/agent_job_service.rs:544` and the in-process queue at line 7471 can run the host's wake hook before checking whether the job's queue pause permits it to start. The durable queue checks pause eligibility before attempting placement. A held Mac with free slots can now wake the host even if the only pending jobs are paused.
 
@@ -253,3 +255,8 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1003","DEV-1009"]}'
     new: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1003","DEV-1009","DEV-994"]}'
+- at: 2026-12-03T11:45:50.202049+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#19'

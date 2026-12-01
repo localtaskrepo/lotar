@@ -1,11 +1,11 @@
 title: 'Agent hosts: send jobs to the host when the memory gate holds or CPU load is high'
-status: InProgress
+status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-03T11:27:30.835705+00:00
+modified: 2026-12-03T11:42:14.735506+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -1969,6 +1969,102 @@ comments:
     choice:
     - fix
     note: 'By voice, 2026-12-03: Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2221)'
+- date: 2026-12-03T11:37:57.383445+00:00
+  author: claude
+  text: |-
+    Fixed the three review findings (#206); squashed into `295222914`, branch still on `f1cad40c7`.
+
+    - **Host definition per job:** `agent_hosts::place` returns a `Placement` (name + definition it read); `assign`/`reserve` keep it per job and per queue entry. The by-name `ADMITTED` map is gone, so a later placement (even a refused one) can't change an admitted job's ssh target. A resumed job uses `assign_resumed` and the current config. Test `a_job_launches_with_the_host_definition_that_admitted_it` places job-1, edits the target, refuses job-2 under the same name, and job-1 keeps its target.
+    - **One slot lock for every local start:** `lock_mac_slots` (re-entrant per thread) is held from the slot check until the job's record is saved by `start_job`, `process_pending_queue` and the queue worker's round (`dequeue_startable` + starts), as well as by `claim_mac_slot`. A started job's setup record is now saved synchronously (`setup_record`). `job_slots_for` leaves out jobs waiting with a `.macwait` marker for every counter, so the normal counters agree. Test `a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn`.
+    - **Disk:** only a memory/CPU hold sends a job to its host (`host_takes_held`); while the disk gate holds, non-merge entries stay queued, as the hosted setup makes the worktree here first. Tests `only_memory_or_cpu_send_a_held_job_to_its_host` and the disk case in `while_the_mac_is_held_entries_with_a_host_go_there_and_others_wait`.
+    - Docs: `docs/help/agent.md` (Agent hosts, Memory gate, Disk gate) and `config-reference.md` updated. The ticket's "or the disk gate, if it fits": it doesn't fit, see above.
+    - STD-390 lines: not applicable; no instructions, rules or health checks changed.
+  report:
+    commits:
+    - hash: '295222914'
+      what: feature commit, the three review findings (#206) squashed in
+    - hash: db9a196c5
+      what: merge test (unchanged, rebased)
+    - hash: d7216cde4
+      what: nextest wall-clock group (unchanged, rebased)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: node scripts/rust-test-runner.mjs --agent -E host/slot/hold/disk/memory/place/queue, agent_job_service, agent_active_jobs, dev623/dev630/dev646
+      result: passed
+      reason: 384 tests
+    - command: node scripts/rust-test-runner.mjs --agent -E dev522/592/604/623/630/646/771/786/881/892
+      result: passed
+      reason: 29 tests, no scratch-dir finding
+    - command: git diff --check
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge checks (DEV-797)
+    - command: live dyson placement under a real hold
+      result: not_run
+      reason: needs the merged build and a hold
+    next: Review on another model, then merge and the patch release
+- date: 2026-12-03T11:42:04.360525+00:00
+  author: codex
+  text: |-
+    Review: blocking. Held dispatch can leave Dyson's second slot idle, and local admission can use a gate result from before it took the lock. The branch also conflicts with current main.
+
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1599` and `:1661`: the held queue adds the first placement to both the pass counter and the reservation map. `crates/lotar-agent/src/services/agent_hosts.rs:605` and `:692` sum both. With Dyson at `max_jobs: 2`, the second eligible entry sees two jobs after only one reservation and waits another round. Count each placement once and test that two held entries dispatch in the same round. The current test at `agent_queue_service.rs:2197` uses a one-job host, so it cannot catch this.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:530` and `:567`, and `crates/lotar-agent/src/services/agent_queue_service.rs:1059` and `:1067`: direct starts and the durable worker read the gates before acquiring the slot lock. The worker may also run disk cleanup between the memory reading and admission. If another process records a CPU or memory hold during that interval, a Mac-only job can still start using the earlier open result. Read the gates at the locked admission decision and add a regression that installs a hold while admission waits for the lock.
+    - `git merge-tree --write-tree main HEAD` found five content conflicts against `e645e38c7`. Preserve the wake fixes already on main (DEV-1000 and DEV-1007), including the held branches. This head still allows a paused direct job to reach placement at `agent_job_service.rs:550` and a full-slot listing to pass `may_wake=true` at `agent_queue_service.rs:1238`. Drop the duplicate lifecycle test commit `db9a196c5` during rework. Main's `bf17ac289` already checks the same delivery rule in `crates/lotar-lib/tests/dev892_release_merge_done_test.rs:13`.
+    - Reviewed the full diff, touched-file history, rework and prior verdicts, related tickets, and the owner config. Per-job placement now preserves the admitted host definition. Keeping non-merge jobs queued under a disk hold fits the local checkout requirement. Dyson's configured hours remain 09:00–21:00 Pacific. Comment #1 clears the DEV-977 rollout dependency, and the patch release follows integration.
+    - The nextest change at `.config/nextest.toml:46` retains the watcher test and puts it in the serial group. The handoff still lacks `Predicts`, `Must not change` and `Check on` for this check change (STD-390).
+    - Install, lint, formatting, whitespace and 352 targeted tests passed on `d7216cde4`. The admission findings are from code tracing. Full suites and smoke stay with the merge.
+  report:
+    commits:
+    - hash: d7216cde4
+      what: reviewed feature rework and both verification commits
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npx --no-install prettier --check docs/help/agent.md docs/help/config-reference.md docs/help/serve.md view/api/types.ts
+      result: passed
+    - command: node scripts/rust-test-runner.mjs --agent -E targeted host, slot, hold, queue and integration filter
+      result: passed
+      reason: 352 tests
+    - command: git merge-tree --write-tree main HEAD
+      result: failed
+      reason: five content conflicts at e645e38c7
+    - command: Full suites and smoke
+      result: not_run
+      reason: merge gates under DEV-797
+    - command: Live Dyson, admission race reproduction, and patch release
+      result: not_run
+      reason: pre-merge review
+    next: Fix held dispatch and admission timing on current main, retain the landed wake fixes and lifecycle test, then rerun targeted checks before merge and patch release.
+- date: 2026-12-03T11:42:14.735506+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8910c636587631dffeaaeed5b6fe5405da19560e64a28b00f4988897ac35f3b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29290a7fa513f58a33b8e98b3694774257dbd2f1519314311732db6bf30ca702
@@ -4017,3 +4113,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f220d201ff7c742813d001ccac7dab3cc8ff18760e31d5d6d87c7b6b2b11909
+- at: 2026-12-03T11:37:57.383445+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:38:12.068166+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T11:42:04.360525+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:42:07.710497+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: live-pending, review-returned, review-returned-twice
+    new: live-pending, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-03T11:42:14.553039+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: live-pending, review-returned, review-returned-twice, review-blocked
+    new: live-pending, review-returned, review-returned-twice
+- at: 2026-12-03T11:42:14.735506+00:00
+  actor: automation
+  changes:
+  - field: comment_added

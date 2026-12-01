@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:02:09.940484+00:00
-modified: 2026-12-03T11:01:42.801015+00:00
+modified: 2026-12-03T11:45:50.544977+00:00
 relationships:
   depends_on:
   - DEV-972
+  - DEV-960
   blocks:
   - DEV-986
   - DEV-1020
@@ -25,6 +26,7 @@ relationships:
   - DEV-1018
   - DEV-1020
   - DEV-1021
+  - DEV-1015
 comments:
 - date: 2026-12-01T16:02:24.255229+00:00
   author: claude
@@ -489,11 +491,43 @@ comments:
       result: not_run
       reason: merge gate under DEV-797
     next: Run the required merge checks on the reviewed branch.
+- date: 2026-12-03T11:35:13.833301+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-963` is in `main`.
+
+    - Rebased `agent/DEV-963` onto `main` (`96f97dfaf609`): `ed8fc9e472e3`
+    - Waited 19 min for the machine's check lock, held by lotar's merge checks of DEV-1015 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1015 (pid 1307), since 10:35 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `ed8fc9e472e3`
+    - Amended the pending `.tasks` changes into the merged commit: `e645e38c78c7`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[provider-hold:usage-pause-pins-provider]`
+  report:
+    commits:
+    - hash: e645e38c7
+      what: 'DEV-963 Agent queue: a usage-limit pause re-queues a fallback job pinned to the held provider, so it waits for that provider''s reset after the original provider is back'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-03T11:35:33.365532+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adae2d831d9eeb491ea2d5ada43bfea547e595fa876a3d879d10c261fc2a82359
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab774a867461efd49ca7cb282e3858b3388eaaee465b1ab19192f404d258fb2c7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29b015221963f1443ac57ac35657370f176a4860ffa21574173893ccaa7f2823
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d3d49ebd26e41e8c497303c475a6132fe8b61a63dd17a94e06826ff8dd8731d
+releases:
+- 19
 description: |-
   Found (STD-441, 2026-12-01): QIS-215, QIS-217, QIS-233, QIS-234 are fix jobs on profile `fix` (t3 on Claude). DEV-956 moved them to Codex gpt-6.2-sol while Claude was held. Each Codex run failed in seconds at Codex's usage limit; the pause re-queued them with `provider: codex`, `model: gpt-6.2-sol`, `session: continue`, `not_before: 2026-12-07T01:09Z` (QIS queue file under ~/Library/Caches/lotar/agent-queue). After Claude's hold ended at 2026-12-01T16:00Z they still wait 6 days for Codex: the pause turned the fallback route into an explicit provider.
 
@@ -502,8 +536,7 @@ description: |-
   Done: a pause of a job that ran on a fallback route keeps the profile's usual routing (fallback again only while its provider is held), and a run that did no work doesn't pin `session: continue` to the other provider's thread. Test: Claude held, job moved to Codex, Codex usage limit, Claude released -> job starts on Claude.
 tags:
 - health
-- review-returned
-- review-returned-twice
+- live-pending
 custom_fields:
   finding: provider-hold:usage-pause-pins-provider
 history:
@@ -904,3 +937,34 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-03T11:35:13.833301+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:35:14.328185+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020","DEV-1021"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020","DEV-1021","DEV-1015"]}'
+- at: 2026-12-03T11:35:16.096215+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, live-pending
+- at: 2026-12-03T11:35:29.459021+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020","DEV-1021","DEV-1015"]}'
+    new: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020","DEV-1021","DEV-1015"]}'
+- at: 2026-12-03T11:35:33.365532+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T11:45:50.544977+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#19'
