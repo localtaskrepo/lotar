@@ -207,6 +207,7 @@ mod dev89_cli_add_transaction_test;
 mod dev92_cli_soft_delete_test;
 mod dev92_soft_deletion_test;
 mod dev944_orphaned_t3_job_listed_test;
+mod dev949_identical_question_test;
 mod dev94_sync_report_contract_test;
 mod dev950_open_questions_condition_test;
 mod dev979_job_tasks_dir_other_repo_test;

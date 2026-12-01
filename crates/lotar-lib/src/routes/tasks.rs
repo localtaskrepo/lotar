@@ -733,15 +733,19 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(request) => request,
             Err(message) => return bad_request(message),
         };
-        let dto = match TaskService::add_comment_request(&mut storage, &id, request) {
-            Ok(dto) => dto,
+        let added = match TaskService::add_comment_request(&mut storage, &id, request) {
+            Ok(added) => added,
             // Typed classification (DEV-58): malformed IDs and tombstone
             // refusals stay 400s; storage/serialization faults are 500s.
             Err(err) => return map_lotar_error(err),
         };
+        // An identical open question writes nothing (DEV-949).
+        if let Some(open) = added.identical_open {
+            return ok_json(200, json!({"data": added.dto, "skipped": true, "open_question": open}));
+        }
         let actor = crate::utils::identity::resolve_current_user(Some(resolver.path.as_path()));
-        crate::api_events::emit_task_updated(&dto, actor.as_deref());
-        ok_json(200, json!({"data": dto}))
+        crate::api_events::emit_task_updated(&added.dto, actor.as_deref());
+        ok_json(200, json!({"data": added.dto}))
     });
 
     // POST /api/tasks/comment/update { id, index, text }

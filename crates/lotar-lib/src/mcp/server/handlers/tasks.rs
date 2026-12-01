@@ -585,8 +585,8 @@ pub(crate) fn handle_task_comment_add(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let mut storage = Storage::new(&resolver.path.clone());
 
-    let dto = match TaskService::add_comment_request(&mut storage, &id, request) {
-        Ok(dto) => dto,
+    let added = match TaskService::add_comment_request(&mut storage, &id, request) {
+        Ok(added) => added,
         Err(LoTaRError::ValidationError(message)) => return err(req.id, -32602, &message, None),
         Err(error) => {
             let msg = error.to_string();
@@ -597,12 +597,23 @@ pub(crate) fn handle_task_comment_add(req: JsonRpcRequest) -> JsonRpcResponse {
         }
     };
 
-    let payload = json!({
-        "status": "ok",
-        "action": "comment_add",
-        "id": id,
-        "task": dto,
-    });
+    // An identical open question writes nothing (DEV-949).
+    let payload = match added.identical_open {
+        Some(open) => json!({
+            "status": "skipped",
+            "action": "comment_add",
+            "id": id,
+            "open_question": open,
+            "message": format!("Not posted: {id} has this question open since {open}"),
+            "task": added.dto,
+        }),
+        None => json!({
+            "status": "ok",
+            "action": "comment_add",
+            "id": id,
+            "task": added.dto,
+        }),
+    };
 
     text_result(req.id, &payload)
 }

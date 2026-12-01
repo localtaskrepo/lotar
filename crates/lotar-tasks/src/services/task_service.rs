@@ -123,6 +123,13 @@ pub(crate) struct PushedComment {
     pub stored: bool,
 }
 
+/// What [`TaskService::push_comment_unless`] did.
+pub(crate) enum Pushed {
+    Added(Box<PushedComment>),
+    /// Nothing written: the task as it is.
+    Kept(Box<TaskDTO>),
+}
+
 /// Extras for [`TaskService::create_with`].
 #[derive(Debug, Default)]
 pub struct CreateOptions {
@@ -838,6 +845,20 @@ impl TaskService {
         context: CommentContext,
         build: impl FnOnce(&Task, String, Option<String>) -> LoTaRResult<crate::types::TaskComment>,
     ) -> LoTaRResult<PushedComment> {
+        match Self::push_comment_unless(storage, id, context, |task, now, actor| build(task, now, actor).map(Some))? {
+            Pushed::Added(pushed) => Ok(*pushed),
+            Pushed::Kept(_) => Err(LoTaRError::ValidationError("the comment was not stored".to_string())),
+        }
+    }
+
+    /// [`Self::push_comment`] where `build` may return `None`: then nothing
+    /// is written and the current task comes back (DEV-949).
+    pub(crate) fn push_comment_unless(
+        storage: &mut Storage,
+        id: &str,
+        context: CommentContext,
+        build: impl FnOnce(&Task, String, Option<String>) -> LoTaRResult<Option<crate::types::TaskComment>>,
+    ) -> LoTaRResult<Pushed> {
         let (id, _) = Self::follow_moves(storage, id, None)?;
         let id = id.as_str();
         let parsed = TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?;
@@ -856,7 +877,9 @@ impl TaskService {
             let stamp = Timestamp::now();
             let now = time::Rfc3339::to_rfc3339(&stamp);
             let actor = actor_override.or_else(|| resolve_current_user_for_project(Some(root_path.as_path()), Some(&identity_project)));
-            let comment = build(task, now.clone(), actor.clone())?;
+            let Some(comment) = build(task, now.clone(), actor.clone())? else {
+                return Ok(false);
+            };
             if skip_repeat && repeats(&task.comments, &comment, stamp) {
                 repeated = Some(comment);
                 return Ok(false);
@@ -874,15 +897,15 @@ impl TaskService {
             Ok(true)
         })?;
 
-        let stored = || outcome.after.comments.last().cloned().ok_or_else(|| LoTaRError::ValidationError("the comment was not stored".to_string()));
-        let (comment, stored) = match repeated {
-            Some(comment) => (comment, false),
-            None => (stored()?, true),
-        };
         let config = Self::resolve_config_for_project(storage.root_path.as_path(), &parsed.project);
         let sprint_lookup = Self::load_sprint_lookup(storage);
+        let comment = outcome.after.comments.last().cloned().filter(|_| outcome.changed);
         let dto = Self::to_dto(&canonical, outcome.after, Some(&sprint_lookup), &config, Timestamp::now());
-        Ok(PushedComment { dto, comment, config, project: parsed.project, stored })
+        Ok(match (repeated, comment) {
+            (Some(comment), _) => Pushed::Added(Box::new(PushedComment { dto, comment, config, project: parsed.project, stored: false })),
+            (None, Some(comment)) => Pushed::Added(Box::new(PushedComment { dto, comment, config, project: parsed.project, stored: true })),
+            (None, None) => Pushed::Kept(Box::new(dto)),
+        })
     }
 
     /// Link the ticket IDs the new comment mentions and fire `on.commented`;

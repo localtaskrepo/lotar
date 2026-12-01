@@ -9,7 +9,7 @@
 use crate::api_types::TaskDTO;
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
+use crate::services::task_service::{CommentContext, Pushed, TaskService, TaskUpdateContext};
 use crate::services::task_validation as validation;
 use crate::storage::manager::Storage;
 use crate::types::{CommentAnswer, CommentQuestion, CommentReport, OptionSet, TaskComment};
@@ -81,22 +81,38 @@ impl CommentRequest {
     }
 }
 
+/// The task after a comment request, and whether it was written.
+#[derive(Debug, Clone)]
+pub struct AddedComment {
+    pub dto: TaskDTO,
+    /// The date of the open question this one repeats: nothing was
+    /// written (DEV-949).
+    pub identical_open: Option<String>,
+}
+
+impl AddedComment {
+    fn added(dto: TaskDTO) -> Self {
+        Self { dto, identical_open: None }
+    }
+}
+
 impl TaskService {
     /// Add a plain, question, answer or review comment.
-    pub fn add_comment_request(storage: &mut Storage, id: &str, request: CommentRequest) -> LoTaRResult<TaskDTO> {
+    pub fn add_comment_request(storage: &mut Storage, id: &str, request: CommentRequest) -> LoTaRResult<AddedComment> {
         match request {
             CommentRequest::Plain { text, report } => {
-                Self::add_comment_with_context(storage, id, &text, CommentContext { report, ..CommentContext::default() })
+                Self::add_comment_with_context(storage, id, &text, CommentContext { report, ..CommentContext::default() }).map(AddedComment::added)
             }
             CommentRequest::Question { prompt, question } => Self::ask_question(storage, id, &prompt, question),
-            CommentRequest::Answer(answer) => Self::answer_question(storage, id, &answer),
-            CommentRequest::Review { summary, review } => Self::add_review(storage, id, summary.as_deref(), review),
+            CommentRequest::Answer(answer) => Self::answer_question(storage, id, &answer).map(AddedComment::added),
+            CommentRequest::Review { summary, review } => Self::add_review(storage, id, summary.as_deref(), review).map(AddedComment::added),
         }
     }
 
     /// Add a question comment: `prompt` is the question; the stored text
-    /// adds the options in prose.
-    pub fn ask_question(storage: &mut Storage, id: &str, prompt: &str, question: CommentQuestion) -> LoTaRResult<TaskDTO> {
+    /// adds the options in prose. A question with the text and option keys
+    /// of one still open on the task writes nothing (DEV-949).
+    pub fn ask_question(storage: &mut Storage, id: &str, prompt: &str, question: CommentQuestion) -> LoTaRResult<AddedComment> {
         Self::ask_question_with_context(storage, id, prompt, question, CommentContext::default())
     }
 
@@ -108,7 +124,7 @@ impl TaskService {
         prompt: &str,
         question: CommentQuestion,
         context: CommentContext,
-    ) -> LoTaRResult<TaskDTO> {
+    ) -> LoTaRResult<AddedComment> {
         let fire_commented = context.fire_commented;
         let prompt = prompt.trim();
         if prompt.is_empty() {
@@ -118,13 +134,21 @@ impl TaskService {
         let config =
             crate::config::resolution::config_for_project(&storage.root_path, Some(&project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
         let question = validate_question(question, &config)?;
-        let pushed = Self::push_comment(storage, id, context, |_, now, actor| {
+        let mut identical_open = None;
+        let pushed = Self::push_comment_unless(storage, id, context, |task, now, actor| {
             let text = crate::services::task_service::strip_author_prefix(prompt, actor.as_deref())?;
+            if let Some(open) = identical_open_question(&task.comments, text, &question) {
+                identical_open = Some(open.date.clone());
+                return Ok(None);
+            }
             let mut comment = TaskComment::new(now, actor, question_text(text, &question));
             comment.question = Some(question);
-            Ok(comment)
+            Ok(Some(comment))
         })?;
-        Ok(Self::finish_comment(storage, pushed, fire_commented))
+        Ok(match pushed {
+            Pushed::Added(pushed) => AddedComment::added(Self::finish_comment(storage, *pushed, fire_commented)),
+            Pushed::Kept(dto) => AddedComment { dto: *dto, identical_open },
+        })
     }
 
     /// Publish the answer and option fields together, then fire comment rules.
@@ -317,6 +341,22 @@ fn merged_set(spec: &CommentQuestion, choice: &[String]) -> Option<OptionSet> {
     merged
 }
 
+/// The open question asking `prompt` with the option keys of `question`,
+/// in any order (DEV-949). Labels, `set:` and the recommendation may differ.
+pub fn identical_open_question<'a>(comments: &'a [TaskComment], prompt: &str, question: &CommentQuestion) -> Option<&'a TaskComment> {
+    fn keys(spec: &CommentQuestion) -> Vec<&str> {
+        let mut keys: Vec<&str> = spec.options.iter().map(|option| option.key.as_str()).collect();
+        keys.sort_unstable();
+        keys
+    }
+    crate::types::open_questions(comments).into_iter().map(|index| &comments[index]).find(|open| {
+        open.question.as_ref().is_some_and(|spec| {
+            let asked = open.text.strip_suffix(question_text("", spec).as_str()).unwrap_or(&open.text);
+            asked.trim() == prompt.trim() && keys(spec) == keys(question)
+        })
+    })
+}
+
 /// The question in prose: the prompt, then one line per option, so readers
 /// that do not know question comments see everything.
 pub fn question_text(prompt: &str, question: &CommentQuestion) -> String {
@@ -434,5 +474,24 @@ mod tests {
         assert_eq!(find_question(&comments, Some("2026-11-13T10")).unwrap().date, "2026-11-13T10:00:00Z");
         assert!(find_question(&comments, Some("2026-11-13T1")).is_err());
         assert!(find_question(&comments, Some("2026-11-13T11:00:00Z")).unwrap_err().to_string().contains("answered already"));
+    }
+
+    #[test]
+    fn only_an_open_question_with_the_same_text_and_keys_is_identical() {
+        let spec = question(vec![option("fix", "Retry"), option("wontdo", "WontDo")]);
+        let mut open = TaskComment::new("2026-11-29T10:00:00Z".into(), None, question_text("Retry or WontDo?", &spec));
+        open.question = Some(spec.clone());
+        let comments = vec![open.clone()];
+        let relabeled = question(vec![option("wontdo", "Close it"), option("fix", "Fix")]);
+        assert_eq!(identical_open_question(&comments, "Retry or WontDo? ", &relabeled).map(|c| c.date.as_str()), Some("2026-11-29T10:00:00Z"));
+        assert!(identical_open_question(&comments, "Retry or close?", &spec).is_none());
+        assert!(identical_open_question(&comments, "Retry or WontDo?", &question(vec![option("fix", "Retry")])).is_none());
+
+        let mut answer = TaskComment::new("2026-11-29T11:00:00Z".into(), None, "Answer: fix".into());
+        answer.answer = Some(CommentAnswer { to: open.date.clone(), choice: vec!["fix".into()], note: None, extra: Default::default() });
+        assert!(identical_open_question(&[open.clone(), answer], "Retry or WontDo?", &spec).is_none());
+        let mut withdrawn = open;
+        withdrawn.deleted_at = Some("2026-11-29T12:00:00Z".into());
+        assert!(identical_open_question(&[withdrawn], "Retry or WontDo?", &spec).is_none());
     }
 }

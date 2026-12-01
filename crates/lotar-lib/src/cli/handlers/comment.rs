@@ -209,8 +209,12 @@ impl CommandHandler for CommentHandler {
                 Ok(())
             }
             Some(CommentKind::Question { prompt, question }) => {
-                let dto = TaskService::ask_question(&mut ctx.storage, &full_id, &prompt, question).map_err(|e| e.to_string())?;
-                render_last_comment(renderer, &full_id, resolved_project.as_deref(), &dto, |comment| comment.question.is_some())
+                let asked = TaskService::ask_question(&mut ctx.storage, &full_id, &prompt, question).map_err(|e| e.to_string())?;
+                if let Some(open) = asked.identical_open.as_deref() {
+                    render_identical_question(renderer, &full_id, resolved_project.as_deref(), open, live_count(&asked.dto.comments));
+                    return Ok(());
+                }
+                render_last_comment(renderer, &full_id, resolved_project.as_deref(), &asked.dto, |comment| comment.question.is_some())
             }
             Some(CommentKind::Answer(answer)) => {
                 let dto = TaskService::answer_question(&mut ctx.storage, &full_id, &answer).map_err(|e| e.to_string())?;
@@ -271,6 +275,19 @@ fn render_last_comment(
     let entry = dto.comments.iter().rev().find(|comment| kind(comment)).ok_or("comment was not stored")?;
     render_comment_success(renderer, task_id, project, entry, live_count(&dto.comments));
     Ok(())
+}
+
+/// The question was already open: nothing was written (DEV-949).
+fn render_identical_question(renderer: &OutputRenderer, task_id: &str, project: Option<&str>, open: &str, total: usize) {
+    match renderer.format {
+        OutputFormat::Json => {
+            let mut payload = build_comment_payload("skipped", "task.comment", task_id, total);
+            payload.insert("open_question".to_string(), Value::String(open.to_string()));
+            insert_project(&mut payload, project);
+            renderer.emit_json(&Value::Object(payload));
+        }
+        _ => renderer.emit_info(format_args!("Not posted: {task_id} has this question open since {open}")),
+    }
 }
 
 fn render_comment_preview(renderer: &OutputRenderer, task_id: &str, project: Option<&str>, comment: &TaskComment, total_after: usize, explain: bool) {
