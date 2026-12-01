@@ -54,6 +54,10 @@ test(/^agent_automation_integration_test::/)
 + test(=services::agent_job_service::hosted::tests::a_t3_job_cut_off_whose_commits_cant_come_back_runs_no_retry)
 + test(=services::agent_job_service::hosted::tests::a_t3_job_whose_host_comes_back_early_still_waits_for_its_hours)
 + test(=services::agent_job_service::hosted::tests::a_job_taken_over_after_a_cut_off_waits_for_the_hours_also_when_its_host_is_back)
++ test(=services::t3_thread_api::tests::a_t3_call_that_hangs_is_stopped_at_its_timeout)
++ test(=services::t3_thread_api::tests::a_hosted_call_that_hangs_is_stopped_at_its_timeout)
++ test(=dev626_resumed_t3_threads_test::a_hung_t3_code_call_ends_the_end_work_with_lines_in_the_job_log)
++ test(=dev626_resumed_t3_threads_test::settling_kept_threads_as_a_job_ends_stops_at_its_budget)
 """
 test-group = 'wall-clock'
 priority = 50

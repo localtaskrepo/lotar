@@ -10,13 +10,14 @@
 //! thread whose run ended otherwise than `completed` is settled through T3
 //! Code's internal API, as harnessmux settles only completed ones (DEV-917).
 
-use super::{resumed, settle_session, ticket_done_state, workspace_root_of};
+use super::{SETTLE_TIMEOUT, resumed, settle_session, ticket_done_state, workspace_root_of};
 use crate::config::types::AgentRunnerKind;
 use crate::services::agent_log_service::{AgentLogService, JobLogEntry};
 use crate::utils::time;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 /// The threads whose settle failed in this process, so a failure is noted
 /// once, not at every look.
@@ -81,8 +82,14 @@ pub(super) fn runs_t3(tasks_dir: &Path) -> bool {
     })
 }
 
-/// Settle the kept threads now, asking T3 Code for its threads: as a job ends.
+/// How long settling kept threads may take as a job ends, listing them
+/// included: the threads still due then wait for the next look (DEV-969).
+const JOB_END_BUDGET: Duration = Duration::from_secs(3 * 60);
+
+/// Settle the kept threads now, asking T3 Code for its threads: as a job ends,
+/// within [`JOB_END_BUDGET`].
 pub(super) fn settle_now(tasks_dir: &Path) {
+    let deadline = Instant::now() + crate::services::t3_thread_api::t3_limit(JOB_END_BUDGET);
     let threads = threads(tasks_dir);
     if threads.is_empty() && !runs_t3(tasks_dir) {
         return;
@@ -90,7 +97,7 @@ pub(super) fn settle_now(tasks_dir: &Path) {
     let Some((program, env, cwd)) = super::t3_cli(tasks_dir) else { return };
     // T3 Code can't list its threads: the next look tries again.
     if let Some(listed) = resumed::list_threads(&program, &env, &cwd, tasks_dir) {
-        settle(tasks_dir, threads, &listed);
+        settle(tasks_dir, threads, &listed, Some(deadline));
     }
 }
 
@@ -129,8 +136,9 @@ pub(super) fn settle_superseded(tasks_dir: &Path, ticket_id: &str, own: Option<&
 /// completed ones of jobs that ended before the job of a settled thread, or
 /// of one `listed` leaves out: T3 Code lists no older settled threads and no
 /// archived ones (DEV-941). A done ticket's job threads no job log names count
-/// too ([`unlogged`]).
-pub(super) fn settle(tasks_dir: &Path, mut threads: BTreeMap<String, Vec<Thread>>, listed: &HashMap<String, resumed::Listed>) {
+/// too ([`unlogged`]). Past `deadline` none is settled any more: the next look
+/// settles those.
+pub(super) fn settle(tasks_dir: &Path, mut threads: BTreeMap<String, Vec<Thread>>, listed: &HashMap<String, resumed::Listed>, deadline: Option<Instant>) {
     for thread in unlogged(tasks_dir, &threads, listed) {
         threads.entry(thread.ticket_id.clone()).or_default().insert(0, thread);
     }
@@ -145,8 +153,11 @@ pub(super) fn settle(tasks_dir: &Path, mut threads: BTreeMap<String, Vec<Thread>
             if done { threads.len() } else { threads.iter().rposition(|thread| listed.get(&thread.thread).is_none_or(|shown| shown.settled)).unwrap_or(0) };
         let due: Vec<(&Thread, &resumed::Listed)> =
             threads[..upto].iter().filter(kept).filter_map(|thread| listed.get(&thread.thread).map(|shown| (thread, shown))).collect();
-        if !due.is_empty() {
-            settle_ticket(tasks_dir, &ticket_id, &due);
+        if !due.is_empty() && !settle_ticket(tasks_dir, &ticket_id, &due, deadline) {
+            if std::env::var("LOTAR_TEST_SILENT").as_deref() != Ok("1") {
+                eprintln!("[lotar] Settling kept T3 Code threads took its time as the job ended: the next look settles the rest.");
+            }
+            return;
         }
     }
 }
@@ -181,12 +192,18 @@ fn unlogged(tasks_dir: &Path, logged: &BTreeMap<String, Vec<Thread>>, listed: &H
 /// Settle `threads` of the ticket, each with what `t3 thread list` shows of it, under its lock, so one process at a time
 /// settles them; each one's newest job says how it went. A `completed` thread is settled through harnessmux, which
 /// checks `t3 thread show` first; one whose run ended otherwise through T3 Code's internal API, as harnessmux refuses
-/// it (DEV-917).
-fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resumed::Listed)]) {
-    let Some(_lock) = crate::services::agent_active_jobs::lock_resumed_threads(tasks_dir, ticket_id) else { return };
+/// it (DEV-917). Each settle waits at most until `deadline`; false when it passed before the last thread.
+fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resumed::Listed)], deadline: Option<Instant>) -> bool {
+    let Some(_lock) = crate::services::agent_active_jobs::lock_resumed_threads(tasks_dir, ticket_id) else { return true };
     let prefix = crate::storage::TaskId::parse(ticket_id).ok().map(|parsed| parsed.project);
     let config = crate::config::resolution::config_for_project(tasks_dir, prefix.as_deref()).ok();
     for &(thread, shown) in threads {
+        let limit = crate::services::t3_thread_api::t3_limit(SETTLE_TIMEOUT);
+        let limit = match deadline.map(|deadline| deadline.saturating_duration_since(Instant::now())) {
+            Some(left) if left.is_zero() => return false,
+            Some(left) => limit.min(left),
+            None => limit,
+        };
         // A session a process follows runs the thread now.
         let record = resumed::session_of(&thread.thread);
         if record.as_ref().is_some_and(resumed::followed) {
@@ -196,7 +213,7 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
         let settled = match config.as_ref() {
             _ if shown.status != "completed" => settle_ended(tasks_dir, &thread.thread).map(|()| link.unwrap_or(&thread.thread).to_string()),
             Some(config) => record_for(tasks_dir, &thread.thread, record, thread.agent.as_deref(), config)
-                .and_then(|record| settle_session(&record, thread.agent.as_deref(), config)),
+                .and_then(|record| settle_session(&record, thread.agent.as_deref(), config, limit)),
             None => Err(format!("{ticket_id}'s configuration can't be read")),
         };
         match settled {
@@ -207,6 +224,7 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
             Err(_) => {}
         }
     }
+    true
 }
 
 /// Settle `thread`, whose run ended otherwise than `completed`, through T3 Code's internal API (`thread.settle`).

@@ -1957,7 +1957,7 @@ fn exit_label(status: std::process::ExitStatus) -> String {
 }
 
 /// A run's duration for its note: `850ms`, `12s`, `1m43s`.
-fn format_duration(elapsed: std::time::Duration) -> String {
+pub(crate) fn format_duration(elapsed: std::time::Duration) -> String {
     let secs = elapsed.as_secs();
     match secs {
         0 => format!("{}ms", elapsed.as_millis()),

@@ -17,7 +17,7 @@ use crate::storage::manager::Storage;
 use crate::utils::time;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
@@ -105,7 +105,7 @@ fn look_at_threads(tasks_dir: &Path) {
         threads.sort_by(|a, b| b.ended_at.cmp(&a.ended_at));
         on_ticket(tasks_dir, &ticket_id, threads, &program, &env, &cwd);
     }
-    super::kept::settle(tasks_dir, kept, &listed);
+    super::kept::settle(tasks_dir, kept, &listed, None);
 }
 
 /// Each thread of an ended `t3` job with the newest job that ran it, unless
@@ -172,14 +172,10 @@ pub(super) fn list_threads(program: &Path, env: &[(String, String)], cwd: &Path,
             if !API_LIST_FAILED.swap(true, Ordering::Relaxed) && std::env::var("LOTAR_TEST_SILENT").as_deref() != Ok("1") {
                 eprintln!("[lotar] T3 Code's internal API can't list threads, so `t3 thread list` lists them: {err}");
             }
-            let output = Command::new(program)
-                .args(["thread", "list", "--project"])
-                .arg(&project)
-                .arg("--json")
-                .envs(env.iter().map(|(key, value)| (key, value)))
-                .current_dir(cwd)
-                .stdin(Stdio::null())
-                .output()
+            let mut command = Command::new(program);
+            command.args(["thread", "list", "--project"]).arg(&project).arg("--json").envs(env.iter().map(|(key, value)| (key, value))).current_dir(cwd);
+            // It pages through every thread the project ever had, but a job's end work waits on it (DEV-969).
+            let output = crate::utils::git::output_within(&mut command, crate::services::t3_thread_api::t3_limit(Duration::from_secs(120)))
                 .ok()
                 .filter(|output| output.status.success())?;
             serde_json::from_slice(&output.stdout).ok()?

@@ -1,11 +1,11 @@
 title: Fix job started for an already completed release ticket
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@review-after-codex'
+assignee: '@merge'
 created: 2026-11-30T23:38:09.367336+00:00
-modified: 2026-12-04T22:36:15.671246+00:00
+modified: 2026-12-05T01:10:56.415106+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -21,6 +21,8 @@ relationships:
   - DEV-307
   - DEV-994
   - DEV-297
+  - DEV-604
+  - DEV-977
 comments:
 - date: 2026-11-30T23:45:32.200935+00:00
   author: automation
@@ -1361,6 +1363,18 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review again
+- date: 2026-12-05T01:10:49.893376+00:00
+  author: claude
+  text: |-
+    Review: passed. `cee288074` fixes both earlier findings; nothing blocking, no minor tickets.
+
+    - Read: `git diff main...HEAD` (one commit, `agent_queue_service.rs` + `docs/help/agent.md`), the ticket, comments 136–139, the DEV-604 commit-retry path in `agent_job_service.rs:4002-4035`, and main's queue file since the base `f1cad40c7` (agent hosts DEV-977/978/998/1000).
+    - Signing retry: `entry_ticket_done` exempts a `commit_retry` only when `worktree_path` is a dir, the same test `run_job` uses (`agent_job_service.rs:4009`) to decide commit-only vs rerun. So a retry that would run the agent again now meets the Done guard.
+    - Follow-up: `queued_on_done` holds the time of the last status change; Done → Todo → Done changes it, so the old follow-up leaves the queue. Asking again on a Done ticket refreshes the waiting entry's prompt and stamp. Parked entries keep it through `unpark`.
+    - Done when: `start_entry` (the dispatch path DEV-940 took) drops the entry and the tests assert no job starts and the ticket stays Done. Both new tests would fail on the old logic (old exemption was `commit_retry.is_some()` / a bool).
+    - Main since the base: agent-host dispatch still goes through `start_entry` (main `agent_queue_service.rs:1089`), so the guard covers hosted jobs too; `git merge-tree` main/HEAD is clean.
+    - Reran: `npm ci` ok, `npm run lint` passed, `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service/)'` 35 passed, `cargo nextest run -p lotar-lib --test integration -E 'test(/dev604_queue_pauses_test/)'` 4 passed. Full suites and smoke not run (the merge runs them).
+    - Not UI work: no screenshots needed. No instruction or rule changes, so no Predicts/Must-not-change lines expected.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea49d8eae667eaabbbefb2100afe0c4b21d52915ee1d5914489505f7350cf9d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55c36460848c9da7511f1adb0ce93f66276987c8e51db976b158737f214ba680
@@ -2791,3 +2805,22 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
+- at: 2026-12-05T01:10:49.893376+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:10:50.339877+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-940","DEV-948","DEV-966","DEV-950","DEV-972","DEV-988","DEV-991","DEV-138","DEV-307","DEV-994","DEV-297"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-940","DEV-948","DEV-966","DEV-950","DEV-972","DEV-988","DEV-991","DEV-138","DEV-307","DEV-994","DEV-297","DEV-604","DEV-977"]}'
+- at: 2026-12-05T01:10:56.415106+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'

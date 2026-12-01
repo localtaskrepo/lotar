@@ -32,6 +32,12 @@ pub fn block_on<F: std::future::Future>(future: F) -> F::Output {
     RUNTIME.block_on(future)
 }
 
+/// [`block_on`] that gives up after `limit`: `None` then, and the future is dropped. For calls that must not hold the
+/// thread for good, such as a job's end work (DEV-969).
+pub fn block_on_within<F: std::future::Future>(limit: std::time::Duration, future: F) -> Option<F::Output> {
+    RUNTIME.block_on(async { tokio::time::timeout(limit, future).await.ok() })
+}
+
 /// The sessions live where the harnessmux CLI keeps its own, so `harnessmux list`, `attach` and `send` reach a job's
 /// session (`HARNESSMUX_HOME` moves them, for tests).
 pub fn registry() -> harnessmux::Registry {
@@ -482,6 +488,13 @@ mod tests {
 
     fn profile(runner: &str) -> AgentProfileDetail {
         AgentProfileDetail { runner: runner.to_string(), ..Default::default() }
+    }
+
+    /// DEV-969: harnessmux's settle of a T3 Code thread has no time limit, and a job's end work waits on it.
+    #[test]
+    fn a_call_that_never_answers_gives_up_at_its_limit() {
+        assert_eq!(block_on_within(std::time::Duration::from_millis(50), std::future::pending::<()>()), None);
+        assert_eq!(block_on_within(std::time::Duration::from_secs(60), async { 7 }), Some(7));
     }
 
     #[test]

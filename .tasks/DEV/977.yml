@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-05T00:54:26.331715+00:00
+modified: 2026-12-05T01:10:50.342702+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -23,6 +23,7 @@ relationships:
   - DEV-1000
   - DEV-786
   - DEV-998
+  - DEV-961
 comments:
 - date: 2026-12-01T20:08:43.025663+00:00
   author: claude
@@ -1472,6 +1473,32 @@ comments:
 - date: 2026-12-05T00:54:26.331715+00:00
   author: automation
   text: Waited 23 min for the machine's check lock, held by lotar's merge checks of DEV-978 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-978 (pid 73997), since 23:58 UTC; the merge agent starts now.
+- date: 2026-12-05T01:08:09.004729+00:00
+  author: claude
+  text: |-
+    Merged: DEV-977 is on main as `b7f805a4d`, not pushed (main checkout has others' uncommitted work).
+
+    - **Rebase conflicts**, with main's DEV-978 (memory gate sends jobs to the host) and DEV-998 (host cut off after its hours). All were additions side by side, and I kept both sides:
+      - `agent_hosts.rs`: kept `refused_repo` plus main's newer `place` doc comment, and DEV-998's test plus the two `repos` tests.
+      - `docs/help/agent.md`: main's Placement line plus the Repositories bullet.
+      - `docs/help/config-reference.md`: main's "or the memory gate holds" text plus the `repos` key.
+    - **Compile fix after the rebase:** three new DEV-978 tests built `AgentHostConfig` without the new field. I added `repos: Vec::new()` (any repository) in `agent_job_service.rs` and `agent_queue_service.rs`.
+    - **Checks on `af0cd2691`:** `npm ci` passed. `npm run -s lint:agent` passed. `npm run -s test:agent` passed: 2788 nextest tests plus the node suites. `npm run -s smoke` passed: 417 tests.
+    - `git -C <root> merge --ff-only` landed it. The `.tasks` changes were amended in, which made `b7f805a4d`.
+    - **Trust:** not needed. No rules or config files changed.
+    - **Push:** not done. The main checkout has uncommitted `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts` from another session. Four commits wait for the push: DEV-998, DEV-978 ×2, DEV-977.
+  report:
+    commits:
+    - hash: b7f805a4d
+      what: 'DEV-977 Agent hosts: limit a host to named repositories (rebased onto DEV-978/DEV-998, on main)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Patch release so the chief of staff can switch dyson on
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad20f78565e3d6d6cfc3d566f72b86580568ee4bd5b4621425b97939acf060fdd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66318f6e21b5a08c2a1d978c70bc03f8324d75bc059e01f5b0c65ac5d3d7064c
@@ -1494,8 +1521,7 @@ description: |-
 
   dyson is ready meanwhile: same t3 (0.1.13), claude and codex signed in, /Users/mallox/Development and /Volumes/Builds/jobs exist there owned by agent, git identity set.
 tags:
-- review-returned
-- job-paused
+- live-pending
 history:
 - at: 2026-12-01T19:57:10.618903+00:00
   actor: claude
@@ -3091,3 +3117,19 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T01:08:09.004729+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:08:16.283154+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned, job-paused
+    new: live-pending
+- at: 2026-12-05T01:10:50.342702+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961"]}'

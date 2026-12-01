@@ -91,6 +91,22 @@ impl Ssh {
             stdin.write_all(input).map_err(|err| format!("could not send to {}: {err}", self.target))?;
         }
         let output = child.wait_with_output().map_err(|err| format!("ssh to {} broke: {err}", self.target))?;
+        self.result(&output)
+    }
+
+    /// [`Ssh::run`] that stops ssh after `limit`: a host can take the
+    /// connection and never answer, and a job's end work waits on it (DEV-969).
+    pub fn run_within(&self, script: &str, limit: Duration) -> Result<String, String> {
+        let output = crate::utils::git::output_within(&mut self.command(script), limit).map_err(|err| match err.kind() {
+            std::io::ErrorKind::TimedOut => {
+                format!("{} did not answer within {}, so ssh was stopped", self.target, crate::services::automation_service::format_duration(limit))
+            }
+            _ => format!("could not run {}: {err}", Self::program().display()),
+        })?;
+        self.result(&output)
+    }
+
+    fn result(&self, output: &std::process::Output) -> Result<String, String> {
         if output.status.success() {
             return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
         }

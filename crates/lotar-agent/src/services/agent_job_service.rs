@@ -27,6 +27,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 mod check_lock;
+mod end_work;
 mod follow;
 mod hosted;
 mod kept;
@@ -7329,38 +7330,42 @@ fn finalize_job(
     }
     drop(registry);
 
+    // Each step is named in the job's log when it runs long (DEV-969).
+    let mut end = end_work::EndWork::start(job_id);
     // The context goes first: the end rules may start the next phase's agent, whose prompt carries it.
-    let _ = AgentContextService::append_messages(tasks_dir, config, ticket_id, context_messages.to_vec(), None);
+    end.step("the context update", || AgentContextService::append_messages(tasks_dir, config, ticket_id, context_messages.to_vec(), None).ok());
 
     // A paused job runs only its `job_paused` rules: its retry ends it
     // (DEV-604, DEV-584).
     if !should_stop_job(job_id) && paused.is_some() {
-        apply_job_end_rules(job_id, ticket_id, tasks_dir, AutomationEvent::JobPaused, job_context);
+        end.step("the end rules", || apply_job_end_rules(job_id, ticket_id, tasks_dir, AutomationEvent::JobPaused, job_context));
     } else if !should_stop_job(job_id) {
         let event = if success { AutomationEvent::JobCompleted } else { AutomationEvent::JobFailed };
-        apply_job_end_rules(job_id, ticket_id, tasks_dir, event, job_context);
+        end.step("the end rules", || apply_job_end_rules(job_id, ticket_id, tasks_dir, event, job_context));
         if success {
-            settle_t3_thread(job_id, ticket_id, tasks_dir, config);
+            end.step("settling its T3 Code thread", || settle_t3_thread(job_id, ticket_id, tasks_dir, config));
         }
         // The threads earlier jobs kept active, now that this one may have
         // settled its own or moved its ticket to done (DEV-747).
-        kept::settle_now(tasks_dir);
+        end.step("settling kept T3 Code threads", || kept::settle_now(tasks_dir));
     }
 
     // A paused job's worktree stays as it is for its retry; a full disk
     // still loses the build output, which frees space.
     if paused.is_none() {
-        maybe_cleanup_worktree(job_id, ticket_id, tasks_dir, config, if success { JobOutcome::Success } else { JobOutcome::Failure });
+        let outcome = if success { JobOutcome::Success } else { JobOutcome::Failure };
+        end.step("its worktree cleanup", || maybe_cleanup_worktree(job_id, ticket_id, tasks_dir, config, outcome));
     }
     // A paused job's ticket waits for the reset, not for a person.
     let waits_for_reset = paused.is_some();
     if paused.is_none_or(|(reason, _)| reason == Some(PauseReason::Disk)) {
-        remove_build_output(job_id, ticket_id, tasks_dir, config);
+        end.step("removing build output", || remove_build_output(job_id, ticket_id, tasks_dir, config));
     }
     if !waits_for_reset {
-        run_waiting_command_for_job(job_id, ticket_id, tasks_dir, config);
+        end.step("the waiting command", || run_waiting_command_for_job(job_id, ticket_id, tasks_dir, config));
     }
-    cleanup_done_worktrees(tasks_dir, config);
+    end.step("the cleanup of done tickets' worktrees", || cleanup_done_worktrees(tasks_dir, config));
+    end.finish();
 }
 
 /// Output lines that show commit signing failing (DEV-604): the signer's
@@ -7707,23 +7712,32 @@ fn settle_t3_thread(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, 
             return;
         }
     };
-    note(match settle_session(&record, agent.as_deref(), config) {
+    note(match settle_session(&record, agent.as_deref(), config, crate::services::t3_thread_api::t3_limit(SETTLE_TIMEOUT)) {
         Ok(link) => format!("Settled the T3 Code thread {link}"),
         Err(err) => format!("The T3 Code thread was not settled: {err}"),
     });
 }
 
 /// Settle the T3 Code thread of the harnessmux session `record`, run by the
-/// agent profile `agent`: its link, or why T3 Code refused.
-fn settle_session(record: &harnessmux::SessionRecord, agent: Option<&str>, config: &ResolvedConfig) -> Result<String, String> {
+/// agent profile `agent`: its link, or why T3 Code refused or did not answer
+/// within `limit`.
+fn settle_session(record: &harnessmux::SessionRecord, agent: Option<&str>, config: &ResolvedConfig, limit: Duration) -> Result<String, String> {
     let table = match agent.and_then(|name| config.agent_profiles.get(name)) {
         Some(profile) => crate::services::agent_runner::job_agent_table(&record.agent, profile),
         None => crate::services::agent_runner::agent_table(),
     };
     let table = table.map_err(|err| err.to_string())?;
     let spec = table.get(&record.agent).map_err(|err| err.to_string())?;
-    block_on(harnessmux::backend::t3::settle(spec, record)).map_err(|err| err.to_string())
+    // harnessmux's `t3 thread show` and MCP calls have no time limit, and a job's end work waits on them: a candidate
+    // for the wait DEV-969 found, though the unsymbolized sample doesn't prove it (DEV-984).
+    let settled = crate::services::agent_runner::block_on_within(limit, harnessmux::backend::t3::settle(spec, record));
+    settled
+        .ok_or_else(|| format!("T3 Code did not answer within {}", crate::services::automation_service::format_duration(limit)))?
+        .map_err(|err| err.to_string())
 }
+
+/// How long settling one T3 Code thread may take.
+pub(super) const SETTLE_TIMEOUT: Duration = Duration::from_secs(2 * 60);
 
 /// Why the ticket waits for a person, if it does: it is HelpNeeded, or open
 /// and assigned to someone other than an agent profile. A done ticket that

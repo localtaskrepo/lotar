@@ -22,7 +22,7 @@
 use std::io::ErrorKind;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
@@ -67,21 +67,22 @@ fn send(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path,
 
 /// Run a request against the T3 Code server of the agent host.
 fn with_remote_session<T>(ssh: &crate::services::agent_hosts::Ssh, scope: &str, request: impl FnOnce(&str, &str) -> Result<T, String>) -> Result<T, String> {
+    let limit = t3_limit(CLI_TIMEOUT);
     let runtime = ssh
-        .run(r#"cat "${T3CODE_HOME:-$HOME/.t3}/userdata/server-runtime.json""#)
+        .run_within(r#"cat "${T3CODE_HOME:-$HOME/.t3}/userdata/server-runtime.json""#, limit)
         .map_err(|err| format!("T3 Code's server on {} isn't running: {err}", ssh.target))?;
     let state: serde_json::Value =
         serde_json::from_str(runtime.trim()).map_err(|err| format!("T3 Code's runtime state on {} isn't JSON: {err}", ssh.target))?;
     let origin = state.get("origin").and_then(serde_json::Value::as_str).ok_or_else(|| format!("T3 Code's runtime state on {} names no origin", ssh.target))?;
     let uri: tungstenite::http::Uri = origin.parse().map_err(|err| format!("bad T3 Code server address {origin} on {}: {err}", ssh.target))?;
     let (host, port) = (uri.host().unwrap_or("127.0.0.1").to_string(), uri.port_u16().unwrap_or(80));
-    let issued = ssh.run(&format!("t3 auth session issue --scope {scope} --ttl 2m --label 'lotar thread command' --json"))?;
+    let issued = ssh.run_within(&format!("t3 auth session issue --scope {scope} --ttl 2m --label 'lotar thread command' --json"), limit)?;
     let issued: serde_json::Value =
         serde_json::from_str(issued.trim()).map_err(|err| format!("`t3 auth session issue` on {} printed no JSON: {err}", ssh.target))?;
     let field = |name: &str| issued.get(name).and_then(serde_json::Value::as_str).map(str::to_string);
     let (session_id, token) = field("sessionId").zip(field("token")).ok_or("`t3 auth session issue` printed no sessionId and token")?;
     let sent = crate::services::agent_hosts::Forward::open(ssh, &host, port).and_then(|forward| request(&format!("http://127.0.0.1:{}", forward.port), &token));
-    let _ = ssh.run(&format!("t3 auth session revoke {}", crate::services::agent_hosts::quote(&session_id)));
+    let _ = ssh.run_within(&format!("t3 auth session revoke {}", crate::services::agent_hosts::quote(&session_id)), limit);
     sent
 }
 
@@ -407,15 +408,27 @@ fn revoke_session(program: &Path, prefix: &[String], env: &[(String, String)], c
     let _ = t3(program, prefix, env, cwd, &["auth", "session", "revoke", session_id]);
 }
 
+/// How long a `t3` CLI call, here or over ssh on an agent host, may take: a
+/// job's end work waits on it (DEV-969).
+const CLI_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// `limit`, or for a test the milliseconds `LOTAR_TEST_T3_LIMIT_MS` sets: the
+/// limits on T3 Code calls a job's end work makes (DEV-969).
+pub(crate) fn t3_limit(limit: Duration) -> Duration {
+    std::env::var("LOTAR_TEST_T3_LIMIT_MS").ok().and_then(|ms| ms.trim().parse().ok()).map_or(limit, Duration::from_millis)
+}
+
 fn t3(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let output = Command::new(program)
-        .args(prefix)
-        .args(args)
-        .envs(env.iter().map(|(key, value)| (key, value)))
-        .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|err| format!("could not run `t3 {}`: {err}", args.join(" ")))?;
+    t3_within(program, prefix, env, cwd, args, t3_limit(CLI_TIMEOUT))
+}
+
+fn t3_within(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, args: &[&str], timeout: Duration) -> Result<Vec<u8>, String> {
+    let mut command = Command::new(program);
+    command.args(prefix).args(args).envs(env.iter().map(|(key, value)| (key, value))).current_dir(cwd);
+    let output = crate::utils::git::output_within(&mut command, timeout).map_err(|err| match err.kind() {
+        ErrorKind::TimedOut => format!("`t3 {}` did not finish within {}s and was stopped", args.join(" "), timeout.as_secs()),
+        _ => format!("could not run `t3 {}`: {err}", args.join(" ")),
+    })?;
     if output.status.success() {
         Ok(output.stdout)
     } else {
@@ -522,6 +535,38 @@ mod tests {
         assert_eq!(exit_result("thread.settle", &failure), Err("T3 Code refused thread.settle: No orchestration projection exists for thread t9.".to_string()));
         let unknown = serde_json::json!({"_tag": "Exit", "requestId": "1", "exit": {"_tag": "Failure", "cause": {"_tag": "Die"}}});
         assert!(exit_result("thread.stop", &unknown).is_err_and(|err| err.contains("Die")));
+    }
+
+    /// DEV-969: a job's end work waits on `t3` calls, so one that never ends is stopped.
+    #[cfg(unix)]
+    #[test]
+    fn a_t3_call_that_hangs_is_stopped_at_its_timeout() {
+        let started = Instant::now();
+        let err = t3_within(Path::new("/bin/sleep"), &[], &[], Path::new("/"), &["30"], Duration::from_millis(300)).expect_err("a hanging call times out");
+        assert!(err.contains("did not finish within"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(20), "stopped long before the command ends: {:?}", started.elapsed());
+    }
+
+    /// DEV-969: a thread on an agent host is settled over ssh; a host that
+    /// takes the connection and never answers is given up on at the limit.
+    #[cfg(unix)]
+    #[test]
+    fn a_hosted_call_that_hangs_is_stopped_at_its_timeout() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let ssh = dir.path().join("ssh");
+        std::fs::write(&ssh, "#!/bin/sh\nexec sleep 30\n").expect("ssh");
+        std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_SSH", &ssh);
+            std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "300");
+        }
+        crate::services::agent_hosts::route_thread("t-hosted", &crate::services::agent_hosts::Ssh::new("dyson"));
+        let started = Instant::now();
+        let err = settle_thread(Path::new("t3"), &[], &[], Path::new("/"), "t-hosted").expect_err("a host that never answers fails the settle");
+        assert!(err.contains("dyson did not answer within 300ms"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(20), "stopped long before ssh ends: {:?}", started.elapsed());
     }
 
     #[test]

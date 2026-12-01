@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-05T00:53:47.737960+00:00
+modified: 2026-12-05T01:08:12.434696+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -27,6 +27,7 @@ relationships:
   - DEV-1036
   - DEV-963
   - DEV-998
+  - DEV-969
 comments:
 - date: 2026-12-01T20:08:43.722045+00:00
   author: claude
@@ -4385,3 +4386,9 @@ history:
   - field: tags
     old: review-returned, review-returned-twice
     new: live-pending
+- at: 2026-12-05T01:08:12.434696+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998","DEV-969"]}'

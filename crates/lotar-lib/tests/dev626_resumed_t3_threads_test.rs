@@ -15,15 +15,15 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// `t3 thread start` names the thread after `thread-id` and prints "Started."; `thread show <id>` prints
-/// `show-<id>.json`; `thread list` prints `list.json`; `auth session issue` prints a session. Every call goes to
-/// `calls`.
+/// `show-<id>.json`, after hanging for 20s when `hang-<id>` and `ended` exist ([`Harness::hang`]); `thread list` prints
+/// `list.json`; `auth session issue` prints a session. Every call goes to `calls`.
 const FAKE_T3: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 echo "$1 $2" >> "$dir/calls"
 case "$1 $2" in
   "thread start") cat > /dev/null; echo "Thread $(cat "$dir/thread-id")" >&2; echo "Started." ;;
   "thread send") cat > /dev/null; echo "Sent." ;;
-  "thread show") cat "$dir/show-$3.json" ;;
+  "thread show") [ -f "$dir/hang-$3" ] && [ -f "$dir/ended" ] && sleep 20; cat "$dir/show-$3.json" ;;
   "thread list") cat "$dir/list.json" ;;
   "auth session") [ "$3" = issue ] && echo '{"sessionId":"s1","token":"secret"}' ;;
 esac
@@ -146,6 +146,25 @@ impl Harness {
             .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
             .map(|command| format!("{} {}", command["type"].as_str().unwrap(), command["threadId"].as_str().unwrap()))
             .collect()
+    }
+
+    /// Every job log, one event per line.
+    fn logs(&self) -> String {
+        let logs = self.fixtures.tasks_root.join("@agent-logs");
+        std::fs::read_dir(&logs).unwrap().flatten().map(|entry| std::fs::read_to_string(entry.path()).unwrap_or_default()).collect()
+    }
+
+    /// `t3 thread show` of `threads` hangs once a job's end rules ran: in its end work, not while it runs. The T3 Code
+    /// calls of a job's end work give up after 500ms, and the end work always ends with a line.
+    fn hang(&self, threads: &[&str]) -> [EnvVarGuard; 2] {
+        for thread in threads {
+            std::fs::write(self.dir.join(format!("hang-{thread}")), "").unwrap();
+        }
+        let rules = self.fixtures.tasks_root.join("automation.yml");
+        let mut text = std::fs::read_to_string(&rules).unwrap();
+        text.push_str(&format!("    - name: Any job ends\n      on:\n        job_completed:\n          run: \"touch {}\"\n", self.dir.join("ended").display()));
+        std::fs::write(rules, text).unwrap();
+        [EnvVarGuard::set("LOTAR_TEST_T3_LIMIT_MS", "500"), EnvVarGuard::set("LOTAR_TEST_END_WORK_REPORT_MS", "0")]
     }
 
     fn calls(&self) -> String {
@@ -511,4 +530,47 @@ fn a_new_job_settles_the_ended_threads_of_the_earlier_jobs_on_the_ticket() {
             .any(|line| line.contains(&format!("Settled the T3 Code thread {} of the earlier job ", link(thread))) && line.contains(&format!("({status})")));
         assert!(noted, "the new job's log says it settled {thread}: {logs}");
     }
+}
+
+/// DEV-969: a job's end work waits on T3 Code, here to settle the job's thread. A call that never answers is given up
+/// on at its limit: the job's saved log says so and ends with the end work's line.
+#[test]
+fn a_hung_t3_code_call_ends_the_end_work_with_lines_in_the_job_log() {
+    let harness = harness();
+    let _limits = harness.hang(&["t1"]);
+
+    let started = Instant::now();
+    harness.run_job("fixer", "t1");
+
+    assert!(started.elapsed() < Duration::from_secs(15), "the end work gave up long before `t3 thread show` ends: {:?}", started.elapsed());
+    let logs = harness.logs();
+    assert!(logs.contains("The T3 Code thread was not settled: T3 Code did not answer within 500ms"), "{logs}");
+    let messages: Vec<String> = logs
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter_map(|event| event["message"].as_str().map(str::to_string))
+        .collect();
+    let last = messages.last().expect("the job logged messages");
+    assert!(last.starts_with("The job's end work took ") && last.contains("settling its T3 Code thread "), "{messages:?}");
+}
+
+/// DEV-969: settling the threads earlier jobs kept active stops at its budget as a job ends, so threads whose calls
+/// hang don't add up; the next look settles the rest.
+#[test]
+fn settling_kept_threads_as_a_job_ends_stops_at_its_budget() {
+    let harness = harness();
+    for thread in ["t1", "t2", "t3"] {
+        harness.run_job("fixer", thread);
+    }
+    harness.list(&[("t1", "completed"), ("t2", "completed"), ("t3", "completed")]);
+    let _limits = harness.hang(&["t1", "t2", "t3"]);
+
+    let started = Instant::now();
+    harness.run_job("fixer", "t4");
+
+    assert!(started.elapsed() < Duration::from_secs(15), "the end work gave up long before `t3 thread show` ends: {:?}", started.elapsed());
+    let logs = harness.logs();
+    let given_up: Vec<&str> = logs.lines().filter(|line| line.contains("was not settled: T3 Code did not answer within")).collect();
+    assert!(given_up.len() <= 1, "the budget is spent on the first thread at most: {given_up:?}");
+    assert!(!logs.contains(&format!("{} was not settled", link("t3"))), "{logs}");
 }
