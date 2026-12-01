@@ -556,8 +556,8 @@ fn stamp(at: Timestamp) -> String {
 }
 
 fn state_path(tasks_dir: &Path) -> PathBuf {
-    use crate::services::agent_queue_service::{queue_dir, queue_hash};
-    queue_dir().join(format!("disk-gate-{}.json", queue_hash(tasks_dir)))
+    use crate::services::agent_queue_service::{canonical_tasks_dir, queue_dir, queue_hash};
+    queue_dir().join(format!("disk-gate-{}.json", queue_hash(&canonical_tasks_dir(tasks_dir))))
 }
 
 fn save(path: &Path, state: &GateState) {
@@ -601,6 +601,28 @@ mod tests {
         let failed = decide(&held, None, at(90), &config);
         assert!(hold_of(&failed).is_none());
         assert_eq!(failed.last_hold.map(|hold| hold.until), Some(at(90)));
+    }
+
+    /// DEV-898: a hold recorded through `.tasks` is read through the
+    /// folder's absolute path, like the queue's files (DEV-887).
+    #[test]
+    fn a_hold_recorded_with_a_relative_tasks_dir_is_read_with_its_absolute_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("repo");
+        std::fs::create_dir_all(repo.join(".tasks")).unwrap();
+        std::fs::create_dir_all(dir.path().join("queue/agent-queue")).unwrap();
+        // nextest runs each test in a process of its own.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue"));
+        }
+        let previous_cwd = std::env::current_dir().unwrap();
+        std::env::set_current_dir(&repo).unwrap();
+        let held = decide(&GateState::default(), gb(41.5), at(0), &AgentDiskGateConfig::default());
+        save(&state_path(Path::new(".tasks")), &held);
+        std::env::set_current_dir(previous_cwd).unwrap();
+
+        let read = load(&state_path(&repo.join(".tasks")));
+        assert_eq!(hold_of(&read).map(|hold| hold.since), Some(at(0)));
     }
 
     /// The tests' `LOTAR_DISK_FREE_GB` stands in for `read_free`'s reading;

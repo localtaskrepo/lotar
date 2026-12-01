@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-11-26T16:00:51.765811+00:00
-modified: 2026-12-06T20:21:29.445912+00:00
+modified: 2026-12-06T23:50:01.846112+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1096,6 +1096,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73c872e23eadfb0ab99660c83be18f9728c4e10810f095e86449e990b2439c39
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72cd82de7670d40d75665f2cc370c578b5e0a26f8fea483927f4238d16605bcc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17e9b24a8b9589a0f61eefc3b15f70818f6b053e6d377a405cc15cd5d08d80a9
 description: |-
   Found: in the DEV-871 merge run (2026-11-26), `dev626_resumed_t3_threads_test::worktree_run_runs_nothing_while_the_ticket_thread_runs_or_waits_for_an_answer` failed at `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:330`: its `git commit` uses the global `commit.gpgsign` and opgate was stopped (`opgate's agent holds no keys, so nothing can sign`). `crates/lotar-lib/tests/dev489_review_comments_test.rs` also commits without `-c commit.gpgsign=false`. Other tests pass that flag.
 
@@ -2302,3 +2303,8 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T23:50:01.846112+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17e9b24a8b9589a0f61eefc3b15f70818f6b053e6d377a405cc15cd5d08d80a9

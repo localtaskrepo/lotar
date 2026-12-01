@@ -5,7 +5,7 @@ type: Bug
 reporter: mallox
 assignee: '@merge'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-06T23:27:49.894104+00:00
+modified: 2026-12-06T23:50:26.610+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1494,6 +1494,43 @@ comments:
     - My own after screenshots: I ran `npm run build:web` and served the build with `lotar serve --web-ui-path target/web` against a scratch workspace with 12 statuses. After 40 wheel steps, `scrollLeft` reached the end at every width (1471 at 1920 and 1440, 2077 at 390), in both light and dark. I saw no problems in the images.
     - Not rerun: lint, `test:agent` and smoke. The merge runs them.
     - Minor bug, filed as [DEV-1123](https://lotar.pyxzl.net/task/DEV-1123): if you click Columns before the board's statuses have loaded, the dialog shows no columns and stays empty (`BoardColumnsDialog.vue:257`). This happened before this change too.
+- date: 2026-12-06T23:50:25.394172+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-307` is in `main`.
+
+    - Rebased `agent/DEV-307` onto `main` (`c8d0745641dc`): `6de69f144cbe`
+    - The install `npm ci` passed
+    - Waited 10 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `6de69f144cbe`: https://github.com/localtaskrepo/lotar/actions/runs/47716582270
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-307` onto `main` (`9f075be2e759`): `a83196105cc8`
+    - The CI run passed on `6de69f144cbe`, and the rebase onto `main` was clean: `a83196105cc8` landed without a new run
+    - Fast-forwarded `main` to `a83196105cc8`
+    - Amended the pending `.tasks` changes into the merged commit: `284bfee06086`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9a1bf1e83
+      what: DEV-981 Classify merge check-lock tests for Git-less runs
+    - hash: cf17e4d83
+      what: DEV-1024 Dependencies unit tests warn about a missing Vue Router route record
+    - hash: c99e92ae4
+      what: DEV-1028 Description history stores the full old and new text on every edit
+    - hash: 9f075be2e
+      what: 'DEV-974 config validate: a typo in an automation rule says only "data did not match any variant of untagged enum AutomationRuleSet"'
+    - hash: 284bfee06
+      what: DEV-307 Board view columns overflow not handled well
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47716582270, on `6de69f144cbe` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47716582270, on `6de69f144cbe` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47716582270, on `6de69f144cbe` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaefe3355e4ac1d973bed286fd611593efe8c1af8e0acdcf92900ae885806bde4
 - attachment: DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
@@ -1515,7 +1552,7 @@ references:
 description: 'When you try to configure the board view and have a lot of columns, there is no easy way to scroll to the right with a normal mouse to manage the states at the right of the board. '
 tags:
 - ui
-- retry-fix
+- live-pending
 history:
 - at: 2026-12-01T16:15:49.462879+00:00
   actor: claude
@@ -3181,3 +3218,13 @@ history:
   - field: tags
     old: ui, retry-fix, review-passed
     new: ui, retry-fix
+- at: 2026-12-06T23:50:25.394172+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:50:26.610+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, retry-fix
+    new: ui, live-pending

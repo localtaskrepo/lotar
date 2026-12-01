@@ -375,8 +375,8 @@ fn state_path(tasks_dir: &Path) -> PathBuf {
 }
 
 fn history_path(tasks_dir: &Path) -> PathBuf {
-    use crate::services::agent_queue_service::{queue_dir, queue_hash};
-    queue_dir().join(format!("memory-gate-{}-holds.jsonl", queue_hash(tasks_dir)))
+    use crate::services::agent_queue_service::{canonical_tasks_dir, queue_dir, queue_hash};
+    queue_dir().join(format!("memory-gate-{}-holds.jsonl", queue_hash(&canonical_tasks_dir(tasks_dir))))
 }
 
 /// Record a hold that a reading found just now.
