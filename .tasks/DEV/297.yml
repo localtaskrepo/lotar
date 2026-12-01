@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-05T16:22:14.889654+00:00
+modified: 2026-12-05T19:47:36.496855+00:00
 relationships:
   depends_on:
   - DEV-972
+  - DEV-1072
   related:
   - DEV-952
   - DEV-950
@@ -19,6 +20,8 @@ relationships:
   - DEV-994
   - DEV-138
   - DEV-961
+  - DEV-1060
+  - DEV-968
 comments:
 - date: 2026-11-11T23:37:13.269882+00:00
   text: 'claude: Use case from standards (STD-27, 2026-11-11): every commit in the owner''s repos already names its ticket ("STD-27 Ticket process ..."), and agents paste commit hashes into comments by hand. Linking commits that mention a ticket ID would make that automatic and let lotar show what landed for a ticket.'
@@ -1456,6 +1459,85 @@ comments:
     - command: npm test / npm run smoke
       result: not_run
       reason: the merge runs the full suites (DEV-797)
+- date: 2026-12-05T19:41:58.702807+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-297` is in `main`.
+
+    - Rebased `agent/DEV-297` onto `main` (`7d1c1c1371bf`): `ec9ec8ceef0b`
+    - Waited 128 min for the machine's check lock, held by lotar's merge checks of DEV-1060 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1060 (pid 69729), since 14:55 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` failed, then passed when rerun on its own. Its first run's output:
+    ```
+         ✓ board view moves a card when task status changes on disk 1200ms
+         ✓ task list view reflects status change from disk 1543ms
+         ✓ shows error toast when task file has invalid YAML 1523ms
+         ✓ board view applies transition classes during card movement 860ms
+     ✓ |wall-clock| tests/ui.panel-safety.smoke.spec.ts (1 test) 2241ms
+       ✓ UI panel scope safety (1)
+         ✓ blocks create during pending and failed project config, then submits refreshed defaults 2239ms
+
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+     FAIL  |wall-clock| tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > preserves plot height and page/plot scroll through a delayed root reload
+    AssertionError: {"before":{"windowY":349,"top":2196,"left":2194,"height":820,"plotTop":79.859375,"documentHeight":1370},"pending":{"windowY":136,"top":0,"left":2167,"height":820,"plotTop":341.859375,"documentHeight":1517}}: expected 262 to be less than 2
+     ❯ tests/ui.relationships.smoke.spec.ts:1348:27
+        1346|                             Math.abs(pending.plotTop - before.plotTop),
+        1347|                             JSON.stringify({ before, pending }),
+        1348|                         ).toBeLessThan(2);
+           |                           ^
+        1349|                         expect(pending.windowY).toBeGreaterThanOrEqual…
+        1350|                         expect(Math.abs(pending.top - before.top)).toB…
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:1273:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+     Test Files  1 failed | 119 passed (120)
+          Tests  1 failed | 420 passed (421)
+       Start at  10:40:49
+       Duration  152.28s (tests 96%, import 3%)
+    ```
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-297` onto `main` (`bc145201b112`): `dc7abb4901f5`
+    - Waited 2 min for the machine's check lock, held by the merge agent of DEV-968 (job job-20261205T155137.063Z-70, pid 69729), since 18:28 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-297` onto `main` (`5c81997780c4`): `578ef9b1a3f1`
+    - Waited 29 min for the machine's check lock, held by lotar's merge checks of G-49 in /Users/mallox/Development/.lotar-worktrees/gairola/G-49 (pid 57784), since 18:20 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `578ef9b1a3f1`
+    - Amended the pending `.tasks` changes into the merged commit: `8f91ad88c5ed`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 83ef52d58
+      what: 'DEV-1060 Epics: an Epic type that never starts an agent job'
+    - hash: 80827449f
+      what: 'DEV-951 Comments draw charts: a chart code block rendered with lotar''s own chart components'
+    - hash: bc145201b
+      what: 'DEV-1017 Dependencies page: a late URL update cancels navigating away (flaky Preferences visibility smoke)'
+    - hash: 5c8199778
+      what: DEV-968 DEV backlog links to deleted tickets and to local TEST scenario tasks
+    - hash: 8f91ad88c
+      what: 'DEV-297 Commit references: link commits that mention a ticket ID'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-05T19:47:36.496855+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aae735f9f3ba76e0f5a61aad34e6c5a8d4b1eff32840c4331e3cbb5f1bdbfb0
@@ -1468,6 +1550,8 @@ description: |-
   - 'lotar git link' (or a shipped post-commit hook) that adds a commit reference to every ticket ID found in the commit message, idempotent (no-op if already present, so no history entry or modified bump);
   - 'lotar task commits <ID>' listing both kinds: commits touching the file and commits referencing the ID.
   Workaround today: a post-commit hook calling 'lotar task reference add link <ID> <github commit URL>'.
+tags:
+- live-pending
 history:
 - at: 2026-11-11T23:37:13.269882+00:00
   actor: claude
@@ -2979,3 +3063,27 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T19:41:58.702807+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T19:41:59.150601+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1060","DEV-968"]}'
+- at: 2026-12-05T19:42:00.689024+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-05T19:47:33.455024+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-05T19:47:36.496855+00:00
+  actor: automation
+  changes:
+  - field: comment_added

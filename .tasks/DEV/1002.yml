@@ -1,11 +1,11 @@
 title: 'Status feed: a light 24 h job summary, agent hosts with their hours, repeated questions per ticket'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: claude
+assignee: '@merge'
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-05T19:26:54.547284+00:00
+modified: 2026-12-05T20:09:55.402126+00:00
 relationships:
   related:
   - DEV-997
@@ -372,6 +372,14 @@ comments:
 - date: 2026-12-05T19:26:54.547284+00:00
   author: automation
   text: 'The commits of DEV-1002 on dyson didn''t come back to the Mac: the Mac worktree /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1002 can''t fast-forward to dyson''s agent/DEV-1002: fatal: Not possible to fast-forward, aborting.. Its worktree stays there.'
+- date: 2026-12-05T20:03:05.036573+00:00
+  author: claude
+  text: |-
+    Unstalled: the Mac branch now holds dyson's rework `4bb3b1eec`; review restarted.
+
+    - The rework ran on dyson and amended onto newer main, so the Mac copy `31ed6c62f` (the old version) couldn't fast-forward.
+    - Mac worktree reset to `4bb3b1eec`; the old commit is kept as branch `backup/DEV-1002-mac-31ed6c62f`.
+    - Ran "Answered in the thread: review on Codex": status Reviewing, assignee `@review-after-claude`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
@@ -733,3 +741,25 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T20:02:58.876538+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Reviewing
+  - field: assignee
+    old: claude
+    new: '@review-after-claude'
+- at: 2026-12-05T20:03:05.036573+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T20:09:55.402126+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

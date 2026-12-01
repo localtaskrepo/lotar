@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T19:30:19.343399+00:00
-modified: 2026-12-05T19:30:55.550250+00:00
+modified: 2026-12-05T19:49:43.043506+00:00
 relationships:
   depends_on:
   - DEV-1077
@@ -13,6 +13,7 @@ relationships:
   - DEV-1053
   - DEV-784
   - DEV-1076
+  - DEV-1079
 comments:
 - date: 2026-12-05T19:30:55.550250+00:00
   author: automation
@@ -50,3 +51,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T19:49:43.043506+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1079"]}'

@@ -86,6 +86,13 @@ impl TasksDirectoryResolver {
 
             // If no existing directory found in parents, create at the specified path
             let path_buf = absolute_from_cwd(path_buf)?;
+
+            // An agent job (or a `run` rule) sets the variable to its own
+            // workspace. A command run in another repository's checkout files
+            // into that repository's tasks folder instead (DEV-979).
+            if let Some(found) = Self::other_workspace_than_job(&path_buf, &home_config_override, global_config_tasks_folder)? {
+                return Ok(found);
+            }
             if create_missing && !path_buf.exists() {
                 fs::create_dir_all(&path_buf).map_err(|e| format!("Failed to create tasks directory from LOTAR_TASKS_DIR {}: {}", path_buf.display(), e))?;
             }
@@ -115,6 +122,43 @@ impl TasksDirectoryResolver {
         let tasks_path = current_dir.join(&folder_name);
 
         Ok(TasksDirectoryResolver { path: tasks_path, source: TasksDirectorySource::CurrentDirectory })
+    }
+
+    /// The initialized tasks folder of the folder the command runs in, when
+    /// `LOTAR_TASKS_DIR` is the one lotar set for a job or a `run` rule
+    /// (`LOTAR_WORKSPACE_ROOT` is its parent) and that folder belongs to
+    /// another git repository. A worktree of the job's repository keeps the
+    /// variable's folder, so a job in its worktree still updates the main
+    /// checkout's tickets.
+    fn other_workspace_than_job(
+        env_tasks_dir: &Path,
+        home_config_override: &Option<PathBuf>,
+        global_config_tasks_folder: Option<&str>,
+    ) -> Result<Option<Self>, String> {
+        let Ok(workspace_root) = env::var("LOTAR_WORKSPACE_ROOT") else {
+            return Ok(None);
+        };
+        if workspace_root.trim().is_empty() || env_tasks_dir.parent() != Some(Path::new(workspace_root.trim())) {
+            return Ok(None);
+        }
+        let home_tasks_folder = Self::get_home_config_tasks_folder(home_config_override)?;
+        let folder_name = Self::get_tasks_folder_name(home_tasks_folder.as_deref().or(global_config_tasks_folder));
+        let Some((found_path, parent_dir)) = Self::find_tasks_folder_in_parents(&folder_name)? else {
+            return Ok(None);
+        };
+        if !found_path.join("config.yml").exists() {
+            return Ok(None);
+        }
+        let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        if canonical(&found_path) == canonical(env_tasks_dir) {
+            return Ok(None);
+        }
+        if let (Some(found_repo), Some(job_repo)) = (git_common_dir(&parent_dir), git_common_dir(Path::new(workspace_root.trim())))
+            && found_repo == job_repo
+        {
+            return Ok(None);
+        }
+        Ok(Some(TasksDirectoryResolver { path: found_path, source: TasksDirectorySource::FoundInParent(parent_dir) }))
     }
 
     /// Get the tasks folder name from config or fallback default
@@ -252,6 +296,23 @@ fn absolute_from_cwd(path: PathBuf) -> Result<PathBuf, String> {
     }
     let current_dir = env::current_dir().map_err(|e| format!("Failed to get current directory: {}", e))?;
     Ok(current_dir.join(path))
+}
+
+/// The canonical git directory shared by all worktrees of the repository
+/// that holds `start`: `.git` itself, or for a worktree (a `.git` file) the
+/// directory its `commondir` names. `None` outside a repository.
+fn git_common_dir(start: &Path) -> Option<PathBuf> {
+    let dot_git = start.ancestors().map(|dir| dir.join(".git")).find(|candidate| candidate.exists())?;
+    if dot_git.is_dir() {
+        return dot_git.canonicalize().ok();
+    }
+    let content = fs::read_to_string(&dot_git).ok()?;
+    let git_dir = dot_git.parent()?.join(content.trim().strip_prefix("gitdir:")?.trim());
+    let common = match fs::read_to_string(git_dir.join("commondir")) {
+        Ok(relative) => git_dir.join(relative.trim()),
+        Err(_) => git_dir,
+    };
+    common.canonicalize().ok()
 }
 
 /// `tasks_folder` from a home config file's YAML.

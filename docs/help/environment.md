@@ -13,7 +13,7 @@ LoTaR reads environment variables for workspace discovery, configuration overrid
 
 | Variable | Values | Behavior/Source |
 | --- | --- | --- |
-| `LOTAR_TASKS_DIR` | Absolute path or simple folder name | Highest-priority location for the `.tasks` workspace. When a simple relative name is provided the resolver searches parent directories; missing paths are created automatically. |
+| `LOTAR_TASKS_DIR` | Absolute path or simple folder name | Highest-priority location for the `.tasks` workspace. When a simple relative name is provided the resolver searches parent directories; missing paths are created automatically. In an agent job or `run` rule, another repository's own initialized `.tasks` wins (see [precedence](precedence.md#tasks-directory-resolution)). |
 | `LOTAR_IGNORE_ENV_TASKS_DIR` | `1` | Test helper that forces the resolver to ignore `LOTAR_TASKS_DIR` even when set, preventing cross-test bleed. |
 | `LOTAR_IGNORE_HOME_CONFIG` | `1` | Skips loading `~/.lotar`. Useful for hermetic CI runs. |
 | `LOTAR_TEST_MODE` | `1` | Enables the test heuristics: disables `LOTAR_TASKS_DIR`, ignores home config, and constrains parent-directory discovery boundaries. |

@@ -1,11 +1,11 @@
 title: 'A merge job waiting for the check lock holds a repo slot and a provider slot: it should wait in the queue'
-status: InProgress
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T19:00:02.109085+00:00
-modified: 2026-12-05T19:31:41.063660+00:00
+modified: 2026-12-05T19:58:50.797650+00:00
 relationships:
   blocks:
   - DEV-1077
@@ -15,6 +15,7 @@ relationships:
   - DEV-949
   - DEV-979
   - DEV-1078
+  - DEV-1079
 comments:
 - date: 2026-12-05T19:30:21.701414+00:00
   author: claude
@@ -81,3 +82,26 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aeec11e527f6f49897f5ba5a2ba83c4121647a4c8db968e89048561a9f6b4115e
+- at: 2026-12-05T19:49:16.576529+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T19:49:43.043079+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1079"]}'
+- at: 2026-12-05T19:58:50.797650+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

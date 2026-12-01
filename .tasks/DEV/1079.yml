@@ -1,0 +1,49 @@
+title: 'Merge checks on GitHub Actions: lotar''s merges test in parallel on CI, not under the Mac''s check lock'
+status: InProgress
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T19:49:41.997678+00:00
+modified: 2026-12-05T19:58:06.444318+00:00
+relationships:
+  related:
+  - DEV-1076
+  - DEV-1078
+  - DEV-784
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df
+description: |-
+  Owner 2026-12-05 11:50 PST, on using cloud resources when the machines here are the limit: chose "lotar checks on Actions (Recommended)". That option said: lotar's merge checks run on its free public CI from temporary merge/<ticket> branches, in parallel, without the Mac's check lock. His choice is his OK to push those temporary branches to the public repo.
+
+  Why: the Mac is at load 16-17 on 14 cores; one full check run at a time machine-wide (DEV-784) made 562 merges wait 483 h in all. lotar is public, so GitHub's standard runners (4 vCPU, 16 GB, up to 20-40 jobs at once) cost nothing, and .github/workflows/ci.yml already runs the full suites on pushes to main. Facts as of 2026-12-05: docs.github.com/en/actions/reference/runners/github-hosted-runners, docs.github.com/en/actions/reference/limits.
+
+  Done when:
+  - [ ] lotar's own merge (agent.merge in .tasks/config.yml) can run its full checks on CI: the rebased branch is pushed to merge/<ticket>, ci.yml (and whatever else the merge needs, e.g. smoke) runs on it (a push trigger for merge/** or workflow_dispatch), lotar waits for the run (gh run watch --exit-status or the API), and the branch fast-forwards main only when the run passed on that exact commit. The temporary branch is deleted after, pass or fail.
+  - [ ] A check that runs on CI takes no share of the machine's check lock (DEV-784; with DEV-1078 a share of 0), so several merges check at once. A local check in the same round still takes the lock.
+  - [ ] A failed run hands to the merge agent as a failed local check does today, with the failing job's log (gh run view --log-failed) in the hand-off; the agent's rerun goes to CI too.
+  - [ ] GitHub unreachable, gh not signed in or Actions down: the merge says so and runs the checks locally under the lock, as today.
+  - [ ] The merge comment names the CI run URL and its duration. Docs (docs/help/agent.md, Merge checks) and tests cover it.
+  - [ ] Other repos are unchanged unless their config opts in (the standards repos are private: their minutes are metered, owner to decide).
+history:
+- at: 2026-12-05T19:49:43.958883+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-784"]}'
+- at: 2026-12-05T19:49:44.476121+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-05T19:57:56.363278+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T19:58:06.444318+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df

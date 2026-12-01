@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-01T16:34:22.516822+00:00
-modified: 2026-12-05T18:51:20.023035+00:00
+modified: 2026-12-05T19:41:59.153588+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -36,6 +36,7 @@ relationships:
   - DEV-994
   - DEV-1049
   - DEV-1040
+  - DEV-297
 comments:
 - date: 2026-12-01T16:38:21.454440+00:00
   author: claude
@@ -2367,3 +2368,8 @@ history:
   - field: tags
     old: health, small-diff, live-pending
     new: health, small-diff
+- at: 2026-12-05T19:41:59.153588+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-297"]}'

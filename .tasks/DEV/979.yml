@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T20:14:19.850167+00:00
-modified: 2026-12-05T19:00:03.279230+00:00
+modified: 2026-12-05T20:05:09.918892+00:00
 relationships:
   depends_on:
   - DEV-991
@@ -1504,6 +1504,66 @@ comments:
       result: not_run
       reason: the merge runs it
     next: 'Merge agent: rebase agent/DEV-979 onto main and run the merge checks'
+- date: 2026-12-05T20:05:09.918892+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s smoke` failed, and again when rerun on its own:
+    ```
+         ✓ blocks create during pending and failed project config, then submits refreshed defaults 2304ms
+     ✓ |wall-clock| tests/cli.automation.smoke.spec.ts (16 tests) 1056ms
+       ✓ CLI automation smoke scenarios (16)
+         ✓ fires on.assigned event 321ms
+         ✓ supports condition matching with changes block 374ms
+         ✓ adds and removes tags in a single rule 329ms
+     ✓ |wall-clock| tests/harness.agent-launcher.smoke.spec.ts (7 tests) 424ms
+
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+     FAIL  |wall-clock| tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > preserves plot height and page/plot scroll through a delayed root reload
+    AssertionError: {"before":{"windowY":349,"top":2196,"left":2194,"height":820,"plotTop":79.859375,"documentHeight":1370},"pending":{"windowY":136,"top":0,"left":2167,"height":820,"plotTop":341.859375,"documentHeight":1517}}: expected 262 to be less than 2
+     ❯ tests/ui.relationships.smoke.spec.ts:1348:27
+        1346|                             Math.abs(pending.plotTop - before.plotTop),
+        1347|                             JSON.stringify({ before, pending }),
+        1348|                         ).toBeLessThan(2);
+           |                           ^
+        1349|                         expect(pending.windowY).toBeGreaterThanOrEqual…
+        1350|                         expect(Math.abs(pending.top - before.top)).toB…
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:1273:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+     Test Files  1 failed | 119 passed (120)
+          Tests  1 failed | 420 passed (421)
+       Start at  12:02:31
+       Duration  158.15s (tests 96%, import 4%)
+    ```.
+
+    - Rebased `agent/DEV-979` onto `main` (`80827449f063`): `ef563106b4e6`
+    - Waited 24 min for the machine's check lock, held by the merge agent of STD-570 (job job-20261205T104834.041Z-219, pid 69701), since 17:19 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-979` onto `main` (`bc145201b112`): `abbb65072215`
+    - Waited 112 min for the machine's check lock, held by lotar's merge checks of STD-585 in /Users/mallox/Development/.lotar-worktrees/standards/STD-585 (pid 69701), since 15:44 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: first run
+    - command: npm run -s smoke
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66cd33ccc6bfcdaffc3ce10dda753884dcb3288a81c2ef6cd6181b2b4ef28909
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af342fdf6fb158a3e3132a47940c81c2d5a67eabbf5e3e19904605eaa69cadbe7
@@ -3109,3 +3169,7 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1076"]}'
+- at: 2026-12-05T20:05:09.918892+00:00
+  actor: automation
+  changes:
+  - field: comment_added
