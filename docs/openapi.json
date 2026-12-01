@@ -5008,7 +5008,12 @@
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskCommentRequest" } } } },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TaskCommentResponse" }
+              }
+            }
           },
           "400": {
             "description": "Invalid task ID or request payload",
@@ -6983,6 +6988,15 @@
         "required": [
           "summary"
         ]
+      },
+      "TaskCommentResponse": {
+        "type": "object",
+        "required": ["data"],
+        "properties": {
+          "data": { "$ref": "#/components/schemas/TaskDTO" },
+          "skipped": { "type": "boolean", "description": "Present and true when the question was already open." },
+          "open_question": { "type": "string", "format": "date-time", "description": "Date of the identical open question." }
+        }
       },
       "TaskCommentRequest": {
         "type": "object",

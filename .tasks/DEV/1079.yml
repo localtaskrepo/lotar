@@ -1,16 +1,20 @@
 title: 'Merge checks on GitHub Actions: lotar''s merges test in parallel on CI, not under the Mac''s check lock'
-status: InProgress
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T19:49:41.997678+00:00
-modified: 2026-12-05T19:58:06.444318+00:00
+modified: 2026-12-05T20:32:23.896162+00:00
 relationships:
   related:
   - DEV-1076
   - DEV-1078
   - DEV-784
+comments:
+- date: 2026-12-05T20:32:23.896162+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-1079 is assigned to @merge now.'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df
 description: |-
@@ -47,3 +51,25 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df
+- at: 2026-12-05T20:19:56.841474+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T20:32:22.948369+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+- at: 2026-12-05T20:32:23.896162+00:00
+  actor: automation
+  changes:
+  - field: comment_added

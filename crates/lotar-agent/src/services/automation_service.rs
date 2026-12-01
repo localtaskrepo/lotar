@@ -2604,15 +2604,14 @@ fn replay_end_actions(tasks_dir: &Path) {
 /// event-time snapshot: templates and assignee alias tokens keep resolving
 /// the pre-change values that conditions were matched against.
 ///
-/// Returns why the agent job the action assigns doesn't run now, for a
-/// manual run to report (DEV-701).
+/// Returns notes for the manual run, including deferred agent assignments and skipped questions.
 fn apply_action(
     storage: &mut Storage,
     current: &TaskDTO,
     config: &ResolvedConfig,
     action: &AutomationAction,
     action_context: &AutomationActionContext,
-) -> LoTaRResult<Option<String>> {
+) -> LoTaRResult<Vec<String>> {
     // Compose against the latest persisted state, including side effects of
     // earlier actions in this dispatch (collection commits, sprint
     // assignment, comments).
@@ -2687,12 +2686,18 @@ fn apply_action(
     // A manual run that assigns the agent the ticket already has starts its
     // job too, as `tell_agent` does: the run asks for that agent (DEV-701).
     let reassigns_agent = matches!(action_context.event, AutomationEvent::Manual) && action.set.as_ref().is_some_and(|set| set.assignee.is_some());
-    let mut agent_note = None;
+    let mut notes = Vec::new();
     if let Some(updated) = next_task.as_ref().or(reassigns_agent.then_some(&base)) {
         let run = action.agent.as_ref().map(|agent| AgentRunSettings::from_action(agent, &tmpl));
         let previous = if reassigns_agent { None } else { base.assignee.as_deref() };
-        agent_note =
-            maybe_queue_agent_on_assignment(storage.root_path.as_path(), previous, updated.assignee.as_deref(), updated, config, run.unwrap_or_default());
+        notes.extend(maybe_queue_agent_on_assignment(
+            storage.root_path.as_path(),
+            previous,
+            updated.assignee.as_deref(),
+            updated,
+            config,
+            run.unwrap_or_default(),
+        ));
     }
 
     let task_for_env = next_task.as_ref().unwrap_or(&base);
@@ -2702,7 +2707,12 @@ fn apply_action(
         if !text.trim().is_empty() {
             match question {
                 Some(question) => {
-                    TaskService::ask_question_with_context(storage, &current.id, &text, question, CommentContext::automation())?;
+                    let asked = TaskService::ask_question_with_context(storage, &current.id, &text, question, CommentContext::automation())?;
+                    if let Some(open) = asked.identical_open {
+                        let note = format!("Not posted: {} has this question open since {open}", current.id);
+                        note_run(note.clone());
+                        notes.push(note);
+                    }
                 }
                 None => append_automation_comment(storage, &current.id, &text)?,
             }
@@ -2767,7 +2777,7 @@ fn apply_action(
         TaskService::archive_with_receipt(storage, &current.id, None, archive)?;
     }
 
-    Ok(agent_note)
+    Ok(notes)
 }
 
 /// A job's hand-back to the ticket's reporter reaches no one when that

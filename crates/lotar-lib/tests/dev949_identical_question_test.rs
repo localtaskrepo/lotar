@@ -55,8 +55,12 @@ fn cli_skips_only_an_identical_open_question() {
     assert_eq!(comments(dir, &id).len(), 3, "different text or keys are posted, open side by side");
 
     run(dir, &["comment", &id, "--answer", "fix", "--to", &date]);
-    run(dir, &ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo"]));
+    let reopened: Value = serde_json::from_str(&run(dir, &ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo"]))).unwrap();
     assert_eq!(comments(dir, &id).len(), 5, "an answered question may be asked again");
+    let reopened_date = reopened["added_comment"]["date"].as_str().unwrap();
+    run(dir, &["comment", &id, "--delete", reopened_date]);
+    let after_withdrawal: Value = serde_json::from_str(&run(dir, &ask(&id, "Retry or WontDo?", &["fix: Retry", "wontdo: WontDo"]))).unwrap();
+    assert!(after_withdrawal["added_comment"].is_object(), "{after_withdrawal}");
 }
 
 #[test]
@@ -84,8 +88,11 @@ fn a_rule_asks_its_question_once_while_it_is_open() {
     let id = created["task"]["id"].as_str().unwrap().to_string();
     let select = format!("id:{id}");
     run(dir, &["automation", "run", "Ask what next", "--select", &select]);
-    run(dir, &["automation", "run", "Ask what next", "--select", &select]);
-    assert_eq!(comments(dir, &id).len(), 1, "the second run found the question open");
+    let original = comments(dir, &id);
+    let date = original[0]["date"].as_str().unwrap();
+    let repeated = run(dir, &["automation", "run", "Ask what next", "--select", &select]);
+    assert!(repeated.contains(&format!("Not posted: {id} has this question open since {date}")), "{repeated}");
+    assert_eq!(comments(dir, &id), original, "the second run found the question open");
 
     run(dir, &["comment", &id, "--answer", "keep"]);
     run(dir, &["automation", "run", "Ask what next", "--select", &select]);

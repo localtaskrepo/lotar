@@ -331,6 +331,19 @@ pub struct ChildStatusDTO {
     pub done: bool,
 }
 
+/// Response from `POST /api/tasks/comment`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct TaskCommentResponse {
+    pub data: TaskDTO,
+    /// Present and true when the question was already open.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skipped: bool,
+    /// Date of the identical open question.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_question: Option<String>,
+}
+
 // Helper to allow skipping empty maps for custom_fields
 pub fn map_is_empty(map: &crate::types::CustomFields) -> bool {
     map.is_empty()

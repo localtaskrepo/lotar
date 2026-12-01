@@ -1,14 +1,16 @@
 title: config set --project and a failed comment create projects and config that don't exist
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T06:27:26.302446+00:00
-modified: 2026-12-05T15:50:52.910873+00:00
+modified: 2026-12-05T20:22:44.582262+00:00
 relationships:
   related:
   - DEV-968
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ac20a67f7c85e07486e9cbabac748285fed1c2ee3c855dc3e39202f6dd00f810f
 description: |-
   Found: empty projects in standards (TST, ZED, committed by agents on 2026-11-18 and 2026-11-26 with unrelated work). In a scratch repo with only STD, lotar 0.16.7: `lotar config set issue.types Feature --project Zed` creates .tasks/ZED/config.yml (name: Zed) without warning; `lotar comment TST-1 -m hi` fails with 'Task not found' but writes a root .tasks/config.yml (default.project). Read commands (list --project TST, show TST-1) create nothing.
   Check: in a scratch repo with one project, the two commands above leave .tasks unchanged.
@@ -38,3 +40,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-968"]}'
+- at: 2026-12-05T20:22:31.978498+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T20:22:44.582262+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ac20a67f7c85e07486e9cbabac748285fed1c2ee3c855dc3e39202f6dd00f810f

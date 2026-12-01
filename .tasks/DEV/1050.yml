@@ -1,11 +1,13 @@
 title: Tests write projects into the lotar checkout's own .tasks (SAN, a tmp.* project)
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T06:27:28.599108+00:00
-modified: 2026-12-05T06:27:29.307250+00:00
+modified: 2026-12-05T20:32:41.818193+00:00
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aa9fffdf14398fddf83f7f2bdb471b954eed02ceaa95cd5066fc18959d64ce781
 description: |-
   Found: the main checkout's .tasks holds SAN (members author@example.com, from the fixture in crates/lotar-lib/tests/cli_serve_features_test.rs) and TL (name tmp.LEAnR214lI, a temp folder name); both config.yml last written 2026-11-30 15:36, so one test run wrote into the real .tasks instead of its temp dir. Gitignored, so only the checkout is cluttered; I deleted both folders.
   Check: run the full test suite from the main checkout; .tasks gains no project folders and no changed config.
@@ -20,3 +22,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-05T20:32:30.139447+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T20:32:41.818193+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aa9fffdf14398fddf83f7f2bdb471b954eed02ceaa95cd5066fc18959d64ce781

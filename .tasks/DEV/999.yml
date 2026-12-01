@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-02T21:16:06.519638+00:00
-modified: 2026-12-05T06:47:32.034344+00:00
+modified: 2026-12-05T20:30:57.241042+00:00
 relationships:
   depends_on:
   - DEV-978
@@ -30,6 +30,7 @@ comments:
     next: After DEV-978 lands, add a regression that observes the load probe being skipped at zero while memory pressure still holds jobs.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab210809044e6852c403de003426c18e7cf0e003308291d2ac23a77f8a913c780
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ad0e3a5604cf171e23a0c7a2bdda2903337fe6e2f75fa16ea3de8467e8f22e77d
 description: |-
   Found in review of `390798faf`: `docs/help/config-reference.md` says `agent.memory_gate.max_load_per_core: 0` turns the load reading off, but `crates/lotar-agent/src/services/memory_gate.rs:400` still samples load, including a new sysctl subprocess on macOS. The decision ignores the sample afterward.
 
@@ -86,3 +87,8 @@ history:
   - field: tags
     old: health, waits
     new: health
+- at: 2026-12-05T20:30:57.241042+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ad0e3a5604cf171e23a0c7a2bdda2903337fe6e2f75fa16ea3de8467e8f22e77d

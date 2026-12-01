@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T20:14:19.850167+00:00
-modified: 2026-12-05T20:05:09.918892+00:00
+modified: 2026-12-05T20:21:19.524291+00:00
 relationships:
   depends_on:
   - DEV-991
+  - DEV-1072
   blocks:
   - DEV-980
   related:
@@ -1564,6 +1565,30 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-05T20:19:56.084684+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `ee2fa144e` is on `main` and `origin/main`.
+
+    - Main had moved on (`8f91ad88c`): rebased cleanly to `18c823bd8`, `npm ci`, then all three checks passed on it: `lint:agent`, `test:agent`, `smoke` (120 files, 421 tests).
+    - The earlier smoke failure (`ui.relationships.smoke.spec.ts` plot scroll through a delayed root reload) didn't come back. It ran at load average 26 (`mediaanalysisd` at 300% CPU), the test is already in the `wall-clock` group, and DEV-979 touches no UI code.
+    - Fast-forwarded the main checkout, then amended the pending `.tasks` changes into the merged commit (`ee2fa144e`).
+    - No rules or config changed, so `lotar trust` wasn't needed. Pushed: `8f91ad88c..ee2fa144e`.
+    - Health check: `cargo nextest run -p lotar-lib --test integration dev979` passed on the merged code.
+  report:
+    commits:
+    - hash: ee2fa144e
+      what: DEV-979 lotar add in another repo's checkout files into that repo's .tasks during an agent job
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-05T20:21:19.524291+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66cd33ccc6bfcdaffc3ce10dda753884dcb3288a81c2ef6cd6181b2b4ef28909
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af342fdf6fb158a3e3132a47940c81c2d5a67eabbf5e3e19904605eaa69cadbe7
@@ -1572,6 +1597,7 @@ references:
 description: 'Recurs after DEV-818. Found 2026-12-01 in job job-20261201T201132.126Z-215 (STD-467): `cd ~/Development/staff && lotar add ... --finding notify:cwd-state` created STD-479 in standards instead of a STAF ticket, because the job env sets LOTAR_TASKS_DIR=/Users/mallox/Development/standards/.tasks. The skills tell agents to file findings in the repo they belong to. Check: in an agent job, `lotar add` run in another repo''s checkout (one with its own .tasks) files there, or refuses and names the variable. Done: that, with a test.'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: job-env:other-repo-tasks
 history:
@@ -3170,6 +3196,25 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1076"]}'
 - at: 2026-12-05T20:05:09.918892+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T20:19:56.084684+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T20:20:03.105121+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-05T20:21:17.693266+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-05T20:21:19.524291+00:00
   actor: automation
   changes:
   - field: comment_added

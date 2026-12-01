@@ -739,13 +739,13 @@ pub(super) fn register(api_server: &mut ApiServer) {
             // refusals stay 400s; storage/serialization faults are 500s.
             Err(err) => return map_lotar_error(err),
         };
-        // An identical open question writes nothing (DEV-949).
-        if let Some(open) = added.identical_open {
-            return ok_json(200, json!({"data": added.dto, "skipped": true, "open_question": open}));
+        let skipped = added.identical_open.is_some();
+        if !skipped {
+            let actor = crate::utils::identity::resolve_current_user(Some(resolver.path.as_path()));
+            crate::api_events::emit_task_updated(&added.dto, actor.as_deref());
         }
-        let actor = crate::utils::identity::resolve_current_user(Some(resolver.path.as_path()));
-        crate::api_events::emit_task_updated(&added.dto, actor.as_deref());
-        ok_json(200, json!({"data": added.dto}))
+        let response = crate::api_types::TaskCommentResponse { data: added.dto, skipped, open_question: added.identical_open };
+        json_response(200, &response).unwrap_or_else(json_serialize_error)
     });
 
     // POST /api/tasks/comment/update { id, index, text }

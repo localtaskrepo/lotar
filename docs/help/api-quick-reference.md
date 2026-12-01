@@ -81,6 +81,7 @@ More endpoints (request and response shapes are in [OpenAPI](../openapi.json)):
 Tasks
 - POST /api/tasks/status ({ id, status }) -> { data: TaskDTO, deferred?: JobOutcome }; same validation and agent-job handling as `lotar status`
 - POST /api/tasks/comment ({ id, text, report? }) -> { data: TaskDTO }; `report` is a hand-off report (`commits`, `checks`, `next`; see [lotar comment](./comment.md#hand-off-reports)), refused with 400 when a commit is not a hash or a check result is not `passed`, `failed` or `not_run`
+  With `{ id, text, question }`, the same text and option keys as an open question return HTTP 200 with `{ data: TaskDTO, skipped: true, open_question: "<date>" }`.
 - POST /api/tasks/comment/update ({ id, index, text }) -> { data: TaskDTO }; `index` is the comment's position, starting at 0 and counting deleted comments; a deleted comment is refused
 - POST /api/tasks/comment/delete ({ id, index }) -> { data: TaskDTO }; soft delete: the comment keeps its place with `deleted_at` and a history entry, and a deleted question is withdrawn (see [lotar comment](./comment.md#edit-delete-and-restore))
 - POST /api/tasks/comment/restore ({ id, index }) -> { data: TaskDTO }; clears `deleted_at`, with a history entry

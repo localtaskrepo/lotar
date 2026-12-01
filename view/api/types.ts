@@ -1259,6 +1259,14 @@ export interface ReviewFinding {
     blocking?: boolean
 }
 
+/** Response from `POST /api/tasks/comment`. */
+export interface TaskCommentResponse extends ApiEnvelope<TaskDTO> {
+    /** Present and true when the question was already open. */
+    skipped?: boolean
+    /** Date of the identical open question. */
+    open_question?: string
+}
+
 /** `POST /api/tasks/comment` with `answer`: `to` defaults to the last open question. */
 export interface CommentAnswerInput {
     to?: string

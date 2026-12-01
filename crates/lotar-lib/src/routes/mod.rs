@@ -73,8 +73,9 @@ pub(super) fn sprint_patch_from_request(payload: &SprintUpdateRequest) -> crate:
     crate::services::sprint_service::SprintMetadataPatch::from_request(payload)
 }
 
+#[expect(clippy::needless_pass_by_value, reason = "callers pass owned JSON values")]
 pub(super) fn ok_json(status: u16, v: serde_json::Value) -> HttpResponse {
-    json_response(status, v).unwrap_or_else(json_serialize_error)
+    json_response(status, &v).unwrap_or_else(json_serialize_error)
 }
 
 /// Resolve the Git repository root and the tasks directory relative to it,
@@ -194,9 +195,8 @@ pub(super) fn map_lotar_error(err: LoTaRError) -> HttpResponse {
     }
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "callers pass owned temporaries (format!/json!/errors), so taking ownership keeps call sites simple")]
-pub(super) fn json_response(status: u16, v: serde_json::Value) -> Result<HttpResponse, serde_json::Error> {
-    let body = serde_json::to_vec(&v)?;
+pub(super) fn json_response(status: u16, v: &impl serde::Serialize) -> Result<HttpResponse, serde_json::Error> {
+    let body = serde_json::to_vec(v)?;
     Ok(HttpResponse { status, headers: vec![("Content-Type".into(), "application/json".into())], body })
 }
 
