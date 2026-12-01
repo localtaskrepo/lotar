@@ -2256,12 +2256,23 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
         let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
         let linked = |other: &str| before.iter().any(|e| (e.0 == source && e.1 == other) || (e.1 == source && e.0 == other));
         let only_owner = (!reciprocal_links(&storage.root_path, &source)).then_some(source.as_str());
+        // A clone has only the projects git tracks, not local scenario projects
+        // (ignored or never added): a tracked project's task links none of them,
+        // or its clone reports missing links (DEV-970). Untracked tasks link each
+        // other.
+        let tracked = |id: &str| {
+            inventory.unique(id).zip(TaskId::parse(id).ok()).is_none_or(|(record, parsed)| git_tracks(&record.root, &record.root.join(&parsed.project)))
+        };
+        let source_tracked = std::cell::OnceCell::new();
         let mut additions = Vec::new();
         for raw in &mentioned {
             let Ok(target) = inventory.active_local(&storage.root_path, raw) else {
                 continue;
             };
             if target == source || linked(&target) {
+                continue;
+            }
+            if tracked(&target) != *source_tracked.get_or_init(|| tracked(&source)) {
                 continue;
             }
             // An archived task is read-only; link it only when its side is not
@@ -2295,4 +2306,14 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
         emit_counterparts(storage, &changed);
         Ok(!changed.is_empty())
     })
+}
+
+/// Whether git tracks any file in the project directory `dir`, checked in
+/// `root`'s repository. Outside a repository, or without git, every project
+/// counts as tracked.
+fn git_tracks(root: &Path, dir: &Path) -> bool {
+    match crate::utils::git::git_command(root).args(["ls-files", "--"]).arg(dir).output() {
+        Ok(output) if output.status.success() => !output.stdout.is_empty(),
+        _ => true,
+    }
 }

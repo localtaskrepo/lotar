@@ -97,6 +97,42 @@ fn mentions_in_descriptions_and_comments_add_related_links() {
     assert!(rels(dir, "RL-3").get("related").is_none());
 }
 
+/// DEV-970: a clone has only the projects git tracks, so mentions link no
+/// tracked project's task to an ignored or never-added one; untracked tasks
+/// still link each other. The `git_required` path keeps the gitless profile
+/// from selecting it (DEV-79).
+mod git_required {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let out = std::process::Command::new("git").args(args).current_dir(dir).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    #[test]
+    fn mentions_skip_untracked_projects() {
+        crate::common::require_git();
+        let tmp = workspace(1);
+        let dir = tmp.path();
+        git(dir, &["init", "--quiet"]);
+        git(dir, &["add", ".tasks"]);
+        std::fs::write(dir.join(".gitignore"), ".tasks/LOC/\n").unwrap();
+        for (title, project) in [("Local 1", "LOC"), ("Local 2", "LOC"), ("New 1", "NEW")] {
+            let (ok, out) = run(dir, &["add", title, "-p", project]);
+            assert!(ok, "{out}");
+        }
+
+        assert!(run(dir, &["comment", "RL-1", "-m", "Like LOC-1 and NEW-1"]).0);
+        assert!(rels(dir, "RL-1").get("related").is_none(), "tracked task links no ignored or never-added one");
+        assert!(rels(dir, "LOC-1").get("related").is_none());
+        assert!(rels(dir, "NEW-1").get("related").is_none());
+
+        assert!(run(dir, &["comment", "LOC-2", "-m", "Like LOC-1, NEW-1 and RL-1"]).0);
+        assert_eq!(ids(&rels(dir, "LOC-2")["related"]), ["LOC-1", "NEW-1"]);
+        assert!(rels(dir, "RL-1").get("related").is_none());
+    }
+}
+
 #[test]
 fn linking_a_mention_only_locks_projects_it_can_write() {
     let tmp = workspace(1);

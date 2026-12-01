@@ -96,7 +96,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - auto.identity_git: boolean (default true)
 - auto.set_reporter: boolean (default true)
 - auto.reciprocal_relationships: boolean (default true). If true, adding a relationship also writes the matching side on the other task (Depends on ↔ Blocks, Parent ↔ Children, Related ↔ Related). When false, only the task you edit changes and `relationships check` does not report the missing side; removing a link still removes both sides.
-- auto.link_mentions: boolean (default true). If true, ticket IDs newly written in a description or comment add a `related` link (on both tasks, following `auto.reciprocal_relationships`). Tasks already linked in any way, unknown IDs, the task itself and IDs inside code are skipped; links are only added, never removed when the text changes.
+- auto.link_mentions: boolean (default true). If true, ticket IDs newly written in a description or comment add a `related` link (on both tasks, following `auto.reciprocal_relationships`). Tasks already linked in any way, unknown IDs, the task itself, IDs inside code and a task in a project git doesn't track (ignored or never added, such as a local scenario project) mentioned from a tracked project's task, or the other way round, are skipped (a clone would lack it); links are only added, never removed when the text changes.
 - auto.assign_on_status: boolean (default true)
 - auto.codeowners_assign: boolean (default true)
 - auto.tags_from_path: boolean (default true)

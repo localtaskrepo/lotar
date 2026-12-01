@@ -206,7 +206,11 @@ only the focused task's side; removal still clears both sides.
 Mentioning another ticket's ID in a description or comment (`see APP-9`) adds a
 Related link to it, unless the two are already linked in any way. Only newly
 written mentions count, so removing such a link by hand sticks, and links are
-never removed when the text changes. Turn this off with `auto.link_mentions: false`.
+never removed when the text changes. A task in a project git tracks gets no link to
+one in a project it doesn't track (ignored or never added, such as a local
+scenario project), since a clone would lack it; a new project links once it is
+committed. Turn this off
+with `auto.link_mentions: false`.
 Other categories between the same pair remain intact. Parent/Duplicate of
 replacement requires the expected current target, preventing silent replacement
 after another edit. Cross-project edits within the same tasks root are supported;
