@@ -787,7 +787,15 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
     }
 
     fn dyson() -> AgentHostConfig {
-        AgentHostConfig { ssh: "dyson".to_string(), t3_environment: "dyson".to_string(), max_jobs: 1, hours: None, timezone: None, wake: None }
+        AgentHostConfig {
+            ssh: "dyson".to_string(),
+            t3_environment: "dyson".to_string(),
+            max_jobs: 1,
+            hours: None,
+            timezone: None,
+            wake: None,
+            repos: Vec::new(),
+        }
     }
 
     fn set_up(fixture: &Fixture) -> Result<(Hosted, Vec<String>), String> {

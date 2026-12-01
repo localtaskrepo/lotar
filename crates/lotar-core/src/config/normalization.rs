@@ -1090,6 +1090,20 @@ mod agent_hosts_tests {
         );
     }
 
+    /// DEV-977: a host's `repos` names resolve to the home config's paths;
+    /// a name it doesn't list is refused, a path loads.
+    #[test]
+    fn host_repos_resolve_by_name_and_unknown_names_are_refused() {
+        let yaml = format!("{HOSTS}      repos: [lotar, ~/Development/gairola]\nrepos:\n  lotar: ~/Development/@localtaskrepo/lotar\n");
+        let mut config = parse_global_from_yaml_str(&yaml).expect("parses");
+        crate::config::types::resolve_host_repos(&mut config);
+        assert_eq!(config.agent_hosts["dyson"].repos, vec!["~/Development/@localtaskrepo/lotar", "~/Development/gairola"]);
+        assert_eq!(validate_agent_hosts(&config.agent_hosts, &profiles(&config)), Ok(()));
+        let mut unknown = parse_global_from_yaml_str(&yaml.replace("[lotar,", "[local,")).expect("parses");
+        crate::config::types::resolve_host_repos(&mut unknown);
+        assert_eq!(validate_agent_hosts(&unknown.agent_hosts, &profiles(&unknown)), Err("agent.hosts.dyson: repos: 'local' is not in repos".to_string()));
+    }
+
     #[test]
     fn bad_hours_or_timezone_are_refused() {
         assert_eq!(check(&HOSTS.replace("09:00-21:00", "9-21")), Err("agent.hosts.dyson: hours '9-21' is not HH:MM-HH:MM".to_string()));

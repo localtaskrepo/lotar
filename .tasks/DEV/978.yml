@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-05T00:40:16.539274+00:00
+modified: 2026-12-05T00:53:47.737960+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -26,6 +26,7 @@ relationships:
   - DEV-1016
   - DEV-1036
   - DEV-963
+  - DEV-998
 comments:
 - date: 2026-12-01T20:08:43.722045+00:00
   author: claude
@@ -2175,6 +2176,32 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-05T00:53:39.405485+00:00
+  author: claude
+  text: |-
+    Merged DEV-978 into `main` (`54d9aab1d`); not pushed: the main checkout has others' uncommitted work.
+
+    - **Main moved** to `8bf56e788` (DEV-998) after LoTaR's rebase. Rebased again: no text conflicts, but the build broke: DEV-998 added two `agent_hosts::assign(job_id, name)` calls, and DEV-978 changed `assign` to take a `Placement`.
+    - **Fix:** both are resume paths (a job waiting for its host's hours, a taken-over job), so they now call DEV-978's `assign_resumed(job_id, name)`: the job keeps its host slot (DEV-998) and reads the host from the current config (DEV-978). Changed `agent_job_service.rs` (`wait_for_host_hours`) and the test in `agent_job_service/hosted.rs`, folded into `e165e1dba`.
+    - **Checks on `fec857e8b`** (same tree as `54d9aab1d` minus `.tasks`): `lint:agent`, `test:agent`, `smoke` all passed: 119 files, 417 tests. `npm ci` ran first.
+    - **The smoke failure LoTaR hit** (`ui.relationships` "delayed root reload", plot top off by 262 px) passed this time in the full run. The test is already in the `wall-clock` group. LoTaR's two runs came straight after another merge's checks. The branch changes no UI code (`view/api/types.ts`: a doc comment and one config field).
+    - **Trust:** not needed, no rules or profiles changed.
+    - **Push:** skipped. `git status` in the main checkout lists `M view/components/QuestionPrompt.vue` and `?? view/__tests__/QuestionPrompt.spec.ts`. Unpushed: `8bf56e788` (DEV-998), `e165e1dba`, `54d9aab1d`.
+    - Branch `backup/DEV-978-pre-rework-d7216cde4` can go.
+  report:
+    commits:
+    - hash: e165e1dba
+      what: memory/CPU load gate sends host-eligible jobs to agent hosts
+    - hash: 54d9aab1d
+      what: config watcher test joins the serial wall-clock group
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Push main once the main checkout is clean (uncommitted QuestionPrompt work in it)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8910c636587631dffeaaeed5b6fe5405da19560e64a28b00f4988897ac35f3b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29290a7fa513f58a33b8e98b3694774257dbd2f1519314311732db6bf30ca702
@@ -2197,8 +2224,7 @@ description: |-
 
   Only the rollout waits on DEV-977 (a host limited to named repositories); the code does not.
 tags:
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-12-01T19:57:13.303810+00:00
   actor: claude
@@ -4343,3 +4369,19 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T00:53:39.405485+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:53:39.783422+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998"]}'
+- at: 2026-12-05T00:53:47.737960+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: live-pending

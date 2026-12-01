@@ -1,11 +1,11 @@
 title: 'Agent queue: a provider''s reset is used up by a burst of jobs starting at once'
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T03:50:40.507697+00:00
-modified: 2026-12-04T23:49:16.908627+00:00
+modified: 2026-12-05T01:04:05.706538+00:00
 relationships:
   blocks:
   - DEV-1010
@@ -15,6 +15,10 @@ relationships:
   - DEV-1010
   - DEV-1036
   - DEV-1033
+  - DEV-1000
+  - DEV-1007
+  - DEV-1032
+  - DEV-963
 comments:
 - date: 2026-12-02T04:30:44.871863+00:00
   author: claude
@@ -482,6 +486,38 @@ comments:
 - date: 2026-12-04T23:48:51.591963+00:00
   author: automation
   text: The merge agent's job job-20261204T233323.736Z-4 failed (lotar agent logs job-20261204T233323.736Z-4); the fix agent retries it on branch agent/DEV-987.
+- date: 2026-12-05T01:03:54.498427+00:00
+  author: claude
+  text: |-
+    Rebased onto main: conflicts resolved, plus a deadlock the merge would have caused, fixed. Now `c593f8f88`
+
+    - Conflicts with DEV-1032, DEV-1000 and DEV-1007: `usage.md` and the `provider_usage.rs` header list both sources (Antigravity and Codex session files). `start_job_inner` keeps main's `if !held` and checks the provider slot first. The queue listing keeps main's `place(.., false)`.
+    - Deadlock: DEV-1000 moved the placement into the closure `take_held_try` runs while it holds the provider ledger. Reserving the provider slot inside that closure hung `dev604_queue_pauses_test::a_job_held_in_serve_takes_the_due_try…` (it ran for an hour). `process_pending_queue` now reserves the slot before the held try and frees it when the job doesn't start.
+    - Two test fixtures from main (`dev503` DEV-963 takeover, `dev771`) gain `provider: None`.
+    - Pitfall: `cargo nextest -p lotar-lib` doesn't rebuild the `lotar` binary, so the CLI tests ran the old one and 4 DEV-963 tests failed falsely. After `cargo build` they pass.
+    - DEV-1033 isn't on main yet. Its merge note (#37) still applies when it lands.
+  report:
+    commits:
+    - hash: c593f8f88
+      what: DEV-987 provider gate, rebased onto main 7ace41c97
+    checks:
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-agent) | integration queue/hold/agent_job/fallback/t3'
+      result: passed
+      reason: 500 of 500
+    - command: cargo nextest run --workspace -E 'integration dev503/604/771/881/963/1000/1004/1007/987, provider, usage'
+      result: passed
+      reason: 117 of 117
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it (DEV-797)
+    next: 'Merge agent: fast-forward agent/DEV-987 (c593f8f88) onto main'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeffa743185c73bd3a45f2ecbac129b9676ea91af3558dddd74989be5d1e28255
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30476ffcbb289b7b7f99ab11f179ef04e8713420e44f388e1726d649ab05cfa6
@@ -976,3 +1012,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4146c45ff855675dc1b7d19995988c5b50b89ad7caa0ae9ed1c149341b9a9c5
+- at: 2026-12-05T01:03:54.498427+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:03:55.100299+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036","DEV-1033"]}'
+    new: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036","DEV-1033","DEV-1000","DEV-1007","DEV-1032","DEV-963"]}'
+- at: 2026-12-05T01:04:05.706538+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -9324,6 +9324,7 @@ mod tests {
             hours: None,
             timezone: Some("UTC".into()),
             wake: None,
+            repos: Vec::new(),
         };
         crate::services::agent_hosts::fake_host("fix", "dyson", dyson("dyson"));
         crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);

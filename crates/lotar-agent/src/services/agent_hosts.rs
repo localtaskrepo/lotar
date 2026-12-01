@@ -857,6 +857,31 @@ pub(crate) fn profile_host(tasks_dir: &Path, ticket_id: &str, agent: Option<&str
     Some((profile, detail, host, host_config))
 }
 
+/// The repository of `tasks_dir`, by its folder name, when the host's
+/// `repos` (DEV-977) doesn't list it; `None` when the host takes its jobs.
+/// The repository is the Git root host setup uses (the tasks folder's
+/// parent outside Git); an entry names it, the tasks folder or the folder
+/// holding it. Relative entries start there too, as in the `repos` map.
+fn refused_repo(host: &AgentHostConfig, tasks_dir: &Path) -> Option<String> {
+    if host.repos.is_empty() {
+        return None;
+    }
+    let canonical = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let tasks = canonical(tasks_dir);
+    let holder = tasks.parent().map_or_else(|| tasks.clone(), Path::to_path_buf);
+    let root = crate::utils::git::find_repo_root(&tasks).map_or_else(|| holder.clone(), |root| canonical(&root));
+    let listed = host.repos.iter().any(|entry| {
+        let entry = entry.trim();
+        let path = match entry.strip_prefix("~/") {
+            Some(rest) => dirs::home_dir().map_or_else(|| PathBuf::from(entry), |home| home.join(rest)),
+            None => PathBuf::from(entry),
+        };
+        let path = canonical(&if path.is_relative() { holder.join(path) } else { path });
+        path == root || path == holder || path == tasks
+    });
+    (!listed).then(|| root.file_name().map_or_else(|| root.display().to_string(), |name| name.to_string_lossy().into_owned()))
+}
+
 /// Where a job of `agent` on the ticket may run now that the Mac is full
 /// or held: `None` when its profile has no host; else the host, or why it
 /// waits. With `may_wake`, a host that doesn't answer within its hours is
@@ -871,6 +896,9 @@ pub(crate) fn place(
     may_wake: bool,
 ) -> Option<Result<Placement, String>> {
     let (profile, detail, name, host) = profile_host(tasks_dir, ticket_id, agent)?;
+    if let Some(repo) = refused_repo(&host, tasks_dir) {
+        return Some(Err(format!("{name}: not for repository {repo}")));
+    }
     let others = crate::services::agent_active_jobs::list(tasks_dir);
     let running = running_per_host(&others).get(&name).copied().unwrap_or(0) + taken.get(&name).copied().unwrap_or(0);
     let now = Timestamp::now();
@@ -895,6 +923,7 @@ mod tests {
             hours: hours.map(str::to_string),
             timezone: Some("America/Los_Angeles".to_string()),
             wake: None,
+            repos: Vec::new(),
         }
     }
 
@@ -980,6 +1009,40 @@ mod tests {
         assert_eq!(watch_ask(&dyson, at("2026-11-26T22:01"), Some(after)), None, "it answered after the hour");
         assert_eq!(watch_ask(&dyson, after, None), None);
         assert_eq!(watch_ask(&dyson, at("2026-11-26T20:30"), None), None, "within its hours");
+    }
+
+    /// DEV-977: a host with `repos` takes only the jobs of the repositories it lists.
+    #[test]
+    fn a_host_limited_to_repos_refuses_the_others() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (lotar, local) = (dir.path().join("lotar"), dir.path().join("local"));
+        for repo in [&lotar, &local] {
+            std::fs::create_dir_all(repo.join(".tasks")).expect("tasks dir");
+        }
+        let any = host(None);
+        assert_eq!(refused_repo(&any, &local.join(".tasks")), None, "no list: any repository");
+        let limited = AgentHostConfig { repos: vec![lotar.display().to_string()], ..host(None) };
+        assert_eq!(refused_repo(&limited, &lotar.join(".tasks")), None);
+        assert_eq!(refused_repo(&limited, &local.join(".tasks")), Some("local".to_string()));
+        let by_tasks_dir = AgentHostConfig { repos: vec![local.join(".tasks").display().to_string()], ..host(None) };
+        assert_eq!(refused_repo(&by_tasks_dir, &local.join(".tasks")), None, "a tasks folder names its repository too");
+    }
+
+    /// DEV-977 review: a relative entry starts at the folder holding the tasks
+    /// folder, not the working directory, and the repository is its Git root.
+    #[test]
+    fn host_repos_match_the_git_root_and_relative_entries_start_at_the_tasks_folder() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let repo = dir.path().join("lotar");
+        let tasks = repo.join("sub/.tasks");
+        std::fs::create_dir_all(&tasks).expect("tasks dir");
+        std::fs::create_dir_all(repo.join(".git")).expect("git dir");
+        let by_root = AgentHostConfig { repos: vec![repo.display().to_string()], ..host(None) };
+        assert_eq!(refused_repo(&by_root, &tasks), None, "the Git root names a nested tasks folder's repository");
+        let relative = AgentHostConfig { repos: vec!["./".to_string()], ..host(None) };
+        assert_eq!(refused_repo(&relative, &tasks), None, "./ is the folder holding the tasks folder");
+        let other = AgentHostConfig { repos: vec!["../../other".to_string()], ..host(None) };
+        assert_eq!(refused_repo(&other, &tasks), Some("lotar".to_string()), "named by its Git root");
     }
 
     #[test]

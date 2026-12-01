@@ -1,0 +1,26 @@
+title: 't3 retry: when T3''s thread list can''t be read, a later lookup that finds no thread launches on the refused provider'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T00:56:29.348254+00:00
+modified: 2026-12-05T00:56:33.174952+00:00
+relationships:
+  related:
+  - DEV-966
+description: |-
+  Found in the DEV-966 review of `0d1a77b52`.
+
+  `open_session` (`crates/lotar-agent/src/services/agent_runner.rs`, `t3_thread_lookup`) keeps the session's saved profile when harnessmux can't read T3 Code's thread list within 30 s (`None`). harnessmux then looks again before the turn (`unresolved` in harnessmux `backend/t3.rs`). If that lookup finds no thread, it launches on the saved profile, which is the provider T3 Code refused before, not the retry's. The DEV-966 fix comment says "no launch goes to an unchecked provider". That isn't true once the list can be read again.
+
+  It is rare: it needs three failed `t3 thread list` reads and then a successful one. The launch most likely fails again and the job ends with the owner.
+
+  ## Done when
+  - [ ] A retry whose first lookup can't read the thread list, and whose later lookup finds no thread, launches on the retry's provider or fails with a clear message. Covered by a test with the fake T3 in `dev503_harness_jobs_test.rs`.
+history:
+- at: 2026-12-05T00:56:33.174952+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

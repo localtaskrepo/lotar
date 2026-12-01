@@ -1201,7 +1201,7 @@ struct Holds<'a> {
 
 /// What each of the `pending` entries waits for, in the order the worker's
 /// round checks it: a worker, memory, disk space, a usage limit's reset, the
-/// pause, a free slot, the ticket's running job (DEV-771). `taken` entries
+/// pause, the ticket's running job, a free slot (DEV-771). `taken` entries
 /// start.
 fn entries_wait_for(
     tasks_dir: &Path,
@@ -1252,6 +1252,14 @@ fn entries_wait_for(
             if let Some(pause) = pauses.iter().find(|pause| pause.holds(&scope)) {
                 return pause.waits_for();
             }
+            // A busy ticket's entry waits without a slot, as in the worker's
+            // round (DEV-786), so it names no slot or host reason (DEV-977).
+            if let Some(job) = running.get(&entry.ticket_id) {
+                return format!("waiting for its ticket's running job {job}");
+            }
+            if let Some(thread) = &entry.held_by {
+                return format!("waiting for the T3 Code thread {thread} of its ticket's earlier job");
+            }
             if let Some(slots) = slots.as_mut()
                 && !slots.take(entry)
             {
@@ -1261,12 +1269,6 @@ fn entries_wait_for(
                     Some(Err(why)) => return format!("{reason}; {why}"),
                     None => return reason,
                 }
-            }
-            if let Some(job) = running.get(&entry.ticket_id) {
-                return format!("waiting for its ticket's running job {job}");
-            }
-            if let Some(thread) = &entry.held_by {
-                return format!("waiting for the T3 Code thread {thread} of its ticket's earlier job");
             }
             "starting with the worker's next round".to_string()
         })
@@ -2235,6 +2237,7 @@ mod tests {
             hours: None,
             timezone: Some("UTC".into()),
             wake: None,
+            repos: Vec::new(),
         };
         crate::services::agent_hosts::fake_host("fix", "dyson", dyson);
         crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
@@ -2291,6 +2294,7 @@ mod tests {
             hours: None,
             timezone: Some("UTC".into()),
             wake: None,
+            repos: Vec::new(),
         };
         crate::services::agent_hosts::fake_host("fix", "dyson", dyson);
         crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
@@ -2915,7 +2919,15 @@ mod tests {
         fake_host(
             "overflow",
             "offline",
-            AgentHostConfig { ssh: "offline".into(), t3_environment: "offline".into(), max_jobs: 1, hours: None, timezone: None, wake: Some(":".into()) },
+            AgentHostConfig {
+                ssh: "offline".into(),
+                t3_environment: "offline".into(),
+                max_jobs: 1,
+                hours: None,
+                timezone: None,
+                wake: Some(":".into()),
+                repos: Vec::new(),
+            },
         );
         fake_probe("offline", Probe::Down("doesn't answer".into()));
         let stamp = queue_dir().join("host-offline.woke");
@@ -2975,8 +2987,8 @@ mod tests {
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &taken, &[], Holds::default());
         assert_eq!(why[0], "starting");
         assert_eq!(why[1], "waiting for a provider's usage limit to reset at 2999-01-01T00:00:00Z");
-        assert_eq!(why[2], "waiting for its ticket's running job job-elsewhere", "WFA-1 takes the second slot");
-        assert_eq!(why[3], "waiting for a free slot (2 of the global agent.worktree.max_parallel_jobs 2 running)");
+        assert_eq!(why[2], "waiting for its ticket's running job job-elsewhere", "WFA-1 waits without a slot");
+        assert_eq!(why[3], "starting with the worker's next round", "WFA-2 takes the second slot");
 
         let hold = MemoryHold { reason: "swap 9.5 of 10.0 GB used".into(), since: "2026-11-21T00:00:00Z".parse().unwrap() };
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[1..], &[], &[], Holds { memory: Some(&hold), disk: None });
@@ -2992,6 +3004,70 @@ mod tests {
         let why = entries_wait_for(&tasks_dir, WorkerState::Stopped, &pending, &[], &[], Holds::default());
         assert!(why.iter().all(|why| why.contains("lotar agent queue resume")), "{why:?}");
         crate::services::agent_active_jobs::unregister(&tasks_dir, &elsewhere.job_id);
+    }
+
+    /// DEV-977 review: an entry whose ticket has a running job or holding
+    /// thread waits for that, not for a slot or a host that refuses its
+    /// repository; `agent queue` and `list-jobs` both show this reason.
+    #[cfg(unix)]
+    #[test]
+    fn a_busy_tickets_entry_names_its_job_not_the_host() {
+        use crate::config::types::AgentHostConfig;
+        use crate::services::agent_hosts::fake_host;
+
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 1\nagents:\n  limited:\n    runner: codex\n").unwrap();
+        let elsewhere = dir.path().join("elsewhere").display().to_string();
+        fake_host(
+            "limited",
+            "dyson",
+            AgentHostConfig {
+                ssh: "dyson".into(),
+                t3_environment: "dyson".into(),
+                max_jobs: 1,
+                hours: None,
+                timezone: None,
+                wake: None,
+                repos: vec![elsewhere],
+            },
+        );
+        // Another live process (pid 1) runs RBQ-1's job in the only slot.
+        let running = crate::services::agent_active_jobs::ActiveJob {
+            job_id: "job-rbq".into(),
+            ticket_id: "RBQ-1".into(),
+            runner: "command".into(),
+            agent: Some("limited".into()),
+            owner_pid: 1,
+            child_pid: 1,
+            started_at: "2026-12-03T00:00:00Z".into(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: None,
+            unrouted_request: None,
+            host: Default::default(),
+        };
+        crate::services::agent_active_jobs::register(&tasks_dir, &running);
+        let limited = |ticket: &str| {
+            AgentQueueEntry::retry_of(
+                &AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "p".into(), agent: Some("limited".into()), ..Default::default() },
+                None,
+                None,
+            )
+        };
+        let held = AgentQueueEntry { held_by: Some("thread-1".into()), ..limited("RBQ-3") };
+        let pending = [limited("RBQ-1"), limited("RBQ-2"), held];
+
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default());
+        assert_eq!(why[0], "waiting for its ticket's running job job-rbq");
+        assert!(why[1].starts_with("waiting for a free slot") && why[1].contains("; dyson: not for repository "), "{}", why[1]);
+        assert_eq!(why[2], "waiting for the T3 Code thread thread-1 of its ticket's earlier job");
+        crate::services::agent_active_jobs::unregister(&tasks_dir, &running.job_id);
     }
 
     #[test]

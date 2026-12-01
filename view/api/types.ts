@@ -1358,6 +1358,8 @@ export interface AgentHostConfig {
     timezone?: string | null
     /** Shell command that wakes the host. */
     wake?: string | null
+    /** Repositories whose jobs may run there (DEV-977), as paths; unset: any. */
+    repos?: string[]
 }
 
 /** `agent.job_history` (DEV-693, global only): how long job logs are kept. */

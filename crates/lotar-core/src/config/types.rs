@@ -647,6 +647,10 @@ pub struct AgentHostConfig {
     /// while work waits for it within `hours`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub wake: Option<String>,
+    /// The repositories whose jobs may run there (DEV-977): names of the home
+    /// config's `repos`, or paths. Unset: any repository's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repos: Vec<String>,
 }
 
 const fn default_host_max_jobs() -> usize {
@@ -695,9 +699,28 @@ impl AgentHostConfig {
     }
 }
 
+/// A host `repos` entry that is a path rather than a `repos` name (DEV-977).
+fn is_repo_path(entry: &str) -> bool {
+    entry.starts_with('~') || entry.contains('/')
+}
+
+/// Replaces the `repos` names in `config`'s hosts with their paths from its
+/// own `repos` map (DEV-977), so a host's list holds paths only. Names that
+/// aren't there stay, for [`validate_agent_hosts`] to refuse.
+pub fn resolve_host_repos(config: &mut GlobalConfig) {
+    for host in config.agent_hosts.values_mut() {
+        for entry in &mut host.repos {
+            if let Some(path) = config.repos.get(entry.trim()) {
+                entry.clone_from(path);
+            }
+        }
+    }
+}
+
 /// Refuses `agent.hosts` and profile `host`s that cannot work (DEV-901): a
-/// bad `hours` or `timezone`, a profile naming an unknown host, or `host` on a
-/// merge profile or on a runner other than `t3`, `claude` and `codex` (DEV-911).
+/// bad `hours` or `timezone`, a `repos` name the home config doesn't list
+/// (DEV-977), a profile naming an unknown host, or `host` on a merge profile
+/// or on a runner other than `t3`, `claude` and `codex` (DEV-911).
 pub fn validate_agent_hosts(hosts: &BTreeMap<String, AgentHostConfig>, profiles: &IndexMap<String, AgentProfileDetail>) -> Result<(), String> {
     for (name, host) in hosts {
         let field = |detail: String| format!("agent.hosts.{name}: {detail}");
@@ -709,6 +732,9 @@ pub fn validate_agent_hosts(hosts: &BTreeMap<String, AgentHostConfig>, profiles:
         }
         host.host_hours().map_err(field)?;
         host.time_zone().map_err(field)?;
+        if let Some(name) = host.repos.iter().find(|entry| !is_repo_path(entry.trim())) {
+            return Err(field(format!("repos: '{name}' is not in repos")));
+        }
     }
     for (profile, detail) in profiles {
         let Some(host) = detail.host.as_deref().map(str::trim).filter(|host| !host.is_empty()) else {

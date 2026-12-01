@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-05T00:31:49.167828+00:00
+modified: 2026-12-05T00:54:26.331715+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1469,6 +1469,9 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-977` onto `main` conflicts in `crates/lotar-agent/src/services/agent_hosts.rs`; lotar aborted the rebase, `agent/DEV-977` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-05T00:54:26.331715+00:00
+  author: automation
+  text: Waited 23 min for the machine's check lock, held by lotar's merge checks of DEV-978 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-978 (pid 73997), since 23:58 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad20f78565e3d6d6cfc3d566f72b86580568ee4bd5b4621425b97939acf060fdd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66318f6e21b5a08c2a1d978c70bc03f8324d75bc059e01f5b0c65ac5d3d7064c
@@ -3081,6 +3084,10 @@ history:
     old: '@review-after-codex'
     new: '@merge'
 - at: 2026-12-05T00:31:49.167828+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:54:26.331715+00:00
   actor: automation
   changes:
   - field: comment_added

@@ -52,9 +52,12 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
     let home_dir = dirs::home_dir().ok_or(ConfigError::IoError("Home directory not found".to_string()))?;
     let path = home_dir.join(".lotar");
     warn_insecure_home_config_permissions(&path);
-    let loaded = load_config_file(&path);
+    let mut loaded = load_config_file(&path);
     if let Err(ConfigError::ParseError(detail)) = &loaded {
         warn_unparsable_home_config(&path, detail);
+    }
+    if let Ok(config) = &mut loaded {
+        crate::config::types::resolve_host_repos(config);
     }
     loaded
 }
@@ -82,7 +85,11 @@ pub fn load_home_config_with_override(home_config_path: Option<&Path>) -> Result
         }
     };
     warn_insecure_home_config_permissions(&path);
-    load_config_file(&path)
+    let mut loaded = load_config_file(&path);
+    if let Ok(config) = &mut loaded {
+        crate::config::types::resolve_host_repos(config);
+    }
+    loaded
 }
 
 /// Whether config content sets the server port under any accepted spelling
