@@ -1,0 +1,79 @@
+title: 'Done with an open step no ticket tracks: DEV-941'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-11-28T18:07:19.404274+00:00
+modified: 2026-11-28T18:09:51.890435+00:00
+relationships:
+  related:
+  - DEV-941
+  - DEV-946
+comments:
+- date: 2026-11-28T18:09:15.878557+00:00
+  author: claude
+  text: |-
+    DEV-941's open step is now its own ticket: [DEV-946](https://lotar.pyxzl.net/task/DEV-946), linked related to DEV-941.
+
+    - The step is still open: DEV-941 is merged (`1a7112098`) but not released; `v0.16.1` was tagged before the merge.
+    - `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `untracked:DEV-941`.
+    - No repository file changed, no commits beyond main.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20fa4efd2d2ce1e8fb8cdf9f27089beaefc168ebeefdbfd4ad05805680461c9a
+description: |-
+  DEV-941 (lotar's T3 thread look lists every settled thread every 30 s: about 14 Electron starts a minute, growing with each job) is Done, but a comment names a step still open and no open ticket is linked: "- **Still open, after release:** measure `t3_thread_list` calls and new `auth_sessions` rows per hour." (lotar show DEV-941)
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `untracked:DEV-941`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[untracked:DEV-941]` while the problem is there.
+
+  ## Done when
+
+  The open step is a ticket of its own, linked to the Done ticket (lotar task relationships add <new> <ID> --kind related), or the Done ticket is reopened when its own work is not finished. When the step needs nothing more (done, or dropped), say so in a comment and set this ticket WontDo: the finding is then not filed again.
+tags:
+- health
+custom_fields:
+  finding: untracked:DEV-941
+history:
+- at: 2026-11-28T18:07:21.661196+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-941"]}'
+- at: 2026-11-28T18:07:23.203895+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-28T18:08:25.651324+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-28T18:08:34.249030+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20fa4efd2d2ce1e8fb8cdf9f27089beaefc168ebeefdbfd4ad05805680461c9a
+- at: 2026-11-28T18:09:15.878557+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-28T18:09:16.182762+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-941"]}'
+    new: '{"related":["DEV-941","DEV-946"]}'
+- at: 2026-11-28T18:09:51.890435+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

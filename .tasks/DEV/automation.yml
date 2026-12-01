@@ -37,8 +37,10 @@ automation:
                  files a tool or another session may still use), and never decide what only the owner decides.
                  Before asking him, ask the agents that are running (T3 threads, other sessions) what they know, and
                  file every bug you find in its repo (lotar add --finding; a test that fails only under load and
-                 passes alone goes on the repo's flaky list instead, skill lotar-workflow). When the fix still needs him, comment one
-                 question, set the status to HelpNeeded, assign the ticket to mallox (the owner) and stop.
+                 passes alone goes on the repo's flaky list instead, skill lotar-workflow). When the fix still needs him, ask one
+                 question with options: lotar comment ${{ticket.id}} --question "<under 300 characters>" --option
+                 "<key>: <label>" per choice --recommend <key> (background in a comment before it, never prose
+                 questions); set the status to HelpNeeded, assign the ticket to mallox (the owner) and stop.
                  It waits for another ticket: lotar task relationships add --kind depends-on ${{ticket.id}} <ID>, lotar
                  task edit ${{ticket.id}} --tag waits, comment what it waits for and stop. The ticket goes Blocked,
                  and you continue in this thread when <ID> is done; tag waits keeps the review away until then.
@@ -124,7 +126,9 @@ automation:
                  Before your first edit, list the project's running and waiting T3 threads (t3_thread_list) and tell
                  each one whose ticket is about the same files what you will change (skill cross-project-help).
               2. Never delete or discard work that isn't saved elsewhere, and never decide what only the owner decides.
-                 Ask the running agents (T3 threads) first; when it still needs him, comment one question, set the
+                 Ask the running agents (T3 threads) first; when it still needs him, ask one question with options:
+                 lotar comment ${{ticket.id}} --question "<under 300 characters>" --option "<key>: <label>" per
+                 choice --recommend <key> (background in a comment before it, never prose questions); set the
                  status to HelpNeeded, assign the ticket to mallox and stop.
                  It waits for another ticket: lotar task relationships add --kind depends-on ${{ticket.id}} <ID>, lotar
                  task edit ${{ticket.id}} --tag waits, comment what it waits for and stop. The ticket goes Blocked,
@@ -195,7 +199,7 @@ automation:
                  (skill lotar-workflow), related to ${{ticket.id}}.
               4. End with one recommendation and its cost (agent time, money, upkeep). Comment the outcome, the
                  findings with their sources, the recommendation and its cost, and the write-up's path. Then ask one
-                 question he can answer in a line: lotar comment ${{ticket.id}} --question "<question>" --option
+                 question he can answer in a line: lotar comment ${{ticket.id}} --question "<under 300 characters>" --option
                  "<key>: <label>" for each choice, --recommend <key>.
               5. No write-up file: set the status to HelpNeeded, assign the ticket to mallox and stop. With one: leave
                  status and assignee. When your job ends a light check that its claims have sources runs, the file
@@ -221,7 +225,7 @@ automation:
             ignore_failure: true
     - name: "Health: fix agent lifecycle"
       when:
-        any:
+        any: &fix-and-research
           - assignee: "@fix"
           - assignee: "@fix-light"
           - assignee: "@fix-fable"
@@ -234,6 +238,17 @@ automation:
           # A rule's own change fires no other rule: a job that a rule starts on a HelpNeeded ticket (a manual retry,
           # his comment) closes its inbox ticket here. The status is set before the command runs (STD-103).
           run: &inbox 'node "$HOME/Development/standards/scripts/repos.ts" --inbox ${{ticket.id}}'
+    # Save the author before the review assignment, so a lost handoff can be recovered by commit.
+    - name: "Record the review author"
+      when:
+        all:
+          - any: *fix-and-research
+          - not: { tags: { any: [waits] } }
+      on:
+        job_started:
+          run: &review-author 'node "$HOME/Development/standards/scripts/repos.ts" --review-author ${{agent.profile}} ${{agent.provider}}'
+        job_completed:
+          run: *review-author
     # A fix job's work goes to an agent reviewer before the merge (owner 2026-11-12, STD-59: "Yes, I agree with your
     # recommendations", docs/decisions/2026-11-12-qa-step.md): a new headless session, the cheap model after @fix-light
     # (STD-124). Not the ticket's model fields: they pick the fix agent's model. Work that commits only .tasks passes at
@@ -243,7 +258,8 @@ automation:
     # UI work (tag ui, or a diff that changes pages, components or styles) also gets the ui-review step with screenshots
     # (owner 2026-11-13, STD-97, docs/decisions/2026-11-13-agent-roles.md). lotar's conditions match ticket fields, not
     # changed files, so the review prompt checks both instead of a rule per tag.
-    - name: "Fix done: review on Codex"
+    # agent.provider is the job's dispatch provider, including LoTaR's usage fallback (STD-418).
+    - name: "Fix done: review on the other provider"
       when:
         all:
           - any:
@@ -253,10 +269,10 @@ automation:
       on:
         job_completed:
           set:
-            assignee: "@review"
+            assignee: "@review-after-${{agent.provider}}"
             status: Reviewing
           agent: &review
-            # A new session on the fix branch, also on the author's provider and model (lotar DEV-414).
+            # A fresh headless session on the fix branch, on the provider selected for this review.
             session: fresh
             prompt: |
               Review the work for ticket ${{ticket.id}} ("${{ticket.title}}") before it is merged. A fix agent committed
@@ -302,7 +318,7 @@ automation:
                  ${{ticket.id}} (skill lotar-workflow). Noise and taste: leave out.
               7. Don't end your turn while checks still run: the job ends with your turn. Comment the outcome, starting
                  "Review: passed" or "Review: blocking": what you read and reran, the findings, the tickets filed.
-    - name: "Fix done: review on Claude"
+    - name: "Fix retry done: review on the other provider"
       when:
         all:
           - assignee: "@fix-retry"
@@ -310,7 +326,7 @@ automation:
       on:
         job_completed:
           set:
-            assignee: "@review-claude"
+            assignee: "@review-retry-after-${{agent.provider}}"
             status: Reviewing
           agent: *review
     # A small diff (tag small-diff, which the fix prompts set) gets the light review too (owner 2026-11-25: all of
@@ -330,7 +346,7 @@ automation:
       on:
         job_completed:
           set:
-            assignee: "@review-light"
+            assignee: "@review-light-after-${{agent.provider}}"
             status: Reviewing
           agent: *review
     # A research job that committed a write-up: no code review, a light check that its claims have sources on the
@@ -342,7 +358,7 @@ automation:
       on:
         job_completed:
           set:
-            assignee: "@review-light"
+            assignee: "@review-light-after-${{agent.provider}}"
             status: Reviewing
           agent: &source-check
             session: fresh
@@ -383,10 +399,7 @@ automation:
             status: Blocked
     - name: "Review lifecycle"
       when:
-        any:
-          - assignee: "@review"
-          - assignee: "@review-claude"
-          - assignee: "@review-light"
+        assignee: &reviewers { matches: '^@review(-claude|-light)?$|^@review(-retry|-light)?-after-(claude|codex)$' }
       on:
         job_started:
           set:
@@ -401,10 +414,7 @@ automation:
     - name: "Review passed: merge"
       when:
         all:
-          - any:
-              - assignee: "@review"
-              - assignee: "@review-claude"
-              - assignee: "@review-light"
+          - assignee: *reviewers
           - not: { tags: { any: [review-blocked] } }
       on:
         job_completed:
@@ -417,7 +427,9 @@ automation:
               Merge the work for ticket ${{ticket.id}} ("${{ticket.title}}") into the main checkout (<root>, the
               first entry of git worktree list). When this session did the review, this turn is the merge: it replaces
               the earlier "Change no files". Your worktree's branch holds the fix agent's commits. You run headless:
-              nobody reads this session, so never ask in it. To hand back, comment one question, set the status to
+              nobody reads this session, so never ask in it. To hand back, ask one question with options: lotar
+              comment ${{ticket.id}} --question "<under 300 characters>" --option "<key>: <label>" per choice
+              --recommend <key> (background in a comment before it, never prose questions); set the status to
               HelpNeeded, assign the ticket to mallox and stop: that files it in his inbox.
               When lotar's own merge handed off (its comment comes before this prompt), it ran these steps until one
               needed judgment: start at that step, keep what it landed, and redo no step it finished.
@@ -428,7 +440,7 @@ automation:
                  (git log -1 --format=%cI), this worktree holds the version before a rework, which the review blocked
                  (STD-151): git reset --keep ${{agent.worktree_branch}} (the old commit stays in the reflog); refused:
                  hand back. No commits beyond main (git log <main>..HEAD): comment "nothing to merge" and
-                 stop.
+                 end your turn so the completion rule can check the live step.
               2. Rebase onto main. Resolve a conflict only when you are certain both sides' intent is kept (for
                  example separate hunks in a list); otherwise git rebase --abort, comment the conflicting files and
                  what each side wanted, and hand back.
@@ -460,9 +472,9 @@ automation:
                  <sha>:<main>, and comment what waits. Never with --no-verify. Refused: hand back.
               7. A health ticket names check commands (one per finding in a day's bundle): run each again; none may
                  still list its finding.
-              8. Comment the outcome: the commits merged, pushed or why not, trusted or not, the checks that ran. The
-                 ticket goes to Done when your job ends (a Research ticket: to mallox with its question; a "Release
-                 v" ticket: to @fix, which tags and finishes the release).
+              8. Comment the outcome: the commits merged, pushed or why not, trusted or not, the checks that ran.
+                 The completion rule runs delivery from repos.json, including when LoTaR merged without an agent.
+                 Leave status and assignee for that rule. Research goes to mallox; Release v goes to @fix.
     # A failed review job (a crash) doesn't merge: until 2026-11-15 it merged without a review, and FND-3, STD-128 and
     # LOCA-326 reached main unreviewed (owner 2026-11-15, STD-133: "no merges without review"). It waits for mallox. A
     # review that tagged review-blocked and then failed goes the blocked way below (STD-139). A usage limit (Codex on
@@ -470,10 +482,7 @@ automation:
     - name: "Review failed: hand to mallox"
       when:
         all:
-          - any:
-              - assignee: "@review"
-              - assignee: "@review-claude"
-              - assignee: "@review-light"
+          - assignee: *reviewers
           - not: { tags: { any: [review-blocked] } }
       on:
         job_failed:
@@ -499,8 +508,8 @@ automation:
       when:
         all:
           - any:
-              - assignee: "@review"
-              - all: [{ assignee: "@review-light" }, { tags: { any: [small-diff] } }]
+              - assignee: { matches: '^@review(-after-(claude|codex))?$' }
+              - all: [{ assignee: { matches: '^@review-light(-after-(claude|codex))?$' } }, { tags: { any: [small-diff] } }]
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
       on:
@@ -529,7 +538,9 @@ automation:
                  --untag review-returned) and end your turn; the review runs again. Otherwise fix each finding the
                  way this repo's AGENTS.md says, with targeted tests and checks for what you change (the merge runs
                  the full suites), or answer in a comment why it isn't a problem. Never delete or discard work that
-                 isn't saved elsewhere. A finding only the owner can decide: comment one question, set the status to
+                 isn't saved elsewhere. A finding only the owner can decide: ask one question with options: lotar
+                 comment ${{ticket.id}} --question "<under 300 characters>" --option "<key>: <label>" per choice
+                 --recommend <key> (background in a comment before it, never prose questions); set the status to
                  HelpNeeded, assign the ticket to mallox and stop.
                  He answers in this thread, also while your job still runs: finish steps 2 and 3, then start the
                  review with lotar automation run "Answered in the thread: review on Codex" --select 'id:${{ticket.id}}'
@@ -547,7 +558,7 @@ automation:
     - name: "Review blocked: back to @fix-retry"
       when:
         all:
-          - assignee: "@review-claude"
+          - assignee: { matches: '^@review(-claude|-retry-after-(claude|codex))$' }
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
       on:
@@ -561,7 +572,7 @@ automation:
     - name: "Review blocked: back to @fix-light"
       when:
         all:
-          - assignee: "@review-light"
+          - assignee: { matches: '^@review-light(-after-(claude|codex))?$' }
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
           - not: { tags: { any: [small-diff] } }
@@ -579,7 +590,7 @@ automation:
     - name: "Research check blocked: back to @research"
       when:
         all:
-          - assignee: "@review-light"
+          - assignee: { matches: '^@review-light(-after-(claude|codex))?$' }
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
           - type: Research
@@ -608,8 +619,8 @@ automation:
                  delete or discard work that isn't saved elsewhere. A finding only the owner can decide: comment one
                  question, set the status to HelpNeeded, assign the ticket to mallox and stop.
                  He answers in this thread, also while your job still runs: finish steps 2 and 3, then start the
-                 check with lotar automation run "Answered in the thread: source check" --select 'id:${{ticket.id}}',
-                 never a review rule. The rule skips a ticket an agent still holds; then the job's end moves it on.
+                 check with lotar automation run "Answered in the thread: source check" --select 'id:${{ticket.id}}'
+                 (on Codex, use "... source check on Claude"). The rule skips a ticket an agent still holds; then the job's end moves it on.
               2. Amend the write-up commit (it isn't pushed), signed, never with --no-verify, message
                  "${{ticket.id}} ${{ticket.title}}". Don't merge or push.
               3. Comment the outcome: what you did about each finding, the commit hash. Leave status and assignee:
@@ -619,8 +630,8 @@ automation:
       when:
         all:
           - any:
-              - assignee: "@review"
-              - all: [{ assignee: "@review-light" }, { tags: { any: [small-diff] } }]
+              - assignee: { matches: '^@review(-after-(claude|codex))?$' }
+              - all: [{ assignee: { matches: '^@review-light(-after-(claude|codex))?$' } }, { tags: { any: [small-diff] } }]
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
           - not: { tags: { any: [review-returned-twice] } }
@@ -636,7 +647,7 @@ automation:
     - name: "Review blocked again: rework on @fix-retry"
       when:
         all:
-          - assignee: "@review-claude"
+          - assignee: { matches: '^@review(-claude|-retry-after-(claude|codex))$' }
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
           - not: { tags: { any: [review-returned-twice] } }
@@ -651,7 +662,7 @@ automation:
     - name: "Review blocked again: rework on @fix-light"
       when:
         all:
-          - assignee: "@review-light"
+          - assignee: { matches: '^@review-light(-after-(claude|codex))?$' }
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
           - not: { tags: { any: [review-returned-twice] } }
@@ -668,7 +679,7 @@ automation:
     - name: "Research check blocked again: rework on @research"
       when:
         all:
-          - assignee: "@review-light"
+          - assignee: { matches: '^@review-light(-after-(claude|codex))?$' }
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
           - not: { tags: { any: [review-returned-twice] } }
@@ -685,10 +696,7 @@ automation:
     - name: "Review blocked a third time: hand to mallox"
       when:
         all:
-          - any:
-              - assignee: "@review"
-              - assignee: "@review-claude"
-              - assignee: "@review-light"
+          - assignee: *reviewers
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned-twice] }
       on:
@@ -855,11 +863,37 @@ automation:
             status: Merging
         job_completed:
           set:
-            status: Done
-          # A rule's own change doesn't fire the "clear the tags" rule below.
+            # Blocked would run LoTaR's waiting_run while the merge check lock is held.
+            status: Merging
+          add:
+            tags: [live-pending]
           remove: &done-tags
             tags: [merge-retried, fix-retried, review-blocked, review-returned, review-returned-twice, retry-fix,
               retry-fable, job-paused]
+    # Owner answers only change the queue state. The five-minute check runs delivery outside the merge check lock
+    # and outside the staff connector's 15-second answer call.
+    - name: "Live: retry the delivery step"
+      when:
+        all:
+          - current: { status: HelpNeeded, tags: { any: [live-pending] } }
+          - comment: { author: mallox, answer: live-retry }
+      on:
+        commented:
+          set:
+            status: Blocked
+          remove:
+            tags: [live-confirmed]
+    - name: "Live: verify the owner's step"
+      when:
+        all:
+          - current: { status: HelpNeeded, tags: { any: [live-pending] } }
+          - comment: { author: mallox, answer: live-verify }
+      on:
+        commented:
+          set:
+            status: Blocked
+          add:
+            tags: [live-confirmed]
     # A release ticket's merge lands only the version bump; the tag comes after it (lotar's release skill, step 4).
     # Done here would fire unblocked and start the tickets waiting for a release that isn't out (lotar DEV-725 went
     # Done untagged, STD-371). So the merged ticket goes to @fix, which finishes the release in a fresh session and
@@ -985,7 +1019,9 @@ automation:
                  the ticket to mallox and stop. Its question comment stands; never set Done.
               2. Otherwise rebase onto main, fix what failed and amend the write-up commit, signed, never with
                  --no-verify, message "${{ticket.id}} ${{ticket.title}}"; don't merge or push. Never delete or discard work that
-                 isn't saved elsewhere. What only the owner can decide: comment one question, set the status to
+                 isn't saved elsewhere. What only the owner can decide: ask one question with options: lotar comment
+                 ${{ticket.id}} --question "<under 300 characters>" --option "<key>: <label>" per choice
+                 --recommend <key> (background in a comment before it, never prose questions); set the status to
                  HelpNeeded, assign the ticket to mallox and stop.
               3. Comment the outcome: what failed, what you changed, the commit hash. Leave status and assignee:
                  when your job ends the source check and the merge run again.
@@ -1064,7 +1100,7 @@ automation:
       when:
         all:
           - status: Blocked
-          - not: { tags: { any: [proposal, owner] } }
+          - not: { tags: { any: [proposal, owner, live-pending] } }
       on:
         unblocked:
           # Out of Blocked: lotar automation run fires unblocked on every run while the ticket still matches, also while
@@ -1094,7 +1130,9 @@ automation:
                 don't merge or push: the merge agent does that when your job ends. Don't end your turn while tests
                 still run. Comment the outcome: what you changed, the commit hash, the checks that ran.
               Never delete work that isn't saved elsewhere, and never decide what only the owner decides: then
-              comment one question, set the status to HelpNeeded, assign the ticket to mallox and stop.
+              ask one question with options: lotar comment ${{ticket.id}} --question "<under 300 characters>"
+              --option "<key>: <label>" per choice --recommend <key> (background in a comment before it, never
+              prose questions); set the status to HelpNeeded, assign the ticket to mallox and stop.
     # An approved proposal is work like any other: LOCA-518 kept tag proposal after his "build" (INBOX-478) and sat
     # Blocked 9 days, since the rule above and the live check skip proposals (STD-388). His answer (or triage's for
     # him) that leaves the ticket open and off him approves it; his own words reach the agent, which drops the tag
@@ -1121,6 +1159,10 @@ automation:
       when:
         all:
           - comment: { author: [mallox, triage] }
+          - not:
+              all:
+                - current: { tags: { any: [live-pending] } }
+                - comment: { answer: { any: [live-verify, live-retry, live-wait] } }
           # Not an answer that chose options and so left the ticket where no agent acts: closed, or InProgress with
           # him (the questions above: WontDo, "I merge it myself"). The resulting state, not the option keys: any
           # question may use any key (STD-100). His own words still reach the agent.
@@ -1244,7 +1286,7 @@ automation:
       on:
         manual:
           set:
-            assignee: "@review"
+            assignee: "@review-after-claude"
             status: Reviewing
           agent: *review
           # A rule's own change fires no other rule: this one closes the inbox ticket itself.
@@ -1254,7 +1296,7 @@ automation:
       on:
         manual:
           set:
-            assignee: "@review-claude"
+            assignee: "@review-after-codex"
             status: Reviewing
           agent: *review
           run: *inbox
@@ -1263,13 +1305,22 @@ automation:
       on:
         manual:
           set:
-            assignee: "@review-light"
+            assignee: "@review-light-after-claude"
+            status: Reviewing
+          agent: *review
+          run: *inbox
+    - name: "Answered in the thread: light review on Claude"
+      when: *answered
+      on:
+        manual:
+          set:
+            assignee: "@review-light-after-codex"
             status: Reviewing
           agent: *review
           run: *inbox
     # A Research write-up reworked after his answer in the thread gets the source check, not a code review (STD-307).
     - name: "Answered in the thread: source check"
-      when:
+      when: &answered-research
         all:
           - type: Research
           - any:
@@ -1279,10 +1330,39 @@ automation:
       on:
         manual:
           set:
-            assignee: "@review-light"
+            assignee: "@review-light-after-claude"
             status: Reviewing
           agent: *source-check
           run: *inbox
+    - name: "Answered in the thread: source check on Claude"
+      when: *answered-research
+      on:
+        manual:
+          set:
+            assignee: "@review-light-after-codex"
+            status: Reviewing
+          agent: *source-check
+          run: *inbox
+    - name: "Stalled: restart the pinned review"
+      when:
+        all:
+          - assignee: &pinned-review { matches: '^@review(-retry|-light)?-after-(claude|codex)$' }
+          - not: { type: Research }
+      on:
+        manual:
+          set: &restart-review
+            assignee: "@assignee"
+            status: Reviewing
+          agent: *review
+    - name: "Stalled: restart the pinned source check"
+      when:
+        all:
+          - assignee: *pinned-review
+          - type: Research
+      on:
+        manual:
+          set: *restart-review
+          agent: *source-check
     # Manual: the live check restarts a ticket stalled between agent steps (owner 2026-11-15, STD-167: "yes, build the
     # STD-113 recovery"; docs/decisions/2026-11-15-stall-recovery.md). repos.ts --live --report picks the step and runs
     # one of these, or the "Answered in the thread" rules above for a review. tell_agent keeps the assignee and starts
@@ -1361,7 +1441,9 @@ automation:
                 don't merge or push: the merge agent does that when your job ends. Don't end your turn while tests
                 still run. Comment the outcome: what you changed, the commit hash, the checks that ran.
               Never delete work that isn't saved elsewhere, and never decide what only the owner decides: then
-              comment one question, set the status to HelpNeeded, assign the ticket to mallox and stop.
+              ask one question with options: lotar comment ${{ticket.id}} --question "<under 300 characters>"
+              --option "<key>: <label>" per choice --recommend <key> (background in a comment before it, never
+              prose questions); set the status to HelpNeeded, assign the ticket to mallox and stop.
     # repos.ts runs it only after a "Review: passed" newer than the branch's last commit, and clears the assignee first:
     # a rule's set starts an agent only when the assignee changes.
     - name: "Stalled: merge after a passed review"
@@ -1372,6 +1454,7 @@ automation:
               - status: Reviewing
               - status: Merging
           - not: { assignee: "@agent" }
+          - not: { tags: { any: [live-pending] } }
       on:
         manual:
           set: *merging

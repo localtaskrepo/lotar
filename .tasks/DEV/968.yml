@@ -1,0 +1,143 @@
+title: DEV backlog links to deleted tickets and to local TEST scenario tasks
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-light-after-claude'
+created: 2026-12-01T16:34:22.516822+00:00
+modified: 2026-12-01T16:38:35.602554+00:00
+relationships:
+  related:
+  - DEV-138
+  - DEV-277
+  - DEV-488
+  - DEV-581
+  - DEV-618
+  - DEV-652
+  - DEV-778
+  - DEV-796
+  - DEV-798
+  - DEV-800
+  - DEV-811
+  - DEV-830
+  - DEV-831
+  - DEV-833
+  - DEV-852
+  - DEV-853
+  - DEV-913
+  - DEV-970
+  - DEV-971
+  - TEST-1
+  - TEST-2
+comments:
+- date: 2026-12-01T16:38:21.454440+00:00
+  author: claude
+  text: |-
+    Dangling links removed; `task relationships check` has 0 errors in the worktree (`709e516e8`).
+
+    - Removed 26 `related` entries to TEST-1/TEST-2 and 16 to DEV-699, DEV-834, DEV-851, DEV-854 from 38 live tickets, plus the `relationships:` block of those 4 soft-deleted tickets (their own links still counted as errors).
+    - Why TEST-1 got linked: `link_mentions` links any existing ticket, and the main checkout has the git-ignored scenario project TEST. Filing this ticket did it again (DEV-968, DEV-138); I removed those with `task relationships remove` in the main checkout. Filed DEV-970.
+    - Why deleted links stay: soft delete keeps links on purpose (restore), but the check errors on them and `repair` won't drop edges. Filed DEV-971.
+    - The main checkout's local TEST-1/TEST-2 still list the DEV tickets (untracked scenario data); reseeding with `npm run seed:test-tasks` clears that.
+  report:
+    commits:
+    - hash: 709e516e8
+      what: drop 42 dangling related links plus the 4 deleted tickets' own links (ticket YAML only)
+    checks:
+    - command: lotar task relationships check (worktree)
+      result: passed
+      reason: complete, 0 errors, 37 old missing_mirror warnings on DEV-3..DEV-84 remain
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: tests
+      result: not_run
+      reason: no code changed
+    next: Review, then merge; the merge agent reruns the check
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A965b8c219beeac72fcddfff62d3b2b09e86a195e30b59b50d808375cbddbf0cb
+description: |-
+  Found by `lotar task relationships check` while building `lotar verify` (DEV-138), on the tracked DEV backlog (a clean worktree, no local scenario projects):
+
+  - 16 links to deleted tickets DEV-699, DEV-834, DEV-851, DEV-854 (from DEV-488, DEV-581, DEV-618, DEV-652, DEV-778, DEV-796, DEV-798, DEV-800, DEV-811, DEV-830, DEV-831, DEV-833, DEV-852, DEV-853).
+  - 26 related links from DEV tickets (DEV-277 to DEV-913) to TEST-1 and TEST-2, which only exist in local scenario data (`npm run seed:test-tasks`), probably added by mention linking.
+
+  Check: `lotar task relationships check` (or `lotar verify` once DEV-138 is merged) in a worktree; no `deleted` or `missing` errors.
+  Done: the dangling links removed (and why mention linking linked TEST-1 understood), or kept with a reason.
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: relationships:dev-backlog
+history:
+- at: 2026-12-01T16:34:24.876764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","TEST-1","TEST-2"]}'
+- at: 2026-12-01T16:34:26.862927+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:36:01.920350+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:36:03.036027+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A965b8c219beeac72fcddfff62d3b2b09e86a195e30b59b50d808375cbddbf0cb
+- at: 2026-12-01T16:37:39.721507+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","TEST-1","TEST-2"]}'
+    new: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","TEST-2"]}'
+- at: 2026-12-01T16:37:40.739311+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","TEST-2"]}'
+    new: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913"]}'
+- at: 2026-12-01T16:37:59.693548+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913"]}'
+    new: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970"]}'
+- at: 2026-12-01T16:38:01.806443+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970"]}'
+    new: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971"]}'
+- at: 2026-12-01T16:38:21.397393+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-01T16:38:21.454440+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:38:21.784254+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971"]}'
+    new: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2"]}'
+- at: 2026-12-01T16:38:35.602554+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

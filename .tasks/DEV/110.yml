@@ -1,16 +1,51 @@
 title: Implement ownership-registered staging and explicit temp maintenance
-status: Todo
+status: HelpNeeded
 priority: Low
 type: Feature
 reporter: mallox
+assignee: mallox
 created: 2026-10-13T21:07:27.638816+00:00
-modified: 2026-10-31T22:06:39.356232+00:00
+modified: 2026-12-01T16:51:14.540069+00:00
 relationships:
   related:
   - DEV-293
+  - DEV-84
 comments:
 - date: 2026-10-13T21:13:16.886274+00:00
   text: Unstarted implementation follow-up, not audit-pass-2 closure work. Design DEV-84 is Done and reviewed; scope/reference docs/developers/task-model.md#atomic-temp-maintenance-design-dev-84. No capsule protocol or collector exists today;46 baseline safety tests are not its acceptance coverage. Any apply implementation requires separately reviewed safety semantics and native handle/locking/reparse/race tests; tests must use isolated fixtures and owned children, never real workspace/system-temp cleanup. Legacy siblings remain report-only, even dead PID or old timestamps. Current root producer inventory is explicit tasks/project/sprint/config/init/journal paths plus separately scoped scanner staging, not home/log/queue/report/attachment/worktree deletion. No blanket force option or restored lock-time sweep. Native Linux/Windows plus full repository gates required before enabling deletion; fail toward inspection-only on unavailable filesystem proof.
+- date: 2026-12-01T16:15:48.218304+00:00
+  author: claude
+  text: 'Backlog triage (STD-404): agent-workable without the owner, so queued on @fix.'
+- date: 2026-12-01T16:51:03.615056+00:00
+  author: claude
+  text: |-
+    Not started: this is a multi-week, safety-critical subsystem, not a fix-job change. It needs your scope call.
+
+    - Scope per `docs/developers/task-model.md` (DEV-84 design): new capsule staging dirs in every task/sprint/config/source parent, a workspace gate + leases around every `atomic_write_file` caller (`storage/operations.rs`, `sprint_service.rs`, `config/operations.rs`, init scaffolds, sync journal, `utils/scan.rs`), plus a new inspection command (new CLI/REST surface).
+    - It changes what users see inside `.tasks/` (new private dirs) and adds a product surface: owner decisions.
+    - Done needs native Linux and Windows handle/lock/reparse tests and human safety review; this job runs on macOS only.
+    - Today leftovers are rare `.<name>.tmp-*` / `.lotar-scan-*` dot-files, harmless and never swept; priority is Low.
+    - No code changed, no commits on `agent/DEV-110`.
+- date: 2026-12-01T16:51:04.597416+00:00
+  author: claude
+  text: |-
+    DEV-110 is a multi-week safety subsystem (new staging dirs in .tasks, new command, Linux/Windows tests). How should we go on?
+
+    Options:
+    - slice: First slice only: read-only report of leftover temp files, no deletion, no writer changes
+    - full: Implement the full DEV-84 protocol here in several jobs
+    - park: WontDo for now; leftovers are rare and harmless (recommended)
+  question:
+    options:
+    - key: slice
+      label: 'First slice only: read-only report of leftover temp files, no deletion, no writer changes'
+    - key: full
+      label: Implement the full DEV-84 protocol here in several jobs
+    - key: park
+      label: WontDo for now; leftovers are rare and harmless
+    recommended: park
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A346111f0a699e5132eae17db173a137b51e5209f42a93a6ab6ba4543f1ea60ff
 description: Implementation follow-up to DEV-84 design in docs/developers/task-model.md#atomic-temp-maintenance-design-dev-84. The design is not a shipped collector or permission to delete existing data. Implement explicit typed workspace/parent/purpose ownership context, private versioned per-write capsules, two-phase payload-identity registration, held lifetime lease, and stable workspace gate across registration/publication/retirement. Cover task/sprint/config/init/journal producers and scanner outer staging; preserve existing domain locks, callback/source validation, permissions and recovery semantics. Default inspection must open existing data only, never initialize roots, create/truncate locks, sweep directories, or persist reports. Legacy PID/counter and .lotar-scan files remain report-only; never retrofit proof. Any future apply mode requires separate human safety review and natively tested handle/identity, symlink/reparse/hardlink, locking and ACL backends; unavailable proof means report-only, never force/sweep. Journal data/purpose, ordinary storage/source locks, unknown formats/entries/roots and uncertain recovery stay protected. Implement deterministic isolated barriers/child-crash cases from DEV-84 matrix, including active lockless config and source outer-stage lifetime, mixed writer/collector lock ordering and stale-lease retirement. Validate all Linux/Windows cases and full lint/test/fresh-build smoke gates before enabling apply. Do not run maintenance against real workspace/system temp data as part of implementation. Keep REST/CLI contracts synchronized if new surfaces are added.
 history:
 - at: 2026-10-13T21:13:16.886274+00:00
@@ -23,3 +58,46 @@ history:
   - field: relationships
     old: '{}'
     new: '{"related":["DEV-293"]}'
+- at: 2026-12-01T16:15:48.218304+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:15:48.916524+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:50:30.833437+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:50:32.246530+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A346111f0a699e5132eae17db173a137b51e5209f42a93a6ab6ba4543f1ea60ff
+- at: 2026-12-01T16:51:03.615056+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:51:03.936616+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-293"]}'
+    new: '{"related":["DEV-293","DEV-84"]}'
+- at: 2026-12-01T16:51:04.597416+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:51:14.540069+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

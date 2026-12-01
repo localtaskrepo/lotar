@@ -4,6 +4,15 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-11-03T21:12:54.095410+00:00
+modified: 2026-12-01T16:15:33.000149+00:00
+due_date: 2026-12-15
+relationships:
+  related:
+  - DEV-955
+comments:
+- date: 2026-12-01T16:15:32.680388+00:00
+  author: claude
+  text: 'Backlog triage (STD-404): due 2026-12-15. DEV-955 (refuse Done before the commit is on main) builds a status guard now. Check whether these per-project required fields can use the same mechanism once it lands.'
 description: |-
   Use case (home-network repo, change tickets): a ticket of type Change must not reach Done while its rollback and validation custom fields are empty, so the change-recording habit becomes a rule agents can't skip.
 
@@ -15,3 +24,19 @@ description: |-
   Enforced in the shared mutation service, so CLI, REST, MCP and the web UI refuse the transition the same way (clear error naming the missing fields; --force only for the reporter/reviewers, like the existing review guard).
 
   Related: the NeedsReview review guard (enforce_review_owner_transition, review.reviewers) is the existing special case; this generalises it to field requirements. Automation 'set' actions should obey the same guard.
+history:
+- at: 2026-12-01T16:15:32.626203+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-15
+- at: 2026-12-01T16:15:32.680388+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:15:33.000149+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-955"]}'

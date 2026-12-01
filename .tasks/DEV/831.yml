@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-11-23T08:21:23.478863+00:00
-modified: 2026-11-26T17:48:49.043322+00:00
+modified: 2026-12-01T16:34:24.873187+00:00
 relationships:
   depends_on:
   - local:LOCA-601
@@ -16,6 +16,7 @@ relationships:
   - DEV-834
   - DEV-833
   - DEV-777
+  - DEV-968
 comments:
 - date: 2026-11-23T09:21:13.458713+00:00
   author: automation
@@ -565,3 +566,9 @@ history:
   changes:
   - field: releases
     new: '#12'
+- at: 2026-12-01T16:34:24.873187+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["local:LOCA-601","DEV-816"],"related":["DEV-816","DEV-832","DEV-834","DEV-833","DEV-777"]}'
+    new: '{"depends_on":["local:LOCA-601","DEV-816"],"related":["DEV-816","DEV-832","DEV-834","DEV-833","DEV-777","DEV-968"]}'

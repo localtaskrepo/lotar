@@ -1,0 +1,80 @@
+title: Release v0.16.4
+status: Done
+priority: Medium
+type: Chore
+reporter: codex
+assignee: mallox
+created: 2026-11-30T09:02:47.206961+00:00
+modified: 2026-11-30T19:17:20.330087+00:00
+relationships:
+  related:
+  - DEV-956
+comments:
+- date: 2026-11-30T18:32:48.337334+00:00
+  author: codex
+  text: Release scope verified. `aaa48d46` is on GitHub main and DEV-956 is the only ticket merged since `v0.16.3`. The planned release record now includes DEV-956 and DEV-957. Merge lint, full test, and all 416 smoke tests passed. Version bump and pre-release checks are next.
+- date: 2026-11-30T18:46:55.977307+00:00
+  author: codex
+  text: Version bump `3fc27f5a` is signed and on GitHub main. The workspace manifest and lockfile are at 0.16.4. The release build, lint, 2,732 Rust tests, 1,636 UI tests, release/hook/seed tests, and all 416 smoke tests passed. Waiting for Quality Assurance on this exact commit before tagging.
+- date: 2026-11-30T18:55:31.435384+00:00
+  author: codex
+  text: GitHub Quality Assurance passed on `3fc27f5a` (run `46488012785`). The signed `v0.16.4` tag is on GitHub and points to that commit. Watching the Release workflow before upgrading Homebrew.
+- date: 2026-11-30T19:17:20.283456+00:00
+  author: codex
+  text: |-
+    v0.16.4 is published and installed on this Mac.
+
+    - All 20 jobs passed in [Release run 46489598199](https://github.com/localtaskrepo/lotar/actions/runs/46489598199). GitHub marks [v0.16.4](https://github.com/localtaskrepo/lotar/releases/tag/v0.16.4) as Latest.
+    - `brew upgrade lotar` installed `lotar 0.16.4`. The signed binary passed strict verification with `net.pyxzl.lotar`, Developer ID Application, and team `3HKD37M482`.
+    - LoTaR release record `#17` is marked released.
+releases:
+- 17
+description: |-
+  Prepare the next LoTaR patch release using `.github/skills/release/SKILL.md` and `docs/release-guide.md`.
+
+  - Verify that the fixes for tickets waiting on this release are on `main` and add the tickets merged since `v0.16.3` to the release record.
+  - Bump the workspace crate versions and lockfile. Run `npm run lint`, `npm test`, and `npm run smoke`, then commit and push to `main`.
+  - Wait for GitHub QA on the release commit to pass. Push the signed tag and verify every Release workflow job succeeds.
+  - Install the release with `brew upgrade lotar` and verify its version and Developer ID signature. Mark the release record released, close this ticket, and open the next release ticket and record.
+
+  Tickets that need this installed version to finish should be Blocked and depend on this ticket via `lotar task relationships add DEV-N <this> --kind depends-on`. Closing this ticket hands those tickets back for verification.
+history:
+- at: 2026-11-30T09:03:01.704193+00:00
+  actor: codex
+  changes:
+  - field: releases
+    new: '#17'
+- at: 2026-11-30T18:32:48.337334+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T18:32:48.639627+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-956"]}'
+- at: 2026-11-30T18:46:55.911787+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T18:46:55.977307+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T18:55:31.435384+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T19:17:20.283456+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T19:17:20.330087+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: InProgress
+    new: Done

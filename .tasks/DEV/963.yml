@@ -1,0 +1,141 @@
+title: 'Agent queue: a usage-limit pause re-queues a fallback job pinned to the held provider, so it waits for that provider''s reset after the original provider is back'
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-01T16:02:09.940484+00:00
+modified: 2026-12-01T17:20:32.796966+00:00
+relationships:
+  related:
+  - DEV-956
+  - DEV-948
+  - DEV-966
+comments:
+- date: 2026-12-01T16:02:24.255229+00:00
+  author: claude
+  text: |-
+    The four live QIS entries are still queued as evidence; release them once the fix is in.
+
+    - Left unchanged in the QIS queue (STD-441: preserve queue records, no duplicate jobs): QIS-215, QIS-217, QIS-233, QIS-234, all `pinned`, `provider: codex`, `session: continue`, `not_before: 2026-12-07T01:09Z`.
+    - Their paused jobs: `job-20261130T233611.864Z-1`, `job-20261130T234548.263Z-2`, `job-20261130T234608.323Z-3`, `job-20261130T234612.388Z-4`. Each Codex run failed in its first seconds, so a fresh Claude thread loses nothing.
+    - Done also means: after the release, these four start on Claude, or are moved there once by hand with their prompt and priority kept.
+- date: 2026-12-01T16:05:33.178727+00:00
+  author: claude
+  text: |-
+    Same pin in five more queues: 30 entries wait for Codex at 16:05Z, not only the four in QIS.
+
+    - `lotar agent queue --format json` per repo, 2026-12-01T16:05Z: local 2, standards 9, quarter-inch-studio 4, foundera 2, lotar 13, gairola 0; all `not_before: 2026-12-07T01:09Z`, waiting for the codex hold, no claude hold open.
+    - Sampled in standards: STD-423, STD-427, STD-430 are `fix` (Claude, `usage_fallback` codex) with paused Codex jobs `job-20261130T233635.412Z-15`, `-19`, `-22`.
+    - The release after the fix should cover all of them (seen from STD-435).
+- date: 2026-12-01T16:11:44.317490+00:00
+  author: claude
+  text: 'Fresh-credits session (STD-404), 16:12 UTC: moved the 28 Codex-pinned paused fix jobs (STD, LOCA, QIS, FND, DEV) to Claude by hand: `lotar agent queue remove`, then `lotar agent run <id> <same User request> --agent <same profile> --provider claude`. Left STD-430 (Blocked) waiting and removed DEV-948 (WontDo). The paused job logs stay as evidence for this fix; the queue no longer has pinned fix entries to test against.'
+- date: 2026-12-01T16:14:54.905337+00:00
+  author: claude
+  text: 'Correction to my last comment: the move failed. I passed `--provider claude`, which T3 refuses because the instance is `claudeAgent` (DEV-966), so the 28 jobs failed and inbox triage parked them behind standards STD-451. They restart on their profiles'' own provider once STD-451 is closed. The paused Codex entries are gone from the queue either way.'
+- date: 2026-12-01T17:20:16.550177+00:00
+  author: claude
+  text: |-
+    Fixed: a fallback job that hits the fallback provider's usage limit now retries on its profile's usual route, not pinned to that provider.
+
+    - The job remembers its request from before the fallback (`unrouted_request` in `agent_job_service.rs`, from the worker's entry or the in-process queue). Its usage-limit retry and its pause retry use that request.
+    - The retry gets a fresh thread (no `session: continue` into the Codex thread) and no `not_before`. Instead the fallback provider gets a usage hold until its reset (`hold_until`), so the retry falls back again only while Claude is held and Codex isn't. Once Claude's hold ends, it starts on Claude.
+    - Test `dev963_a_fallback_jobs_usage_limit_retry_takes_the_usual_route`: Claude held, the job runs on Codex, Codex hits its limit, Claude is released, the retry launches on `claudeAgent`. Before the fix it fails with `provider: codex, session: Continue, not_before`.
+    - Docs: `docs/help/agent.md`, provider usage holds.
+    - New behavior to review: a fallback's usage limit now holds that provider for every job on it until its reset. Before, only the paused job waited.
+    - QIS queue now (`agent queue --format json`): a `codex` hold until 2026-12-07T01:09Z is open. Of the four, only QIS-215 is still listed. Old entries keep `provider: codex` and need the hand release after the fix ships.
+  report:
+    commits:
+    - hash: '295190999'
+      what: fallback job's usage-limit retry takes the profile's usual route; the fallback provider is held until its reset
+    checks:
+    - command: cargo nextest dev963 regression test
+      result: passed
+      reason: fails before the fix with provider codex, session continue, not_before
+    - command: cargo nextest dev503_harness_jobs_test + dev592 (89 tests)
+      result: passed
+    - command: cargo nextest lotar-agent fallback/usage/pause/hold (51)
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: ticket check against QIS queue
+      result: not_run
+      reason: needs the released build; entries still waiting
+    next: 'After merge and release: release QIS-215, QIS-217, QIS-233, QIS-234 (queued with provider codex) to Claude by hand, keeping prompt and priority'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adae2d831d9eeb491ea2d5ada43bfea547e595fa876a3d879d10c261fc2a82359
+description: |-
+  Found (STD-441, 2026-12-01): QIS-215, QIS-217, QIS-233, QIS-234 are fix jobs on profile `fix` (t3 on Claude). DEV-956 moved them to Codex gpt-6.2-sol while Claude was held. Each Codex run failed in seconds at Codex's usage limit; the pause re-queued them with `provider: codex`, `model: gpt-6.2-sol`, `session: continue`, `not_before: 2026-12-07T01:09Z` (QIS queue file under ~/Library/Caches/lotar/agent-queue). After Claude's hold ended at 2026-12-01T16:00Z they still wait 6 days for Codex: the pause turned the fallback route into an explicit provider.
+
+  Check: `lotar --tasks-dir ~/Development/quarter-inch-studio/.tasks agent queue --format json`: entries carry provider codex and wait for the codex hold while no claude hold exists.
+
+  Done: a pause of a job that ran on a fallback route keeps the profile's usual routing (fallback again only while its provider is held), and a run that did no work doesn't pin `session: continue` to the other provider's thread. Test: Claude held, job moved to Codex, Codex usage limit, Claude released -> job starts on Claude.
+tags:
+- health
+custom_fields:
+  finding: provider-hold:usage-pause-pins-provider
+history:
+- at: 2026-12-01T16:02:10.974803+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-956"]}'
+- at: 2026-12-01T16:02:11.368828+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:02:24.255229+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:03:45.150202+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:03:46.310840+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adae2d831d9eeb491ea2d5ada43bfea547e595fa876a3d879d10c261fc2a82359
+- at: 2026-12-01T16:05:33.178727+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:11:44.317490+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:11:44.806299+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-956"]}'
+    new: '{"related":["DEV-956","DEV-948"]}'
+- at: 2026-12-01T16:14:54.905337+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:14:55.225562+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-956","DEV-948"]}'
+    new: '{"related":["DEV-956","DEV-948","DEV-966"]}'
+- at: 2026-12-01T17:20:16.550177+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:20:32.796966+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

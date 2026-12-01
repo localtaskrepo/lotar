@@ -1,0 +1,292 @@
+title: Comments render Mermaid diagrams
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-11-29T21:12:24.516668+00:00
+modified: 2026-12-01T17:34:34.945946+00:00
+relationships:
+  depends_on:
+  - standards:STD-451
+  related:
+  - DEV-951
+comments:
+- date: 2026-11-30T23:45:19.720755+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234505.670Z-9 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234505.670Z-9 why.'
+- date: 2026-12-01T16:13:03.393487+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161254.650Z-28 failed (lotar agent logs job-20261201T161254.650Z-28); @fix-retry retries it on branch agent/DEV-952.
+- date: 2026-12-01T16:13:42.370412+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261201T161336.605Z-37 failed again (lotar agent logs job-20261201T161336.605Z-37). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-12-01T16:16:31.857983+00:00
+  author: triage
+  text: |-
+    Blocked on STD-451: T3 Code refuses to launch the fix agent.
+
+    - Both failed jobs (`job-20261201T161254.650Z-28`, `-37`) ended with `T3 Code refused t3_thread_launch: Provider instance "claude" is disabled for project`. This is infrastructure, not the work.
+    - Continues by itself when STD-451 is done.
+- date: 2026-12-01T16:16:33.678528+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-451. It starts once they are done.'
+- date: 2026-12-01T16:16:34.520748+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-952 yet. DEV-952 waits for standards:STD-451.'
+- date: 2026-12-01T17:34:20.282125+00:00
+  author: claude
+  text: |-
+    Mermaid diagrams render in comments and descriptions, loaded only when a page shows one.
+
+    - Mermaid `12.4.1` (latest stable), `securityLevel: 'strict'`, drawn by `view/utils/mermaid.ts` after `MarkdownContent.vue` renders; redrawn on light/dark switch.
+    - Invalid block stays code with "Diagram not drawn: <Mermaid's error>" below it.
+    - Bundle: Mermaid sits in lazy chunks; first load grows ~1.9 kB gzip (loader + CSS only). Embedded web assets grow ~2.2 → 7.7 MB raw (Mermaid's chunks).
+    - `type-fest` dev dep: Mermaid's types import it but don't declare it (upstream mermaid-js/mermaid#6629), vue-tsc failed without it.
+    - Decided: both stay. ```chart for numbers in lotar's own charts (DEV-951), ```mermaid for diagrams, as the owner's 2026-11-29 pick says ("next to lotar's own chart blocks").
+    - `markdown.ts` untouched so DEV-951 merges cleanly (`git merge-tree` checked).
+    - Tests: `view/__tests__/mermaid.spec.ts` (no load without a block, strict, mode redraw, invalid, overlap), `smoke/tests/ui.mermaid.smoke.spec.ts` (description + Comments tab, light/dark, 390 px, error).
+    - Docs: `docs/help/comment.md` "Diagrams" with an example.
+
+    Screenshots (before → after):
+    - Comments: ![before](attachment:DEV-952-before-light-wide-comments.18cb868308cfcb1bdb3ce0ae63b2ed30.png) ![after](attachment:DEV-952-after-light-wide-comments.0c344263a8f729ddad859e56ca589204.png)
+    - Phone: ![dark](attachment:DEV-952-after-dark-phone-comments.79f25aec502968d1ad8f8774441fb917.png) ![light](attachment:DEV-952-after-light-phone-comments.8f0bacd92157fc53bab5f3e3c92a844b.png)
+    - Ticket view: ![before](attachment:DEV-952-before-light-wide-ticket.f313f60fed0e6373c68854903c6c40e8.png) ![after](attachment:DEV-952-after-light-wide-ticket.9befd315f75064384dbba93eb573cf1b.png) ![dark phone](attachment:DEV-952-after-dark-phone-ticket.d94c00825cf8f962f33a8181d457e682.png)
+  report:
+    commits:
+    - hash: 646e089b2
+      what: DEV-952 Comments render Mermaid diagrams
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: vitest view/__tests__/mermaid.spec.ts MarkdownContent.spec.ts TaskPanel.integration.spec.ts
+      result: passed
+      reason: 27 tests
+    - command: npm run test:smoke:quick:agent -- tests/ui.mermaid.smoke.spec.ts tests/ui.comments.smoke.spec.ts
+      result: passed
+      reason: after build:smoke
+    - command: npm test, full smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: review on another model, then merge; merges cleanly with agent/DEV-951
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
+- attachment: DEV-952-before-light-wide-comments.18cb868308cfcb1bdb3ce0ae63b2ed30.png
+- attachment: DEV-952-after-light-wide-comments.0c344263a8f729ddad859e56ca589204.png
+- attachment: DEV-952-after-dark-phone-comments.79f25aec502968d1ad8f8774441fb917.png
+- attachment: DEV-952-after-light-phone-comments.8f0bacd92157fc53bab5f3e3c92a844b.png
+- attachment: DEV-952-before-light-wide-ticket.f313f60fed0e6373c68854903c6c40e8.png
+- attachment: DEV-952-after-light-wide-ticket.9befd315f75064384dbba93eb573cf1b.png
+- attachment: DEV-952-after-dark-phone-ticket.d94c00825cf8f962f33a8181d457e682.png
+description: |-
+  Agents describe flows, architectures and alternatives to the owner in prose and lists; lotar comments render Markdown and images, no diagrams. Owner 2026-11-29 picked Mermaid diagrams in comments next to lotar's own chart blocks (DEV-951 for ```chart; standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
+
+  ## Proposal
+
+  - A fenced ```mermaid block in a comment or description renders as a diagram in the web UI (flowchart, sequence, state, and Mermaid's simple charts), with Mermaid at its latest stable release (look it up when adding it), `securityLevel: 'strict'`, loaded only when a page has such a block.
+  - Text views keep the block as code. A block Mermaid can't parse shows as code with its error.
+  - To decide in the fix: whether Mermaid's charts (xychart, pie) make the ```chart block unnecessary, or both stay (chart block for numbers, Mermaid for diagrams).
+
+  ## Done when
+
+  - [ ] A comment with a flowchart renders in the Comments tab and the ticket view, in light and dark and at phone width; an invalid block shows its error.
+  - [ ] The web bundle loads Mermaid only on demand; the build size of a page without diagrams doesn't grow.
+  - [ ] docs/help/comment.md describes it with an example.
+tags:
+- fix-retried
+- ui
+history:
+- at: 2026-11-29T21:12:29.526944+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-951"]}'
+- at: 2026-11-30T23:45:13.830796+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:45:16.356745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
+- at: 2026-11-30T23:45:19.670085+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-30T23:45:19.720755+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:02.395357+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: job-paused
+    new: job-paused, fix-retried
+- at: 2026-12-01T16:13:03.393487+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:41.775533+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-01T16:13:42.370412+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:16:27.914869+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-951"]}'
+    new: '{"depends_on":["standards:STD-451"],"related":["DEV-951"]}'
+- at: 2026-12-01T16:16:28.864702+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-01T16:16:31.857983+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:16:32.747237+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-01T16:16:33.678528+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:16:34.520748+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:16:40.780074+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-01T17:20:56.643314+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: claude
+- at: 2026-12-01T17:21:51.671351+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-12-01T17:22:49.546174+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
+- at: 2026-12-01T17:34:06.212832+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-light-wide-comments.18cb868308cfcb1bdb3ce0ae63b2ed30.png
+- at: 2026-12-01T17:34:06.273392+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-light-wide-comments.0c344263a8f729ddad859e56ca589204.png
+- at: 2026-12-01T17:34:06.334638+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-dark-phone-comments.79f25aec502968d1ad8f8774441fb917.png
+- at: 2026-12-01T17:34:06.392648+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-light-phone-comments.8f0bacd92157fc53bab5f3e3c92a844b.png
+- at: 2026-12-01T17:34:06.447446+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-light-wide-ticket.f313f60fed0e6373c68854903c6c40e8.png
+- at: 2026-12-01T17:34:06.503991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-light-wide-ticket.9befd315f75064384dbba93eb573cf1b.png
+- at: 2026-12-01T17:34:06.557951+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-dark-phone-ticket.d94c00825cf8f962f33a8181d457e682.png
+- at: 2026-12-01T17:34:20.170848+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: job-paused, fix-retried
+    new: job-paused, fix-retried, ui
+- at: 2026-12-01T17:34:20.228317+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: job-paused, fix-retried, ui
+    new: fix-retried, ui
+- at: 2026-12-01T17:34:20.282125+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:34:34.945946+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

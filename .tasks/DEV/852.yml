@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-24T21:03:41.684865+00:00
-modified: 2026-11-26T17:48:49.884002+00:00
+modified: 2026-12-01T16:34:24.875001+00:00
 relationships:
   blocks:
   - DEV-796
@@ -19,6 +19,8 @@ relationships:
   - DEV-879
   - DEV-853
   - DEV-884
+  - DEV-949
+  - DEV-968
 comments:
 - date: 2026-11-25T08:02:46.204900+00:00
   author: claude
@@ -309,3 +311,15 @@ history:
   changes:
   - field: releases
     new: '#12'
+- at: 2026-11-29T20:38:31.911485+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853","DEV-884"]}'
+    new: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853","DEV-884","DEV-949"]}'
+- at: 2026-12-01T16:34:24.875001+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853","DEV-884","DEV-949"]}'
+    new: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853","DEV-884","DEV-949","DEV-968"]}'

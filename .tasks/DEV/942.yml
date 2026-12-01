@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-27T22:42:19.854655+00:00
-modified: 2026-11-27T23:12:12.804821+00:00
+modified: 2026-11-29T22:18:45.687356+00:00
 relationships:
   depends_on:
   - DEV-941
   related:
   - DEV-941
   - DEV-943
+  - DEV-940
 comments:
 - date: 2026-11-27T22:42:44.399107+00:00
   author: claude
@@ -82,6 +83,8 @@ comments:
       result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e31110c0f40a7ee843be316b5369e138d603be82465a53b16f99477783648fb
+releases:
+- 15
 description: |-
   Found in the DEV-941 review (2026-11-27).
 
@@ -185,3 +188,14 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-941"],"related":["DEV-941"]}'
     new: '{"depends_on":["DEV-941"],"related":["DEV-941","DEV-943"]}'
+- at: 2026-11-29T22:18:23.043370+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#15'
+- at: 2026-11-29T22:18:45.687356+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-941"],"related":["DEV-941","DEV-943"]}'
+    new: '{"depends_on":["DEV-941"],"related":["DEV-941","DEV-943","DEV-940"]}'

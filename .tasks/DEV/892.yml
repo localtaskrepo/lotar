@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T05:03:35.190384+00:00
-modified: 2026-11-27T03:17:49.074590+00:00
+modified: 2026-12-01T19:27:39.747239+00:00
 relationships:
   depends_on:
   - standards:STD-371
@@ -16,6 +16,7 @@ relationships:
   - DEV-884
   - DEV-914
   - DEV-897
+  - DEV-972
 comments:
 - date: 2026-11-26T14:01:26.766753+00:00
   author: claude
@@ -241,3 +242,9 @@ history:
   changes:
   - field: releases
     new: '#13'
+- at: 2026-12-01T19:27:39.747239+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897"]}'
+    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972"]}'

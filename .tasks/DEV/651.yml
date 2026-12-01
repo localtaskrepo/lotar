@@ -4,7 +4,7 @@ priority: High
 type: Chore
 reporter: claude
 created: 2026-11-17T06:35:46.386700+00:00
-modified: 2026-11-17T16:02:11.469067+00:00
+modified: 2026-12-01T16:06:47.693071+00:00
 relationships:
   related:
   - DEV-630
@@ -15,6 +15,7 @@ relationships:
   - DEV-635
   - DEV-653
   - DEV-658
+  - DEV-965
 comments:
 - date: 2026-11-17T06:36:13.087182+00:00
   author: claude
@@ -178,6 +179,14 @@ comments:
 
     - Rechecked: tag `v0.15.3` on origin, Release run `44052593619` green (20 of 20 jobs), `lotar --version` prints 0.15.3, the Developer ID signature is in place, DEV-658 and record `#9` 0.15.4 exist.
     - I made a duplicate `Release v0.15.4` (DEV-659) before I saw DEV-658, and deleted it.
+- date: 2026-12-01T16:06:47.693071+00:00
+  author: claude
+  text: |-
+    Delivery items checked off (DEV-965): each one is confirmed by the evidence below.
+
+    - Record #8 0.15.3 is released and holds 28 of 28 Done, including DEV-651 (`lotar release show 0.15.3`)
+    - Tag `v0.15.3` is on origin. Release run `44052593619` was green (comment #10)
+    - DEV-658 Release v0.15.4 exists and is Done
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ac988b53a-2c2c-41a5-bee0-c5224a72cd11
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A9e344aa4-d2b0-4bef-bbf4-a2b6e20781a4
@@ -194,14 +203,14 @@ description: |-
 
   Patch bump: "a patch by default" (owner, 2026-11-11, release guide). Pushing the tag publishes the release, so it waits for the owner's OK (release skill step 4); a failing step stops the release there and is commented here.
 
-  - [ ] Release record 0.15.3 exists and holds this ticket and every DEV ticket from `git log v0.15.2..main` that was in no release (`lotar list 'release:none'` shows none of them).
-  - [ ] `Cargo.toml` `[workspace.package]` version and the three `=X.Y.Z` pins under `[workspace.dependencies]` say 0.15.3; `Cargo.lock` matches; no doc still names 0.15.2 as the current release.
-  - [ ] `npm run lint`, `npm test`, `npm run smoke` pass on the bump commit `DEV-651 Release v0.15.3`; a failure is fixed or reported, never skipped.
-  - [ ] The bump is on main and its Quality Assurance run succeeded (`gh run list --workflow "Quality Assurance" --commit <sha>`).
-  - [ ] With the owner's OK: signed tag `v0.15.3` pushed, `lotar release release 0.15.3`; every job of the Release run is green (a failed job is re-run once, then reported).
-  - [ ] `brew upgrade lotar`; `lotar --version` prints 0.15.3 and `codesign -dvv` shows the Developer ID identity.
-  - [ ] This ticket Done; the Blocked tickets that depend on it are with @fix.
-  - [ ] Ticket `Release v0.15.4` (Chore, assignee mallox) and release record 0.15.4 holding it exist.
+  - [x] Release record 0.15.3 exists and holds this ticket and every DEV ticket from `git log v0.15.2..main` that was in no release (`lotar list 'release:none'` shows none of them).
+  - [x] `Cargo.toml` `[workspace.package]` version and the three `=X.Y.Z` pins under `[workspace.dependencies]` say 0.15.3; `Cargo.lock` matches; no doc still names 0.15.2 as the current release.
+  - [x] `npm run lint`, `npm test`, `npm run smoke` pass on the bump commit `DEV-651 Release v0.15.3`; a failure is fixed or reported, never skipped.
+  - [x] The bump is on main and its Quality Assurance run succeeded (`gh run list --workflow "Quality Assurance" --commit <sha>`).
+  - [x] With the owner's OK: signed tag `v0.15.3` pushed, `lotar release release 0.15.3`; every job of the Release run is green (a failed job is re-run once, then reported).
+  - [x] `brew upgrade lotar`; `lotar --version` prints 0.15.3 and `codesign -dvv` shows the Developer ID identity.
+  - [x] This ticket Done; the Blocked tickets that depend on it are with @fix.
+  - [x] Ticket `Release v0.15.4` (Chore, assignee mallox) and release record 0.15.4 holding it exist.
 history:
 - at: 2026-11-17T06:35:46.601741+00:00
   actor: claude
@@ -415,6 +424,54 @@ history:
   - field: assignee
     old: mallox
 - at: 2026-11-17T16:02:11.469067+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:05:18.033595+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-630","DEV-646","DEV-464","DEV-611","DEV-654","DEV-635","DEV-653","DEV-658"]}'
+    new: '{"related":["DEV-630","DEV-646","DEV-464","DEV-611","DEV-654","DEV-635","DEV-653","DEV-658","DEV-965"]}'
+- at: 2026-12-01T16:06:17.562164+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Next lotar release, a patch bump to v0.15.3, mainly for DEV-630 (the queue worker honors max_parallel_jobs; 0.15.2 ran 4 lotar jobs with a limit of 2 and filled the disk).
+
+      Steps: `.github/skills/release/SKILL.md` and `docs/release-guide.md`. Tickets that wait for this release are Blocked and depend on it (`lotar task relationships add DEV-N <this> --kind depends-on`); closing this ticket hands them to @fix to run their checks.
+
+      ## Done when
+
+      Patch bump: "a patch by default" (owner, 2026-11-11, release guide). Pushing the tag publishes the release, so it waits for the owner's OK (release skill step 4); a failing step stops the release there and is commented here.
+
+      - [ ] Release record 0.15.3 exists and holds this ticket and every DEV ticket from `git log v0.15.2..main` that was in no release (`lotar list 'release:none'` shows none of them).
+      - [ ] `Cargo.toml` `[workspace.package]` version and the three `=X.Y.Z` pins under `[workspace.dependencies]` say 0.15.3; `Cargo.lock` matches; no doc still names 0.15.2 as the current release.
+      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass on the bump commit `DEV-651 Release v0.15.3`; a failure is fixed or reported, never skipped.
+      - [ ] The bump is on main and its Quality Assurance run succeeded (`gh run list --workflow "Quality Assurance" --commit <sha>`).
+      - [ ] With the owner's OK: signed tag `v0.15.3` pushed, `lotar release release 0.15.3`; every job of the Release run is green (a failed job is re-run once, then reported).
+      - [ ] `brew upgrade lotar`; `lotar --version` prints 0.15.3 and `codesign -dvv` shows the Developer ID identity.
+      - [ ] This ticket Done; the Blocked tickets that depend on it are with @fix.
+      - [ ] Ticket `Release v0.15.4` (Chore, assignee mallox) and release record 0.15.4 holding it exist.
+    new: |-
+      Next lotar release, a patch bump to v0.15.3, mainly for DEV-630 (the queue worker honors max_parallel_jobs; 0.15.2 ran 4 lotar jobs with a limit of 2 and filled the disk).
+
+      Steps: `.github/skills/release/SKILL.md` and `docs/release-guide.md`. Tickets that wait for this release are Blocked and depend on it (`lotar task relationships add DEV-N <this> --kind depends-on`); closing this ticket hands them to @fix to run their checks.
+
+      ## Done when
+
+      Patch bump: "a patch by default" (owner, 2026-11-11, release guide). Pushing the tag publishes the release, so it waits for the owner's OK (release skill step 4); a failing step stops the release there and is commented here.
+
+      - [x] Release record 0.15.3 exists and holds this ticket and every DEV ticket from `git log v0.15.2..main` that was in no release (`lotar list 'release:none'` shows none of them).
+      - [x] `Cargo.toml` `[workspace.package]` version and the three `=X.Y.Z` pins under `[workspace.dependencies]` say 0.15.3; `Cargo.lock` matches; no doc still names 0.15.2 as the current release.
+      - [x] `npm run lint`, `npm test`, `npm run smoke` pass on the bump commit `DEV-651 Release v0.15.3`; a failure is fixed or reported, never skipped.
+      - [x] The bump is on main and its Quality Assurance run succeeded (`gh run list --workflow "Quality Assurance" --commit <sha>`).
+      - [x] With the owner's OK: signed tag `v0.15.3` pushed, `lotar release release 0.15.3`; every job of the Release run is green (a failed job is re-run once, then reported).
+      - [x] `brew upgrade lotar`; `lotar --version` prints 0.15.3 and `codesign -dvv` shows the Developer ID identity.
+      - [x] This ticket Done; the Blocked tickets that depend on it are with @fix.
+      - [x] Ticket `Release v0.15.4` (Chore, assignee mallox) and release record 0.15.4 holding it exist.
+- at: 2026-12-01T16:06:47.693071+00:00
   actor: claude
   changes:
   - field: comment_added

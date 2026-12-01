@@ -1,13 +1,49 @@
 title: 'Two integration tests commit with the developer''s git signing: they fail while opgate is down'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review-light-after-claude'
 created: 2026-11-26T16:00:51.765811+00:00
-modified: 2026-11-26T16:00:52.155460+00:00
+modified: 2026-12-01T16:50:23.760246+00:00
 relationships:
   related:
   - DEV-871
+comments:
+- date: 2026-11-28T21:16:55.048049+00:00
+  author: claude
+  text: 'Ravi, 2026-11-28, from the chief of staff''s sweep of tickets that can''t move: "Hand stuck ones to @fix (Recommended)". It sat with an assignee no queue runs (or none); now @fix. Queues are held for Claude credits until 2026-12-01 08:00 PST, so it starts then.'
+- date: 2026-11-30T23:45:41.662208+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234534.649Z-16 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234534.649Z-16 why.'
+- date: 2026-12-01T16:15:16.770405+00:00
+  author: claude
+  text: 'Stalled since 2026-11-30T23:45Z with no lotar job: the live check restarted @fix as the next turn of its thread, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-01T16:50:12.713088+00:00
+  author: claude
+  text: |-
+    Fixed: the dev626 test's commit no longer uses the developer's signing.
+
+    - Reproduced with `HOME` pointed at a gitconfig with `commit.gpgsign=true` and a failing signer: `worktree_run_runs_nothing_while_the_ticket_thread_runs_or_waits_for_an_answer` failed at its `git commit`
+    - `GIT_CONFIG_GLOBAL` can't simulate it: the test ctor scrubs it (`crates/lotar-lib/tests/common/mod.rs`)
+    - Fix: `-c commit.gpgsign=false` on that commit in `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs`, as other tests do
+    - `dev489_review_comments_test.rs` no longer runs git at all: passes with signing broken, no change
+    - Commit `8c5fe3ce6`; 1 line changed, tagged small-diff
+  report:
+    commits:
+    - hash: 8c5fe3ce6
+      what: dev626 test commits with -c commit.gpgsign=false
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev626_resumed_t3_threads_test::/) | test(/dev489_review_comments_test::/)' with HOME holding a gitconfig whose signing always fails
+      result: passed
+      reason: 16/16; failed before the fix
+    - command: npm run lint
+      result: not_run
+      reason: one-line test change, rustfmt run on the file
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73c872e23eadfb0ab99660c83be18f9728c4e10810f095e86449e990b2439c39
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72cd82de7670d40d75665f2cc370c578b5e0a26f8fea483927f4238d16605bcc
 description: |-
   Found: in the DEV-871 merge run (2026-11-26), `dev626_resumed_t3_threads_test::worktree_run_runs_nothing_while_the_ticket_thread_runs_or_waits_for_an_answer` failed at `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:330`: its `git commit` uses the global `commit.gpgsign` and opgate was stopped (`opgate's agent holds no keys, so nothing can sign`). `crates/lotar-lib/tests/dev489_review_comments_test.rs` also commits without `-c commit.gpgsign=false`. Other tests pass that flag.
 
@@ -16,6 +52,8 @@ description: |-
   Done when: both tests pass with signing unavailable (for example `-c commit.gpgsign=false` on their commits, or an isolated `GIT_CONFIG_GLOBAL`).
 tags:
 - health
+- job-paused
+- small-diff
 custom_fields:
   finding: test-signing:dev626_resumed_t3_threads_test
 history:
@@ -25,3 +63,61 @@ history:
   - field: relationships
     old: '{}'
     new: '{"related":["DEV-871"]}'
+- at: 2026-11-28T21:16:55.048049+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-28T21:16:55.387457+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-30T23:45:38.428285+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:45:39.465145+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73c872e23eadfb0ab99660c83be18f9728c4e10810f095e86449e990b2439c39
+- at: 2026-11-30T23:45:41.627124+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, job-paused
+- at: 2026-11-30T23:45:41.662208+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:15:16.770405+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:47:11.237240+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72cd82de7670d40d75665f2cc370c578b5e0a26f8fea483927f4238d16605bcc
+- at: 2026-12-01T16:50:12.618072+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, job-paused
+    new: health, job-paused, small-diff
+- at: 2026-12-01T16:50:12.713088+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:50:23.760246+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

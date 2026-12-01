@@ -1,0 +1,236 @@
+title: Check lock stays held after its merge job ended, so every full test run waits
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-01T16:24:16.197748+00:00
+modified: 2026-12-01T19:33:12.421593+00:00
+relationships:
+  blocks:
+  - DEV-976
+  related:
+  - DEV-784
+  - DEV-797
+  - DEV-969
+  - DEV-976
+  - DEV-950
+comments:
+- date: 2026-12-01T16:35:44.082669+00:00
+  author: claude
+  text: |-
+    Fixed: a merge agent frees the check lock when its run ends, before the job's end rules run.
+
+    - `run_job_thread` and `resume_session_to_end` (`crates/lotar-agent/src/services/agent_job_service.rs`) now `drop(held_lock)` right before `end_job`, after the run and the host hand-back.
+    - New test `a_merge_agent_frees_the_lock_before_its_end_rules_run` (`crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`): an end rule sleeps 4 s, and the lock must be free before the rule finishes. Without the fix it fails.
+    - Why the end work hangs: the logged job (`job-20261201T160035.450Z-50`, claude runner) has no line after `agent_job_completed`, and its rules moved STD-412 to Done at 16:15. So it is stuck later in `apply_job_end_rules` or `kept::settle_now`. The release binary has no symbols, so `sample` can't name the frame. Filed as DEV-969.
+    - Pid 93796 still holds port 47586 now. It is running the old build, so only a restart of that worker frees the lock today. I didn't restart it because it is running other jobs.
+  report:
+    commits:
+    - hash: a5f17a08e
+      what: free the merge agent's check lock before end_job
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev797_one_merge_checks_at_a_time_test::/)'
+      result: passed
+      reason: 6/6; the new test fails without the fix (lock stayed held while the end rule ran)
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; once the workers restart on the new build, port 47586 frees when a merge agent's run ends. DEV-969 tracks the end work that hangs.
+- date: 2026-12-01T19:27:07.586070+00:00
+  author: codex
+  text: |-
+    Review: blocking. The lock release is in the right place, but the regression misses successful completion.
+
+    - `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs:251` only reaches `failed` and runs `job_failed`. The reported leak and Done criterion use `completed`. Let the command succeed with the fixture's ticket commit available to land, assert `completed`, and run a synchronous `job_completed` rule.
+    - `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs:264` polls for eventual release and checks `rule_done` only while the port is still bound. If the test first polls after both have finished, the old code can pass. Have the rule signal it has started and wait for a test-controlled release. Assert the socket can be bound while the rule is still waiting. Register the timing test in `.config/nextest.toml:36` and show it fails before the fix.
+    - Reviewed `main..a5f17a08e`, recent main history, DEV-784, DEV-797 and DEV-969. Normal runs and takeovers drop the socket before `end_job`; acquisition and hand-off stay in place. The fix log shows the failed-job regression failing before the patch.
+    - `npm ci`, `npm run lint` and the six targeted nextest cases passed. The install audit flagged `cross-spawn` 7.0.6 on this branch; `main` already has 7.1.2 in `e59077bb5`.
+    - `lsof` and the socket reply showed running merge DEV-950 as the holder of port 47586, replacing the original STD-412 holder. This verifies the original stale listener is gone. The live worker release after a successful merge on the patched build remains unverified.
+    - Filed DEV-976 for the stale lock-lifetime wording in `docs/help/agent.md:526` and `:527`. DEV-969 already tracks the slow end work.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev797_one_merge_checks_at_a_time_test::/)'
+      result: passed
+      reason: 6/6
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Rework the regression to prove the socket is free at successful completion while its end rule is still blocked.
+- date: 2026-12-01T19:33:00.523264+00:00
+  author: claude
+  text: |-
+    Review findings fixed: the regression now covers a merge that completes, with its end rule held open by the test.
+
+    - Review read `a5f17a08e`, which was HEAD. Amended to `1caa7b0cd`.
+    - Completed, not failed: the merge agent now runs `git merge --ff-only agent/ONE-1` in the fixture repo, so the job reaches `completed`. The test asserts that status while a synchronous `job_completed` rule runs.
+    - No timing race: the rule touches `rule.started`, then waits for `rule.release` (30 s at most). The test asserts the lock port can be bound while the rule still waits, then releases it and waits for `rule.done`.
+    - Fails before the fix: with `drop(held_lock)` moved after `end_job` in `run_job`, it fails all 3 tries with "the lock stayed held while the job's end rule ran" (`dev797_one_merge_checks_at_a_time_test.rs:275`).
+    - Added to the serial `wall-clock` group in `.config/nextest.toml`, because it waits on a wall-clock deadline.
+    - `cross-spawn` audit note: already fixed on main (`e59077bb5`). Nothing to do on this branch.
+  report:
+    commits:
+    - hash: 1caa7b0cd
+      what: free the check lock before end_job; regression on a completed merge
+    checks:
+    - command: cargo nextest run -E 'test(/^dev797_one_merge_checks_at_a_time_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: regression with the drop moved after end_job
+      result: failed
+      reason: as expected, 'the lock stayed held while the job's end rule ran'
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9cf62be095ebd9140f0891d1258506529e861ab8f5175835ac70082290a4419
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0daa0647a8720d0f5157f7a3f552b389b2c970622854d0339a3f915907466d7
+description: |-
+  The machine's check lock (DEV-784, DEV-797) stays held after the merge job that took it has ended. While that lasts, every full test run waits for it: `npm test` in lotar's main checkout waits up to 90 min and then fails. Found by the fresh-credits battle test (STD-404) on 2026-12-01.
+
+  ## What happened
+
+  - `job-20261201T160035.450Z-50`, the merge agent of STD-412 in standards, took the lock at 16:04 UTC.
+  - The job ended at 16:14:29 UTC (`agent_job_completed` in `lotar agent logs`). `lotar agent status` says completed, and it is not in `list-running`.
+  - At 16:24 UTC the standards worker (`lotar agent worker`, pid 93796) still LISTENs on `127.0.0.1:47586` and answers "the merge agent of STD-412 (job job-20261201T160035.450Z-50, pid 93796), since 16:04 UTC".
+  - `npm run lint && npm test` in this repo's main checkout printed `rust-test-runner: Waiting for the machine's check lock ...` with that line, and it is still waiting.
+  - `sample 93796` shows one live accept loop: the thread from `check_lock::serve` (accept, then a 50 ms sleep). So the `CheckLock` is never dropped, and the function that owns it hasn't returned.
+
+  ## Likely cause (unverified)
+
+  In `run_job_thread` (crates/lotar-agent/src/services/agent_job_service.rs, around line 4265), `_held_lock` stays in scope until the end of the function. That includes `end_job` and `finalize_job`, which emit `agent_job_completed` and then run the job_completed work (rules, hand-over). If that work blocks or runs long, the lock stays held after the job counts as completed. The sample shows three job threads parked in `_pthread_cond_wait` on the same call path. One of them is probably this job's thread, still inside `finalize_job`.
+
+  ## Fix
+
+  - Drop the lock as soon as the agent's run ends, before `end_job`. For example, `drop(_held_lock)` right after `run_session` / `run_command` returns.
+  - Then find out what `finalize_job` waits on for more than 10 min, and file it as its own bug if it is one.
+
+  ## Done when
+
+  - [ ] A test shows a merge job's check lock is free once the job counts as completed, even when its completion work blocks.
+  - [ ] The worker no longer holds port 47586 after a merge job ends.
+tags:
+- agents
+- health
+- review-returned
+custom_fields:
+  finding: fresh-credits:check-lock-held-after-job
+history:
+- at: 2026-12-01T16:24:18.672651+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-784","DEV-797"]}'
+- at: 2026-12-01T16:24:19.969609+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:29:41.766721+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:29:49.577393+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9cf62be095ebd9140f0891d1258506529e861ab8f5175835ac70082290a4419
+- at: 2026-12-01T16:34:35.236627+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-784","DEV-797"]}'
+    new: '{"related":["DEV-784","DEV-797","DEV-969"]}'
+- at: 2026-12-01T16:35:44.082669+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:35:56.357503+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-01T19:25:32.760526+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-784","DEV-797","DEV-969"]}'
+    new: '{"related":["DEV-784","DEV-797","DEV-969","DEV-976"]}'
+- at: 2026-12-01T19:25:54.320376+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-784","DEV-797","DEV-969","DEV-976"]}'
+    new: '{"blocks":["DEV-976"],"related":["DEV-784","DEV-797","DEV-969","DEV-976"]}'
+- at: 2026-12-01T19:27:07.586070+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:27:08.007708+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-976"],"related":["DEV-784","DEV-797","DEV-969","DEV-976"]}'
+    new: '{"blocks":["DEV-976"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950"]}'
+- at: 2026-12-01T19:27:12.582895+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agents, health
+    new: agents, health, review-blocked
+- at: 2026-12-01T19:27:18.059614+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: agents, health, review-blocked
+    new: agents, health, review-returned
+- at: 2026-12-01T19:28:24.966938+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-01T19:28:26.385075+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0daa0647a8720d0f5157f7a3f552b389b2c970622854d0339a3f915907466d7
+- at: 2026-12-01T19:33:00.523264+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:33:12.421593+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

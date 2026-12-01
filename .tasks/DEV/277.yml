@@ -5,11 +5,12 @@ type: Bug
 reporter: mallox
 assignee: claude
 created: 2026-10-31T22:06:36.874020+00:00
-modified: 2026-11-03T23:42:51.862510+00:00
+modified: 2026-12-01T16:34:24.858089+00:00
 relationships:
   related:
   - DEV-253
   - TEST-1
+  - DEV-968
 comments:
 - date: 2026-11-03T23:42:51.818328+00:00
   text: |-
@@ -62,3 +63,9 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-01T16:34:24.858089+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-253","TEST-1"]}'
+    new: '{"related":["DEV-253","TEST-1","DEV-968"]}'

@@ -1,0 +1,99 @@
+title: A merge job's end work runs 10+ min after agent_job_completed and never logs an end
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-01T16:34:33.223475+00:00
+modified: 2026-12-01T16:50:19.463467+00:00
+relationships:
+  related:
+  - DEV-967
+comments:
+- date: 2026-12-01T16:50:03.125629+00:00
+  author: claude
+  text: |-
+    End work now logs its slow steps: a step still running after 5 min says so while it runs, and end work of 1 min or more ends with a line naming its slowest steps.
+
+    - Job `-50`'s end work did end. At 16:38 UTC the worker had 6 job threads for its 6 running jobs, and `curl 127.0.0.1:47586` named STD-410's merge. STD-410 waited 23 min from 16:04, so the lock passed at about 16:27: the end work took about 13 min.
+    - I couldn't name the step. Its thread had exited before I could sample it. The STD-412 rules only `set` (Merging, `live-pending`); the Done change at 16:15 came from `repos.ts --live`. A worktree cleanup dry run took 1.7 s and `t3 thread list` 2.6 s, and only 7 T3 threads are unsettled and ended. None of these explains 13 min.
+    - The ticket's "18:15 UTC" was local time plus 2 h: the job log file's last write was 08:14 PST (16:14 UTC).
+    - Change: `crates/lotar-agent/src/services/agent_job_service/end_work.rs` times each step of `finalize_job` (context, end rules, T3 settles, worktree, build output, waiting command, done-ticket cleanup). It writes `The job's end work still runs <step> after 5m00s.` while a step hangs, and `The job's end work took 13m02s: <step> ...` at the end. `docs/help/agent.md` describes both.
+  report:
+    commits:
+    - hash: ef5c7f35d
+      what: end work names its slow steps in the job's log
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 358 tests, 2 new in end_work
+    - command: cargo nextest run -p lotar-lib --test integration (agent automation, dev320, dev322, dev605, dev626)
+      result: passed
+      reason: 112 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test; npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge; after the next slow end work, read its line in lotar agent logs and fix the step it names
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaabda19eeb28831ee85c9dab19d06a8170ca92b1adf2438cf81ea518930b8e09
+description: |-
+  Found in DEV-967: the standards worker (`lotar agent worker`, pid 93796) still holds the check lock at 18:15 UTC for `job-20261201T160035.450Z-50` (merge agent of STD-412, claude runner), which logged `agent_job_completed` at 16:14:29 UTC. DEV-967 frees the lock before the end work; this ticket is about the end work itself.
+
+  ## Found
+
+  - `lotar agent logs job-20261201T160035.450Z-50` ends at `agent_job_completed`: no line after it.
+  - The end rules ran: STD-412 went Merging -> Done at 16:15 UTC (`lotar task timeline STD-412`).
+  - The runner is `claude`, so `settle_t3_thread` returns early. The thread is then stuck in `apply_job_end_rules` (a later rule, for example a `run` with `wait: true`) or `kept::settle_now` (`crates/lotar-agent/src/services/agent_job_service.rs`, `finalize_job`).
+  - `sample 93796`: job threads parked in `_pthread_cond_wait`; the release binary has no symbols, so the frame is unknown.
+
+  ## Check
+
+  - `lsof -nP -iTCP:47586 -sTCP:LISTEN` after a merge job: with DEV-967 merged the port is free, but the job thread's end work still never ends.
+  - A debug build's `sample` of the worker while a job's end work hangs names the frame.
+
+  ## Done when
+
+  - [ ] What the end work waits on is known, and it ends or times out with a line in the job's log.
+tags:
+- health
+- agents
+custom_fields:
+  finding: agent-job:end-work-blocks
+history:
+- at: 2026-12-01T16:34:35.237180+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-967"]}'
+- at: 2026-12-01T16:34:36.505728+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:37:56.967688+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:37:58.186480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaabda19eeb28831ee85c9dab19d06a8170ca92b1adf2438cf81ea518930b8e09
+- at: 2026-12-01T16:50:03.125629+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:50:19.463467+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

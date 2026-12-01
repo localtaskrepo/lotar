@@ -1,0 +1,82 @@
+title: 'Agent queue: a job already starting when a provider hold is set still launches on that provider'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-01T16:02:11.779875+00:00
+modified: 2026-12-01T16:08:31.852750+00:00
+comments:
+- date: 2026-12-01T16:08:18.472536+00:00
+  author: claude
+  text: |-
+    Fixed: a queued job rechecks usage holds after the slow T3 lookup and goes back to its place instead of launching on a held provider.
+
+    - `agent_job_service.rs` `start_job_inner`: for a queued start, after `running_t3_thread` (the `t3 thread show` call that hung in STD-441), reads the queue's usage holds; one that holds the job's provider fails the start with `PROVIDER_HELD`
+    - `agent_queue_service.rs`: the worker's per-entry handling moved to `settle_start`; a `PROVIDER_HELD` start is put back like a busy ticket: same place, prompt, settings, no try spent. The next take routes it again (fallback provider or wait)
+    - Check from the ticket: new unit test `a_hold_set_while_an_entry_starts_puts_it_back` takes two codex entries, sets a codex hold, starts them: none launches, both stay queued with their tries
+    - `docs/help/agent.md`: provider usage holds now say what happens to a job that is starting
+  report:
+    commits:
+    - hash: '369752067'
+      what: recheck usage holds before a queued job launches; re-queue it in place
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_queue_service agent_job_service
+      result: passed
+      reason: 183 tests, incl. new a_hold_set_while_an_entry_starts_puts_it_back (fails without the fix)
+    - command: cargo nextest run -p lotar-lib dev959 dev956
+      result: passed
+      reason: 8 tests, after cargo build --bins
+    - command: cargo clippy -p lotar-agent --all-targets -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 on changed files
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: full lint is the merge's
+    - command: npm run test:agent / smoke
+      result: not_run
+      reason: merge runs them
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f067423b1a040fbfdcdaddb173419cdc6dae54c049e61b2a43f18e3ba8d7dc5
+description: |-
+  Found (STD-441): QIS-215, QIS-217, QIS-233, QIS-234 sat at `starting` from about 23:36Z on 2026-11-30 (the QIS worker waited on a T3 `thread show` subprocess under memory pressure). The codex hold was set at 23:46:02Z; the four jobs then launched on Codex at 23:46:06-26Z and each failed at Codex's usage limit (e.g. job-20261130T233611.864Z-1).
+
+  Check: set a provider hold while a job on that provider is in `starting`; it should not launch.
+
+  Done: dispatch rechecks provider holds right before the runner launches (after the slow T3 lookups), and reroutes or re-queues the job without losing its place, prompt or settings.
+tags:
+- health
+custom_fields:
+  finding: provider-hold:starting-ignores-hold
+history:
+- at: 2026-12-01T16:02:12.266287+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:03:45.714888+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:03:46.782078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f067423b1a040fbfdcdaddb173419cdc6dae54c049e61b2a43f18e3ba8d7dc5
+- at: 2026-12-01T16:08:18.472536+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:08:31.852750+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

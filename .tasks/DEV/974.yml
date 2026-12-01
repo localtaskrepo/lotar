@@ -1,0 +1,105 @@
+title: 'config validate: a typo in an automation rule says only "data did not match any variant of untagged enum AutomationRuleSet"'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-01T19:02:46.412948+00:00
+modified: 2026-12-01T19:10:37.679672+00:00
+relationships:
+  related:
+  - DEV-950
+comments:
+- date: 2026-12-01T19:10:27.107571+00:00
+  author: claude
+  text: |-
+    Validate now names the misspelled key, the rule and the line.
+
+    - Before: `could not read the rules: Serialization error: data did not match any variant of untagged enum AutomationRuleSet`
+    - After: `automation.rules[1].when.comment: unknown field `autor`, expected one of `author`, `answer`, `review` at line 7 column 20`
+    - Fix: `crates/lotar-agent/src/automation/types.rs` deserializes `AutomationRuleSet` by its shape (a list or a `rules:` map) instead of `untagged`. Serialization stays the same.
+    - Test: `crates/lotar-lib/tests/config_validate_integration_test.rs` checks both file forms.
+    - Limit: a typo inside a field condition (`AutomationFieldConditionMap`, also untagged and without `deny_unknown_fields`) is still ignored without an error. That's out of scope here. DEV-950's `questions` condition gets the clear error once it uses `deny_unknown_fields`.
+  report:
+    commits:
+    - hash: d55a81ef2
+      what: 'AutomationRuleSet picks list or rules: map by shape, so serde''s inner error comes through'
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration test_config_validate_names_misspelled_automation_key
+      result: passed
+      reason: failed before the fix
+    - command: cargo nextest run -p lotar-agent -p lotar-lib -E 'test(/automation|config_validate|cli_init/)'
+      result: passed
+      reason: 225 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aab4c4c435145b450d32de6c50cdfeae05530ac401ebe452890515fb693958f
+description: |-
+  Found reviewing DEV-950. A misspelled key in `automation.yml`, e.g. `current: { questions: { opne: 0 } }`, makes `lotar config validate` print `Automation (global): could not read the rules: Serialization error: data did not match any variant of untagged enum AutomationRuleSet`: no rule name, no key, no line. The untagged `AutomationRuleSet` swallows serde's real error (`unknown field opne`).
+
+  Check: a scratch workspace with that rule, `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT lotar config validate`.
+
+  ## Done when
+
+  - [ ] `lotar config validate` on an `automation.yml` with a misspelled key in a rule fails and prints serde's error: the unknown key, the rule's path (`automation.rules[1].when.comment`) and the file line; no "untagged enum" text.
+  - [ ] Both file forms do this: the `rules:` map and the bare rule list.
+  - [ ] Valid files still load in both forms; saving still writes the `rules:` form.
+  - [ ] A test in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers both forms.
+history:
+- at: 2026-12-01T19:02:47.546083+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T19:02:51.961780+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T19:02:53.303920+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aab4c4c435145b450d32de6c50cdfeae05530ac401ebe452890515fb693958f
+- at: 2026-12-01T19:07:24.879372+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found reviewing DEV-950. A misspelled key in `automation.yml`, e.g. `current: { questions: { opne: 0 } }`, makes `lotar config validate` print `Automation (global): could not read the rules: Serialization error: data did not match any variant of untagged enum AutomationRuleSet`: no rule name, no key, no line. The untagged `AutomationRuleSet` swallows serde's real error (`unknown field opne`).
+
+      Check: a scratch workspace with that rule, `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT lotar config validate`.
+      Done when: the error names the unknown key and the rule (or file line); a test covers it.
+    new: |-
+      Found reviewing DEV-950. A misspelled key in `automation.yml`, e.g. `current: { questions: { opne: 0 } }`, makes `lotar config validate` print `Automation (global): could not read the rules: Serialization error: data did not match any variant of untagged enum AutomationRuleSet`: no rule name, no key, no line. The untagged `AutomationRuleSet` swallows serde's real error (`unknown field opne`).
+
+      Check: a scratch workspace with that rule, `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT lotar config validate`.
+
+      ## Done when
+
+      - [ ] `lotar config validate` on an `automation.yml` with a misspelled key in a rule fails and prints serde's error: the unknown key, the rule's path (`automation.rules[1].when.comment`) and the file line; no "untagged enum" text.
+      - [ ] Both file forms do this: the `rules:` map and the bare rule list.
+      - [ ] Valid files still load in both forms; saving still writes the `rules:` form.
+      - [ ] A test in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers both forms.
+- at: 2026-12-01T19:10:27.107571+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:10:37.679672+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -1,0 +1,110 @@
+title: 'lotar ask: one command asks a person with options, sets the ask status and assignee; a hand-off without a question warns'
+status: WontDo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: claude
+created: 2026-11-29T20:38:30.768917+00:00
+modified: 2026-12-01T16:11:44.805965+00:00
+relationships:
+  related:
+  - DEV-949
+  - DEV-961
+  - DEV-963
+comments:
+- date: 2026-11-29T20:57:04.097004+00:00
+  author: claude
+  text: 'On hold: the owner questions this approach (2026-11-29, standards STD-413); no fix agent until he decides.'
+- date: 2026-11-29T21:12:21.522732+00:00
+  author: claude
+  text: 'WontDo: owner 2026-11-29: an extra ask command isn''t worth the effort; the job prompts name --question now (standards STD-413) and repos.ts checks question:/ask: catch hand-offs without one.'
+- date: 2026-11-30T23:44:34.662633+00:00
+  author: codex
+  text: WontDo stands per the owner's 2026-11-29 decision in STD-413. The worktree matches `main`, with nothing to commit or review.
+  report:
+    checks:
+    - command: lint and tests
+      result: not_run
+      reason: no code changes
+- date: 2026-11-30T23:44:59.172344+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234401.037Z-5 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234401.037Z-5 why.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A254e7f0ae4b5b9e3942e34a53bf751ad2263c421aa04c1a5de12d6df91802c00
+description: |-
+  Agents hand a ticket to a person (the standards repos: status HelpNeeded, assignee mallox) with three commands: a comment, a status change, an assignee change. Most use a prose comment instead of `lotar comment --question`: across the owner's repos from 2026-11-15 to 2026-11-29, 35 of 447 hand-offs to mallox carried a question with options, 412 were prose (half over 800 characters, 35 with several questions). He answered the clickable ones in about 1 hour (median), the prose ones in about 3. Nothing in lotar notices a hand-off with no question in it. Owner decision 2026-11-29 (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
+
+  ## Proposal
+
+  - `lotar ask <ID> <TEXT> --option "<key>: <label>"... [--set ...] [--recommend <key>] [--multiple] [--no-other] [--to <person>]` posts the question comment, sets the ask status and assigns the person in one write (one history entry, one automation event per change as today).
+  - Project config names the ask status and default person, e.g. `issue.ask: { status: HelpNeeded, assignee: mallox }`; without it `lotar ask` only posts the question (and says so).
+  - A change to the ask status, or to its assignee, with no open question on the ticket warns on stderr and in the JSON result ("no open question: use lotar ask"). To decide in the fix: whether a project setting can make it refuse instead.
+  - The MCP tools get the same action (an ask tool, or the question fields on the comment tool if they lack them), so MCP agents can ask too.
+
+  ## Done when
+
+  - [ ] `lotar ask` writes a question comment as `lotar comment --question` does, and the configured status and assignee; a test covers it with and without the config.
+  - [ ] Setting the ask status or assignee on a ticket without an open question warns; with an open question it doesn't; a test covers both.
+  - [ ] `lotar ask --recommend <key>` refuses a key that is not an option.
+  - [ ] docs/help (comment.md or a new ask.md, config-reference.md, mcp-tools.md) describes it; the lotar-workflow skill text lotar ships names `lotar ask`.
+tags:
+- job-paused
+history:
+- at: 2026-11-29T20:43:47.706251+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-949"]}'
+- at: 2026-11-29T20:57:04.097004+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-29T20:57:04.599967+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-29T21:12:21.522732+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-29T21:12:22.028015+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: WontDo
+  - field: assignee
+    new: claude
+- at: 2026-11-30T23:44:07.371992+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A254e7f0ae4b5b9e3942e34a53bf751ad2263c421aa04c1a5de12d6df91802c00
+- at: 2026-11-30T23:44:34.662633+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T23:44:59.128902+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-30T23:44:59.172344+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:09:53.528075+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-949"]}'
+    new: '{"related":["DEV-949","DEV-961"]}'
+- at: 2026-12-01T16:11:44.805965+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-949","DEV-961"]}'
+    new: '{"related":["DEV-949","DEV-961","DEV-963"]}'

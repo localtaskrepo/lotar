@@ -1,0 +1,125 @@
+title: agent run --provider accepts a name the t3 runner can't launch, and the retry keeps it
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-01T16:14:48.467664+00:00
+modified: 2026-12-01T16:29:12.065288+00:00
+relationships:
+  related:
+  - DEV-815
+  - DEV-963
+  - DEV-961
+  - DEV-955
+comments:
+- date: 2026-12-01T16:21:55.480544+00:00
+  author: claude
+  text: 'Why the retries keep the bad provider: they continue the ticket''s harnessmux session (`continue_within_minutes`, 55), and that session was created with instance `claude`. Example: STD-427 `job-20261201T162000.360Z-110` (profile `fix`, provider `claudeAgent`, `session: resumed`) was refused for `claude` again at 16:20 UTC, after STD-451 was closed. So the fix should also make a continued session use the new job''s provider, or start fresh when the provider differs.'
+- date: 2026-12-01T16:28:48.369095+00:00
+  author: claude
+  text: |-
+    Fixed: a t3 job's `--provider claude` launches on `claudeAgent`, and the retry no longer relaunches the failed job's session.
+
+    - Cause of the retry: `@fix-retry` has `session: continue`. It continued the failed job's harnessmux session `lotar-95e687-DEV-815-fix`, which never got a T3 thread. harnessmux relaunches a session with its stored profile, so it used provider `claude` again (`lotar agent logs job-20261201T161234.274Z-25`).
+    - `resolve_profile` (`agent_job_service.rs`): for the t3 runner, `claude` (any case) becomes `claudeAgent`, also in `usage_fallback`. Other names pass unchanged; a catalog check at queue time would need T3 running, so I left it out.
+    - `continuable_session` (`agent_runner.rs`): a t3 session without a T3 thread isn't continued. The job starts a new session with its own profile and logs why.
+    - Tests: `a_t3_jobs_claude_provider_is_t3s_claude_agent`, `a_t3_session_without_a_thread_is_not_continued`. Docs: `docs/help/agent.md`, `docs/help/config-reference.md`.
+    - Two `dev956_*` integration tests failed at first with `unrecognized subcommand 'hold'`. The cause was a stale `target/debug/lotar` from Nov 29; they pass after `cargo build --bin lotar`. This is not a repo bug.
+  report:
+    commits:
+    - hash: f95333c53
+      what: map t3 provider claude to claudeAgent; don't continue a t3 session without a thread
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(a_t3_)'
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev503/) | test(/t3/) | test(/session/)'
+      result: passed
+      reason: 106 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
+description: |-
+  `lotar agent run <id> <prompt> --agent fix --provider claude` queues without complaint, though the profile's runner is t3 and T3 Code knows Claude only as `claudeAgent`. T3 then refuses the launch ("Provider instance \"claude\" is disabled for project ..."). The automatic `@fix-retry` keeps the bad provider and fails the same way, and the ticket lands on the owner as "Retry with which agent, or WontDo?". The fresh-credits session (standards STD-404) hit this on 28 tickets across five repos on 2026-12-01 at 16:12 UTC, and inbox triage filed standards STD-451 for it.
+
+  ## Evidence
+  - Failed: DEV-815 `job-20261201T161221.332Z-21` and then its retry `job-20261201T161234.274Z-25`. The retry's inputs show `agent_profile: fix-retry`, `provider: claudeAgent`, but the launch still asked T3 for instance `claude`.
+  - Worked: STD-449 `job-20261201T161222.849Z-67`, launched at the same moment with the profile's own `claudeAgent`.
+
+  ## Fix
+  - Check `--provider` against what the runner accepts before queueing. For t3, that's the instances in T3's provider catalog. Reject an unknown name with the valid ones, or map the obvious alias (`claude` to `claudeAgent`).
+  - A retry or fallback job starts from its own profile's provider, not the failed job's override.
+
+  ## Done when
+  - [ ] `lotar agent run ... --provider claude` on a t3 profile is refused or mapped, with a test
+  - [ ] A retry after a failed overridden job uses the retry profile's provider, with a test
+tags:
+- health
+custom_fields:
+  finding: fresh-credits:provider-override-unchecked
+history:
+- at: 2026-12-01T16:14:49.301467+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-815"]}'
+- at: 2026-12-01T16:14:49.679599+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:14:55.225874+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-815"]}'
+    new: '{"related":["DEV-815","DEV-963"]}'
+- at: 2026-12-01T16:16:19.839404+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:16:22.704394+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
+- at: 2026-12-01T16:21:55.480544+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:25:46.543075+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-815","DEV-963"]}'
+    new: '{"related":["DEV-815","DEV-963","DEV-961"]}'
+- at: 2026-12-01T16:25:54.045209+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-815","DEV-963","DEV-961"]}'
+    new: '{"related":["DEV-815","DEV-963","DEV-961","DEV-955"]}'
+- at: 2026-12-01T16:28:48.369095+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:29:12.065288+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

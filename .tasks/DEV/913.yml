@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T23:36:28.876091+00:00
-modified: 2026-11-27T17:18:31.586104+00:00
+modified: 2026-12-01T16:34:24.876303+00:00
 relationships:
   related:
   - DEV-875
@@ -18,6 +18,7 @@ relationships:
   - DEV-909
   - DEV-801
   - DEV-930
+  - DEV-968
 comments:
 - date: 2026-11-27T00:41:30.804276+00:00
   author: claude
@@ -218,3 +219,9 @@ history:
   changes:
   - field: releases
     new: '#14'
+- at: 2026-12-01T16:34:24.876303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-875","DEV-888","DEV-908","TEST-1","DEV-925","DEV-867","DEV-843","DEV-909","DEV-801","DEV-930"]}'
+    new: '{"related":["DEV-875","DEV-888","DEV-908","TEST-1","DEV-925","DEV-867","DEV-843","DEV-909","DEV-801","DEV-930","DEV-968"]}'

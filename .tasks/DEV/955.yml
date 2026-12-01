@@ -1,0 +1,219 @@
+title: Refuse Done before a ticket’s commit is on main and its live step is complete
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: codex
+assignee: mallox
+created: 2026-11-30T01:11:39.931735+00:00
+modified: 2026-12-01T16:37:51.056164+00:00
+relationships:
+  related:
+  - standards:STD-416
+  - DEV-296
+  - DEV-966
+comments:
+- date: 2026-11-30T01:25:32.420423+00:00
+  author: codex
+  text: |-
+    STD-416's branch emits the delivery evidence in a structured ticket comment before setting Done.
+
+    - A passing check is named `live:<step-name>` and its report carries the required Git revision. Step names and covered paths are in `repos.json`.
+    - Successful installs and deploy commands also record the delivered revision for repeat checks. Staff, opgate and LoTaR use the installed revision or release tag where available.
+    - Tests in this feature should still exercise the actual Done refusal in LoTaR. STD-416 supplies the workflow and proof.
+- date: 2026-11-30T23:45:31.775820+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234522.332Z-12 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234522.332Z-12 why.'
+- date: 2026-12-01T16:12:44.351273+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161235.534Z-26 failed (lotar agent logs job-20261201T161235.534Z-26); @fix-retry retries it on branch agent/DEV-955.
+- date: 2026-12-01T16:13:24.869164+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261201T161319.257Z-35 failed again (lotar agent logs job-20261201T161319.257Z-35). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-12-01T16:25:48.200178+00:00
+  author: claude
+  text: |-
+    Answer: fix (Retry with @fix)
+
+    Failed only because my fresh-credits requeue (STD-404) pinned --provider claude, a name T3 refuses (lotar DEV-966). The profile's own provider launches fine: STD-429's retry at 16:24 runs.
+  answer:
+    to: 2026-12-01T16:13:24.869164+00:00
+    choice:
+    - fix
+    note: 'Failed only because my fresh-credits requeue (STD-404) pinned --provider claude, a name T3 refuses (lotar DEV-966). The profile''s own provider launches fine: STD-429''s retry at 16:24 runs.'
+- date: 2026-12-01T16:37:38.839204+00:00
+  author: claude
+  text: |-
+    Design check before coding: lotar can't tell on its own which live step applies, so it needs one of three shapes.
+
+    - Standards' evidence (STD-416 `scripts/live.ts`): merge completion tags `live-pending`; on success live.ts comments `--check live:<step>=passed --commit <sha>`, sets Done, then untags. Which step applies comes from `repos.json` paths, which lotar doesn't read.
+    - The commit part lotar can do itself in every surface (`TaskService::update_composed_inner`, next to the review guard): refuse Done while branch `agent/<ID>` or `<ID>`, or a commit from a hand-off `--commit`, isn't landed on the main checkout. It reuses `commit_landed` in `agent_job_service.rs` (cherry, landing refs, rebased merges). No branch and no commits: Done as today.
+    - A: new `issue.done_guard` config (states e.g. `[Done]`, pending tags e.g. `[live-pending]`, check prefix `live:`). lotar enforces it all; ~10 config files plus the config page; standards sets it and moves live.ts's untag before its Done.
+    - B: `issue.done_check` command: lotar runs it before Done, refuses on non-zero with its output; standards adds `live.ts --verify <ID>` with repos.json's rules. Smaller in lotar, a command on each Done, trusted like rule commands.
+    - C: hard-code status `Done`, tag `live-pending`, prefix `live:`. Smallest, but standards' names live in the product.
+- date: 2026-12-01T16:37:40.078876+00:00
+  author: claude
+  text: |-
+    Which shape for the Done refusal (comment above)? A: issue.done_guard config lotar enforces; B: a done_check command standards' live.ts answers; C: hard-coded Done/live-pending/live: names.
+
+    Options:
+    - a: A, done_guard config (recommended)
+    - b: B, done_check command
+    - c: C, hard-coded names
+  question:
+    options:
+    - key: a
+      label: A, done_guard config
+    - key: b
+      label: B, done_check command
+    - key: c
+      label: C, hard-coded names
+    recommended: a
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A144e76a78b3f7c89be8109d14d4374caaa02086ca75de7ce038cdd65eea6bed0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9966e382fd94704c0ee9a8f3bed4dbe05d8eab89d66647ca953e1148094c9c0f
+description: |-
+  Owner 2026-11-29: "this was an example of a work thread that just got abandoned and if I hadn't asked this would've never continued or be used. I'm worried that we have more such examples and our ticketing system [doesn't] capture this properly. We may want to revisit how [tasks] and conversations flow in our system and get [finished] and brought to the right attention." On the proposal: "File as proposed".
+
+  From standards:STD-416: "lotar refuses Done for a ticket with commits whose commit isn't on main, or whose live step didn't run (lotar side: a DEV ticket from this one)." Standards owns live steps in repos.json and the post-merge workflow.
+
+  ## Done when
+
+  - [ ] An attempted Done transition refuses a ticket's work when it still exists only off main; accept valid integrated work, including a rebased merge, and preserve completion for tickets without code commits.
+  - [ ] An attempted Done transition refuses integrated work when its applicable live step is incomplete. Agree the durable evidence format with standards:STD-416; apply the same rules to CLI, UI/API, and automation so they cannot disagree.
+  - [ ] Tests cover each refusal and confirm completed and no-work tickets still close.
+tags:
+- job-paused
+- fix-retried
+history:
+- at: 2026-11-30T01:11:40.661930+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-30T01:25:32.420423+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T23:45:27.707729+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:45:28.890906+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A144e76a78b3f7c89be8109d14d4374caaa02086ca75de7ce038cdd65eea6bed0
+- at: 2026-11-30T23:45:31.397168+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-30T23:45:31.775820+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:12:43.286378+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: job-paused
+    new: job-paused, fix-retried
+- at: 2026-12-01T16:12:44.351273+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:24.310573+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-01T16:13:24.869164+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:15:33.000421+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-416"]}'
+    new: '{"related":["standards:STD-416","DEV-296"]}'
+- at: 2026-12-01T16:25:48.200178+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:25:48.200202+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-01T16:25:54.044748+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-416","DEV-296"]}'
+    new: '{"related":["standards:STD-416","DEV-296","DEV-966"]}'
+- at: 2026-12-01T16:35:03.797266+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-01T16:35:06.740596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9966e382fd94704c0ee9a8f3bed4dbe05d8eab89d66647ca953e1148094c9c0f
+- at: 2026-12-01T16:37:38.839204+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:37:40.078876+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:37:51.056164+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

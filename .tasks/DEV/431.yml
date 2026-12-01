@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: claude
 created: 2026-11-13T08:17:28.182269+00:00
-modified: 2026-11-13T09:19:00.097725+00:00
+modified: 2026-12-01T16:08:13.787139+00:00
 relationships:
   related:
   - DEV-354
@@ -33,7 +33,6 @@ description: |-
 tags:
 - health
 - blocked
-- 'blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
 custom_fields:
   finding: worktree:/Users/mallox/.t3/worktrees/lotar/t3-4b975f92-d6965800fb374df5
 history:
@@ -100,3 +99,9 @@ history:
   - field: tags
     old: 'health, fix-retried, blocked, blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
     new: 'health, blocked, blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
+- at: 2026-12-01T16:08:13.787139+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: 'health, blocked, blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
+    new: health, blocked

@@ -1,16 +1,21 @@
 title: agent.worktree.build_root does nothing in repos that ignore target/ (staff, harnessmux, autospec)
-status: Done
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@review-light-after-claude'
 created: 2026-11-23T01:03:01.554607+00:00
-modified: 2026-11-24T16:21:13.295854+00:00
+modified: 2026-12-01T16:14:14.481330+00:00
 relationships:
   depends_on:
   - local:LOCA-601
+  blocks:
+  - DEV-947
   related:
   - DEV-762
   - DEV-830
+  - DEV-947
+  - DEV-940
 comments:
 - date: 2026-11-23T05:35:12.179349+00:00
   author: claude
@@ -180,6 +185,41 @@ comments:
       result: not_run
       reason: build_root isn't on yet (LOCA-571)
     next: None in lotar; LOCA-571 step 4 turns build_root and the main-checkout links on
+- date: 2026-11-29T22:17:18.307561+00:00
+  author: claude
+  text: 'Found 2026-11-29 by the chief of staff (owner asked to catch up stuck work: "Catch up all now"): this ticket is Done, but its commit is only on its agent/ branch, not on main (git log main --grep empty; DEV-947 lists the leftover worktree). Back to Todo: rebase the branch onto main, run the checks and merge, or say in a comment why later work replaced it. DEV-947 must not drop the branch meanwhile.'
+- date: 2026-11-30T23:45:26.891034+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234508.765Z-10 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234508.765Z-10 why.'
+- date: 2026-12-01T16:13:02.982060+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161243.295Z-27 failed (lotar agent logs job-20261201T161243.295Z-27); @fix-retry retries it on branch agent/DEV-820.
+- date: 2026-12-01T16:14:03.249921+00:00
+  author: claude
+  text: |-
+    Rebased `agent/DEV-820` onto main; ready for review and merge.
+
+    - Conflict in `docs/help/agent.md` (main added the build-root sweep to the same line): kept main's text, applied this ticket's phrase change
+    - New commit `aacc16dae` (signed), was `dde9de015`; 1 line changed
+    - Repo fixes still on each main: staff `ceeca00`, harnessmux `bb196b5`, autospec `66c6bb0` (`.gitignore` says `target`)
+    - Tagged `small-diff`
+  report:
+    commits:
+    - hash: aacc16dae
+      what: docs/help/agent.md names the ignore line (target or /target)
+    checks:
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: doc-only, merge runs it
+    - command: npm test
+      result: not_run
+      reason: doc-only, merge runs it
+    - command: real job with build_root
+      result: not_run
+      reason: build_root not configured yet (LOCA-571)
+    next: Review, then merge agent/DEV-820 onto main
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4074206412d0a940bbf774cafc520b7b09482d159f7b58798430c0843151d68d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3ac78fa0e08d7edf939e73e763a07d8ec0476fe873d3f6af0376bc82c55a6c7
@@ -194,6 +234,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c4acdec51850d0a70c9c2311b5dca1b91546f394e091be671d58a1e56aa3974
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad94944e53035649ab8c5936a164927a785fb4104853470bfab194776beb8fd3f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0801140f05ccd5fb69b798d3e4968509eb8aff6c7a40b20bb23ba2e18a067034
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf59f661f9694b758aaebcf93150dbad984692c4255402bd4be726bc42fa869c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A653520d31132a2cbf20dfa79f5bd0b848cf8afc84be7ef2b4bc6c9998e37d1fc
 description: |-
   Found in the DEV-762 review, 2026-11-22.
 
@@ -210,6 +252,10 @@ description: |-
   - [x] The link is not in `git status` of the worktree or the main checkout
   - [ ] If lotar changes (info/exclude): it adds the line only when `build_root` is set and the line is missing, never twice; a failed write leaves the build in the worktree and logs why (the current fallback); a test covers both; docs/help/agent.md says so
   - [x] If the repos change: each repo's `.gitignore` commit is on its main; lotar's docs/help/agent.md still says which line is needed
+tags:
+- job-paused
+- fix-retried
+- small-diff
 history:
 - at: 2026-11-23T01:03:32.918445+00:00
   actor: claude
@@ -544,3 +590,97 @@ history:
   changes:
   - field: assignee
     old: claude
+- at: 2026-11-29T18:02:55.347357+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-762","DEV-830"]}'
+    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-762","DEV-830","DEV-947"]}'
+- at: 2026-11-29T22:17:18.307561+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-29T22:17:18.647419+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Done
+    new: Todo
+  - field: assignee
+    new: claude
+- at: 2026-11-29T22:17:18.712904+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-11-29T22:18:45.685832+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-762","DEV-830","DEV-947"]}'
+    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-762","DEV-830","DEV-947","DEV-940"]}'
+- at: 2026-11-30T23:38:51.905790+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-762","DEV-830","DEV-947","DEV-940"]}'
+    new: '{"depends_on":["local:LOCA-601"],"blocks":["DEV-947"],"related":["DEV-762","DEV-830","DEV-947","DEV-940"]}'
+- at: 2026-11-30T23:45:22.610594+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:45:24.202631+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf59f661f9694b758aaebcf93150dbad984692c4255402bd4be726bc42fa869c
+- at: 2026-11-30T23:45:26.796144+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-30T23:45:26.891034+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:01.508714+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: job-paused
+    new: job-paused, fix-retried
+- at: 2026-12-01T16:13:02.982060+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:39.752380+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A653520d31132a2cbf20dfa79f5bd0b848cf8afc84be7ef2b4bc6c9998e37d1fc
+- at: 2026-12-01T16:14:03.190644+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: job-paused, fix-retried
+    new: job-paused, fix-retried, small-diff
+- at: 2026-12-01T16:14:03.249921+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:14:14.481330+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-light-after-claude'

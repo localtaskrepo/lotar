@@ -1,0 +1,42 @@
+title: Release v0.16.6
+status: Todo
+priority: Medium
+type: Chore
+reporter: codex
+assignee: mallox
+created: 2026-11-30T22:19:22.462510+00:00
+modified: 2026-12-01T19:08:58.549425+00:00
+relationships:
+  blocks:
+  - DEV-975
+  related:
+  - DEV-958
+releases:
+- 19
+description: |-
+  Prepare the next LoTaR patch release using `.github/skills/release/SKILL.md` and `docs/release-guide.md`.
+
+  - Verify that fixes for tickets waiting on this release are on `main`. Add the tickets merged since `v0.16.5` to the release record.
+  - Bump the workspace crate versions and lockfile. Run `npm run lint`, `npm test`, and `npm run smoke`, then commit and push to `main`.
+  - Wait for GitHub QA on the release commit to pass. Push the signed tag and verify every Release workflow job succeeds.
+  - Install with `brew upgrade lotar` and verify the version and Developer ID signature. Mark the release record released, close this ticket, then open the next release ticket and record.
+
+  Tickets that need this installed version should be Blocked and depend on this ticket via `lotar task relationships add DEV-N <this> --kind depends-on`. Closing the release ticket hands those tickets back for verification.
+history:
+- at: 2026-11-30T22:19:40.424556+00:00
+  actor: codex
+  changes:
+  - field: releases
+    new: '#19'
+- at: 2026-11-30T22:19:40.904511+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-958"]}'
+- at: 2026-12-01T19:08:58.549425+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-958"]}'
+    new: '{"blocks":["DEV-975"],"related":["DEV-958"]}'

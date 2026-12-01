@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: claude
 created: 2026-11-13T08:17:39.561654+00:00
-modified: 2026-11-13T09:19:50.489023+00:00
+modified: 2026-12-01T16:08:13.672413+00:00
 comments:
 - date: 2026-11-13T08:27:24.778743+00:00
   author: claude
@@ -31,7 +31,6 @@ tags:
 - health
 - light
 - blocked
-- 'blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
 custom_fields:
   finding: target:target
 history:
@@ -92,3 +91,9 @@ history:
   - field: tags
     old: 'health, light, fix-retried, blocked, blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
     new: 'health, light, blocked, blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
+- at: 2026-12-01T16:08:13.672413+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: 'health, light, blocked, blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
+    new: health, light, blocked

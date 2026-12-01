@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-27T09:45:21.828627+00:00
-modified: 2026-11-27T17:54:52.521357+00:00
+modified: 2026-12-01T19:27:39.747750+00:00
 relationships:
   related:
   - DEV-902
   - DEV-937
+  - DEV-972
 comments:
 - date: 2026-11-27T17:17:32.335814+00:00
   author: mallox
@@ -194,3 +195,9 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-01T19:27:39.747750+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-902","DEV-937"]}'
+    new: '{"related":["DEV-902","DEV-937","DEV-972"]}'

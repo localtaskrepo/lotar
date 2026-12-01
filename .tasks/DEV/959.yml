@@ -1,0 +1,205 @@
+title: 'Agent queue: hold several providers in one step, so no job starts between two holds'
+status: Done
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-11-30T19:42:05.224590+00:00
+modified: 2026-11-30T22:20:21.978513+00:00
+relationships:
+  related:
+  - standards:STD-418
+  - DEV-958
+comments:
+- date: 2026-11-30T19:45:22.374761+00:00
+  author: codex
+  text: Reproducing the stopped-worker race at both public entry points. The batch will use one queue lock and one sidecar replacement, then wake the worker.
+- date: 2026-11-30T19:51:54.413207+00:00
+  author: codex
+  text: The four focused tests pass with the atomic hold write. In two disposable queues on installed v0.16.4, the other provider started as soon as the first hold woke the worker. With the batch, both provider orders kept both jobs queued after the worker started. Lint passed after the CLI parsing adjustment. The full test and smoke gates are running before the signed commit.
+- date: 2026-11-30T20:50:44.133756+00:00
+  author: claude
+  text: 'Stalled since 2026-11-30T19:51Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review on Codex"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-30T20:52:39.870327+00:00
+  author: codex
+  text: 'Review: passed (self-review). Replayed STD-418 comment #10 in disposable stopped queues against the installed v0.16.4 and signed fix 2fbe535ec. With v0.16.4, whichever provider was held first, the other job started and only one remained pending. With one batch on the fix, neither job started and both remained pending with distinct deadlines in both provider orders. The CLI and HTTP regressions also proved dispatch resumes for just the provider released. Invalid batches and a failed sidecar write preserved existing holds. Lint, the full test suite, and all 416 browser smoke tests passed.'
+- date: 2026-11-30T22:19:41.258729+00:00
+  author: codex
+  text: |-
+    Shipped in v0.16.5 and verified on this Mac. Signed fix `2fbe535ec` and release commit `f5c52dc1` are on GitHub main.
+
+    STD-418 can set both providers’ deadlines in one CLI call. Substitute the actual reset times for the examples:
+
+    ```sh
+    lotar agent queue hold --hold claude 2026-12-01T16:00:00Z --hold codex 2026-12-01T17:00:00Z
+    ```
+
+    The equivalent request is `POST /api/agent-queue/hold` with this JSON body:
+
+    ```json
+    {"holds":[{"provider":"claude","until":"2026-12-01T16:00:00Z"},{"provider":"codex","until":"2026-12-01T17:00:00Z"}]}
+    ```
+
+    The installed Homebrew binary kept both jobs pending in the stopped-queue replay in both provider orders. The CLI and HTTP regressions verified that releasing Codex lets its job run while Claude stays pending. An invalid HTTP batch and a failed CLI write each preserved the prior holds. Lint, the full test suite, 416 browser smoke tests, GitHub QA, and all 20 Release jobs passed.
+releases:
+- 18
+description: |-
+  With both providers low, a queued job can start between two provider holds. `lotar agent queue hold` takes one provider per call, releases the queue lock, and can wake the worker after each write. The standards credit script (STD-418) must hold Claude and Codex together when both are low, and today it can't.
+
+  Found in the review of standards STD-418 (2026-11-30, comments #9 and #10 there). In a disposable stopped queue with lotar v0.16.4, a command job ran between the writes in both orders. After a Claude-first hold a Codex job ran; after a Codex-first hold a Claude job ran.
+
+  ## Fix
+  - One hold call sets several providers' deadlines, each with its own reset, under one queue lock, and wakes dispatch only after all are written. For example, repeatable `--provider <name> --until <time>` pairs, or a JSON body on the API.
+  - A failed write sets none of them.
+  - Keep the one-provider form working.
+
+  ## Done when
+  - [ ] A test with a queued job for each provider and a stopped worker: one call holding both starts neither job.
+  - [ ] CLI, API and docs show the multi-provider form.
+  - [ ] Released as a patch, so standards STD-418 can use it.
+history:
+- at: 2026-11-30T19:42:05.642837+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-30T19:42:23.857678+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["standards:STD-418"]}'
+- at: 2026-11-30T19:45:22.264675+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: codex
+- at: 2026-11-30T19:45:22.324732+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T19:45:22.374761+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T19:51:54.413207+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T20:50:36.674860+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: codex
+- at: 2026-11-30T20:50:37.788215+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-11-30T20:50:44.133756+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-30T20:52:39.870327+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T20:59:46.902860+00:00
+  actor: codex
+  changes:
+  - field: releases
+    new: '#18'
+- at: 2026-11-30T20:59:49.631183+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-418"]}'
+    new: '{"related":["standards:STD-418","DEV-958"]}'
+- at: 2026-11-30T22:19:41.258729+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T22:19:41.592635+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: Reviewing
+    new: Done
+- at: 2026-11-30T22:20:11.239352+00:00
+  actor: codex
+  changes:
+  - field: comment#5
+    old: |-
+      Shipped in v0.16.5 and verified on this Mac. Signed fix `2fbe535ec` and release commit `f5c52dc1` are on GitHub main.
+
+      STD-418 can set both providers’ deadlines in one CLI call. Substitute the actual reset times for the examples:
+
+      ```sh
+      lotar agent queue hold --hold claude 2026-12-01T16:00:00Z --hold codex 2026-12-01T17:00:00Z
+      ```
+
+      The equivalent request is `POST /api/agent-queue/hold` with this JSON body:
+
+      ```json
+      {"holds":[{"provider":"claude","until":"2026-12-01T16:00:00Z"},{"provider":"codex","until":"2026-12-01T17:00:00Z"}]}
+      ```
+
+      The installed Homebrew binary kept both jobs pending in the stopped-queue replay in both provider orders. The CLI and HTTP regressions also verified individual release and rollback on a write failure. Lint, the full test suite, 416 browser smoke tests, GitHub QA, and all 20 Release jobs passed.
+    new: |-
+      Shipped in v0.16.5 and verified on this Mac. Signed fix `2fbe535ec` and release commit `f5c52dc1` are on GitHub main.
+
+      STD-418 can set both providers’ deadlines in one CLI call. Substitute the actual reset times for the examples:
+
+      ```sh
+      lotar agent queue hold --hold claude 2026-12-01T16:00:00Z --hold codex 2026-12-01T17:00:00Z
+      ```
+
+      The equivalent request is `POST /api/agent-queue/hold` with this JSON body:
+
+      ```json
+      {"holds":[{"provider":"claude","until":"2026-12-01T16:00:00Z"},{"provider":"codex","until":"2026-12-01T17:00:00Z"}]}
+      ```
+
+      The installed Homebrew binary kept both jobs pending in the stopped-queue replay in both provider orders. The CLI and HTTP regressions verified that either provider can be released on its own. An invalid HTTP batch and a failed CLI write each preserved the prior holds. Lint, the full test suite, 416 browser smoke tests, GitHub QA, and all 20 Release jobs passed.
+- at: 2026-11-30T22:20:21.978513+00:00
+  actor: codex
+  changes:
+  - field: comment#5
+    old: |-
+      Shipped in v0.16.5 and verified on this Mac. Signed fix `2fbe535ec` and release commit `f5c52dc1` are on GitHub main.
+
+      STD-418 can set both providers’ deadlines in one CLI call. Substitute the actual reset times for the examples:
+
+      ```sh
+      lotar agent queue hold --hold claude 2026-12-01T16:00:00Z --hold codex 2026-12-01T17:00:00Z
+      ```
+
+      The equivalent request is `POST /api/agent-queue/hold` with this JSON body:
+
+      ```json
+      {"holds":[{"provider":"claude","until":"2026-12-01T16:00:00Z"},{"provider":"codex","until":"2026-12-01T17:00:00Z"}]}
+      ```
+
+      The installed Homebrew binary kept both jobs pending in the stopped-queue replay in both provider orders. The CLI and HTTP regressions verified that either provider can be released on its own. An invalid HTTP batch and a failed CLI write each preserved the prior holds. Lint, the full test suite, 416 browser smoke tests, GitHub QA, and all 20 Release jobs passed.
+    new: |-
+      Shipped in v0.16.5 and verified on this Mac. Signed fix `2fbe535ec` and release commit `f5c52dc1` are on GitHub main.
+
+      STD-418 can set both providers’ deadlines in one CLI call. Substitute the actual reset times for the examples:
+
+      ```sh
+      lotar agent queue hold --hold claude 2026-12-01T16:00:00Z --hold codex 2026-12-01T17:00:00Z
+      ```
+
+      The equivalent request is `POST /api/agent-queue/hold` with this JSON body:
+
+      ```json
+      {"holds":[{"provider":"claude","until":"2026-12-01T16:00:00Z"},{"provider":"codex","until":"2026-12-01T17:00:00Z"}]}
+      ```
+
+      The installed Homebrew binary kept both jobs pending in the stopped-queue replay in both provider orders. The CLI and HTTP regressions verified that releasing Codex lets its job run while Claude stays pending. An invalid HTTP batch and a failed CLI write each preserved the prior holds. Lint, the full test suite, 416 browser smoke tests, GitHub QA, and all 20 Release jobs passed.

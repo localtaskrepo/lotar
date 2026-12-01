@@ -1,0 +1,135 @@
+title: 'Repo health 2026-11-29: Leftover worktree: /private/tmp/rev-DEV-777 and 2 more'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-11-29T18:02:53.697001+00:00
+modified: 2026-11-30T23:43:55.712785+00:00
+relationships:
+  depends_on:
+  - DEV-815
+  - DEV-820
+  related:
+  - DEV-815
+  - DEV-820
+comments:
+- date: 2026-11-29T22:17:19.096659+00:00
+  author: claude
+  text: 'Chief of staff 2026-11-29: the DEV-815 and DEV-820 worktrees hold commits that never reached main although both tickets were Done; both are back to Todo for @fix to merge. Remove those two worktrees only after their commits are on main.'
+- date: 2026-11-30T23:39:12.817475+00:00
+  author: codex
+  text: |-
+    Cleanup waits for DEV-815 and DEV-820 to land on main.
+
+    - DEV-815 is active and `2aaa1b4e6` is still off `main`. I asked its running fix agent about any need to keep the worktree after merge.
+    - DEV-820 is still queued for work and `dde9de015` is off `main`. The repo-health check still lists its worktree.
+    - Git no longer lists `/private/tmp/rev-DEV-777`, and the repo-health check no longer flags it. I left its remaining task files and build artifacts in place because I could not verify what happened to the two edits from the original report.
+    - Added both dependencies and the `waits` tag. The job will move this ticket to `Blocked`. No source files changed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: DEV-820 still listed; DEV-777 and active DEV-815 absent
+    next: When DEV-815 and DEV-820 are done, verify their work is on main and the worktrees are clean and idle, remove any still registered, and rerun the repo-health check.
+- date: 2026-11-30T23:43:40.553244+00:00
+  author: codex
+  text: |-
+    DEV-815 needs its worktree through review and integration.
+
+    - The fix agent confirmed normal cleanup can follow once its work is on `main` and the worktree is clean and idle.
+    - Verified `refs/backup/DEV-815/pre-rebase` points to the original commit, `2aaa1b4e6`.
+    - Cleanup still waits for DEV-815 and DEV-820.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33e057167f913206b175c4338fc5eda0195ce6fb80f473f09e131502b62132f8
+description: |-
+  3 findings of the daily repo-health run on 2026-11-29 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  ## Leftover worktree: /private/tmp/rev-DEV-777
+
+  /private/tmp/rev-DEV-777 (detached): 2 uncommitted changes; no work since 2026-11-25 (git -C /private/tmp/rev-DEV-777 status; git -C /private/tmp/rev-DEV-777 log main..)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[worktree:/private/tmp/rev-DEV-777]` while the problem is there.
+
+  Done when: The worktree is removed (git worktree remove) and nothing in it was lost: its commits are merged or on a pushed branch, its uncommitted changes committed or dropped with the owner's OK. A worktree a tool still uses stays; say so in a comment and ask the owner (HelpNeeded) whether to keep it.
+
+  ## Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-815
+
+  /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-815 (agent/DEV-815): 1 commits not in main; no work since 2026-11-25 (git -C /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-815 status; git -C /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-815 log main..)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[worktree:/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-815]` while the problem is there.
+
+  Done when: The worktree is removed (git worktree remove) and nothing in it was lost: its commits are merged or on a pushed branch, its uncommitted changes committed or dropped with the owner's OK. A worktree a tool still uses stays; say so in a comment and ask the owner (HelpNeeded) whether to keep it.
+
+  ## Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-820
+
+  /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-820 (agent/DEV-820): 1 commits not in main; no work since 2026-11-25 (git -C /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-820 status; git -C /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-820 log main..)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[worktree:/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-820]` while the problem is there.
+
+  Done when: The worktree is removed (git worktree remove) and nothing in it was lost: its commits are merged or on a pushed branch, its uncommitted changes committed or dropped with the owner's OK. A worktree a tool still uses stays; say so in a comment and ask the owner (HelpNeeded) whether to keep it.
+tags:
+- health
+- waits
+custom_fields:
+  finding: health:2026-11-29
+  finding_seen: 2026-12-01
+history:
+- at: 2026-11-29T18:02:55.349617+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-815","DEV-820"]}'
+- at: 2026-11-29T18:02:56.649007+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-29T22:17:19.096659+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-30T23:36:30.861437+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:36:37.194837+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33e057167f913206b175c4338fc5eda0195ce6fb80f473f09e131502b62132f8
+- at: 2026-11-30T23:38:47.447662+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-815","DEV-820"]}'
+    new: '{"depends_on":["DEV-815"],"related":["DEV-815","DEV-820"]}'
+- at: 2026-11-30T23:38:51.908565+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-815"],"related":["DEV-815","DEV-820"]}'
+    new: '{"depends_on":["DEV-815","DEV-820"],"related":["DEV-815","DEV-820"]}'
+- at: 2026-11-30T23:38:55.616110+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-11-30T23:39:12.817475+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T23:43:40.553244+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T23:43:55.712785+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

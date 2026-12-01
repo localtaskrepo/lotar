@@ -1,0 +1,224 @@
+title: Agents page job list takes over 15 seconds on the standards server
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: codex
+assignee: '@review-after-claude'
+created: 2026-11-30T23:41:08.059404+00:00
+modified: 2026-12-01T17:22:44.724985+00:00
+relationships:
+  depends_on:
+  - standards:STD-451
+comments:
+- date: 2026-11-30T23:45:37.423522+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234529.387Z-14 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234529.387Z-14 why.'
+- date: 2026-12-01T16:12:29.646968+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161223.060Z-22 failed (lotar agent logs job-20261201T161223.060Z-22); @fix-retry retries it on branch agent/DEV-962.
+- date: 2026-12-01T16:13:14.727486+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261201T161309.671Z-32 failed again (lotar agent logs job-20261201T161309.671Z-32). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-12-01T16:13:40.934709+00:00
+  author: triage
+  text: |-
+    Waits for STD-451: both fix jobs failed on infrastructure, not the work.
+
+    - `job-20261201T161223.060Z-22` and `job-20261201T161309.671Z-32`: `T3 Code refused t3_thread_launch: Provider instance "claude" is disabled for project 60ce69a9-...`
+    - Fix tracked in standards STD-451; this ticket continues when it is done (Prerequisites done).
+- date: 2026-12-01T16:13:43.424601+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-451. It starts once they are done.'
+- date: 2026-12-01T16:13:44.247020+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-962 yet. DEV-962 waits for standards:STD-451.'
+- date: 2026-12-01T17:22:30.970827+00:00
+  author: claude
+  text: |-
+    `GET /api/jobs` now keeps a short summary of each job log and rereads only the logs that changed.
+
+    - **Not reproduced today:** On 0.16.5, `GET /api/jobs` on 10.0.0.10:19305 answered in 0.15–0.25 s (5 tries). `?ticket_id=STD-208` answered in 0.21 s.
+    - **Slow phase:** Every request read and parsed all 1446 job logs (33 MB) in full, events included, and only then applied the `ticket_id` filter. Warm, that took about 0.16 s (`lotar agent list-jobs -n 100000`); the queue overview took 0.03 s. The 15 s was most likely this read on a machine under load: `standards.log` shows many memory holds on 11-30 and 12-01, and the 15-minute load average was 35. That cause isn't proven; I couldn't reproduce a cold cache (`purge` needs sudo).
+    - **Change:** `AgentLogService::load_job_summaries` caches each log by path, size and modification time. It keeps only the events a list row uses: the first start, the last message and the last event. `list_jobs_in` uses it; the other callers still read the full logs.
+    - **Measured** on a copy of the standards logs: the old 0.16.5 release build took 0.12–0.16 s per request. The new code, as a debug build, took 0.25 s for the first request and 0.07 s after.
+    - **Same list:** Both builds returned all 1446 jobs with identical JSON, and the `queue` field is still there. A new unit test checks that a changed log is read again and a removed log drops out of the list.
+  report:
+    commits:
+    - hash: '139400183'
+      what: GET /api/jobs reads job logs through a cache, reparses only changed logs
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_log_service
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev771|dev503|dev518|jobs/)'
+      result: passed
+      reason: 93 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge, then time GET /api/jobs on standards after a busy period once the release is installed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14b8b230cbc8423621ac6dd78859b8279f3fa916fcdef74005f6f7f24b4e3c02
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A325bd8b30e8e50dc60da0baeb9d6f4f93a49bdbf206b757ee9c82ea0c7ce4277
+description: |-
+  Observed 2026-11-30 while verifying standards:STD-208 on the installed LoTaR 0.16.5. Direct LAN GET /api/jobs on standards (10.0.0.10:19305) returned HTTP 200 with a 15.46 s time to first byte after repeated 5–8 s timeouts. The same server returned its root in 0.38 s and GET /api/jobs/get for one historical job in 0.14 s. The Agents page loads the list from GET /api/jobs. A ticket_id filter also exceeded 8 s and later returned 200. Cause is unverified.
+
+  Check: time direct GET /api/jobs with and without ticket_id on a repo with comparable history and queue state, and compare it with GET /api/jobs/get.
+
+  Done when: identify the slow phase, eliminate the reproduced delay, and verify the Agents list still includes historical records and the live queue.
+tags:
+- health
+- job-paused
+- fix-retried
+custom_fields:
+  finding: performance:agents-job-list
+history:
+- at: 2026-11-30T23:41:09.710928+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-30T23:45:33.935020+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:45:35.027554+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14b8b230cbc8423621ac6dd78859b8279f3fa916fcdef74005f6f7f24b4e3c02
+- at: 2026-11-30T23:45:37.141092+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, job-paused
+- at: 2026-11-30T23:45:37.423522+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:12:28.230665+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, job-paused
+    new: health, job-paused, fix-retried
+- at: 2026-12-01T16:12:29.646968+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:14.228383+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-01T16:13:14.727486+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:37.144381+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"depends_on":["standards:STD-451"]}'
+- at: 2026-12-01T16:13:38.095833+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-01T16:13:40.934709+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:42.828689+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-01T16:13:43.424601+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:44.247020+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:53.237802+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-01T17:15:50.999220+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: claude
+- at: 2026-12-01T17:15:51.052237+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-12-01T17:15:55.082705+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A325bd8b30e8e50dc60da0baeb9d6f4f93a49bdbf206b757ee9c82ea0c7ce4277
+- at: 2026-12-01T17:22:30.970827+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:22:44.724985+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

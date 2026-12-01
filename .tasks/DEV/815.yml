@@ -1,16 +1,24 @@
 title: 'Web UI and CLI writes fail with ''sprints lock still busy'': the standards agent worker holds @sprints/.sprints.lock for up to 13.5 s at a time'
-status: Done
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-11-24T16:34:29.643432+00:00
+modified: 2026-12-01T19:28:28.180349+00:00
 relationships:
+  depends_on:
+  - standards:STD-451
+  blocks:
+  - DEV-947
   related:
   - DEV-643
   - DEV-808
   - DEV-804
   - DEV-837
+  - DEV-947
+  - DEV-940
+  - DEV-966
 comments:
 - date: 2026-11-23T05:18:17.237664+00:00
   author: claude
@@ -43,8 +51,135 @@ comments:
       result: not_run
       reason: needs the installed release
     next: After install, run the flock probe on standards/.tasks/@sprints/.sprints.lock under load and confirm no hold over 1 s
+- date: 2026-11-29T22:17:17.349051+00:00
+  author: claude
+  text: 'Found 2026-11-29 by the chief of staff (owner asked to catch up stuck work: "Catch up all now"): this ticket is Done, but its commit is only on its agent/ branch, not on main (git log main --grep empty; DEV-947 lists the leftover worktree). Back to Todo: rebase the branch onto main, run the checks and merge, or say in a comment why later work replaced it. DEV-947 must not drop the branch meanwhile.'
+- date: 2026-11-30T23:37:27.341318+00:00
+  author: codex
+  text: |-
+    The signed fix is still on `agent/DEV-815`, and main still needs it.
+
+    - `git merge-tree --write-tree main HEAD` found overlaps in `agent_job_service.rs` and `git.rs` after changes to the agent runner and Git timeouts.
+    - I’ll preserve `2aaa1b4e6`, rebase the fix in this worktree and rerun the targeted regressions before handoff.
+- date: 2026-11-30T23:45:11.877806+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T233607.897Z-1 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T233607.897Z-1 why.'
+- date: 2026-12-01T16:12:32.965634+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161221.332Z-21 failed (lotar agent logs job-20261201T161221.332Z-21); @fix-retry retries it on branch agent/DEV-815.
+- date: 2026-12-01T16:12:41.238687+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261201T161234.274Z-25 failed again (lotar agent logs job-20261201T161234.274Z-25). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-12-01T16:13:38.917816+00:00
+  author: triage
+  text: |-
+    Blocked on STD-451: both failed fix jobs died on infrastructure, not the work.
+
+    - `lotar agent logs job-20261201T161234.274Z-25` and `...-21`: "T3 Code refused t3_thread_launch: Provider instance "claude" is disabled for project".
+    - Tracked in STD-451 (https://standards.pyxzl.net/task/STD-451). This ticket continues when it is done (owner 2026-11-15 inbox-triage rule a).
+- date: 2026-12-01T16:13:40.819286+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-451. It starts once they are done.'
+- date: 2026-12-01T16:13:43.495445+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-815 yet. DEV-815 waits for standards:STD-451.'
+- date: 2026-12-01T17:18:20.825883+00:00
+  author: claude
+  text: |-
+    Fix ready to merge: STD-451 is done, and the fix is rebased on main and still passes.
+
+    - The earlier jobs failed on T3 (STD-451), not on the fix. They changed no files.
+    - Branch `agent/DEV-815` holds one signed commit, `b00d3f9cb`, on top of main `f5c52dc1b` (v0.16.5). No new changes were needed.
+    - `cargo nextest run -p lotar-core -p lotar-tasks -p lotar-agent -p lotar-lib --lib`: 912 passed. These include the debug lock check `check_no_storage_lock` and the lock-free tests.
+    - `npm run lint`: passed.
+    - Still open: the flock probe on standards. It needs a release that includes this fix.
+  report:
+    commits:
+    - hash: b00d3f9cb
+      what: lock fix, rebased on main f5c52dc1b (v0.16.5), signed
+    checks:
+    - command: cargo nextest run -p lotar-core -p lotar-tasks -p lotar-agent -p lotar-lib --lib
+      result: passed
+      reason: 912 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    - command: flock probe on standards
+      result: not_run
+      reason: needs the release with this fix installed
+    next: Merge agent/DEV-815, then after the release run the flock probe on standards (no hold over 1 s)
+- date: 2026-12-01T19:27:29.177953+00:00
+  author: codex
+  text: |-
+    Review: blocking. Relationship writes can still hold both locks during slow reads, and the debug guard and regression tests leave gaps.
+
+    - `crates/lotar-tasks/src/services/relationships.rs:313`: If a writer changes files between warm-up and lock acquisition, the locked load parses every changed file. A failed warm-up can also leave an empty cache and trigger a full parse. Release the locks, parse or refresh outside them, then reacquire and revalidate the hashes before using the inventory.
+    - `crates/lotar-tasks/src/services/relationships.rs:1344`: Task create/update still resolves new cross-repo references inside `stage_task_change`, after the transaction takes both locks. Selected repair apply also resolves cross-repo diagnostics under the locks via `selected_repair_plan` at line 1689. Resolve new references before locking and keep cross-repo diagnostics out of the locked repair planner.
+    - `crates/lotar-core/src/utils/git.rs:49`: The debug guard checks command construction. A command built before lock acquisition can still start under the locks via `output` or a raw command. The host probe also launches T3 without a guard at `crates/lotar-agent/src/services/agent_hosts.rs:327` and `:384`. Check at the launch boundaries for local and hosted commands.
+    - `crates/lotar-tasks/tests/common/dev15_relationship_cases.rs:1576`: The counter test covers dependency evaluation, check and graph, but omits repair preview and never pauses the slow step to prove another writer can take each lock. Add the requested independent lock probes, including the cache-miss and cross-repo edit cases.
+    - Read the ticket history, linked tickets, owner check decision, repository guidance and touched-file history on `main`. `npm ci` and `npm run lint` passed. The four targeted Rust library suites passed 912 tests. The release probe remains open. The diff changes Rust only. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: b00d3f9cb
+      what: signed fix reviewed against main e59077bb5
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks -p lotar-agent -p lotar-lib --lib
+      result: passed
+      reason: 912 passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    - command: Standards flock probe
+      result: not_run
+      reason: installed 0.16.5 predates the reviewed fix
+    next: Rework the remaining lock-held parse and lookup paths, move debug checks to child starts, and add the lock-contention regressions.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac511ed2234431868156fac482dcb0d600259367e18be7e2edbe853f3ad1d1a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa211dea8e956ef6b630e1b75252f3a1357f578af567d42555661049c94a11c3e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c9b5241b8b12b5c073895ab2364e476d3e961de2046027ce5c25e3cf3ac146
 description: |-
   The owner keeps getting sprint lock errors in the web UI (2026-11-22). Writes wait 2 s for `@sprints/.sprints.lock` (`acquire_storage_lock`, `DEFAULT_STORAGE_LOCK_WAIT`) and then fail with "Storage lock .../@sprints/.sprints.lock is still busy after 2 seconds".
 
@@ -67,6 +202,10 @@ description: |-
   - [x] A test holds each fixed slow step and checks that both locks stay free (as in `a_task_update_waits_for_the_registry_without_holding_the_storage_locks`); it fails before the fix.
   - [x] npm run lint, npm test and npm run smoke pass.
   - [ ] After the install (merge/release check, not this job): the flock probe on standards shows no hold over 1 s under load.
+tags:
+- job-paused
+- fix-retried
+- review-returned
 history:
 - at: 2026-11-22T22:13:05.495443+00:00
   actor: claude
@@ -202,3 +341,193 @@ history:
   - field: relationships
     old: '{"related":["DEV-643","DEV-808","DEV-804"]}'
     new: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837"]}'
+- at: 2026-11-29T18:02:55.346028+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837"]}'
+    new: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947"]}'
+- at: 2026-11-29T22:17:17.349051+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-29T22:17:17.858765+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Done
+    new: Todo
+  - field: assignee
+    new: claude
+- at: 2026-11-29T22:17:17.924350+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-11-29T22:18:45.685333+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947"]}'
+    new: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
+- at: 2026-11-30T23:36:13.333692+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:36:19.869066+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
+- at: 2026-11-30T23:37:27.341318+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T23:38:47.446751+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
+    new: '{"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
+- at: 2026-11-30T23:45:11.822842+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-30T23:45:11.877806+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:12:31.802206+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: job-paused
+    new: job-paused, fix-retried
+- at: 2026-12-01T16:12:32.965634+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:12:40.481017+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-01T16:12:41.238687+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:33.218157+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
+    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
+- at: 2026-12-01T16:13:34.203238+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-01T16:13:38.917816+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:39.948345+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-01T16:13:40.819286+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:43.495445+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:54.356193+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-01T16:14:49.300584+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
+    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966"]}'
+- at: 2026-12-01T17:15:49.739072+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: claude
+- at: 2026-12-01T17:15:49.795996+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-12-01T17:15:53.908034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa211dea8e956ef6b630e1b75252f3a1357f578af567d42555661049c94a11c3e
+- at: 2026-12-01T17:18:20.825883+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:18:31.363134+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-01T19:27:29.177953+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:27:33.182971+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: job-paused, fix-retried
+    new: job-paused, fix-retried, review-blocked
+- at: 2026-12-01T19:27:39.029842+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: job-paused, fix-retried, review-blocked
+    new: job-paused, fix-retried, review-returned
+- at: 2026-12-01T19:28:26.857812+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-01T19:28:28.180349+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c9b5241b8b12b5c073895ab2364e476d3e961de2046027ce5c25e3cf3ac146

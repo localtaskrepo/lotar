@@ -1,0 +1,125 @@
+title: Release v0.16.5
+status: Done
+priority: Medium
+type: Chore
+reporter: codex
+assignee: mallox
+created: 2026-11-30T19:17:20.696217+00:00
+modified: 2026-11-30T22:19:40.904183+00:00
+relationships:
+  related:
+  - DEV-959
+  - DEV-960
+comments:
+- date: 2026-11-30T20:59:47.454762+00:00
+  author: codex
+  text: 'Preflight: the only ticket on main since v0.16.4 is DEV-959. Added it to the v0.16.5 record (#18). The signed fix 2fbe535ec passed local lint, the full test suite, all 416 smoke tests, and both pre-push checks.'
+- date: 2026-11-30T21:35:03.296284+00:00
+  author: codex
+  text: 'Version bump: signed commit f5c52dc1 is on GitHub main. The build, lint, 2,736 Rust tests, 1,636 UI tests, 71 release/hook/seed tests, and 416 browser smoke tests passed for v0.16.5. The 390 px backlog drag passed in the full run. The Rust pre-push check passed.'
+- date: 2026-11-30T21:44:26.347073+00:00
+  author: codex
+  text: GitHub Quality Assurance passed on the exact release commit f5c52dc1. Eight jobs passed. The diff-based filter skipped the UI unit job for the version-only bump. The UI unit job passed on DEV-959 and all UI unit tests passed locally on the bump. https://github.com/localtaskrepo/lotar/actions/runs/46518232766
+- date: 2026-11-30T21:44:28.588474+00:00
+  author: codex
+  text: Signed tag v0.16.5 was verified locally and pushed to GitHub for f5c52dc1 after QA succeeded.
+- date: 2026-11-30T22:18:33.110924+00:00
+  author: codex
+  text: Release workflow passed all 20 jobs, including all builds, Developer ID signing and notarization, asset signing and upload, Linux packages, npm, crates.io, Docker, Homebrew, and Scoop. GitHub marks v0.16.5 Latest. https://github.com/localtaskrepo/lotar/actions/runs/46519885913
+- date: 2026-11-30T22:19:11.159232+00:00
+  author: codex
+  text: 'Installed with Homebrew. lotar --version reports 0.16.5. The binary passed strict codesign verification and shows Developer ID Application: Ravi Gairola (3HKD37M482) with identifier net.pyxzl.lotar. The installed CLI kept both jobs pending in the stopped-queue replay in both provider orders.'
+- date: 2026-11-30T22:19:40.473084+00:00
+  author: codex
+  text: 'Opened DEV-960 for v0.16.6 and added it to planned release record #19.'
+releases:
+- 18
+description: |-
+  Prepare the next LoTaR patch release using `.github/skills/release/SKILL.md` and `docs/release-guide.md`.
+
+  - Verify that the fixes for tickets waiting on this release are on `main` and add the tickets merged since `v0.16.4` to the release record.
+  - Bump the workspace crate versions and lockfile. Run `npm run lint`, `npm test`, and `npm run smoke`, then commit and push to `main`.
+  - Wait for GitHub QA on the release commit to pass. Push the signed tag and verify every Release workflow job succeeds.
+  - Install the release with `brew upgrade lotar` and verify its version and Developer ID signature. Mark the release record released, close this ticket, and open the next release ticket and record.
+
+  Tickets that need this installed version to finish should be Blocked and depend on this ticket via `lotar task relationships add DEV-N <this> --kind depends-on`. Closing this ticket hands those tickets back for verification.
+history:
+- at: 2026-11-30T19:17:21.165589+00:00
+  actor: codex
+  changes:
+  - field: releases
+    new: '#18'
+- at: 2026-11-30T19:17:35.675243+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      Prepare the next LoTaR patch release using `.github/skills/release/SKILL.md` and `docs/release-guide.md`.
+
+      - Verify that the fixes for tickets waiting on this release are on `main` and add the tickets merged since `v0.16.3` to the release record.
+      - Bump the workspace crate versions and lockfile. Run `npm run lint`, `npm test`, and `npm run smoke`, then commit and push to `main`.
+      - Wait for GitHub QA on the release commit to pass. Push the signed tag and verify every Release workflow job succeeds.
+      - Install the release with `brew upgrade lotar` and verify its version and Developer ID signature. Mark the release record released, close this ticket, and open the next release ticket and record.
+
+      Tickets that need this installed version to finish should be Blocked and depend on this ticket via `lotar task relationships add DEV-N <this> --kind depends-on`. Closing this ticket hands those tickets back for verification.
+    new: |-
+      Prepare the next LoTaR patch release using `.github/skills/release/SKILL.md` and `docs/release-guide.md`.
+
+      - Verify that the fixes for tickets waiting on this release are on `main` and add the tickets merged since `v0.16.4` to the release record.
+      - Bump the workspace crate versions and lockfile. Run `npm run lint`, `npm test`, and `npm run smoke`, then commit and push to `main`.
+      - Wait for GitHub QA on the release commit to pass. Push the signed tag and verify every Release workflow job succeeds.
+      - Install the release with `brew upgrade lotar` and verify its version and Developer ID signature. Mark the release record released, close this ticket, and open the next release ticket and record.
+
+      Tickets that need this installed version to finish should be Blocked and depend on this ticket via `lotar task relationships add DEV-N <this> --kind depends-on`. Closing this ticket hands those tickets back for verification.
+- at: 2026-11-30T20:59:47.175486+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T20:59:47.454762+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T20:59:49.628429+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-959"]}'
+- at: 2026-11-30T21:35:03.296284+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T21:44:26.347073+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T21:44:28.588474+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T22:18:33.110924+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T22:19:11.159232+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T22:19:11.285376+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-11-30T22:19:40.473084+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T22:19:40.904183+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-959"]}'
+    new: '{"related":["DEV-959","DEV-960"]}'

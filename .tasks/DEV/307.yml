@@ -1,7 +1,98 @@
 title: Board view columns overflow not handled well
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: mallox
+assignee: '@review-after-claude'
 created: 2026-11-06T01:19:00.724523+00:00
+modified: 2026-12-01T16:53:38.105544+00:00
+comments:
+- date: 2026-12-01T16:15:49.537873+00:00
+  author: claude
+  text: 'Backlog triage (STD-404): queued on @fix, tagged ui (before and after screenshots in the review).'
+- date: 2026-12-01T16:53:24.440650+00:00
+  author: claude
+  text: |-
+    Fixed: a plain mouse wheel now scrolls the Board columns dialog sideways, so columns on the right are reachable.
+
+    - `view/components/BoardColumnsDialog.vue`: a vertical wheel over the columns scrolls them sideways once they can't scroll further down (or up). Shift+wheel and trackpad sideways swipes keep the browser's handling.
+    - Tests: unit test in `view/__tests__/BoardColumnsDialog.spec.ts`; the smoke test `smoke/tests/ui.board-layout.smoke.spec.ts` now wheels the dialog in a 720px window.
+    - Screenshots, 12 statuses, after 10 wheel steps: before `DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png` (still at Backlog), after `DEV-307-after.5586967c227e53fad388703873fd65d0.png` (scrolled to Archived).
+    - Tagged `ui`; diff is 62 lines, so no `small-diff`.
+  report:
+    commits:
+    - hash: cd7d7fac8
+      what: mouse wheel scrolls the Board columns dialog sideways
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/BoardColumnsDialog.spec.ts
+      result: passed
+      reason: new test failed before the fix
+    - command: vitest smoke/tests/ui.board-layout.smoke.spec.ts (LOTAR_WEB_UI_PATH=target/web)
+      result: passed
+      reason: fails against the old embedded UI (scrollLeft 0)
+    - command: npm run lint:frontend, lint:js, fmt:js:check
+      result: passed
+    - command: cargo clippy / cargo fmt
+      result: not_run
+      reason: no Rust changed
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaefe3355e4ac1d973bed286fd611593efe8c1af8e0acdcf92900ae885806bde4
+- attachment: DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
+- attachment: DEV-307-after.5586967c227e53fad388703873fd65d0.png
 description: 'When you try to configure the board view and have a lot of columns, there is no easy way to scroll to the right with a normal mouse to manage the states at the right of the board. '
+tags:
+- ui
+history:
+- at: 2026-12-01T16:15:49.462879+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-01T16:15:49.537873+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:15:49.961780+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:50:33.891030+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:50:35.028033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaefe3355e4ac1d973bed286fd611593efe8c1af8e0acdcf92900ae885806bde4
+- at: 2026-12-01T16:53:17.544986+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
+- at: 2026-12-01T16:53:17.600998+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-after.5586967c227e53fad388703873fd65d0.png
+- at: 2026-12-01T16:53:24.440650+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:53:38.105544+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

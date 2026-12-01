@@ -1,0 +1,238 @@
+title: 'Comments draw charts: a chart code block rendered with lotar''s own chart components'
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-11-29T21:12:23.803808+00:00
+modified: 2026-12-01T17:30:17.426816+00:00
+relationships:
+  depends_on:
+  - standards:STD-451
+  related:
+  - DEV-952
+comments:
+- date: 2026-11-30T23:45:18.081460+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234503.377Z-8 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234503.377Z-8 why.'
+- date: 2026-12-01T16:13:05.593940+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161256.900Z-29 failed (lotar agent logs job-20261201T161256.900Z-29); @fix-retry retries it on branch agent/DEV-951.
+- date: 2026-12-01T16:13:43.876467+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261201T161338.087Z-38 failed again (lotar agent logs job-20261201T161338.087Z-38). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-12-01T16:16:48.619827+00:00
+  author: triage
+  text: |-
+    Blocked on STD-451: both failed jobs died on infrastructure, not the work.
+
+    - `job-20261201T161256.900Z-29` and `job-20261201T161338.087Z-38` ended with `T3 Code refused t3_thread_launch: Provider instance "claude" is disabled for project 60ce69a9-...`.
+    - Open ticket for it: https://standards.pyxzl.net/task/STD-451 (owner 2026-11-15, `docs/decisions/2026-11-15-inbox-triage.md`: infrastructure failures are not his question).
+    - Continues when STD-451 is done ("Prerequisites done").
+- date: 2026-12-01T16:16:50.107167+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-451. It starts once they are done.'
+- date: 2026-12-01T16:16:50.963961+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-951 yet. DEV-951 waits for standards:STD-451.'
+- date: 2026-12-01T17:30:01.037165+00:00
+  author: claude
+  text: |-
+    Charts in comments work: a ```chart block draws as a bar, line or pie chart in the web UI.
+
+    - STD-451 is Done, so the job went ahead (triage: "Continues when STD-451 is done").
+    - `view/utils/chartSpec.ts` parses the JSON spec (`type`, `x`, `series`, optional `title`, `unit`, `stacked`). A spec it can't draw shows as code with the reason, e.g. `Chart not drawn: series 1 has 1 values for 2 labels in "x".`
+    - `view/components/MarkdownChart.vue` draws with lotar's own components: `insights/ColumnChart` (bar), `insights/TrendChart` (line) and `PieChart` (pie). `MarkdownContent` splits the rendered HTML at top-level chart blocks, so the Comments tab, descriptions and question prompts all get charts. A question's chart shows above its options.
+    - Text views (`lotar show`, the CLI, MCP) are unchanged and keep the block as code. Values must be numbers, and labels show as text only.
+    - Limits: JSON only (`yaml` is just a dev dependency). Up to 4 series and 100 labels; a pie takes 1 series and up to 8 slices. Values must be 0 or more. A block inside a list or quote stays code.
+    - Docs: new "Charts" section in `docs/help/comment.md` with a copyable example.
+    - Tests: `view/__tests__/chartSpec.spec.ts` (parser, invalid specs, splitting) and chart cases in `view/__tests__/MarkdownContent.spec.ts`.
+    - Screenshots attached: `dev-951-charts-dark.png` (desktop, dark) and `dev-951-charts-phone-light.png` (390px, light).
+  report:
+    commits:
+    - hash: 7e6ac445e
+      what: DEV-951 chart code blocks in comments and descriptions
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts (all 147 UI spec files)
+      result: passed
+    - command: npm run lint:frontend (vue-tsc)
+      result: passed
+    - command: npx oxlint view; npx eslint view; prettier check
+      result: passed
+    - command: 'headless Playwright on a scratch workspace: light, dark, 390px'
+      result: passed
+    - command: npm run lint (Rust parts), test:rust, smoke
+      result: not_run
+      reason: no Rust or backend change; the merge runs the full suites
+    next: merge agent runs the full suites and lands agent/DEV-951
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac94730361fe45a8af2316ab03e5bdd724d737d8d1321db57629e5b39ef041e63
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c9924ae607082d275e534dcaba818598f32732507f181f9a9de39a3abd17455
+- attachment: dev-951-charts-dark.5048d71f6918ad0c66fdcbb8183808cc.png
+- attachment: dev-951-charts-phone-light.6c169ec13eee21c5c2504e3c1abf78f5.png
+description: |-
+  Agents report numbers to the owner in comments (costs, quota, reliability trends, the daily communication tally, measurements behind a question) as text and tables only: comments render Markdown (micromark, GFM) and images, no charts. lotar's web view already draws bar, pie and burndown charts (view/components/BarChart.vue, PieChart.vue, analytics/BurndownChart.vue). Owner 2026-11-29: "I'm wondering if graphing is something we should support better" (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
+
+  ## Proposal
+
+  - A fenced code block ```chart in a comment or description holds a small JSON (or YAML) spec, drawn with lotar's own chart components: `type` (bar, line, pie), `title`, `x` labels, `series` (name and values), optional `unit`. Anything the spec can't draw shows the block as code with the reason, never a broken page.
+  - Questions too: a chart in a question comment shows above its options.
+  - Text views (`lotar show`, the CLI, MCP, the inbox mirror) keep the block as code, so agents and older versions read the numbers.
+  - No script or HTML from the spec; values are numbers.
+
+  ## Done when
+
+  - [ ] A comment with a bar, a line and a pie chart block renders them in the Comments tab and the ticket view, in light and dark, and at phone width; a test covers the parser and an invalid spec.
+  - [ ] docs/help/comment.md (or a new charts page) gives the spec with an example agents can copy.
+tags:
+- job-paused
+history:
+- at: 2026-11-29T21:12:29.526598+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-952"]}'
+- at: 2026-11-30T23:45:11.686372+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:45:13.588734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac94730361fe45a8af2316ab03e5bdd724d737d8d1321db57629e5b39ef041e63
+- at: 2026-11-30T23:45:18.035287+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-30T23:45:18.081460+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:03.885473+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: job-paused
+    new: job-paused, fix-retried
+- at: 2026-12-01T16:13:05.593940+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:43.364610+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-01T16:13:43.876467+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:16:45.177469+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-952"]}'
+    new: '{"depends_on":["standards:STD-451"],"related":["DEV-952"]}'
+- at: 2026-12-01T16:16:46.227797+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-01T16:16:48.619827+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:16:49.627935+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-01T16:16:50.107167+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:16:50.963961+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:16:51.406774+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: job-paused, fix-retried
+    new: job-paused
+- at: 2026-12-01T17:20:58.594498+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-01T17:21:01.607992+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c9924ae607082d275e534dcaba818598f32732507f181f9a9de39a3abd17455
+- at: 2026-12-01T17:29:51.816519+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-charts-dark.5048d71f6918ad0c66fdcbb8183808cc.png
+- at: 2026-12-01T17:29:51.899508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-charts-phone-light.6c169ec13eee21c5c2504e3c1abf78f5.png
+- at: 2026-12-01T17:30:01.037165+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:30:17.426816+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

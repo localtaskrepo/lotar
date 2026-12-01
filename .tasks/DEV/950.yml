@@ -1,0 +1,340 @@
+title: 'Automation: a condition on open questions, so a rule fires when the last open question is answered'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-29T21:12:23.066224+00:00
+modified: 2026-12-01T19:27:08.006825+00:00
+relationships:
+  related:
+  - DEV-949
+  - DEV-973
+  - DEV-974
+  - DEV-967
+comments:
+- date: 2026-11-30T23:45:04.487674+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234406.740Z-7 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234406.740Z-7 why.'
+- date: 2026-12-01T16:13:11.391867+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161306.475Z-30 failed (lotar agent logs job-20261201T161306.475Z-30); @fix-retry retries it on branch agent/DEV-950.
+- date: 2026-12-01T16:50:58.440223+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261201T165055.436Z-54 failed again (lotar agent logs job-20261201T165055.436Z-54). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-12-01T16:51:33.982134+00:00
+  author: triage
+  text: |-
+    Blocked on LOCA-762: T3 Code refuses to launch the fix thread.
+
+    - Both fix jobs failed with `Provider instance "claude" is disabled for project 60ce69a9-...` (`lotar agent logs job-20261201T165055.436Z-54`), not on the work.
+    - The owner enables the provider in T3 Code (LOCA-762); this ticket continues when that is done.
+- date: 2026-12-01T16:51:35.226661+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: local:LOCA-762. It starts once they are done.'
+- date: 2026-12-01T16:51:35.915983+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-950 yet. DEV-950 waits for local:LOCA-762.'
+- date: 2026-12-01T17:20:39.192093+00:00
+  author: claude
+  text: 'Removed the infra dependency: T3 has nothing disabled. The jobs failed only because my fresh-credits requeue (STD-404) set --provider claude, and the 16:50 retry continued that session. Restarted in a fresh session on the fix profile''s own provider (claudeAgent).'
+- date: 2026-12-01T17:28:41.905821+00:00
+  author: claude
+  text: |-
+    Added the `questions: { open: ... }` condition: a `commented` rule now fires only on the answer that closes the last open question.
+
+    - `current: { questions: { open: 0 } }`, also bounds `open: { gt: 0 }` (`gte`, `lt`, `lte`, `equals`); counts as `lotar list --has question` does (`open_questions` in lotar-core), so a withdrawn question counts for nothing
+    - Decision: a condition, no `questions_answered` event: it composes with `comment: { answer: ... }` and needs no new hook
+    - `${{ticket.open_questions}}` template variable
+    - `lotar automation simulate` sees it through the ticket's comments; `lotar config validate` refuses unknown keys under `questions` (`deny_unknown_fields`)
+    - Test `crates/lotar-lib/tests/dev950_open_questions_condition_test.rs`: 3 questions, 1 withdrawn, rule silent on 1st answer, fires once on the last; simulate; bounds; validate
+    - Docs: `docs/help/automation.md` (Comment conditions, template table), `docs/help/comment.md`
+    - Not built: the web UI "2 of 3 answered" (proposal only, not in Done when)
+  report:
+    commits:
+    - hash: 4f84b45d1
+      what: 'questions: { open } automation condition, ${{ticket.open_questions}}, docs, tests'
+    checks:
+    - command: cargo nextest run --workspace -E 'test(dev950)'
+      result: passed
+      reason: 2 tests
+    - command: cargo nextest run --workspace -E 'test(/automation|template|question|dev950/)'
+      result: passed
+      reason: 230 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it; no UI change
+    next: 'Review, then merge. Web UI ''2 of 3 answered'' from the proposal is not in Done when and not built: a follow-up if wanted.'
+- date: 2026-12-01T19:02:54.627841+00:00
+  author: claude
+  text: |-
+    Review: passed. `4f84b45d1` does what "Done when" asks; two minor follow-ups filed.
+
+    - Read: the diff, the ticket, `open_questions` in `crates/lotar-core/src/types.rs:530` (it skips deleted comments, so a withdrawn question counts for nothing), `automation_validation.rs`, the web rule editor (`view/utils/automationRules.ts`: `current` is YAML-only, so the editor can't break the new key). The one new commit on main (`e59077bb5`, STD-423) touches none of these files.
+    - Done when: the `commented` rule with `current: { questions: { open: 0 } }` stays silent on the first answer and fires once on the last, with one question withdrawn (`dev950_open_questions_condition_test.rs`). `simulate` sees the condition, `config validate` rejects a misspelled key, and both help pages describe it.
+    - Decision on a condition instead of a `questions_answered` event: the ticket left this to the fix, and the fix explains its choice.
+    - `npm ci` passed. The targeted tests, clippy and formatting checks passed.
+    - Minor: [DEV-973](https://lotar.pyxzl.net/task/DEV-973): the "2 of 3 answered" line in the web UI was in the proposal but isn't built.
+    - Minor: [DEV-974](https://lotar.pyxzl.net/task/DEV-974): `config validate` reports a misspelled key only as `data did not match any variant of untagged enum AutomationRuleSet`. This was already so before the change.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev950
+      result: passed
+      reason: 2 tests
+    - command: cargo clippy -p lotar-agent -p lotar-lib --all-targets -D warnings
+      result: passed
+    - command: rustfmt --check / prettier --check on changed files
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them
+- date: 2026-12-01T19:19:39.225584+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the check `npm run -s smoke` failed, and again when rerun on its own:\n```\n    \e[90m117|\e[39m     \e[35mreturn\e[39m ticketChip\e[33m;\e[39m\n    \e[90m118|\e[39m }\n\e[90m \e[2m❯\e[22m tests/ui.agent-jobs.smoke.spec.ts:\e[2m1066:27\e[22m\e[39m\n\e[90m \e[2m❯\e[22m helpers/ui.ts:\e[2m112:20\e[22m\e[39m\n\e[90m \e[2m❯\e[22m withBrowser helpers/ui.ts:\e[2m92:20\e[22m\e[39m\n\e[90m \e[2m❯\e[22m tests/ui.agent-jobs.smoke.spec.ts:\e[2m1051:17\e[22m\e[39m\n\n\e[31m\e[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯\e[22m\e[39m\n\n\e[41m\e[1m FAIL \e[22m\e[49m \e[30m\e[42m wall-clock \e[49m\e[39m tests/ui.relationships.smoke.spec.ts\e[2m > \e[22mUI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9)\e[2m > \e[22mpreviews a problem-card fix and changes only that reciprocal assertion after confirmation\n\e[31m\e[1mTimeoutError\e[22m: page.waitForFunction: Timeout 30000ms exceeded.\e[39m\n\e[36m \e[2m❯\e[22m openThenWriteRelationships tests/ui.relationships.smoke.spec.ts:\e[2m74:16\e[22m\e[39m\n    \e[90m 72|\e[39m     await page.waitForFunction(() => (window as Window & { sseOpen?: b…\n    \e[90m 73|\e[39m     \e[35mawait\e[39m \e[34mwriteRelationships\e[39m(workspace\e[33m,\e[39m id\e[33m,\e[39m value)\e[33m;\e[39m\n    \e[90m 74|\e[39m     \e[35mawait\e[39m page\e[33m.\e[39m\e[34mwaitForFunction\e[39m(\n    \e[90m   |\e[39m                \e[31m^\e[39m\n    \e[90m 75|\e[39m         (task) => (window as Window & { taskUpdates?: string[] }).task…\n    \e[90m 76|\e[39m         id\e[33m,\e[39m\n\e[90m \e[2m❯\e[22m tests/ui.relationships.smoke.spec.ts:\e[2m1406:21\e[22m\e[39m\n\e[90m \e[2m❯\e[22m helpers/ui.ts:\e[2m112:20\e[22m\e[39m\n\e[90m \e[2m❯\e[22m withBrowser helpers/ui.ts:\e[2m92:20\e[22m\e[39m\n\e[90m \e[2m❯\e[22m tests/ui.relationships.smoke.spec.ts:\e[2m1405:17\e[22m\e[39m\n\n\e[31m\e[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯\e[22m\e[39m\n\n\n\e[2m Test Files \e[22m \e[1m\e[31m3 failed\e[39m\e[22m\e[2m | \e[22m\e[1m\e[32m116 passed\e[39m\e[22m\e[90m (119)\e[39m\n\e[2m      Tests \e[22m \e[1m\e[31m3 failed\e[39m\e[22m\e[2m | \e[22m\e[1m\e[32m413 passed\e[39m\e[22m\e[90m (416)\e[39m\n\e[2m   Start at \e[22m 11:17:16\n\e[2m   Duration \e[22m 142.71s\e[2m (tests 92%, import 6%, setup 1%)\e[22m\n```.\n\n- Rebased `agent/DEV-950` onto `main` (`e59077bb5ef9`): `cec6b5fe02ec`\n- The install `npm ci` passed\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` failed, then passed when rerun on its own. Its first run's output:\n```\n    assertion `left == right` failed: FOL's lines in order, OTHER's filtered out: [(\"ready\", Object {}), (\"agent_job_started\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"running\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": Null, \"exit_code\": Null, \"sequence\": Number(1), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Null}), (\"agent_job_message\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"running\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": Null, \"exit_code\": Null, \"sequence\": Number(2), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"hello\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Null}), (\"agent_job_progress\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"running\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": Null, \"exit_code\": Null, \"sequence\": Number(3), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"Bash: ls\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Null}), (\"agent_job_question\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"running\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": Null, \"exit_code\": Null, \"sequence\": Number(4), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"Allow?\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Object {\"request\": String(\"\"), \"title\": String(\"Allow?\"), \"options\": Array []}}), (\"agent_job_completed\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"completed\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": String(\"2026-11-21T10:01:00Z\"), \"exit_code\": Number(0), \"sequence\": Number(5), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Null})]\n      left: [\"ready\", \"agent_job_started\", \"agent_job_message\", \"agent_job_progress\", \"agent_job_question\", \"agent_job_completed\"]\n     right: [\"agent_job_started\", \"agent_job_message\", \"agent_job_progress\", \"agent_job_question\", \"agent_job_completed\"]\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n  Cancelling due to test failure: \n────────────\n     Summary [ 266.311s] 2738 tests run: 2737 passed, 1 failed, 0 skipped\n        FAIL [   3.067s] (2738/2738) lotar-lib::integration web_api_integration_test::sse_streams_job_log_lines_another_process_appends\n  stdout ───\n\n    running 1 test\n    test web_api_integration_test::sse_streams_job_log_lines_another_process_appends ... FAILED\n\n    failures:\n\n    failures:\n        web_api_integration_test::sse_streams_job_log_lines_another_process_appends\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1734 filtered out; finished in 3.05s\n\n  stderr ───\n\n    thread 'web_api_integration_test::sse_streams_job_log_lines_another_process_appends' (484806200) panicked at crates/lotar-lib/tests/web_api_integration_test.rs:1274:5:\n    assertion `left == right` failed: FOL's lines in order, OTHER's filtered out: [(\"ready\", Object {}), (\"agent_job_started\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"running\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": Null, \"exit_code\": Null, \"sequence\": Number(1), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Null}), (\"agent_job_message\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"running\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": Null, \"exit_code\": Null, \"sequence\": Number(2), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"hello\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Null}), (\"agent_job_progress\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"running\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": Null, \"exit_code\": Null, \"sequence\": Number(3), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"Bash: ls\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Null}), (\"agent_job_question\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"running\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": Null, \"exit_code\": Null, \"sequence\": Number(4), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"Allow?\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Object {\"request\": String(\"\"), \"title\": String(\"Allow?\"), \"options\": Array []}}), (\"agent_job_completed\", Object {\"id\": String(\"job-fol\"), \"ticket_id\": String(\"FOL-1\"), \"runner\": String(\"claude\"), \"agent\": Null, \"status\": String(\"completed\"), \"created_at\": String(\"2026-11-21T10:00:00Z\"), \"started_at\": String(\"2026-11-21T10:00:00Z\"), \"finished_at\": String(\"2026-11-21T10:01:00Z\"), \"exit_code\": Number(0), \"sequence\": Number(5), \"at\": String(\"2026-11-21T10:00:00Z\"), \"message\": String(\"\"), \"tool\": Null, \"plan\": Null, \"transcript\": Null, \"worktree_path\": Null, \"worktree_branch\": Null, \"model\": Null, \"effort\": Null, \"usage\": Null, \"question\": Null})]\n      left: [\"ready\", \"agent_job_started\", \"agent_job_message\", \"agent_job_progress\", \"agent_job_question\", \"agent_job_completed\"]\n     right: [\"agent_job_started\", \"agent_job_message\", \"agent_job_progress\", \"agent_job_question\", \"agent_job_completed\"]\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\nerror: test run failed\n```"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run; the rerun passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: rerun
+    - command: npm run -s smoke
+      result: failed
+      reason: first run
+    - command: npm run -s smoke
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c11d25231f35136ec35922d385a8eb8b7be8bda80d37e15ad7bbb265624a199
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f9bbde4aceb9aed674f33cd3ab9381f2416475df2c9b42789ea3e90710f696f
+description: |-
+  A ticket that asks the owner several questions restarts its agent on his first answer: the rules that hand his comments to the ticket's agent fire on every answer, and lotar has no condition for "no question left open". Agents therefore pack several decisions into one prose comment (FND-27 four, STD-122 two); 34 tickets from 2026-11-15 to 2026-11-29 had two or more open questions at once (up to 6). Owner 2026-11-29: "encourage multiple questions instead of landing everything into one question. Instead maybe a new trigger that only fires when all questions are answered might be better" (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
+
+  ## Proposal
+
+  - A condition on the open questions of a ticket, usable under `current` and next to `comment: { answer: ... }`, e.g. `current: { questions: { open: 0 } }` (also `open: { gt: 0 }`). Open is as `lotar list --has question` counts it: a question comment no answer points to, not deleted.
+  - To decide in the fix: whether an event (`questions_answered`, fired by the answer that closes the last open question) reads better than the condition; the condition is enough for the standards rules.
+  - `${{ticket.open_questions}}` (count) for prompts and comments.
+  - The web UI shows "2 of 3 answered" on a ticket with several questions.
+
+  ## Done when
+
+  - [ ] A rule with `current: { questions: { open: 0 } }` on `commented` fires on the answer to the last open question and not on the earlier ones; a test covers it, also with a withdrawn question.
+  - [ ] `lotar automation simulate` and `lotar config validate` know the condition.
+  - [ ] docs/help/automation.md (Comment conditions) and comment.md describe it.
+tags:
+- fix-retried
+history:
+- at: 2026-11-29T21:12:30.429318+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-949"]}'
+- at: 2026-11-30T23:44:19.173372+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:44:28.101696+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c11d25231f35136ec35922d385a8eb8b7be8bda80d37e15ad7bbb265624a199
+- at: 2026-11-30T23:45:04.424155+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-30T23:45:04.487674+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:10.533709+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: job-paused
+    new: job-paused, fix-retried
+- at: 2026-12-01T16:13:11.391867+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:50:58.091938+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-01T16:50:58.440223+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:51:31.024726+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-949"]}'
+    new: '{"depends_on":["local:LOCA-762"],"related":["DEV-949"]}'
+- at: 2026-12-01T16:51:31.812558+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-01T16:51:33.982134+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:51:34.840557+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-01T16:51:35.226661+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:51:35.915983+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:51:45.190936+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-01T17:20:38.014586+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["local:LOCA-762"],"related":["DEV-949"]}'
+    new: '{"related":["DEV-949"]}'
+- at: 2026-12-01T17:20:39.192093+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:20:43.203338+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f9bbde4aceb9aed674f33cd3ab9381f2416475df2c9b42789ea3e90710f696f
+- at: 2026-12-01T17:28:41.905821+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:28:42.027431+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: job-paused, fix-retried
+    new: fix-retried
+- at: 2026-12-01T17:28:59.296828+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Reviewing
+  - field: assignee
+    new: claude
+- at: 2026-12-01T19:00:31.368553+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+- at: 2026-12-01T19:00:52.356952+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+  - field: assignee
+    new: claude
+- at: 2026-12-01T19:00:52.532610+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: claude
+    new: '@review-after-codex'
+- at: 2026-12-01T19:02:45.335353+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-949"]}'
+    new: '{"related":["DEV-949","DEV-973"]}'
+- at: 2026-12-01T19:02:46.844171+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-949","DEV-973"]}'
+    new: '{"related":["DEV-949","DEV-973","DEV-974"]}'
+- at: 2026-12-01T19:02:54.627841+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:03:00.475172+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-01T19:19:39.225584+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:27:08.006825+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-949","DEV-973","DEV-974"]}'
+    new: '{"related":["DEV-949","DEV-973","DEV-974","DEV-967"]}'

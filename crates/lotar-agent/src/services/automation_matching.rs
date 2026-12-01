@@ -352,6 +352,13 @@ fn matches_group(
         return false;
     }
 
+    // Counted on the task as it is now, like sprints (DEV-950).
+    if let Some(open) = group.questions.as_ref().and_then(|questions| questions.open.as_ref())
+        && !open.matches(crate::types::open_questions(&current.comments).len() as u64)
+    {
+        return false;
+    }
+
     if !matches_field_map(&group.fields, current, changes, mode, config, state) {
         return false;
     }

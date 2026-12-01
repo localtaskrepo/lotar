@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-27T22:24:41.944938+00:00
-modified: 2026-11-27T22:48:48.821107+00:00
+modified: 2026-11-29T22:18:45.686816+00:00
 relationships:
   blocks:
   - DEV-942
@@ -20,6 +20,9 @@ relationships:
   - DEV-934
   - DEV-942
   - DEV-943
+  - DEV-945
+  - DEV-946
+  - DEV-940
 comments:
 - date: 2026-11-27T22:26:42.443797+00:00
   author: claude
@@ -90,11 +93,16 @@ comments:
       result: passed
     - command: npm run -s smoke
       result: passed
+- date: 2026-11-28T02:37:39.990059+00:00
+  author: claude
+  text: 'Upstream, 2026-11-28: the auth_sessions growth is T3 Code issue #27117 (our numbers added: https://github.com/pingdotgg/t3code/issues/27117#issuecomment-7232486671). The missing `t3 thread list` filters are Discussion https://github.com/pingdotgg/t3code/discussions/44632; a maintainer closed the issue version, #41719, as a feature request. In the meantime, standards STD-393 archives threads settled for more than 7 days every day, so looks get smaller without a lotar change.'
 references:
 - file: crates/lotar-agent/src/services/agent_job_service/resumed.rs
 - file: crates/lotar-agent/src/services/agent_job_service/kept.rs
 - file: crates/lotar-agent/src/services/t3_thread_api.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7272a298d193cf07f46339460902a9eb559a0c5386d3f34db39e34e8a785eb8
+releases:
+- 15
 description: |-
   Every lotar server lists all of its project's T3 Code threads every 30 seconds, settled ones included, so the cost of each look grows with every job thread ever run. Measured on 2026-11-27 in a performance check from a standards thread. The owner picked "lotar perf ticket" on 2026-11-27, after reading the numbers below.
 
@@ -300,3 +308,30 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-11-28T02:37:39.990059+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-28T18:07:21.656722+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943"]}'
+    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945"]}'
+- at: 2026-11-28T18:08:50.737037+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945"]}'
+    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946"]}'
+- at: 2026-11-29T22:18:22.980336+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#15'
+- at: 2026-11-29T22:18:45.686816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946"]}'
+    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940"]}'

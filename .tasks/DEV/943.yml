@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-11-27T22:42:21.183627+00:00
-modified: 2026-11-27T23:12:13.497455+00:00
+modified: 2026-11-29T22:18:45.687699+00:00
 relationships:
   depends_on:
   - DEV-941
@@ -13,6 +13,7 @@ relationships:
   - DEV-941
   - DEV-747
   - DEV-942
+  - DEV-940
 comments:
 - date: 2026-11-27T22:42:53.954071+00:00
   author: claude
@@ -95,6 +96,8 @@ comments:
       result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b83916edbe1b418cbcf154eba87dfa938d42dbd0cd34105bad300a61acb2c96
+releases:
+- 15
 description: |-
   Found in the DEV-941 review (2026-11-27).
 
@@ -203,3 +206,14 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-11-29T22:18:23.108988+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#15'
+- at: 2026-11-29T22:18:45.687699+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-941"],"related":["DEV-941","DEV-747","DEV-942"]}'
+    new: '{"depends_on":["DEV-941"],"related":["DEV-941","DEV-747","DEV-942","DEV-940"]}'

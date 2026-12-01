@@ -1,13 +1,49 @@
 title: 'Commit references: link commits that mention a ticket ID'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@review-after-claude'
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-11-11T23:37:13.269882+00:00
+modified: 2026-12-01T16:32:14.509761+00:00
 comments:
 - date: 2026-11-11T23:37:13.269882+00:00
   text: 'claude: Use case from standards (STD-27, 2026-11-11): every commit in the owner''s repos already names its ticket ("STD-27 Ticket process ..."), and agents paste commit hashes into comments by hand. Linking commits that mention a ticket ID would make that automatic and let lotar show what landed for a ticket.'
+- date: 2026-12-01T16:15:45.861537+00:00
+  author: claude
+  text: 'Backlog triage (STD-404): agent-workable without the owner, so queued on @fix.'
+- date: 2026-12-01T16:31:59.659483+00:00
+  author: claude
+  text: |-
+    Timeline now shows commits that name the ticket ID, not just commits of the ticket file.
+
+    - Computed from git at read time instead of stored `commit` references: no hook, no `lotar git link`, nothing written to ticket files, so no idempotency or history noise. Shows in the task panel's timeline, `lotar task timeline` and MCP `task_timeline`.
+    - `AuditService::list_commits_mentioning` in `crates/lotar-lib/src/services/audit_service.rs`: `git log -E --grep` with a whole-word match (`DEV-29` doesn't match `DEV-297`); also IDs from `moved_from`; deduped against file commits.
+    - Not done from the proposal: a separate `commit` reference kind and `lotar task commits`; the timeline covers both kinds of commits. File a follow-up if those are still wanted.
+    - New test `timeline_lists_commits_naming_the_task` (`crates/lotar-lib/tests/task_history_git_test.rs`); docs: `docs/help/task.md`, `api-quick-reference.md`, `openapi.json`.
+    - Note: integration tests run `target/debug/lotar`; nextest doesn't rebuild it, so run `cargo build --bin lotar` first (the first run used a stale binary and failed as expected).
+  report:
+    commits:
+    - hash: eedc1fb9b
+      what: timeline lists commits whose message names the ticket ID
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration task_history_git_test
+      result: passed
+    - command: cargo nextest run --workspace timeline
+      result: passed
+    - command: cargo nextest run --workspace --all-features openapi
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
 description: |-
   Use case: in the home-network repo every change commit mentions its ticket (e.g. 'LOCA-59: ...'). lotar task history only lists commits that touched the ticket file, so the work done for a ticket is invisible from it.
 
@@ -21,3 +57,36 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-01T16:15:45.861537+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:15:46.544585+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:16:19.906569+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:16:22.539579+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
+- at: 2026-12-01T16:31:59.659483+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:32:14.509761+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

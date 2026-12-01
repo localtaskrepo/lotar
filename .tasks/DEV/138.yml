@@ -1,17 +1,64 @@
 title: Add unified read-only repository verification and pre-commit integration
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: mallox
+assignee: '@review-after-claude'
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-10-31T22:06:39.356545+00:00
+modified: 2026-12-01T16:38:00.457036+00:00
 relationships:
   related:
   - DEV-287
   - DEV-293
+  - DEV-968
+  - DEV-970
 comments:
 - date: 2026-10-23T00:02:51.786860+00:00
   text: 'Integration handoff: DEV-15,DEV-8,DEV-9 implemented and verified Done. Reuse services::relationships::check and nested task relationships check (nonzero for errors/incomplete, warning-only zero); do not parse display text. Shared graph/check/repair/mutate APIs and MCP tools now available. Actual self-use: DEV inventory complete with37 existing missing Related mirrors left unapplied; global+DEV config validate pass; scan --dry-run --modified-only found no TODOs. Scan preview still lacks fail-on-findings/staged-index semantics, so no unified verify/hook gate was claimed implemented. Existing checked-in precommit stashes/formats/stages/checkouts and was NOT run or reconfigured. Own project safe hook adoption/replacement stays explicit acceptance criterion here. Verification reads may initialize ignored advisory synchronization metadata inside existing roots only (no absent roots or task/config/history/journal mutation); define immutable staged-snapshot behavior and warning policy for unified gate. Preserve Git/index/config/stash and partially staged files; installation remains separately authorized. No Git/config/hook changes made in dependency work.'
+- date: 2026-12-01T16:15:47.131866+00:00
+  author: claude
+  text: 'Backlog triage (STD-404): agent-workable without the owner, so queued on @fix.'
+- date: 2026-12-01T16:34:39.258415+00:00
+  author: claude
+  text: |-
+    Added `lotar verify`: one read-only gate for config, relationships and TODO comments; the pre-commit hook uses it.
+
+    - `lotar verify` checks the working tree; `--staged` checks the Git index (a temp copy of staged task files, HEAD's, and staged source files). Partially staged files are judged by their staged part.
+    - Exit `0` passed, `1` blocking findings, `2` could not verify. `--format json` gives sorted findings with `check`, `severity`, `code`, `location`, `pre_existing`, `blocking`.
+    - Warning policy: config and relationship errors block; repairable missing mirrors, config warnings and scanner findings (`untracked_todo`, `unknown_task`) warn; `--strict` makes warnings block.
+    - `--staged` marks task errors HEAD already has as `pre_existing` (not blocking): the DEV backlog has 69 such errors today, so only new ones stop a commit.
+    - Never repairs, creates tasks or writes source/config/index/stash/Git config; git runs with `GIT_OPTIONAL_LOCKS=0`. Tests compare `.git/index`, `.git/config`, HEAD, stash and status byte for byte. The working-tree mode may add the relationship check's lock files (as `relationships check` does), nothing else.
+    - `.githooks/pre-commit` runs `lotar --tasks-dir <repo>/.tasks verify --staged` when `lotar help verify` works; no hook install or Git config change. About 3.5 s on this repo.
+    - Docs: `docs/help/verify.md`, `index.md`, `main.md`, `.githooks/SETUP.md`.
+    - Filed [DEV-968](https://lotar.pyxzl.net/task/DEV-968): the backlog links to deleted DEV-699/834/851/854 and to local TEST-1/TEST-2.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: a6f8fd93a
+      what: lotar verify (working tree and --staged), help page, pre-commit hook step, tests
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev138_/)'
+      result: passed
+      reason: 10 tests
+    - command: cargo nextest run --workspace -E 'test(/help|completion|command|docs|openapi/)'
+      result: passed
+      reason: 209 tests
+    - command: cargo clippy --all-targets --all-features -- -D warnings
+      result: passed
+    - command: cargo fmt --all --check
+      result: passed
+    - command: pre-commit hook end to end in a scratch repo
+      result: passed
+      reason: old lotar skips, broken link blocks, fix commits, no stash
+    - command: npm run lint:frontend
+      result: not_run
+      reason: no frontend files changed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge. The hook gates commits only once the lotar on PATH (Homebrew) has verify, i.e. after the next release.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 description: Requested alongside DEV-15/DEV-8/DEV-9. No top-level verify/validate command exists; config validate and scan --dry-run are separate. Implement one hook-friendly verification command reusing shared dependency integrity, global/all relevant project configuration validation, and scanner consistency checks. Deterministic JSON/text findings and exit 0 for clean, nonzero for blocking findings or execution failure; define warning policy and scanner fail-on-findings semantics rather than parsing preview text. Verification must never repair relationships, create tasks, rewrite source/configuration, stage/stash/checkout files or change Git config. Explicitly define working-tree versus staged/index validation and partial staging/cross-project target semantics; modified-only scanning is not staged validation. Replace or separate current .githooks/pre-commit mutating stash/fmt/add/checkout workflow with read-only validation and use the unified gate in this project. Existing local core.hooksPath=.githooks is not new authorization to install/change Git config. Test clean/failing exits, unreadable/corrupt/incomplete inputs, and exact no-write/index/config/stash invariants including partially staged files. Keep hook installation permission-gated. DEV-15 supplies dependency checker; ordinary scan writes and dry-run findings currently exit zero, so existing commands alone are not a complete pre-commit gate.
 history:
 - at: 2026-10-23T00:02:51.786860+00:00
@@ -30,3 +77,66 @@ history:
   - field: relationships
     old: '{"related":["DEV-287"]}'
     new: '{"related":["DEV-287","DEV-293"]}'
+- at: 2026-12-01T16:15:47.131866+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:15:47.725150+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:16:21.765474+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:16:24.768080+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
+- at: 2026-12-01T16:34:24.818132+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-287","DEV-293"]}'
+    new: '{"related":["DEV-287","DEV-293","DEV-968"]}'
+- at: 2026-12-01T16:34:39.258415+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:34:40.220273+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-287","DEV-293","DEV-968"]}'
+    new: '{"related":["DEV-287","DEV-293","DEV-968","TEST-1","TEST-2"]}'
+- at: 2026-12-01T16:34:58.665063+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-01T16:37:41.699871+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-287","DEV-293","DEV-968","TEST-1","TEST-2"]}'
+    new: '{"related":["DEV-287","DEV-293","DEV-968","TEST-2"]}'
+- at: 2026-12-01T16:37:42.663755+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-287","DEV-293","DEV-968","TEST-2"]}'
+    new: '{"related":["DEV-287","DEV-293","DEV-968"]}'
+- at: 2026-12-01T16:38:00.457036+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-287","DEV-293","DEV-968"]}'
+    new: '{"related":["DEV-287","DEV-293","DEV-968","DEV-970"]}'

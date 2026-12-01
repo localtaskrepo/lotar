@@ -166,6 +166,10 @@ pub struct AutomationConditionGroup {
     /// match on other events.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job: Option<AutomationJobCondition>,
+    /// Conditions on the ticket's questions as they are now (DEV-950), on
+    /// every event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub questions: Option<AutomationQuestionsCondition>,
     #[serde(default)]
     pub custom_fields: HashMap<String, AutomationFieldCondition>,
     #[serde(flatten)]
@@ -201,6 +205,54 @@ pub struct AutomationJobCondition {
     /// has no value (`exists: false`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pause: Option<AutomationFieldCondition>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AutomationQuestionsCondition {
+    /// How many question comments no answer points to, as
+    /// `lotar list --has question` counts them: `open: 0` or
+    /// `open: { gt: 0 }`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open: Option<AutomationCountCondition>,
+}
+
+/// A count: a number it must equal, or bounds.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum AutomationCountCondition {
+    Equals(u64),
+    Range(AutomationCountRange),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AutomationCountRange {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equals: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gt: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gte: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lt: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lte: Option<u64>,
+}
+
+impl AutomationCountCondition {
+    pub fn matches(&self, count: u64) -> bool {
+        match self {
+            Self::Equals(expected) => count == *expected,
+            Self::Range(range) => {
+                range.equals.is_none_or(|bound| count == bound)
+                    && range.gt.is_none_or(|bound| count > bound)
+                    && range.gte.is_none_or(|bound| count >= bound)
+                    && range.lt.is_none_or(|bound| count < bound)
+                    && range.lte.is_none_or(|bound| count <= bound)
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]

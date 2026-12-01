@@ -1,0 +1,87 @@
+title: 'Repo health 2026-12-01: Done ticket has an unchecked delivery item: DEV-725 and 1 more'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-01T16:05:17.550697+00:00
+modified: 2026-12-01T16:06:59.143936+00:00
+relationships:
+  related:
+  - DEV-651
+  - DEV-725
+  - DEV-658
+comments:
+- date: 2026-12-01T16:06:48.120708+00:00
+  author: claude
+  text: |-
+    Fixed without a commit: both releases were delivered, so I checked off their "Done when" items.
+
+    - DEV-725: tag `v0.15.6` is on origin, record 0.15.6 is released, and STD-273 and STD-259 are Done
+    - DEV-651: tag `v0.15.3` is on origin, record 0.15.3 is released (28 of 28), and DEV-658 exists
+    - Edited both descriptions with `lotar task edit -D -` in the main checkout. Only `.tasks` changed, and the worktree has no commits
+    - `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `done-unchecked`
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6980254bf47517f2582aeeee26b6dfc56d642792a6cbf4cc880edd9deb7521e3
+description: |-
+  2 findings of the daily repo-health run on 2026-12-01 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  ## Done ticket has an unchecked delivery item: DEV-725
+
+  DEV-725 (Release v0.15.6) is Done with an unchecked delivery item: "Signed tag `v0.15.6` pushed, release 0.15.6 marked released, the release guide's remaining steps done"
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[done-unchecked:DEV-725]` while the problem is there.
+
+  Done when: Verify the install, deployment or release and check off its item, or reopen the ticket if delivery is still open.
+
+  ## Done ticket has an unchecked delivery item: DEV-651
+
+  DEV-651 (Release v0.15.3) is Done with an unchecked delivery item: "Release record 0.15.3 exists and holds this ticket and every DEV ticket from `git log v0.15.2..main` that was in no release (`lotar list 'release:none"
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[done-unchecked:DEV-651]` while the problem is there.
+
+  Done when: Verify the install, deployment or release and check off its item, or reopen the ticket if delivery is still open.
+tags:
+- health
+custom_fields:
+  finding: health:2026-12-01
+history:
+- at: 2026-12-01T16:05:18.035216+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-651","DEV-725"]}'
+- at: 2026-12-01T16:05:18.545980+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:05:24.844815+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:05:27.645014+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6980254bf47517f2582aeeee26b6dfc56d642792a6cbf4cc880edd9deb7521e3
+- at: 2026-12-01T16:06:48.120708+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:06:48.446936+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-651","DEV-725"]}'
+    new: '{"related":["DEV-651","DEV-725","DEV-658"]}'
+- at: 2026-12-01T16:06:59.143936+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

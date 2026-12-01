@@ -4,4 +4,20 @@ priority: Medium
 type: Feature
 reporter: mallox
 created: 2026-11-12T01:26:11.679656+00:00
+modified: 2026-12-01T16:15:32.273945+00:00
+due_date: 2026-12-08
+comments:
+- date: 2026-12-01T16:15:32.273945+00:00
+  author: claude
+  text: 'Backlog triage (STD-404): due 2026-12-08. It''s the same idea as the owner''s ''one lotar for all projects'', which waits for his pick on standards STD-425. Decide after that.'
 description: Allow a meta view on all repos that combines all known tickets across all running repos and servers, so that a user can see directly everything that needs their attention. This doesn't have to be built into lotar, but could be a new tool like autospec, that we build as optional add-on for users that have many instances running (like we do). Ideally that would reuse the existing web ui to minimize having to reimplement features from there.
+history:
+- at: 2026-12-01T16:15:32.214580+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-08
+- at: 2026-12-01T16:15:32.273945+00:00
+  actor: claude
+  changes:
+  - field: comment_added

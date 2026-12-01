@@ -1245,7 +1245,9 @@ fn sse_streams_job_log_lines_another_process_appends() {
     let port = server.port();
     let kinds = "agent_job_started,agent_job_message,agent_job_progress,agent_job_question,agent_job_completed";
     let (mut sse, leftover) = open_sse(port, &format!("debounce_ms=10&kinds={kinds}&project=FOL&ready=1"));
-    let _ = read_sse_events(&mut sse, 1, Duration::from_millis(500), leftover);
+    // Waits for `ready` (it returns on it): under load it comes after 500ms
+    // and would land among the job's events.
+    let _ = read_sse_events(&mut sse, 1, Duration::from_secs(5), leftover);
 
     let append = |name: &str, text: &str| {
         std::fs::OpenOptions::new().create(true).append(true).open(logs.join(name)).unwrap().write_all(text.as_bytes()).unwrap();

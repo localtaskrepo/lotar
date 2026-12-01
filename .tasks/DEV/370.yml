@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: claude
 created: 2026-11-12T06:34:54.326999+00:00
-modified: 2026-11-14T00:20:35.515652+00:00
+modified: 2026-12-01T19:27:39.745516+00:00
 relationships:
   related:
   - DEV-369
@@ -14,6 +14,7 @@ relationships:
   - DEV-368
   - DEV-371
   - DEV-376
+  - DEV-972
 comments:
 - date: 2026-11-12T06:39:43.328867+00:00
   text: 'claude: Owner 2026-11-11 (mallox), on the trigger: ''we can use the depends on relationship between tickets to standardize the release trigger''. So the standard is: a ticket that waits for a release depends_on that release''s ticket, and closing the release ticket starts the checks of its dependents, found through that relationship (not through tags or a hand-kept list). Current dependents of DEV-369: DEV-361, DEV-364.'
@@ -159,3 +160,9 @@ history:
   changes:
   - field: releases
     new: '#1'
+- at: 2026-12-01T19:27:39.745516+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-369","DEV-361","DEV-364","DEV-368","DEV-371","DEV-376"]}'
+    new: '{"related":["DEV-369","DEV-361","DEV-364","DEV-368","DEV-371","DEV-376","DEV-972"]}'

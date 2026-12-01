@@ -1,0 +1,335 @@
+title: 'Measure T3 thread looks after the DEV-941 release: t3_thread_list calls and new auth_sessions rows per hour'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-11-28T18:08:49.965621+00:00
+modified: 2026-12-01T19:09:04.058921+00:00
+relationships:
+  depends_on:
+  - DEV-940
+  - standards:STD-451
+  related:
+  - DEV-941
+  - DEV-945
+comments:
+- date: 2026-11-28T18:09:18.044995+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-946. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-11-28T18:09:29.385375+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-946. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-11-28T18:10:05.677035+00:00
+  author: claude
+  text: |-
+    Waits for the v0.16.2 release (DEV-940): nothing to measure yet.
+
+    - `git tag --contains 1a7112098` lists no tag; latest is `v0.16.1`, and `/opt/homebrew/bin/lotar --version` is `0.16.1`, so running jobs still use `t3 thread list`.
+    - DEV-940 (Release v0.16.2) is Todo, assigned to mallox: added depends-on DEV-940 and tag `waits`.
+    - Next: once v0.16.2 is installed and agent jobs have run for an hour, count `t3_thread_list` calls and new "t3 thread cli" `auth_sessions` rows per hour and compare with DEV-941's numbers.
+- date: 2026-11-28T18:11:16.577900+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-946 after `lotar trust`: its run command was skipped at 2026-11-28T18:09:14.346675+00:00.'
+- date: 2026-11-28T18:11:23.028599+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-946 after `lotar trust`: its run command was skipped at 2026-11-28T18:09:25.790529+00:00.'
+- date: 2026-11-30T23:45:31.441573+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234520.797Z-11 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234520.797Z-11 why.'
+- date: 2026-12-01T16:12:39.444409+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161230.937Z-24 failed (lotar agent logs job-20261201T161230.937Z-24); @fix-retry retries it on branch agent/DEV-946.
+- date: 2026-12-01T16:13:22.454388+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261201T161315.670Z-34 failed again (lotar agent logs job-20261201T161315.670Z-34). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-12-01T16:13:53.910038+00:00
+  author: triage
+  text: |-
+    Blocked on STD-451: T3 Code refuses to launch the fix jobs, not a fault of this ticket.
+
+    - Both failed jobs (`job-20261201T161230.937Z-24`, `job-20261201T161315.670Z-34`) ended with `T3 Code refused t3_thread_launch: Provider instance "claude" is disabled for project 60ce69a9-...`.
+    - Infrastructure failure, so no retry and no question for the owner (owner 2026-11-15, `docs/decisions/2026-11-15-inbox-triage.md`).
+    - Continues when STD-451 is done ("Prerequisites done").
+    - The ticket itself also waited on v0.16.2; `git tag --contains 1a7112098` now lists v0.16.2 to v0.16.5, installed lotar is 0.16.5, so the measurement can run after that.
+- date: 2026-12-01T16:13:55.195538+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-451. It starts once they are done.'
+- date: 2026-12-01T16:13:56.229210+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-946 yet. DEV-946 waits for standards:STD-451.'
+- date: 2026-12-01T19:08:20.981493+00:00
+  author: claude
+  text: |-
+    Measured on lotar 0.16.5: lotar's thread look now costs about 12 T3 sessions an hour, but harnessmux's per-job poll still starts `t3` every 2 s. Filed as [HARN-39](https://lotar.pyxzl.net/task/HARN-39).
+
+    - **Look, before** (DEV-941, 2026-11-27): 7,544 `t3_thread_list` calls in 88 min (about 5,100/h). The "t3 thread cli" rows in `auth_sessions` were 1,425 to 2,070/h on 2026-11-29 08 to 22 UTC.
+    - **Look, after** (lotar restarted on the release 2026-11-29 23 UTC): "lotar thread list" rows (the cached WebSocket session) are 12 to 28/h across all lotar processes since then, so about one per process an hour, as expected.
+    - `t3_thread_list` over the CLI, 2026-12-01 17:32 to 19:01 UTC (`server.trace.ndjson*`): 549 calls in 88 min (about 375/h, down 93%). None came from lotar. `ps` shows the `t3 thread list --project` runs come from `standards/scripts/repos.ts --fix --report`.
+    - No fallback: lotar never ran `t3 thread list` in 4 min of `ps` sampling. The workers' stderr goes to `/dev/null`, so the "logged once" fallback line can't be checked there.
+    - **Gap:** "t3 thread cli" rows are 140 to 250/h with no jobs running, but 1,000 to 3,800 per 10 min while jobs run (12,993 in the 2026-12-01 16:00 hour). The cause is harnessmux `src/backend/t3.rs` `show`: `t3 thread show --messages 20` every `POLL` (2 s) for each running t3 job, about 1,800 Electron starts an hour per job. 73 of those ran in 60 s of `ps` (parents: lotar agent workers).
+    - Nothing to change in lotar for this ticket: no files changed.
+  report:
+    checks:
+    - command: sqlite3 auth_sessions per hour by client_label (statev2.sqlite, read-only)
+      result: passed
+      reason: lotar thread list about 12/h
+    - command: server.trace.ndjson tools/call count, 17:32 to 19:01 UTC
+      result: passed
+      reason: 549 CLI t3_thread_list, none from lotar
+    - command: ps sampling of t3 thread list/show parents
+      result: passed
+    next: 'HARN-39: harnessmux''s 2 s thread show poll'
+- date: 2026-12-01T19:09:04.058921+00:00
+  author: claude
+  text: |-
+    Check passes: the measurement on lotar 0.16.5 is done (comment 12) and the gap is filed as a bug, so the ticket's "Done when" is met.
+
+    - `lotar --version` prints `lotar 0.16.5`, the release comment 12 measured.
+    - lotar's thread look: about 12 to 28 session rows an hour, about one per lotar process (before: 1,425 to 2,070 an hour).
+    - `t3_thread_list` over the CLI: about 375 an hour, none from lotar (before: about 5,100 an hour).
+    - The remaining `t3` starts come from harnessmux's 2 s `t3 thread show` poll, filed as [HARN-39](https://lotar.pyxzl.net/task/HARN-39) (Bug, InProgress).
+    - No files changed, no commit.
+  report:
+    checks:
+    - command: lotar --version
+      result: passed
+      reason: lotar 0.16.5, the release measured in comment 12
+    - command: HARN-39 filed for the gap
+      result: passed
+      reason: Bug, InProgress, assigned @fix
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a4f54ceac13a88878e42aaa47c496ba09d52a79b1020ef15fe01929800cd0e3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A644ce07d843f6ed81ca6b278f2bf7fe655adf74d4d36d4a2fd5e05b009690dd6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5dec6bf73e2370b6f652e9f1af4ee4b7d0ef6c2ae1879695d16e7191ab1925df
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04f8cda61c7a935f8cf0c2527655a8a8f568b3ee3dfd52e60141ba5af777990a
+description: |-
+  DEV-941 moved lotar's T3 thread look from `t3 thread list` (one Electron start per look, about 14 a minute) to T3 Code's internal WebSocket with one cached `t3 auth session issue` an hour. It is merged (`1a7112098`) but in no release yet (latest `v0.16.1` predates it).
+
+  ## Done when
+
+  - After the first release that holds `1a7112098`, with agent jobs running: a comment on this ticket gives `t3_thread_list` calls and new "t3 thread cli" rows in `auth_sessions` per hour, before (from DEV-941's numbers) and after.
+  - Expect about one session issue an hour per lotar process, not about 14 `t3` starts a minute. If not, file the gap as a bug.
+history:
+- at: 2026-11-28T18:08:50.737862+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-941"]}'
+- at: 2026-11-28T18:08:51.109917+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-28T18:09:16.182993+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-941"]}'
+    new: '{"related":["DEV-941","DEV-945"]}'
+- at: 2026-11-28T18:09:18.044995+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-11-28T18:09:24.781663+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-28T18:09:29.385375+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-11-28T18:09:39.793020+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a4f54ceac13a88878e42aaa47c496ba09d52a79b1020ef15fe01929800cd0e3
+- at: 2026-11-28T18:10:04.970789+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-941","DEV-945"]}'
+    new: '{"depends_on":["DEV-940"],"related":["DEV-941","DEV-945"]}'
+- at: 2026-11-28T18:10:05.621159+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-11-28T18:10:05.677035+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-28T18:10:25.996290+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-11-28T18:11:16.577900+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-11-28T18:11:23.028599+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-11-29T22:54:41.381935+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-11-30T23:45:28.608075+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A644ce07d843f6ed81ca6b278f2bf7fe655adf74d4d36d4a2fd5e05b009690dd6
+- at: 2026-11-30T23:45:31.348727+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-30T23:45:31.441573+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:12:37.084396+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: job-paused
+    new: job-paused, fix-retried
+- at: 2026-12-01T16:12:39.444409+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:21.906736+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-01T16:13:22.454388+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:50.690331+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-940"],"related":["DEV-941","DEV-945"]}'
+    new: '{"depends_on":["DEV-940","standards:STD-451"],"related":["DEV-941","DEV-945"]}'
+- at: 2026-12-01T16:13:51.442770+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-01T16:13:53.910038+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:54.788554+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-01T16:13:55.195538+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:56.229210+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:14:00.507244+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-01T17:15:52.259491+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: claude
+- at: 2026-12-01T19:00:32.768753+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-12-01T19:00:36.616345+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5dec6bf73e2370b6f652e9f1af4ee4b7d0ef6c2ae1879695d16e7191ab1925df
+- at: 2026-12-01T19:08:20.981493+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:08:35.794108+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-01T19:08:36.209993+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: job-paused, fix-retried
+    new: ''
+- at: 2026-12-01T19:08:41.369261+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04f8cda61c7a935f8cf0c2527655a8a8f568b3ee3dfd52e60141ba5af777990a
+- at: 2026-12-01T19:09:04.058921+00:00
+  actor: claude
+  changes:
+  - field: comment_added

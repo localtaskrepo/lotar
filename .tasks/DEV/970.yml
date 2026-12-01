@@ -1,0 +1,99 @@
+title: Mention linking links tracked tickets to local untracked scenario projects (TEST-1)
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-01T16:37:58.761934+00:00
+modified: 2026-12-01T16:48:23.051648+00:00
+relationships:
+  related:
+  - DEV-968
+  - DEV-138
+comments:
+- date: 2026-12-01T16:47:51.081137+00:00
+  author: claude
+  text: |-
+    Check run with the fixed build: this comment mentions TEST-1 and must add no link.
+
+    - Build: `target/debug/lotar` from `agent/DEV-970`
+- date: 2026-12-01T16:48:09.656824+00:00
+  author: claude
+  text: |-
+    Fixed: a mention links two tasks only when both are git-tracked or both git-ignored.
+
+    - `link_mentions` (`crates/lotar-tasks/src/services/relationships.rs`) asks `git check-ignore` for each new target's file, and for the source's once; outside a repo nothing counts as ignored
+    - New test `mentions_skip_git_ignored_projects` fails without the fix, passes with it
+    - Help: `docs/help/task.md`, `docs/help/config-reference.md`
+    - Existing stale links in `.tasks/DEV` are uncommitted cleanup by the DEV-968 session in the main checkout; left untouched
+  report:
+    commits:
+    - hash: '534430177'
+      what: mention linking skips git-ignored tasks when the other side is tracked
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev16_dev7|dev286|mention|relationship/)'
+      result: passed
+    - command: cargo nextest run -p lotar-tasks -E 'test(/relationship/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: ticket check (mention of the TEST project's first ticket in a DEV-970 comment, fixed build, main checkout)
+      result: passed
+      reason: no link added
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e6f2b74f2057c907752b266a682f72f407814318ba7a5576d0bfa79f7a121ed
+description: 'Found in DEV-968: a DEV comment or description that writes `TEST-1` gets a `related` link to TEST-1, because `link_mentions` (`crates/lotar-tasks/src/services/relationships.rs`) links any existing ticket, and the main checkout holds the git-ignored scenario project TEST (`npm run seed:test-tasks`). Clones and worktrees lack TEST, so `lotar task relationships check` reports `missing` errors there. DEV-968 removed 26 such links, and filing DEV-968 itself linked it and DEV-138 again. Check: mention `TEST-1` in a DEV comment in the main checkout; `grep -c "  - TEST-" .tasks/DEV/*.yml` stays 0. Done: mention linking skips targets a clone would not have (git-ignored project dirs, or projects outside the source project''s tracked set), or the owner decides otherwise.'
+tags:
+- health
+custom_fields:
+  finding: relationships:mention-links-untracked-projects
+history:
+- at: 2026-12-01T16:38:00.457521+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-968"]}'
+    new: '{"related":["DEV-968","DEV-138","TEST-1"]}'
+- at: 2026-12-01T16:38:00.917464+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:38:08.255348+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-968","DEV-138","TEST-1"]}'
+    new: '{"related":["DEV-968","DEV-138"]}'
+- at: 2026-12-01T16:38:48.531679+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:38:51.712093+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e6f2b74f2057c907752b266a682f72f407814318ba7a5576d0bfa79f7a121ed
+- at: 2026-12-01T16:47:51.081137+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:48:09.656824+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:48:23.051648+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

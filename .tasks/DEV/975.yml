@@ -1,0 +1,78 @@
+title: 'Running version behind main: lotar'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-01T19:04:36.649957+00:00
+modified: 2026-12-01T19:09:10.258710+00:00
+relationships:
+  depends_on:
+  - DEV-960
+comments:
+- date: 2026-12-01T19:08:59.379457+00:00
+  author: claude
+  text: |-
+    Waits for release v0.16.6 (DEV-960): only a release fixes this, no file change.
+
+    - Installed: `lotar 0.16.5` = `f5c52dc1b`; main is at `e59077bb5` (STD-423 security pass: `Cargo.lock`, `package-lock.json`, `view/`), inside the `release` live paths in `repos.json`.
+    - Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` still lists `[live-behind:lotar]`.
+    - Next: when DEV-960 ships and `brew upgrade lotar` installs 0.16.6, rerun the check; it should stop listing the finding.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae687ee6d6f1b6ceff61002df3254b5cf432f73b1069f150e556615abd62ccc8
+description: |-
+  lotar is live at f5c52dc1b421; the latest relevant main commit is e59077bb5ef9
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `live-behind:lotar`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[live-behind:lotar]` while the problem is there.
+
+  ## Done when
+
+  The installed or deployed revision covers the latest relevant commit on main. Verify delivery using the live step in repos.json.
+tags:
+- health
+- waits
+custom_fields:
+  finding: live-behind:lotar
+history:
+- at: 2026-12-01T19:04:37.415822+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T19:08:21.807494+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T19:08:23.054974+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae687ee6d6f1b6ceff61002df3254b5cf432f73b1069f150e556615abd62ccc8
+- at: 2026-12-01T19:08:58.549812+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"depends_on":["DEV-960"]}'
+- at: 2026-12-01T19:08:59.288744+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-01T19:08:59.379457+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:09:10.258710+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

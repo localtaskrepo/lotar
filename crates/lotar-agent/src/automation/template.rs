@@ -94,6 +94,7 @@ impl TemplateContext {
         if !task.tags.is_empty() {
             self.set(&format!("{prefix}.tags"), &task.tags.join(","));
         }
+        self.set(&format!("{prefix}.open_questions"), &crate::types::open_questions(&task.comments).len().to_string());
         for (key, value) in &task.custom_fields {
             let stringified = custom_field_to_string(value);
             self.set(&format!("{prefix}.field:{key}"), &stringified);

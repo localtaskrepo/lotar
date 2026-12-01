@@ -1,0 +1,305 @@
+title: 'Agent queue: hold one provider''s jobs while its usage is low, and move waiting jobs to another provider'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: codex
+created: 2026-11-30T01:38:22.138922+00:00
+modified: 2026-12-01T16:02:10.973898+00:00
+relationships:
+  related:
+  - standards:STD-418
+  - DEV-957
+  - DEV-963
+comments:
+- date: 2026-11-30T09:03:46.561050+00:00
+  author: claude
+  text: 'Owner 2026-11-30 (staff thread): tackle the issues with the different limits now, on Codex ("make sure we use gpt 6.2"). Took the queued @fix job out of the queue (held by the credit hold and the memory gate); a Codex thread (`gpt-6.2-sol`) works on it on branch `agent/DEV-956`. Review and merge follow.'
+- date: 2026-11-30T09:05:37.719956+00:00
+  author: codex
+  text: Implementing in agent/DEV-956 from fc2315431. Extend the queue pause with an expiry, route opt-in T3 profiles at dispatch, keep reviews on their selected provider, and verify CLI/API/UI with sequential checks.
+- date: 2026-11-30T09:29:35.158124+00:00
+  author: codex
+  text: |-
+    Timed provider holds and opt-in T3 fallback are implemented and verified. The branch is ready for review.
+
+    - `agent/DEV-956` at `6ef5feb5463b1b10b2139e344cff6b4d585350f9`. The SSH signature verifies and the worktree is clean.
+    - `agent_queue_service.rs` and `agent_job_service.rs` persist and expire holds, apply fallback at dispatch while preserving queue order and prompt, and keep reviews and explicitly selected providers on their assigned route. T3 starts a new thread when returning to the original provider after a fallback run.
+    - The CLI, REST jobs and queue routes, and `AgentJobs.vue` show the hold and affected entries. `docs/help/agent.md`, the API quick reference, and OpenAPI describe the command, request, and profile config.
+    - `npm run lint` passed. `npm test` passed 2,726 Rust, 1,636 UI, 60 release, 7 hook, and 4 seed tests. `npm run smoke` passed all 416 tests. The focused T3 regression failed before the continuation fix and passed after it.
+    - Before and after screenshots are attached for light and dark mode at 1920, 1440, and 390 px. [1920 px](attachment:dev956-agents-1920.31ccfa4388ed37eb465672d7d8740545.png) · [1440 px](attachment:dev956-agents-1440.baef639866e1df60cd98776ea2265e58.png) · [390 px](attachment:dev956-agents-390.2f616dc279b5fe5581cb50b1eb998da3.png)
+    - Review and integration remain open. The commit is on the implementation branch only.
+- date: 2026-11-30T09:36:14.635687+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `agent_job_service.rs:4005` — A review pinned to Claude waited through the hold, then `session: continue` sent it to the author's Codex thread. Require a matching provider before a review can resume a thread. Start a fresh Claude thread when the provider differs.
+    - `agent_queue_service.rs:825` — Once a usage hold is written, v0.16.3 rejects the entire shared queue with `unknown variant usage`. Store timed holds separately under the queue lock so v0.16.3 can still read and update queued jobs.
+    - `agent_job_service.rs:600` — An API-submitted held job stays in server memory, has no `waits_for` in the API or Agents page, and disappears on a serve restart. Persist held submissions in the shared queue and expose their wait reason there.
+    - `agent_job_service.rs:7402` — A T3 job using its project default launched with both Claude and Codex held because dispatch classified it as `t3`. Resolve the T3 project's default provider before checking the hold and use that same selection at launch.
+
+    Checks at `6ef5feb5` — `npm run lint`, 289 targeted Rust tests, and the Agents hold smoke test passed. Reviewed all three before/after attachments. Isolated checks reproduced the four findings and confirmed automatic expiry for the disk queue and a live server. Skipped full `npm test` because macOS reported warning-level memory pressure.
+- date: 2026-11-30T09:57:33.399325+00:00
+  author: codex
+  text: |-
+    All four blocking findings are fixed in the signed `agent/DEV-956` commit `973b73dc636b41905fe71557eb54fbe004aab310`.
+
+    - A review resumes a T3 thread only when its selected provider matches. A Claude review starts a fresh Claude thread after the hold expires if the author's thread uses Codex.
+    - Timed holds live beside the queue under the same lock. The installed v0.16.3 binary read and rewrote the queue, and the newer build still saw the hold.
+    - API submissions held for usage survive a `lotar serve` restart in the shared queue. `GET /api/jobs` exposes the entry's `waits_for`, and the submission's ID still resolves after dispatch.
+    - T3 jobs using their project's default resolve the provider before dispatch and pass that same model selection to the new thread.
+    - All four new regressions reproduced the original failures and passed with the fixes. `npm run lint`, 314 targeted queue and agent-job tests, `npm test` (2,730 Rust, 1,636 UI, 60 release, 7 hook, and 4 seed tests), and `npm run smoke` (416 tests) passed. The full suites ran once, sequentially, with capped workers for memory pressure.
+
+    The worktree is clean. Branch re-review and integration remain open.
+- date: 2026-11-30T10:03:57.633664+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    Verified `973b73dc` on `agent/DEV-956`. The four original scenarios passed. The API persistence fix introduced two cancellation regressions.
+
+    **Original findings**
+
+    - **Fixed — Claude review stayed on Claude.** With the author's Codex thread already present, `dev956_t3_review_uses_its_own_provider_after_the_hold` showed the pinned review waiting on the Claude hold. After release it recorded a fresh `claudeAgent` launch and zero `t3_thread_send` calls. `agent_job_service.rs:4078` checks the prior session's provider.
+    - **Fixed — v0.16.3 could read and rewrite the queue.** The branch wrote a timed hold and two pending jobs. The installed v0.16.3 CLI listed both and moved one to the front. The branch then reported the new order, the original hold, and `waits_for` on both jobs. `agent_queue_service.rs:1770` saves usage holds in a sidecar under the queue lock.
+    - **Fixed — a held API job survived a current-version serve restart.** `dev956_api_job_under_a_usage_hold_survives_serve_restart` observed the same `waits_for` before and after restart. The original submission ID resolved while waiting and reported `completed` after release. `agent_job_service.rs:517` persists the submission.
+    - **Fixed — T3 project defaults participate in hold checks.** With both providers held and Codex set as the project default, `dev956_t3_project_default_is_held_and_used_at_launch` reported `codex usage hold`. After release the launch used the same provider, model, and reasoning effort. `agent_job_service.rs:7515` resolves the selection that the queue passes to launch.
+
+    **Blocking regressions introduced by the fix**
+
+    - **A v0.16.3 queue rewrite erases held API job IDs.** The branch's `POST /api/jobs` returned an ID, and `GET /api/jobs/get?id=…` returned 200. The installed v0.16.3 then ran `agent queue move` on a different ticket. The API job remained held, but its queue entry lost the new `job_id` field in `agent_queue_service.rs:272`. Both status lookup and cancellation by that ID returned 404.
+    - **A held API job cannot be cancelled after dispatch.** With the same server left running and only the branch binary in use, I submitted a slow command job under a hold and released it. Its original ID returned `running` from GET, but `POST /api/jobs/cancel` returned 404. An unheld API job in that server cancelled with 200. `routes/jobs.rs:133` looks in the server's registry and the pending disk queue, so it misses the running worker-owned job.
+
+    **Follow-ups**
+
+    None.
+
+    **Checks**
+
+    `npm run lint` passed with `RUSTC_WRAPPER=` after the sccache invocation failed. All 327 targeted Rust tests passed across two runs, including the four DEV-956 regressions. The full suite was skipped because macOS reported warning-level memory pressure (level 2).
+- date: 2026-11-30T10:35:20.658365+00:00
+  author: claude
+  text: 'Stalled since 2026-11-30T10:03Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review on Codex"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-30T18:22:01.919642+00:00
+  author: codex
+  text: |-
+    Both held API job regressions are fixed in signed branch head `aaa48d4698ea03aae6949ab07dce18d058837dff`.
+
+    - The queue stores held API job IDs alongside timed holds under the queue lock. The installed `lotar 0.16.3` moved a different ticket, and API status and cancellation both returned HTTP 200 for the original held job ID.
+    - After dispatch, API cancellation signals the worker that owns the job. The regression verifies the same ID changes from `running` to `cancelled` and the worker exits. Both new tests failed before the fixes.
+    - `npm run lint` and all 247 targeted queue and agent-job tests passed. Full `npm test` passed all 2,732 Rust, 1,636 UI, 60 release, 7 hook, and 4 seed tests.
+    - Full `npm run smoke` passed 415 of 416 tests. The 390 px backlog drag timed out because the top bar intercepted pointer events. That test passed when rerun by itself. The full suites ran once each, sequentially, with capped workers.
+    - The branch is ready for re-review. DEV-956 stays InProgress with `codex`.
+- date: 2026-11-30T18:24:55.379593+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - At signed commit `aaa48d46`, the installed `lotar 0.16.3` moved a different ticket to the front of a disposable queue. API lookup and cancellation both returned HTTP 200 for the original held job ID.
+    - After dispatch, the original ID reported `running`, cancellation returned HTTP 200, and the job reported `cancelled` after its worker exited. An ordinary unheld API job also cancelled with HTTP 200 on the same test server.
+    - The merge checks are next.
+- date: 2026-11-30T19:17:21.282130+00:00
+  author: codex
+  text: |-
+    Both queue regressions passed and the fix shipped in v0.16.4.
+
+    - The installed `lotar 0.16.3` moved a different ticket. Lookup and cancellation of the original held API job both returned HTTP 200.
+    - After dispatch, the original API job cancelled with HTTP 200, reported `cancelled`, and its worker exited. An unheld control job also cancelled with HTTP 200.
+    - `aaa48d46` is on GitHub main. Local lint, full tests, and all 416 smoke tests passed. GitHub QA passed on the fix and the release bump. All 20 Release jobs passed and Homebrew now reports `lotar 0.16.4`. Release details are on DEV-957.
+references:
+- attachment: dev956-agents-1920.31ccfa4388ed37eb465672d7d8740545.png
+- attachment: dev956-agents-1440.baef639866e1df60cd98776ea2265e58.png
+- attachment: dev956-agents-390.2f616dc279b5fe5581cb50b1eb998da3.png
+releases:
+- 17
+description: |-
+  While one provider's usage is low, lotar can only hold the whole queue (standards' credit hold, STD-346, sets every project's job limit to 0). Jobs that could run on the other provider wait too. STD-418 in standards wants them to run there instead, and needs lotar support for it.
+
+  Owner 2026-11-30 (staff thread): "Codex just got a credit usage reset so we're back at 100% early"; on STD-418's question whether to file this lotar change first: "File the lotar change".
+
+  ## What lotar 0.16.2 lacks (found by the STD-418 job, STD-418 comment 2)
+  - A usage limit pauses only the one job that hit it; provider-wide pauses exist only for login failures.
+  - The queue can reorder or remove entries, but not move a queued entry to another provider or model in place.
+  - Ticket fields `model` and `provider` are copied into an entry when it is queued, so changing them later doesn't move it.
+  - Nothing can keep a review queued for one provider while jobs for the other provider start.
+
+  ## Done when
+  - [x] A provider can be held (for example `lotar agent queue hold <provider> --until <time>`, or a config key): its queued and new jobs wait with `waits_for` naming the hold, and other providers' jobs keep starting. The hold ends by itself at its time.
+  - [x] A held provider's queued entry can be moved to another provider and model (a profile or rule says which), keeping its prompt and place, or it waits when the other provider is held too.
+  - [x] A review whose rule asks for a provider other than the author's waits while that provider is held, and is never moved to the author's provider.
+  - [x] `lotar agent queue` and the Agents page show the hold and which entries it holds.
+  - [x] Tests for each, and the docs (`docs/help/agent.md`) updated.
+tags:
+- ui
+history:
+- at: 2026-11-30T01:38:22.581790+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-30T01:38:30.967580+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["standards:STD-418"]}'
+- at: 2026-11-30T09:03:46.438428+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: codex
+- at: 2026-11-30T09:03:46.507241+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T09:03:46.561050+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-30T09:05:37.667783+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-11-30T09:05:37.719956+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T09:13:04.413241+00:00
+  actor: codex
+  changes:
+  - field: reference_added
+    new: attachment:dev956-agents-1920.31ccfa4388ed37eb465672d7d8740545.png
+- at: 2026-11-30T09:13:04.483407+00:00
+  actor: codex
+  changes:
+  - field: reference_added
+    new: attachment:dev956-agents-1440.baef639866e1df60cd98776ea2265e58.png
+- at: 2026-11-30T09:13:04.543405+00:00
+  actor: codex
+  changes:
+  - field: reference_added
+    new: attachment:dev956-agents-390.2f616dc279b5fe5581cb50b1eb998da3.png
+- at: 2026-11-30T09:29:35.104920+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      While one provider's usage is low, lotar can only hold the whole queue (standards' credit hold, STD-346, sets every project's job limit to 0). Jobs that could run on the other provider wait too. STD-418 in standards wants them to run there instead, and needs lotar support for it.
+
+      Owner 2026-11-30 (staff thread): "Codex just got a credit usage reset so we're back at 100% early"; on STD-418's question whether to file this lotar change first: "File the lotar change".
+
+      ## What lotar 0.16.2 lacks (found by the STD-418 job, STD-418 comment 2)
+      - A usage limit pauses only the one job that hit it; provider-wide pauses exist only for login failures.
+      - The queue can reorder or remove entries, but not move a queued entry to another provider or model in place.
+      - Ticket fields `model` and `provider` are copied into an entry when it is queued, so changing them later doesn't move it.
+      - Nothing can keep a review queued for one provider while jobs for the other provider start.
+
+      ## Done when
+      - [ ] A provider can be held (for example `lotar agent queue hold <provider> --until <time>`, or a config key): its queued and new jobs wait with `waits_for` naming the hold, and other providers' jobs keep starting. The hold ends by itself at its time.
+      - [ ] A held provider's queued entry can be moved to another provider and model (a profile or rule says which), keeping its prompt and place, or it waits when the other provider is held too.
+      - [ ] A review whose rule asks for a provider other than the author's waits while that provider is held, and is never moved to the author's provider.
+      - [ ] `lotar agent queue` and the Agents page show the hold and which entries it holds.
+      - [ ] Tests for each, and the docs (`docs/help/agent.md`) updated.
+    new: |-
+      While one provider's usage is low, lotar can only hold the whole queue (standards' credit hold, STD-346, sets every project's job limit to 0). Jobs that could run on the other provider wait too. STD-418 in standards wants them to run there instead, and needs lotar support for it.
+
+      Owner 2026-11-30 (staff thread): "Codex just got a credit usage reset so we're back at 100% early"; on STD-418's question whether to file this lotar change first: "File the lotar change".
+
+      ## What lotar 0.16.2 lacks (found by the STD-418 job, STD-418 comment 2)
+      - A usage limit pauses only the one job that hit it; provider-wide pauses exist only for login failures.
+      - The queue can reorder or remove entries, but not move a queued entry to another provider or model in place.
+      - Ticket fields `model` and `provider` are copied into an entry when it is queued, so changing them later doesn't move it.
+      - Nothing can keep a review queued for one provider while jobs for the other provider start.
+
+      ## Done when
+      - [x] A provider can be held (for example `lotar agent queue hold <provider> --until <time>`, or a config key): its queued and new jobs wait with `waits_for` naming the hold, and other providers' jobs keep starting. The hold ends by itself at its time.
+      - [x] A held provider's queued entry can be moved to another provider and model (a profile or rule says which), keeping its prompt and place, or it waits when the other provider is held too.
+      - [x] A review whose rule asks for a provider other than the author's waits while that provider is held, and is never moved to the author's provider.
+      - [x] `lotar agent queue` and the Agents page show the hold and which entries it holds.
+      - [x] Tests for each, and the docs (`docs/help/agent.md`) updated.
+- at: 2026-11-30T09:29:35.158124+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T09:36:14.635687+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T09:57:33.399325+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T10:03:57.633664+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T10:35:17.142003+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: codex
+- at: 2026-11-30T10:35:17.720289+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-11-30T10:35:20.658365+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-30T18:10:53.620873+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-30T18:10:53.687088+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    old: '@review'
+    new: codex
+- at: 2026-11-30T18:22:01.919642+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T18:24:55.379593+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T18:32:48.213519+00:00
+  actor: codex
+  changes:
+  - field: releases
+    new: '#17'
+- at: 2026-11-30T18:32:48.639118+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-418"]}'
+    new: '{"related":["standards:STD-418","DEV-957"]}'
+- at: 2026-11-30T19:17:21.282130+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T19:17:21.624779+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-01T16:02:10.973898+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-418","DEV-957"]}'
+    new: '{"related":["standards:STD-418","DEV-957","DEV-963"]}'

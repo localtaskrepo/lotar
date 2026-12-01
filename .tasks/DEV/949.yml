@@ -1,0 +1,313 @@
+title: A question identical to an open one on the same ticket posts nothing
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-retry-after-claude'
+created: 2026-11-29T20:38:31.538515+00:00
+modified: 2026-12-01T19:01:29.983417+00:00
+relationships:
+  related:
+  - DEV-796
+  - DEV-852
+  - DEV-948
+  - DEV-950
+comments:
+- date: 2026-11-29T20:57:04.654071+00:00
+  author: claude
+  text: 'On hold: the owner questions this approach (2026-11-29, standards STD-413); no fix agent until he decides.'
+- date: 2026-11-29T21:12:22.376861+00:00
+  author: claude
+  text: 'Narrowed (owner 2026-11-29): several open questions per ticket stay allowed; only an identical open question is skipped.'
+- date: 2026-11-30T23:45:01.658708+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234403.017Z-6 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234403.017Z-6 why.'
+- date: 2026-12-01T16:13:12.956396+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161307.920Z-31 failed (lotar agent logs job-20261201T161307.920Z-31); @fix-retry retries it on branch agent/DEV-949.
+- date: 2026-12-01T16:50:25.108190+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261201T165020.344Z-51 failed again (lotar agent logs job-20261201T165020.344Z-51). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-12-01T16:50:57.062511+00:00
+  author: triage
+  text: 'Waits for standards:STD-459: both failed jobs stopped at launch (T3 Code: provider instance claude is disabled for this project), not in the work. It continues when that ticket is done.'
+- date: 2026-12-01T16:50:57.869318+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-459. It starts once they are done.'
+- date: 2026-12-01T16:50:58.764696+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-949 yet. DEV-949 waits for standards:STD-459.'
+- date: 2026-12-01T17:20:38.730754+00:00
+  author: claude
+  text: 'Removed the infra dependency: T3 has nothing disabled. The jobs failed only because my fresh-credits requeue (STD-404) set --provider claude, and the 16:50 retry continued that session. Restarted in a fresh session on the fix profile''s own provider (claudeAgent).'
+- date: 2026-12-01T17:29:31.627611+00:00
+  author: claude
+  text: |-
+    An identical open question now posts nothing, on every path
+
+    - Same question text and option keys (any order; labels, `set`, `recommended` ignored) as an open question on the ticket: nothing written, exit 0.
+    - CLI: `Not posted: <ID> has this question open since <date>`; JSON `"status": "skipped"`, `open_question`.
+    - MCP `task_comment_add`: `status: "skipped"`, `open_question`; REST `POST /api/tasks/comment`: `skipped: true`, `open_question`, no SSE event. A rule's `comment:` question is skipped too.
+    - Checked under the task lock (`push_comment_unless` in `task_service.rs`), so parallel jobs can't both post.
+    - Different text or keys, or a repeat of an answered or withdrawn question, still posts.
+    - Tests: `crates/lotar-lib/tests/dev949_identical_question_test.rs` (CLI, rule, MCP, REST) and a unit test in `task_questions.rs`.
+    - Docs: `docs/help/comment.md`, `automation.md`, `mcp-tools.md`, `docs/openapi.json`.
+  report:
+    commits:
+    - hash: 0e1a0eaae
+      what: DEV-949 identical open question posts nothing (CLI, rule, MCP, REST)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev949 dev488 dev852 dev490 dev809
+      result: passed
+      reason: 24 tests
+    - command: cargo nextest run -p lotar-tasks question
+      result: passed
+      reason: 6 tests
+    - command: cargo nextest run -p lotar-lib mcp_server
+      result: passed
+      reason: 58 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: review agent reviews 0e1a0eaae, then the merge agent lands it
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2df9aeb6e76c9a9b032f1cc2ff6762f1819bc233f223d70c5210210356cce55d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73b709212b238c95f1363b0175bee389f7cb791104f84815d0a6549ce1aacaf3
+description: |-
+  An agent job that is retried or runs in parallel asks the same question again while the first is still open. Across the owner's repos from 2026-11-15 to 2026-11-29, 22 tickets got the same question twice or more within 10 minutes (DEV-796 four times in one minute). Several different open questions on one ticket are wanted (owner 2026-11-29: "encourage multiple questions instead of landing everything into one question"), so only identical ones are skipped. Owner decision 2026-11-29 (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
+
+  ## Proposal
+
+  - A question comment whose question text and option keys equal those of an open question on the same ticket posts nothing and says so (exit 0, the open question's date in the output, the JSON result marks it as skipped). Same for the automation `comment:` question (DEV-852), the MCP tool and the REST API.
+  - Different questions are posted as today, open side by side.
+
+  ## Done when
+
+  - [ ] Asking an identical open question again writes nothing and reports the open one; a test covers the CLI, automation and MCP paths.
+  - [ ] A question that differs in text or keys, or repeats an answered or withdrawn one, is posted.
+  - [ ] docs/help/comment.md describes it.
+tags:
+- job-paused
+- fix-retried
+history:
+- at: 2026-11-29T20:38:31.911970+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-796","DEV-852"]}'
+- at: 2026-11-29T20:43:47.706605+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-796","DEV-852"]}'
+    new: '{"related":["DEV-796","DEV-852","DEV-948"]}'
+- at: 2026-11-29T20:57:04.654071+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-29T20:57:04.997218+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-29T21:12:22.324871+00:00
+  actor: claude
+  changes:
+  - field: title
+    old: 'One open question per ticket: a new question withdraws the open one, the same question again posts nothing'
+    new: A question identical to an open one on the same ticket posts nothing
+  - field: description
+    old: |-
+      An agent can ask a new question on a ticket while its earlier one is still open. Across the owner's repos from 2026-11-15 to 2026-11-29, 22 tickets got the same question twice or more within 10 minutes (DEV-796 four times in one minute: parallel or retried jobs each asked). The web UI and `lotar list --has question` then show several open questions, and an answer goes to the newest one while the older ones stay open. Owner decision 2026-11-29 (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
+
+      ## Proposal
+
+      - A ticket has at most one open question. A new question (`lotar comment --question`, the automation `comment:` question from DEV-852, the MCP tool, the web UI) withdraws the open one, as `--delete` does today, and its comment says which one it replaces ("Replaces the question of <date>").
+      - The same question text with the same options as the open one, asked again, posts nothing and says so (exit 0, the open question's date in the output), so a retried job doesn't ask twice.
+      - To decide in the fix: whether a flag (`--keep-open`) is needed for asking two independent questions at once; the evidence has no such case.
+
+      ## Done when
+
+      - [ ] A second question on a ticket withdraws the first; `lotar list --has question` and the web UI show one open question; a test covers CLI, automation and MCP paths.
+      - [ ] Asking the identical open question again writes nothing and reports the existing one; a test covers it.
+      - [ ] Answering still works by `--to <date>` for the open question; answering a withdrawn one is refused as today.
+      - [ ] docs/help/comment.md describes it.
+    new: |-
+      An agent job that is retried or runs in parallel asks the same question again while the first is still open. Across the owner's repos from 2026-11-15 to 2026-11-29, 22 tickets got the same question twice or more within 10 minutes (DEV-796 four times in one minute). Several different open questions on one ticket are wanted (owner 2026-11-29: "encourage multiple questions instead of landing everything into one question"), so only identical ones are skipped. Owner decision 2026-11-29 (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
+
+      ## Proposal
+
+      - A question comment whose question text and option keys equal those of an open question on the same ticket posts nothing and says so (exit 0, the open question's date in the output, the JSON result marks it as skipped). Same for the automation `comment:` question (DEV-852), the MCP tool and the REST API.
+      - Different questions are posted as today, open side by side.
+
+      ## Done when
+
+      - [ ] Asking an identical open question again writes nothing and reports the open one; a test covers the CLI, automation and MCP paths.
+      - [ ] A question that differs in text or keys, or repeats an answered or withdrawn one, is posted.
+      - [ ] docs/help/comment.md describes it.
+- at: 2026-11-29T21:12:22.376861+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-29T21:12:22.713180+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-29T21:12:30.428872+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-796","DEV-852","DEV-948"]}'
+    new: '{"related":["DEV-796","DEV-852","DEV-948","DEV-950"]}'
+- at: 2026-11-30T23:44:15.611298+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:44:24.689363+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2df9aeb6e76c9a9b032f1cc2ff6762f1819bc233f223d70c5210210356cce55d
+- at: 2026-11-30T23:45:01.612848+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-30T23:45:01.658708+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:11.806647+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: job-paused
+    new: job-paused, fix-retried
+- at: 2026-12-01T16:13:12.956396+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:50:24.686679+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-01T16:50:25.108190+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:50:54.002300+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-796","DEV-852","DEV-948","DEV-950"]}'
+    new: '{"depends_on":["standards:STD-459"],"related":["DEV-796","DEV-852","DEV-948","DEV-950"]}'
+- at: 2026-12-01T16:50:55.022930+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-01T16:50:57.062511+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:50:57.496942+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-01T16:50:57.869318+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:50:58.764696+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:51:03.209102+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-01T17:20:36.928684+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-459"],"related":["DEV-796","DEV-852","DEV-948","DEV-950"]}'
+    new: '{"related":["DEV-796","DEV-852","DEV-948","DEV-950"]}'
+- at: 2026-12-01T17:20:38.730754+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:20:41.508106+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73b709212b238c95f1363b0175bee389f7cb791104f84815d0a6549ce1aacaf3
+- at: 2026-12-01T17:29:31.627611+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:29:43.541432+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Reviewing
+  - field: assignee
+    new: claude
+- at: 2026-12-01T19:00:31.028985+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+- at: 2026-12-01T19:01:29.983417+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-retry-after-claude'

@@ -1,16 +1,17 @@
 title: 'Live stall check restarted a t3 job that was still running: QIS-217 job-1 completed 6 s after the restart'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-27T23:01:50.414518+00:00
-modified: 2026-11-27T23:13:09.118203+00:00
+modified: 2026-11-29T22:18:45.688060+00:00
 relationships:
   related:
   - DEV-778
   - DEV-841
   - DEV-901
+  - DEV-940
 comments:
 - date: 2026-11-27T23:09:06.311916+00:00
   author: claude
@@ -54,8 +55,36 @@ comments:
     - The new test on a detached copy of main fails as it should: only `job-live` is listed, `job-orphan` is missing. I removed that copy.
     - `npm run lint` passed. The worktree is unchanged.
     - Minor, filed: [STD-396](https://standards.pyxzl.net/task/STD-396). In a repo with no worker or `lotar serve` and nothing queued, the live check now counts an orphaned t3 job as busy and never starts a worker to take it over. This is the limit the fix comment already names.
+- date: 2026-11-27T23:19:34.570697+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-944` is in `main`.
+
+    - Rebased `agent/DEV-944` onto `main` (`6b38f24f84c2`): `c6238da47d16`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `c6238da47d16`
+    - Amended the pending `.tasks` changes into the merged commit: `b86be058ea80`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[live:stalled-running-job]`
+  report:
+    commits:
+    - hash: b86be058e
+      what: 'DEV-944 Live stall check restarted a t3 job that was still running: QIS-217 job-1 completed 6 s after the restart'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8eec01ee6fdfb7231056bb894f5cfd765419ae979246a5a3605bf3d8a9bd2af
+releases:
+- 15
 description: |-
   Found by claude on 2026-11-27 (QIS-217, lotar 0.16.1).
 
@@ -168,3 +197,24 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
+- at: 2026-11-27T23:19:34.570697+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-11-27T23:19:35.009544+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-29T22:18:23.181224+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#15'
+- at: 2026-11-29T22:18:45.688060+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-778","DEV-841","DEV-901"]}'
+    new: '{"related":["DEV-778","DEV-841","DEV-901","DEV-940"]}'

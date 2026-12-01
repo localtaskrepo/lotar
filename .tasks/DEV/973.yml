@@ -1,0 +1,147 @@
+title: 'Web UI: show "2 of 3 answered" on a ticket with several questions'
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-01T19:02:44.759737+00:00
+modified: 2026-12-01T19:08:04.288141+00:00
+relationships:
+  related:
+  - DEV-950
+comments:
+- date: 2026-12-01T19:07:49.522578+00:00
+  author: claude
+  text: |-
+    Done: the Comments tab says "1 of 3 questions answered" on a ticket with two or more questions.
+
+    - `view/utils/questions.ts`: `questionProgress()` counts as `open_questions` in `crates/lotar-core/src/types.rs` does: withdrawn questions count in neither number, a deleted answer reopens its question.
+    - `TaskPanelCommentsTab.vue`: the line sits under the filter, counts all questions (also ones the filter hides), and updates on an answer without a reload.
+    - Tests: unit test in `view/__tests__/questions.spec.ts`; smoke `shows how many of several questions are answered (DEV-973)` in `smoke/tests/ui.question-comments.smoke.spec.ts` (one question: no line; withdrawn one excluded; answer moves 1→2 of 3; still shown with Question hidden by the filter).
+    - Browser check: installed v0.16.5 (before) and this branch (after), light and dark, 1440 and 390 px, no horizontal overflow. Screenshots attached: `dev973-before-light-1440`, `dev973-after-light-1440`, `dev973-after-dark-390` (and others).
+    - `docs/help/comment.md` mentions the line.
+    - No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: 5369871ff
+      what: Comments tab shows "N of M questions answered" with 2+ questions
+    checks:
+    - command: npm run test:ui:agent -- view/__tests__/questions.spec.ts view/__tests__/TaskPanelCommentsTab.spec.ts
+      result: passed
+    - command: npm run test:smoke:agent -- smoke/tests/ui.question-comments.smoke.spec.ts
+      result: passed
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx oxlint; eslint, prettier --check on changed files
+      result: passed
+    - command: npm run lint:backend
+      result: not_run
+      reason: no Rust changed
+    - command: full npm test / npm run smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e5dd921eebf1d9ec27ceb2a73cb6527e0764b0374f0244efabe5be5577b5bab
+- attachment: dev973-before-light-1440.ddf79adecd0cdddb2ec26b53335e0db1.png
+- attachment: dev973-after-light-1440.b87c3ea40bdf863f2cb17fc10920b92d.png
+- attachment: dev973-after-dark-390.3ee2a77e16bc60e85aa2dabb931e1821.png
+- attachment: dev973-after-light-390.f7efbfc35f4541ba069e5fc32fa80104.png
+- attachment: dev973-before-dark-1440.e415e54966040325c60d2dbe1603d185.png
+- attachment: dev973-after-dark-1440.ef81af420029db0fa9b09174ee74b047.png
+description: |-
+  Left over from DEV-950's proposal: the condition `current: { questions: { open: 0 } }` and `${{ticket.open_questions}}` shipped; the web UI line "2 of 3 answered" on a ticket with several questions did not (not in DEV-950's "Done when").
+
+  ## Done when
+
+  - [ ] The task panel's Comments tab shows "N of M questions answered" above the comments when the ticket has two or more questions.
+  - [ ] Counted as `open_questions` in `crates/lotar-core/src/types.rs`: a deleted (withdrawn) question counts in neither number; a question whose only answer is deleted is open; M = questions not deleted, N = those with an answer not deleted.
+  - [ ] A ticket with no or one question shows no line; the line stays when the comment filter hides questions.
+  - [ ] Answering a question in the panel updates the line without a reload.
+  - [ ] Unit test in `view/__tests__/questions.spec.ts`, a smoke test, and a browser check with before/after screenshots.
+tags:
+- ui
+history:
+- at: 2026-12-01T19:02:46.033698+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T19:02:51.185841+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T19:02:52.544052+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e5dd921eebf1d9ec27ceb2a73cb6527e0764b0374f0244efabe5be5577b5bab
+- at: 2026-12-01T19:03:17.938572+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Left over from DEV-950's proposal: the condition `current: { questions: { open: 0 } }` and `${{ticket.open_questions}}` shipped; the web UI line "2 of 3 answered" on a ticket with several questions did not (not in DEV-950's "Done when").
+
+      Done when: a ticket with two or more questions shows how many are answered in the task panel (counted as `open_questions` in `crates/lotar-core/src/types.rs` does, withdrawn ones excluded), checked in a browser and by a smoke test.
+    new: |-
+      Left over from DEV-950's proposal: the condition `current: { questions: { open: 0 } }` and `${{ticket.open_questions}}` shipped; the web UI line "2 of 3 answered" on a ticket with several questions did not (not in DEV-950's "Done when").
+
+      ## Done when
+
+      - [ ] The task panel's Comments tab shows "N of M questions answered" above the comments when the ticket has two or more questions.
+      - [ ] Counted as `open_questions` in `crates/lotar-core/src/types.rs`: a deleted (withdrawn) question counts in neither number; a question whose only answer is deleted is open; M = questions not deleted, N = those with an answer not deleted.
+      - [ ] A ticket with no or one question shows no line; the line stays when the comment filter hides questions.
+      - [ ] Answering a question in the panel updates the line without a reload.
+      - [ ] Unit test in `view/__tests__/questions.spec.ts`, a smoke test, and a browser check with before/after screenshots.
+- at: 2026-12-01T19:07:40.638756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev973-before-light-1440.ddf79adecd0cdddb2ec26b53335e0db1.png
+- at: 2026-12-01T19:07:40.908770+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev973-after-light-1440.b87c3ea40bdf863f2cb17fc10920b92d.png
+- at: 2026-12-01T19:07:41.110650+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev973-after-dark-390.3ee2a77e16bc60e85aa2dabb931e1821.png
+- at: 2026-12-01T19:07:41.360335+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev973-after-light-390.f7efbfc35f4541ba069e5fc32fa80104.png
+- at: 2026-12-01T19:07:41.609214+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev973-before-dark-1440.e415e54966040325c60d2dbe1603d185.png
+- at: 2026-12-01T19:07:41.788915+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev973-after-dark-1440.ef81af420029db0fa9b09174ee74b047.png
+- at: 2026-12-01T19:07:41.896751+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-01T19:07:49.522578+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:08:04.288141+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

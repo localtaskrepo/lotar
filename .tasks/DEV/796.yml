@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-22T18:50:35.107598+00:00
-modified: 2026-11-27T03:17:47.586062+00:00
+modified: 2026-12-01T16:34:24.864309+00:00
 relationships:
   depends_on:
   - local:LOCA-601
@@ -30,6 +30,8 @@ relationships:
   - DEV-916
   - DEV-861
   - DEV-888
+  - DEV-949
+  - DEV-968
 comments:
 - date: 2026-11-22T18:51:51.656944+00:00
   author: claude
@@ -1322,3 +1324,15 @@ history:
   changes:
   - field: releases
     new: '#13'
+- at: 2026-11-29T20:38:31.909626+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861","DEV-888"]}'
+    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861","DEV-888","DEV-949"]}'
+- at: 2026-12-01T16:34:24.864309+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861","DEV-888","DEV-949"]}'
+    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861","DEV-888","DEV-949","DEV-968"]}'

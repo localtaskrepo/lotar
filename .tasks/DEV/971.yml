@@ -1,0 +1,80 @@
+title: Soft-deleting a linked ticket makes task relationships check fail on every link to it
+status: HelpNeeded
+priority: Medium
+type: Bug
+reporter: claude
+assignee: mallox
+created: 2026-12-01T16:38:01.340168+00:00
+modified: 2026-12-01T16:47:04.534680+00:00
+relationships:
+  related:
+  - DEV-968
+comments:
+- date: 2026-12-01T16:46:52.847235+00:00
+  author: claude
+  text: |-
+    Needs your pick: how check should treat links of soft-deleted tickets.
+
+    - `check` labels a link whose other end has `deleted_at` as `deleted` (`crates/lotar-tasks/src/services/relationships.rs:367`) and reports it as an error because repair can't fix it (`:482`).
+    - `repair` refuses to drop an edge a deleted ticket asserts ("restore it first", `:1227`), so these errors can only be removed by hand (DEV-968 did that for 16 of them).
+    - Soft delete keeps the links on purpose, so `restore` brings them back.
+    - Options: **warn**: report them as warnings, so check passes and restore still works; **ignore**: don't report them; **repair**: `repair` drops them, so restore comes back without its links.
+- date: 2026-12-01T16:46:53.686130+00:00
+  author: claude
+  text: |-
+    Links to or from a soft-deleted ticket: what should 'task relationships check' do with them?
+
+    Options:
+    - warn: report as warnings, check passes, restore keeps links (recommended)
+    - ignore: skip them in check, restore keeps links
+    - repair: repair drops them, restore loses links
+  question:
+    options:
+    - key: warn
+      label: report as warnings, check passes, restore keeps links
+    - key: ignore
+      label: skip them in check, restore keeps links
+    - key: repair
+      label: repair drops them, restore loses links
+    recommended: warn
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe9cf372efc8ad2be943bf09eec161098d8ec40f3f6f3373f4516b0511e01803
+description: 'Found in DEV-968: soft delete (`delete_with_receipt`, `crates/lotar-tasks/src/services/task_service.rs`) keeps the deleted ticket''s links and their mirrors (so restore can bring them back), but `lotar task relationships check` reports every link to or from a deleted ticket as a `deleted` error. DEV-699, DEV-834, DEV-851 and DEV-854 left 16 such errors in the DEV backlog; DEV-968 removed them by hand, and `repair` refuses to delete edges. Check: soft-delete a ticket with a `related` link in a scratch workspace, run `lotar task relationships check`. Done: soft delete and check agree (e.g. check ignores or warns on links of tombstones, or repair can drop them), owner decides which.'
+tags:
+- health
+custom_fields:
+  finding: relationships:soft-delete-keeps-links
+history:
+- at: 2026-12-01T16:38:02.618169+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T16:46:32.999590+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T16:46:34.461483+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe9cf372efc8ad2be943bf09eec161098d8ec40f3f6f3373f4516b0511e01803
+- at: 2026-12-01T16:46:52.847235+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:46:53.686130+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:47:04.534680+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

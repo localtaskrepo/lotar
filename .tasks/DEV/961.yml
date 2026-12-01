@@ -1,0 +1,223 @@
+title: Fix job started for an already completed release ticket
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: codex
+assignee: '@review-after-claude'
+created: 2026-11-30T23:38:09.367336+00:00
+modified: 2026-12-01T16:46:18.683504+00:00
+relationships:
+  related:
+  - DEV-940
+  - DEV-948
+  - DEV-966
+comments:
+- date: 2026-11-30T23:45:32.200935+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261130T234523.649Z-13 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261130T234523.649Z-13 why.'
+- date: 2026-12-01T16:09:52.694449+00:00
+  author: claude
+  text: 'Second case in the same window, from the fresh-credits session (STD-404): DEV-948 is WontDo since 2026-11-29 (owner, STD-413), yet job `job-20261130T234401.037Z-5` (fix, t3) started on it at 23:44 UTC, eight minutes after DEV-940''s. It is now paused until Codex''s reset (2026-12-07T01:09Z) and will start again on a WontDo ticket unless this fix or a cancel stops it. Both started right after a usage-limit pause, so the resume path is a likely trigger.'
+- date: 2026-12-01T16:11:45.202917+00:00
+  author: claude
+  text: Removed DEV-948's paused entry from the queue (`lotar agent queue remove DEV-948`) so it doesn't start on a WontDo ticket at Codex's reset; its job log `job-20261130T234401.037Z-5` stays.
+- date: 2026-12-01T16:12:31.381035+00:00
+  author: automation
+  text: The fix agent's job job-20261201T161224.488Z-23 failed (lotar agent logs job-20261201T161224.488Z-23); @fix-retry retries it on branch agent/DEV-961.
+- date: 2026-12-01T16:13:19.881116+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261201T161314.048Z-33 failed again (lotar agent logs job-20261201T161314.048Z-33). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+- date: 2026-12-01T16:25:40.356978+00:00
+  author: claude
+  text: |-
+    Answer: fix (Retry with @fix)
+
+    Failed only because my fresh-credits requeue (STD-404) pinned --provider claude, a name T3 refuses (lotar DEV-966). The profile's own provider launches fine: STD-429's retry at 16:24 runs.
+  answer:
+    to: 2026-12-01T16:13:19.881116+00:00
+    choice:
+    - fix
+    note: 'Failed only because my fresh-credits requeue (STD-404) pinned --provider claude, a name T3 refuses (lotar DEV-966). The profile''s own provider launches fine: STD-429''s retry at 16:24 runs.'
+- date: 2026-12-01T16:46:04.047081+00:00
+  author: claude
+  text: |-
+    Fixed: a queued job no longer starts on a ticket that went Done while it waited.
+
+    - Cause: DEV-940's `@fix` entry was queued 2026-11-28 21:16 (held for credits), the ticket went Done 2026-11-29 22:54, and the queue worker started it 2026-11-30 23:36. `start_entry` re-checked deletion, assignee and prerequisites, never the status. DEV-948 (WontDo) hit the same path through a paused job's retry.
+    - Fix in `crates/lotar-agent/src/services/agent_queue_service.rs`: entries record `queued_on_done` at enqueue; at start, an entry whose ticket is now in a done status (project `done_states`, DEV: Done, WontDo) leaves the queue with a comment (`The queued @fix job left the queue without starting: DEV-1 went Done while it waited.`) and the ticket stays done.
+    - Still start: jobs queued on an already done ticket (deliberate follow-up), commit-only retries, merges.
+    - Regression tests: `an_entry_whose_ticket_went_done_while_it_waited_leaves_the_queue_without_starting` (also the paused-retry case) and `an_entry_queued_on_a_done_ticket_still_starts`.
+    - Docs: `docs/help/agent.md` queue worker paragraph.
+  report:
+    commits:
+    - hash: e68be6bb6
+      what: queue drops an entry whose ticket went done while it waited
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_queue_service
+      result: passed
+      reason: 33 tests, 2 new
+    - command: cargo nextest run --test integration (dev320, dev361, dev503, dev510, dev584, dev626, dev744, dev800, dev881, agent_safety, agent_automation, queue)
+      result: passed
+      reason: 260 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea49d8eae667eaabbbefb2100afe0c4b21d52915ee1d5914489505f7350cf9d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55c36460848c9da7511f1adb0ce93f66276987c8e51db976b158737f214ba680
+description: |-
+  DEV-940 was marked Done on 2026-11-29 after v0.16.2 shipped. On 2026-11-30 at 23:36 UTC, job `job-20261130T233612.776Z-3` started a new T3 fix session and changed the ticket from Done to InProgress. The job prompt itself showed the ticket as Done. The trigger has not been established.
+
+  - Check `lotar task timeline DEV-940` and `lotar agent logs job-20261130T233612.776Z-3`, then trace how the job reached dispatch.
+  - Done when a regression test covers the observed dispatch path and a completed ticket stays Done unless a new action explicitly reopens it.
+tags:
+- health
+- job-paused
+- fix-retried
+custom_fields:
+  finding: agent:fix-started-on-done
+history:
+- at: 2026-11-30T23:38:11.340889+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-940"]}'
+- at: 2026-11-30T23:38:13.868919+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-30T23:45:28.418900+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T23:45:29.594400+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea49d8eae667eaabbbefb2100afe0c4b21d52915ee1d5914489505f7350cf9d
+- at: 2026-11-30T23:45:32.144475+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, job-paused
+- at: 2026-11-30T23:45:32.200935+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:09:52.694449+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:09:53.528449+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-940"]}'
+    new: '{"related":["DEV-940","DEV-948"]}'
+- at: 2026-12-01T16:11:45.202917+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:12:30.147315+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, job-paused
+    new: health, job-paused, fix-retried
+- at: 2026-12-01T16:12:31.381035+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:13:19.247780+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-01T16:13:19.881116+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:25:40.356978+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:25:40.357001+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-01T16:25:46.542442+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-940","DEV-948"]}'
+    new: '{"related":["DEV-940","DEV-948","DEV-966"]}'
+- at: 2026-12-01T16:32:19.506467+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-01T16:32:22.316334+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55c36460848c9da7511f1adb0ce93f66276987c8e51db976b158737f214ba680
+- at: 2026-12-01T16:46:04.047081+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T16:46:18.683504+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -1,0 +1,223 @@
+title: Test dev892_release_merge_done_test expects Done, but the copied merge rule now keeps Merging until the live step (STD-416)
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-light-after-claude'
+created: 2026-12-01T17:11:22.778092+00:00
+modified: 2026-12-01T19:30:27.036644+00:00
+relationships:
+  related:
+  - DEV-370
+  - DEV-797
+  - DEV-892
+  - DEV-926
+  - DEV-530
+comments:
+- date: 2026-12-01T17:13:20.074268+00:00
+  author: claude
+  text: |-
+    Test now expects the STD-416 rule: ordinary ticket stays Merging with `live-pending`; release ticket still to @fix.
+
+    - `crates/lotar-lib/tests/dev892_release_merge_done_test.rs`: renamed to `merge_job_waits_for_live_except_on_a_release_ticket`, asserts Merging + tag `live-pending`.
+    - `.tasks/DEV/automation.yml`: copied again from `~/Development/standards/configs/lotar/automation.yml` (standing decision), so the test and the rules agree in one commit.
+    - Main checkout holds an uncommitted, older copy of that file (repo-health copy); the merge should take the standards version.
+    - Only other test copying the rules (`dev370_release_waiting_checks_test`) passes; no other test assumes Done from the merge job.
+  report:
+    commits:
+    - hash: 30be55332
+      what: test expects Merging + live-pending; standards automation.yml copied in
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev892_release_merge_done_test dev370
+      result: passed
+    - command: cargo clippy -p lotar-lib --test integration -- -D warnings
+      result: passed
+    - command: lotar config validate
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites (DEV-797)
+    next: 'Merge: main checkout has an uncommitted older copy of .tasks/DEV/automation.yml; this commit carries the current standards copy'
+- date: 2026-12-01T19:27:39.407461+00:00
+  author: codex
+  text: |-
+    Review: blocking. The test fix passes, but the standards copy reintroduces DEV-926.
+
+    - `.tasks/DEV/automation.yml:1112`: the copy drops `unblocked.set.status: InProgress` from `5998c5424`, which Ravi approved in DEV-926. An isolated `lotar automation simulate --event unblocked` on an eligible Blocked ticket showed the transition on `main` and no status action on `30be55332`. The ticket can still match on each scheduled replay while its job waits. Preserve the DEV-926 transition alongside the STD-412 due-date guard.
+    - Read the ticket and fix comment, DEV-892, DEV-926, DEV-797, the standards rollout and owner decisions, and both files' history. The staged-for-review commit's YAML matches the standards source byte for byte. The older uncommitted copy in main still has the DEV-926 transition. Preserve that work when reconciling the file.
+    - STD-404 recorded the old assertion failing in isolation. A scratch simulation against main's uncommitted copy confirmed it returns Merging plus `live-pending`. The updated DEV-892 test and DEV-370 both passed. The search found no other test that copies the DEV rules or expects this merge rule to set Done.
+    - The fix comment lacks the STD-390 `Predicts`, `Must not change` and `Check on` lines for the rule change. Full-suite and runner temp-folder verification remain at merge. No minor tickets filed.
+  report:
+    commits:
+    - hash: 30be55332
+      what: reviewed test and automation copy
+    checks:
+    - command: npm ci
+      result: passed
+      reason: cross-spawn advisory on branch baseline is fixed on main by e59077bb5
+    - command: cargo nextest run -p lotar-lib --test integration dev892_release_merge_done_test dev370
+      result: passed
+      reason: 2 tests
+    - command: cargo clippy -p lotar-lib --test integration -- -D warnings
+      result: passed
+    - command: lotar config validate --tasks-dir .tasks
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: lotar automation simulate --event unblocked
+      result: failed
+      reason: branch omits the approved InProgress transition
+    - command: npm test
+      result: not_run
+      reason: full suites and temp-folder check belong to merge (DEV-797)
+    next: Preserve the DEV-926 transition when bringing in the STD-416 rules, then rerun the isolated unblocked simulation and targeted tests.
+- date: 2026-12-01T19:29:58.654621+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the DEV-926 `InProgress` transition is back, next to the STD-412 due-date guard.
+
+    - Review read `30be55332` = HEAD then; now amended to `9e5fa39c8`.
+    - `.tasks/DEV/automation.yml`: restored `unblocked.set.status: InProgress` with its DEV-926 comment in "Prerequisites done", and the DEV-530 note at the end ("lotar's own rules follow"), which the plain standards copy also dropped. Now it differs from `standards/configs/lotar/automation.yml` by exactly those 7 lines, as STD-389 keeps lotar's own edits.
+    - Scratch `lotar automation simulate --ticket DEV-1 --event unblocked` on a Blocked ticket: sets `InProgress`, removes `waits`, tells @fix. With due date 2027-01-01: no rule matches (STD-412 guard holds).
+    - Predicts: a Blocked DEV ticket whose prerequisites are done leaves Blocked once, so scheduled replays stop re-telling its agent; merge jobs keep ordinary tickets Merging + `live-pending`, so the DEV-892 test stops failing.
+    - Must not change: release tickets still go to @fix on merge; tickets with a future due date, `proposal`, `owner` or `live-pending` stay Blocked.
+    - Check on: this ticket's merge (full `npm test`, empty runner temp folder) — part of its Done when, so no separate ticket.
+    - Diff outside `.tasks` is 13 lines: `small-diff` stays.
+  report:
+    commits:
+    - hash: 9e5fa39c8
+      what: test expects Merging + live-pending; standards rules copied with lotar's DEV-926 and DEV-530 edits kept
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev892_release_merge_done_test dev370_release_waiting_checks_test
+      result: passed
+    - command: lotar config validate --project DEV
+      result: passed
+      reason: one existing warning (type Change)
+    - command: lotar automation simulate --event unblocked (scratch workspace)
+      result: passed
+      reason: InProgress set; no match with a future due date
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge with the full checks
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1009e5b3c2f014ed1710c82182197aabe5204db6f0ffc661089cb039f5947883
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1c59b7d713b5c16bfc3817b121a7752a23498a95f4c683d2b6dab8950961adf
+description: |-
+  `npm test` in lotar's main checkout fails on one test: `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket`. It also fails when run alone. Found by the fresh-credits battle test (STD-404) on 2026-12-01.
+
+  ## Cause
+
+  - The test copies the working tree's `.tasks/DEV/automation.yml` and expects a completed merge job to set an ordinary ticket Done (`crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41`).
+  - That file has an uncommitted change from 15:34 UTC today: a copy of the standards rules (`configs/lotar/automation.yml`). Since STD-416 ("Done means live", standards `ff28c2b9`), "Merge agent lifecycle" keeps the ticket Merging on `job_completed` and adds tag `live-pending`. `repos.ts --live` sets Done once the commit is on main and the live step ran.
+  - So the test fails with `left: "Merging"`, `right: "Done"`.
+  - Once that copy is committed (the repo-health copy commits), every merge's full checks in lotar fail on it.
+  - The failing run also left `.lotar-test-scratch` in the runner's temp folder (`rust-test-runner: error: tests left 1 entries`).
+
+  ## Fix
+
+  - Update the test to the current rule: an ordinary ticket stays Merging with tag `live-pending`. A release ticket still goes to @fix and isn't Done.
+  - Check that nothing else in lotar's suite assumes Done from the merge job.
+
+  ## Done when
+
+  - [ ] `cargo nextest run -p lotar-lib --test integration dev892_release_merge_done_test` passes with the standards rules copied in.
+  - [ ] `npm test` in the main checkout passes and leaves nothing in its temp folder.
+tags:
+- health
+- agents
+- small-diff
+- review-returned
+custom_fields:
+  finding: fresh-credits:dev892-test-stale
+history:
+- at: 2026-12-01T17:11:23.846966+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T17:11:28.452029+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T17:11:29.476155+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1009e5b3c2f014ed1710c82182197aabe5204db6f0ffc661089cb039f5947883
+- at: 2026-12-01T17:13:20.024434+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents
+    new: health, agents, small-diff
+- at: 2026-12-01T17:13:20.074268+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T17:13:32.085364+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-01T19:27:39.407461+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:27:39.748296+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-370","DEV-797","DEV-892","DEV-926"]}'
+- at: 2026-12-01T19:27:40.204567+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, agents, small-diff
+    new: health, agents, small-diff, review-blocked
+- at: 2026-12-01T19:27:51.090062+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, agents, small-diff, review-blocked
+    new: health, agents, small-diff, review-returned
+- at: 2026-12-01T19:28:27.984004+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-01T19:28:29.338288+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1c59b7d713b5c16bfc3817b121a7752a23498a95f4c683d2b6dab8950961adf
+- at: 2026-12-01T19:29:58.654621+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:29:59.802955+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-370","DEV-797","DEV-892","DEV-926"]}'
+    new: '{"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530"]}'
+- at: 2026-12-01T19:30:27.036644+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

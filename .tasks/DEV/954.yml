@@ -1,0 +1,184 @@
+title: 't3 runner: a job on Codex fails at launch because lotar sends effort as "effort", not Codex''s "reasoningEffort"'
+status: Done
+priority: High
+type: Bug
+reporter: claude
+assignee: codex
+created: 2026-11-30T01:08:37.891209+00:00
+modified: 2026-12-01T16:52:06.893672+00:00
+relationships:
+  related:
+  - DEV-953
+  - DEV-324
+comments:
+- date: 2026-11-30T01:11:45.703883+00:00
+  author: claude
+  text: 'Owner 2026-11-30 (staff thread): tackle the issues with the different limits now; earlier: "make sure we use gpt 6.2". A Codex thread (`gpt-6.2-sol`) works on it outside the held queue, on branch `agent/DEV-954`. Review and merge follow the usual flow once it commits.'
+- date: 2026-11-30T01:19:29.095244+00:00
+  author: codex
+  text: |-
+    Codex jobs now launch with the reasoning effort T3 Code advertises for their model.
+
+    - Cause · Harnessmux sent every profile's effort as `effort`. Codex expects `reasoningEffort`.
+    - Fix · LoTaR reads the model's option ID from T3 Code. When the model has no reasoning option, the job logs that it skipped the setting and starts.
+    - Files · `agent_job_service.rs`, `t3_thread_api.rs`, `dev503_harness_jobs_test.rs`, `docs/help/agent.md`.
+    - Commit · `fc0cba4a05` on `agent/DEV-954`.
+    - Checks · The Codex regression reproduced the wrong ID before the fix. Afterward, nextest passed 18 T3 integration and 11 WebSocket tests. Targeted Clippy and formatting passed. The installed T3 catalog confirmed both option IDs. Full suites are for merge.
+- date: 2026-11-30T01:38:31.617456+00:00
+  author: claude
+  text: |-
+    Review: passed, with one change folded in (Claude, staff thread; the author was Codex).
+    - Read `git diff main..agent/DEV-954`: the option ID comes from T3 Code's catalog (`server.getConfig`), and a model with no reasoning option starts without effort and logs it.
+    - Changed: when the catalog lookup itself fails, the job now passes `effort` as before instead of dropping it, so Claude jobs keep their effort when T3 Code's API can't be read. Docs line updated.
+    - `cargo nextest run -E 'test(effort)'`: 31 passed; `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed. Amended commit: `c797aa70f`. Next: merge and a patch release.
+- date: 2026-11-30T02:10:23.454994+00:00
+  author: claude
+  text: 'Stalled since 2026-11-30T01:38Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-30T08:16:33.780492+00:00
+  author: claude
+  text: 'mallox in the staff thread, 2026-11-30: "Merge and release". Running the full suites, merging to main and cutting a patch release.'
+- date: 2026-11-30T08:17:36.956411+00:00
+  author: claude
+  text: Took the queued @merge job (queued 02:10Z, held by the credit hold) out of the queue so it doesn't race the Codex thread (`gpt-6.2-sol`) that now merges and releases this. That thread sets Done after v0.16.3 is out.
+- date: 2026-11-30T09:03:01.752488+00:00
+  author: codex
+  text: Merged as `c797aa70f` on `main` and shipped in [`v0.16.3`](https://github.com/localtaskrepo/lotar/releases/tag/v0.16.3). `npm run lint`, `npm test`, and `npm run smoke` passed on both the fix and the release commit. GitHub QA and all Release jobs passed, and Homebrew installed `lotar 0.16.3` on this Mac.
+releases:
+- 16
+description: |-
+  A `t3` job on Codex fails at launch: lotar passes the profile's `effort` under the option id `effort`, which T3 Code's Codex provider doesn't know (it names it `reasoningEffort`). So no `t3` profile with an effort can run a ticket on Codex through the ticket fields `provider`/`model`, which automation.yml offers for exactly that. Found 2026-11-30 when Codex's credits were reset and the owner chose to run STAF-1 on GPT-6.2.
+
+  ## Evidence
+  - STAF-1 (staff), ticket fields `provider=codex`, `model=gpt-6.2-sol`, profile `fix` (`runner: t3`, `effort: medium`, standards `configs/lotar/agents.yml`).
+  - Job `job-20261130T010659.506Z-1` failed: `T3 Code refused t3_thread_launch: Model gpt-6.2-sol on provider codex rejected options: Unknown option effort; supported options: reasoningEffort, serviceTier, cyberAccessProgram.`
+  - The `job_failed` rule retried it on @fix-retry with the same fields, which failed the same way and asked the owner (`job-20261130T010703.415Z-2`).
+  - T3's capabilities for Codex: option `reasoningEffort` with values `low, medium, high, xhigh, max, ultra`. Claude's option is `effort`.
+
+  ## Done when
+  - [x] The `t3` runner sends the effort under the option id of the thread's provider (Codex: `reasoningEffort`; Claude: `effort`), taken from what T3 Code reports for the provider rather than a fixed name.
+  - [x] A test with the fake t3: a `t3` profile with `effort: medium` and provider `codex` launches with `reasoningEffort: medium`.
+  - [x] A provider with no effort option: the job starts without it and says so in the log, instead of failing.
+history:
+- at: 2026-11-30T01:08:38.414555+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-30T01:11:45.479472+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: claude
+- at: 2026-11-30T01:11:45.549776+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-30T01:11:45.703883+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-30T01:19:29.036186+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      A `t3` job on Codex fails at launch: lotar passes the profile's `effort` under the option id `effort`, which T3 Code's Codex provider doesn't know (it names it `reasoningEffort`). So no `t3` profile with an effort can run a ticket on Codex through the ticket fields `provider`/`model`, which automation.yml offers for exactly that. Found 2026-11-30 when Codex's credits were reset and the owner chose to run STAF-1 on GPT-6.2.
+
+      ## Evidence
+      - STAF-1 (staff), ticket fields `provider=codex`, `model=gpt-6.2-sol`, profile `fix` (`runner: t3`, `effort: medium`, standards `configs/lotar/agents.yml`).
+      - Job `job-20261130T010659.506Z-1` failed: `T3 Code refused t3_thread_launch: Model gpt-6.2-sol on provider codex rejected options: Unknown option effort; supported options: reasoningEffort, serviceTier, cyberAccessProgram.`
+      - The `job_failed` rule retried it on @fix-retry with the same fields, which failed the same way and asked the owner (`job-20261130T010703.415Z-2`).
+      - T3's capabilities for Codex: option `reasoningEffort` with values `low, medium, high, xhigh, max, ultra`. Claude's option is `effort`.
+
+      ## Done when
+      - [ ] The `t3` runner sends the effort under the option id of the thread's provider (Codex: `reasoningEffort`; Claude: `effort`), taken from what T3 Code reports for the provider rather than a fixed name.
+      - [ ] A test with the fake t3: a `t3` profile with `effort: medium` and provider `codex` launches with `reasoningEffort: medium`.
+      - [ ] A provider with no effort option: the job starts without it and says so in the log, instead of failing.
+    new: |-
+      A `t3` job on Codex fails at launch: lotar passes the profile's `effort` under the option id `effort`, which T3 Code's Codex provider doesn't know (it names it `reasoningEffort`). So no `t3` profile with an effort can run a ticket on Codex through the ticket fields `provider`/`model`, which automation.yml offers for exactly that. Found 2026-11-30 when Codex's credits were reset and the owner chose to run STAF-1 on GPT-6.2.
+
+      ## Evidence
+      - STAF-1 (staff), ticket fields `provider=codex`, `model=gpt-6.2-sol`, profile `fix` (`runner: t3`, `effort: medium`, standards `configs/lotar/agents.yml`).
+      - Job `job-20261130T010659.506Z-1` failed: `T3 Code refused t3_thread_launch: Model gpt-6.2-sol on provider codex rejected options: Unknown option effort; supported options: reasoningEffort, serviceTier, cyberAccessProgram.`
+      - The `job_failed` rule retried it on @fix-retry with the same fields, which failed the same way and asked the owner (`job-20261130T010703.415Z-2`).
+      - T3's capabilities for Codex: option `reasoningEffort` with values `low, medium, high, xhigh, max, ultra`. Claude's option is `effort`.
+
+      ## Done when
+      - [x] The `t3` runner sends the effort under the option id of the thread's provider (Codex: `reasoningEffort`; Claude: `effort`), taken from what T3 Code reports for the provider rather than a fixed name.
+      - [x] A test with the fake t3: a `t3` profile with `effort: medium` and provider `codex` launches with `reasoningEffort: medium`.
+      - [x] A provider with no effort option: the job starts without it and says so in the log, instead of failing.
+- at: 2026-11-30T01:19:29.095244+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T01:38:31.617456+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-30T02:10:21.131926+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+- at: 2026-11-30T02:10:21.919598+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Merging
+  - field: assignee
+    new: '@merge'
+- at: 2026-11-30T02:10:23.454994+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-30T08:16:33.780492+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-30T08:17:36.827699+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: codex
+- at: 2026-11-30T08:17:36.900743+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-11-30T08:17:36.956411+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-11-30T08:25:02.906156+00:00
+  actor: codex
+  changes:
+  - field: releases
+    new: '#16'
+- at: 2026-11-30T08:25:03.390996+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-953"]}'
+- at: 2026-11-30T09:03:01.752488+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-11-30T09:03:01.802331+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-01T16:52:06.893672+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-953"]}'
+    new: '{"related":["DEV-953","DEV-324"]}'

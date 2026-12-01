@@ -162,6 +162,20 @@ when:
       comment: "Closed by ${{comment.author}}: ${{comment.note}}"
 ```
 
+`questions: { open: ... }` counts the ticket's open questions as it is now: question comments no answer points to and not deleted, as `lotar list --has question` counts them, so a withdrawn (deleted) question counts for nothing. `open` takes a number (`open: 0`) or bounds (`open: { gt: 0 }`; also `gte`, `lt`, `lte`, `equals`). It works on every event; on `commented` the new comment is already counted, so `open: 0` next to an answer condition fires on the answer to the last open question and not on the earlier ones. `${{ticket.open_questions}}` is the count.
+
+```yaml
+- name: All questions answered
+  when:
+    all:
+      - comment: { answer: { exists: true } }
+      - current: { questions: { open: 0 } }
+  on:
+    commented:
+      tell_agent:
+        message: "${{comment.author}} answered every question on ${{ticket.id}}: read the answers and continue."
+```
+
 `comment: { review: ... }` checks the verdict of a review comment ([Reviews](./comment.md#reviews)): `review: block`, `review: pass`, or any field condition; a comment that reviews nothing matches only `exists: false`. In the action, `${{comment.review}}` is the verdict and `${{comment.commit}}` the commit reviewed.
 
 ```yaml
@@ -473,7 +487,7 @@ Available variables:
 
 | Prefix | Variables |
 |--------|-----------|
-| `ticket.*` | `id`, `title`, `status`, `priority`, `type`, `assignee`, `reporter`, `description`, `due_date`, `effort`, `tags`, `field:<name>` |
+| `ticket.*` | `id`, `title`, `status`, `priority`, `type`, `assignee`, `reporter`, `description`, `due_date`, `effort`, `tags`, `open_questions` (the count of open questions), `field:<name>` |
 | `previous.*` | Same as `ticket.*` but for the pre-change state (available on the update-derived hooks `updated`, `assigned`, `sprint_changed`, `release_changed`, and the legacy `start`, which also covers task creation where no prior state exists; not available on `commented` or job hooks) |
 | `comment.*` | `text`, `author` (available on `commented` events; `author` is empty for a comment without one) |
 | `agent.*` | `job_id`, `runner`, `profile`, `provider` (the profile's `provider`, else its runner), `worktree_path`, `worktree_branch` (available on job events); after a job ends also `usage`, `cost_usd`, `input_tokens`, `output_tokens`, `turns` when the agent reported them |
