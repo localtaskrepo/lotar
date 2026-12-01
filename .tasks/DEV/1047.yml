@@ -1,0 +1,19 @@
+title: Job worktree cleanup runs cargo clean in repos without Cargo.toml
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T03:15:57.139524+00:00
+modified: 2026-12-05T03:15:58.732579+00:00
+description: 'Found 2026-12-04: setting standards STD-552 to HelpNeeded printed "cargo clean --workspace failed in ~/Development/.lotar-worktrees/standards/STD-552: could not find Cargo.toml" (standards has no Cargo.toml; the worktree is left from a failed job). Check: the cleanup runs cargo clean only where the worktree has a Cargo.toml. Done: no such error on a status change of a non-Rust repo''s ticket.'
+tags:
+- health
+custom_fields:
+  finding: cleanup:cargo-clean-non-rust
+history:
+- at: 2026-12-05T03:15:58.732579+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

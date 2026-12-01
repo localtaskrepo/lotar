@@ -3,9 +3,9 @@ status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-03T19:59:31.307513+00:00
-modified: 2026-12-04T23:52:35.721706+00:00
+modified: 2026-12-05T03:19:52.194833+00:00
 relationships:
   related:
   - DEV-138
@@ -15,6 +15,7 @@ relationships:
   - DEV-979
   - DEV-987
   - DEV-1034
+  - DEV-978
 comments:
 - date: 2026-12-04T04:15:10.820525+00:00
   author: claude
@@ -77,6 +78,17 @@ comments:
       result: not_run
       reason: no file changed since the review; the merge runs it
     next: Merge agent lands 9391fd4d1
+- date: 2026-12-05T03:19:37.684689+00:00
+  author: claude
+  text: |-
+    Review: blocking. Main already fixed this deadlock another way (DEV-978), so this branch is a second copy of the fix and conflicts with main in all three files.
+
+    - **Conflicts:** `9391fd4d1` is based on `7ace41c97`. Main has moved on to `025c94e6d`. `git merge-tree --write-tree main HEAD` reports CONFLICT in `agent_active_jobs.rs`, `agent_job_service.rs` and `agent_queue_service.rs`, so the merge can't land it as it is.
+    - **Duplicate fix:** `e165e1dba` (DEV-978, on main since 2026-12-04 16:41 PST) changed this code path. A job that falls back from its host writes a `.macwait` record (`mark_mac_waiting`). `job_slots_for` on main (`agent_queue_service.rs:1800`) leaves every waiter out of the count. `claim_mac_slot` (`agent_job_service.rs:5158`) claims slots one at a time under `lock_mac_slots`. With 5 waiters and a limit of 4, four start and the fifth waits. The branch's `.slot-wait` file (`agent_active_jobs.rs:160-183`) and its filter in `job_slots_for` (`agent_queue_service.rs:1689-1695`) do the same thing a second time.
+    - **"Done when" contradicts main:** item 2 says "A new job from the queue still counts every waiter as running". `docs/help/agent.md:626` on main says the opposite: "Jobs waiting so, in any lotar process, hold no slot here until one takes it". On main, a queued job can take a slot before a waiter does. Item 1's start-time order isn't on main either: waiters there start in the order they get the lock.
+    - **Fix:** rebase onto main and drop the `.slot-wait` copy. Then do one of two things. Either change items 1 and 2 to match DEV-978 and move the regression test to `mark_mac_waiting`/`claim_mac_slot`. Or, if a queued job still mustn't start ahead of a waiter, build that on top of `.macwait` and change `docs/help/agent.md:626` to match. That changes behaviour DEV-978 documented, so ask the owner first.
+    - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent host_fallback_waiters` passed on the branch (1 test). I didn't rerun the earlier reviews' clippy or rustfmt checks: after the rebase the code will be different.
+    - **Related:** DEV-1034 (`d8b08d250`) says "the slot deadlock itself is fixed by DEV-1033". After this rework that should name DEV-978.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03aeb66331fd4d4d214716e2b5ed48ba134920b65a95ce916288475c69b8f2d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4067b7e750d0623d5dd38dd10f8b033db98cb2a8f1abe30fb0329dcdb81fd863
@@ -96,6 +108,7 @@ description: |-
   - [ ] The five tickets moved on: done 2026-12-04 by `lotar agent cancel` (comment 1); their fix threads ran 03:33 UTC.
 tags:
 - merge-retried
+- review-returned
 history:
 - at: 2026-12-03T19:59:31.843270+00:00
   actor: claude
@@ -229,3 +242,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-05T03:19:37.684689+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:19:39.058578+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-978"]}'
+- at: 2026-12-05T03:19:42.593783+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: merge-retried
+    new: merge-retried, review-blocked
+- at: 2026-12-05T03:19:52.194833+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: merge-retried, review-blocked
+    new: merge-retried, review-returned

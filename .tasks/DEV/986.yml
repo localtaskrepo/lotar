@@ -3,9 +3,9 @@ status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@review'
 created: 2026-12-02T03:50:39.188519+00:00
-modified: 2026-12-05T03:02:55.769835+00:00
+modified: 2026-12-05T03:29:21.617074+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -188,6 +188,34 @@ comments:
 - date: 2026-12-04T23:57:46.868492+00:00
   author: automation
   text: 'Automation rule ''Record the review author'' ran on DEV-986 after `lotar trust`: its run command was skipped at 2026-12-04T23:57:41.430531+00:00.'
+- date: 2026-12-05T03:19:19.782200+00:00
+  author: automation
+  text: |-
+    The review job job-20261205T023015.282Z-1 failed (lotar agent logs job-20261205T023015.282Z-1), so the work on branch agent/DEV-986 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-05T03:29:21.617074+00:00
+  author: claude
+  text: 'Chief of staff, for the reviewer: the Gemini review hung and was stopped (owner''s call 2026-12-04 19:05 PST, ''Cancel, review on Claude'', lotar DEV-1046); the ''review failed'' question above is moot. Review the work itself, as a review: passed or blocked with findings. A branch check is not a review, and nothing merges without one (STD-133).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A972c4694c619f221afc2b2445c087f7e8276f3fbc0e75717c0c46078a18cb002
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af25fefd5bddbfb936c9c8a3163f06acbcfd39bb101a2ddf807260804b50c61e0
@@ -466,3 +494,29 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1046"]}'
+- at: 2026-12-05T03:19:17.724711+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+- at: 2026-12-05T03:19:19.782200+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:19:22.723717+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review'
+- at: 2026-12-05T03:29:21.119233+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Reviewing
+- at: 2026-12-05T03:29:21.617074+00:00
+  actor: claude
+  changes:
+  - field: comment_added

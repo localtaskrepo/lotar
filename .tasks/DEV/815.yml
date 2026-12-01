@@ -1,11 +1,11 @@
 title: 'Web UI and CLI writes fail with ''sprints lock still busy'': the standards agent worker holds @sprints/.sprints.lock for up to 13.5 s at a time'
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-12-05T02:30:06.554249+00:00
+modified: 2026-12-05T03:36:27.679917+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -679,6 +679,30 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: 'Push with the next push: main checkout has uncommitted view/ work from another session'
+- date: 2026-12-05T03:20:00.747628+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-815 is assigned to @merge now.'
+- date: 2026-12-05T03:36:22.992286+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `2ecc540a8`, `step lotar` at `025c94e6d`.'
+- date: 2026-12-05T03:36:23.191583+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac511ed2234431868156fac482dcb0d600259367e18be7e2edbe853f3ad1d1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
@@ -1377,3 +1401,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-961"]}'
+- at: 2026-12-05T03:20:00.747628+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:36:22.992286+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:36:23.191583+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:36:26.182176+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-05T03:36:27.679917+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded

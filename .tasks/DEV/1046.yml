@@ -5,10 +5,23 @@ type: Bug
 reporter: claude
 assignee: claude
 created: 2026-12-05T03:02:55.048255+00:00
-modified: 2026-12-05T03:02:55.769407+00:00
+modified: 2026-12-05T03:33:39.880462+00:00
 relationships:
   related:
   - DEV-986
+  - DEV-990
+comments:
+- date: 2026-12-05T03:31:43.821471+00:00
+  author: claude
+  text: |-
+    Found while stopping the 45 hung reviews (chief of staff, 2026-12-04 19:00-19:40 PST):
+    - `lotar agent cancel` doesn't stop a job hung in the ACP initialize: it prints 'has not stopped yet' and the job stays running, because the worker is blocked on the start. Only killing the agy process ends it.
+    - A killed agy fails the job, so 'Review failed: hand to mallox' fires (HelpNeeded, inbox ticket), triage answers 'fix' by the retry rule, and a fix job starts. A start timeout should end it the same way but without the inbox round trip.
+    - The replacement Claude jobs read the failed-review question as the latest comment and only checked the branch ('ready for review again'); that job's end fired review-passed, so 5 tickets went to Merging with no review (LOCA-785, 818, 838, 839, STD-556; sent back by hand). A start failure should retry the review, not route through the fix agent.
+    - Mapping agy to its job works only through the process environment (LOTAR_AGENT_JOB_ID); the harnessmux session stays empty.
+- date: 2026-12-05T03:33:39.880462+00:00
+  author: claude
+  text: 'Owner 2026-12-04 ~19:40 PST: "But this also tells me that we didn''t represent their state right if they show as running when they are actually on hold." Added to Done when: a job whose agent session hasn''t started yet is shown as starting, not running, in list-running, /api/status and the status feed (with how long it has been starting), so a hung start is visible before the timeout ends it.'
 description: 'Found 2026-12-04 19:10 PST by the chief of staff. After lotar 0.16.7 was installed with Gemini as the reviewer of Claude''s work (standards STD-562), the workers started about 52 antigravity review jobs within 7 minutes (02:29-02:36 UTC) across 8 repos. 5 ran and finished (STAF-47, STAF-43 passed). 3 failed with incoming_transport_closed. The other 44 have hung since then: each lotar worker holds an `antigravity acp --sandbox` child (0% CPU), the harnessmux session is idle with ''agent session: -'' and an empty events.jsonl, and the job log ends after ''Jobs: set up the worktree''. stall_timeout_seconds never fires because no session started, so list-running and /api/status count them as running (the status dashboard showed 44 running with dyson off), and DEV-986''s hung review holds one of DEV''s 4 slots while 75 tickets wait. Also: the profile is permissions full, yet agy runs with --sandbox (a review log said ''Sandbox restrictions blocking git configuration access''). Check: lotar agent list-running --all; harnessmux status <session> shows ''agent session: -''. Done when a job whose agent session doesn''t start within a set time fails (with its reason) into the retry rules, antigravity starts are spread out or capped so a burst doesn''t hang them, the --sandbox at full is explained or fixed, and a test covers the start timeout.'
 tags:
 - agent-jobs
@@ -18,3 +31,16 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-986"]}'
+- at: 2026-12-05T03:28:59.883300+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-990"]}'
+- at: 2026-12-05T03:31:43.821471+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:33:39.880462+00:00
+  actor: claude
+  changes:
+  - field: comment_added

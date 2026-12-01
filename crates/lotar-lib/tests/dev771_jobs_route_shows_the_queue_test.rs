@@ -169,6 +169,10 @@ fn jobs_api_exposes_orphans_and_stalls() {
         if stalled {
             log.push_str(&format!("{{\"type\":\"event\",\"kind\":\"agent_job_stalled\",\"at\":\"{stall}\"}}\n"));
         }
+        if status == Some("failed") {
+            // A failure with a message after the stall: the list keeps the stall mark, as the detail does (DEV-962).
+            log.push_str(&format!("{{\"type\":\"event\",\"kind\":\"agent_job_failed\",\"at\":\"{ended}\",\"message\":\"Stopped\"}}\n"));
+        }
         if let Some(status) = status {
             log.push_str(&format!("{{\"type\":\"status\",\"status\":\"{status}\",\"at\":\"{ended}\"}}\n"));
         }

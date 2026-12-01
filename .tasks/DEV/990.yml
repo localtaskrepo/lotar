@@ -3,15 +3,16 @@ status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@review'
 created: 2026-12-02T05:46:05.824441+00:00
-modified: 2026-12-04T23:49:51.903279+00:00
+modified: 2026-12-05T03:28:59.883545+00:00
 relationships:
   related:
   - DEV-797
   - DEV-901
   - DEV-941
   - DEV-1036
+  - DEV-1046
 comments:
 - date: 2026-12-02T08:26:40.169239+00:00
   author: claude
@@ -453,6 +454,34 @@ comments:
       result: not_run
       reason: code identical to acd075c4a, whose review ran lint and the targeted and dev503 tests; the merge runs the full suites
     next: Merge agent retries the merge of 8cf3d1615
+- date: 2026-12-05T03:17:16.395023+00:00
+  author: automation
+  text: |-
+    The review job job-20261205T030537.489Z-2 failed (lotar agent logs job-20261205T030537.489Z-2), so the work on branch agent/DEV-990 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-05T03:28:59.229255+00:00
+  author: claude
+  text: 'Chief of staff, for the reviewer: the Gemini review hung and was stopped (owner''s call 2026-12-04 19:05 PST, ''Cancel, review on Claude'', lotar DEV-1046); the ''review failed'' question above is moot. Review the work itself, as a review: passed or blocked with findings. A branch check is not a review, and nothing merges without one (STD-133).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A854e76ed93496387f3f860318c3260da8a3165270252cc9d74c08e0873fc2cf2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e2352fcc7dc64535a562c85d7a2989e56bdaae48313157247f8b2b36dfb131
@@ -859,3 +888,34 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-05T03:17:16.048709+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+- at: 2026-12-05T03:17:16.395023+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:17:17.625196+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review'
+- at: 2026-12-05T03:28:58.713244+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Reviewing
+- at: 2026-12-05T03:28:59.229255+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:28:59.883545+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1046"]}'

@@ -759,7 +759,7 @@ impl AgentJobService {
         let mut jobs = Self::list_jobs();
         let mut seen: HashSet<String> = jobs.iter().map(|job| job.id.clone()).collect();
         let mut active: HashMap<_, _> = agent_active_jobs::records(tasks_dir).into_iter().map(|job| (job.job_id.clone(), job)).collect();
-        for saved in saved_jobs(tasks_dir) {
+        for saved in saved_job_summaries(tasks_dir) {
             if seen.insert(saved.header.job_id.clone()) {
                 let record = active.remove(&saved.header.job_id);
                 jobs.push(logged_job_snapshot(&saved, record.as_ref()));
@@ -1201,6 +1201,14 @@ fn workspace_root_of(tasks_dir: &std::path::Path) -> std::path::PathBuf {
 fn saved_jobs(tasks_dir: &std::path::Path) -> Vec<crate::services::agent_log_service::SavedJob> {
     let root = workspace_root_of(tasks_dir);
     let jobs: Vec<_> = job_log_dirs(tasks_dir).iter().flat_map(|dir| AgentLogService::load_jobs(&root, dir)).collect();
+    crate::services::agent_hosts::route_saved(tasks_dir, &jobs);
+    jobs
+}
+
+/// [`saved_jobs`] with only the events a job list reads, cached per log (DEV-962).
+fn saved_job_summaries(tasks_dir: &std::path::Path) -> Vec<crate::services::agent_log_service::SavedJob> {
+    let root = workspace_root_of(tasks_dir);
+    let jobs: Vec<_> = job_log_dirs(tasks_dir).iter().flat_map(|dir| AgentLogService::load_job_summaries(&root, dir)).collect();
     crate::services::agent_hosts::route_saved(tasks_dir, &jobs);
     jobs
 }

@@ -1,0 +1,35 @@
+title: A continued-session job skips the half-deleted worktree restore at job start
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T03:42:14.642208+00:00
+modified: 2026-12-05T03:42:16.804070+00:00
+relationships:
+  related:
+  - DEV-1037
+description: |-
+  Found in the review of DEV-1037 (claude, 2026-12-04).
+
+  ## Found
+
+  - `restore_mass_deletion` runs only in `prepare_worktree` (`crates/lotar-agent/src/services/agent_job_service.rs`, reuse branches).
+  - A job that continues an earlier session (`continued`, e.g. a T3 rework with `session: continue`) gets its context from `worktree_context_at(&record.cwd)` and never calls it. In a worktree with >100 tracked files missing, that job runs in the broken tree; only the job-end guard stops it (job fails, ticket HelpNeeded) instead of the files being restored first.
+  - Safe (nothing gets committed), but the agent works on a broken tree and the ticket gets handed back for no reason.
+
+  ## Done when
+
+  - [ ] A continued-session job in a worktree missing >100 tracked files gets the same handling as other reused worktrees: restored when the branch has no commits beyond main, else `Worktree setup failed: … has commits beyond main …`.
+  - [ ] Unit or integration test for the continued path that fails without the change.
+history:
+- at: 2026-12-05T03:42:16.292896+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-05T03:42:16.804070+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,11 +1,10 @@
 title: 'Agent hosts: a job cut off when its host powers off at the end of its hours pauses and continues when the hours start, instead of failing into retries'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T21:07:23.112172+00:00
-modified: 2026-12-05T03:02:41.505235+00:00
+modified: 2026-12-05T03:40:32.314201+00:00
 relationships:
   related:
   - DEV-901
@@ -21,6 +20,7 @@ relationships:
   - DEV-962
   - DEV-1026
   - DEV-1045
+  - DEV-966
 comments:
 - date: 2026-12-02T21:20:58.048443+00:00
   author: automation
@@ -486,6 +486,18 @@ comments:
       result: passed
     - command: npm run -s smoke
       result: passed
+- date: 2026-12-05T03:19:58.458131+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-998 is assigned to @merge now.'
+- date: 2026-12-05T03:38:46.545132+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 8bf56e78856d69841e99bf1ca4044b783ff6ee25
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A247c90db20fef140af9e8815fcd2764cbb2ae40ef449b07cdf1d2f8527910d36
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead3a36d11e9b325e8975611126d9da7d849f83f78fa8be0c665a33caee51fad
@@ -499,7 +511,6 @@ description: |-
   Done: that behaviour, with a test that drives a host cut off at the end of its hours and the next day's resume; docs/help/agent.md says it.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: host-hours:cutoff-resume
 history:
@@ -949,3 +960,33 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1045"]}'
+- at: 2026-12-05T03:05:29.462496+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-966"]}'
+- at: 2026-12-05T03:19:58.458131+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:38:46.545132+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:38:48.056878+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T03:40:31.975971+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T03:40:32.314201+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

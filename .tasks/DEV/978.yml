@@ -1,11 +1,11 @@
 title: 'Agent hosts: send jobs to the host when the memory gate holds or CPU load is high'
-status: Merging
+status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-05T03:02:41.500337+00:00
+modified: 2026-12-05T03:39:08.120138+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -34,6 +34,9 @@ relationships:
   - DEV-1026
   - DEV-961
   - DEV-1045
+  - DEV-966
+  - DEV-1033
+  - DEV-987
 comments:
 - date: 2026-12-01T20:08:43.722045+00:00
   author: claude
@@ -2209,6 +2212,41 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: Push main once the main checkout is clean (uncommitted QuestionPrompt work in it)
+- date: 2026-12-05T03:20:03.086445+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-978 is assigned to @merge now.'
+- date: 2026-12-05T03:33:52.324586+00:00
+  author: automation
+  text: 'Live step incomplete. git: spawnSync git ETIMEDOUT'
+- date: 2026-12-05T03:33:58.147209+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-05T03:39:08.119957+00:00
+  author: triage
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the live step failed on a transient `git: spawnSync git ETIMEDOUT`, not on the work; #226 says merged as `54d9aab1d` on main.
+  answer:
+    to: 2026-12-05T03:33:58.147209+00:00
+    choice:
+    - live-retry
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the live step failed on a transient `git: spawnSync git ETIMEDOUT`, not on the work; #226 says merged as `54d9aab1d` on main.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8910c636587631dffeaaeed5b6fe5405da19560e64a28b00f4988897ac35f3b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29290a7fa513f58a33b8e98b3694774257dbd2f1519314311732db6bf30ca702
@@ -4439,3 +4477,46 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1045"]}'
+- at: 2026-12-05T03:05:29.457741+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-966"]}'
+- at: 2026-12-05T03:19:39.060564+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1033"]}'
+- at: 2026-12-05T03:20:03.086445+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:24:26.388904+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-987"]}'
+- at: 2026-12-05T03:33:52.324586+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:33:58.147209+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:34:06.213780+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-05T03:34:26.011882+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-05T03:39:08.119957+00:00
+  actor: triage
+  changes:
+  - field: comment_added

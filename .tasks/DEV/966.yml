@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-05T03:02:41.495011+00:00
+modified: 2026-12-05T03:05:36.473315+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -25,6 +25,10 @@ relationships:
   - DEV-1042
   - DEV-977
   - DEV-1045
+  - DEV-1017
+  - DEV-873
+  - DEV-978
+  - DEV-998
 comments:
 - date: 2026-12-01T16:21:55.480544+00:00
   author: claude
@@ -2492,6 +2496,31 @@ comments:
 - date: 2026-12-05T02:45:34.198065+00:00
   author: automation
   text: Waited 56 min for the machine's check lock, held by lotar's merge checks of QIS-255 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-255 (pid 73844), since 00:54 UTC; the merge agent starts now.
+- date: 2026-12-05T03:05:28.981103+00:00
+  author: claude
+  text: |-
+    Merged: DEV-966 is on main as `025c94e6d`, not pushed yet.
+
+    - Rebased onto `5462cbb28`. Conflict in `agent_runner.rs` tests: DEV-969's `a_call_that_never_answers_gives_up_at_its_limit` and DEV-966's `a_t3_session_without_a_saved_thread_has_none` were added at the same spot. Kept both. The rest merged cleanly, including DEV-969's `block_on_within` next to DEV-966's `open_session` change.
+    - `npm ci` ran, then the checks with `LOTAR_CHECK_LOCK_HELD=1`: `lint:agent` passed, `test:agent` passed (nextest 2819/2819).
+    - `smoke`: the first two full runs each failed one `ui.relationships` UI test. Run 1 failed "Preferences visibility", the flake DEV-1017 is fixing. Run 2 failed "delayed root reload" (plot off by 262 px, the DEV-873 symptom). The third full run passed 417/417. The branch changes no UI or smoke code.
+    - The "delayed root reload" test also fails on its own (1 of 3 runs), and the DEV-978 and DEV-998 merges hit it too, so I filed DEV-1045 (health).
+    - Fast-forwarded main, then folded `.tasks` into the commit (`fd642292d` → `025c94e6d`).
+    - Trust: not needed, no rules or config changed.
+    - Push: skipped. The main checkout has another session's uncommitted `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts`. Unpushed: `5462cbb28` (DEV-961), `025c94e6d`.
+  report:
+    commits:
+    - hash: 025c94e6d
+      what: DEV-966 agent run --provider maps claude to claudeAgent on t3; a retry launches on its own profile
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+      reason: 3rd full run 417/417; runs 1-2 each failed one unrelated ui.relationships flake (DEV-1017, DEV-1045)
+    next: Push main when the main checkout is clean (another session's view/QuestionPrompt files are uncommitted)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
@@ -2513,8 +2542,7 @@ description: |-
   - [ ] A retry after a failed overridden job uses the retry profile's provider, with a test
 tags:
 - health
-- review-returned
-- review-returned-twice
+- live-pending
 custom_fields:
   finding: fresh-credits:provider-override-unchecked
 history:
@@ -5233,3 +5261,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1045"]}'
+- at: 2026-12-05T03:05:28.981103+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:05:29.452523+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1017","DEV-873","DEV-978","DEV-998"]}'
+- at: 2026-12-05T03:05:36.473315+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, live-pending

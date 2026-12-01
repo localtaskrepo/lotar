@@ -444,6 +444,45 @@ impl AgentLogService {
         jobs
     }
 
+    /// [`Self::load_jobs`] for job lists (DEV-962): each log with only the events a list shows (see
+    /// [`SavedJob::for_list`]), read again once the file changed (see [`LogStamp`]). A log that couldn't be read
+    /// in full is read again on the next list. A list re-read every log in full on every request, slow on a busy
+    /// machine with many logs.
+    pub fn load_job_summaries(workspace_root: &Path, logs_dir: &str) -> Vec<SavedJob> {
+        let dir = resolve_logs_dir(workspace_root, logs_dir);
+        let Ok(entries) = fs::read_dir(&dir) else {
+            return Vec::new();
+        };
+        let Ok(mut cache) = SUMMARY_CACHE.lock() else {
+            return Self::load_jobs(workspace_root, logs_dir).into_iter().map(SavedJob::for_list).collect();
+        };
+        let mut seen = std::collections::HashSet::new();
+        let mut jobs = Vec::new();
+        for path in entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path)) {
+            let Ok(meta) = fs::metadata(&path) else { continue };
+            let stamp = LogStamp::of(&meta);
+            let fresh = cache.get(&path).filter(|(cached, _)| *cached == stamp).map(|(_, job)| job.clone());
+            let job = match fresh {
+                Some(job) => job,
+                None => {
+                    let (job, whole) = read_log(&path);
+                    let job = job.map(SavedJob::for_list);
+                    if whole {
+                        cache.insert(path.clone(), (stamp, job.clone()));
+                    } else {
+                        cache.remove(&path);
+                    }
+                    job
+                }
+            };
+            seen.insert(path);
+            jobs.extend(job);
+        }
+        cache.retain(|path, _| path.parent() != Some(dir.as_path()) || seen.contains(path));
+        jobs.sort_by(|a, b| b.header.created_at.cmp(&a.header.created_at));
+        jobs
+    }
+
     /// List all job log files in the logs directory.
     pub fn list_logs(workspace_root: &Path, logs_dir: &str) -> LoTaRResult<Vec<String>> {
         let resolved_dir = resolve_logs_dir(workspace_root, logs_dir);
@@ -477,12 +516,68 @@ pub struct SavedJob {
     pub status: Option<JobStatusLine>,
 }
 
+/// What tells a log changed: its size and modification time, and on Unix the file itself and its change time,
+/// so a log replaced by one of the same size and modification time is read again.
+#[derive(Clone, PartialEq, Eq)]
+struct LogStamp {
+    modified: Option<std::time::SystemTime>,
+    len: u64,
+    #[cfg(unix)]
+    identity: (u64, u64, i64, i64),
+}
+
+impl LogStamp {
+    fn of(meta: &fs::Metadata) -> LogStamp {
+        #[cfg(unix)]
+        use std::os::unix::fs::MetadataExt;
+        LogStamp {
+            modified: meta.modified().ok(),
+            len: meta.len(),
+            #[cfg(unix)]
+            identity: (meta.dev(), meta.ino(), meta.ctime(), meta.ctime_nsec()),
+        }
+    }
+}
+
+type SummaryCache = std::collections::HashMap<PathBuf, (LogStamp, Option<SavedJob>)>;
+
+/// [`AgentLogService::load_job_summaries`]'s logs by path, with the size and time they were read at.
+static SUMMARY_CACHE: std::sync::LazyLock<std::sync::Mutex<SummaryCache>> = std::sync::LazyLock::new(Default::default);
+
+impl SavedJob {
+    /// The job with the events a job list reads: the first start, the last with a message, the last stall or
+    /// orphan mark (DEV-1003), and the last.
+    pub fn for_list(self) -> SavedJob {
+        let started = self.events.iter().position(|entry| entry.kind == "agent_job_started");
+        let message = self.events.iter().rposition(|entry| entry.message.is_some());
+        let marked = self.events.iter().rposition(|entry| matches!(entry.kind.as_str(), "agent_job_stalled" | "agent_job_orphaned"));
+        let last = self.events.len().checked_sub(1);
+        let mut keep: Vec<usize> = [started, message, marked, last].into_iter().flatten().collect();
+        keep.sort_unstable();
+        keep.dedup();
+        let events = self.events.into_iter().enumerate().filter(|(index, _)| keep.contains(index)).map(|(_, entry)| entry).collect();
+        SavedJob { events, ..self }
+    }
+}
+
 fn read_saved_job(path: &Path) -> Option<SavedJob> {
-    let reader = BufReader::new(File::open(path).ok()?);
+    read_log(path).0
+}
+
+/// The job a log holds, and whether the log could be read to its end.
+fn read_log(path: &Path) -> (Option<SavedJob>, bool) {
+    let Ok(file) = File::open(path) else {
+        return (None, false);
+    };
     let mut header = None;
     let mut events = Vec::new();
     let mut status = None;
-    for line in reader.lines().map_while(Result::ok) {
+    let mut whole = true;
+    for line in BufReader::new(file).lines() {
+        let Ok(line) = line else {
+            whole = false;
+            break;
+        };
         match serde_json::from_str::<JobLogLine>(&line) {
             Ok(JobLogLine::Header(found)) if header.is_none() => header = Some(found),
             Ok(JobLogLine::Event(entry)) => events.push(entry),
@@ -490,7 +585,7 @@ fn read_saved_job(path: &Path) -> Option<SavedJob> {
             _ => {}
         }
     }
-    Some(SavedJob { header: header?, events, status })
+    (header.map(|header| SavedJob { header, events, status }), whole)
 }
 
 /// Resolve the logs directory path. Supports both relative and absolute paths.
@@ -791,6 +886,104 @@ mod tests {
         assert_eq!(job_a.status.unwrap().summary.as_deref(), Some("Done"));
         assert!(jobs[0].status.is_none());
         assert!(AgentLogService::load_job(root, "logs", "job-missing").unwrap().is_none());
+    }
+
+    #[test]
+    fn job_summaries_keep_the_list_events_and_follow_changed_logs() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        let header = |id: &str| JobLogHeader {
+            job_id: id.to_string(),
+            ticket_id: "T-1".to_string(),
+            runner: "claude".to_string(),
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            queued_at: None,
+            worktree_path: None,
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: None,
+            host: Default::default(),
+        };
+        AgentLogService::init_log(root, Some("logs"), header("job-a")).unwrap();
+        for (kind, message) in
+            [("agent_job_started", None), ("agent_job_message", Some("First")), ("agent_job_message", Some("Second")), ("agent_job_tool", None)]
+        {
+            AgentLogService::append_event(root, Some("logs"), "job-a", entry(kind, "2026-01-01T00:00:01Z", message)).unwrap();
+        }
+        AgentLogService::init_log(root, Some("logs"), header("job-b")).unwrap();
+
+        let jobs = AgentLogService::load_job_summaries(root, "logs");
+        let job_a = jobs.iter().find(|job| job.header.job_id == "job-a").unwrap();
+        let kept: Vec<_> = job_a.events.iter().map(|event| (event.kind.as_str(), event.message.as_deref())).collect();
+        assert_eq!(kept, [("agent_job_started", None), ("agent_job_message", Some("Second")), ("agent_job_tool", None)]);
+
+        AgentLogService::append_event(root, Some("logs"), "job-a", entry("agent_job_message", "2026-01-01T00:00:02Z", Some("Third"))).unwrap();
+        AgentLogService::write_status(root, Some("logs"), "job-a", "completed", "2026-01-01T00:00:03Z", Some(0), None).unwrap();
+        fs::remove_file(root.join("logs").join("job-b.jsonl")).unwrap();
+
+        let jobs = AgentLogService::load_job_summaries(root, "logs");
+        assert_eq!(jobs.len(), 1, "a removed log leaves the list");
+        assert_eq!(jobs[0].events.last().and_then(|event| event.message.as_deref()), Some("Third"), "a changed log is read again");
+        assert_eq!(jobs[0].status.as_ref().map(|status| status.status.as_str()), Some("completed"));
+    }
+
+    /// A job log with one message, as [`AgentLogService::load_job_summaries`] reads it.
+    #[cfg(unix)]
+    fn log_with_message(message: &str) -> String {
+        format!(
+            "{{\"type\":\"header\",\"job_id\":\"job-a\",\"ticket_id\":\"T-1\",\"runner\":\"claude\",\"created_at\":\"2026-01-01T00:00:00Z\"}}\n\
+             {{\"type\":\"event\",\"kind\":\"agent_job_message\",\"at\":\"2026-01-01T00:00:01Z\",\"message\":\"{message}\"}}\n"
+        )
+    }
+
+    #[cfg(unix)]
+    fn listed_message(root: &Path) -> Option<String> {
+        let jobs = AgentLogService::load_job_summaries(root, "logs");
+        jobs.into_iter().find(|job| job.header.job_id == "job-a")?.events.last()?.message.clone()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn job_summaries_follow_a_log_replaced_with_the_same_size_and_time() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        let logs = root.join("logs");
+        fs::create_dir_all(&logs).unwrap();
+        let log = logs.join("job-a.jsonl");
+        fs::write(&log, log_with_message("before")).unwrap();
+        assert_eq!(listed_message(root).as_deref(), Some("before"));
+
+        let replacement = logs.join("replacement.tmp");
+        fs::write(&replacement, log_with_message("after!")).unwrap();
+        let modified = fs::metadata(&log).unwrap().modified().unwrap();
+        File::options().write(true).open(&replacement).unwrap().set_modified(modified).unwrap();
+        fs::rename(&replacement, &log).unwrap();
+        let meta = fs::metadata(&log).unwrap();
+        assert_eq!((meta.modified().unwrap(), meta.len()), (modified, log_with_message("before").len() as u64));
+
+        assert_eq!(listed_message(root).as_deref(), Some("after!"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn job_summaries_read_a_log_again_once_it_is_readable() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        let logs = root.join("logs");
+        fs::create_dir_all(&logs).unwrap();
+        let log = logs.join("job-a.jsonl");
+        fs::write(&log, log_with_message("hello")).unwrap();
+        let readable = fs::metadata(&log).unwrap().permissions();
+        fs::set_permissions(&log, fs::Permissions::from_mode(0o000)).unwrap();
+        if File::open(&log).is_ok() {
+            return; // Root reads it anyway.
+        }
+        assert_eq!(listed_message(root), None);
+
+        fs::set_permissions(&log, readable).unwrap();
+        assert_eq!(listed_message(root).as_deref(), Some("hello"));
     }
 
     #[test]
