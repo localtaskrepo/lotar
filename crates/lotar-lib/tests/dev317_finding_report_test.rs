@@ -74,6 +74,31 @@ fn cli_finding_is_reported_once_and_the_newest_ticket_decides() {
 }
 
 #[test]
+fn recurring_finding_does_not_lock_unrelated_projects() {
+    let fixtures = TestFixtures::new();
+    fixtures.create_config_in_dir(&fixtures.tasks_root, CONFIG);
+    let first = add_json(&fixtures, "inbox:QIS-230", "Waiting for QIS-230.");
+    set_status(&fixtures, first["id"].as_str().unwrap(), "Done");
+    let unrelated = fixtures.tasks_root.join("STD");
+    std::fs::create_dir(&unrelated).unwrap();
+    let _lock = lotar::storage::safety::acquire_storage_lock(&unrelated, "task").unwrap();
+
+    let output = cargo_bin_in(&fixtures)
+        .env("LOTAR_STORAGE_LOCK_WAIT_MS", "1")
+        .env("LOTAR_DEBUG", "1")
+        .args(["--tasks-dir", fixtures.tasks_root.to_str().unwrap()])
+        .args(["--format", "json", "add", "Waiting for QIS-230", "-p", "REPO", "--finding", "inbox:QIS-230", "-D", "Waiting for QIS-230."])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(!stderr.contains("STD/.task.lock"), "{stderr}");
+    let recurred: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(recurred["state"], "recurred");
+    assert_eq!(recurred["task"]["relationships"]["related"], json!(["REPO-1"]));
+}
+
+#[test]
 fn cli_parallel_reports_of_one_key_create_one_ticket() {
     let fixtures = TestFixtures::new();
     fixtures.create_config_in_dir(&fixtures.tasks_root, CONFIG);

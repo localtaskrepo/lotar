@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-12-05T03:36:27.679917+00:00
+modified: 2026-12-05T03:51:25.019076+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -28,6 +28,7 @@ relationships:
   - DEV-1026
   - DEV-996
   - DEV-961
+  - DEV-962
 comments:
 - date: 2026-11-23T05:18:17.237664+00:00
   author: claude
@@ -1425,3 +1426,9 @@ history:
   - field: status
     old: Merging
     new: HelpNeeded
+- at: 2026-12-05T03:51:25.019076+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026","DEV-996","DEV-961"]}'
+    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026","DEV-996","DEV-961","DEV-962"]}'

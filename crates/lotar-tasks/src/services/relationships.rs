@@ -27,6 +27,36 @@ use std::time::{Duration, Instant};
 
 type Edge = (String, String, RelationshipKind);
 
+pub(crate) fn begin_create(root: &Path, project: &str, links: &TaskRelationships) -> LoTaRResult<MultiFileTransaction> {
+    if links.is_empty() {
+        MultiFileTransaction::begin(root, &[project.to_string()])
+    } else if links.extra.is_empty() && field_values(links).iter().all(|(field, values)| *field == "related" || values.is_empty()) {
+        begin_related(root, project, links.related.iter().map(String::as_str))
+    } else {
+        MultiFileTransaction::begin_all(root, &[project.to_string()])
+    }
+}
+
+fn begin_related<'a>(root: &Path, project: &str, ids: impl IntoIterator<Item = &'a str>) -> LoTaRResult<MultiFileTransaction> {
+    MultiFileTransaction::begin_selecting_projects(root, &[project.to_string()], |projects| {
+        let mut selected = Vec::new();
+        for raw in ids {
+            // Moves take the coordinator too, so a chain followed here stays
+            // put. Only the task it ends at is written; a missing task is not.
+            let target = match crate::storage::moves::follow(root, raw) {
+                Ok(Some(target)) => target,
+                Ok(None) => raw.to_string(),
+                Err(_) => return projects.to_vec(),
+            };
+            let Ok(id) = TaskId::parse(&target) else { continue };
+            if projects.contains(&id.project) && id.locate(root).iter().any(|location| fs::symlink_metadata(&location.file).is_ok_and(|m| m.is_file())) {
+                selected.push(id.project);
+            }
+        }
+        selected
+    })
+}
+
 #[derive(Clone)]
 struct Record {
     root: PathBuf,
@@ -1741,7 +1771,7 @@ fn cross_repo_values<'a>(rel: &'a mut TaskRelationships, field: &str) -> &'a mut
 }
 
 fn stage_tasks(txn: &mut MultiFileTransaction, storage: &Storage, inventory: &Inventory, tasks: BTreeMap<String, Task>) -> LoTaRResult<Vec<String>> {
-    txn.ensure_covers(&MultiFileTransaction::project_prefixes(&storage.root_path)?)?;
+    txn.ensure_no_unexpected_projects()?;
     let mut changed = Vec::new();
     for (id, mut task) in tasks {
         let record = inventory.unique(&id).ok_or_else(|| invalid(format!("Ambiguous task '{id}'")))?;
@@ -2209,7 +2239,7 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
-        let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
+        let mut txn = begin_related(&storage.root_path, &parsed.project, std::iter::once(id).chain(mentioned.iter().map(String::as_str)))?;
         let inventory = external.load(storage)?;
         let source = inventory.active_local(&storage.root_path, id)?;
         let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();

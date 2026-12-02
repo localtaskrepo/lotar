@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-11-30T23:41:08.059404+00:00
-modified: 2026-12-05T01:25:48.072023+00:00
+modified: 2026-12-05T03:51:25.021764+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -26,6 +26,7 @@ relationships:
   - DEV-977
   - DEV-978
   - DEV-998
+  - DEV-815
 comments:
 - date: 2026-11-30T23:45:37.423522+00:00
   author: automation
@@ -411,6 +412,54 @@ comments:
     - command: npm run -s smoke
       result: not_run
       reason: merge only (DEV-797)
+- date: 2026-12-05T03:51:24.386053+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M view/components/QuestionPrompt.vue
+    ?? view/__tests__/QuestionPrompt.spec.ts
+    ```.
+
+    - Rebased `agent/DEV-962` onto `main` (`0f7a14bd9fa0`): `cec1255ec255`
+    - Waited 65 min for the machine's check lock, held by the merge agent of DEV-815 (job job-20261204T235245.067Z-2, pid 73997), since 23:54 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-962` onto `main` (`5462cbb28e09`): `88d13bf5be8b`
+    - Waited 23 min for the machine's check lock, held by the merge agent of STD-503 (job job-20261204T235116.055Z-1, pid 76380), since 01:54 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-962` onto `main` (`025c94e6d6ef`): `f532944af28a`
+    - Waited 14 min for the machine's check lock, held by the merge agent of QIS-278 (job job-20261205T031907.267Z-22, pid 69689), since 03:19 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `f532944af28a`
+    - Amended the pending `.tasks` changes into the merged commit: `5cd654895b0f`
+  report:
+    commits:
+    - hash: 2ecc540a8
+      what: 'DEV-815 Web UI and CLI writes fail with ''sprints lock still busy'': the standards agent worker holds @sprints/.sprints.lock for up to 13.5 s at a time'
+    - hash: 4137283ab
+      what: DEV-1026 Release v0.16.7
+    - hash: 5462cbb28
+      what: DEV-961 Fix job started for an already completed release ticket
+    - hash: 025c94e6d
+      what: DEV-966 agent run --provider accepts a name the t3 runner can't launch, and the retry keeps it
+    - hash: f532944af
+      what: DEV-962 Agents page job list takes over 15 seconds on the standards server
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14b8b230cbc8423621ac6dd78859b8279f3fa916fcdef74005f6f7f24b4e3c02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A325bd8b30e8e50dc60da0baeb9d6f4f93a49bdbf206b757ee9c82ea0c7ce4277
@@ -778,3 +827,13 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
+- at: 2026-12-05T03:51:24.386053+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:51:25.021764+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"related":["DEV-950","DEV-963","DEV-970","DEV-988","DEV-983","DEV-307","DEV-997","DEV-1014","DEV-972","DEV-1003","DEV-1043","DEV-1032","DEV-969","DEV-977","DEV-978","DEV-998"]}'
+    new: '{"depends_on":["standards:STD-451"],"related":["DEV-950","DEV-963","DEV-970","DEV-988","DEV-983","DEV-307","DEV-997","DEV-1014","DEV-972","DEV-1003","DEV-1043","DEV-1032","DEV-969","DEV-977","DEV-978","DEV-998","DEV-815"]}'

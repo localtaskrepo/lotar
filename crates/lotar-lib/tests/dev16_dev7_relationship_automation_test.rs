@@ -98,6 +98,38 @@ fn mentions_in_descriptions_and_comments_add_related_links() {
 }
 
 #[test]
+fn linking_a_mention_only_locks_projects_it_can_write() {
+    let tmp = workspace(1);
+    let dir = tmp.path();
+    let unrelated = dir.join(".tasks/STD");
+    std::fs::create_dir(&unrelated).unwrap();
+    let _lock = lotar::storage::safety::acquire_storage_lock(&unrelated, "task").unwrap();
+
+    let (ok, out) = run(dir, &["add", "Follow-up", "-p", "INBO", "--description", "See RL-1, unknown QIS-230 and missing STD-9999."]);
+    assert!(ok, "{out}");
+    assert_eq!(ids(&rels(dir, "INBO-1")["related"]), ["RL-1"]);
+    assert_eq!(ids(&rels(dir, "RL-1")["related"]), ["INBO-1"]);
+}
+
+#[test]
+fn linking_a_moved_task_locks_the_project_it_moved_to() {
+    let tmp = workspace(1);
+    let dir = tmp.path();
+    let (ok, out) = run(dir, &["add", "Inbox item", "-p", "INBO"]);
+    assert!(ok, "{out}");
+    let (ok, out) = run(dir, &["task", "move", "RL-1", "--to", "INBO"]);
+    assert!(ok && out.contains("Moved RL-1 to INBO-2"), "{out}");
+    let unrelated = dir.join(".tasks/STD");
+    std::fs::create_dir(&unrelated).unwrap();
+    let _lock = lotar::storage::safety::acquire_storage_lock(&unrelated, "task").unwrap();
+
+    let (ok, out) = run(dir, &["add", "Follow-up", "-p", "INBO", "--description", "See RL-1."]);
+    assert!(ok, "{out}");
+    assert_eq!(ids(&rels(dir, "INBO-3")["related"]), ["INBO-2"]);
+    assert_eq!(ids(&rels(dir, "INBO-2")["related"]), ["INBO-3"]);
+}
+
+#[test]
 fn rest_updates_and_comments_link_mentions() {
     let tmp = workspace(3);
     let tasks = tmp.path().join(".tasks");

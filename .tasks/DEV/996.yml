@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:06:40.477007+00:00
-modified: 2026-12-05T02:27:29.508150+00:00
+modified: 2026-12-05T03:58:35.662937+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -20,6 +20,7 @@ relationships:
   - DEV-988
   - DEV-1003
   - DEV-815
+  - DEV-961
 comments:
 - date: 2026-12-02T22:21:34.472685+00:00
   author: automation
@@ -355,6 +356,9 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-996` onto `main` conflicts in `crates/lotar-tasks/src/services/relationships.rs`, `crates/lotar-tasks/src/services/task_service.rs`; lotar aborted the rebase, `agent/DEV-996` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-05T03:58:35.004465+00:00
+  author: automation
+  text: Waited 92 min for the machine's check lock, held by lotar's merge checks of DEV-961 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-961 (pid 73997), since 01:11 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af993510d4c3b9af30e03d0b7e247e4544fcb7341720e0ecff8be442ff8f18fed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d410253b4078cb21d9413b58107198f741b4fb9ea5a4ef2392b38597b48069c
@@ -706,3 +710,13 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T03:58:35.004465+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T03:58:35.662937+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989","DEV-950","DEV-972","DEV-988","DEV-1003","DEV-815"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989","DEV-950","DEV-972","DEV-988","DEV-1003","DEV-815","DEV-961"]}'

@@ -156,6 +156,8 @@ pub struct MultiFileTransaction {
     /// projects (and outside `@sprints`) are rejected so publish and recovery
     /// never touch files whose locks this transaction does not own.
     locked_prefixes: BTreeSet<String>,
+    /// Projects intentionally left unlocked by a scoped relationship write.
+    unlocked_prefixes: BTreeSet<String>,
     staged: Vec<StagedWrite>,
     committed: bool,
 }
@@ -183,12 +185,23 @@ impl MultiFileTransaction {
     /// assertions in other projects. Discover projects under the coordinator,
     /// then lock all of them before reading or validating any task.
     pub fn begin_all(root: &Path, extra: &[String]) -> LoTaRResult<Self> {
+        Self::begin_selecting_projects(root, extra, <[String]>::to_vec)
+    }
+
+    /// Select the projects a relationship write can touch while the
+    /// coordinator excludes other graph transactions.
+    pub fn begin_selecting_projects(root: &Path, extra: &[String], select: impl FnOnce(&[String]) -> Vec<String>) -> LoTaRResult<Self> {
         let sprints_dir = crate::storage::sprint::Sprint::dir(root);
         fs::create_dir_all(&sprints_dir)?;
         let locks = vec![acquire_storage_lock(&sprints_dir, crate::storage::safety::sprint_lock_name())?];
-        let mut projects = Self::project_prefixes(root)?;
-        projects.extend_from_slice(extra);
-        Self::begin_locked(root, &projects, locks)
+        let projects = Self::project_prefixes(root)?;
+        // Recovery can restore a move stub, changing the destination chosen
+        // by a relationship writer. Lock all projects when recovery is pending.
+        let mut selected = if root.join(JOURNAL_FILE_NAME).try_exists()? { projects.clone() } else { select(&projects) };
+        selected.extend_from_slice(extra);
+        let mut txn = Self::begin_locked(root, &selected, locks)?;
+        txn.unlocked_prefixes = projects.into_iter().filter(|project| !txn.locked_prefixes.contains(project)).collect();
+        Ok(txn)
     }
 
     pub fn project_prefixes(root: &Path) -> LoTaRResult<Vec<String>> {
@@ -230,7 +243,21 @@ impl MultiFileTransaction {
 
         recover_pending_journal(root, &journal_path)?;
 
-        Ok(Self { root: root.to_path_buf(), journal_path, _locks: locks, locked_prefixes: sorted, staged: Vec::new(), committed: false })
+        Ok(Self {
+            root: root.to_path_buf(),
+            journal_path,
+            _locks: locks,
+            locked_prefixes: sorted,
+            unlocked_prefixes: BTreeSet::new(),
+            staged: Vec::new(),
+            committed: false,
+        })
+    }
+
+    pub fn ensure_no_unexpected_projects(&self) -> LoTaRResult<()> {
+        let mut projects = Self::project_prefixes(&self.root)?;
+        projects.retain(|project| !self.unlocked_prefixes.contains(project));
+        self.ensure_covers(&projects)
     }
 
     /// Fail closed unless every listed project's task lock is already held.

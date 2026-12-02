@@ -503,11 +503,7 @@ impl TaskService {
         }
         let (id, config, config_populated, counterparts) = crate::services::relationships::with_cache(&cache, |cache| {
             let relationship_context = if t.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
-            let mut txn = if t.relationships.is_empty() {
-                MultiFileTransaction::begin(&storage.root_path, std::slice::from_ref(&project))?
-            } else {
-                MultiFileTransaction::begin_all(&storage.root_path, std::slice::from_ref(&project))?
-            };
+            let mut txn = crate::services::relationships::begin_create(&storage.root_path, &project, &t.relationships)?;
             let (id, config, config_populated) =
                 Self::stage_create(&mut txn, storage, &project_path, &config_path, &project, &t, &desired_set, config.clone(), cache)?;
             let counterparts = crate::services::relationships::stage_task_change(
@@ -608,11 +604,7 @@ impl TaskService {
         let cache = crate::services::relationships::RelationshipCache::for_change(storage, &task.relationships);
         let (id, counterparts, config_staged) = crate::services::relationships::with_cache(&cache, |cache| {
             let relationship_context = if task.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
-            let mut txn = if task.relationships.is_empty() {
-                MultiFileTransaction::begin(&storage.root_path, std::slice::from_ref(&project.to_string()))?
-            } else {
-                MultiFileTransaction::begin_all(&storage.root_path, std::slice::from_ref(&project.to_string()))?
-            };
+            let mut txn = crate::services::relationships::begin_create(&storage.root_path, project, &task.relationships)?;
 
             let (config_yaml, planned_members) =
                 Self::plan_prepared_project_config(&storage.root_path, project, original_project_name, base_members, pending_members)?;
