@@ -483,6 +483,13 @@ pub(crate) fn cached_probe(name: &str, host: &AgentHostConfig, check: Result<Che
     answer
 }
 
+#[cfg(all(test, unix))]
+pub(super) fn prime_probe_cache(name: &str, host: &AgentHostConfig, check: &Check) {
+    let key = format!("{}{}", probe_key(name, host), check.key());
+    let probe = check.run(host);
+    PROBES.lock().expect("probe cache").insert(key, Asked { probe, at: Instant::now(), asking: false });
+}
+
 /// Forget what the host answered, so the next placement asks it again.
 pub(crate) fn forget_probe(name: &str, host: &AgentHostConfig) {
     if let Ok(mut probes) = PROBES.lock() {

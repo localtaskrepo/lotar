@@ -544,9 +544,10 @@ impl AgentJobService {
             // The limits are the queue worker's, counting every process's jobs (DEV-646).
             // The Mac first; when it is full, the profile's agent host (DEV-901).
             let slot_wait = match mode {
-                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld => {
+                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld if !held => {
                     host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id)?
                 }
+                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld => None,
                 JobStartMode::Immediate => {
                     if let Some(host) = crate::services::agent_hosts::take_reserved(&ticket_id) {
                         crate::services::agent_hosts::assign(&job_id, &host);
@@ -7502,18 +7503,31 @@ fn process_pending_queue() {
                     || scope.clone(),
                     |fallback| JobScope { commits: pending.scope.commits, provider: canonical_provider(&fallback.provider).to_string() },
                 );
-                let free = !(pending.is_merge_job && merge_busy)
-                    && matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id), Ok(None));
-                let starts = free
-                    && crate::services::memory_gate::check(&pending.tasks_dir).is_none()
-                    && (pending.is_merge_job || crate::services::disk_gate::check(&pending.tasks_dir).is_none())
-                    && (!pauses.iter().any(|pause| pause.holds(&scope))
-                        || AgentQueueService::take_held_try(&pending.tasks_dir, &pending.ticket_id, &scope, |ticket| {
-                            registry.active_by_ticket.contains_key(ticket) && !registry.pending_queue.iter().any(|queued| queued.ticket_id == ticket)
-                        }));
-                if free && !starts {
-                    crate::services::agent_hosts::release(&pending.job_id);
+                if pending.is_merge_job && merge_busy {
+                    return None;
                 }
+                let place = || {
+                    if !matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id), Ok(None)) {
+                        return false;
+                    }
+                    let ready = crate::services::memory_gate::check(&pending.tasks_dir).is_none()
+                        && (pending.is_merge_job || crate::services::disk_gate::check(&pending.tasks_dir).is_none());
+                    if !ready {
+                        crate::services::agent_hosts::release(&pending.job_id);
+                    }
+                    ready
+                };
+                let starts = if pauses.iter().any(|pause| pause.holds(&scope)) {
+                    AgentQueueService::take_held_try(
+                        &pending.tasks_dir,
+                        &pending.ticket_id,
+                        &scope,
+                        |ticket| registry.active_by_ticket.contains_key(ticket) && !registry.pending_queue.iter().any(|queued| queued.ticket_id == ticket),
+                        place,
+                    )
+                } else {
+                    place()
+                };
                 starts.then_some((index, fallback, scope, profile))
             });
             let Some((mut pending, fallback, scope, profile)) =
@@ -8548,6 +8562,61 @@ mod tests {
         assert_eq!(job.status, "queued");
         process_pending_queue();
         assert!(AgentJobService::waiting_reason(&job.id).unwrap().starts_with("it waits for memory: macOS reports memory pressure warn"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_paused_direct_job_only_wakes_its_host_when_it_can_take_the_retry() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (dir, tasks_dir) = dev56_workspace();
+        let queue = dir.path().join("queue");
+        let ssh = dir.path().join("ssh");
+        fs::write(&ssh, "#!/bin/sh\nexit 255\n").unwrap();
+        fs::set_permissions(&ssh, fs::Permissions::from_mode(0o700)).unwrap();
+        let home_config = dir.path().join(".lotar");
+        fs::write(
+            &home_config,
+            "agent:\n  hosts:\n    spare:\n      ssh: spare\n      t3_environment: spare\n      wake: 'true'\nagents:\n  fix:\n    runner: codex\n    host: spare\n",
+        )
+        .unwrap();
+        fs::set_permissions(&home_config, fs::Permissions::from_mode(0o600)).unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("HOME", dir.path());
+            std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux"));
+            std::env::remove_var("RUST_TEST_THREADS");
+            std::env::remove_var("LOTAR_TEST_MODE");
+            std::env::remove_var("LOTAR_IGNORE_HOME_CONFIG");
+            std::env::set_var("LOTAR_SSH", &ssh);
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", &queue);
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            std::env::set_var("LOTAR_AGENT_PAUSE_RETRY_SECONDS", "0");
+        }
+        let request = AgentJobCreateRequest { agent: Some("fix".into()), runner: None, ..dev56_job_request("AJB-1") };
+        let retry = AgentQueueEntry::retry_of(&request, None, None);
+        AgentQueueService::pause(&tasks_dir, PauseReason::Auth, Some("codex"), "login failed", "earlier-job", &retry).unwrap();
+        let (_, profile, name, host) = crate::services::agent_hosts::profile_host(&tasks_dir, "AJB-1", Some("fix")).unwrap();
+        crate::services::agent_hosts::prime_probe_cache(&name, &host, &host_check(&profile).unwrap());
+
+        // The stamp is written synchronously when LoTaR invokes the wake hook.
+        let woke = crate::services::agent_queue_service::queue_dir().join("host-spare.woke");
+        let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
+        assert_eq!(job.status, "queued");
+        let direct_woke = woke.exists();
+        if direct_woke {
+            fs::remove_file(&woke).unwrap();
+        }
+        process_pending_queue();
+        let pending_woke = woke.exists();
+        assert_eq!((direct_woke, pending_woke), (false, false), "the durable retry has priority over the direct and in-process attempts");
+
+        assert!(AgentQueueService::remove(&tasks_dir, "AJB-1").unwrap());
+        let due = AgentQueueService::pauses(&tasks_dir)[0].next_try_at.clone();
+        process_pending_queue();
+        assert!(woke.exists(), "the in-process retry can now wake the host");
+        assert_eq!(AgentQueueService::pauses(&tasks_dir)[0].next_try_at, due, "a host that is still down does not consume the retry");
+        assert_eq!(AgentJobService::cancel_job(&job.id).unwrap().unwrap().status, "cancelled");
     }
 
     /// DEV-870: a job that waited in the pending queue starts with the

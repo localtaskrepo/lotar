@@ -5,12 +5,15 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T22:29:03.582716+00:00
-modified: 2026-12-03T08:09:15.164888+00:00
+modified: 2026-12-03T08:50:11.727194+00:00
 relationships:
+  depends_on:
+  - DEV-960
   related:
   - DEV-996
   - DEV-1007
   - DEV-1003
+  - DEV-1000
 comments:
 - date: 2026-12-02T22:57:44.315048+00:00
   author: codex
@@ -164,11 +167,37 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-03T08:22:20.623016+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `6902acbc4` is on `main` and `origin/main`.
+
+    - Rebased onto `main` (`6c572ac1e`, DEV-1007), no conflicts. `npm ci` passed.
+    - All 3 checks passed on the rebased commit: `npm run -s lint:agent`, `npm run -s test:agent` and `npm run -s smoke` (416/416).
+    - The 2 smoke failures in lotar's runs hit 2 different tests in `tests/ui.relationships.smoke.spec.ts`, which is already in the `wall-clock` group. This change only touches `scripts/`, so it can't cause them. They failed under load and passed this time. If they keep failing, they need their own ticket.
+    - Fast-forwarded the main checkout. Pending `.tasks` edits were amended into the commit.
+    - No rules or agent profiles changed, so `lotar trust` wasn't needed.
+    - The ticket's own command now builds and runs. Its test `recurring_finding_…` exists only on DEV-996, so nextest reports "no tests to run" (exit 4). With `cli_finding_is_reported_once_and_the_newest_ticket_decides` the same command passed 1 test.
+  report:
+    commits:
+    - hash: 6902acbc4
+      what: Rust test runner keeps run-only flags off the --no-run build
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-03T08:25:25.928715+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A131a08b860d56f7282985190fd83d2347fa4ce50c685232d55aef7b97430b8b7
 description: 'Found while verifying the INBOX lock fix. `npm run test:rust:agent -- --no-fail-fast -E "test(=dev317_finding_report_test::recurring_finding_does_not_lock_unrelated_projects)"` exits before compiling: nextest rejects combining `--no-run` with `--no-fail-fast`. `scripts/rust-test-runner.mjs` passes run-only flags to its separate build invocation. Done when that command builds and runs the selected test with `--no-fail-fast` applied to the test invocation. Cover the split in the runner test.'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: rust-test-runner:no-fail-fast
 history:
@@ -240,3 +269,29 @@ history:
   - field: relationships
     old: '{"related":["DEV-996","DEV-1007"]}'
     new: '{"related":["DEV-996","DEV-1007","DEV-1003"]}'
+- at: 2026-12-03T08:22:20.623016+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T08:22:26.856202+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-03T08:25:23.063204+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-996","DEV-1007","DEV-1003"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-996","DEV-1007","DEV-1003"]}'
+- at: 2026-12-03T08:25:25.928715+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T08:50:11.727194+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-996","DEV-1007","DEV-1003"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-996","DEV-1007","DEV-1003","DEV-1000"]}'

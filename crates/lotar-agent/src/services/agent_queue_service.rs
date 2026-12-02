@@ -946,8 +946,9 @@ impl AgentQueueService {
     /// as it waits outside the queue, in `lotar serve`, when no queue entry
     /// they hold waits for it: else nothing might ever end them (DEV-604).
     /// `running` says whether a ticket's job runs in this process.
-    /// Taken under the queue lock, so one process gets it.
-    pub fn take_held_try(tasks_dir: &Path, ticket_id: &str, scope: &JobScope, running: impl Fn(&str) -> bool) -> bool {
+    /// Check retry eligibility before calling `ready` to place the job and
+    /// check its other gates. Take the try only if ready, under the same lock.
+    pub fn take_held_try(tasks_dir: &Path, ticket_id: &str, scope: &JobScope, running: impl Fn(&str) -> bool, ready: impl Fn() -> bool) -> bool {
         let held: Vec<QueuePause> = Self::pauses(tasks_dir).into_iter().filter(|pause| pause.holds(scope)).collect();
         if held.is_empty() || !held.iter().all(QueuePause::retry_due) {
             return false;
@@ -960,6 +961,7 @@ impl AgentQueueService {
                 || !held.all(|pause| {
                     pause.try_free(tasks_dir, Some(ticket_id), &running) && !pending.iter().any(|entry| pause.holds_entry(tasks_dir, entry, &state.pauses))
                 })
+                || !ready()
             {
                 return;
             }
@@ -2406,7 +2408,7 @@ mod tests {
         assert_eq!(taken[0].queued_at, fix.queued_at);
         assert!(taken[1].fallback.is_none());
         assert!(AgentQueueService::end_pause(&tasks_dir, &scope(false, "claude")).is_empty());
-        assert!(!AgentQueueService::take_held_try(&tasks_dir, "TEST-2", &scope(false, "claude"), |_| false));
+        assert!(!AgentQueueService::take_held_try(&tasks_dir, "TEST-2", &scope(false, "claude"), |_| false, || panic!("usage holds never grant a retry")));
 
         let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
         assert!(queue.pending.iter().any(|entry| entry.ticket_id == "TEST-2" && entry.waits_for.contains("claude usage hold")));

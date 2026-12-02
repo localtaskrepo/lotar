@@ -5,10 +5,12 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T21:18:27.255408+00:00
-modified: 2026-12-03T06:34:30.542175+00:00
+modified: 2026-12-03T08:50:11.726320+00:00
 relationships:
   related:
   - DEV-978
+  - DEV-1003
+  - DEV-1009
 comments:
 - date: 2026-12-02T22:52:05.912782+00:00
   author: codex
@@ -62,6 +64,71 @@ comments:
     - Reran: `npm ci` ok; `cargo nextest run -p lotar-agent -E 'test(agent_job_service) | test(agent_queue_service) | test(agent_hosts)'` 195 passed (includes the new fake-wake test); `npm run lint:agent` passed
     - Not rerun: the new test against the old code. It needs the new `take_held_try` signature, so the before-fix failure rests on the fix agent's claim
     - No stray files, no UI change, no owner decision touched; no tickets filed
+- date: 2026-12-03T08:50:11.365537+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s smoke` failed, and again when rerun on its own:
+    ```
+       ✓ CLI automation smoke scenarios (16)
+         ✓ supports condition matching with changes block 319ms
+     ✓ |wall-clock| tests/harness.agent-launcher.smoke.spec.ts (7 tests) 596ms
+
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+     FAIL  |wall-clock| tests/ui.agent-jobs.smoke.spec.ts > UI Agent Jobs page smoke tests > shows the agent's permission question in the job view and answers it
+    TimeoutError: locator.waitFor: Timeout 45000ms exceeded.
+    Call log:
+      - waiting for locator('.job-question') to be detached
+        93 × locator resolved to visible <div role="group" data-v-f62daa56="" class="job-question" aria-label="The agent asks: Edit notes.md">…</div>
+
+     ❯ tests/ui.agent-jobs.smoke.spec.ts:1023:57
+        1021|                     await question.getByRole('button', { name: 'Allow'…
+        1022|                     await waitForJobStatusViaApi(server.url, task.id, …
+        1023|                     await page.locator('.job-question').waitFor({ stat…
+           |                                                         ^
+        1024|                     await waitForText(page, '.job-card', 'Permission: …
+        1025|                 });
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.agent-jobs.smoke.spec.ts:1016:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+     Test Files  1 failed | 118 passed (119)
+          Tests  1 failed | 415 passed (416)
+       Start at  00:47:05
+       Duration  185.98s (tests 96%, import 3%)
+    ```.
+
+    - Rebased `agent/DEV-1000` onto `main` (`bf17ac2894a7`): `5daf63fadd1e`
+    - Waited 68 min for the machine's check lock, held by lotar's merge checks of DEV-1003 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1003 (pid 1307), since 06:30 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1000` onto `main` (`6c572ac1ea50`): `0aeaa8127b36`
+    - Waited 29 min for the machine's check lock, held by lotar's merge checks of DEV-1009 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1009 (pid 1307), since 07:24 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1000` onto `main` (`6902acbc453e`): `36d651614715`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: first run
+    - command: npm run -s smoke
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4806525abbb7fef9f00dff7e26574cf9a338a93a7b07a5890a89d49b1218ef71
 description: |-
@@ -123,3 +190,13 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
+- at: 2026-12-03T08:50:11.365537+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T08:50:11.726320+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-978"]}'
+    new: '{"related":["DEV-978","DEV-1003","DEV-1009"]}'
