@@ -497,7 +497,8 @@ automation:
             env LOTAR_DEFAULT_REPORTER=automation sh -c 'node "$HOME/Development/standards/scripts/repos.ts" --asked
             "$1" "$3" || lotar comment "$1" --question "$2" --option "fix: An agent checks the branch and sends it to
             review again" --set "fix:assignee=@fix" --option "self: I merge it myself" --set "self:status=InProgress"
-            --option "wontdo: WontDo" --set "wontdo:status=WontDo" --set "wontdo:assignee="; node
+            --option "wontdo: WontDo" --set "wontdo:status=WontDo" --set "wontdo:assignee="
+            --recommend fix; node
             "$HOME/Development/standards/scripts/repos.ts" --inbox "$1"' sh ${{ticket.id}} "The review job
             ${{agent.job_id}} failed (lotar agent logs ${{agent.job_id}}), so the work on branch
             ${{agent.worktree_branch}} isn't merged without a review. Review again, merge it yourself, or WontDo?"
@@ -712,10 +713,12 @@ automation:
           remove: *unblocked
           # A question comment (lotar 0.15): a rule's comment is plain text, so the run asks it, then files the ticket
           # in the inbox itself (a rule's own change fires no other rule). Each option sets what it means (STD-100).
+          # It recommends another rework: he chose it on 11 of 11 earlier answers to this question (STD-496).
           run: >-
             env LOTAR_DEFAULT_REPORTER=automation sh -c 'lotar comment "$1" --question "$2" --option "fix: An agent
             reworks it once more" --set "fix:assignee=@fix" --option "decide: I decide the findings (say how)"
-            --option "wontdo: WontDo" --set "wontdo:status=WontDo" --set "wontdo:assignee="; node
+            --option "wontdo: WontDo" --set "wontdo:status=WontDo" --set "wontdo:assignee="
+            --recommend fix; node
             "$HOME/Development/standards/scripts/repos.ts" --inbox "$1"' sh ${{ticket.id}} "The review found blocking
             problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or
             WontDo?"
@@ -801,8 +804,8 @@ automation:
             "$1" "$3" || lotar comment "$1" --question "$2" --option "fix: Retry with @fix" --set "fix:assignee=@fix"
             --option "fix-fable: Retry with @fix-fable" --set "fix-fable:assignee=@fix-fable" --option "fix-retry: Retry
             with @fix-retry" --set "fix-retry:assignee=@fix-retry" --option "wontdo: WontDo" --set
-            "wontdo:status=WontDo" --set "wontdo:assignee="; node "$HOME/Development/standards/scripts/repos.ts" --inbox
-            "$1"' sh ${{ticket.id}} "The fix agent's job ${{agent.job_id}} failed again (lotar agent logs
+            "wontdo:status=WontDo" --set "wontdo:assignee=" --recommend fix-fable; node
+            "$HOME/Development/standards/scripts/repos.ts" --inbox "$1"' sh ${{ticket.id}} "The fix agent's job ${{agent.job_id}} failed again (lotar agent logs
             ${{agent.job_id}}). Retry with which agent, or WontDo?" ${{agent.job_id}}
     # A fix job that fails after its ticket went Done: a release job's step 7 sets Done and step 8 opens the next release
     # ticket, so a crash in step 8 leaves it missing (STD-374). No retry (STD-372) and no reopening: the ticket stays
@@ -827,7 +830,7 @@ automation:
             "Filing the follow-up for mallox failed: lotar add named no ticket."; exit 1; fi; case "$out" in
             *\"created\":true*) lotar comment "$id" --question "$6" --option "fix: @fix does what the job left undone"
             --set "fix:assignee=@fix" --option "done: Nothing is missing" --set "done:status=Done" --set
-            "done:assignee=" ;; esac; node
+            "done:assignee=" --recommend fix ;; esac; node
             "$HOME/Development/standards/scripts/repos.ts" --inbox "$id"' sh ${{ticket.id}} ${{agent.job_id}} "Job
             ${{agent.job_id}} failed after this ticket went Done (lotar agent logs ${{agent.job_id}}). It stays Done
             and nothing reruns; a related follow-up asks mallox." "${{ticket.id}}: its job failed after it went Done"
@@ -850,8 +853,8 @@ automation:
             env LOTAR_DEFAULT_REPORTER=automation sh -c 'node "$HOME/Development/standards/scripts/repos.ts" --asked
             "$1" "$3" || lotar comment "$1" --question "$2" --option "research: Retry with @research" --set
             "research:assignee=@research" --option "wontdo: WontDo" --set "wontdo:status=WontDo" --set
-            "wontdo:assignee="; node "$HOME/Development/standards/scripts/repos.ts" --inbox "$1"' sh ${{ticket.id}}
-            "The research agent's job ${{agent.job_id}} failed (lotar agent logs ${{agent.job_id}}). Retry with
+            "wontdo:assignee=" --recommend research; node "$HOME/Development/standards/scripts/repos.ts" --inbox "$1"' sh
+            ${{ticket.id}} "The research agent's job ${{agent.job_id}} failed (lotar agent logs ${{agent.job_id}}). Retry with
             @research, or WontDo?" ${{agent.job_id}}
     # A merge agent that stops for a conflict or a failing check hands the ticket to mallox itself; the retry goes to
     # the fix agent, whose branch the next merge picks up.
@@ -898,6 +901,20 @@ automation:
             status: Blocked
           add:
             tags: [live-confirmed]
+    # A deploy that carries changes beyond its ticket waits for him (scripts/live.ts, owner 2026-12-01,
+    # docs/decisions/2026-12-01-patch-verification.md); live.ts deploys only on a yes to the question that named the
+    # commit it holds, an answer to an older one is asked again.
+    - name: "Live: deploy what the step carries"
+      when:
+        all:
+          - current: { status: HelpNeeded, tags: { any: [live-pending] } }
+          - comment: { author: mallox, answer: live-carry }
+      on:
+        commented:
+          set:
+            status: Blocked
+          add:
+            tags: [live-carry]
     # A release ticket's merge lands only the version bump; the tag comes after it (lotar's release skill, step 4).
     # Done here would fire unblocked and start the tickets waiting for a release that isn't out (lotar DEV-725 went
     # Done untagged, STD-371). So the merged ticket goes to @fix, which finishes the release in a fresh session and
@@ -1042,7 +1059,7 @@ automation:
           run: >-
             env LOTAR_DEFAULT_REPORTER=automation sh -c 'node "$HOME/Development/standards/scripts/repos.ts" --asked
             "$1" "$3" || lotar comment "$1" --question "$2" --option "fix: Retry with @fix" --set "fix:assignee=@fix"
-            --option "self: I merge it myself" --set "self:status=InProgress"; node
+            --option "self: I merge it myself" --set "self:status=InProgress" --recommend fix; node
             "$HOME/Development/standards/scripts/repos.ts" --inbox "$1"' sh ${{ticket.id}} "The merge agent's job
             ${{agent.job_id}} failed again (lotar agent logs ${{agent.job_id}}). The fix is on branch
             ${{agent.worktree_branch}}. Retry with @fix, or will you merge it yourself?" ${{agent.job_id}}
@@ -1077,7 +1094,7 @@ automation:
             "$out" | sed -n "s/.*\"task_id\":\"\([^\"]*\)\".*/\1/p"); if [ -z "$id" ]; then lotar comment "$1" -m
             "Filing the sign-in ticket for mallox failed: lotar add named no ticket."; exit 1; fi; case "$out" in
             *\"created\":true*) lotar comment "$id" --question "$5" --option "done: Signed in" --set "done:status=Done"
-            --set "done:assignee=" ;; esac; node "$HOME/Development/standards/scripts/repos.ts" --inbox "$id"' sh
+            --set "done:assignee=" --recommend done ;; esac; node "$HOME/Development/standards/scripts/repos.ts" --inbox "$id"' sh
             ${{ticket.id}} "Sign in to ${{agent.provider}} again: its agent jobs wait" ${{agent.provider}} "The
             ${{agent.provider}} login fails, so lotar paused that provider's agent jobs (job ${{agent.job_id}} on
             ${{ticket.id}}, lotar agent logs ${{agent.job_id}}). Sign in again (claude auth login, codex login): the
@@ -1171,7 +1188,7 @@ automation:
           - not:
               all:
                 - current: { tags: { any: [live-pending] } }
-                - comment: { answer: { any: [live-verify, live-retry, live-wait] } }
+                - comment: { answer: { any: [live-verify, live-retry, live-carry, live-wait] } }
           # Not an answer that chose options and so left the ticket where no agent acts: closed, or InProgress with
           # him (the questions above: WontDo, "I merge it myself"). The resulting state, not the option keys: any
           # question may use any key (STD-100). His own words still reach the agent.
