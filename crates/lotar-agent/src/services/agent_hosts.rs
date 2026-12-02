@@ -423,6 +423,31 @@ struct Asked {
 
 static PROBES: LazyLock<Mutex<HashMap<String, Asked>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
+/// What the tests' fake hosts answer, by name, instead of ssh.
+#[cfg(test)]
+static TEST_PROBES: LazyLock<Mutex<HashMap<String, Probe>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// The tests' agent hosts, by profile: a test's config can't name one, as
+/// hosts come only from the home config, which tests ignore.
+#[cfg(test)]
+static TEST_HOSTS: LazyLock<Mutex<HashMap<String, (String, AgentHostConfig)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Run the profile's jobs on the host `name` in this test process.
+#[cfg(test)]
+pub(crate) fn fake_host(profile: &str, name: &str, host: AgentHostConfig) {
+    if let Ok(mut hosts) = TEST_HOSTS.lock() {
+        hosts.insert(profile.to_string(), (name.to_string(), host));
+    }
+}
+
+/// Let the host `name` answer `probe` in this test process.
+#[cfg(test)]
+pub(crate) fn fake_probe(name: &str, probe: Probe) {
+    if let Ok(mut probes) = TEST_PROBES.lock() {
+        probes.insert(name.to_string(), probe);
+    }
+}
+
 fn probe_key(name: &str, host: &AgentHostConfig) -> String {
     format!("{name}\u{0}{}\u{0}", host.ssh)
 }
@@ -430,6 +455,10 @@ fn probe_key(name: &str, host: &AgentHostConfig) -> String {
 /// What the host last answered to `check`; asks it again in the background
 /// once that answer is older than a minute.
 pub(crate) fn cached_probe(name: &str, host: &AgentHostConfig, check: Result<Check, String>) -> Probe {
+    #[cfg(test)]
+    if let Some(probe) = TEST_PROBES.lock().ok().and_then(|probes| probes.get(name).cloned()) {
+        return probe;
+    }
     let check = match check {
         Ok(check) => check,
         Err(why) => return Probe::Refused(why),
@@ -610,6 +639,10 @@ pub(crate) fn profile_host(tasks_dir: &Path, ticket_id: &str, agent: Option<&str
     let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
     let config = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?;
     let detail = config.agent_profiles.get(&profile)?.clone();
+    #[cfg(test)]
+    if let Some((name, host)) = TEST_HOSTS.lock().ok().and_then(|hosts| hosts.get(&profile).cloned()) {
+        return Some((profile, detail, name, host));
+    }
     let host = detail.host.clone()?.trim().to_string();
     let host_config = config.agent_hosts.get(&host)?.clone();
     Some((profile, detail, host, host_config))
@@ -617,7 +650,7 @@ pub(crate) fn profile_host(tasks_dir: &Path, ticket_id: &str, agent: Option<&str
 
 /// Where a job of `agent` on the ticket may run now that the Mac is full:
 /// `None` when its profile has no host; else the host, or why it waits. A
-/// host that doesn't answer within its hours is woken.
+/// host that doesn't answer within its hours is woken only with `may_wake`.
 pub(crate) fn place(
     tasks_dir: &Path,
     ticket_id: &str,
@@ -625,6 +658,7 @@ pub(crate) fn place(
     taken: &HashMap<String, usize>,
     jobs: impl FnOnce() -> Vec<crate::services::agent_log_service::SavedJob>,
     check: impl FnOnce(&AgentProfileDetail) -> Result<Check, String>,
+    may_wake: bool,
 ) -> Option<Result<String, String>> {
     let (profile, detail, name, host) = profile_host(tasks_dir, ticket_id, agent)?;
     let others = crate::services::agent_active_jobs::list(tasks_dir);
@@ -633,7 +667,7 @@ pub(crate) fn place(
     let expected = expected_duration(tasks_dir, &profile, jobs);
     let probe = if within_hours(&host, now) && running < host.max_jobs { cached_probe(&name, &host, check(&detail)) } else { Probe::Unknown };
     let decided = decide(&name, &host, running, &probe, now, expected);
-    if matches!(probe, Probe::Down(_)) && wake(&name, &host, now) {
+    if may_wake && matches!(probe, Probe::Down(_)) && wake(&name, &host, now) {
         return Some(Err(format!("{name}: doesn't answer; woken at {}", clock(now, &host.time_zone().unwrap_or(TimeZone::UTC)))));
     }
     Some(decided.map(|()| name))

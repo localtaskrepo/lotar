@@ -5,11 +5,13 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T22:07:43.765576+00:00
-modified: 2026-12-03T06:32:27.448839+00:00
+modified: 2026-12-03T07:39:02.355073+00:00
 relationships:
   related:
   - DEV-978
   - DEV-1004
+  - DEV-1003
+  - DEV-1009
 comments:
 - date: 2026-12-02T22:53:20.389117+00:00
   author: codex
@@ -64,6 +66,66 @@ comments:
     - The docs in `docs/help/agent.md:615` (a host is woken only while work waits) still match, so no docs change is needed.
     - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(agent_queue_service) | test(agent_hosts)'` ran 42 tests, all passed. `npm run lint:agent` passed.
     - No stray files, no owner decisions involved. No minor tickets filed.
+- date: 2026-12-03T07:39:01.829023+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s smoke` failed, and again when rerun on its own:
+    ```
+        470|                     await page.getByRole('checkbox', { name: 'Dependen…
+           |                                                                                             ^
+        471|                     expect(await nav.getByRole('link', { name: 'Depend…
+        472|                     await page.reload();
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:460:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+     FAIL  |wall-clock| tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > preserves plot height and page/plot scroll through a delayed root reload
+    AssertionError: {"before":{"windowY":349,"top":2196,"left":2194,"height":820,"plotTop":79.859375,"documentHeight":1370},"pending":{"windowY":136,"top":0,"left":2167,"height":820,"plotTop":341.859375,"documentHeight":1517}}: expected 262 to be less than 2
+     ❯ tests/ui.relationships.smoke.spec.ts:1346:27
+        1344|                             Math.abs(pending.plotTop - before.plotTop),
+        1345|                             JSON.stringify({ before, pending }),
+        1346|                         ).toBeLessThan(2);
+           |                           ^
+        1347|                         expect(pending.windowY).toBeGreaterThanOrEqual…
+        1348|                         expect(Math.abs(pending.top - before.top)).toB…
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:1271:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+     Test Files  1 failed | 118 passed (119)
+          Tests  2 failed | 414 passed (416)
+       Start at  23:36:15
+       Duration  166.52s (tests 96%, import 3%)
+    ```.
+
+    - Rebased `agent/DEV-1007` onto `main` (`bf17ac2894a7`): `742f19467980`
+    - Waited 26 min for the machine's check lock, held by lotar's merge checks of DEV-1003 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1003 (pid 1307), since 06:30 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1007` onto `main` (`e2b89a8b4011`): `ecabf9ab46a8`
+    - Waited 15 min for the machine's check lock, held by lotar's merge checks of DEV-1009 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1009 (pid 1307), since 06:36 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: first run
+    - command: npm run -s smoke
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb0c8076d868c7ec2d44215edbf26a09946721b628d2edc27f8bb01978861660
 description: |-
@@ -127,3 +189,13 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
+- at: 2026-12-03T07:39:01.829023+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T07:39:02.355073+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-978","DEV-1004"]}'
+    new: '{"related":["DEV-978","DEV-1004","DEV-1003","DEV-1009"]}'

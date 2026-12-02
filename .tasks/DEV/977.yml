@@ -1,11 +1,10 @@
 title: 'Agent hosts: limit a host to named repositories'
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-03T06:35:52.365297+00:00
+modified: 2026-12-03T07:15:48.469706+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2746,3 +2745,14 @@ history:
   actor: triage
   changes:
   - field: comment_added
+- at: 2026-12-03T07:15:40.899122+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T07:15:48.469706+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox

@@ -5,14 +5,18 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:39:02.300975+00:00
-modified: 2026-12-03T06:54:17.069423+00:00
+modified: 2026-12-03T07:39:02.354542+00:00
 relationships:
+  depends_on:
+  - DEV-960
   related:
   - DEV-944
   - DEV-997
   - DEV-1013
   - DEV-996
   - DEV-1017
+  - DEV-992
+  - DEV-1007
 comments:
 - date: 2026-12-02T22:43:24.495144+00:00
   author: codex
@@ -172,6 +176,30 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-03T06:57:30.999933+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `e2b89a8b4`.
+
+    - Smoke's Preferences visibility failure isn't caused by this branch. The Dependencies page's `writeRoute` (`view/pages/Dependencies.vue:427`) calls `router.replace('/dependencies')` late, which cancels the test's click to Preferences when the machine is busy (load about 6, STD-495 checks running beside it). Filed as [DEV-1017](https://lotar.pyxzl.net/task/DEV-1017).
+    - Evidence: the test failed 4 times in a row on its own, then passed 7 of 7 with an identical embedded UI, on both the branch's and `main`'s binaries. A `framenavigated` trace showed the late replace. DEV-992 logged the same timeout once.
+    - Full `npm run -s smoke` rerun: 416/416 passed. `lint:agent` and `test:agent` passed in lotar's run on the same `a36f9732f`, so I didn't rerun them.
+    - `git merge --ff-only`, then `.tasks` amended into `e2b89a8b4` and pushed (`bf17ac289..e2b89a8b4`). No rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: e2b89a8b4
+      what: DEV-1003 Jobs API orphaned_since/stalled_since (a36f9732f with .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: 'None: landed and pushed; delivery runs from the completion rule'
+- date: 2026-12-03T07:00:27.627430+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7c28c0e23e162c7434eba2cf5f7b1e4a57cedcc78d5c7bdfedc5eb53311afe5
 description: |-
@@ -190,7 +218,7 @@ description: |-
 tags:
 - agent
 - backend
-- job-paused
+- live-pending
 history:
 - at: 2026-12-02T21:39:03.416481+00:00
   actor: claude
@@ -306,3 +334,35 @@ history:
   - field: relationships
     old: '{"related":["DEV-944","DEV-997","DEV-1013","DEV-996"]}'
     new: '{"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017"]}'
+- at: 2026-12-03T06:57:30.999933+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:57:31.511049+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017"]}'
+    new: '{"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017","DEV-992"]}'
+- at: 2026-12-03T06:57:39.295956+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend, job-paused
+    new: agent, backend, live-pending
+- at: 2026-12-03T07:00:24.222055+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017","DEV-992"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017","DEV-992"]}'
+- at: 2026-12-03T07:00:27.627430+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T07:39:02.354542+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017","DEV-992"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017","DEV-992","DEV-1007"]}'

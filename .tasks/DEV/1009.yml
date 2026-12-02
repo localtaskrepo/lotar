@@ -5,10 +5,11 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T22:29:03.582716+00:00
-modified: 2026-12-03T06:36:04.399717+00:00
+modified: 2026-12-03T07:39:02.355400+00:00
 relationships:
   related:
   - DEV-996
+  - DEV-1007
 comments:
 - date: 2026-12-02T22:57:44.315048+00:00
   author: codex
@@ -130,3 +131,9 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
+- at: 2026-12-03T07:39:02.355400+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-996"]}'
+    new: '{"related":["DEV-996","DEV-1007"]}'

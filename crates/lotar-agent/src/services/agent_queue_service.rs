@@ -1216,7 +1216,7 @@ fn entries_wait_for(
                 && !slots.take(entry)
             {
                 let reason = slots.wait_reason(entry_project(entry).as_deref()).unwrap_or_default();
-                match slots.place(tasks_dir, entry) {
+                match slots.place(tasks_dir, entry, false) {
                     Some(Ok(host)) => return format!("starting on {host} with the worker's next round"),
                     Some(Err(why)) => return format!("{reason}; {why}"),
                     None => return reason,
@@ -1572,7 +1572,7 @@ fn dequeue_startable(tasks_dir: &Path, disk_held: bool) -> LoTaRResult<Vec<Agent
             }
             // The Mac first; when it is full, the profile's agent host (DEV-901).
             if !slots.take(&entry) {
-                match slots.place(tasks_dir, &entry) {
+                match slots.place(tasks_dir, &entry, true) {
                     Some(Ok(host)) => crate::services::agent_hosts::reserve(&entry.ticket_id, &host),
                     _ => {
                         keep.push(entry);
@@ -1632,9 +1632,9 @@ impl JobSlots {
 
     /// The Mac has no slot for the entry: the agent host its profile may run
     /// on now (DEV-901), else why not. `None`: its profile has no host.
-    fn place(&mut self, tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<Result<String, String>> {
+    fn place(&mut self, tasks_dir: &Path, entry: &AgentQueueEntry, may_wake: bool) -> Option<Result<String, String>> {
         let agent = Some(entry.agent.as_str()).filter(|agent| !agent.is_empty());
-        let placed = crate::services::agent_job_service::place_on_host(tasks_dir, &entry.ticket_id, agent, &self.hosts)?;
+        let placed = crate::services::agent_job_service::place_on_host(tasks_dir, &entry.ticket_id, agent, &self.hosts, may_wake)?;
         if let Ok(host) = &placed {
             *self.hosts.entry(host.clone()).or_insert(0) += 1;
         }
@@ -2728,6 +2728,44 @@ mod tests {
         assert_eq!((stats.running, stats.queued, stats.max_parallel), (2, 4, Some(2)));
         let stats = combined_stats(AgentQueueStats { running: 2, queued: 0, max_parallel: None }, 1, 0);
         assert_eq!((stats.running, stats.queued), (2, 0));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_dispatch_wakes_an_unreachable_agent_host() {
+        use crate::config::types::AgentHostConfig;
+        use crate::services::agent_hosts::{Probe, fake_host, fake_probe};
+
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _shell = EnvGuard::set("SHELL", "/bin/sh");
+        let tasks_dir = prioritized_queue(dir.path(), &[("PRQ-1", "high"), ("PRQ-2", "medium")]);
+        std::fs::write(tasks_dir.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 1\nagents:\n  overflow:\n    runner: codex\n").unwrap();
+        fake_host(
+            "overflow",
+            "offline",
+            AgentHostConfig { ssh: "offline".into(), t3_environment: "offline".into(), max_jobs: 1, hours: None, timezone: None, wake: Some(":".into()) },
+        );
+        fake_probe("offline", Probe::Down("doesn't answer".into()));
+        let stamp = queue_dir().join("host-offline.woke");
+
+        queue(&tasks_dir, "PRQ-1", "local");
+        queue(&tasks_dir, "PRQ-2", "overflow");
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let hold = MemoryHold { reason: "low memory".into(), since: "2026-11-21T00:00:00Z".parse().unwrap() };
+        let held = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: Some(&hold), disk: None });
+        assert!(held[1].starts_with("waiting for memory"), "{}", held[1]);
+        assert!(!stamp.exists(), "gate-held listing must not wake the host");
+
+        let full = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default());
+        assert!(full[1].contains("offline: doesn't answer"), "{}", full[1]);
+        assert!(!stamp.exists(), "full-slot listing must not wake the host");
+
+        let started = dequeue_startable(&tasks_dir, false).unwrap();
+        assert_eq!(started.len(), 1);
+        assert_eq!(started[0].ticket_id, "PRQ-1");
+        assert!(stamp.is_file(), "dispatch should request a wake for PRQ-2");
     }
 
     /// DEV-771: each waiting entry says what it waits for, in the order the

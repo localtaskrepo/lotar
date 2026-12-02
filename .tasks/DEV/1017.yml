@@ -1,15 +1,45 @@
 title: 'Dependencies page: a late URL update cancels navigating away (flaky Preferences visibility smoke)'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T06:54:15.531449+00:00
-modified: 2026-12-03T06:54:17.483119+00:00
+modified: 2026-12-03T07:03:27.422777+00:00
 relationships:
   related:
   - DEV-1003
   - DEV-992
+comments:
+- date: 2026-12-03T07:03:15.624484+00:00
+  author: claude
+  text: |-
+    Fixed: a URL update from the Dependencies page no longer cancels navigating away.
+
+    - `view/pages/Dependencies.vue`: `onBeforeRouteLeave` sets `leaving`; `writeRoute` returns early when the page is leaving, unmounted, or the route isn't `/dependencies`. A failed or cancelled navigation (`router.afterEach` with a failure) clears `leaving`, so URL updates work again.
+    - `view/__tests__/Dependencies.navigation.spec.ts`: holds a push to `/preferences`, changes a filter, then releases. Before the fix the push came back "Navigation cancelled". A second test checks that filters still update the URL after a cancelled navigation.
+    - `view/__tests__/Dependencies.spec.ts`: the router mock gains `afterEach` and the route gains `path`.
+    - No ui tag or screenshots: nothing on the page looks different; only route timing changed. The relationships smoke checks it in a browser.
+    - Not tagged small-diff: 49 changed lines.
+  report:
+    commits:
+    - hash: '622277561'
+      what: Dependencies page skips URL updates while leaving; race test
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts
+      result: passed
+      reason: 33 tests; new race test fails without the fix (Navigation cancelled from /dependencies)
+    - command: npm run lint
+      result: passed
+    - command: npm run test:smoke:agent -- smoke/tests/ui.relationships.smoke.spec.ts
+      result: passed
+      reason: 19 tests
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6497e36e6d777343f1477bd49788c6cf76d72f370419ebbc9a30860a0e50f3d9
 description: |-
   ## Found
 
@@ -35,3 +65,27 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-03T06:57:43.585957+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T06:57:45.051835+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6497e36e6d777343f1477bd49788c6cf76d72f370419ebbc9a30860a0e50f3d9
+- at: 2026-12-03T07:03:15.624484+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T07:03:27.422777+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

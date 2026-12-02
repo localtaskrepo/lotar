@@ -7626,7 +7626,7 @@ fn host_or_wait(registry: &JobRegistry, tasks_dir: &std::path::Path, ticket_id: 
     let Some(reason) = slot_wait_reason(registry, tasks_dir, ticket_id)? else {
         return Ok(None);
     };
-    Ok(match place_on_host(tasks_dir, ticket_id, agent, &HashMap::new()) {
+    Ok(match place_on_host(tasks_dir, ticket_id, agent, &HashMap::new(), true) {
         Some(Ok(host)) => {
             crate::services::agent_hosts::assign(job_id, &host);
             None
@@ -7644,8 +7644,9 @@ pub(crate) fn place_on_host(
     ticket_id: &str,
     agent: Option<&str>,
     taken: &HashMap<String, usize>,
+    may_wake: bool,
 ) -> Option<Result<String, String>> {
-    crate::services::agent_hosts::place(tasks_dir, ticket_id, agent, taken, || saved_jobs(tasks_dir), host_check)
+    crate::services::agent_hosts::place(tasks_dir, ticket_id, agent, taken, || saved_jobs(tasks_dir), host_check, may_wake)
 }
 
 /// What a host needs to take a job of the profile: this Mac's T3 Code for a
