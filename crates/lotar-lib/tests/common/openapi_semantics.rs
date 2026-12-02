@@ -36,6 +36,8 @@ const SUPPORTED_KEYWORDS: &[&str] = &[
     "oneOf",
     "allOf",
     "minimum",
+    "minItems",
+    "maxItems",
     // annotations (do not constrain instances)
     "description",
     "default",
@@ -166,11 +168,18 @@ impl SpecValidator {
             }
         }
 
-        if value.is_array()
-            && let Some(items) = obj.get("items")
-        {
-            for (index, element) in value.as_array().unwrap().iter().enumerate() {
-                self.validate_at(items, element, &format!("{path}[{index}]"))?;
+        if let Some(array) = value.as_array() {
+            let len = array.len() as u64;
+            if obj.get("minItems").and_then(Value::as_u64).is_some_and(|min| len < min) {
+                return Err(format!("{path}: {len} items below minItems {}", obj["minItems"]));
+            }
+            if obj.get("maxItems").and_then(Value::as_u64).is_some_and(|max| len > max) {
+                return Err(format!("{path}: {len} items above maxItems {}", obj["maxItems"]));
+            }
+            if let Some(items) = obj.get("items") {
+                for (index, element) in array.iter().enumerate() {
+                    self.validate_at(items, element, &format!("{path}[{index}]"))?;
+                }
             }
         }
 

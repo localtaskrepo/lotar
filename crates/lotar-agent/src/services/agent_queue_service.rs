@@ -786,6 +786,15 @@ impl AgentQueueService {
     /// The queue as `lotar agent queue`, `GET /api/jobs` and the Agents page
     /// show it, with what each waiting ticket waits for (DEV-771).
     pub fn overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
+        Self::overview_with_host_checks(tasks_dir, true)
+    }
+
+    /// The status poll reports local slot limits without asking or waking hosts.
+    pub fn status_overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
+        Self::overview_with_host_checks(tasks_dir, false)
+    }
+
+    fn overview_with_host_checks(tasks_dir: &Path, check_hosts: bool) -> LoTaRResult<QueueOverview> {
         let pending = Self::list_pending(tasks_dir)?;
         let parked = Self::list_parked(tasks_dir)?;
         let taken = read_state(tasks_dir).map(|state| state.taken).unwrap_or_default();
@@ -794,7 +803,7 @@ impl AgentQueueService {
         let pauses = Self::pauses(tasks_dir);
         let (state, reason) = Self::worker_state(tasks_dir, &pending, memory.hold.as_ref(), disk.as_ref());
         let holds = Holds { memory: memory.hold.as_ref(), disk: disk.as_ref() };
-        let waits_for = entries_wait_for(tasks_dir, state, &pending, &taken, &pauses, holds);
+        let waits_for = entries_wait_for(tasks_dir, state, &pending, &taken, &pauses, holds, check_hosts);
         Ok(QueueOverview {
             stats: Self::queue_stats(tasks_dir, &pending),
             state,
@@ -1197,6 +1206,7 @@ fn entries_wait_for(
     taken: &[AgentQueueEntry],
     pauses: &[QueuePause],
     holds: Holds<'_>,
+    check_hosts: bool,
 ) -> Vec<String> {
     let own = AgentJobService::active_jobs();
     let mut running: HashMap<String, String> = own.iter().cloned().collect();
@@ -1231,11 +1241,14 @@ fn entries_wait_for(
                 && !slots.take(entry)
             {
                 let reason = slots.wait_reason(entry_project(entry).as_deref()).unwrap_or_default();
-                match slots.place(tasks_dir, entry, false) {
-                    Some(Ok(host)) => return format!("starting on {host} with the worker's next round"),
-                    Some(Err(why)) => return format!("{reason}; {why}"),
-                    None => return reason,
+                if check_hosts {
+                    match slots.place(tasks_dir, entry, false) {
+                        Some(Ok(host)) => return format!("starting on {host} with the worker's next round"),
+                        Some(Err(why)) => return format!("{reason}; {why}"),
+                        None => {}
+                    }
                 }
+                return reason;
             }
             if let Some(job) = running.get(&entry.ticket_id) {
                 return format!("waiting for its ticket's running job {job}");
@@ -2145,7 +2158,7 @@ mod tests {
         let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
         let disk =
             DiskHold { reason: "41.5 GB free on the job worktrees' disk, under the floor of 60 GB".into(), since: "2026-11-25T00:00:00Z".parse().unwrap() };
-        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: None, disk: Some(&disk) });
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: None, disk: Some(&disk) }, true);
         // The merge ranks before the fix (DEV-786): look the entries up by ticket.
         let why_of = |ticket: &str| &why[pending.iter().position(|entry| entry.ticket_id == ticket).unwrap()];
         assert!(why_of("TEST-1").starts_with("waiting for disk space: "), "{why:?}");
@@ -2775,13 +2788,19 @@ mod tests {
         queue(&tasks_dir, "PRQ-2", "overflow");
         let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
         let hold = MemoryHold { reason: "low memory".into(), since: "2026-11-21T00:00:00Z".parse().unwrap() };
-        let held = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: Some(&hold), disk: None });
+        let held = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: Some(&hold), disk: None }, true);
         assert!(held[1].starts_with("waiting for memory"), "{}", held[1]);
         assert!(!stamp.exists(), "gate-held listing must not wake the host");
 
-        let full = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default());
+        let full = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
         assert!(full[1].contains("offline: doesn't answer"), "{}", full[1]);
         assert!(!stamp.exists(), "full-slot listing must not wake the host");
+
+        // The status poll (DEV-1002) skips placement: it neither probes nor wakes.
+        let polled = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default(), false);
+        assert!(polled[1].starts_with("waiting for a free slot"), "{}", polled[1]);
+        assert!(!polled[1].contains("offline"), "{}", polled[1]);
+        assert!(!stamp.exists(), "a status poll must not wake the host");
 
         let started = dequeue_startable(&tasks_dir, false).unwrap();
         assert_eq!(started.len(), 1);
@@ -2823,24 +2842,24 @@ mod tests {
         let stats = AgentQueueService::queue_stats(&tasks_dir, &pending);
         assert_eq!((stats.running, stats.queued, stats.max_parallel), (1, 4, Some(2)), "the other process's job and the configured limit count");
 
-        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &taken, &[], Holds::default());
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &taken, &[], Holds::default(), true);
         assert_eq!(why[0], "starting");
         assert_eq!(why[1], "waiting for a provider's usage limit to reset at 2999-01-01T00:00:00Z");
         assert_eq!(why[2], "waiting for its ticket's running job job-elsewhere", "WFA-1 takes the second slot");
         assert_eq!(why[3], "waiting for a free slot (2 of the global agent.worktree.max_parallel_jobs 2 running)");
 
         let hold = MemoryHold { reason: "swap 9.5 of 10.0 GB used".into(), since: "2026-11-21T00:00:00Z".parse().unwrap() };
-        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[1..], &[], &[], Holds { memory: Some(&hold), disk: None });
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[1..], &[], &[], Holds { memory: Some(&hold), disk: None }, true);
         assert!(why.iter().all(|why| why.starts_with("waiting for memory: swap 9.5 of 10.0 GB used")), "{why:?}");
         let disk = DiskHold { reason: "41.5 GB free on the job worktrees' disk, under the floor of 60 GB".into(), since: hold.since };
-        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[1..], &[], &[], Holds { memory: None, disk: Some(&disk) });
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[1..], &[], &[], Holds { memory: None, disk: Some(&disk) }, true);
         assert!(why.iter().all(|why| why.starts_with("waiting for disk space: 41.5 GB free")), "{why:?}");
 
         let (pause, _) = AgentQueueService::pause(&tasks_dir, PauseReason::Disk, None, "No space left on device", "job-9", &entry("WFA-9")).unwrap();
-        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[2..], &[], &[pause], Holds::default());
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[2..], &[], &[pause], Holds::default(), true);
         assert!(why.iter().all(|why| why.starts_with("waiting for the paused queue: the disk is full since")), "{why:?}");
 
-        let why = entries_wait_for(&tasks_dir, WorkerState::Stopped, &pending, &[], &[], Holds::default());
+        let why = entries_wait_for(&tasks_dir, WorkerState::Stopped, &pending, &[], &[], Holds::default(), true);
         assert!(why.iter().all(|why| why.contains("lotar agent queue resume")), "{why:?}");
         crate::services::agent_active_jobs::unregister(&tasks_dir, &elsewhere.job_id);
     }

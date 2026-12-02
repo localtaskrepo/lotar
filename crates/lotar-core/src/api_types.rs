@@ -1353,6 +1353,51 @@ pub struct StatusFeed {
     pub queue: StatusQueue,
     /// Tickets HelpNeeded or Blocked, longest waiting first.
     pub waiting: Vec<StatusWaitingTicket>,
+    pub jobs_24h: StatusJobActivity,
+    pub hosts: Vec<StatusAgentHost>,
+    /// Structured question comments by ticket in the last 24 hours.
+    pub questions_24h: std::collections::BTreeMap<String, usize>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct StatusJobActivity {
+    /// Keyed by agent profile, or the empty string for a bare runner.
+    pub profiles: std::collections::BTreeMap<String, StatusJobProfile>,
+    pub runs_by_ticket: std::collections::BTreeMap<String, usize>,
+    /// Newest first.
+    pub failed_jobs: Vec<StatusFailedJob>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct StatusJobProfile {
+    pub finished: usize,
+    pub failed: usize,
+    pub cancelled: usize,
+    pub cost_usd: f64,
+    /// Runs by the time they were queued, else created, 24 one-hour buckets ending at generated_at, most recent first.
+    pub runs_per_hour: [usize; 24],
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct StatusFailedJob {
+    pub ticket_id: String,
+    pub profile: String,
+    pub finished_at: String,
+    pub job_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct StatusAgentHost {
+    pub name: String,
+    pub hours: Option<String>,
+    pub timezone: Option<String>,
+    pub within_hours: bool,
+    pub reachable: Option<bool>,
+    pub running_job_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

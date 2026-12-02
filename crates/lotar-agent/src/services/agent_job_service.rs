@@ -26,6 +26,7 @@ use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+mod activity;
 mod check_lock;
 mod follow;
 mod hosted;
@@ -38,6 +39,7 @@ mod tools;
 mod transcript;
 mod watch;
 
+pub use activity::{job_activity, running_jobs_in_memory};
 pub use follow::LogFollower;
 
 const EVENT_LOG_LIMIT: usize = 200;

@@ -1,24 +1,23 @@
-//! The status feed (DEV-881): one small document with this instance's
-//! running jobs, its agent queue and the tickets that wait for someone, for
-//! a tool that shows several instances. It knows nothing of other
-//! instances. Cheap to ask every minute: the jobs come from memory and the
-//! job records, the queue from its state file, and the waiting tickets from
-//! a list kept here that the task events update ticket by ticket; the whole
-//! backlog is read only to start that list, after a project or config
-//! change, and every [`FULL_READ_EVERY`] in case an event was missed.
+//! The status feed for one LoTaR instance. Task events update the waiting
+//! list and question dates by ticket. The feed reads the backlog at startup,
+//! after a config change, and every [`FULL_READ_EVERY`] to catch missed events.
 
-use crate::api_types::{StatusFeed, StatusInstance, StatusQueue, StatusQueueEntry, StatusRunningJob, StatusWaitingTicket};
+use crate::api_types::{StatusAgentHost, StatusFeed, StatusInstance, StatusQueue, StatusQueueEntry, StatusRunningJob, StatusWaitingTicket};
+use crate::config::types::ResolvedConfig;
 use crate::services::agent_queue_service::{AgentQueueService, QueuedEntry};
+use crate::services::{agent_hosts, agent_job_service};
 use crate::storage::TaskFilter;
+use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
+use jiff::{SignedDuration, Timestamp};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, Once};
 use std::time::{Duration, Instant};
 
 /// The format's version: it grows when fields are added.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// The statuses of a ticket that waits for someone.
 const WAITING_STATUSES: [&str; 2] = ["HelpNeeded", "Blocked"];
@@ -29,6 +28,7 @@ const FULL_READ_EVERY: Duration = Duration::from_secs(15 * 60);
 /// request came to (`http://<Host>`), the base of every link unless
 /// `server.public_url` is set.
 pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
+    let now = Timestamp::now();
     let config = crate::config::resolution::load_and_merge_configs(Some(tasks_dir)).ok();
     let base = config
         .as_ref()
@@ -47,30 +47,51 @@ pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
     let ticket_url = |id: &str| format!("{base}/task/{id}");
     let storage = Storage::open_read_only(tasks_dir);
 
-    let running = running_jobs(tasks_dir)
+    let jobs = running_jobs(tasks_dir);
+    let hosts = hosts(config.as_ref(), &jobs, now);
+    let running = jobs
         .into_iter()
-        .map(|job| StatusRunningJob {
+        .map(|(job, _)| StatusRunningJob {
             title: title_of(&storage, &job.ticket_id),
             job_url: format!("{base}/agents?job={}", job.job_id),
             ticket_url: ticket_url(&job.ticket_id),
             ..job
         })
         .collect();
-    let waiting = waiting_tickets(tasks_dir).into_iter().map(|ticket| StatusWaitingTicket { ticket_url: ticket_url(&ticket.ticket_id), ..ticket }).collect();
+    let (waiting, questions_24h) = ticket_activity(tasks_dir, now);
+    let waiting = waiting.into_iter().map(|ticket| StatusWaitingTicket { ticket_url: ticket_url(&ticket.ticket_id), ..ticket }).collect();
 
     StatusFeed {
         version: VERSION,
         instance: StatusInstance { name, url: base.clone() },
-        generated_at: jiff::Timestamp::now().to_string(),
+        generated_at: now.to_string(),
         running,
         queue: queue(tasks_dir, &ticket_url),
         waiting,
+        jobs_24h: agent_job_service::job_activity(tasks_dir, &base, now),
+        hosts,
+        questions_24h,
     }
+}
+
+fn hosts(config: Option<&ResolvedConfig>, running: &[(StatusRunningJob, Option<String>)], now: Timestamp) -> Vec<StatusAgentHost> {
+    config
+        .into_iter()
+        .flat_map(|config| &config.agent_hosts)
+        .map(|(name, host)| StatusAgentHost {
+            name: name.clone(),
+            hours: host.hours.as_deref().map(str::trim).filter(|hours| !hours.is_empty()).map(str::to_string),
+            timezone: host.time_zone().ok().and_then(|zone| zone.iana_name().map(str::to_string)),
+            within_hours: agent_hosts::within_hours(host, now),
+            reachable: agent_hosts::observed_reachability(name, host),
+            running_job_ids: running.iter().filter(|(_, placement)| placement.as_ref() == Some(name)).map(|(job, _)| job.job_id.clone()).collect(),
+        })
+        .collect()
 }
 
 /// The jobs of this process and those the other processes' records name,
 /// oldest first. Links and titles are filled in by [`build`].
-fn running_jobs(tasks_dir: &Path) -> Vec<StatusRunningJob> {
+fn running_jobs(tasks_dir: &Path) -> Vec<(StatusRunningJob, Option<String>)> {
     let job = |job_id: String, ticket_id: String, profile: Option<String>, runner: String, started_at: String| StatusRunningJob {
         job_id,
         ticket_id,
@@ -81,23 +102,23 @@ fn running_jobs(tasks_dir: &Path) -> Vec<StatusRunningJob> {
         job_url: String::new(),
         ticket_url: String::new(),
     };
-    let mut jobs: Vec<StatusRunningJob> = crate::services::agent_active_jobs::list(tasks_dir)
+    let mut jobs: Vec<_> = crate::services::agent_active_jobs::list(tasks_dir)
         .into_iter()
-        .map(|record| job(record.job_id, record.ticket_id, record.agent, record.runner, record.started_at))
+        .map(|record| (job(record.job_id, record.ticket_id, record.agent, record.runner, record.started_at), record.host))
         .collect();
-    let mut seen: HashSet<String> = jobs.iter().map(|job| job.job_id.clone()).collect();
-    for own in crate::services::agent_job_service::AgentJobService::list_jobs() {
-        if own.status == "running" && seen.insert(own.id.clone()) {
+    let mut seen: HashSet<String> = jobs.iter().map(|(job, _)| job.job_id.clone()).collect();
+    for own in agent_job_service::running_jobs_in_memory(tasks_dir) {
+        if seen.insert(own.id.clone()) {
             let started_at = own.started_at.unwrap_or(own.created_at);
-            jobs.push(job(own.id, own.ticket_id, own.agent, own.runner, started_at));
+            jobs.push((job(own.id, own.ticket_id, own.agent, own.runner, started_at), own.host));
         }
     }
-    jobs.sort_by(|a, b| a.started_at.cmp(&b.started_at));
+    jobs.sort_by(|(a, _), (b, _)| a.started_at.cmp(&b.started_at).then_with(|| a.job_id.cmp(&b.job_id)));
     jobs
 }
 
 fn queue(tasks_dir: &Path, ticket_url: &dyn Fn(&str) -> String) -> StatusQueue {
-    let Ok(overview) = AgentQueueService::overview(tasks_dir) else {
+    let Ok(overview) = AgentQueueService::status_overview(tasks_dir) else {
         return StatusQueue { count: 0, held: false, held_reason: None, entries: Vec::new() };
     };
     let mut reasons: Vec<String> = Vec::new();
@@ -132,11 +153,32 @@ fn load(storage: &Storage, id: &str) -> Option<Task> {
     storage.get(id, &project).filter(|task| task.deleted_at.is_none())
 }
 
-/// The tickets that wait, kept between calls (see the module comment).
-struct WaitingList {
+/// Waiting tickets and recent question dates, kept between calls.
+struct TicketActivity {
     tasks_dir: PathBuf,
     read_at: Instant,
-    tickets: BTreeMap<String, StatusWaitingTicket>,
+    waiting: BTreeMap<String, StatusWaitingTicket>,
+    questions: BTreeMap<String, Vec<Timestamp>>,
+}
+
+impl TicketActivity {
+    fn update(&mut self, id: String, task: &Task, since: Timestamp) {
+        if !task.archived
+            && let Some(waiting) = waiting_ticket(&id, task)
+        {
+            self.waiting.insert(id.clone(), waiting);
+        }
+        let dates: Vec<_> = task
+            .comments
+            .iter()
+            .filter(|comment| comment.question.is_some() && comment.deleted_at.is_none())
+            .filter_map(|comment| comment.date.parse::<Timestamp>().ok())
+            .filter(|date| *date > since)
+            .collect();
+        if !dates.is_empty() {
+            self.questions.insert(id, dates);
+        }
+    }
 }
 
 /// What the task events changed since the last call.
@@ -146,7 +188,7 @@ struct Changes {
     read_all: bool,
 }
 
-static WAITING: LazyLock<Mutex<Option<WaitingList>>> = LazyLock::new(|| Mutex::new(None));
+static TICKETS: LazyLock<Mutex<Option<TicketActivity>>> = LazyLock::new(|| Mutex::new(None));
 static CHANGES: LazyLock<Mutex<Changes>> = LazyLock::new(|| Mutex::new(Changes::default()));
 static LISTEN: Once = Once::new();
 
@@ -166,7 +208,8 @@ fn listen_for_changes() {
                             }
                         }
                     }
-                    "project_changed" | "config_updated" => changes.read_all = true,
+                    // The file watcher emits task events with the changed IDs before project_changed.
+                    "config_updated" => changes.read_all = true,
                     _ => {}
                 }
             }
@@ -179,36 +222,53 @@ fn listen_for_changes() {
     });
 }
 
-/// The waiting tickets, longest waiting first, without links.
-fn waiting_tickets(tasks_dir: &Path) -> Vec<StatusWaitingTicket> {
+/// The waiting tickets (longest waiting first) and counts in the rolling window.
+fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> (Vec<StatusWaitingTicket>, BTreeMap<String, usize>) {
     listen_for_changes();
-    let changes = CHANGES.lock().map(|mut changes| std::mem::take(&mut *changes)).unwrap_or_default();
-    let Ok(mut guard) = WAITING.lock() else {
-        return Vec::new();
+    let since = now - SignedDuration::from_hours(24);
+    let Ok(mut guard) = TICKETS.lock() else {
+        return (Vec::new(), BTreeMap::new());
     };
+    let changes = CHANGES.lock().map(|mut changes| std::mem::take(&mut *changes)).unwrap_or_default();
     let storage = Storage::open_read_only(tasks_dir);
     let stale = guard.as_ref().is_none_or(|list| list.tasks_dir != tasks_dir || list.read_at.elapsed() >= FULL_READ_EVERY);
     let list = match guard.as_mut() {
         Some(list) if !stale && !changes.read_all => {
             for id in changes.ids {
-                match load(&storage, &id).and_then(|task| waiting_ticket(&id, &task)) {
-                    Some(ticket) => list.tickets.insert(id, ticket),
-                    None => list.tickets.remove(&id),
-                };
+                list.waiting.remove(&id);
+                list.questions.remove(&id);
+                if let Some(task) = load(&storage, &id) {
+                    list.update(id, &task, since);
+                }
             }
             list
         }
-        _ => guard.insert(read_all(tasks_dir, &storage)),
+        _ => guard.insert(read_all(tasks_dir, &storage, since)),
     };
-    let mut tickets: Vec<StatusWaitingTicket> = list.tickets.values().cloned().collect();
+    list.questions.retain(|_, dates| {
+        dates.retain(|date| *date > since);
+        !dates.is_empty()
+    });
+    let questions = list
+        .questions
+        .iter()
+        .filter_map(|(id, dates)| {
+            let count = dates.iter().filter(|date| **date <= now).count();
+            (count > 0).then(|| (id.clone(), count))
+        })
+        .collect();
+    let mut tickets: Vec<StatusWaitingTicket> = list.waiting.values().cloned().collect();
     tickets.sort_by(|a, b| a.since.cmp(&b.since).then_with(|| a.ticket_id.cmp(&b.ticket_id)));
-    tickets
+    (tickets, questions)
 }
 
-fn read_all(tasks_dir: &Path, storage: &Storage) -> WaitingList {
-    let filter = TaskFilter { status: WAITING_STATUSES.iter().map(|status| crate::types::TaskStatus::from(*status)).collect(), ..TaskFilter::default() };
-    let tickets = storage.search(&filter).into_iter().filter_map(|(id, task)| waiting_ticket(&id, &task).map(|ticket| (id, ticket))).collect();
-    WaitingList { tasks_dir: tasks_dir.to_path_buf(), read_at: Instant::now(), tickets }
+fn read_all(tasks_dir: &Path, storage: &Storage, since: Timestamp) -> TicketActivity {
+    let mut activity = TicketActivity { tasks_dir: tasks_dir.to_path_buf(), read_at: Instant::now(), waiting: BTreeMap::new(), questions: BTreeMap::new() };
+    let filter = TaskFilter { archived: ArchiveFilter::All, ..TaskFilter::default() };
+    for (id, task) in storage.search(&filter) {
+        activity.update(id, &task, since);
+    }
+    activity
 }
 
 /// The ticket as the feed lists it, when its status waits for someone.

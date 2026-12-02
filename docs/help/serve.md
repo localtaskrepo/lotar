@@ -132,7 +132,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 - `GET /api/projects/list` - List projects
 - `GET /api/projects/stats?project=PREFIX` - Project stats
 - `GET /api/whoami` - Resolve the identity that auto-populates reporter/assignee fields.
-- `GET /api/status` - This instance's [status feed](#status-feed): running jobs, agent queue and the tickets that wait for someone.
+- `GET /api/status` - This instance's [status feed](#status-feed): running jobs, agent queue, waiting tickets, configured hosts, and 24-hour job and question counts.
 - Sprint endpoints (`/api/sprints/*`) expose creation, listing, metrics, and cleanup flows (see `docs/help/sprints.md` for the full matrix).
 - Release endpoints (`/api/releases/*`) create, list, fill and release releases (see [Releases](./releases.md)).
 
@@ -152,11 +152,11 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 
 ### Status feed
 
-`GET /api/status` returns one small document about this instance, for a tool that shows several instances side by side and links into each one's UI. It knows nothing about other instances and needs no configuration. It reads only the jobs in memory, the job records and the queue's state; the waiting tickets come from a list the task events keep current, so it is cheap to call every minute.
+`GET /api/status` returns one small document about this instance, for tools that show several instances side by side and link into each one's UI. It needs no extra configuration. Task events keep the waiting tickets and question counts current. The server reuses job data from unchanged log files and leaves out log messages, job summaries and question text.
 
 ```json
 { "data": {
-  "version": 1,
+  "version": 2,
   "instance": { "name": "lotar", "url": "https://lotar.example.com" },
   "generated_at": "2026-11-25T22:00:00Z",
   "running": [ { "job_id": "job-1", "ticket_id": "DEV-12", "title": "Fix the login", "profile": "fix", "runner": "t3",
@@ -166,15 +166,28 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
              "entries": [ { "ticket_id": "DEV-14", "profile": "review", "queued_at": "2026-11-25T21:50:00Z",
                             "waits_for": "waiting for memory: ...", "ticket_url": "https://lotar.example.com/task/DEV-14" } ] },
   "waiting": [ { "ticket_id": "DEV-9", "title": "Pick a name", "status": "HelpNeeded", "assignee": "mallox",
-                 "since": "2026-11-25T20:00:00Z", "ticket_url": "https://lotar.example.com/task/DEV-9" } ]
+                 "since": "2026-11-25T20:00:00Z", "ticket_url": "https://lotar.example.com/task/DEV-9" } ],
+  "jobs_24h": {
+    "profiles": { "fix": { "finished": 0, "failed": 1, "cancelled": 0, "cost_usd": 0.25,
+                           "runs_per_hour": [2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0] } },
+    "runs_by_ticket": { "DEV-12": 2 },
+    "failed_jobs": [ { "ticket_id": "DEV-12", "profile": "fix", "finished_at": "2026-11-25T21:30:00Z",
+                       "job_url": "https://lotar.example.com/agents?job=job-2" } ]
+  },
+  "hosts": [ { "name": "worker", "hours": "09:00-21:00", "timezone": "America/Los_Angeles",
+               "within_hours": true, "reachable": null, "running_job_ids": ["job-1"] } ],
+  "questions_24h": { "DEV-9": 2 }
 } }
 ```
 
 - `version`: the format's version. New fields may be added; existing ones keep their meaning. Ignore fields you don't know.
 - `instance.name`: `ui.name`, else the repository's folder name. `instance.url`: `server.public_url`, else `http://` and the request's `Host`. Every link starts with it.
 - `running`: the jobs running now in any process for this tasks directory, oldest first; `profile` is the agent profile (empty for a bare runner) and `job_url` opens the job's log on the Agents page.
-- `queue`: the waiting entries in start order, as `lotar agent queue` lists them, with what each waits for. `held` is true while new jobs wait for memory or disk space or the queue is paused, and `held_reason` says why (several reasons joined by `; `).
+- `queue`: the waiting entries in start order, with what each waits for. When the local slots are full, the feed reports the slot limit. `lotar agent queue` can also check whether a job could start on a remote host. `held` is true while new jobs wait for memory or disk space or the queue is paused, and `held_reason` says why (several reasons joined by `; `).
 - `waiting`: tickets HelpNeeded or Blocked, longest waiting first, with `assignee` (who it waits on) and `since` (when it got that status, the date of its question).
+- `jobs_24h`: activity in the 24 hours ending at `generated_at`. `profiles` is keyed by agent profile (empty string for a bare runner). `finished` counts successful jobs. `failed`, `cancelled` and `cost_usd` also use the recorded end time. The cost sums known USD amounts across those outcomes. `runs_per_hour` is a 24-item array, most recent hour first, by the time each job was queued, else created, so a run counts the same before and after a restart. `runs_by_ticket` counts those same runs by ticket ID. `failed_jobs` is newest first. In-memory records take precedence over saved logs for the same job ID. A missing recorded end contributes no outcome or cost. A saved job counts by its recorded dates, not the log file's; one without a valid date is skipped, a status line with an unknown status or a malformed date leaves the last valid one in place, and a replaced log is read again. Logging turned off or a pruned or unreadable log can leave history incomplete.
+- `hosts`: each configured agent host, with its schedule, effective IANA timezone when known, and the IDs of jobs running there. `hours: null` means always scheduled. An omitted timezone in the config uses the machine's timezone. `within_hours` follows the same schedule as job placement. `reachable` comes from the server process's latest usable placement check within the last minute and is `null` when that process has no recent observation. Reading the feed never contacts or wakes a host.
+- `questions_24h`: count of structured question comments by ticket ID, using comment creation time. Both open and answered questions count. Deleted questions and deleted tickets are excluded. Tickets with zero questions are omitted.
 
 Access is as for the other endpoints (see [Host checks](#host-checks)): a program on the same machine reads `http://localhost:<port>/api/status`; through a reverse proxy, the proxy's domain. A web page on another origin can't read it from the browser: fetch it from the page's server.
 

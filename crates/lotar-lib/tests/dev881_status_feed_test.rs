@@ -6,8 +6,9 @@ use crate::common;
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::api_server::{ApiServer, HttpRequest};
 use lotar::services::agent_active_jobs::{self, ActiveJob};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::io::Write;
 
 fn status(api: &ApiServer) -> Value {
     let headers = HashMap::from([("host".to_string(), "127.0.0.1:4242".to_string())]);
@@ -41,7 +42,68 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     run(&["agent", "run", "TEST-1", "go", "--agent", "quick"]);
     run(&["status", "TEST-2", "HelpNeeded"]);
     run(&["assignee", "TEST-2", "mallox"]);
+    for _ in 0..2 {
+        run(&["comment", "TEST-3", "--question", "Proceed?", "--option", "yes: Yes", "--option", "no: No", "--recommend", "yes"]);
+    }
+    run(&["comment", "TEST-3", "--answer", "yes"]);
+    run(&["comment", "TEST-3", "Plain comment"]);
 
+    let now = jiff::Timestamp::now();
+    let ago = |minutes| (now - jiff::SignedDuration::from_mins(minutes)).to_string();
+    let logs = fixtures.tasks_root.join("@agent-logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    let log = |name: &str, created, finished, state, cost| {
+        let id = format!("job-{name}");
+        let header = json!({"type": "header", "job_id": id, "ticket_id": "TEST-3", "runner": "command", "agent_profile": "quick", "created_at": ago(created)});
+        let end = json!({"type": "status", "status": state, "at": ago(finished), "usage": {"cost_usd": cost}, "summary": "private summary"});
+        std::fs::write(logs.join(format!("{id}.jsonl")), format!("{header}\ninvalid line\n{end}\n")).unwrap();
+    };
+    log("old", 1600, 1500, "failed", 90.0);
+    log("spanning", 1600, 10, "failed", 0.5);
+    log("finished", 95, 5, "completed", 0.25);
+    log("cancelled", 15, 2, "cancelled", 0.0);
+    log("paused", 80, 60, "paused", 90.0);
+    log("future", -20, -21, "failed", 90.0);
+    // A restored log keeps an old file date; its recorded dates count.
+    let line = |value: &Value| format!("{value}\n");
+    let restored = logs.join("job-restored.jsonl");
+    let header =
+        json!({"type": "header", "job_id": "job-restored", "ticket_id": "TEST-4", "runner": "command", "agent_profile": "slow", "created_at": ago(30)});
+    let done = json!({"type": "status", "status": "completed", "at": ago(5), "usage": {"cost_usd": 0.25}});
+    std::fs::write(&restored, line(&header) + &line(&done)).unwrap();
+    let two_days_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(48 * 3600);
+    std::fs::File::options().write(true).open(&restored).unwrap().set_modified(two_days_ago).unwrap();
+    // A malformed creation date leaves the saved job out.
+    let header =
+        json!({"type": "header", "job_id": "job-undated", "ticket_id": "TEST-4", "runner": "command", "agent_profile": "slow", "created_at": "not a date"});
+    std::fs::write(logs.join("job-undated.jsonl"), line(&header) + &line(&done)).unwrap();
+    // A queued run counts from its queue time, as its live record does.
+    let header = json!({"type": "header", "job_id": "job-queued", "ticket_id": "TEST-4", "runner": "command", "agent_profile": "queued", "created_at": ago(5), "queued_at": ago(25 * 60)});
+    std::fs::write(logs.join("job-queued.jsonl"), line(&header) + &line(&done)).unwrap();
+    // A log that LoTaR replaces later (by renaming a rewritten copy over it).
+    let swapped = logs.join("job-swapped.jsonl");
+    let header = json!({"type": "header", "job_id": "job-swapped", "ticket_id": "TEST-4", "runner": "command", "agent_profile": "swap", "created_at": ago(20)});
+    let cancelled = json!({"type": "status", "status": "cancelled", "at": ago(4), "usage": {"cost_usd": 0.25}});
+    std::fs::write(&swapped, line(&header) + &line(&cancelled)).unwrap();
+
+    let home_config = root.join(".lotar");
+    std::fs::write(
+        &home_config,
+        "agent:\n  hosts:\n    remote:\n      ssh: remote\n      t3_environment: remote\n      hours: '00:00-24:00'\n      timezone: UTC\n",
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&home_config, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let _home = [
+        EnvVarGuard::set("HOME", &root.to_string_lossy()),
+        EnvVarGuard::set("USERPROFILE", &root.to_string_lossy()),
+        EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "0"),
+        EnvVarGuard::clear("LOTAR_TEST_MODE"),
+        EnvVarGuard::clear("RUST_TEST_THREADS"),
+    ];
     let tasks_dir = fixtures.tasks_root.canonicalize().unwrap();
     let _tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
     let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", &queue_dir.to_string_lossy());
@@ -63,7 +125,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
         in_setup: false,
         request: None,
         unrouted_request: None,
-        host: Default::default(),
+        host: Some("remote".into()),
     };
     agent_active_jobs::register(&fixtures.tasks_root, &elsewhere);
 
@@ -71,7 +133,8 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     lotar::routes::initialize(&mut api);
     let feed = status(&api);
 
-    assert_eq!(feed["version"], 1, "{feed}");
+    common::openapi_semantics::SpecValidator::load_published().validate_component("StatusFeed", &feed).unwrap();
+    assert_eq!(feed["version"], 2, "{feed}");
     assert_eq!(feed["instance"], serde_json::json!({"name": "Scenario", "url": "http://127.0.0.1:4242"}), "{feed}");
 
     let running = feed["running"].as_array().unwrap();
@@ -82,6 +145,32 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     assert_eq!(running[0]["started_at"], "2026-11-25T10:00:00Z");
     assert_eq!(running[0]["job_url"], "http://127.0.0.1:4242/agents?job=job-elsewhere");
     assert_eq!(running[0]["ticket_url"], "http://127.0.0.1:4242/task/TEST-3");
+    assert_eq!(
+        feed["hosts"],
+        json!([{"name": "remote", "hours": "00:00-24:00", "timezone": "UTC", "within_hours": true, "reachable": null, "running_job_ids": ["job-elsewhere"]}])
+    );
+    let jobs = &feed["jobs_24h"];
+    let profile = &jobs["profiles"]["quick"];
+    assert_eq!((profile["finished"].as_u64(), profile["failed"].as_u64(), profile["cancelled"].as_u64()), (Some(1), Some(1), Some(1)));
+    assert_eq!(profile["cost_usd"], 0.75);
+    let mut hours = [0; 24];
+    hours[..2].copy_from_slice(&[1, 2]);
+    assert_eq!(profile["runs_per_hour"], json!(hours));
+    assert_eq!(jobs["runs_by_ticket"], json!({"TEST-3": 3, "TEST-4": 2}));
+    let queued = &jobs["profiles"]["queued"];
+    assert_eq!((queued["finished"].as_u64(), queued["runs_per_hour"].as_array().map(|hours| hours.iter().all(|n| n == 0))), (Some(1), Some(true)), "{jobs}");
+    let swap = &jobs["profiles"]["swap"];
+    assert_eq!((swap["cancelled"].as_u64(), swap["cost_usd"].as_f64()), (Some(1), Some(0.25)), "{jobs}");
+    let slow = &jobs["profiles"]["slow"];
+    assert_eq!((slow["finished"].as_u64(), slow["cost_usd"].as_f64()), (Some(1), Some(0.25)), "{jobs}");
+    assert_eq!(slow["runs_per_hour"][0], 1, "{jobs}");
+    assert_eq!(
+        jobs["failed_jobs"],
+        json!([{
+            "ticket_id": "TEST-3", "profile": "quick", "finished_at": ago(10), "job_url": "http://127.0.0.1:4242/agents?job=job-spanning"
+        }])
+    );
+    assert_eq!(feed["questions_24h"], json!({"TEST-3": 2}));
 
     let queue = &feed["queue"];
     assert_eq!(queue["count"], 1, "{queue}");
@@ -100,14 +189,30 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     assert!(waiting[0]["since"].as_str().is_some_and(|since| since.starts_with("20")), "{feed}");
     assert_eq!(waiting[0]["ticket_url"], "http://127.0.0.1:4242/task/TEST-2");
 
-    // Another process blocks TEST-4; the server's file watcher announces it,
-    // and the feed reads that one ticket again.
+    // A new terminal status replaces a pause, and a pruned log drops out.
+    let resumed_end = json!({"type": "status", "status": "failed", "at": ago(1), "usage": {"cost_usd": 1.0}});
+    writeln!(std::fs::OpenOptions::new().append(true).open(logs.join("job-paused.jsonl")).unwrap(), "{resumed_end}").unwrap();
+    std::fs::remove_file(logs.join("job-finished.jsonl")).unwrap();
+    // A status with a malformed date doesn't replace the last valid one.
+    let undated_end = json!({"type": "status", "status": "failed", "at": "not a date", "usage": {"cost_usd": 9.0}});
+    // So does a status LoTaR doesn't know.
+    let unknown_end = json!({"type": "status", "status": "invalid-status", "at": ago(1), "usage": {"cost_usd": 9.0}});
+    writeln!(std::fs::OpenOptions::new().append(true).open(&restored).unwrap(), "{undated_end}\n{unknown_end}").unwrap();
+    // A replaced log is read again from the start, even when it grew.
+    let completed = json!({"type": "status", "status": "completed", "at": ago(4), "usage": {"cost_usd": 1.25}});
+    let staged = logs.join("job-swapped.header.tmp");
+    std::fs::write(&staged, line(&header) + &line(&completed)).unwrap();
+    std::fs::rename(&staged, &swapped).unwrap();
+
+    // The file watcher announces both external ticket edits.
+    run(&["comment", "TEST-3", "--delete", "1"]);
+    lotar::api_events::emit(&lotar::api_events::ApiEvent { kind: "task_updated".into(), data: json!({"id": "TEST-3"}) });
     run(&["status", "TEST-4", "Blocked"]);
     lotar::api_events::emit(&lotar::api_events::ApiEvent { kind: "task_updated".into(), data: serde_json::json!({"id": "TEST-4"}) });
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     let feed = loop {
         let feed = status(&api);
-        if feed["waiting"].as_array().unwrap().len() == 2 || std::time::Instant::now() > deadline {
+        if (feed["waiting"].as_array().unwrap().len() == 2 && feed["questions_24h"]["TEST-3"] == 1) || std::time::Instant::now() > deadline {
             break feed;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -115,4 +220,13 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     agent_active_jobs::unregister(&fixtures.tasks_root, &elsewhere.job_id);
     let tickets: Vec<_> = feed["waiting"].as_array().unwrap().iter().map(|ticket| (ticket["ticket_id"].clone(), ticket["status"].clone())).collect();
     assert_eq!(tickets, [("TEST-2".into(), "HelpNeeded".into()), ("TEST-4".into(), "Blocked".into())], "{feed}");
+    assert_eq!(feed["questions_24h"], json!({"TEST-3": 1}));
+    let jobs = &feed["jobs_24h"];
+    assert_eq!(jobs["profiles"]["quick"]["finished"], 0);
+    assert_eq!(jobs["profiles"]["quick"]["failed"], 2);
+    assert_eq!(jobs["profiles"]["quick"]["cost_usd"], 1.5);
+    assert_eq!(jobs["failed_jobs"][0]["job_url"], "http://127.0.0.1:4242/agents?job=job-paused");
+    assert_eq!((jobs["profiles"]["slow"]["finished"].as_u64(), jobs["profiles"]["slow"]["cost_usd"].as_f64()), (Some(1), Some(0.25)), "{jobs}");
+    let swap = &jobs["profiles"]["swap"];
+    assert_eq!((swap["finished"].as_u64(), swap["cancelled"].as_u64(), swap["cost_usd"].as_f64()), (Some(1), Some(0), Some(1.25)), "{jobs}");
 }

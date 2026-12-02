@@ -308,7 +308,7 @@ pub(crate) fn decide(name: &str, host: &AgentHostConfig, running: usize, probe: 
 }
 
 /// Whether the host is within its hours now.
-pub(crate) fn within_hours(host: &AgentHostConfig, now: Timestamp) -> bool {
+pub fn within_hours(host: &AgentHostConfig, now: Timestamp) -> bool {
     match (host.time_zone(), host.host_hours()) {
         (Ok(zone), Ok(hours)) => !matches!(window(hours, &zone, now), Window::Closed { .. }),
         _ => false,
@@ -450,6 +450,23 @@ pub(crate) fn fake_probe(name: &str, probe: Probe) {
 
 fn probe_key(name: &str, host: &AgentHostConfig) -> String {
     format!("{name}\u{0}{}\u{0}", host.ssh)
+}
+
+/// The last fresh reachability observation from placement, without asking the host.
+pub fn observed_reachability(name: &str, host: &AgentHostConfig) -> Option<bool> {
+    let prefix = probe_key(name, host);
+    PROBES
+        .lock()
+        .ok()?
+        .iter()
+        .filter(|(key, asked)| key.starts_with(&prefix) && asked.at.elapsed() < PROBE_TTL)
+        .filter_map(|(_, asked)| match asked.probe {
+            Probe::Ready => Some((asked.at, true)),
+            Probe::Down(_) => Some((asked.at, false)),
+            Probe::Unknown | Probe::Refused(_) => None,
+        })
+        .max_by_key(|(at, _)| *at)
+        .map(|(_, reachable)| reachable)
 }
 
 /// What the host last answered to `check`; asks it again in the background
