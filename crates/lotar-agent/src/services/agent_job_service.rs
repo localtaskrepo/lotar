@@ -5295,13 +5295,11 @@ fn host_agent_table(
     hosted.agent_table(table, agent, &env)
 }
 
-/// What a host's thread gets of the profile (DEV-901): its deny rules, env
-/// and whether it has lotar's MCP server.
+/// What a host's thread gets of the profile (DEV-901): its deny rules and env.
 fn host_thread_settings(profile: &AgentProfileDetail) -> hosted::ThreadSettings {
     hosted::ThreadSettings {
         deny: profile.tools.as_ref().map(|tools| tools.disallowed.clone()).unwrap_or_default(),
         env: crate::services::agent_runner::expand_env_map(&profile.env).into_iter().collect(),
-        lotar_mcp: profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar),
     }
 }
 
@@ -5326,7 +5324,7 @@ fn lost_host_connection(job_id: &str, session: &str, ssh: crate::services::agent
         let mut note = if thread {
             format!("{why}; the thread stops.")
         } else {
-            format!("{why}; the agent there goes on without lotar's MCP tools, and the job ends with its turn.")
+            format!("{why}; the agent there goes on without lotar's MCP tools, and the job fails when its turn ends.")
         };
         if thread
             && let Some(thread) = host_thread(&session, &ssh)
@@ -5403,6 +5401,26 @@ fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::Hosted, end
         progress(&format!("Could not stop the thread {thread} on {}: {err}", hosted.name));
     }
     let good = matches!(end, RunEnd::Exited(Some(0))) && lost.is_none() && !should_stop_job(job_id);
+    // A headless agent that ended its turn after its MCP connection broke may
+    // have lost its ticket changes, a review's verdict among them: its job
+    // fails rather than send the ticket on (DEV-983).
+    let end = match (end, lost) {
+        (RunEnd::Exited(Some(0)), Some(why)) if !should_stop_job(job_id) => {
+            RunEnd::Failed(format!("{why} during the job: its changes to the ticket after that may be missing, so the job doesn't count as done."))
+        }
+        (end, _) => end,
+    };
+    // A headless agent taken over after lotar restarted ran without lotar's
+    // MCP connection, and the lotar CLI there sees no tickets: its ticket
+    // changes may be missing, so its job fails too (DEV-983). What it did
+    // there still comes back.
+    let end = match end {
+        RunEnd::Exited(Some(0)) if !hosted.thread && !hosted.has_mcp() && !should_stop_job(job_id) => RunEnd::Failed(format!(
+            "It went on on {} without lotar's MCP connection after lotar restarted, and the lotar CLI there sees no tickets: its changes to the ticket may be missing, so the job doesn't count as done.",
+            hosted.name
+        )),
+        end => end,
+    };
     match hosted.bring_back(ticket_id, good) {
         Ok(notes) => {
             for note in notes {
@@ -6370,7 +6388,7 @@ fn run_session(
     let mut host_prompt = None;
     if let Some(hosted) = launch.hosted {
         session_profile.environment = Some(hosted.host.t3_environment.clone());
-        host_prompt = Some(host_note(&hosted.name, profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar)));
+        host_prompt = Some(host_note(&hosted.name, hosted.lotar_mcp_server().is_some()));
     }
     if profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar) && launch.hosted.is_none() {
         if crate::services::agent_runner::takes_mcp_servers(launch.runner_kind) {
@@ -6412,9 +6430,9 @@ fn run_session(
             Ok(table) => table,
             Err(err) => return RunEnd::Failed(format!("Could not run {} on {}: {err}", launch.agent, hosted.name)),
         };
-        if profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar)
-            && let Some(server) = hosted.lotar_mcp_server()
-        {
+        // The lotar CLI there sees no tickets: lotar's MCP server, with or
+        // without `mcp.lotar` (DEV-983).
+        if let Some(server) = hosted.lotar_mcp_server() {
             session_profile.mcp_servers.insert("lotar".to_string(), server);
         }
     }

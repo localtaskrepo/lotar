@@ -143,12 +143,12 @@ pub(super) struct Hosted {
     bridge: Option<Bridge>,
 }
 
-/// What the host's thread gets: the profile's deny rules and env.
+/// What the host's thread gets: the profile's deny rules and env. It
+/// always gets lotar's MCP server, without `mcp.lotar` too: the lotar CLI
+/// there sees no tickets (DEV-983).
 pub(super) struct ThreadSettings {
     pub deny: Vec<String>,
     pub env: BTreeMap<String, String>,
-    /// Give it lotar's MCP server (the profile's `mcp.lotar`).
-    pub lotar_mcp: bool,
 }
 
 /// The lotar MCP server the bridge runs per connection, and what a broken
@@ -217,7 +217,7 @@ impl Hosted {
                 Err(err) => return Err(format!("`t3 project add` failed there: {err}")),
             }
         }
-        let socket = match mcp.filter(|_| settings.lotar_mcp) {
+        let socket = match mcp {
             Some(server) => {
                 let bridge = Bridge::open(&hosted.ssh, job_id, server)?;
                 let socket = bridge.remote.clone();
@@ -355,6 +355,12 @@ impl Hosted {
     /// Whether the connection to the MCP server broke while the job ran.
     pub fn lost(&self) -> Option<String> {
         self.bridge.as_ref().and_then(Bridge::lost)
+    }
+
+    /// The agent there has lotar's MCP connection; one taken over after a
+    /// restart (`attach`) has none, and the lotar CLI there sees no tickets.
+    pub fn has_mcp(&self) -> bool {
+        self.bridge.is_some()
     }
 
     /// A thread (`thread`) or headless agent (DEV-931) that already runs on
@@ -851,7 +857,6 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
         let settings = ThreadSettings {
             deny: vec!["mcp__claude_ai_Gmail".to_string()],
             env: BTreeMap::from([("LOTAR_DEFAULT_REPORTER".to_string(), "claude".to_string())]),
-            lotar_mcp: false,
         };
         let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
         Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::T3(fixture.local.clone())))
@@ -861,7 +866,7 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
     fn a_headless_agents_host_job_gets_the_worktree_without_thread_settings() {
         let fixture = fixture();
         let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
-        let settings = ThreadSettings { deny: vec!["mcp__claude_ai_Gmail".to_string()], env: BTreeMap::new(), lotar_mcp: false };
+        let settings = ThreadSettings { deny: vec!["mcp__claude_ai_Gmail".to_string()], env: BTreeMap::new() };
         let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
         script(&fixture.root.join("host-bin/t3"), &format!("#!/bin/sh\ntouch {}/t3-called\n", fixture.root.display()));
         let (hosted, _) = Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
@@ -898,7 +903,7 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
 
     fn headless(fixture: &Fixture, command: &[&str], env: &[(&str, &str)]) -> Vec<String> {
         let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
-        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new(), lotar_mcp: false };
+        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
         let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
         let (hosted, _) = Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
         let mut table = crate::services::agent_runner::agent_table().expect("table");
@@ -1204,7 +1209,7 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
         // SAFETY: nextest runs each test in its own process.
         unsafe { std::env::set_var("TMPDIR", "/tmp") };
         let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
-        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new(), lotar_mcp: true };
+        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
         let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
         let server = McpServer { program: PathBuf::from("true"), env: BTreeMap::new(), on_lost: Box::new(|_| {}) };
         let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, Some(server), Ok(Check::T3(fixture.local.clone()))).expect("set up");
@@ -1382,7 +1387,7 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
         use crate::services::agent_job_service::{JOB_REGISTRY, RunEnd, finish_on_host, host_agent_table, resumed_on_host, tests::unit_job_state};
         let fixture = fixture();
         let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
-        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new(), lotar_mcp: false };
+        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
         let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
         let (hosted, _) =
             Hosted::set_up("job-dev931-old", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
@@ -1406,8 +1411,11 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
         let line = table.get("claude").expect("claude").command.clone();
         assert!(line.contains(&"dyson".to_string()) && line.last().is_some_and(|script| script.contains("exec env")), "{line:?}");
 
+        // It had no lotar MCP connection, so its ticket changes may be
+        // missing: it fails instead of counting as done (DEV-983).
         let end = finish_on_host(job_id, "DEV-1", hosted, RunEnd::Exited(Some(0)), "session");
-        assert!(matches!(end, RunEnd::Exited(Some(0))));
+        let RunEnd::Failed(message) = end else { panic!("the job fails") };
+        assert!(message.contains("without lotar's MCP connection"), "{message}");
         assert!(worktree.join("work.txt").is_file() && worktree.join("left.txt").is_file(), "its commits and leftovers came back");
         assert!(!fixture.root.join("host/wt").exists(), "the host's worktree went");
         JOB_REGISTRY.lock().expect("registry").jobs.remove(job_id);
@@ -1473,7 +1481,7 @@ done
         };
 
         // The job before the restart: its session starts on dyson.
-        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new(), lotar_mcp: false };
+        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
         let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
         let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
         let table = crate::services::agent_job_service::host_agent_table(
@@ -1584,7 +1592,9 @@ done
         assert!(!host_tree.exists(), "the host's worktree went");
         assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
         let job = AgentJobService::get_job(job_id).expect("job");
-        assert_eq!(job.status, "completed", "{job:?}");
+        // Without lotar's MCP connection its ticket changes may be missing: it fails (DEV-983).
+        assert_eq!(job.status, "failed", "{job:?}");
+        assert!(job.last_message.as_deref().is_some_and(|message| message.contains("without lotar's MCP connection")), "{job:?}");
     }
 
     /// DEV-933: a headless job on dyson whose session can't be resumed
@@ -1707,7 +1717,9 @@ done
         assert!(!fixture.root.join("host/wt").exists(), "the host's worktree went");
         assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
         let job = AgentJobService::get_job(job_id).expect("job");
-        assert_eq!(job.status, "completed", "{job:?}");
+        // Without lotar's MCP connection its ticket changes may be missing: it fails (DEV-983).
+        assert_eq!(job.status, "failed", "{job:?}");
+        assert!(job.last_message.as_deref().is_some_and(|message| message.contains("without lotar's MCP connection")), "{job:?}");
     }
 
     /// DEV-998: a t3 job on dyson whose session can't be resumed at the
@@ -1790,7 +1802,8 @@ done
         job.join().expect("job thread");
         assert_eq!(agent_log().matches("session/prompt").count(), 1, "{}", agent_log());
         assert!(fixture.root.join("mac/wt/resumed.txt").is_file(), "its commits came back: {:?}", progress(job_id));
-        assert_eq!(AgentJobService::get_job(job_id).expect("job").status, "completed");
+        // Without lotar's MCP connection its ticket changes may be missing: it fails (DEV-983).
+        assert_eq!(AgentJobService::get_job(job_id).expect("job").status, "failed");
     }
 
     /// DEV-998: at the takeover, a job's worktree on this Mac is gone, so
@@ -1941,7 +1954,7 @@ done
 
         // The job sets up on dyson and its thread runs there.
         let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
-        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new(), lotar_mcp: false };
+        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
         let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
         let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson, &checkout, &settings, None, Ok(Check::T3(fixture.local.clone()))).expect("set up");
         assert!(hosted.thread);
@@ -2081,7 +2094,7 @@ done
         use crate::services::agent_job_service::{RunEnd, WAITING_ON_HOST, finish_on_host};
         let fixture = fixture();
         let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
-        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new(), lotar_mcp: false };
+        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
         let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
         let (hosted, _) =
             Hosted::set_up("job-dev931-asks", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
@@ -2099,6 +2112,44 @@ done
         let (_, notes) = Hosted::set_up("job-dev931-answered", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])))
             .expect("the answered job may run there");
         assert!(!notes.iter().any(|note| note.starts_with("Removed")), "{notes:?}");
+    }
+
+    /// A headless host job with lotar's MCP connection, its profile without `mcp.lotar`.
+    fn headless_with_mcp(fixture: &Fixture, job_id: &str) -> Hosted {
+        use crate::services::agent_job_service::host_thread_settings;
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("TMPDIR", "/tmp") };
+        let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
+        let profile = crate::config::types::AgentProfileDetail { runner: "codex".to_string(), ..Default::default() };
+        let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
+        let server = McpServer { program: PathBuf::from("true"), env: BTreeMap::new(), on_lost: Box::new(|_| {}) };
+        let (hosted, _) =
+            Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &host_thread_settings(&profile), Some(server), Ok(Check::Programs(vec!["sh".to_string()])))
+                .expect("set up");
+        hosted
+    }
+
+    /// DEV-983: the lotar CLI on the host sees no tickets, so a host job gets
+    /// lotar's MCP server without `mcp.lotar`: a review's verdict reaches the ticket.
+    #[test]
+    fn a_host_job_gets_lotars_mcp_server_without_mcp_lotar() {
+        let fixture = fixture();
+        let mut hosted = headless_with_mcp(&fixture, "job-dev983-mcp");
+        assert!(hosted.lotar_mcp_server().is_some(), "the agent there gets lotar's MCP server");
+        hosted.close();
+    }
+
+    /// DEV-983: a headless agent whose MCP connection broke may have lost its
+    /// ticket changes (a review's verdict): its job fails instead of completing.
+    #[test]
+    fn a_headless_job_whose_mcp_connection_broke_fails() {
+        use crate::services::agent_job_service::{RunEnd, finish_on_host};
+        let fixture = fixture();
+        let hosted = headless_with_mcp(&fixture, "job-dev983-lost");
+        *hosted.bridge.as_ref().expect("bridge").lost.lock().expect("lost") = Some("the ssh connection to dyson for lotar's MCP server broke".to_string());
+        let end = finish_on_host("job-dev983-lost", "DEV-1", hosted, RunEnd::Exited(Some(0)), "session");
+        let RunEnd::Failed(message) = end else { panic!("the job fails") };
+        assert!(message.contains("for lotar's MCP server broke") && message.contains("ticket"), "{message}");
     }
 
     /// DEV-931: a profile the host can't take says what is missing.
