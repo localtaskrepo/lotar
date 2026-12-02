@@ -1455,10 +1455,11 @@ fn sse_project_changed_emitted_on_fs_change() {
     let mut server = start_server();
     let port = server.port();
 
-    // Open SSE stream with project filter and kinds=project_changed
-    let (mut sse, leftover) = open_sse(port, "debounce_ms=0&kinds=project_changed&project=DEMO&ready=1");
+    // A project filter with ready=1 would emit a synthetic project_changed
+    // snapshot, so the stream is unfiltered and the payload names DEMO.
     // DEV-989: wait for the ready event, so it can't arrive after the file
     // change and pass for the first project_changed event.
+    let (mut sse, leftover) = open_sse(port, "debounce_ms=0&kinds=project_changed&ready=1");
     let ready = read_sse_until(&mut sse, WATCH_EVENT_DEADLINE, leftover, |events| events.iter().any(|(kind, _)| kind == "ready"));
     assert!(ready.iter().any(|(kind, _)| kind == "ready"), "no ready event: {ready:?}");
 

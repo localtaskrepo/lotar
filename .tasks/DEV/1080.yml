@@ -1,11 +1,13 @@
 title: 'Web UI: the inbox link to a ticket in another project (STAF-61) loads nothing'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T22:05:02.394821+00:00
-modified: 2026-12-05T22:05:03.998932+00:00
+modified: 2026-12-06T20:58:47.993723+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca04240aacfeef74019337510ac607062c036bd159c8a932bf6ca87073f38212
 description: 'Found: the owner reported 2026-12-05 (STAF-61, answer from INBOX-2802 on standards.pyxzl.net) that the link to STAF-61 in the lotar web UI inbox is broken and loads nothing. STAF lives in the staff repo (/Users/mallox/Development/staff/.tasks), served elsewhere than the inbox. Check: open INBOX-2802 in the inbox web UI, follow the STAF-61 link. Done: the link opens STAF-61 (on the server that serves the staff tickets, or the inbox shows it).'
 tags:
 - health
@@ -17,3 +19,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T20:58:45.883114+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T20:58:47.993723+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca04240aacfeef74019337510ac607062c036bd159c8a932bf6ca87073f38212
