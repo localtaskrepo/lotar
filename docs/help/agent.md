@@ -310,7 +310,7 @@ Send the same batch to `POST /api/agent-queue/hold` as JSON.
 
 Supply each provider once. LoTaR applies all updates together before waking dispatch. If validation or saving fails, the existing holds stay as they were.
 
-A T3 work profile can opt into another provider when the regular provider is held:
+A T3 profile can opt into another provider when the regular provider is held:
 
 ```yaml
 agents:
@@ -325,7 +325,19 @@ agents:
 
 The queue checks the hold at dispatch. For a T3 job that uses its project default, LoTaR resolves the provider and model before dispatch and passes that selection to the new thread. An API submission held for provider usage is stored in the shared queue, where its wait reason stays visible across server restarts. A job on an opted-in profile keeps its place, prompt, priority, run settings and attempt count. On the alternate provider it uses that provider's model and starts a fresh session, with the ticket's handoff context. If the alternate provider has a usage or login hold, the job waits. Once the regular provider's hold ends, jobs still waiting use the original settings. A job that would continue a session on the alternate provider starts a new thread on the regular provider, with a handoff.
 
-Review profiles, tickets in `Review` or `Reviewing`, and jobs whose rule or request explicitly sets a provider keep their selected provider. Use a review profile without a fallback for custom review stages. Retries that only make a commit or that resume a turn after a usage limit keep their original settings. A job on the alternate provider that stops on that provider's usage limit retries on the profile's usual route, in a fresh thread, with no `not_before`; it also keeps this after a process takeover. LoTaR settles the alternate provider's T3 Code thread first, so T3 Code doesn't resume its turn at the reset. If the thread can't be settled, the job waits for the reset in that thread as before. The retry starts on the regular provider once that one's hold ends. It goes to the alternate provider again only after the alternate's reset, while the regular provider is still held. Other jobs on the alternate provider aren't held.
+A headless `claude` or `codex` profile can name the other one as its fallback. While its runner is held, the job runs on the fallback runner with the fallback model, in a fresh session. The profile's `command`, `args` and `options` belong to its own runner's agent: the fallback runner starts its own harnessmux agent without them. The job's record and the job list show the runner it ran on:
+
+```yaml
+agents:
+  review-after-claude:
+    runner: codex
+    model: gpt-6.2-sol
+    usage_fallback:
+      provider: claude
+      model: opus
+```
+
+Review profiles and tickets in `Review` or `Reviewing` keep their provider while its hold ends within a day: a review waits for a short hold rather than lose its reviewer. A hold that ends more than a day from now moves a queued review to the profile's fallback at the queue worker's next round. A headless review paused on its provider's usage limit, with a reset more than a day away, moves too, with no hold set. A `t3` job paused on a usage limit keeps its thread, as T3 Code resumes its turn at the reset. Jobs whose rule or request explicitly sets a provider keep that provider, and their log names no fallback. Retries that only make a commit keep their original settings. A job that runs on its fallback says so in its log: `Runs on @<profile>'s usage fallback, <provider> with <model>, … <provider> is held.` A job on the alternate provider that stops on that provider's usage limit retries on the profile's usual route, in a fresh thread, with no `not_before`; it also keeps this after a process takeover. LoTaR settles the alternate provider's T3 Code thread first, so T3 Code doesn't resume its turn at the reset. If the thread can't be settled, the job waits for the reset in that thread as before. The retry starts on the regular provider once that one's hold ends. It goes to the alternate provider again only after the alternate's reset, while the regular provider is still held. Other jobs on the alternate provider aren't held.
 
 `lotar agent queue` and the Agents page list open usage holds and show the hold in each affected entry's `waits_for`. CLI JSON and `GET /api/jobs` expose the open deadlines in `provider_holds` (in `queue` for the API), one per provider: when a saved hold and the [provider gate](#provider-gate)'s overlap, the one that lasts longer (the queue applies both). `pauses` in CLI JSON also includes the holds as `reason: usage`, with their deadline in `next_try_at`, their next check in `recheck_at` the reading they wait for in `limit` (`account`, `window`, `read_at`) once set, and `limit_read: true` when the hold looked for that reading as it was saved ([provider gate](#provider-gate)).
 

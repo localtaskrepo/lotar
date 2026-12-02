@@ -642,6 +642,74 @@ fn a_profile_command_starts_the_agent_with_its_args() {
     harness.run(&[]).success().stdout(predicate::str::contains("Own agent, from the profile, 1"));
 }
 
+/// DEV-986: a review profile on codex, with a codex program of its own and a claude usage fallback. Under a two-hour
+/// codex hold the worker starts nothing; under a week's hold it runs the review on the claude agent, not the profile's
+/// codex program, in a fresh session, and the job's record and log say so. A run that names claude itself is no
+/// fallback.
+#[test]
+fn a_review_held_a_week_runs_on_its_claude_fallback() {
+    let harness = harness("", &[]);
+    let root = harness.root().to_path_buf();
+    let fake = root.join("fake-acp.sh");
+    let wrapper = |name: &str, reply: &str| {
+        let path = root.join(name);
+        std::fs::write(&path, format!("#!/bin/sh\nFAKE_REPLY=\"{reply}\" exec \"{}\"\n", fake.display())).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+    let claude = wrapper("claude-agent.sh", "Claude agent");
+    let own_codex = wrapper("own-codex.sh", "Own codex");
+    std::fs::write(root.join("harnessmux/config/agents.toml"), format!("[agents.claude]\ncommand = [\"{}\"]\n", claude.display())).unwrap();
+    harness.fixtures.create_config_in_dir(
+        &harness.fixtures.tasks_root,
+        &format!(
+            "default:\n  project: TEST\nagents:\n  reviewer:\n    runner: codex\n    model: gpt-6.2-sol\n    command: {}\n    usage_fallback:\n      provider: claude\n      model: opus\n    env:\n      FAKE_LOG: \"{}\"\n",
+            own_codex.display(),
+            harness.log.display()
+        ),
+    );
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let cli = |args: &[&str]| crate::common::lotar_cmd().unwrap().current_dir(&root).args(args).assert().success();
+    let after = |hours: i64| Timestamp::now().saturating_add(SignedDuration::from_hours(hours)).unwrap().to_string();
+
+    cli(&["agent", "queue", "hold", "codex", "--until", &after(2)]);
+    cli(&["agent", "run", "TEST-1", "Review it", "--agent", "reviewer"]);
+    // The worker runs until the queue is empty: under the 2 h hold it keeps the review and starts nothing.
+    let mut worker = std::process::Command::new(crate::common::lotar_bin())
+        .current_dir(&root)
+        .args(["agent", "worker"])
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    let waited = harness.log();
+    if waited.contains("session/new") {
+        let _ = worker.kill();
+        panic!("a 2 h hold keeps the review for codex: {waited}");
+    }
+    assert!(worker.try_wait().unwrap().is_none(), "the worker waits for the held review");
+
+    cli(&["agent", "queue", "hold", "codex", "--until", &after(24 * 7)]);
+    wait_for("the worker to run the review and exit", || worker.try_wait().unwrap().is_some());
+    wait_for_jobs_to_end(&harness.fixtures.tasks_root);
+    let log = harness.log();
+    assert_eq!(log.matches("\"method\":\"session/new\"").count(), 1, "one fresh session: {log}");
+    assert!(!log.contains("session/resume") && !log.contains("session/load"), "{log}");
+    let logs = job_logs(&harness.fixtures);
+    assert!(logs.contains("Claude agent 1") && !logs.contains("Own codex"), "the claude agent ran, not the codex program: {logs}");
+    assert!(logs.contains("Runs on @reviewer's usage fallback, claude with opus") && logs.contains("codex is held"), "{logs}");
+    let header: serde_json::Value = serde_json::from_str(logs.lines().find(|line| line.starts_with(r#"{"type":"header""#)).unwrap()).unwrap();
+    assert_eq!((header["runner"].as_str(), header["model"].as_str()), (Some("claude"), Some("opus")), "{header}");
+
+    cli(&["agent", "queue", "hold", "codex", "--until", "2000-01-01T00:00:00Z"]);
+    cli(&["agent", "run", "TEST-1", "Review it on Claude", "--agent", "reviewer", "--provider", "claude", "--model", "opus", "--wait"]);
+    let logs = job_logs(&harness.fixtures);
+    assert_eq!(logs.matches("\"summary\":\"Claude agent").count(), 2, "{logs}");
+    assert_eq!(logs.matches("usage fallback").count(), 1, "a provider the run names is no fallback: {logs}");
+}
+
 #[test]
 fn a_message_runs_as_the_next_turn_of_the_same_job() {
     let harness = harness("", &[("FAKE_SLOW", "1".into()), ("FAKE_TOOL", "1".into())]);

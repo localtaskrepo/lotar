@@ -385,7 +385,7 @@ pub struct AgentQueueEntry {
     /// The route chosen when the worker took the entry. The stored entry
     /// keeps its original settings so a failed start can be tried again.
     #[serde(skip)]
-    fallback: Option<AgentUsageFallback>,
+    pub(crate) fallback: Option<AgentUsageFallback>,
     #[serde(skip)]
     pub(crate) t3_default: Option<super::t3_thread_api::ModelSelection>,
     /// When the entry's ticket was created: a ticket deleted and re-created
@@ -1354,7 +1354,7 @@ fn entries_wait_for(
                 }
                 return "starting".to_string();
             }
-            let scope = entry_route(tasks_dir, entry, pauses, provider_slots.limited()).scope;
+            let QueueRoute { scope, fallback, .. } = entry_route(tasks_dir, entry, pauses, provider_slots.limited());
             if let Some(pause) = pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
                 return pause.waits_for_scope(&scope);
             }
@@ -1382,7 +1382,7 @@ fn entries_wait_for(
                     None => held,
                 };
             }
-            if let Some(at) = entry.waiting_until() {
+            if let Some(at) = entry.waiting_until().filter(|_| fallback.is_none()) {
                 return format!("waiting for a provider's usage limit to reset at {at}");
             }
             if let Some(pause) = pauses.iter().find(|pause| pause.holds(&scope)) {
@@ -1817,7 +1817,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
             // A job paused on a usage limit waits for the reset (DEV-584).
             // Short of disk, only merge entries start: a hosted job also
             // sets up its worktree here first (DEV-837, DEV-978).
-            if entry.waiting_until().is_some() || (disk_held && !entry.starts_as_merge_job(tasks_dir)) {
+            if disk_held && !entry.starts_as_merge_job(tasks_dir) {
                 keep.push(entry);
                 continue;
             }
@@ -1831,6 +1831,12 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 continue;
             }
             let QueueRoute { scope, fallback, t3_default } = entry_route(tasks_dir, &entry, &pauses, provider_slots.limited());
+            // A job paused on a usage limit waits for the reset (DEV-584),
+            // unless it moves to its profile's usage fallback (DEV-986).
+            if entry.waiting_until().is_some() && fallback.is_none() {
+                keep.push(entry);
+                continue;
+            }
             let held: Vec<usize> = pauses.iter().enumerate().filter(|(_, pause)| pause.holds(&scope)).map(|(index, _)| index).collect();
             if !held.iter().all(|&index| retry_due[index]) || provider_slots.wait_reason(&scope.provider).is_some() {
                 keep.push(entry);
@@ -2024,11 +2030,13 @@ fn ticket_project(ticket_id: &str) -> Option<String> {
 /// `provider`: the route's provider counts though no pause may hold it
 /// (`agent.provider_gate.max_parallel_jobs`, DEV-987).
 fn entry_route(tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause], provider: bool) -> QueueRoute {
-    if !provider && pauses.iter().all(|pause| pause.reason == PauseReason::Disk) {
+    // An entry that waits for a usage-limit reset may move to its fallback
+    // without any hold (DEV-986).
+    if !provider && entry.waiting_until().is_none() && pauses.iter().all(|pause| pause.reason == PauseReason::Disk) {
         return QueueRoute::default();
     }
-    let allow_fallback = entry.commit_retry.is_none() && entry.not_before.is_none() && !fallback_waits(entry.fallback_not_before.as_deref());
-    let mut route = AgentJobService::queue_route(tasks_dir, &entry.request(), pauses, allow_fallback);
+    let allow_fallback = entry.commit_retry.is_none() && !fallback_waits(entry.fallback_not_before.as_deref());
+    let mut route = AgentJobService::queue_route(tasks_dir, &entry.request(), pauses, allow_fallback, entry.not_before.as_deref());
     route.scope.commits |= entry.commit_retry.is_some();
     route
 }
@@ -2830,7 +2838,9 @@ mod tests {
         let codex = runner_entry("TEST-4", "codex");
         AgentQueueService::requeue_first(&tasks_dir, &review).unwrap();
         AgentQueueService::requeue_first(&tasks_dir, &fix).unwrap();
-        AgentQueueService::hold_provider(&tasks_dir, "claudeAgent", "2099-12-01T16:00:00Z").unwrap();
+        // Under a day: the review keeps its provider (DEV-986).
+        let in_two_hours = jiff::Timestamp::now().saturating_add(jiff::SignedDuration::from_hours(2)).unwrap().to_rfc3339();
+        AgentQueueService::hold_provider(&tasks_dir, "claudeAgent", &in_two_hours).unwrap();
         // A new entry with an explicit provider still queues behind the hold.
         AgentQueueService::enqueue(&tasks_dir, selected.request()).unwrap();
         AgentQueueService::enqueue(&tasks_dir, codex.request()).unwrap();
@@ -3325,6 +3335,77 @@ mod tests {
         let holds = AgentQueueService::pauses(&tasks_dir);
         assert_eq!((holds.len(), holds[0].next_try_at.as_str()), (1, "2099-12-08T19:23:00+00:00"), "{holds:?}");
         assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "one check at a time");
+    }
+
+    /// DEV-986: a headless review whose provider is held more than a day
+    /// runs on its profile's usage fallback at once, also one paused on a
+    /// usage limit; under a shorter hold it waits for its reviewer.
+    #[test]
+    fn a_review_held_longer_than_a_day_runs_on_its_fallback() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            r#"agents:
+  review-after-claude:
+    runner: codex
+    model: gpt-6.2-sol
+    usage_fallback:
+      provider: claude
+      model: opus
+"#,
+        )
+        .unwrap();
+        std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+        for id in 1..=3 {
+            std::fs::write(
+                tasks_dir.join(format!("TEST/{id}.yml")),
+                "title: Review\nstatus: Reviewing\npriority: High\ntype: Bug\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+            )
+            .unwrap();
+        }
+        let after = |hours: i64| jiff::Timestamp::now().saturating_add(jiff::SignedDuration::from_hours(hours)).unwrap().to_rfc3339();
+        let review = |ticket: &str| AgentQueueEntry { agent: "review-after-claude".into(), ..entry(ticket) };
+
+        AgentQueueService::enqueue(&tasks_dir, review("TEST-1").request()).unwrap();
+        AgentQueueService::hold_provider(&tasks_dir, "codex", &after(2)).unwrap();
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "a 2 h hold keeps the review for codex");
+        let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        assert!(queue.pending[0].waits_for.contains("codex usage hold"), "{:?}", queue.pending[0].waits_for);
+
+        AgentQueueService::hold_provider(&tasks_dir, "codex", &after(24 * 7)).unwrap();
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
+        let fallback = taken[0].fallback.clone().expect("the review moves to its fallback");
+        assert_eq!((fallback.provider.as_str(), fallback.model.as_str()), ("claude", "opus"));
+        let mut request = taken[0].request();
+        AgentJobService::apply_fallback_request(&mut request, &fallback);
+        let route = AgentJobService::queue_route(&tasks_dir, &request, &[], false, None);
+        assert_eq!(route.scope.provider, "claude", "the job runs on the claude runner");
+
+        // A claude hold keeps it waiting: the fallback provider is held too.
+        AgentQueueService::hold_provider(&tasks_dir, "claude", &after(24 * 7)).unwrap();
+        AgentQueueService::enqueue(&tasks_dir, review("TEST-2").request()).unwrap();
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        AgentQueueService::hold_providers(&tasks_dir, [("claude", "2000-01-01T00:00:00Z"), ("codex", "2000-01-01T00:00:00Z")]).unwrap();
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2"]);
+        assert!(taken[0].fallback.is_none(), "no hold: the regular route");
+
+        // Paused on codex's usage limit for a week, with no hold: it moves
+        // now; paused for two hours, it waits for the reset.
+        let paused = AgentQueueEntry { not_before: Some(after(24 * 7)), ..review("TEST-3") };
+        AgentQueueService::requeue_first(&tasks_dir, &paused).unwrap();
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-3"]);
+        assert!(taken[0].fallback.is_some());
+        settle_taken(&tasks_dir, &taken[0], None).unwrap();
+        let paused = AgentQueueEntry { not_before: Some(after(2)), ..review("TEST-3") };
+        AgentQueueService::requeue_first(&tasks_dir, &paused).unwrap();
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
     }
 
     /// DEV-835: a login pause holds only the jobs on its provider, beside a

@@ -710,6 +710,7 @@ fn adopt(
                 request: Some(request),
                 unrouted_request: None,
                 fallback_not_before: None,
+                fallback_note: None,
                 commit_retry: None,
                 carried_outcome: None,
                 after_limit: false,
