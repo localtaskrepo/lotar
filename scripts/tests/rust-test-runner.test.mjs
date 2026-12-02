@@ -535,22 +535,35 @@ test('fresh temp: a failing run keeps its own exit code', async () => {
 
 // DEV-840: a compile can start the shared sccache server, which keeps the TMPDIR it started with. The build runs with
 // the caller's temp folder, so only the tests get the fresh one.
-test('fresh temp: the build runs first with the caller temp folder', async () => {
-    const calls = [];
-    const outcome = await runTestsInFreshTemp(
-        ['-p', 'lotar'],
-        { TMPDIR: '/caller-tmp' },
-        { write() {} },
-        async (args, env) => {
-            calls.push({ args, tmp: env.TMPDIR });
-            return { exitCode: 0 };
-        },
-    );
-    assert.equal(outcome.exitCode, 0);
-    assert.deepEqual(calls[0], { args: ['--no-run', '-p', 'lotar'], tmp: '/caller-tmp' });
-    assert.deepEqual(calls[1].args, ['-p', 'lotar']);
-    assert.notEqual(calls[1].tmp, '/caller-tmp');
-});
+for (const runOnly of [
+    ['--no-fail-fast'],
+    ['--nff'],
+    ['--fail-fast'],
+    ['--ff'],
+    ['--max-fail=all'],
+    ['--max-fail', '2'],
+    ['--debugger', 'rust-gdb'],
+    ['--tracer=strace -tt'],
+]) {
+    test(`fresh temp: the build uses the caller temp folder and leaves ${runOnly.join(' ')} for the tests`, async () => {
+        const calls = [];
+        const selection = ['-p', 'lotar', '-E', 'test(=selected)', '--', '--exact'];
+        const runArgs = [...runOnly, ...selection];
+        const outcome = await runTestsInFreshTemp(
+            runArgs,
+            { TMPDIR: '/caller-tmp' },
+            { write() {} },
+            async (args, env) => {
+                calls.push({ args, tmp: env.TMPDIR });
+                return { exitCode: 0 };
+            },
+        );
+        assert.equal(outcome.exitCode, 0);
+        assert.deepEqual(calls[0], { args: ['--no-run', ...selection], tmp: '/caller-tmp' });
+        assert.deepEqual(calls[1].args, runArgs);
+        assert.notEqual(calls[1].tmp, '/caller-tmp');
+    });
+}
 
 test('fresh temp: a failing build skips the tests', async () => {
     const calls = [];

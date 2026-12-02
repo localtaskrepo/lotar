@@ -5,8 +5,10 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T22:07:43.765576+00:00
-modified: 2026-12-03T07:39:02.355073+00:00
+modified: 2026-12-03T07:45:31.277494+00:00
 relationships:
+  depends_on:
+  - DEV-960
   related:
   - DEV-978
   - DEV-1004
@@ -126,6 +128,30 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-03T07:42:31.610495+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `6c572ac1e`.
+
+    - Started from lotar's handoff: the branch was already rebased onto `e2b89a8b4`. Lint and `test:agent` had passed there, and I didn't rerun them.
+    - Smoke had failed twice in `ui.relationships.smoke.spec.ts`: plot scroll after a delayed reload, and the Dependencies checkbox. This change touches only Rust queue code. The spec passed alone (19/19). `npm run -s smoke` then passed in full (416/416). The failures happened while the machine was loaded (`corespotlightd` at about 160% CPU). The spec is already in the serial `wall-clock` group.
+    - Fast-forwarded `main`, then amended the pending `.tasks` changes into the merged commit (DEV-1003, 1007, 1009, 1017, 960, 977, 992).
+    - No rules or agent profiles changed, so `lotar trust` wasn't needed.
+    - Pushed `e2b89a8b4..6c572ac1e`: the main checkout was clean and no DEV ticket was InProgress.
+  report:
+    commits:
+    - hash: 6c572ac1e
+      what: DEV-1007 queue listing no longer wakes an agent host (fast-forwarded onto main, ticket files amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-03T07:45:31.277494+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb0c8076d868c7ec2d44215edbf26a09946721b628d2edc27f8bb01978861660
 description: |-
@@ -134,6 +160,7 @@ description: |-
   Done when a fake host test shows listing never calls the wake hook on either path, and dispatch can still wake the host when appropriate.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: agent-hosts:wake-from-listing
 history:
@@ -199,3 +226,23 @@ history:
   - field: relationships
     old: '{"related":["DEV-978","DEV-1004"]}'
     new: '{"related":["DEV-978","DEV-1004","DEV-1003","DEV-1009"]}'
+- at: 2026-12-03T07:42:31.610495+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T07:42:38.042032+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-03T07:45:28.582514+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-978","DEV-1004","DEV-1003","DEV-1009"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1004","DEV-1003","DEV-1009"]}'
+- at: 2026-12-03T07:45:31.277494+00:00
+  actor: automation
+  changes:
+  - field: comment_added

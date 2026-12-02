@@ -5,13 +5,14 @@ type: Chore
 reporter: codex
 assignee: '@review-after-claude'
 created: 2026-11-30T22:19:22.462510+00:00
-modified: 2026-12-03T07:00:24.223930+00:00
+modified: 2026-12-03T07:45:28.585477+00:00
 relationships:
   blocks:
   - DEV-975
   - DEV-950
   - DEV-1004
   - DEV-1003
+  - DEV-1007
   related:
   - DEV-958
 comments:
@@ -132,3 +133,9 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-975","DEV-950","DEV-1004"],"related":["DEV-958"]}'
     new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003"],"related":["DEV-958"]}'
+- at: 2026-12-03T07:45:28.585477+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003"],"related":["DEV-958"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007"],"related":["DEV-958"]}'

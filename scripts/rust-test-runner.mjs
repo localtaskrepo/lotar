@@ -99,6 +99,10 @@ const INVENTORY_SAFE_BARE_FLAGS = new Set([
     '--release',
 ]);
 
+// These nextest options conflict with --no-run.
+const NO_RUN_CONFLICT_FLAGS = new Set(['--fail-fast', '--ff', '--no-fail-fast', '--nff']);
+const NO_RUN_CONFLICT_VALUE_FLAGS = new Set(['--max-fail', '--debugger', '--tracer']);
+
 // Nextest flags that consume a separate value token. Their value must not be
 // mistaken for a positional test-name filter when deciding whether a detailed
 // exclusion inventory is safe.
@@ -129,6 +133,7 @@ const NEXTEST_VALUE_FLAGS = new Set([
     '--message-format',
     '--run-ignored',
     '--cargo-message-format',
+    ...NO_RUN_CONFLICT_VALUE_FLAGS,
 ]);
 
 export class RunnerError extends Error {
@@ -555,10 +560,21 @@ const TOOLCHAIN_TEMP_ENTRIES = new Set(['xcrun_db']);
 // anything is left in it. The build runs first with the caller's temp folder: a compile can start the shared sccache
 // server, which keeps its TMPDIR for every later compile on the machine and would write into this folder (DEV-840).
 export async function runTestsInFreshTemp(runArgs, childEnv, stderr, run = runTests) {
-    if (runArgs.includes('--no-run')) {
+    const separator = runArgs.indexOf('--');
+    const nextestArgs = separator === -1 ? runArgs : runArgs.slice(0, separator);
+    if (nextestArgs.includes('--no-run')) {
         return run(runArgs, childEnv);
     }
-    const build = await run(['--no-run', ...runArgs], childEnv);
+    const buildArgs = ['--no-run'];
+    for (let index = 0; index < nextestArgs.length; index += 1) {
+        const token = nextestArgs[index];
+        if (NO_RUN_CONFLICT_VALUE_FLAGS.has(token)) {
+            index += 1;
+        } else if (!NO_RUN_CONFLICT_FLAGS.has(token) && !NO_RUN_CONFLICT_VALUE_FLAGS.has(token.split('=', 1)[0])) {
+            buildArgs.push(token);
+        }
+    }
+    const build = await run([...buildArgs, ...runArgs.slice(nextestArgs.length)], childEnv);
     if (build.exitCode !== 0) {
         return build;
     }

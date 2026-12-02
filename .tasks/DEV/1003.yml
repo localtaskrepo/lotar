@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:39:02.300975+00:00
-modified: 2026-12-03T07:39:02.354542+00:00
+modified: 2026-12-03T08:09:15.164339+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -17,6 +17,7 @@ relationships:
   - DEV-1017
   - DEV-992
   - DEV-1007
+  - DEV-1009
 comments:
 - date: 2026-12-02T22:43:24.495144+00:00
   author: codex
@@ -366,3 +367,9 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-960"],"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017","DEV-992"]}'
     new: '{"depends_on":["DEV-960"],"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017","DEV-992","DEV-1007"]}'
+- at: 2026-12-03T08:09:15.164339+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017","DEV-992","DEV-1007"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017","DEV-992","DEV-1007","DEV-1009"]}'
