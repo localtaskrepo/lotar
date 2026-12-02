@@ -27,6 +27,8 @@ automation:
               Fix the repo problem in ticket ${{ticket.id}} ("${{ticket.title}}").
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
+              If this ticket only asks for a check and its date or event has not arrived, run lotar task edit
+              ${{ticket.id}} --tag waits, comment what it waits for and stop.
               1. Read the ticket: what was found, how to check it, what done looks like. Run its check command (a
                  day's bundle, finding health:<date>, names one per finding: fix them all). After
                  a failed merge your branch may hold earlier commits (git log <main>..HEAD): build on them.
@@ -75,7 +77,7 @@ automation:
                  (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
                  fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
                  gets told, which tickets still start). Check on: a date or event; not seen in this job: file a ticket
-                 for it, status Blocked, that due date, related (as STD-363).
+                 for it, status Blocked, tag waits, that due date, related (as STD-363).
     - name: "Health: start the light fix agent"
       when:
         all:
@@ -118,6 +120,8 @@ automation:
               commits (git log <main>..HEAD): build on them.
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
+              If this ticket only asks for a check and its date or event has not arrived, run lotar task edit
+              ${{ticket.id}} --tag waits, comment what it waits for and stop.
               1. Before you code: a ticket without "## Done when", or with one that doesn't say what each surface and
                  case must do, gets one in its description (lotar task edit ${{ticket.id}} -D ...), checkboxes the
                  reviewer can check. Where the owner's words settle a point, quote them and follow them as written.
@@ -162,7 +166,7 @@ automation:
                  (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
                  fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
                  gets told, which tickets still start). Check on: a date or event; not seen in this job: file a ticket
-                 for it, status Blocked, that due date, related (as STD-363).
+                 for it, status Blocked, tag waits, that due date, related (as STD-363).
     # A Research ticket ends in a write-up with sources, one recommendation and a question for the owner, not a code
     # change (owner 2026-11-22, STD-305: "@research + new type", docs/decisions/2026-11-22-research-role.md). Anyone's,
     # not only an agent's; proposals, owner and recurring tickets wait as above. A write-up file gets the light source
@@ -1101,6 +1105,9 @@ automation:
         all:
           - status: Blocked
           - not: { tags: { any: [proposal, owner, live-pending] } }
+          - any:
+              - due_date: { exists: false }
+              - due_date: { older_than: 0d }
       on:
         unblocked:
           # Out of Blocked: lotar automation run fires unblocked on every run while the ticket still matches, also while
@@ -1119,6 +1126,8 @@ automation:
               ticket and its comments: what it waited to do and what done looks like.
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
+              - If this ticket only asks for a check and its date or event has not arrived, run lotar task edit
+                ${{ticket.id}} --tag waits, comment what it waits for and stop.
               - It waited only to run a check against a lotar release ("Release v..."): that release is installed
                 now, lotar --version prints it. Run the check. It passes: change no files, comment the check and its
                 result, then lotar status ${{ticket.id}} Done and lotar assignee ${{ticket.id}} --clear, and stop.
@@ -1430,6 +1439,8 @@ automation:
               what it waited to do and what done looks like.
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
+              - If this ticket only asks for a check and its date or event has not arrived, run lotar task edit
+                ${{ticket.id}} --tag waits, comment what it waits for and stop.
               - It waited only to run a check against a lotar release ("Release v..."): that release is installed
                 now, lotar --version prints it. Run the check. It passes: change no files, comment the check and its
                 result, then lotar status ${{ticket.id}} Done and lotar assignee ${{ticket.id}} --clear, and stop.
