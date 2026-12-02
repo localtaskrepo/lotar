@@ -15,3 +15,7 @@ agent:
     install: npm ci
     push: true
     finding_check: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+# Owner 2026-12-01 (standards STD-442, STD-474): a status change never assigns the acting agent (codex, claude),
+# which no queue starts.
+auto:
+  assign_on_status: false
