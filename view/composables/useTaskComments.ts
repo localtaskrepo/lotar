@@ -6,12 +6,20 @@ import type { TaskComment, TaskDTO } from '../api/types'
 import { showToast } from '../components/toast'
 import { isDeletedTask } from '../utils/text'
 
+/**
+ * DEV-995: made when a request starts. Calling it says whether the panel
+ * still shows that ticket in the same panel generation; `store` takes a
+ * response the panel no longer shows into the store only.
+ */
+export type RequestScope = (() => boolean) & { store: (task: TaskDTO) => void }
+
 interface UseTaskCommentsOptions {
     mode: Ref<'create' | 'edit'>
     task: TaskDTO
     submitting: Ref<boolean>
     applyTask: (task: TaskDTO) => void
     emitUpdated: (task: TaskDTO) => void
+    requestScope: (id: string) => RequestScope
 }
 
 export function useTaskComments(options: UseTaskCommentsOptions) {
@@ -45,6 +53,25 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
     function resetComments() {
         newComment.value = ''
         cancelEditComment()
+        releaseRequests()
+    }
+
+    /** DEV-995: the panel dropped its requests (new ticket, delete/restore reload): unlock the controls. */
+    function releaseRequests() {
+        answeringQuestion.value = null
+        editingCommentSubmitting.value = false
+    }
+
+    /** Applies a response to the panel; false (store only) once the panel moved on. */
+    function applyResponse(current: RequestScope, updated: TaskDTO): boolean {
+        if (!current()) {
+            current.store(updated)
+            return false
+        }
+        Object.assign(options.task, updated)
+        options.applyTask(updated)
+        options.emitUpdated(updated)
+        return true
     }
 
     function startEditComment(index: number) {
@@ -75,17 +102,15 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         if (!id) return
         const trimmed = newComment.value.trim()
         if (!trimmed) return
+        const current = options.requestScope(id)
         options.submitting.value = true
         try {
             const updated = await api.addComment(id, trimmed)
-            newComment.value = ''
-            Object.assign(options.task, updated)
-            options.applyTask(updated)
-            options.emitUpdated(updated)
+            if (applyResponse(current, updated)) newComment.value = ''
         } catch (error: unknown) {
             showToast(errorMessage(error) || 'Failed to add comment')
         } finally {
-            options.submitting.value = false
+            if (current()) options.submitting.value = false
         }
     }
 
@@ -107,17 +132,15 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
             cancelEditComment()
             return
         }
+        const current = options.requestScope(id)
         editingCommentSubmitting.value = true
         try {
             const updated = await api.updateComment(id, targetIndex, trimmed)
-            Object.assign(options.task, updated)
-            options.applyTask(updated)
-            options.emitUpdated(updated)
-            cancelEditComment()
+            if (applyResponse(current, updated)) cancelEditComment()
         } catch (error: unknown) {
             showToast(errorMessage(error) || 'Failed to update comment')
         } finally {
-            editingCommentSubmitting.value = false
+            if (current()) editingCommentSubmitting.value = false
         }
     }
 
@@ -128,11 +151,10 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         const id = options.task.id
         if (!id || !options.task.comments?.[index]) return
         if (editingCommentIndex.value === index) cancelEditComment()
+        const current = options.requestScope(id)
         try {
             const updated = deleted ? await api.deleteComment(id, index) : await api.restoreComment(id, index)
-            Object.assign(options.task, updated)
-            options.applyTask(updated)
-            options.emitUpdated(updated)
+            applyResponse(current, updated)
         } catch (error: unknown) {
             showToast(
                 errorMessage(error) || (deleted ? 'Failed to delete the comment' : 'Failed to restore the comment'),
@@ -148,6 +170,7 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         if (isDeletedTask(options.task)) return
         const id = options.task.id
         if (!id || answeringQuestion.value) return
+        const current = options.requestScope(id)
         answeringQuestion.value = question.date
         try {
             const updated = await api.answerQuestion(id, {
@@ -155,13 +178,11 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
                 choice: value.choice,
                 note: value.note || undefined,
             })
-            Object.assign(options.task, updated)
-            options.applyTask(updated)
-            options.emitUpdated(updated)
+            applyResponse(current, updated)
         } catch (error: unknown) {
             showToast(errorMessage(error) || 'Failed to answer the question')
         } finally {
-            answeringQuestion.value = null
+            if (current()) answeringQuestion.value = null
         }
     }
 
@@ -182,5 +203,6 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         deleteComment,
         restoreComment,
         resetComments,
+        releaseRequests,
     }
 }

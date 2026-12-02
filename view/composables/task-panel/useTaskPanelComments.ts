@@ -1,12 +1,13 @@
 import type { ComputedRef, Ref } from 'vue'
 import type { TaskDTO } from '../../api/types'
-import { useTaskComments } from '../useTaskComments'
+import { useTaskComments, type RequestScope } from '../useTaskComments'
 
 interface UseTaskPanelCommentsOptions {
     mode: ComputedRef<'create' | 'edit'>
     task: TaskDTO
     submitting: Ref<boolean>
     emitUpdated: (task: TaskDTO) => void
+    requestScope: (id: string) => RequestScope
 }
 
 type CommentApi = ReturnType<typeof useTaskComments>
@@ -26,6 +27,7 @@ export function useTaskPanelComments(options: UseTaskPanelCommentsOptions): Task
         submitting: options.submitting,
         applyTask: (task) => applyTaskImpl(task),
         emitUpdated: options.emitUpdated,
+        requestScope: options.requestScope,
     })
 
     const bindApplyTask = (fn: (task: TaskDTO) => void) => {

@@ -1,11 +1,11 @@
 title: 'Web UI and CLI writes fail with ''sprints lock still busy'': the standards agent worker holds @sprints/.sprints.lock for up to 13.5 s at a time'
-status: HelpNeeded
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-12-05T03:51:25.019076+00:00
+modified: 2026-12-05T06:31:23.207852+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -704,6 +704,49 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-05T06:29:47.071615+00:00
+  author: mallox
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    (answered in INBOX-2718)
+  answer:
+    to: 2026-12-05T03:36:23.191583+00:00
+    choice:
+    - live-retry
+    note: (answered in INBOX-2718)
+- date: 2026-12-05T06:30:27.853303+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `2ecc540a8`, `step lotar` at `3cb340497`.'
+- date: 2026-12-05T06:30:28.039038+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-05T06:31:22.671593+00:00
+  author: mallox
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    (answered in INBOX-2745)
+  answer:
+    to: 2026-12-05T06:30:28.039038+00:00
+    choice:
+    - live-retry
+    note: (answered in INBOX-2745)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac511ed2234431868156fac482dcb0d600259367e18be7e2edbe853f3ad1d1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
@@ -1432,3 +1475,37 @@ history:
   - field: relationships
     old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026","DEV-996","DEV-961"]}'
     new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026","DEV-996","DEV-961","DEV-962"]}'
+- at: 2026-12-05T06:29:47.071615+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:29:47.803003+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-05T06:30:27.853303+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:30:28.039038+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:30:28.433009+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-05T06:31:22.671593+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:31:23.207852+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked

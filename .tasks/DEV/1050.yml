@@ -1,0 +1,22 @@
+title: Tests write projects into the lotar checkout's own .tasks (SAN, a tmp.* project)
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T06:27:28.599108+00:00
+modified: 2026-12-05T06:27:29.307250+00:00
+description: |-
+  Found: the main checkout's .tasks holds SAN (members author@example.com, from the fixture in crates/lotar-lib/tests/cli_serve_features_test.rs) and TL (name tmp.LEAnR214lI, a temp folder name); both config.yml last written 2026-11-30 15:36, so one test run wrote into the real .tasks instead of its temp dir. Gitignored, so only the checkout is cluttered; I deleted both folders.
+  Check: run the full test suite from the main checkout; .tasks gains no project folders and no changed config.
+  Done: the leaking test(s) found and fixed to stay in their temp dir, with a guard (e.g. a test that the cwd's .tasks is untouched).
+tags:
+- health
+custom_fields:
+  finding: test-leak:tasks-dir
+history:
+- at: 2026-12-05T06:27:29.307250+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

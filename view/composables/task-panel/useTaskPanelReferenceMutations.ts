@@ -5,6 +5,7 @@ import type { TaskDTO } from '../../api/types'
 import { showToast } from '../../components/toast'
 import { itemAt } from '../../utils/lookup'
 import { attachmentDisplayName, fileToBase64, normalizeUrlCandidate } from '../../utils/taskAttachments'
+import type { RequestScope } from '../useTaskComments'
 
 interface UseTaskPanelReferenceMutationsOptions {
     task: TaskDTO
@@ -17,6 +18,8 @@ interface UseTaskPanelReferenceMutationsOptions {
      * into the form). Defaults to replacing the snapshot.
      */
     mergeTask?: (task: TaskDTO) => void
+    /** DEV-995: see `RequestScope`. */
+    requestScope: (id: string) => RequestScope
 }
 
 export type LinkAddOutcome = 'added' | 'skipped' | 'failed'
@@ -39,6 +42,8 @@ export interface TaskPanelReferenceMutationsApi {
     removingLinkUrl: Ref<string | null>
     uploadProgress: Ref<UploadProgressEntry[]>
     applyReferencesFromTaskResponse: (updated: Partial<TaskDTO> | null | undefined) => void
+    /** DEV-995: forget the removals in flight when the panel switches tickets. */
+    resetPendingRemovals: () => void
     removeAttachment: (relPath: string) => Promise<void>
     removeLinkReference: (url: string) => Promise<void>
     /** Upload files; resolves with the stored names of the ones that worked. */
@@ -83,7 +88,11 @@ export function useTaskPanelReferenceMutations(
             : []
     }
 
-    function applyResponseTask(updated: TaskDTO) {
+    function applyResponseTask(current: RequestScope, updated: TaskDTO) {
+        if (!current()) {
+            current.store(updated)
+            return
+        }
         if (options.mergeTask) options.mergeTask(updated)
         else Object.assign(task, updated)
         applyReferencesFromTaskResponse(updated)
@@ -102,10 +111,12 @@ export function useTaskPanelReferenceMutations(
             return
         }
 
+        const id = task.id
+        const current = options.requestScope(id)
         removingAttachmentPath.value = path
         try {
-            const response = await api.removeTaskAttachment({ id: task.id, stored_path: path })
-            applyResponseTask(response.task)
+            const response = await api.removeTaskAttachment({ id, stored_path: path })
+            applyResponseTask(current, response.task)
             const name = attachmentDisplayName(path)
             if (response.deleted) {
                 showToast(`Removed ${name}`)
@@ -118,25 +129,26 @@ export function useTaskPanelReferenceMutations(
             console.warn('Failed to remove attachment', { path, error })
             showToast('Failed to remove attachment')
         } finally {
-            removingAttachmentPath.value = null
+            if (current()) removingAttachmentPath.value = null
         }
     }
 
-    async function addLinkReference(url: string): Promise<LinkAddOutcome> {
+    /** `id` and `current` are captured once per batch: every link goes to the ticket it was dropped on. */
+    async function addLinkReference(id: string, current: RequestScope, url: string): Promise<LinkAddOutcome> {
         const normalized = normalizeUrlCandidate(url)
         if (!normalized) return 'skipped'
-        if (mode.value !== 'edit' || !task.id) return 'failed'
 
+        // The panel's references are only this ticket's while it still shows it; the server skips duplicates too.
         const existing = new Set(
-            (Array.isArray(task.references) ? task.references : [])
+            (current() && Array.isArray(task.references) ? task.references : [])
                 .map((r) => (typeof r.link === 'string' ? r.link.trim() : ''))
                 .filter(Boolean),
         )
         if (existing.has(normalized)) return 'skipped'
 
         try {
-            const response = await api.addTaskLinkReference({ id: task.id, url: normalized })
-            applyResponseTask(response.task)
+            const response = await api.addTaskLinkReference({ id, url: normalized })
+            applyResponseTask(current, response.task)
             return response.added ? 'added' : 'skipped'
         } catch (error: unknown) {
             console.warn('Failed to add link reference', { url: normalized, error })
@@ -157,20 +169,25 @@ export function useTaskPanelReferenceMutations(
             return
         }
 
+        const id = task.id
+        const current = options.requestScope(id)
         removingLinkUrl.value = normalized
         try {
-            const response = await api.removeTaskLinkReference({ id: task.id, url: normalized })
-            applyResponseTask(response.task)
+            const response = await api.removeTaskLinkReference({ id, url: normalized })
+            applyResponseTask(current, response.task)
             showToast(response.removed ? 'Link removed' : 'Link already removed')
         } catch (error: unknown) {
             console.warn('Failed to remove link reference', { url: normalized, error })
             showToast('Failed to remove link')
         } finally {
-            removingLinkUrl.value = null
+            if (current()) removingLinkUrl.value = null
         }
     }
 
     async function uploadFiles(files: File[]): Promise<string[]> {
+        // The ticket the files were dropped on, even if the panel moves on mid-upload.
+        const id = task.id
+        const current = options.requestScope(id)
         attachmentsUploading.value = true
         const stored: string[] = []
         uploadProgress.value = files.map((file, index) => ({
@@ -193,7 +210,7 @@ export function useTaskPanelReferenceMutations(
                     const base64 = await fileToBase64(file)
                     const response = await api.uploadTaskAttachment(
                         {
-                            id: task.id,
+                            id,
                             filename: file.name,
                             content_base64: base64,
                         },
@@ -213,7 +230,7 @@ export function useTaskPanelReferenceMutations(
                     progress.state = 'done'
                     progress.fraction = 1
 
-                    applyResponseTask(response.task)
+                    applyResponseTask(current, response.task)
                 } catch (error: unknown) {
                     failed += 1
                     progress.state = 'failed'
@@ -257,8 +274,10 @@ export function useTaskPanelReferenceMutations(
         let added = 0
         let skipped = 0
         let failed = 0
+        const id = mode.value === 'edit' ? task.id : ''
+        const current = options.requestScope(id)
         for (const url of urls) {
-            const outcome = await addLinkReference(url)
+            const outcome = id ? await addLinkReference(id, current, url) : 'failed'
             if (outcome === 'added') added += 1
             else if (outcome === 'skipped') skipped += 1
             else failed += 1
@@ -308,6 +327,11 @@ export function useTaskPanelReferenceMutations(
         }
     }
 
+    function resetPendingRemovals() {
+        removingAttachmentPath.value = null
+        removingLinkUrl.value = null
+    }
+
     return {
         attachments,
         linkReferences,
@@ -317,6 +341,7 @@ export function useTaskPanelReferenceMutations(
         removingLinkUrl,
         uploadProgress,
         applyReferencesFromTaskResponse,
+        resetPendingRemovals,
         removeAttachment,
         removeLinkReference,
         uploadFiles,

@@ -117,6 +117,78 @@ describe('DEV-488 question comments (actual backend/browser)', () => {
             await workspace.dispose();
         }
     });
+    it('DEV-995: a slow answer on one ticket does not put it back after switching to another', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'question-switch-ui-' });
+        try {
+            const first = await workspace.addTask('Answered slowly', { args: ['--project=QST'] });
+            const second = await workspace.addTask('Opened next', { args: ['--project=QST'] });
+            await ask(workspace, first.id);
+            await ask(workspace, second.id);
+            const server = await startLotarServer(workspace, { env: { LOTAR_SSE_READY: '1' } });
+            try {
+                await withBrowser({}, async (context) => {
+                    const page = await context.newPage();
+                    try {
+                        // The first answer waits until the panel shows the second ticket.
+                        let release!: () => void;
+                        const released = new Promise<void>((resolve) => (release = resolve));
+                        let held = false;
+                        await page.route('**/api/tasks/comment', async (route) => {
+                            if (!held) {
+                                held = true;
+                                await released;
+                            }
+                            await route.continue();
+                        });
+                        await page.goto(`${server.url}/?project=QST&taskPanel=${first.id}`, {
+                            waitUntil: 'domcontentloaded',
+                        });
+                        const panel = page.locator('.task-panel');
+                        const heading = panel.locator('.task-panel__header h2');
+                        await expect.poll(() => heading.textContent()).toBe('Answered slowly');
+                        await panel.locator('[data-testid="comment-question"] [data-option="close"]').click();
+                        await expect.poll(() => held).toBe(true);
+
+                        await panel.getByRole('button', { name: 'Close panel' }).click();
+                        await page.locator('tbody tr', { hasText: 'Opened next' }).click();
+                        await expect.poll(() => heading.textContent()).toBe('Opened next');
+
+                        const late = page.waitForResponse((response) => response.url().endsWith('/api/tasks/comment'));
+                        release();
+                        await late;
+                        // Let the page handle the late response before looking.
+                        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+                        for (const colorScheme of ['light', 'dark'] as const) {
+                            for (const width of [1920, 1440, 390]) {
+                                await page.setViewportSize({ width, height: 1000 });
+                                await page.emulateMedia({ colorScheme });
+                                await panel.screenshot({
+                                    path: path.join(ARTIFACTS, 'late-answer', `${colorScheme}-${width}.png`),
+                                    animations: 'disabled',
+                                });
+                            }
+                        }
+                        expect((await workspace.readTaskYaml(first.id)).includes('status: Done')).toBe(true);
+                        expect(await heading.textContent()).toBe('Opened next');
+                        expect(await panel.locator('.task-panel__id').textContent()).toBe(second.id);
+
+                        // An answer on the second ticket goes through, to the second ticket.
+                        await panel.locator('[data-testid="comment-question"] [data-option="rework"]').click();
+                        await expect
+                            .poll(async () => (await workspace.readTaskYaml(second.id)).includes('- rework'))
+                            .toBe(true);
+                        expect(await heading.textContent()).toBe('Opened next');
+                    } finally {
+                        await page.close();
+                    }
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
     it('filters question and answer types and saves the open-question override', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({ name: 'question-filter-ui-' });
         try {

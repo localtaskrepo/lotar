@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T05:46:05.824441+00:00
-modified: 2026-12-05T05:17:56.665491+00:00
+modified: 2026-12-05T06:36:41.756413+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-797
   - DEV-901
@@ -14,6 +16,8 @@ relationships:
   - DEV-1036
   - DEV-1046
   - DEV-969
+  - DEV-995
+  - DEV-962
 comments:
 - date: 2026-12-02T08:26:40.169239+00:00
   author: claude
@@ -509,6 +513,62 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review cf94945c6 on agent/DEV-990, on Claude (DEV-1046)
+- date: 2026-12-05T05:30:34.668412+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M view/components/QuestionPrompt.vue
+    ?? view/__tests__/QuestionPrompt.spec.ts
+    ```.
+
+    - Rebase onto `main` changed nothing (`cf94945c6802`)
+    - Waited 13 s for the machine's check lock, held by the merge agent of MGP-47 (job job-20261205T030847.563Z-3, pid 89774), since 03:08 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `cf94945c6802`
+    - Amended the pending `.tasks` changes into the merged commit: `bd05ebfae61e`
+  report:
+    commits:
+    - hash: cf94945c6
+      what: DEV-990 lotar polls dyson's T3 threads every ~20 s with no job there, keeping dyson on
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
+- date: 2026-12-05T06:31:37.743646+00:00
+  author: automation
+  text: Waited 62 min for the machine's check lock, held by lotar's merge checks of STAF-37 in /Users/mallox/Development/.lotar-worktrees/staff/STAF-37 (pid 69747), since 04:39 UTC; the merge agent starts now.
+- date: 2026-12-05T06:33:37.203768+00:00
+  author: claude
+  text: |-
+    DEV-990 is merged into `main` as `bd05ebfae`. It isn't pushed yet because the main checkout has uncommitted changes.
+
+    - LoTaR's merge already ran the checks (lint, `test:agent` and smoke all passed), fast-forwarded `main` and amended the `.tasks` changes. I didn't repeat those steps.
+    - Since then, `main` has moved on to `3cb340497` (DEV-995) on top of `bd05ebfae`.
+    - Not pushed: the main checkout has uncommitted `view/components/QuestionPrompt.vue` and an untracked `view/__tests__/QuestionPrompt.spec.ts` from other work. Under the push rule, it waits until the checkout is clean.
+    - Trust: not needed. The merged commit changes no `automation.yml` or `config.yml`.
+    - Health check: for 90 s on the Mac, `ps` showed no `ssh … t3 thread list` process. The installed lotar is still the build before this fix, which ships with the next release.
+  report:
+    commits:
+    - hash: bd05ebfae
+      what: DEV-990 ask a host for T3 threads only while a job or kept thread lives there (merged into main by LoTaR, .tasks amended)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: 'Push main once the main checkout is clean: uncommitted view/components/QuestionPrompt.vue and view/__tests__/QuestionPrompt.spec.ts belong to other work'
+- date: 2026-12-05T06:35:59.083018+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A854e76ed93496387f3f860318c3260da8a3165270252cc9d74c08e0873fc2cf2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e2352fcc7dc64535a562c85d7a2989e56bdaae48313157247f8b2b36dfb131
@@ -521,9 +581,7 @@ description: |-
   Done: lotar asks a host for threads only while a job it sent there, or its kept thread, lives on that host (and not outside the host's hours), so dyson idles 20 min after its last job and powers off. Related: Forward/Bridge `ssh -N` also go through ControlMaster auto, where a first `-N` forks a detached master that lotar can't stop; consider `ControlMaster=no`/`ControlPath=none` there as `agent_over_ssh` does.
 tags:
 - health
-- review-returned
-- review-returned-twice
-- merge-retried
+- live-pending
 custom_fields:
   finding: dyson-idle:thread-list-poll
 history:
@@ -964,3 +1022,40 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
+- at: 2026-12-05T05:30:34.668412+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:31:37.743646+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:33:37.203768+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:33:37.636197+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-995"]}'
+- at: 2026-12-05T06:33:44.074713+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice, merge-retried
+    new: health, live-pending
+- at: 2026-12-05T06:35:56.303216+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T06:35:59.083018+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:36:41.756413+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-962"]}'

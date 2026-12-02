@@ -1,0 +1,30 @@
+title: config set --project and a failed comment create projects and config that don't exist
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T06:27:26.302446+00:00
+modified: 2026-12-05T06:27:28.128591+00:00
+relationships:
+  related:
+  - TST-1
+description: |-
+  Found: empty projects in standards (TST, ZED, committed by agents on 2026-11-18 and 2026-11-26 with unrelated work). In a scratch repo with only STD, lotar 0.16.7: `lotar config set issue.types Feature --project Zed` creates .tasks/ZED/config.yml (name: Zed) without warning; `lotar comment TST-1 -m hi` fails with 'Task not found' but writes a root .tasks/config.yml (default.project). Read commands (list --project TST, show TST-1) create nothing.
+  Check: in a scratch repo with one project, the two commands above leave .tasks unchanged.
+  Done: config set on an unknown project fails with a hint (create the project explicitly, e.g. a flag or a projects command), and a failed command writes no config.
+tags:
+- health
+custom_fields:
+  finding: project-autocreate:config-set
+history:
+- at: 2026-12-05T06:27:27.651598+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["TST-1"]}'
+- at: 2026-12-05T06:27:28.128591+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

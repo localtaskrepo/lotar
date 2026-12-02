@@ -481,9 +481,14 @@ const props = defineProps<{
   expandReferenceSnippet: (code?: string | null, direction?: 'before' | 'after') => void
   isReferenceLineHighlighted: (code: string, lineNumber: number) => boolean
   setReferencePreviewElement: (el: HTMLElement | null) => void
+  /**
+   * DEV-995: call when a request on ticket `id` starts; the returned function
+   * takes the response, into the panel only while it still shows that ticket.
+   */
+  referenceResponse: (id: string) => (task: TaskDTO) => void
 }>()
 
-const emit = defineEmits<{ (e: 'reload'): void; (e: 'updated', task: TaskDTO): void }>()
+defineEmits<{ (e: 'reload'): void }>()
 
 const taskId = computed(() => (props.task?.id || '').trim())
 
@@ -671,13 +676,14 @@ async function submitAddReference() {
 async function submitAddFile() {
   const id = taskId.value
   if (!id) return
+  const respond = props.referenceResponse(id)
   const path = addFilePath.value.trim()
   if (!path) return
 
   addFileSubmitting.value = true
   try {
     const response = await api.addTaskFileReference({ id, path })
-    emit('updated', response.task)
+    respond(response.task)
     showToast(response.added ? 'Repository file reference added' : 'Repository file reference already attached')
     addReferenceDialogOpen.value = false
   } catch (error: unknown) {
@@ -719,13 +725,14 @@ function scrollAddCodePreviewToFocusedLine(focus: 'start' | 'end') {
 async function submitAddCode() {
   const id = taskId.value
   if (!id) return
+  const respond = props.referenceResponse(id)
   const payload = addCodePayload.value
   if (!payload) return
 
   addCodeSubmitting.value = true
   try {
     const response = await api.addTaskCodeReference({ id, code: payload.code })
-    emit('updated', response.task)
+    respond(response.task)
     showToast(response.added ? 'Code reference added' : 'Code reference already attached')
     addReferenceDialogOpen.value = false
   } catch (error: unknown) {
@@ -826,6 +833,7 @@ async function fetchAddCodePreview() {
 async function submitAddLink() {
   const id = taskId.value
   if (!id) return
+  const respond = props.referenceResponse(id)
 
   const url = addLinkUrl.value.trim()
   if (!url) return
@@ -837,7 +845,7 @@ async function submitAddLink() {
   addLinkSubmitting.value = true
   try {
     const response = await api.addTaskLinkReference({ id, url })
-    emit('updated', response.task)
+    respond(response.task)
     showToast(response.added ? 'Link added' : 'Link already attached')
     addReferenceDialogOpen.value = false
   } catch (error: unknown) {
@@ -1031,6 +1039,7 @@ function trimPlatformPrefix(value: string, prefix: string): string {
 async function removeReference(reference: ReferenceEntry) {
   const id = taskId.value
   if (!id) return
+  const respond = props.referenceResponse(id)
 
   const key = referenceStableKey(reference)
   if (!key) return
@@ -1054,14 +1063,14 @@ async function removeReference(reference: ReferenceEntry) {
 
     if (link) {
       const response = await api.removeTaskLinkReference({ id, url: link })
-      emit('updated', response.task)
+      respond(response.task)
       showToast(response.removed ? 'Link removed' : 'Link already removed')
       return
     }
 
     if (attachment) {
       const response = await api.removeTaskAttachment({ id, stored_path: attachment })
-      emit('updated', response.task)
+      respond(response.task)
       const name = attachmentDisplayName(attachment)
       if (response.deleted) {
         showToast(`Removed ${name}`)
@@ -1075,28 +1084,28 @@ async function removeReference(reference: ReferenceEntry) {
 
     if (file) {
       const response = await api.removeTaskFileReference({ id, path: file })
-      emit('updated', response.task)
+      respond(response.task)
       showToast(response.removed ? 'Repository file reference removed' : 'Repository file reference already removed')
       return
     }
 
     if (code) {
       const response = await api.removeTaskCodeReference({ id, code })
-      emit('updated', response.task)
+      respond(response.task)
       showToast(response.removed ? 'Code reference removed' : 'Code reference already removed')
       return
     }
 
     if (github) {
       const response = await api.removeTaskReference({ id, kind: 'github', value: github })
-      emit('updated', response.task)
+      respond(response.task)
       showToast(response.removed ? 'GitHub reference removed' : 'GitHub reference already removed')
       return
     }
 
     if (jira) {
       const response = await api.removeTaskReference({ id, kind: 'jira', value: jira })
-      emit('updated', response.task)
+      respond(response.task)
       showToast(response.removed ? 'Jira reference removed' : 'Jira reference already removed')
       return
     }

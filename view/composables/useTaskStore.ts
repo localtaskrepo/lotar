@@ -224,6 +224,13 @@ export interface TaskStoreState {
      * flows (`store.restore`, the panel's restored emit) pass this flag.
      */
     upsert(task: TaskDTO, opts?: { restore?: boolean }): void
+    /** DEV-995: the write clock; capture it when a request starts, for `applyResponse`. */
+    requestClock(): number
+    /**
+     * DEV-995: write a response to a request started at `requestClock`
+     * unless the store got a newer version or lifecycle change meanwhile.
+     */
+    applyResponse(task: TaskDTO, requestClock: number): void
     /** Remove the entity without an API call (SSE hard delete). Tombstones the ID. */
     evict(id: string): void
     /**
@@ -1149,6 +1156,10 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         invalidateTaskIds([task.id])
     }
 
+    function applyResponse(task: TaskDTO, requestClock: number) {
+        if (applyResponseEntity(task, requestClock)) invalidateTaskIds([task.id])
+    }
+
     function evict(id: string) {
         tombstoneEntity(id)
         invalidateTaskIds([id])
@@ -1304,6 +1315,8 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         restore,
         setArchived,
         upsert,
+        requestClock: () => writeClock,
+        applyResponse,
         evict,
         isHardDeleted: (id: string) => tombstones.has(id),
         connectSse,

@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T21:17:19.350070+00:00
-modified: 2026-12-05T03:42:43.042146+00:00
+modified: 2026-12-05T06:29:17.892470+00:00
 relationships:
   related:
   - DEV-721
   - DEV-1048
+  - DEV-995
 comments:
 - date: 2026-12-04T21:39:02.278930+00:00
   author: claude
@@ -174,3 +175,8 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T06:29:17.892470+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-995"]}'

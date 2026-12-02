@@ -10,6 +10,8 @@ export const UNDO_WINDOW_MS = 6000
 interface PendingRemoval {
     taskId: string
     path: string
+    /** Captured when the removal was queued (DEV-995). */
+    respond: (task: TaskDTO) => void
     timer: ReturnType<typeof setTimeout>
     toastId: number
 }
@@ -17,8 +19,11 @@ interface PendingRemoval {
 interface Options {
     /** Id of the task the panel shows right now. */
     currentTaskId: () => string
-    /** Apply the server's task after a removal of the current task's file. */
-    onRemoved: (task: TaskDTO) => void
+    /**
+     * DEV-995: called when a removal is queued; the returned function takes the
+     * server's task, into the panel only while it still shows that ticket.
+     */
+    responseFor: (taskId: string) => (task: TaskDTO) => void
 }
 
 /**
@@ -46,7 +51,7 @@ export function useDeferredAttachmentRemoval(options: Options) {
     async function send(entry: PendingRemoval) {
         try {
             const response = await api.removeTaskAttachment({ id: entry.taskId, stored_path: entry.path })
-            if (options.currentTaskId() === entry.taskId) options.onRemoved(response.task)
+            entry.respond(response.task)
         } catch (error) {
             console.warn('Failed to remove attachment', { path: entry.path, error })
             showToast(`Could not remove ${attachmentDisplayName(entry.path)}`)
@@ -60,6 +65,7 @@ export function useDeferredAttachmentRemoval(options: Options) {
         const entry: PendingRemoval = {
             taskId,
             path,
+            respond: options.responseFor(taskId),
             timer: setTimeout(() => {
                 const due = take(path, taskId)
                 if (due) void send(due)

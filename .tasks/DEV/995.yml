@@ -5,11 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:00:33.503893+00:00
-modified: 2026-12-05T04:17:34.028040+00:00
+modified: 2026-12-05T06:45:50.525652+00:00
 relationships:
   related:
   - DEV-797
   - DEV-1036
+  - DEV-1037
+  - DEV-990
+  - DEV-962
 comments:
 - date: 2026-12-02T21:21:57.145132+00:00
   author: claude
@@ -512,6 +515,81 @@ comments:
       result: not_run
       reason: the merge runs them (DEV-797)
     next: Merge
+- date: 2026-12-05T06:29:17.434264+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M view/components/QuestionPrompt.vue
+    ?? view/__tests__/QuestionPrompt.spec.ts
+    ```.
+
+    - Rebased `agent/DEV-995` onto `main` (`76190020e777`): `8fcdfa5656a0`
+    - Waited 88 min for the machine's check lock, held by lotar's merge checks of DEV-1037 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1037 (pid 69729), since 03:42 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` failed, then passed when rerun on its own. Its first run's output:
+    ```
+        470|                     await page.getByRole('checkbox', { name: 'Dependen…
+           |                                                                                             ^
+        471|                     expect(await nav.getByRole('link', { name: 'Depend…
+        472|                     await page.reload();
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:460:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+     FAIL  |wall-clock| tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > preserves plot height and page/plot scroll through a delayed root reload
+    AssertionError: {"before":{"windowY":349,"top":2196,"left":2194,"height":820,"plotTop":79.859375,"documentHeight":1370},"pending":{"windowY":136,"top":0,"left":2167,"height":820,"plotTop":341.859375,"documentHeight":1517}}: expected 262 to be less than 2
+     ❯ tests/ui.relationships.smoke.spec.ts:1346:27
+        1344|                             Math.abs(pending.plotTop - before.plotTop),
+        1345|                             JSON.stringify({ before, pending }),
+        1346|                         ).toBeLessThan(2);
+           |                           ^
+        1347|                         expect(pending.windowY).toBeGreaterThanOrEqual…
+        1348|                         expect(Math.abs(pending.top - before.top)).toB…
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:1271:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+     Test Files  1 failed | 118 passed (119)
+          Tests  2 failed | 416 passed (418)
+       Start at  21:55:07
+       Duration  169.26s (tests 96%, import 3%)
+    ```
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-995` onto `main` (`bd05ebfae61e`): `437df665f5a9`
+    - Waited 17 min for the machine's check lock, held by lotar's merge checks of STD-484 in /Users/mallox/Development/.lotar-worktrees/standards/STD-484 (pid 69701), since 05:41 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `437df665f5a9`
+    - Amended the pending `.tasks` changes into the merged commit: `3cb340497a16`
+  report:
+    commits:
+    - hash: '110707444'
+      what: 'DEV-987 Agent queue: a provider''s reset is used up by a burst of jobs starting at once'
+    - hash: 1c39e3d39
+      what: 'DEV-1041 Disk gate reads the container''s free space on a quota volume: no hold or cleanup while /Volumes/Builds fills'
+    - hash: bd05ebfae
+      what: DEV-990 lotar polls dyson's T3 threads every ~20 s with no job there, keeping dyson on
+    - hash: 437df665f
+      what: DEV-995 Task panel jumps back to the previous ticket when a slow comment or answer request finishes after switching tickets
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
+- date: 2026-12-05T06:45:50.525652+00:00
+  author: automation
+  text: Waited 17 min for the machine's check lock, held by lotar's merge checks of HARN-45 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/harnessmux/HARN-45 (pid 69664), since 05:14 UTC; the merge agent starts now.
 references:
 - file: view/composables/useTaskComments.ts
 - file: view/composables/task-panel/useTaskPanelReferenceMutations.ts
@@ -1071,3 +1149,26 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T06:29:17.434264+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:29:17.892837+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-05T06:33:37.637443+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-990"]}'
+- at: 2026-12-05T06:36:41.757711+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-962"]}'
+- at: 2026-12-05T06:45:50.525652+00:00
+  actor: automation
+  changes:
+  - field: comment_added

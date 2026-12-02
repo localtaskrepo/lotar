@@ -1,11 +1,11 @@
 title: Five t3 jobs listed running since 09:02 PST 12-03 with no T3 thread on the Mac or on dyson
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-03T19:59:31.307513+00:00
-modified: 2026-12-05T03:19:52.194833+00:00
+modified: 2026-12-05T06:39:54.830602+00:00
 relationships:
   related:
   - DEV-138
@@ -89,9 +89,47 @@ comments:
     - **Fix:** rebase onto main and drop the `.slot-wait` copy. Then do one of two things. Either change items 1 and 2 to match DEV-978 and move the regression test to `mark_mac_waiting`/`claim_mac_slot`. Or, if a queued job still mustn't start ahead of a waiter, build that on top of `.macwait` and change `docs/help/agent.md:626` to match. That changes behaviour DEV-978 documented, so ask the owner first.
     - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent host_fallback_waiters` passed on the branch (1 test). I didn't rerun the earlier reviews' clippy or rustfmt checks: after the rebase the code will be different.
     - **Related:** DEV-1034 (`d8b08d250`) says "the slot deadlock itself is fixed by DEV-1033". After this rework that should name DEV-978.
+- date: 2026-12-05T06:38:43.066253+00:00
+  author: claude
+  text: |-
+    Rework: dropped the branch's duplicate fix and kept only a regression test on main's DEV-978 fix. The branch is now one commit on main.
+
+    - **Conflicts / duplicate fix:** reset the branch onto main (`3cb340497`) and dropped the `.slot-wait` copy. The old commit `9391fd4d1` is still in the reflog and the history. No conflicts left.
+    - **Regression test:** `five_jobs_back_from_their_host_at_four_slots_start_four` in `agent_job_service.rs`. Five jobs marked with `mark_mac_waiting` at a limit of 4: `claim_mac_slot` starts four, the fifth waits, then takes job-1's slot once it ends. With main's waiter filter in `job_slots_for` removed, the test fails.
+    - **"Done when":** changed to match DEV-978. Dropped item 2 (queued jobs count every waiter) and the start-time order: main documents the opposite (`docs/help/agent.md`), and nothing has gone wrong because of it. If you want waiters to start ahead of queued jobs, that needs a new ticket.
+    - **DEV-1034:** its commit `d8b08d250` says DEV-1033 fixed the deadlock. DEV-978 did. That's already on main, so I left it.
+    - `git diff --shortstat main...HEAD`: 46 lines in 1 file, so it stays without small-diff.
+  report:
+    commits:
+    - hash: d3d5f6370
+      what: regression test for five host-fallback waiters at four slots, on main's DEV-978 fix
+    checks:
+    - command: cargo nextest run -p lotar-agent jobs_back_from_their_host
+      result: passed
+      reason: 2 tests; the new one fails with main's waiter filter removed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check agent_job_service.rs
+      result: passed
+    - command: npm run lint, test:agent, smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+- date: 2026-12-05T06:39:48.337686+00:00
+  author: claude
+  text: |-
+    Review: passed. Read HEAD `d3d5f6370`: the branch is now one test on main's DEV-978 fix and merges cleanly.
+
+    - **Work:** `git log main..HEAD` is one commit, 46 added lines in `crates/lotar-agent/src/services/agent_job_service.rs` (test `five_jobs_back_from_their_host_at_four_slots_start_four`). The `.slot-wait` copy is gone, and `git merge-tree --write-tree main HEAD` shows no conflicts.
+    - **Done when:** item 1 holds on main: `job_slots_for` leaves out `.macwait` waiters (`agent_queue_service.rs:1974`), and `claim_mac_slot` claims under `lock_mac_slots` (`agent_job_service.rs:5192`). Item 2 is the new test. Item 3 was done by `lotar agent cancel` on 2026-12-04.
+    - **Test failed before:** in a scratch copy, I removed `!waiting.contains(job)` from `job_slots_for`, and the test fails at `agent_job_service.rs:9438`. On HEAD it passes.
+    - **Not a duplicate:** the DEV-978 test `two_jobs_back_from_their_host_take_the_one_slot_in_turn` covers 2 jobs at 1 slot behind the memory gate. This one covers the ticket's 5 jobs at 4 slots without a gate.
+    - **Reran:** `cargo nextest run -p lotar-agent --lib` (both tests passed), `cargo clippy -p lotar-agent --all-targets -- -D warnings` (clean), and `rustfmt --edition 2024 --check` on the file (clean).
+    - **Owner decisions:** none needed. The rewritten Done when follows DEV-978 and `docs/help/agent.md` on main. Not UI work, no stray files, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03aeb66331fd4d4d214716e2b5ed48ba134920b65a95ce916288475c69b8f2d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4067b7e750d0623d5dd38dd10f8b033db98cb2a8f1abe30fb0329dcdb81fd863
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab98a1bf3e7810af499a0432ad5353b3b897a73388f051c3be482d3f4427e2742
 description: |-
   Found by the chief of staff, 2026-12-03 ~12:00 PST.
 
@@ -102,10 +140,10 @@ description: |-
   No thread was ever launched. Job log `job-20261203T170221.258Z-11`: "Runs on this Mac, not on dyson: `t3 project add` failed there", then "Waits for a slot on this Mac: waiting for a free slot (5 of DEV's agent.worktree.max_parallel_jobs 4 running)", then nothing until the cancel. A job that falls back from its host keeps its running record and waits in `wait_for_mac_slot`; `job_slots_for` leaves out only the asking job, so each of the five waiters counted the other four as running (4 of 4): none could ever start.
 
   ## Done when
-  - [ ] A job waiting for a Mac slot after its host fell through counts only the running jobs and the waiters that started before it (start time, then job id); later waiters don't hold its slot. With 5 waiters and a limit of 4, the first four start, the fifth waits for one of them.
-  - [ ] A new job from the queue still counts every waiter as running, so it doesn't start ahead of them.
-  - [ ] A regression test covers both.
-  - [ ] The five tickets moved on: done 2026-12-04 by `lotar agent cancel` (comment 1); their fix threads ran 03:33 UTC.
+  Changed 2026-12-05 to match DEV-978, which fixed the deadlock on main first (review, comment 5).
+  - [x] Jobs waiting for a Mac slot after their host fell through hold no slot and claim one at a time (DEV-978, `claim_mac_slot`). With 5 waiters and a limit of 4, four start, the fifth waits for one of them.
+  - [x] A regression test covers it: `five_jobs_back_from_their_host_at_four_slots_start_four`.
+  - [x] The five tickets moved on: done 2026-12-04 by `lotar agent cancel` (comment 1); their fix threads ran 03:33 UTC.
 tags:
 - merge-retried
 - review-returned
@@ -266,3 +304,72 @@ history:
   - field: tags
     old: merge-retried, review-blocked
     new: merge-retried, review-returned
+- at: 2026-12-05T06:36:53.578418+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-05T06:36:55.144294+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab98a1bf3e7810af499a0432ad5353b3b897a73388f051c3be482d3f4427e2742
+- at: 2026-12-05T06:38:28.215623+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found by the chief of staff, 2026-12-03 ~12:00 PST.
+
+      ## Found
+      `lotar agent list-running` in this repo lists five jobs with pid 0, owner_pid 81900 (`lotar agent worker`, up since ~09:20), runner t3, started 17:02-17:05 UTC: DEV-979, DEV-968, DEV-900, DEV-138, DEV-974. All five were restarted by the live check's stalled rule at 17:01 UTC. Neither the Mac's T3 nor dyson's (reachable again since 11:58 PST) has a thread for them from today; the worker has no child processes. dyson booted at 09:01 PST, and from 11:26 to 11:58 the Mac's adapter to dyson passed no traffic (LOCA-818), so the worker's `ssh dyson t3 thread list` hung meanwhile.
+
+      ## Cause (2026-12-04)
+      No thread was ever launched. Job log `job-20261203T170221.258Z-11`: "Runs on this Mac, not on dyson: `t3 project add` failed there", then "Waits for a slot on this Mac: waiting for a free slot (5 of DEV's agent.worktree.max_parallel_jobs 4 running)", then nothing until the cancel. A job that falls back from its host keeps its running record and waits in `wait_for_mac_slot`; `job_slots_for` leaves out only the asking job, so each of the five waiters counted the other four as running (4 of 4): none could ever start.
+
+      ## Done when
+      - [ ] A job waiting for a Mac slot after its host fell through counts only the running jobs and the waiters that started before it (start time, then job id); later waiters don't hold its slot. With 5 waiters and a limit of 4, the first four start, the fifth waits for one of them.
+      - [ ] A new job from the queue still counts every waiter as running, so it doesn't start ahead of them.
+      - [ ] A regression test covers both.
+      - [ ] The five tickets moved on: done 2026-12-04 by `lotar agent cancel` (comment 1); their fix threads ran 03:33 UTC.
+    new: |-
+      Found by the chief of staff, 2026-12-03 ~12:00 PST.
+
+      ## Found
+      `lotar agent list-running` in this repo lists five jobs with pid 0, owner_pid 81900 (`lotar agent worker`, up since ~09:20), runner t3, started 17:02-17:05 UTC: DEV-979, DEV-968, DEV-900, DEV-138, DEV-974. All five were restarted by the live check's stalled rule at 17:01 UTC. Neither the Mac's T3 nor dyson's (reachable again since 11:58 PST) has a thread for them from today; the worker has no child processes. dyson booted at 09:01 PST, and from 11:26 to 11:58 the Mac's adapter to dyson passed no traffic (LOCA-818), so the worker's `ssh dyson t3 thread list` hung meanwhile.
+
+      ## Cause (2026-12-04)
+      No thread was ever launched. Job log `job-20261203T170221.258Z-11`: "Runs on this Mac, not on dyson: `t3 project add` failed there", then "Waits for a slot on this Mac: waiting for a free slot (5 of DEV's agent.worktree.max_parallel_jobs 4 running)", then nothing until the cancel. A job that falls back from its host keeps its running record and waits in `wait_for_mac_slot`; `job_slots_for` leaves out only the asking job, so each of the five waiters counted the other four as running (4 of 4): none could ever start.
+
+      ## Done when
+      Changed 2026-12-05 to match DEV-978, which fixed the deadlock on main first (review, comment 5).
+      - [x] Jobs waiting for a Mac slot after their host fell through hold no slot and claim one at a time (DEV-978, `claim_mac_slot`). With 5 waiters and a limit of 4, four start, the fifth waits for one of them.
+      - [x] A regression test covers it: `five_jobs_back_from_their_host_at_four_slots_start_four`.
+      - [x] The five tickets moved on: done 2026-12-04 by `lotar agent cancel` (comment 1); their fix threads ran 03:33 UTC.
+- at: 2026-12-05T06:38:43.066253+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:38:54.873033+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T06:39:48.337686+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:39:54.830602+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-05T05:13:57.408550+00:00
+modified: 2026-12-05T06:28:28.240196+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -2248,6 +2248,9 @@ comments:
     choice:
     - live-retry
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the live step failed on a transient `git: spawnSync git ETIMEDOUT`, not on the work; #226 says merged as `54d9aab1d` on main.'
+- date: 2026-12-05T06:28:27.243064+00:00
+  author: mallox
+  text: 'Answer: live-retry (Retry the live step again) (answered in INBOX-2728)'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8910c636587631dffeaaeed5b6fe5405da19560e64a28b00f4988897ac35f3b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29290a7fa513f58a33b8e98b3694774257dbd2f1519314311732db6bf30ca702
@@ -4526,3 +4529,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1041"]}'
+- at: 2026-12-05T06:28:27.243064+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:28:28.240196+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

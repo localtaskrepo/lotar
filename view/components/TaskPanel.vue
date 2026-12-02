@@ -736,8 +736,8 @@
                     :expand-reference-snippet="expandReferenceSnippet"
                     :is-reference-line-highlighted="isReferenceLineHighlighted"
                     :set-reference-preview-element="setReferencePreviewElement"
+                    :reference-response="referenceResponse"
                     @reload="reloadTask"
-                    @updated="onReferencesUpdated"
                   />
                 </section>
 
@@ -1159,6 +1159,7 @@ const {
   refreshSprints,
   attachmentsDir,
   setAfterCreate,
+  requestScope,
 } = useTaskPanelState(props, emit)
 
 // Named apart from the taskId prop, which it would otherwise shadow.
@@ -1309,6 +1310,7 @@ watch(
     if (mode.value !== 'edit' || !task.id) return
     if (props.taskId && task.id !== props.taskId) return
     invalidateTaskRequests()
+    referenceMutations.resetPendingRemovals()
     try {
       await reloadTask()
     } catch {
@@ -1403,6 +1405,7 @@ const referenceMutations = useTaskPanelReferenceMutations({
   rejectDeletedMutation,
   mergeTask: mergeServerTask,
   emitUpdated: (updated) => emit('updated', updated),
+  requestScope,
 })
 const {
   attachments,
@@ -1430,7 +1433,10 @@ const {
 } = useTaskPanelStagedAttachments()
 watch(
   () => [props.open, props.taskId],
-  () => clearStaged(),
+  () => {
+    clearStaged()
+    referenceMutations.resetPendingRemovals()
+  },
 )
 setAfterCreate(async (created) => {
   if (!stagedFiles.value.length && !stagedLinks.value.length) return created
@@ -1469,6 +1475,15 @@ function onReferencesUpdated(updated: TaskDTO) {
   emit('updated', updated)
 }
 
+/**
+ * DEV-995: for a reference request on `id` about to start. Its response goes
+ * into the panel while the panel still shows `id`, else into the store only.
+ */
+function referenceResponse(id: string): (updated: TaskDTO) => void {
+  const current = requestScope(id)
+  return (updated) => (current() ? onReferencesUpdated(updated) : current.store(updated))
+}
+
 // Files can be attached once the task exists and is not deleted.
 const canAttachFiles = computed(() => mode.value === 'edit' && !isReadOnly.value && Boolean(task.id))
 // While creating, files are staged and uploaded once the task exists (DEV-244).
@@ -1492,7 +1507,7 @@ const isImagePath = (relPath: string) => attachmentKind(relPath) === 'image'
 // closes or switches task (DEV-216).
 const deferredRemoval = useDeferredAttachmentRemoval({
   currentTaskId: () => task.id,
-  onRemoved: (updated) => onReferencesUpdated(updated),
+  responseFor: referenceResponse,
 })
 watch(
   () => [props.open, props.taskId],
@@ -1579,11 +1594,15 @@ async function saveAttachmentOrder(order: string[]) {
   task.references = (task.references ?? []).map((reference) =>
     reference.attachment ? { ...reference, attachment: queue.shift() } : reference,
   )
+  const id = task.id
+  const stillShown = requestScope(id)
+  const respond = referenceResponse(id)
   try {
-    onReferencesUpdated(await api.reorderTaskAttachments({ id: task.id, attachments: order }))
+    respond(await api.reorderTaskAttachments({ id, attachments: order }))
   } catch (error) {
     console.warn('Failed to reorder attachments', error)
-    task.references = before
+    // DEV-995: after a switch, `before` is no longer what the panel shows.
+    if (stillShown()) task.references = before
     showToast('Could not save the new attachment order')
   }
 }
@@ -1668,8 +1687,10 @@ async function onDescriptionPaste(event: ClipboardEvent) {
     showToast('Save the task before attaching files')
     return
   }
+  const current = requestScope(task.id)
   const stored = await referenceMutations.uploadFiles(files)
-  if (!stored.length) return
+  // DEV-995: the links belong in the description of the ticket they were pasted into.
+  if (!stored.length || !current()) return
   const snippet = stored
     .map((path) => `${isImagePath(path) ? '!' : ''}[${attachmentDisplayName(path)}](attachment:${path})`)
     .join('\n')

@@ -29,6 +29,7 @@ import { useSprints } from './useSprints'
 import { useTaskPanelOwnership } from './useTaskPanelOwnership'
 import { useTaskPanelController } from './useTaskPanelController'
 import { useTaskRelationships } from './useTaskRelationships'
+import type { RequestScope } from './useTaskComments'
 import { useTaskStore } from './useTaskStore'
 import { applyTaskSnapshot } from '../utils/text'
 import { relationshipMutation } from '../utils/relationships'
@@ -125,6 +126,24 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
     const ready = ref(false)
     const suppressWatch = ref(false)
     const task = reactive<TaskDTO>({} as TaskDTO)
+    /**
+     * DEV-995: captured when a comment or reference request starts. The panel
+     * stays mounted across tickets, so a late response applies only while the
+     * panel still shows that ticket in the same generation; otherwise
+     * `store` takes it into the store alone (unless the store got something
+     * newer meanwhile), to keep lists right without putting the old ticket back.
+     * When the panel shows that ticket again (A → B → A), the store write
+     * reaches the form through external sync like any outside change: unsaved
+     * edits stay, and the form doesn't hide what the request changed.
+     */
+    function requestScope(id: string): RequestScope {
+        const scope = panelGeneration.value
+        const clock = taskStore.requestClock()
+        const current = () => props.open && scope === panelGeneration.value && id === props.taskId && id === task.id
+        return Object.assign(current, {
+            store: (updated: TaskDTO) => taskStore.applyResponse(updated, clock),
+        })
+    }
 
     const form = reactive<TaskPanelFormState>({
         id: '',
@@ -191,12 +210,14 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         answeringQuestion,
         answerQuestion,
         resetComments,
+        releaseRequests: releaseCommentRequests,
         bindApplyTask: bindCommentApplyTask,
     } = useTaskPanelComments({
         mode,
         task,
         submitting,
         emitUpdated: (updated: TaskDTO) => emit('updated', updated),
+        requestScope,
     })
 
     let applyPatchImpl: (patch: Record<string, unknown>) => Promise<void> = async () => {
@@ -683,6 +704,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
 
     return {
         mode,
+        requestScope,
         setAfterCreate,
         applyPatch,
         projects,
@@ -772,8 +794,11 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         handleSubmit,
         updateStatus,
         reloadTask,
+        /** DEV-995: drops this generation's requests and releases the controls they hold. */
         invalidateTaskRequests: () => {
             panelGeneration.value += 1
+            submitting.value = false
+            releaseCommentRequests()
         },
         formatDate,
         formatCommit,
