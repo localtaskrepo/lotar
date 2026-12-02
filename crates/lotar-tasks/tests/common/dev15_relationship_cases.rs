@@ -1,5 +1,6 @@
 use super::*;
 use crate::services::task_service::{TaskService, TaskUpdateContext};
+use crate::types::TaskChange;
 use crate::utils::time;
 
 #[test]
@@ -1515,4 +1516,89 @@ fn external_manifest_drift_during_publication_rolls_back_every_staged_file() {
     assert_eq!(f.bytes("AA-1"), first);
     assert_eq!(f.bytes("AA-2"), second);
     assert!(!f.storage.root_path.join(".txn-pending.json").exists());
+}
+
+#[test]
+fn relationship_history_stays_under_200_kb_after_500_links() {
+    let f = Fixture::new();
+    f.write("AA-1", Default::default());
+    for number in 2..=501 {
+        let target = format!("AA-{number}");
+        f.write(&target, Default::default());
+        f.operation("AA-1", &target, RelationshipKind::Related, RelationshipOperation::Add).unwrap();
+    }
+    let bytes = f.bytes("AA-1");
+    println!("500 links produced a {}-byte ticket", bytes.len());
+    assert!(bytes.len() < 200_000, "500 links produced a {}-byte ticket", bytes.len());
+    let task: Task = serde_yaml_ng::from_slice(&bytes).unwrap();
+    assert_eq!(task.relationships.related.len(), 500);
+    assert_eq!(task.history.len(), 500);
+    assert_eq!(task.history[499].changes[0].old, None);
+    assert_eq!(task.history[499].changes[0].new.as_deref(), Some(r#"added: {"related":["AA-501"]}"#));
+}
+
+#[test]
+fn whole_relationship_patch_records_only_the_removed_and_added_links() {
+    let mut f = Fixture::new();
+    for number in 2..=4 {
+        f.write(&format!("AA-{number}"), Default::default());
+    }
+    f.write("AA-1", Default::default());
+    for target in ["AA-2", "AA-3"] {
+        f.operation("AA-1", target, RelationshipKind::Related, RelationshipOperation::Add).unwrap();
+    }
+    let relationships = TaskRelationships { related: vec!["AA-3".into(), "AA-4".into()], ..Default::default() };
+    TaskService::update_with_receipt(
+        &mut f.storage,
+        "AA-1",
+        TaskUpdate { relationships: Some(relationships), ..Default::default() },
+        TaskUpdateContext::automation_disabled(),
+    )
+    .unwrap();
+    let task = f.task("AA-1");
+    let changes = &task.history.last().unwrap().changes;
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].old.as_deref(), Some(r#"removed: {"related":["AA-2"]}"#));
+    assert_eq!(changes[0].new.as_deref(), Some(r#"added: {"related":["AA-4"]}"#));
+}
+
+#[test]
+fn relationship_repair_compacts_legacy_history_without_changing_task_metadata() {
+    let f = Fixture::new();
+    f.write("AA-1", Default::default());
+    f.write("BB-1", Default::default());
+    let legacy_entry = TaskChangeLogEntry {
+        at: "2026-01-01T00:00:00Z".into(),
+        actor: Some("original-author".into()),
+        changes: vec![
+            TaskChange { field: "title".into(), old: Some("before".into()), new: Some("after".into()) },
+            TaskChange {
+                field: "relationships".into(),
+                old: Some(r#"{"related":["AA-2","AA-3","AA-3","AA-4"],"parent":"AA-6"}"#.into()),
+                new: Some(r#"{"related":["AA-3","AA-4","AA-5"],"parent":"AA-7"}"#.into()),
+            },
+            TaskChange { field: "relationships".into(), old: Some("unknown legacy format".into()), new: None },
+        ],
+        extra: BTreeMap::from([("note".into(), serde_yaml_ng::Value::Bool(true))]),
+    };
+    let mut original = f.task("AA-1");
+    original.history.push(legacy_entry.clone());
+    for path in ["AA/1.yml", "BB/1.yml"] {
+        fs::write(f.storage.root_path.join(path), serde_yaml_ng::to_string(&original).unwrap()).unwrap();
+    }
+    let before = f.bytes("AA-1");
+    let request = RelationshipRepairRequest { project: Some("AA".into()), ..Default::default() };
+    let preview = repair(&f.storage, &request).unwrap();
+    assert_eq!(preview.changed_tasks, ["AA-1"]);
+    assert_eq!(f.bytes("AA-1"), before);
+    let result = repair(&f.storage, &RelationshipRepairRequest { apply: true, revision: Some(preview.revision), ..request.clone() }).unwrap();
+    assert_eq!(result.changed_tasks, ["AA-1"]);
+    assert_eq!(f.bytes("BB-1"), before);
+    let mut repaired = f.task("AA-1");
+    let change = &repaired.history[0].changes[1];
+    assert_eq!(change.old.as_deref(), Some(r#"removed: {"related":["AA-2","AA-3"],"parent":"AA-6"}"#));
+    assert_eq!(change.new.as_deref(), Some(r#"added: {"related":["AA-5"],"parent":"AA-7"}"#));
+    repaired.history[0].changes[1] = legacy_entry.changes[1].clone();
+    assert_eq!(serde_yaml_ng::to_string(&repaired).unwrap(), serde_yaml_ng::to_string(&original).unwrap());
+    assert!(repair(&f.storage, &request).unwrap().changed_tasks.is_empty());
 }

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-03T13:14:07.245768+00:00
+modified: 2026-12-03T15:20:21.833890+00:00
 relationships:
   related:
   - DEV-997
@@ -216,9 +216,82 @@ comments:
       result: not_run
       reason: merge gate DEV-797
     next: Fix saved-record selection with HTTP regression cases and reconcile the two conflicts against current main.
+- date: 2026-12-03T15:17:25.006744+00:00
+  author: claude
+  text: |-
+    Review findings fixed; branch rebased onto main and amended as `c14c413d2`.
+
+    - **Log mtime** (`activity.rs`): the feed no longer filters logs by file date. It reads each log once, then only appended lines (file size and mtime decide what to reread), and counts by the recorded creation and finish dates. Regression: a completion 5 min ago in a log whose mtime is 2 days old now counts.
+    - **Malformed dates**: a saved job whose header creation date doesn't parse is skipped (the same for an in-memory record). A status line with a malformed `at` no longer replaces the last valid status. Regressions in `dev881_status_feed_test.rs`: an undated $0.25 completion isn't counted, and an appended undated failure leaves the completion in place.
+    - Before the fix the extended test failed (`runs_by_ticket` missing the restored job); it passes now.
+    - **Conflicts**: rebased on `5190e2d9b`. `entries_wait_for` keeps DEV-1007's `place(.., false)` for listing; the status poll (`check_hosts=false`) skips placement. DEV-1007's dispatch test keeps its checks and now also asserts that a status poll neither names nor wakes the host. The feed test keeps `unrouted_request: None` and `host: Some("remote")`.
+    - `docs/help/serve.md` explains the date rules.
+  report:
+    commits:
+    - hash: c14c413d2
+      what: status feed, rebased on main 5190e2d9b, review findings fixed
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev881
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration openapi status
+      result: passed
+      reason: 87 tests
+    - command: cargo nextest run -p lotar-agent agent_queue_service agent_hosts
+      result: passed
+      reason: 42 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Review c14c413d2 again
+- date: 2026-12-03T15:20:12.372935+00:00
+  author: codex
+  text: |-
+    Review: blocking. `c14c413d2` still miscounts saved jobs in three cases.
+
+    - `crates/lotar-agent/src/services/agent_job_service/activity.rs:99`: the cache assumes a log that stays the same size or grows was only appended to. LoTaR itself replaces logs atomically in `crates/lotar-agent/src/services/agent_log_service.rs:243`. On loopback, replacing a cached $0.25 failure with a slightly longer $1.25 completion left the failure and old cost in the feed until restart. Restart parsing at byte zero when the file is replaced or rewritten. Reuse offsets only for confirmed appends.
+    - `crates/lotar-agent/src/services/agent_job_service/activity.rs:142`: a status line with a valid date and an unknown status still wipes out the last valid outcome. Appending `invalid-status` to a completed job dropped its finished count from 1 to 0 and its cost from $0.50 to $0.00. Validate the status before replacing the cached outcome and keep the recognized pause behavior.
+    - `crates/lotar-agent/src/services/agent_job_service/activity.rs:152`: saved activity reads the log's `created_at`, but `crates/lotar-agent/src/services/agent_job_service.rs:4889` writes the start time there. The live record uses the original queued time for an existing queued job ID at `agent_job_service.rs:502`. The loopback feed counted a saved run queued 25 h ago and started 5 min ago in bucket 0. Persist the actual creation time and handle existing queued logs so the hourly and per-ticket counts agree before and after restart.
+    - Read the full diff, ticket comments, related tickets, owner decisions, repo guidance and recent main history. The old-mtime and malformed-date regressions pass. `git merge-tree` is clean against `5190e2d9b`, and the DEV-1007 listing and dispatch checks pass. Install, lint and all 129 targeted tests passed. No UI changes or follow-up tickets. Full tests and smoke are merge gates under DEV-797.
+  report:
+    commits:
+    - hash: c14c413d2
+      what: status feed rework reviewed
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration dev881 openapi status
+      result: passed
+      reason: 87 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent agent_queue_service agent_hosts
+      result: passed
+      reason: 42 tests
+    - command: cargo build --locked --bin lotar
+      result: passed
+    - command: GET /api/status loopback saved-log cases
+      result: failed
+      reason: replacement, unknown status and queued run time
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: git diff --check main...HEAD and status feed help example
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: DEV-797 merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: DEV-797 merge gate
+    next: Fix saved log invalidation, status validation and creation-time parity, with HTTP regressions.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf76bc181c1578c2aef067a8515ce708c12d672f8456b77788b471ae0da24e83
 description: |-
   For the staff status page (STAF-37, owner 2026-12-02: "separate what's lotar functionality and what's specific to the swarm and make sure that one can support the other"). The staff connector polls each LoTaR instance every 15 s. The current fallback reads `GET /api/jobs` (about 3 MB on standards), including job summaries.
 
@@ -232,6 +305,7 @@ description: |-
 tags:
 - live-pending
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-02T21:37:06.279317+00:00
   actor: claude
@@ -431,3 +505,46 @@ history:
   - field: tags
     old: live-pending, review-blocked
     new: live-pending, review-returned
+- at: 2026-12-03T15:12:43.949897+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T15:12:45.567769+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf76bc181c1578c2aef067a8515ce708c12d672f8456b77788b471ae0da24e83
+- at: 2026-12-03T15:17:25.006744+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:17:37.662170+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T15:20:12.372935+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:20:16.048568+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: live-pending, review-returned
+    new: live-pending, review-returned, review-blocked
+- at: 2026-12-03T15:20:21.833890+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: live-pending, review-returned, review-blocked
+    new: live-pending, review-returned, review-returned-twice

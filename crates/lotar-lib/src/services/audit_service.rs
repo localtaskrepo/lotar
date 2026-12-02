@@ -1,8 +1,10 @@
+use crate::services::relationship_history::compact_legacy_change;
 use crate::utils::time;
 use crate::utils::time::Rfc3339;
 use jiff::SignedDuration;
 use jiff::Timestamp;
 use serde::Serialize;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
@@ -228,7 +230,9 @@ fn history_signature(entry: &TaskChangeLogEntry) -> String {
     let mut key = String::new();
     key.push_str(entry.at.as_str());
     key.push('|');
-    if let Ok(json) = serde_json::to_string(&entry.changes) {
+    // Rewriting legacy relationship snapshots must not replay old activity.
+    let changes: Vec<_> = entry.changes.iter().map(|change| compact_legacy_change(change).map_or(Cow::Borrowed(change), Cow::Owned)).collect();
+    if let Ok(json) = serde_json::to_string(&changes) {
         key.push_str(json.as_str());
     }
     key
@@ -1251,6 +1255,27 @@ pub struct ActivityItem {
     pub count: usize,
     #[serde(serialize_with = "crate::utils::time::serialize_rfc3339_z")]
     pub last_date: Timestamp,
+}
+
+#[cfg(test)]
+#[test]
+fn history_compaction_does_not_replay_old_activity() {
+    let at = "2026-01-01T00:00:00Z".to_string();
+    let previous = TaskChangeLogEntry {
+        at: at.clone(),
+        changes: vec![TaskChange {
+            field: "relationships".into(),
+            old: Some(r#"{"related":["DEV-2"]}"#.into()),
+            new: Some(r#"{"related":["DEV-2","DEV-3"]}"#.into()),
+        }],
+        ..Default::default()
+    };
+    let compacted = TaskChangeLogEntry {
+        at,
+        changes: vec![TaskChange { field: "relationships".into(), old: None, new: Some(r#"added: {"related":["DEV-3"]}"#.into()) }],
+        ..Default::default()
+    };
+    assert!(extract_new_history_entries(&[previous], &[compacted]).is_empty());
 }
 
 #[cfg(all(test, unix))]

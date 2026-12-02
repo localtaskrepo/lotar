@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:29:49.539351+00:00
-modified: 2026-12-03T13:18:42.749528+00:00
+modified: 2026-12-03T15:14:14.228439+00:00
 relationships:
   related:
   - DEV-989
@@ -16,6 +16,8 @@ relationships:
   - DEV-1002
   - DEV-1023
   - DEV-797
+  - DEV-1013
+  - DEV-960
 comments:
 - date: 2026-12-02T22:32:20.383147+00:00
   author: codex
@@ -244,6 +246,21 @@ comments:
       result: not_run
       reason: no UI diff
     next: Rebase onto current main and run the merge gates
+- date: 2026-12-03T15:01:59.041808+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: `git merge --ff-only agent/DEV-1001` in the main checkout refused: hint: Diverging branches can't be fast-forwarded, you need to either:\nhint:\nhint: \tgit merge --no-ff\nhint:\nhint: or:\nhint:\nhint: \tgit rebase\nhint:\nhint: Disable this message with \"git config set advice.diverging false\"\nfatal: Not possible to fast-forward, aborting..\n\n- Rebased `agent/DEV-1001` onto `main` (`5bd4a2fa6131`): `8b260784c4bd`\n- Waited 6 min for the machine's check lock, held by lotar's merge checks of DEV-960 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-960 (pid 1307), since 11:48 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` failed, then passed when rerun on its own. Its first run's output:\n```\n   ✓ UI panel scope safety (1)\n     ✓ blocks create during pending and failed project config, then submits refreshed defaults 2125ms\n ✓ |wall-clock| tests/cli.automation.smoke.spec.ts (16 tests) 1026ms\n   ✓ CLI automation smoke scenarios (16)\n     ✓ supports condition matching with changes block 314ms\n     ✓ adds and removes tags in a single rule 321ms\n ✓ |wall-clock| tests/harness.agent-launcher.smoke.spec.ts (7 tests) 604ms\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |wall-clock| tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > preserves plot height and page/plot scroll through a delayed root reload\nAssertionError: {\"before\":{\"windowY\":349,\"top\":2196,\"left\":2194,\"height\":820,\"plotTop\":79.859375,\"documentHeight\":1370},\"pending\":{\"windowY\":136,\"top\":0,\"left\":2167,\"height\":820,\"plotTop\":341.859375,\"documentHeight\":1517}}: expected 262 to be less than 2\n ❯ tests/ui.relationships.smoke.spec.ts:1346:27\n    1344|                             Math.abs(pending.plotTop - before.plotTop),\n    1345|                             JSON.stringify({ before, pending }),\n    1346|                         ).toBeLessThan(2);\n       |                           ^\n    1347|                         expect(pending.windowY).toBeGreaterThanOrEqual…\n    1348|                         expect(Math.abs(pending.top - before.top)).toB…\n ❯ helpers/ui.ts:112:20\n ❯ withBrowser helpers/ui.ts:92:20\n ❯ tests/ui.relationships.smoke.spec.ts:1271:17\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n\n Test Files  1 failed | 118 passed (119)\n      Tests  1 failed | 415 passed (416)\n   Start at  05:34:30\n   Duration  150.06s (tests 92%, import 6%, transform 1%, setup 1%)\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1001` onto `main` (`208780852190`): `2b89dc3af2c1`\n- Waited 19 min for the machine's check lock, held by the merge agent of STD-505 (job job-20261203T102010.352Z-589, pid 1363), since 11:35 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1001` onto `main` (`121d8934e76d`): `b280e404854e`\n- Waited 40 min for the machine's check lock, held by lotar's merge checks of STD-519 in /Users/mallox/Development/.lotar-worktrees/standards/STD-519 (pid 1363), since 11:20 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
+- date: 2026-12-03T15:14:14.228439+00:00
+  author: automation
+  text: Waited 13 min for the machine's check lock, held by lotar's merge checks of QIS-278 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-278 (pid 1284), since 14:41 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5bbe58478e2d87fcfe5862764513cd8a9d46edfdef28cf8c3e51b657032f707
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a399344a2f053e67a7141b954895213ea80ce0a9dcf810014a97a4bba75d77b
@@ -414,3 +431,23 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-03T14:37:34.856465+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797"]}'
+    new: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013"]}'
+- at: 2026-12-03T15:01:59.041808+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:01:59.426343+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013"]}'
+    new: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960"]}'
+- at: 2026-12-03T15:14:14.228439+00:00
+  actor: automation
+  changes:
+  - field: comment_added

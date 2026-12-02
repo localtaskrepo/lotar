@@ -1,14 +1,16 @@
 title: 'Live-step retry loop on a blocked ticket adds a comment every few minutes: QIS-254 reached 390 comments and 365 KB'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-03T14:18:32.806763+00:00
-modified: 2026-12-03T14:31:51.425265+00:00
+modified: 2026-12-03T14:50:36.675480+00:00
 relationships:
   related:
   - standards:STD-533
+  - DEV-797
+  - DEV-89
 comments:
 - date: 2026-12-03T14:31:35.941446+00:00
   author: claude
@@ -46,6 +48,104 @@ comments:
       result: not_run
       reason: needs this release and STD-533 on main; STD-535 checks it on 2026-12-05
     next: Review, then merge
+- date: 2026-12-03T14:39:25.574179+00:00
+  author: codex
+  text: |-
+    Review: blocking. A future-dated comment can mute automation beyond 24 hours, and the required test is in the wrong crate.
+
+    - `crates/lotar-tasks/src/services/task_service.rs:186` — `duration_since` can be negative, which still passes the upper-bound check. In a scratch manual rule run, a recent copy correctly stayed at one and an invalid date correctly produced a second copy. A copy dated 30 days ahead incorrectly stayed at one. Require a nonnegative age below 24 hours and cover future and invalid dates in the regression.
+    - `crates/lotar-agent/tests/dev1025_repeated_automation_comment_test.rs:4` — The regression calls the task service through the agent crate. Done when explicitly requires this test in `lotar-tasks`. Move the service cases there so that crate's checks exercise the contract. The fix run recorded the repeat test failing with deduplication disabled.
+    - Reviewed the diff, recent main history, ticket and fix comment, repo guidance, DEV-797's check decision, and STD-533/STD-535. The locked no-write path and CLI/structured-comment exclusions are in place. STD-533 still awaits an owner decision on the upstream retry loop. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: bfe6f6511
+      what: reviewed against main at 121d8934e
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npx prettier --check docs/help/automation.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-tasks -p lotar-agent
+      result: passed
+      reason: 509 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-lib) and test(/automation|comment|agent|merge|prerequisite|blocked|depend/)'
+      result: passed
+      reason: 354 tests
+    - command: scratch lotar automation run Repeat
+      result: failed
+      reason: a matching comment dated 30 days ahead suppressed the new note
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: reserved for merge per DEV-797
+    - command: QIS-254 after rollout
+      result: not_run
+      reason: STD-533 awaits an owner decision and STD-535 tracks the live check
+    next: Reject future dates in repeat detection and move the requested service regression into lotar-tasks.
+- date: 2026-12-03T14:41:28.038650+00:00
+  author: claude
+  text: |-
+    Fixed both review findings, amended as `16e56bcb1`.
+
+    - Future dates: `repeats` in `crates/lotar-tasks/src/services/task_service.rs` now counts an earlier copy only when its age is between 0 and 24 h (`(SignedDuration::ZERO..REPEAT_WINDOW).contains(..)`). A copy dated in the future or with an unreadable date doesn't mute the comment.
+    - Test location: the cases moved to `crates/lotar-tasks/tests/common/dev1025_repeated_comment_cases.rs`, included from `task_service.rs` like DEV-89's. They cover a repeat writing nothing, different text, and copies that are older, future-dated, unreadable or deleted. They also check that scripts and people still comment. The `lotar-agent` test file is gone.
+    - Checked: with the old `< REPEAT_WINDOW` check, the future-date case fails (left 1, right 2).
+  report:
+    commits:
+    - hash: 16e56bcb1
+      what: automation repeats left out within 24 h; future-dated copies don't count; tests in lotar-tasks
+    checks:
+    - command: cargo nextest run -p lotar-tasks dev1025
+      result: passed
+      reason: 3 tests; the future-date case fails with the old check
+    - command: cargo nextest run -p lotar-tasks -p lotar-agent
+      result: passed
+      reason: 510 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge
+- date: 2026-12-03T14:50:29.450971+00:00
+  author: codex
+  text: |-
+    Review: passed at `16e56bcb1`. Both prior blockers are resolved.
+
+    - `crates/lotar-tasks/src/services/task_service.rs` checks for an identical, undeleted automation note aged 0 to under 24 hours under the task lock. A repeat leaves the task file, history and modified time untouched. The CLI and structured-comment paths preserve their writes.
+    - `crates/lotar-tasks/tests/common/dev1025_repeated_comment_cases.rs` now covers the service contract in `lotar-tasks`, including future and unreadable dates. The fix log shows the original repeat assertion failing with deduplication disabled and the future-date assertion failing with the old age check.
+    - Reviewed the branch diff, touched-file history on main, repo guidance, `docs/help/automation.md`, ticket comments and related decisions in DEV-89, DEV-797, STD-533 and STD-535. STD-533 still awaits an owner decision on the upstream retry loop. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 16e56bcb1
+      what: reviewed against main at 5190e2d9b
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npx prettier --check docs/help/automation.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-tasks -p lotar-agent
+      result: passed
+      reason: 510 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-lib) and test(/automation|comment|agent|merge|prerequisite|blocked|depend/)'
+      result: passed
+      reason: 354 tests
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: reserved for merge per DEV-797
+    - command: QIS-254 after rollout
+      result: not_run
+      reason: upstream retry loop awaits STD-533; STD-535 tracks verification
+    next: Merge automation runs the full checks
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A569627a4d6c9013ae820adc82a814ba3df0b93b44896a03b4a280e058fa4c489
 description: |-
@@ -75,6 +175,8 @@ description: |-
   - [ ] The check runs under the task lock with the write; an earlier copy whose date doesn't parse doesn't count, so the comment is written.
   - [ ] `docs/help/automation.md` says so under the `comment` action.
   - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
+tags:
+- review-returned
 history:
 - at: 2026-12-03T14:18:33.414160+00:00
   actor: claude
@@ -213,3 +315,66 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-03T14:39:25.574179+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:39:25.970529+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-533"]}'
+    new: '{"related":["standards:STD-533","DEV-797"]}'
+- at: 2026-12-03T14:39:30.182633+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-03T14:39:35.250614+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-03T14:39:38.331738+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T14:41:28.038650+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:41:28.545913+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-533","DEV-797"]}'
+    new: '{"related":["standards:STD-533","DEV-797","DEV-89"]}'
+- at: 2026-12-03T14:41:39.843497+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T14:50:29.450971+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:50:36.675480+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

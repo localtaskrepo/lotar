@@ -1358,9 +1358,9 @@ impl TaskService {
         if let Some(v) = patch.relationships
             && t.relationships != v
         {
-            let old_json = serde_json::to_string(&t.relationships).ok();
-            let new_json = serde_json::to_string(&v).ok();
-            record_change("relationships", old_json, new_json.clone());
+            if let Some(change) = super::relationship_history::change(&t.relationships, &v) {
+                record_change(&change.field, change.old, change.new);
+            }
             t.relationships = v;
         }
         if let Some(v) = resolved_custom_fields

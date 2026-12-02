@@ -162,6 +162,12 @@ repairs preserve the retained spelling, and missing-mirror repairs do not normal
 other entries in that field. Batch repair may perform combined normalization.
 If inputs changed, obtain and review a fresh preview.
 
+Relationship history stores only the added and removed values. A batch repair
+also previews and compacts older relationship history on writable active tasks
+in the selected scope. History-only repairs preserve the task's modification
+time and the original entries' timestamps and authors. Entries that only record
+ordering or use an unrecognized format are kept as written.
+
 Coordinated inspection may initialize ignored advisory lock files and the
 coordinator directory inside existing tasks roots, including external context.
 It never creates an absent tasks root or changes task, configuration, history, or

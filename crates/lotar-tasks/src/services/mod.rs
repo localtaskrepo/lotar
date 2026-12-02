@@ -5,6 +5,7 @@ pub mod completion;
 pub mod external_tasks;
 pub mod memory_cache;
 pub mod reference_service;
+pub mod relationship_history;
 pub mod relationships;
 pub mod release_service;
 pub mod sprint_assignment;

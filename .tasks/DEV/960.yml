@@ -5,7 +5,7 @@ type: Chore
 reporter: codex
 assignee: '@fix'
 created: 2026-11-30T22:19:22.462510+00:00
-modified: 2026-12-03T13:58:12.688976+00:00
+modified: 2026-12-03T15:21:11.162519+00:00
 relationships:
   blocks:
   - DEV-975
@@ -17,11 +17,13 @@ relationships:
   - DEV-1000
   - DEV-963
   - DEV-967
+  - DEV-1013
   related:
   - DEV-958
   - DEV-1014
   - DEV-820
   - DEV-1015
+  - DEV-1001
 comments:
 - date: 2026-12-03T02:26:06.276615+00:00
   author: triage
@@ -219,9 +221,26 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: Wait for GitHub QA on 208780852, then push the signed v0.16.6 tag and verify the Release workflow
+- date: 2026-12-03T15:20:57.066633+00:00
+  author: claude
+  text: |-
+    Step 3: QA green; tagging main HEAD `5190e2d9b`, not the bump commit.
+
+    - Bump `208780852` is on `origin/main` (`git log @{u}..` empty); QA run `47114633021` succeeded on it.
+    - Main moved on with DEV-1015 `121d8934e` and DEV-1013 `5190e2d9b` (DEV-1013 waits on this release). QA run `47128824239` succeeded on `5190e2d9b`, `Cargo.toml` still `0.16.6`.
+    - Added DEV-1013 and DEV-1015 to record 0.16.6 (`lotar release add 0.16.6 DEV-1013 DEV-1015`).
+- date: 2026-12-03T15:21:11.162519+00:00
+  author: claude
+  text: |-
+    Step 4: signed tag `v0.16.6` pushed; record 0.16.6 marked released.
+
+    - `git tag -s v0.16.6 -m v0.16.6 5190e2d9b`, `git tag -v` reports a good ED25519 signature.
+    - `git push origin v0.16.6` (patch release, no OK needed); `lotar release release 0.16.6` done.
+    - Release run `47137480116` started.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4891389de1a57fe23b04815b94efea2c2ec2b9474b18656eaf1b00a4b8e34d38
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93f140676c7194f5f64bd0a0220083611bf60b430cff42711b912bdf0ea61e60
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A556daaad32976f39302d7a82aa683d217eeffa4623389eb7ab34d2436df582a2
 releases:
 - 19
 description: |-
@@ -427,3 +446,28 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967"],"related":["DEV-958","DEV-1014","DEV-820"]}'
     new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015"]}'
+- at: 2026-12-03T14:40:29.099312+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015"]}'
+- at: 2026-12-03T15:01:59.427048+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001"]}'
+- at: 2026-12-03T15:20:26.706+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A556daaad32976f39302d7a82aa683d217eeffa4623389eb7ab34d2436df582a2
+- at: 2026-12-03T15:20:57.066633+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:21:11.162519+00:00
+  actor: claude
+  changes:
+  - field: comment_added

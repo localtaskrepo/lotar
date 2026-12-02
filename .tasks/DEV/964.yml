@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:02:11.779875+00:00
-modified: 2026-12-03T13:08:36.050473+00:00
+modified: 2026-12-03T15:02:56.135986+00:00
 relationships:
   related:
   - DEV-983
@@ -209,9 +209,82 @@ comments:
       result: not_run
       reason: full suite reserved for merge under DEV-797
     next: Rework the launch gate and pinned placement, add regressions for both, and reconcile the DEV-963 overlap on main.
+- date: 2026-12-03T14:59:48.774755+00:00
+  author: claude
+  text: |-
+    Fixed all three review findings: the hold is checked again right before the runner launches, a failed queue write no longer lets it launch, and pinned entries keep their place around entries that stayed queued.
+
+    - **Late hold** (`agent_job_service.rs`): a second check, `held_at_launch`, runs in `run_job` just before `run_session`/`run_command`. That is after the `job_started` rules, the merge check lock, an agent host's setup and the wait for a Mac slot. If a usage hold now covers the provider, the runner doesn't launch. The host is cleaned up, the job ends paused, and the original entry goes back to its place with its prompt, settings and tries, as a new job. The early check in `start_job` stays: a hold seen there leaves no record and keeps the caller's job ID.
+    - **Queue write error**: once a hold is seen, the job never launches. Putting the entry back is tried 3 times. If all fail, the job fails and its note says what to queue again (`Queue @fix on DEV-1 again once the hold ends`).
+    - **Pinned order** (`agent_queue_service.rs`): a taken pinned entry remembers every entry before it, not an index. `place` puts it back right after the nearest one still queued, or first if none is. This also covers entries moved by hand that sit after unpinned ones (`a_busy_tickets_entry_leaves_its_slot_to_the_next_one`).
+    - **Tests**:
+      - `a_hold_set_while_a_queued_job_starts_keeps_its_runner_from_launching` (`dev503_harness_jobs_test.rs`): a real worker process, where a `job_started` rule sets the codex hold. No T3 thread launches, and the entry is back with its prompt. Once the hold ends it launches once. With the gate disabled the runner launches and the test fails.
+      - `pinned_entries_put_back_keep_their_order`: now covers the reviewer's `A B C` with `B` kept; the old code gave `A C B`.
+      - `a_hold_set_before_the_runner_launches_puts_the_entry_back`: covers the early check, the late check and the write-error path.
+    - Docs: `docs/help/agent.md` § Provider usage holds says what happens to a job that is still starting.
+    - Not rebased onto main. The DEV-963 overlap the review named (`agent_job_service.rs` near `queue_entry`) is for the merge to resolve.
+  report:
+    commits:
+    - hash: bcaaaa54f
+      what: provider hold rechecked right before the runner launches; pinned entries keep their place
+    checks:
+    - command: npm run -s lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 358 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-lib) & test(/queue|hold|pause|pinned/)'
+      result: passed
+      reason: 74 tests, incl. the new end-to-end test
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite reserved for merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suite reserved for merge (DEV-797)
+    next: Review bcaaaa54f; at merge, keep DEV-963's fallback fields where it overlaps at agent_job_service.rs start_job_inner
+- date: 2026-12-03T15:02:47.624485+00:00
+  author: codex
+  text: |-
+    Review: blocking. A hold can still miss the T3 launch, and requeue can lose the request or its place.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4375` checks the hold before `run_session`. That function makes a blocking T3 model-catalog request for a fresh session with a provider, model and effort at line 5467, then opens the session at line 5487 without checking again. A hold set during `server.getConfig` can still let the thread launch. Gate the actual start after this lookup and add a fake-T3 regression that sets the hold during the catalog request. The existing `job_started` test passes and covers the earlier window.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4900` blocks launch when putting the entry back fails. After three write errors, it leaves a failed job and a note with the ticket/profile. By late launch the worker can already have removed the durable taken entry (`crates/lotar-agent/src/services/agent_queue_service.rs:1078`). The note cannot recover the original prompt, overrides, attempts or position. Keep the durable entry until launch is committed or requeue is saved. Test that a failed late write followed by recovery restores the same request.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1434` still loses a manual position if its predecessor was unpinned and both entries were taken. With unpinned `A` followed by pinned `B` moved to last, return `B` first. It inserts at the front since `A` is absent. When `A` returns, line 1461 appends it, yielding `B A`. The new tests pin every entry. Preserve the manual order across mixed returns and cover this sequence.
+    - Read the five-file diff, ticket comments, related tickets including STD-441, repo guidance, owner check decision and recent main history. Main `5190e2d9b` contains the DEV-972 test correction. The read-only merge check still shows the DEV-963 overlap near `agent_job_service.rs:497`. Preserve the fallback fields when reconciling.
+    - `npm ci`, lint, 358 agent tests, 74 targeted queue/hold/pause tests, docs formatting and diff whitespace checks passed on `bcaaaa54f`. The remaining counterexamples are from code-path review. Full suites are reserved for merge. No UI changes or follow-up tickets.
+  report:
+    commits:
+    - hash: bcaaaa54f
+      what: reviewed late hold and queue restoration
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 358 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-lib) & test(/queue|hold|pause|pinned/)'
+      result: passed
+      reason: 74 tests
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite reserved for merge under DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: full suite reserved for merge under DEV-797
+    next: Gate the actual launch after T3 setup, retain the original entry on save errors, and preserve manual queue order for mixed entries.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f067423b1a040fbfdcdaddb173419cdc6dae54c049e61b2a43f18e3ba8d7dc5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74c5a45fc8df0b465b7e4be30be2f1b0976beb3e5993b592ffe1f694e61894e0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d5938f4837ef2cdc895e4426a241e367cdda9f726aaef5ca0bb8b2efa397776
 description: |-
   Found (STD-441): QIS-215, QIS-217, QIS-233, QIS-234 sat at `starting` from about 23:36Z on 2026-11-30 (the QIS worker waited on a T3 `thread show` subprocess under memory pressure). The codex hold was set at 23:46:02Z; the four jobs then launched on Codex at 23:46:06-26Z and each failed at Codex's usage limit (e.g. job-20261130T233611.864Z-1).
 
@@ -222,6 +295,7 @@ tags:
 - health
 - live-pending
 - review-returned
+- review-returned-twice
 custom_fields:
   finding: provider-hold:starting-ignores-hold
 history:
@@ -367,3 +441,46 @@ history:
   - field: tags
     old: health, live-pending, review-blocked
     new: health, live-pending, review-returned
+- at: 2026-12-03T14:42:04.073156+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T14:42:17.375235+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d5938f4837ef2cdc895e4426a241e367cdda9f726aaef5ca0bb8b2efa397776
+- at: 2026-12-03T14:59:48.774755+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:00:04.690753+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T15:02:47.624485+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:02:51.055807+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, live-pending, review-returned
+    new: health, live-pending, review-returned, review-blocked
+- at: 2026-12-03T15:02:56.135986+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, live-pending, review-returned, review-blocked
+    new: health, live-pending, review-returned, review-returned-twice

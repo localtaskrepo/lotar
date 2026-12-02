@@ -13,7 +13,7 @@ use crate::storage::TaskId;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
 use crate::storage::transaction::MultiFileTransaction;
-use crate::types::{TaskChange, TaskChangeLogEntry, TaskRelationships};
+use crate::types::{TaskChangeLogEntry, TaskRelationships};
 use crate::utils::time;
 use fs2::FileExt;
 use jiff::Timestamp;
@@ -1402,25 +1402,25 @@ fn stage_tasks(txn: &mut MultiFileTransaction, storage: &Storage, inventory: &In
     for (id, mut task) in tasks {
         let record = inventory.unique(&id).ok_or_else(|| invalid(format!("Ambiguous task '{id}'")))?;
         let previous = record.task.as_ref().ok_or_else(|| invalid(format!("Relationship task '{id}' is unreadable")))?;
-        if previous.relationships == task.relationships {
+        let relationships_changed = previous.relationships != task.relationships;
+        if !relationships_changed && previous.history == task.history {
             continue;
         }
         let parsed = TaskId::parse(&id).map_err(|e| invalid(format!("Invalid relationship task '{id}': {e}")))?;
         txn.ensure_covers(std::slice::from_ref(&parsed.project))?;
         // Reciprocal links write both tasks; an archived one stays read-only.
         crate::storage::operations::ensure_writable(&record.root.join(&parsed.project), &record.path, &id)?;
-        let now = time::now_rfc3339();
-        task.modified = now.clone();
-        task.history.push(TaskChangeLogEntry {
-            extra: Default::default(),
-            at: now,
-            actor: crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), Some(&parsed.project)),
-            changes: vec![TaskChange {
-                field: "relationships".into(),
-                old: serde_json::to_string(&previous.relationships).ok(),
-                new: serde_json::to_string(&task.relationships).ok(),
-            }],
-        });
+        if relationships_changed {
+            task.modified = time::now_rfc3339();
+            if let Some(change) = super::relationship_history::change(&previous.relationships, &task.relationships) {
+                task.history.push(TaskChangeLogEntry {
+                    extra: Default::default(),
+                    at: task.modified.clone(),
+                    actor: crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), Some(&parsed.project)),
+                    changes: vec![change],
+                });
+            }
+        }
         let relative = record.path.strip_prefix(canonical_root(&storage.root_path)).map_err(|_| invalid("Cross-root relationship staging refused"))?;
         txn.stage(&storage.root_path.join(relative), serde_yaml_ng::to_string(&task)?)?;
         changed.push(id);
@@ -1576,7 +1576,10 @@ fn repair_plan(storage: &Storage, inventory: &Inventory, project: Option<&str>) 
 
 fn selected_repair_plan(storage: &Storage, inventory: &Inventory, request: &RelationshipRepairRequest) -> LoTaRResult<BTreeMap<String, Task>> {
     if request.issue_ids.is_empty() {
-        return repair_plan(storage, inventory, request.project.as_deref());
+        let project = request.project.as_deref();
+        let mut tasks = repair_plan(storage, inventory, project)?;
+        compact_history(inventory, project, &mut tasks);
+        return Ok(tasks);
     }
     let (issues, actions) = inspect_actions(inventory);
     let scoped: BTreeSet<_> = scoped_issues(issues, request.project.as_deref()).into_iter().map(|issue| issue.id).collect();
@@ -1597,6 +1600,36 @@ fn selected_repair_plan(storage: &Storage, inventory: &Inventory, request: &Rela
     }
     retain_changed(&mut tasks, inventory);
     Ok(tasks)
+}
+
+fn compact_history(inventory: &Inventory, project: Option<&str>, tasks: &mut BTreeMap<String, Task>) {
+    for (id, records) in &inventory.records {
+        let [record] = records.as_slice() else {
+            continue;
+        };
+        let Some(previous) = &record.task else {
+            continue;
+        };
+        let Ok(parsed) = TaskId::parse(id) else {
+            continue;
+        };
+        if record.root != inventory.local_root
+            || project.is_some_and(|project| project != parsed.project)
+            || previous.deleted_at.is_some()
+            || previous.moved_to.is_some()
+            || crate::storage::operations::ensure_writable(&record.root.join(&parsed.project), &record.path, id).is_err()
+        {
+            continue;
+        }
+        for (entry_index, entry) in previous.history.iter().enumerate() {
+            for (change_index, change) in entry.changes.iter().enumerate() {
+                if let Some(compact) = super::relationship_history::compact_legacy_change(change) {
+                    let task = tasks.entry(id.clone()).or_insert_with(|| previous.clone());
+                    task.history[entry_index].changes[change_index] = compact;
+                }
+            }
+        }
+    }
 }
 
 /// The edited copy of `id` in `tasks`, taken from the inventory on first use.
