@@ -5,10 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T23:53:01.423798+00:00
-modified: 2026-12-05T04:55:57.173599+00:00
+modified: 2026-12-05T05:15:51.035946+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-937
+  - DEV-1045
+  - DEV-978
+  - DEV-998
 comments:
 - date: 2026-12-05T00:29:19.515356+00:00
   author: claude
@@ -56,6 +61,33 @@ comments:
 - date: 2026-12-05T04:55:57.173599+00:00
   author: automation
   text: Waited 13 min for the machine's check lock, held by lotar's merge checks of STD-421 in /Users/mallox/Development/.lotar-worktrees/standards/STD-421 (pid 69701), since 03:49 UTC; the merge agent starts now.
+- date: 2026-12-05T05:13:56.951283+00:00
+  author: claude
+  text: |-
+    Merged into main as `1c39e3d39`; not pushed because the main checkout has another session's uncommitted files.
+
+    - Rebase conflict in `docs/help/agent.md` resolved, keeping both sides: main's agent-hosts clause (DEV-978) and this branch's `statvfs, the volume's quota` label
+    - `npm ci` ran; `lint:agent` passed, `test:agent` passed
+    - `smoke`: the first run failed 1 of 417 tests on `ui.relationships` "delayed root reload" (DEV-1045, the same 262 px shift). It also failed 2 of 3 times alone; the branch touches only `disk_gate.rs` and docs. The full rerun passed 417/417, as in the DEV-978 and DEV-998 merges
+    - `.tasks` changes amended into the merge commit. No rules or config changed, so no `lotar trust` was needed
+    - Not pushed: `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts` are uncommitted in the main checkout
+    - Ticket check: `df` shows 60 GiB free on `/Volumes/Builds` against a 30 GB floor, and `lotar agent queue` shows `disk_hold: null`, which is right at that level. The running server is the installed build, so the fix is live only after the next release
+  report:
+    commits:
+    - hash: 1c39e3d39
+      what: DEV-1041 disk gate takes min(important use, statvfs) on a quota volume
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+      reason: first run failed only DEV-1045's known flaky 'delayed root reload' UI test (unrelated, already wall-clock); full rerun passed 417/417
+    next: Push main once the main checkout is clean (another session's uncommitted view/components/QuestionPrompt.vue work)
+- date: 2026-12-05T05:15:51.035946+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b448fce9d69af8182ec9dfcc5db177dac64cf4d5c0ec147153a0c9fcee306f2
 description: |-
@@ -72,6 +104,7 @@ description: |-
   - [ ] Test for the min rule
 tags:
 - health
+- live-pending
 custom_fields:
   finding: disk:builds:disk-gate-quota
 history:
@@ -128,6 +161,30 @@ history:
   changes:
   - field: comment_added
 - at: 2026-12-05T04:55:57.173599+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T05:13:56.951283+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T05:13:57.408029+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1045","DEV-978","DEV-998"]}'
+- at: 2026-12-05T05:14:04.659571+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-05T05:15:49.026609+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T05:15:51.035946+00:00
   actor: automation
   changes:
   - field: comment_added

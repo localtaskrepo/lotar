@@ -53,6 +53,13 @@ impl Ssh {
         ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15"]
     }
 
+    /// Options of a connection lotar holds open and stops itself (a forward):
+    /// its own, not the user's ControlMaster, where a first `-N` would fork a
+    /// master lotar can't stop and that keeps the host from idling (DEV-990).
+    pub fn own_connection() -> [&'static str; 4] {
+        ["-o", "ControlMaster=no", "-o", "ControlPath=none"]
+    }
+
     /// `core.sshCommand` for git, so a push or fetch takes the same route.
     pub fn git_ssh_command() -> String {
         let mut parts = vec![quote(&Self::program().to_string_lossy())];
@@ -131,6 +138,7 @@ impl Forward {
             std::net::TcpListener::bind("127.0.0.1:0").and_then(|listener| listener.local_addr()).map_err(|err| format!("no free local port: {err}"))?.port();
         let mut child = Command::new(Ssh::program())
             .args(Ssh::options())
+            .args(Ssh::own_connection())
             .args(["-N", "-o", "ExitOnForwardFailure=yes", "-L"])
             .arg(format!("127.0.0.1:{local}:{host}:{port}"))
             .arg(&ssh.target)
@@ -201,14 +209,6 @@ pub(crate) fn route_thread(thread: &str, ssh: &Ssh) {
 /// The host a thread runs on, if it is one of a host job.
 pub(crate) fn thread_route(thread: &str) -> Option<Ssh> {
     THREAD_ROUTES.lock().ok()?.get(thread).cloned()
-}
-
-/// The hosts threads run on.
-pub(crate) fn routed_hosts() -> Vec<Ssh> {
-    let mut hosts: Vec<Ssh> = THREAD_ROUTES.lock().map(|routes| routes.values().cloned().collect()).unwrap_or_default();
-    hosts.sort_by(|a, b| a.target.cmp(&b.target));
-    hosts.dedup();
-    hosts
 }
 
 /// Learn the threads of saved host jobs, so a later process routes them too.

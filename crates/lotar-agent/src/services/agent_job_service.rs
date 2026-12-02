@@ -4991,6 +4991,11 @@ struct WaitingOnHost {
     hosted: hosted::Hosted,
 }
 
+/// The hosts, by name, where a host job's thread waits for an answer (DEV-990).
+fn hosts_waited_on() -> Vec<String> {
+    WAITING_ON_HOST.lock().map(|waiting| waiting.values().map(|entry| entry.hosted.name.clone()).collect()).unwrap_or_default()
+}
+
 fn wait_on_host(ticket_id: &str, job_id: &str, thread: Option<String>, hosted: hosted::Hosted) {
     if let Ok(mut waiting) = WAITING_ON_HOST.lock() {
         waiting.insert(ticket_id.to_string(), WaitingOnHost { job_id: job_id.to_string(), thread, question: None, hosted });

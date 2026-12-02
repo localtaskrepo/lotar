@@ -529,6 +529,7 @@ impl Bridge {
         ssh.run(&format!("rm -f {}", quote(&remote)))?;
         let mut child = Command::new(Ssh::program())
             .args(Ssh::options())
+            .args(Ssh::own_connection())
             .args(["-N", "-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes", "-R"])
             .arg(format!("{remote}:{}", local.display()))
             .arg(&ssh.target)

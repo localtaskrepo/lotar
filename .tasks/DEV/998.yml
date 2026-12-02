@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-02T21:07:23.112172+00:00
-modified: 2026-12-05T03:40:32.314201+00:00
+modified: 2026-12-05T05:13:57.413075+00:00
 relationships:
   related:
   - DEV-901
@@ -21,6 +21,7 @@ relationships:
   - DEV-1026
   - DEV-1045
   - DEV-966
+  - DEV-1041
 comments:
 - date: 2026-12-02T21:20:58.048443+00:00
   author: automation
@@ -990,3 +991,8 @@ history:
   - field: tags
     old: health, live-pending
     new: health
+- at: 2026-12-05T05:13:57.413075+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1041"]}'

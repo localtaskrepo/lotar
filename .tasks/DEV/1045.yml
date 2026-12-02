@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T03:02:40.295904+00:00
-modified: 2026-12-05T03:02:42.000098+00:00
+modified: 2026-12-05T05:13:57.408387+00:00
 relationships:
   related:
   - DEV-873
   - DEV-966
   - DEV-978
   - DEV-998
+  - DEV-1041
 description: |-
   `smoke/tests/ui.relationships.smoke.spec.ts` "preserves plot height and page/plot scroll through a delayed root reload" fails again with the DEV-873 symptom: `plotTop` moves 262 px (`expected 262 to be less than 2`, line 1346).
 
@@ -36,3 +37,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-05T05:13:57.408387+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1041"]}'

@@ -31,6 +31,8 @@ pub(super) struct Thread {
     agent: Option<String>,
     thread: String,
     ended_at: String,
+    /// The agent host the thread runs on, by name (DEV-901).
+    host: Option<String>,
 }
 
 /// Each thread of the tasks directory's ended `t3` jobs, whatever their outcome, by ticket and oldest job first.
@@ -51,6 +53,7 @@ pub(super) fn threads(tasks_dir: &Path) -> BTreeMap<String, Vec<Thread>> {
                 agent: job.header.agent_profile,
                 thread: thread.clone(),
                 ended_at: status.at,
+                host: job.header.host,
             };
             by_thread.insert(thread, kept);
         }
@@ -63,6 +66,32 @@ pub(super) fn threads(tasks_dir: &Path) -> BTreeMap<String, Vec<Thread>> {
         threads.sort_by(|a, b| a.ended_at.cmp(&b.ended_at));
     }
     by_ticket
+}
+
+/// A job thread on an agent host, with the newest job that ran it (DEV-990).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct HostThread {
+    /// The host's name.
+    pub(super) host: String,
+    pub(super) thread: String,
+    /// The newest job's id: a job that continues the thread is new work there.
+    pub(super) job: String,
+}
+
+impl HostThread {
+    /// The thread and its newest job, as lotar notes what a host's list showed of it.
+    pub(super) fn key(&self) -> String {
+        format!("{} {}", self.thread, self.job)
+    }
+}
+
+/// The threads of the tasks directory's ended `t3` jobs on agent hosts (DEV-990).
+pub(super) fn hosted_threads(tasks_dir: &Path) -> Vec<HostThread> {
+    threads(tasks_dir)
+        .into_values()
+        .flatten()
+        .filter_map(|thread| Some(HostThread { host: thread.host?, job: thread.job.map(|(id, _)| id).unwrap_or_default(), thread: thread.thread }))
+        .collect()
 }
 
 /// Whether a thread `t3 thread list` shows with `status` has no run going, so
@@ -138,21 +167,16 @@ pub(super) fn settle_superseded(tasks_dir: &Path, ticket_id: &str, own: Option<&
 /// archived ones (DEV-941). A done ticket's job threads no job log names count
 /// too ([`unlogged`]). Past `deadline` none is settled any more: the next look
 /// settles those.
-pub(super) fn settle(tasks_dir: &Path, mut threads: BTreeMap<String, Vec<Thread>>, listed: &HashMap<String, resumed::Listed>, deadline: Option<Instant>) {
-    for thread in unlogged(tasks_dir, &threads, listed) {
+pub(super) fn settle(tasks_dir: &Path, mut threads: BTreeMap<String, Vec<Thread>>, listed: &resumed::Listing, deadline: Option<Instant>) {
+    for thread in unlogged(tasks_dir, &threads, &listed.threads) {
         threads.entry(thread.ticket_id.clone()).or_default().insert(0, thread);
     }
     for (ticket_id, threads) in threads {
-        let unsettled = |thread: &Thread| listed.get(&thread.thread).filter(|shown| !shown.settled).map(|shown| shown.status.as_str());
-        if !threads.iter().any(|thread| unsettled(thread).is_some_and(ended)) {
+        if !threads.iter().any(|thread| listed.get(&thread.thread).is_some_and(|shown| !shown.settled && ended(&shown.status))) {
             continue;
         }
         let done = ticket_done_state(tasks_dir, &ticket_id) == Some(true);
-        let kept = |thread: &&Thread| unsettled(thread).is_some_and(|status| if done { ended(status) } else { status == "completed" });
-        let upto =
-            if done { threads.len() } else { threads.iter().rposition(|thread| listed.get(&thread.thread).is_none_or(|shown| shown.settled)).unwrap_or(0) };
-        let due: Vec<(&Thread, &resumed::Listed)> =
-            threads[..upto].iter().filter(kept).filter_map(|thread| listed.get(&thread.thread).map(|shown| (thread, shown))).collect();
+        let due = due(&threads, listed, done);
         if !due.is_empty() && !settle_ticket(tasks_dir, &ticket_id, &due, deadline) {
             if std::env::var("LOTAR_TEST_SILENT").as_deref() != Ok("1") {
                 eprintln!("[lotar] Settling kept T3 Code threads took its time as the job ended: the next look settles the rest.");
@@ -160,6 +184,25 @@ pub(super) fn settle(tasks_dir: &Path, mut threads: BTreeMap<String, Vec<Thread>
             return;
         }
     }
+}
+
+/// The ticket's `threads`, oldest job first, that are due to be settled, with
+/// what `listed` shows of them: on a `done` ticket the unsettled ones whose
+/// run ended, else the unsettled completed ones before the newest settled or
+/// unlisted one. A thread `listed` names unknown, on a host it didn't ask
+/// and no earlier list showed settled, is neither (DEV-990).
+fn due<'a>(threads: &'a [Thread], listed: &'a resumed::Listing, done: bool) -> Vec<(&'a Thread, &'a resumed::Listed)> {
+    let unknown = |thread: &Thread| listed.unknown.contains(&thread.thread);
+    let upto = if done {
+        threads.len()
+    } else {
+        threads.iter().rposition(|thread| !unknown(thread) && listed.get(&thread.thread).is_none_or(|shown| shown.settled)).unwrap_or(0)
+    };
+    threads[..upto]
+        .iter()
+        .filter_map(|thread| listed.get(&thread.thread).map(|shown| (thread, shown)))
+        .filter(|(_, shown)| !shown.settled && if done { ended(&shown.status) } else { shown.status == "completed" })
+        .collect()
 }
 
 /// The job threads `listed` shows that no job log names: unsettled, their run
@@ -183,7 +226,7 @@ fn unlogged(tasks_dir: &Path, logged: &BTreeMap<String, Vec<Thread>>, listed: &H
         }
         let profiles = crate::config::resolution::config_for_project(tasks_dir, Some(&ticket.project)).ok().map(|config| config.agent_profiles);
         let agent = words.next().and_then(|word| word.strip_suffix(':')).filter(|name| profiles.as_ref().is_some_and(|profiles| profiles.contains_key(*name)));
-        found.push(Thread { ticket_id, job: None, agent: agent.map(str::to_string), thread: id.clone(), ended_at: String::new() });
+        found.push(Thread { ticket_id, job: None, agent: agent.map(str::to_string), thread: id.clone(), ended_at: String::new(), host: None });
     }
     found.sort_by(|a, b| a.thread.cmp(&b.thread));
     found
@@ -291,4 +334,31 @@ fn note(tasks_dir: &Path, thread: &Thread, message: String) {
         transcript: None,
     };
     let _ = AgentLogService::append_event(&root, Some(logs_dir), job_id, entry);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Thread, due, resumed};
+    use std::collections::{HashMap, HashSet};
+
+    fn thread(id: &str, host: Option<&str>) -> Thread {
+        Thread { ticket_id: "DEV-1".to_string(), job: None, agent: None, thread: id.to_string(), ended_at: String::new(), host: host.map(str::to_string) }
+    }
+
+    fn due_ids(threads: &[Thread], unknown: &[&str]) -> Vec<String> {
+        let shown: HashMap<String, resumed::Listed> = [("mac".to_string(), resumed::Listed::of("completed", false))].into();
+        let listed = resumed::Listing { threads: shown, unknown: unknown.iter().map(|id| (*id).to_string()).collect::<HashSet<_>>() };
+        due(threads, &listed, false).into_iter().map(|(thread, _)| thread.thread.clone()).collect()
+    }
+
+    /// DEV-990: a newer thread on a host the list didn't ask, that no
+    /// earlier list showed settled, is unknown, so an older completed Mac
+    /// thread of the open ticket stays kept; one an earlier look showed
+    /// settled (or this look left out) settles it.
+    #[test]
+    fn a_thread_on_an_unlisted_host_does_not_settle_earlier_threads() {
+        let threads = [thread("mac", None), thread("dyson", Some("dyson"))];
+        assert!(due_ids(&threads, &["dyson"]).is_empty(), "dyson wasn't asked: its thread may still be unsettled");
+        assert_eq!(due_ids(&threads, &[]), ["mac"], "dyson's thread known settled: the earlier one goes too");
+    }
 }
