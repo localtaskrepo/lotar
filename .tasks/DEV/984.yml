@@ -1,11 +1,11 @@
 title: Name the step a slow job end work waits on, from the first 'end work took' line
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-02T03:49:58.447130+00:00
-modified: 2026-12-05T06:51:01.238685+00:00
+modified: 2026-12-05T20:37:13.941129+00:00
 relationships:
   depends_on:
   - DEV-969
@@ -21,6 +21,7 @@ comments:
     - Added depends-on DEV-969 and tag `waits`. Next: once DEV-969 is released and a merge job's end work runs slow again, `grep -l "The job's end work" <logs dir>/*.jsonl` on the merge workers names the step.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc8ec4776679fbe65806a37290ddca2f22a00a7e7f6917cf339df20075aa70b2
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A183bc35dab8077b7cb0086d8029dee382164a6f8be1787f4f7b5552fce6c7d2b
 description: |-
   Found in the DEV-969 review: DEV-969 adds log lines for slow end work (`crates/lotar-agent/src/services/agent_job_service/end_work.rs`) but couldn't name what job `job-20261201T160035.450Z-50`'s end work waited on for about 13 min. Its first "Done when" item stays open until a slow end work happens again.
 
@@ -86,3 +87,26 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-05T20:35:56.467546+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A183bc35dab8077b7cb0086d8029dee382164a6f8be1787f4f7b5552fce6c7d2b
+- at: 2026-12-05T20:36:41.578924+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T20:37:13.941129+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

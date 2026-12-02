@@ -209,3 +209,22 @@ fn agent_job_history_round_trips() {
     let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&cfg)).unwrap();
     assert_eq!(again.agent_job_history, cfg.agent_job_history);
 }
+
+#[test]
+fn agent_model_prices_merge_by_model_and_round_trip() {
+    let mut base = parse_global_from_yaml_str(
+        "agent:\n  model_prices:\n    opus: {input: 4, cache_read: 0.2, cache_write: 8, output: 20}\n    other: {input: 10, cache_read: 0, cache_write: 0, output: 50}\n    gpt-6.2-sol: {input: 2, cache_read: 0.1, cache_write: 2.5, output: 10}\n",
+    )
+    .unwrap();
+    let override_config = parse_global_from_yaml_str("agent.model_prices:\n  opus: {input: 2, cache_read: 0.1, cache_write: 4, output: 10}\n").unwrap();
+    lotar::config::resolution::merge_global_config(&mut base, override_config);
+    let flat = parse_global_from_yaml_str("agent_model_prices:\n  gpt-6.2-sol: {input: 2, cache_read: 0.1, output: 10}\n").unwrap();
+    lotar::config::resolution::merge_global_config(&mut base, flat);
+    assert_eq!(base.agent_model_prices["opus"].cost(1_000_000, 1_000_000, 1_000_000, 1_000_000), Some(16.1));
+    assert_eq!(base.agent_model_prices["other"].input, Some(10.0));
+    // The nearer entry, without cache_write, replaces the older one: those jobs go unpriced.
+    assert_eq!(base.agent_model_prices["gpt-6.2-sol"].cache_write, None);
+    assert_eq!(base.agent_model_prices["gpt-6.2-sol"].cost(1, 1, 1, 1), None);
+    let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&base)).unwrap();
+    assert_eq!(again.agent_model_prices, base.agent_model_prices);
+}

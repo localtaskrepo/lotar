@@ -10881,10 +10881,13 @@
           "usage": {
             "type": "object",
             "nullable": true,
-            "description": "What the job used, as its agent reports it (missing values were not reported): tokens and turns, and cost where the agent reports one.",
+            "description": "Runner-reported usage and, when a configured rate applies, the saved list-price estimate.",
             "properties": {
               "input_tokens": { "type": "integer", "description": "All input tokens, including cached ones" },
               "cached_input_tokens": { "type": "integer" },
+              "cache_write_tokens": { "type": "integer" },
+              "provider": { "type": "string" },
+              "list_price_cost_usd": { "type": "number" },
               "output_tokens": { "type": "integer" },
               "cost_usd": { "type": "number" },
               "turns": { "type": "integer" },

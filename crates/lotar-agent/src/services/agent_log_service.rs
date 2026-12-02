@@ -85,6 +85,9 @@ pub struct JobStatusLine {
     pub summary: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub usage: Option<crate::api_types::AgentJobUsage>,
+    /// Round classification at completion, including merges launched without a named profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_kind: Option<String>,
     /// The runner's session (a T3 Code thread id), for a later job that
     /// continues it (DEV-368).
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -288,6 +291,7 @@ impl AgentLogService {
                 exit_code,
                 summary,
                 usage: None,
+                round_kind: None,
                 session_id: None,
                 worktree_path: None,
                 worktree_branch: None,

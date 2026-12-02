@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-29T20:38:31.538515+00:00
-modified: 2026-12-05T20:20:22.599910+00:00
+modified: 2026-12-05T20:37:35.988424+00:00
 relationships:
   depends_on:
   - DEV-972
+  - DEV-1072
   related:
   - DEV-796
   - DEV-852
@@ -23,6 +24,7 @@ relationships:
   - DEV-1076
   - DEV-1008
   - DEV-1037
+  - DEV-1006
 comments:
 - date: 2026-11-29T20:57:04.654071+00:00
   author: claude
@@ -4702,6 +4704,32 @@ comments:
 - date: 2026-12-05T20:20:22.096380+00:00
   author: automation
   text: Waited 63 min for the machine's check lock, held by lotar's merge checks of DEV-1037 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1037 (pid 83722), since 18:21 UTC; the merge agent starts now.
+- date: 2026-12-05T20:34:55.808171+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-949 is on `main` (`ad571c8c9`) and on origin.
+
+    - Rebased `agent/DEV-949` onto `main` (`ee2fa144e`) with no conflicts, then ran `npm ci` and all three checks on the rebased commits. All passed: lint, `test:agent` and smoke (420 tests in 120 files).
+    - `git merge --ff-only` worked. The main checkout's `.tasks` changes were folded into the last commit, which is now `ad571c8c9`.
+    - No automation or config files changed, so `lotar trust` wasn't needed.
+    - Pushed `ee2fa144e..ad571c8c9` to origin; the push hooks passed.
+  report:
+    commits:
+    - hash: 24e78dae2
+      what: a question identical to an open one posts nothing
+    - hash: ad571c8c9
+      what: report skipped automation questions, typed REST response (with .tasks updates)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Completion rule runs delivery (release live step)
+- date: 2026-12-05T20:37:35.988424+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2df9aeb6e76c9a9b032f1cc2ff6762f1819bc233f223d70c5210210356cce55d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73b709212b238c95f1363b0175bee389f7cb791104f84815d0a6549ce1aacaf3
@@ -4720,6 +4748,8 @@ description: |-
   - [ ] Asking an identical open question again writes nothing and reports the open one; a test covers the CLI, automation and MCP paths.
   - [ ] A question that differs in text or keys, or repeats an answered or withdrawn one, is posted.
   - [ ] docs/help/comment.md describes it.
+tags:
+- live-pending
 history:
 - at: 2026-11-29T20:38:31.911970+00:00
   actor: claude
@@ -10004,3 +10034,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-05T20:34:55.808171+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T20:35:03.309249+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-05T20:35:46.042967+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1006"]}'
+- at: 2026-12-05T20:37:30.659595+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-05T20:37:35.988424+00:00
+  actor: automation
+  changes:
+  - field: comment_added

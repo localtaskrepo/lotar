@@ -247,6 +247,23 @@ When an MCP session ends (or reloads after an upgrade), it cancels and finishes 
 
 `lotar serve` shows every job live, whichever process runs it. A job it runs itself streams its events from memory. For the others it follows the job logs (see [Notes](#notes)): each new complete line becomes the same `agent_job_*` SSE event the job's own process sends, with the same `sequence` and the job's fields from the log's header and latest status line, within about a second. So the Agents page, the task panel's Timeline tab and the board's activity pill show the messages, tool lines, questions and end of a queue-worker, `agent run --wait` or MCP job without a reload. Lines already in a log when the server starts are not sent again. The log folders followed are the ones configured when the server starts; with logging `off` the server doesn't see other processes' jobs at all. A question of such a job shows (the activity pill says **Asks**), but only the job's own process can answer it: its card has no buttons. After a reload too: while the last line of a running job's log is its `agent_job_question` and no end follows, `GET /api/jobs` and `GET /api/jobs/get?id=<JOB_ID>` give the job a `question` whose `title` is that line's message, with no `options` and an empty `request`.
 
+### Job costs
+
+`lotar agent status <JOB_ID>` and `lotar agent list-jobs --format json` show the finished job's usage. In JSON, `usage.input_tokens` includes all input, with `cached_input_tokens` for cache reads and `cache_write_tokens` for cache writes. The job also carries its configured `model` and `usage.provider`.
+
+Configure rates in global YAML, using the exact model name the job runs with, such as `opus` if the profile uses that alias. Each value is USD per million tokens. This example uses [Claude standard rates with one-hour cache writes](https://platform.claude.com/docs/en/about-claude/pricing).
+
+```yaml
+agent:
+  model_prices:
+    opus: {input: 4, cache_read: 0.20, cache_write: 8, output: 20}
+    sonnet: {input: 2, cache_read: 0.10, cache_write: 4, output: 10}
+```
+
+LoTaR applies the configured flat rates to the uncached input, cache reads, cache writes and output separately. The result is saved as `usage.list_price_cost_usd` at job completion. `usage.cost_usd` still carries the runner's cost when it reports one and is the value used for `max_budget_usd`. Jobs whose model has no entry with all four rates, or that lack complete reports, including T3 jobs and jobs another lotar process took over after the first one exited, have no list-price estimate. The estimate uses the job’s start-time configuration and the usage its runner exposes. It represents standard API rates for comparison.
+
+`lotar --format json show <TASK_ID>` includes `agent_cost` with `job_count`, `priced_job_count`, `list_price_cost_usd` and the same counters and sum in `by_kind`. The kinds are fix, review, merge, triage and other. The counts cover retained terminal job logs, including earlier ticket IDs after a move. A sum is `null` when none of the counted jobs could be priced. `agent list-jobs` skips a log folder it cannot read, with a warning, and lists the others. Logging and retention determine how much history is available.
+
 ### Jobs whose process died
 
 In `GET /api/jobs`, `/api/jobs/get` and `/api/jobs/logs`, an unfinished job whose LoTaR process has exited has `orphaned_since`. It gives the last logged event time, or the registry start time when no event is available. The process's exact exit time is unknown. The field clears on takeover or when the log records a final status. The existing `status` still describes the job lifecycle. Use the job snapshot for current orphaning and `agent_job_orphaned` for the takeover notification.

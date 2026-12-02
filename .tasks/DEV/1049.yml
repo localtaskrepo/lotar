@@ -1,11 +1,11 @@
 title: config set --project and a failed comment create projects and config that don't exist
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T06:27:26.302446+00:00
-modified: 2026-12-05T20:22:44.582262+00:00
+modified: 2026-12-05T20:39:12.297557+00:00
 relationships:
   related:
   - DEV-968
@@ -51,3 +51,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ac20a67f7c85e07486e9cbabac748285fed1c2ee3c855dc3e39202f6dd00f810f
+- at: 2026-12-05T20:39:12.297557+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -135,6 +135,7 @@ struct AgentJobRecord {
     model: Option<String>,
     effort: Option<String>,
     usage: Option<crate::api_types::AgentJobUsage>,
+    incomplete_token_usage: bool,
     question: Option<crate::api_types::AgentJobQuestion>,
     stalled_since: Option<String>,
     is_merge_job: bool,
@@ -686,6 +687,7 @@ impl AgentJobService {
                         model: job_model.clone(),
                         effort: job_effort.clone(),
                         usage: None,
+                        incomplete_token_usage: false,
                         question: None,
                         stalled_since: None,
                         is_merge_job,
@@ -1214,6 +1216,42 @@ fn queued_job(id: String, req: AgentJobCreateRequest, profile: AgentProfileDetai
 }
 
 impl AgentJobRecord {
+    fn price_usage(&mut self, config: &ResolvedConfig) {
+        if self.incomplete_token_usage {
+            return;
+        }
+        if let Some(usage) = self.usage.as_mut() {
+            usage.list_price_cost_usd = (|| {
+                let price = config.agent_model_prices.get(self.model.as_deref()?)?;
+                let read = usage.cached_input_tokens?;
+                let written = usage.cache_write_tokens?;
+                let input = usage.input_tokens?.checked_sub(read)?.checked_sub(written)?;
+                price.cost(input, read, written, usage.output_tokens?)
+            })();
+        }
+    }
+
+    fn round_kind(&self) -> &'static str {
+        if self.is_merge_job { "merge" } else { round_kind(self.agent_profile.as_deref()) }
+    }
+
+    fn log_status(&self) -> crate::services::agent_log_service::JobStatusLine {
+        crate::services::agent_log_service::JobStatusLine {
+            status: self.status.as_str().to_string(),
+            at: self.finished_at.clone().unwrap_or_else(time::now_rfc3339),
+            exit_code: self.exit_code,
+            summary: self.summary.clone(),
+            usage: self.usage.clone(),
+            round_kind: Some(self.round_kind().to_string()),
+            session_id: self.session_id.clone(),
+            worktree_path: self.worktree_path.clone(),
+            worktree_branch: self.worktree_branch.clone(),
+            ticket_commit: None,
+            agent_session: None,
+            resumes_at: None,
+        }
+    }
+
     fn to_dto(&self) -> AgentJob {
         AgentJob {
             id: self.id.clone(),
@@ -1251,13 +1289,77 @@ impl AgentJobRecord {
     }
 }
 
+/// Automation's variant profiles (e.g. review-after-claude) count toward their round.
+fn round_kind(profile: Option<&str>) -> &'static str {
+    match profile.unwrap_or_default().split('-').next() {
+        Some("fix") => "fix",
+        Some("review") => "review",
+        Some("merge") => "merge",
+        Some("triage") => "triage",
+        _ => "other",
+    }
+}
+
+#[derive(Default, serde::Serialize)]
+pub struct AgentCostTotal {
+    job_count: usize,
+    priced_job_count: usize,
+    list_price_cost_usd: Option<f64>,
+}
+
+impl AgentCostTotal {
+    fn add(&mut self, price: Option<f64>) {
+        self.job_count += 1;
+        if let Some(price) = price {
+            self.priced_job_count += 1;
+            self.list_price_cost_usd = Some(self.list_price_cost_usd.unwrap_or_default() + price);
+        }
+    }
+}
+
+#[derive(Default, serde::Serialize)]
+pub struct TicketAgentCost {
+    #[serde(flatten)]
+    total: AgentCostTotal,
+    by_kind: std::collections::BTreeMap<String, AgentCostTotal>,
+}
+
+/// Sum terminal records for this ticket, including its earlier IDs after moves.
+pub fn ticket_agent_cost(tasks_dir: &std::path::Path, task: &crate::api_types::TaskDTO) -> TicketAgentCost {
+    let root = workspace_root_of(tasks_dir);
+    let mut cost = TicketAgentCost::default();
+    let mut seen = std::collections::HashSet::new();
+    for dir in job_log_dirs(tasks_dir) {
+        let Ok(ids) = AgentLogService::list_logs(&root, &dir) else { continue };
+        for id in ids {
+            let Ok(Some(header)) = AgentLogService::load_header(&root, &dir, &id) else { continue };
+            let matches = |id| crate::storage::identity::aliases_match(&header.ticket_id, id);
+            if !matches(&task.id) && !task.moved_from.iter().any(|id| matches(id)) {
+                continue;
+            }
+            let Ok(Some(status)) = AgentLogService::load_status(&root, &dir, &id) else { continue };
+            if matches!(status.status.as_str(), "completed" | "failed" | "cancelled" | "paused") && seen.insert(id) {
+                let kind = status.round_kind.as_deref().unwrap_or_else(|| round_kind(header.agent_profile.as_deref()));
+                let price = status.usage.and_then(|usage| usage.list_price_cost_usd);
+                cost.total.add(price);
+                cost.by_kind.entry(kind.to_string()).or_default().add(price);
+            }
+        }
+    }
+    cost
+}
+
+fn job_record(id: &str) -> Option<AgentJobRecord> {
+    JOB_REGISTRY.lock().ok()?.jobs.get(id).map(|state| state.record.clone())
+}
+
 fn get_job_dto(id: &str) -> Option<AgentJob> {
     let registry = JOB_REGISTRY.lock().ok()?;
     registry.jobs.get(id).map(|state| state.record.to_dto())
 }
 
 /// The log folders the tasks directory's projects write to (`agent_logs_dir` can differ per project).
-fn job_log_dirs(tasks_dir: &std::path::Path) -> Vec<String> {
+pub fn job_log_dirs(tasks_dir: &std::path::Path) -> Vec<String> {
     let mut projects = vec![None];
     projects.extend(crate::utils::filesystem::list_visible_subdirs(tasks_dir).into_iter().map(|(prefix, _)| Some(prefix)));
     let mut dirs: Vec<String> = Vec::new();
@@ -2832,6 +2934,9 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
                     model: header.as_ref().and_then(|header| header.model.clone()),
                     effort: header.as_ref().and_then(|header| header.effort.clone()),
                     usage: None,
+                    // The exited process held the earlier turns' counts: pricing only the
+                    // continuation would pass a part for the whole (DEV-1006).
+                    incomplete_token_usage: true,
                     question: None,
                     stalled_since: None,
                     is_merge_job,
@@ -3020,7 +3125,7 @@ fn resume_session_to_end(
                 return;
             }
             match run_again_in_new_session(job_id, tasks_dir) {
-                Some(note) => end_unfinished_job(job_id, ticket_id, format!("{message}. {note}"), true, None, tasks_dir),
+                Some(note) => end_unfinished_job(job_id, ticket_id, &format!("{message}. {note}"), true, None, tasks_dir),
                 None => update_job_failure(job_id, ticket_id, message, tasks_dir),
             }
             return;
@@ -3087,7 +3192,7 @@ fn resume_session_to_end(
                 };
                 match held {
                     None => match run_again_in_new_session(job_id, tasks_dir) {
-                        Some(note) => end_unfinished_job(job_id, ticket_id, format!("{message}. {note}"), true, None, tasks_dir),
+                        Some(note) => end_unfinished_job(job_id, ticket_id, &format!("{message}. {note}"), true, None, tasks_dir),
                         None => update_job_failure(job_id, ticket_id, message, tasks_dir),
                     },
                     Some(held) => {
@@ -4784,7 +4889,7 @@ fn run_job(
             finish_on_host(&job_id, &ticket_id, hosted, RunEnd::Stopped, &name);
         }
         if paused {
-            end_unfinished_job(&job_id, &ticket_id, note, true, None, &tasks_dir);
+            end_unfinished_job(&job_id, &ticket_id, &note, true, None, &tasks_dir);
         } else {
             update_job_failure(&job_id, &ticket_id, note, &tasks_dir);
         }
@@ -6570,6 +6675,9 @@ fn drive_session(
             state.antigravity_usage = Some(agy_readings.clone());
         });
     }
+    if matches!(end, RunEnd::Failed(_) | RunEnd::Stopped) {
+        update_job(job_id, |state| state.record.incomplete_token_usage = true);
+    }
     end
 }
 
@@ -6611,6 +6719,25 @@ impl TurnControl for harnessmux::Session {
 
     fn idle(&self) -> bool {
         block_on(self.status()).is_ok_and(|status| status.turn.is_none() && status.queued == 0)
+    }
+}
+
+/// A finished turn's token counts, with `input_tokens` the whole prompt, cache reads and writes included.
+/// Claude and Codex report uncached input apart from the cache buckets; other agents, such as Copilot,
+/// report the whole prompt as input already (DEV-1006).
+fn turn_usage(agent: &str, usage: &harnessmux::Usage, cache_write_tokens: Option<u64>) -> crate::api_types::AgentJobUsage {
+    let disjoint = matches!(agent, "claude" | "codex");
+    crate::api_types::AgentJobUsage {
+        input_tokens: match (usage.input_tokens, usage.cached_input_tokens, cache_write_tokens) {
+            (None, None, None) => None,
+            (input, read, written) if disjoint => Some(input.unwrap_or(0).saturating_add(read.unwrap_or(0)).saturating_add(written.unwrap_or(0))),
+            (input, _, _) => input,
+        },
+        cached_input_tokens: usage.cached_input_tokens,
+        cache_write_tokens,
+        output_tokens: usage.output_tokens,
+        turns: Some(1),
+        ..Default::default()
     }
 }
 
@@ -6858,18 +6985,17 @@ fn drive_turns(
             }
             EventBody::Notice { text } => progress(text),
             EventBody::TurnFinished { stop_reason, usage } => {
-                let usage = crate::api_types::AgentJobUsage {
-                    input_tokens: match (usage.input_tokens, usage.cached_input_tokens) {
-                        (None, None) => None,
-                        (input, cached) => Some(input.unwrap_or(0) + cached.unwrap_or(0)),
-                    },
-                    cached_input_tokens: usage.cached_input_tokens,
-                    output_tokens: usage.output_tokens,
-                    cost_usd: usage.cost_usd.or(meter.turn.take()),
-                    turns: Some(1),
-                    ..Default::default()
-                };
-                update_job(job_id, |state| state.record.usage.get_or_insert_with(Default::default).add(&usage));
+                // harnessmux 0.5 exposes cache writes only on the raw ACP response.
+                let cache_write_tokens = event.raw.as_ref().and_then(|raw| raw.pointer("/usage/cachedWriteTokens")).and_then(serde_json::Value::as_u64);
+                let complete =
+                    usage.input_tokens.is_some() && usage.cached_input_tokens.is_some() && cache_write_tokens.is_some() && usage.output_tokens.is_some();
+                let usage = crate::api_types::AgentJobUsage { cost_usd: usage.cost_usd.or(meter.turn.take()), ..turn_usage(agent, &usage, cache_write_tokens) };
+                update_job(job_id, |state| {
+                    state.record.incomplete_token_usage |= !complete;
+                    let recorded = state.record.usage.get_or_insert_with(Default::default);
+                    recorded.provider = Some(usage_source.provider.clone());
+                    recorded.add(&usage);
+                });
                 waiting = stop_reason == harnessmux::StopReason::WaitingForAnswer;
                 completed = stop_reason == harnessmux::StopReason::EndTurn;
                 exit_code = match stop_reason {
@@ -6890,7 +7016,10 @@ fn drive_turns(
             }
             EventBody::TurnFailed { error, kind, resets_at, retryable } => {
                 let failure = harnessmux::Failure { error: error.clone(), kind, resets_at, retryable };
-                update_job(job_id, |state| state.runner_errors.push(failure.clone()));
+                update_job(job_id, |state| {
+                    state.runner_errors.push(failure.clone());
+                    state.record.incomplete_token_usage = true;
+                });
                 progress(error);
                 exit_code = 1;
             }
@@ -7214,19 +7343,7 @@ fn finalize_cancelled_job(job_id: &str) {
         &record.workspace_root,
         record.agent_logs_dir.as_deref(),
         job_id,
-        crate::services::agent_log_service::JobStatusLine {
-            status: "cancelled".to_string(),
-            at: record.finished_at.clone().unwrap_or_default(),
-            exit_code: record.exit_code,
-            summary: record.summary.clone(),
-            usage: record.usage.clone(),
-            session_id: record.session_id.clone(),
-            worktree_path: record.worktree_path.clone(),
-            worktree_branch: record.worktree_branch.clone(),
-            ticket_commit: None,
-            agent_session: agent_session.clone(),
-            resumes_at: None,
-        },
+        crate::services::agent_log_service::JobStatusLine { agent_session: agent_session.clone(), ..record.log_status() },
     );
     // harnessmux can't interrupt a T3 Code thread, so its run went on after the cancel (DEV-899).
     if record.runner == AgentRunnerKind::T3.as_str()
@@ -7617,6 +7734,7 @@ fn finalize_job(
         if state.record.status == AgentJobStatus::Cancelled {
             return;
         }
+        state.record.price_usage(config);
         state.record.exit_code = exit_code;
         state.record.finished_at = Some(now.clone());
         state.record.status = match (success, paused.is_some()) {
@@ -7643,49 +7761,10 @@ fn finalize_job(
         return;
     }
 
-    // Write final status to persistent log (if logging is enabled)
-    let status_str = if success {
-        "completed"
-    } else if paused.is_some() {
-        "paused"
-    } else {
-        "failed"
-    };
-    let (summary, workspace_root, logs_dir, usage, session_id, worktree_path, worktree_branch) = if let Ok(registry) = JOB_REGISTRY.lock() {
-        if let Some(state) = registry.jobs.get(job_id) {
-            (
-                state.record.summary.clone(),
-                state.record.workspace_root.clone(),
-                state.record.agent_logs_dir.clone(),
-                state.record.usage.clone(),
-                state.record.session_id.clone(),
-                state.record.worktree_path.clone(),
-                state.record.worktree_branch.clone(),
-            )
-        } else {
-            (None, tasks_dir.to_path_buf(), None, None, None, None, None)
-        }
-    } else {
-        (None, tasks_dir.to_path_buf(), None, None, None, None, None)
-    };
-    let _ = AgentLogService::write_status_with_usage(
-        &workspace_root,
-        logs_dir.as_deref(),
-        job_id,
-        crate::services::agent_log_service::JobStatusLine {
-            status: status_str.to_string(),
-            at: time::now_rfc3339(),
-            exit_code,
-            summary,
-            usage,
-            session_id,
-            worktree_path,
-            worktree_branch,
-            ticket_commit,
-            agent_session,
-            resumes_at,
-        },
-    );
+    if let Some(record) = job_record(job_id) {
+        let status = crate::services::agent_log_service::JobStatusLine { ticket_commit, agent_session, resumes_at, ..record.log_status() };
+        let _ = AgentLogService::write_status_with_usage(&record.workspace_root, record.agent_logs_dir.as_deref(), job_id, status);
+    }
 
     let job_context = job_context_for(job_id).map(|context| AutomationJobContext { pause: opened_pause.map(|reason| reason.as_str().to_string()), ..context });
     let mut registry = JOB_REGISTRY.lock().ok();
@@ -8140,7 +8219,7 @@ fn update_job_failure(job_id: &str, ticket_id: &str, message: String, tasks_dir:
         .and_then(|(reason, line)| pause_queue(job_id, tasks_dir, reason, &line, false).map(|(note, opened)| (note, opened.then_some(reason))));
     let paused = pause.is_some();
     let (message, opened) = pause.unwrap_or((message, None));
-    end_unfinished_job(job_id, ticket_id, message, paused, opened, tasks_dir);
+    end_unfinished_job(job_id, ticket_id, &message, paused, opened, tasks_dir);
 }
 
 /// Queue a taken-over job whose session can't be resumed to run again
@@ -8164,7 +8243,7 @@ fn run_again_in_new_session(job_id: &str, tasks_dir: &std::path::Path) -> Option
 /// End a job that didn't finish: failed, or paused when it runs again.
 /// A paused job runs its `job_paused` rules, a failed one its `job_failed` rules;
 /// `opened` is the queue pause it opened.
-fn end_unfinished_job(job_id: &str, ticket_id: &str, message: String, paused: bool, opened: Option<PauseReason>, tasks_dir: &std::path::Path) {
+fn end_unfinished_job(job_id: &str, ticket_id: &str, message: &str, paused: bool, opened: Option<PauseReason>, tasks_dir: &std::path::Path) {
     let now = time::now_rfc3339();
     let mut failed = false;
     update_job(job_id, |state| {
@@ -8174,26 +8253,17 @@ fn end_unfinished_job(job_id: &str, ticket_id: &str, message: String, paused: bo
         failed = true;
         state.record.status = if paused { AgentJobStatus::Paused } else { AgentJobStatus::Failed };
         state.record.finished_at = Some(now.clone());
-        state.record.last_message = Some(message.clone());
-        state.record.summary = Some(message.clone());
-        record_and_emit(state, if paused { "agent_job_paused" } else { "agent_job_failed" }, Some(message.clone()));
+        state.record.last_message = Some(message.to_owned());
+        state.record.summary = Some(message.to_owned());
+        record_and_emit(state, if paused { "agent_job_paused" } else { "agent_job_failed" }, Some(message.to_owned()));
     });
     if !failed {
         return;
     }
 
-    // Write final status to persistent log (if logging is enabled)
-    let (workspace_root, logs_dir) = if let Ok(registry) = JOB_REGISTRY.lock() {
-        if let Some(state) = registry.jobs.get(job_id) {
-            (state.record.workspace_root.clone(), state.record.agent_logs_dir.clone())
-        } else {
-            (tasks_dir.to_path_buf(), None)
-        }
-    } else {
-        (tasks_dir.to_path_buf(), None)
-    };
-    let status = if paused { "paused" } else { "failed" };
-    let _ = AgentLogService::write_status(&workspace_root, logs_dir.as_deref(), job_id, status, &now, None, Some(message));
+    if let Some(record) = job_record(job_id) {
+        let _ = AgentLogService::write_status_with_usage(&record.workspace_root, record.agent_logs_dir.as_deref(), job_id, record.log_status());
+    }
 
     let mut registry = JOB_REGISTRY.lock().ok();
     if let Some(ref mut registry) = registry
@@ -10137,6 +10207,7 @@ mod tests {
                 model: None,
                 effort: None,
                 usage: None,
+                incomplete_token_usage: false,
                 question: None,
                 stalled_since: None,
                 is_merge_job: false,
@@ -10573,6 +10644,7 @@ mod tests {
             exit_code: Some(0),
             summary: Some("Review passed".to_string()),
             usage: None,
+            round_kind: None,
             session_id: None,
             worktree_path: None,
             worktree_branch: None,
@@ -10655,6 +10727,47 @@ mod tests {
         assert!(events.iter().any(|event| event.kind == "agent_job_orphaned"), "{events:?}");
         let reason = job.summary.or(job.last_message).unwrap_or_default();
         assert!(reason.contains("exited before the job ended, before it started the t3 session"), "{reason}");
+    }
+
+    /// The exited process held the turns it reported; the continuation's counts alone get no list price (DEV-1006).
+    #[test]
+    fn a_taken_over_job_saves_no_list_price() {
+        let queue = tempdir().expect("queue dir");
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+        let workspace = tempdir().expect("temp dir");
+        let tasks_dir = workspace.path().join(".tasks");
+        fs::create_dir_all(&tasks_dir).expect("tasks dir");
+        let job_id = "job-dev1006-taken-over";
+        let record = crate::services::agent_active_jobs::ActiveJob { session_id: None, ..orphan_record(job_id, Some("fix"), false) };
+        crate::services::agent_active_jobs::register(&tasks_dir, &record);
+
+        AgentJobService::recover_orphaned_jobs(&tasks_dir);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while AgentJobService::get_job(job_id).is_none_or(|job| job.status == "running") {
+            assert!(std::time::Instant::now() < deadline, "the taken-over job ends");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+
+        let mut record = job_record(job_id).expect("taken over");
+        record.model = Some("opus".to_string());
+        record.usage = Some(crate::api_types::AgentJobUsage {
+            input_tokens: Some(10),
+            cached_input_tokens: Some(2),
+            cache_write_tokens: Some(3),
+            output_tokens: Some(5),
+            ..Default::default()
+        });
+        let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+        let rate = Some(1.0);
+        config
+            .agent_model_prices
+            .insert("opus".to_string(), crate::config::types::AgentModelPrice { input: rate, cache_read: rate, cache_write: rate, output: rate });
+        let mut fresh = AgentJobRecord { incomplete_token_usage: false, ..record.clone() };
+        fresh.price_usage(&config);
+        assert!(fresh.usage.and_then(|usage| usage.list_price_cost_usd).is_some(), "the same counts in the job's own process get a price");
+        record.price_usage(&config);
+        assert_eq!(record.usage.and_then(|usage| usage.list_price_cost_usd), None);
     }
 
     #[test]
@@ -11794,5 +11907,26 @@ mod dev782_logged_question_tests {
         let ended: JobStatusLine = serde_json::from_value(serde_json::json!({"status": "completed", "at": "2026-11-22T10:01:00Z"})).expect("status");
         assert!(job(asks.clone(), Some(ended), true).is_none(), "an end status clears it");
         assert!(job(asks, None, false).is_none(), "a job no live process holds asks nothing");
+    }
+}
+
+#[cfg(test)]
+mod turn_usage_tests {
+    use super::turn_usage;
+
+    fn usage(input: u64, read: u64, output: u64) -> harnessmux::Usage {
+        harnessmux::Usage { input_tokens: Some(input), cached_input_tokens: Some(read), output_tokens: Some(output), ..Default::default() }
+    }
+
+    /// DEV-1006: the counts of harnessmux 0.5.0's recordings (`copilot-one-turn`, `claude-two-turns`, `codex-two-turns`).
+    #[test]
+    fn input_holds_the_whole_prompt_for_each_agent() {
+        let copilot = turn_usage("copilot", &usage(16_148, 0, 5), Some(16_145));
+        assert_eq!((copilot.input_tokens, copilot.cached_input_tokens, copilot.cache_write_tokens), (Some(16_148), Some(0), Some(16_145)));
+        let claude = turn_usage("claude", &usage(2, 27_392, 56), Some(11_520));
+        assert_eq!(claude.input_tokens, Some(38_914));
+        let codex = turn_usage("codex", &usage(12_919, 13_440, 5), Some(0));
+        assert_eq!(codex.input_tokens, Some(26_359));
+        assert_eq!(turn_usage("claude", &harnessmux::Usage::default(), None).input_tokens, None);
     }
 }

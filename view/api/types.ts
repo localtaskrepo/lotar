@@ -1514,6 +1514,7 @@ export interface ResolvedConfigDTO {
     agent_disk_gate?: AgentDiskGateConfig
     agent_provider_gate?: AgentProviderGateConfig
     agent_job_history?: AgentJobHistoryConfig
+    agent_model_prices?: Record<string, { input?: number; cache_read?: number; cache_write?: number; output?: number }>
     agent_hosts?: Record<string, AgentHostConfig>
     sprint_defaults?: SprintDefaultsConfig
     sprint_notifications?: { enabled: boolean }
@@ -1878,6 +1879,9 @@ export interface AgentJobUsage {
     /** All input tokens, including cached ones. */
     input_tokens?: number
     cached_input_tokens?: number
+    cache_write_tokens?: number
+    provider?: string
+    list_price_cost_usd?: number
     output_tokens?: number
     cost_usd?: number
     turns?: number

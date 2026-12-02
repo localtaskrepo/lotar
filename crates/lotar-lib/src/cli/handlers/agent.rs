@@ -153,16 +153,17 @@ impl AgentHandler {
             return Ok(());
         }
 
-        // Fall back to persisted log file (if logging is enabled)
-        let (workspace_root, logs_dir) = get_logs_config(resolver);
-        let Some(logs_dir) = logs_dir else {
-            return Err(format!("Job '{}' not found (agent logging is off)", id));
-        };
+        let workspace_root = resolver.path.parent().unwrap_or(&resolver.path);
+        let dirs = agent_job_service::job_log_dirs(&resolver.path);
+        if dirs.is_empty() {
+            return Err(format!("Job '{id}' not found (agent logging is off)"));
+        }
+        let (logs_dir, header) = dirs
+            .into_iter()
+            .find_map(|dir| AgentLogService::load_header(workspace_root, &dir, id).ok().flatten().map(|header| (dir, header)))
+            .ok_or_else(|| format!("Job '{id}' not found"))?;
 
-        let header =
-            AgentLogService::load_header(&workspace_root, &logs_dir, id).map_err(|e| e.to_string())?.ok_or_else(|| format!("Job '{}' not found", id))?;
-
-        let status = AgentLogService::load_status(&workspace_root, &logs_dir, id).map_err(|e| e.to_string())?;
+        let status = AgentLogService::load_status(workspace_root, &logs_dir, id).map_err(|e| e.to_string())?;
 
         if matches!(renderer.format, OutputFormat::Json) {
             let job = serde_json::json!({
@@ -178,7 +179,8 @@ impl AgentHandler {
                 "worktree_branch": header.worktree_branch,
                 "model": header.model,
                 "effort": header.effort,
-                "usage": status.as_ref().and_then(|s| s.usage.clone()),
+                "usage": status.as_ref().and_then(|s| s.usage.as_ref()),
+                "round_kind": status.as_ref().and_then(|s| s.round_kind.as_deref()),
             });
             renderer.emit_json(&serde_json::json!({ "job": job }));
             return Ok(());
@@ -374,34 +376,34 @@ impl AgentHandler {
         for pause in pauses.iter().filter(|_| !matches!(renderer.format, OutputFormat::Json)) {
             renderer.emit_warning(format!("The agent queue is {}.", pause.summary()));
         }
-        let (workspace_root, logs_dir) = get_logs_config(resolver);
-        let Some(logs_dir) = logs_dir else {
-            if matches!(renderer.format, OutputFormat::Json) {
-                renderer.emit_json(&serde_json::json!({ "jobs": [], "memory_hold": hold_json, "disk_hold": disk_json, "pauses": pauses }));
-                return Ok(());
+        let workspace_root = resolver.path.parent().unwrap_or(&resolver.path);
+        let dirs = agent_job_service::job_log_dirs(&resolver.path);
+        let mut job_ids = std::collections::BTreeMap::new();
+        for dir in &dirs {
+            // One project's unreadable folder leaves the other folders' jobs listed (DEV-1006).
+            match AgentLogService::list_logs(workspace_root, dir) {
+                Ok(ids) => ids.into_iter().for_each(|id| {
+                    job_ids.entry(id).or_insert(dir);
+                }),
+                Err(e) => renderer.emit_warning(format!("Skipped job logs in {dir}: {e}")),
             }
-            renderer.emit_notice("No job logs found (agent logging is off).");
-            return Ok(());
-        };
-
-        let job_ids = AgentLogService::list_logs(&workspace_root, &logs_dir).map_err(|e| e.to_string())?;
+        }
 
         if job_ids.is_empty() {
             if matches!(renderer.format, OutputFormat::Json) {
                 renderer.emit_json(&serde_json::json!({ "jobs": [], "memory_hold": hold_json, "disk_hold": disk_json, "pauses": pauses }));
-                return Ok(());
+            } else if dirs.is_empty() {
+                renderer.emit_notice("No job logs found (agent logging is off).");
+            } else {
+                renderer.emit_notice("No job logs found.");
             }
-            renderer.emit_notice("No job logs found.");
             return Ok(());
         }
 
         let mut jobs = Vec::new();
-        for job_id in job_ids.iter().take(args.limit) {
-            let header = match AgentLogService::load_header(&workspace_root, &logs_dir, job_id) {
-                Ok(Some(h)) => h,
-                _ => continue,
-            };
-            let status = AgentLogService::load_status(&workspace_root, &logs_dir, job_id).ok().flatten();
+        for (job_id, logs_dir) in job_ids.iter().rev().take(args.limit) {
+            let Ok(Some(header)) = AgentLogService::load_header(workspace_root, logs_dir, job_id) else { continue };
+            let status = AgentLogService::load_status(workspace_root, logs_dir, job_id).ok().flatten();
 
             jobs.push(serde_json::json!({
                 "id": header.job_id,
@@ -414,6 +416,8 @@ impl AgentHandler {
                 "status": status.as_ref().map(|s| s.status.as_str()).unwrap_or("unknown"),
                 "exit_code": status.as_ref().and_then(|s| s.exit_code),
                 "summary": status.as_ref().and_then(|s| s.summary.clone()),
+                "usage": status.as_ref().and_then(|s| s.usage.as_ref()),
+                "round_kind": status.as_ref().and_then(|s| s.round_kind.as_deref()),
                 // A job paused on a usage limit runs again then (DEV-584).
                 "resumes_at": status.as_ref().and_then(|s| s.resumes_at.clone()),
             }));

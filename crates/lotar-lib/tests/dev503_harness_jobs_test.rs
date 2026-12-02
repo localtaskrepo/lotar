@@ -38,7 +38,7 @@ reply() {
     printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-1","update":{"sessionUpdate":"tool_call","toolCallId":"t%s","title":"Read %s/notes.md","kind":"read","status":"pending"}}}\n' "$turn" "$cwd"
   fi
   printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"%s %s"}}}}\n' "${FAKE_REPLY:-Done}" "$turn"
-  respond "$1" '{"stopReason":"end_turn","usage":{"inputTokens":10,"outputTokens":5,"cachedReadTokens":2,"totalTokens":17}}'
+  respond "$1" "{\"stopReason\":\"end_turn\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"cachedReadTokens\":2,\"cachedWriteTokens\":${FAKE_CACHE_WRITE:-0},\"totalTokens\":$((17 + ${FAKE_CACHE_WRITE:-0}))}}"
 }
 while IFS= read -r line; do
   printf '%s\n' "$line" >> "$FAKE_LOG"
@@ -818,6 +818,104 @@ fn a_reply_streams_into_the_job_log_as_the_agent_writes_it() {
     wait_for("the job's end", || status(&job) == "completed");
     assert_eq!(messages(&job), ["Looking at it.", "Done 1"]);
     assert_eq!(AgentJobService::get_job(&job).unwrap().last_message.as_deref(), Some("Looking at it.Done 1"), "the whole reply");
+}
+
+#[test]
+fn finished_acp_jobs_report_list_price_and_ticket_totals() {
+    let harness = harness("", &[]);
+    let root = harness.root();
+    let tasks = &harness.fixtures.tasks_root;
+    let agent = root.join("fake-acp.sh");
+    std::fs::write(
+        root.join("harnessmux/config/agents.toml"),
+        format!("[agents.claude]\ncommand = [\"{0}\"]\n[agents.codex]\ncommand = [\"{0}\"]\n", agent.display()),
+    )
+    .unwrap();
+    let config = format!(
+        r#"
+default:
+  project: TEST
+agent:
+  model_prices:
+    opus: {{input: 4, cache_read: 0.2, cache_write: 8, output: 20}}
+    codex-test: {{input: 2, cache_read: 1, cache_write: 0, output: 10}}
+agents:
+  fix:
+    runner: claude
+    model: opus
+    env:
+      FAKE_LOG: "{log}"
+      FAKE_CACHE_WRITE: "3"
+      FAKE_COST: "0.01"
+  review-codex:
+    runner: codex
+    model: codex-test
+    env:
+      FAKE_LOG: "{log}"
+  triage:
+    runner: claude
+    model: unpriced
+    env:
+      FAKE_LOG: "{log}"
+"#,
+        log = harness.log.display()
+    );
+    harness.fixtures.create_config_in_dir(tasks, &config);
+    harness.fixtures.create_config_in_dir(&tasks.join("TEST"), "agent: {logs_dir: project-logs}\n");
+    let cli = |args: &[&str]| {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(root).args(args).assert().success().get_output().stdout.clone()
+    };
+    let json = |args: &[&str]| serde_json::from_slice::<serde_json::Value>(&cli(args)).unwrap();
+
+    for profile in ["fix", "review-codex", "triage"] {
+        cli(&["agent", "run", "TEST-1", "Test pricing", "--agent", profile, "--wait"]);
+    }
+    let jobs = json(&["agent", "list-jobs", "--format", "json"]);
+    for (runner, model, writes, cost) in [("claude", "opus", 3, 0.0001644), ("codex", "codex-test", 0, 0.000072)] {
+        let job = jobs["jobs"].as_array().unwrap().iter().find(|job| job["model"] == model).unwrap();
+        let id = job["id"].as_str().unwrap();
+        let usage = &job["usage"];
+        assert_eq!(usage["provider"], runner);
+        assert_eq!(usage["input_tokens"], 12 + writes);
+        assert_eq!(usage["cached_input_tokens"], 2);
+        assert_eq!(usage["cache_write_tokens"], writes);
+        assert_eq!(usage["output_tokens"], 5);
+        assert!((usage["list_price_cost_usd"].as_f64().unwrap() - cost).abs() < 1e-12);
+        assert_eq!(usage["cost_usd"].as_f64(), (runner == "claude").then_some(0.01));
+        assert_eq!(json(&["--format", "json", "agent", "status", id])["job"]["usage"], *usage);
+        assert!(String::from_utf8_lossy(&cli(&["agent", "status", id])).contains("list price"));
+    }
+    // Old terminal logs count without a price; a log with no terminal record is excluded.
+    let logs = root.join("project-logs");
+    for (id, terminal) in [("job-old", true), ("job-active", false)] {
+        let mut log = format!(
+            r#"{{"type":"header","job_id":"{id}","ticket_id":"TEST-1","runner":"claude","created_at":"2026-01-01T00:00:00Z","agent_profile":"merge"}}"#
+        );
+        log.push('\n');
+        if terminal {
+            log.push_str("{\"type\":\"status\",\"status\":\"completed\",\"at\":\"2026-01-01T00:01:00Z\"}\n");
+        }
+        std::fs::write(logs.join(format!("{id}.jsonl")), log).unwrap();
+    }
+    // A new CLI process reads the saved prices even after the configuration changes.
+    harness.fixtures.create_config_in_dir(tasks, "default: {project: TEST}\n");
+    let ticket = json(&["--format", "json", "show", "TEST-1"]);
+    let cost = &ticket["agent_cost"];
+    assert_eq!(cost["job_count"], 4);
+    assert_eq!(cost["by_kind"]["merge"]["job_count"], 1);
+    assert_eq!(cost["priced_job_count"], 2);
+    assert!((cost["list_price_cost_usd"].as_f64().unwrap() - 0.0002364).abs() < 1e-12);
+    assert_eq!(cost["by_kind"]["fix"]["priced_job_count"], 1);
+    assert_eq!(cost["by_kind"]["review"]["priced_job_count"], 1);
+    assert_eq!(cost["by_kind"]["triage"]["job_count"], 1);
+    assert_eq!(cost["by_kind"]["triage"]["priced_job_count"], 0);
+    assert!(cost["by_kind"]["triage"]["list_price_cost_usd"].is_null());
+    // One project's log folder is a regular file: the other folders' jobs stay listed.
+    std::fs::write(root.join("not-a-dir"), "").unwrap();
+    std::fs::create_dir_all(tasks.join("OTHER")).unwrap();
+    harness.fixtures.create_config_in_dir(&tasks.join("OTHER"), "agent: {logs_dir: not-a-dir}\n");
+    assert_eq!(json(&["agent", "list-jobs", "--format", "json"])["jobs"].as_array().unwrap().len(), 5);
 }
 
 /// DEV-511: agents report the session's cost so far; the job's cost is what it added, and a job that passes the

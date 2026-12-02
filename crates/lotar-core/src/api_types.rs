@@ -674,10 +674,8 @@ pub struct TaskMoveResponse {
     pub task: TaskDTO,
 }
 
-/// What a job used, as far as its agent reports it over ACP: tokens, and the
-/// cost where the agent reports one (Claude). Missing values were not
-/// reported. Premium requests and changed lines are not reported over ACP;
-/// they come from jobs before DEV-503 (Copilot's CLI).
+/// Runner usage and the saved list-price estimate when a matching rate applies.
+/// Premium requests and changed lines come from old Copilot CLI jobs.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobUsage {
@@ -687,6 +685,15 @@ pub struct AgentJobUsage {
     /// Input tokens read from the prompt cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cached_input_tokens: Option<u64>,
+    /// Input tokens written to the prompt cache.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write_tokens: Option<u64>,
+    /// Provider of the runner that reported the usage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// USD at the configured list price when the job ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_price_cost_usd: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_tokens: Option<u64>,
     /// Cost in US dollars as computed by the CLI.
@@ -721,6 +728,7 @@ impl AgentJobUsage {
         }
         self.input_tokens = sum(self.input_tokens, other.input_tokens);
         self.cached_input_tokens = sum(self.cached_input_tokens, other.cached_input_tokens);
+        self.cache_write_tokens = sum(self.cache_write_tokens, other.cache_write_tokens);
         self.output_tokens = sum(self.output_tokens, other.output_tokens);
         self.cost_usd = sum(self.cost_usd, other.cost_usd);
         self.turns = sum(self.turns, other.turns);
@@ -754,6 +762,9 @@ impl AgentJobUsage {
                     if let Some(cached) = self.cached_input_tokens.filter(|c| *c > 0) {
                         tokens.push_str(&format!(" ({} cached)", number(cached)));
                     }
+                    if let Some(written) = self.cache_write_tokens.filter(|n| *n > 0) {
+                        tokens.push_str(&format!(" ({} cache writes)", number(written)));
+                    }
                 }
                 if let Some(output) = output {
                     if !tokens.is_empty() {
@@ -766,6 +777,9 @@ impl AgentJobUsage {
         }
         if let Some(cost) = self.cost_usd {
             parts.push(format!("${cost:.4}"));
+        }
+        if let Some(cost) = self.list_price_cost_usd {
+            parts.push(format!("${cost:.4} list price"));
         }
         if let Some(turns) = self.turns {
             parts.push(format!("{turns} {}", if turns == 1 { "turn" } else { "turns" }));

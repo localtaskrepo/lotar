@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: codex
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-02T22:15:23.890094+00:00
-modified: 2026-12-05T19:17:36.149769+00:00
+modified: 2026-12-05T20:41:11.922782+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -308,6 +308,28 @@ comments:
     - key: land
       label: Land now, the failure is DEV-1017's
     recommended: wait
+- date: 2026-12-05T20:39:37.106338+00:00
+  author: mallox
+  text: |-
+    Answer: wait (Merge again after DEV-972 lands)
+
+    (answered in INBOX-2810)
+  answer:
+    to: 2026-12-03T03:04:12.425246+00:00
+    choice:
+    - wait
+    note: (answered in INBOX-2810)
+- date: 2026-12-05T20:41:11.922743+00:00
+  author: mallox
+  text: |-
+    Answer: wait (Merge again after DEV-1017 lands)
+
+    (answered in INBOX-2810)
+  answer:
+    to: 2026-12-05T14:04:16.736444+00:00
+    choice:
+    - wait
+    note: (answered in INBOX-2810)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d7ec7e9391a0d5602bff2227513a8dec1b9cfedece59ed9c6766c7f73aa7ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a8816c63dcbaacc47ab700a09fa1adc9dd2bdb247db594a1a2710adb1f9897e
@@ -623,3 +645,17 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-949"]}'
+- at: 2026-12-05T20:39:37.106338+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-05T20:39:38.645449+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-05T20:41:11.922743+00:00
+  actor: mallox
+  changes:
+  - field: comment_added

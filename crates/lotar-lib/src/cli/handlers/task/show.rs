@@ -49,6 +49,8 @@ pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksD
     let mut value = serde_json::to_value(&task).map_err(|e| format!("Failed to serialize {}: {e}", task.id))?;
     if let Some(object) = value.as_object_mut() {
         object.insert("comments".to_string(), serde_json::Value::Array(comments));
+        let cost = crate::services::agent_job_service::ticket_agent_cost(ctx.storage_root(), &task);
+        object.insert("agent_cost".to_string(), serde_json::json!(cost));
         if args.brief {
             object.remove("history");
         }

@@ -709,6 +709,7 @@ pub fn merge_global_config_with(base: &mut GlobalConfig, override_config: Global
     if keys.has("agent_job_history") || override_config.agent_job_history != defaults.agent_job_history {
         base.agent_job_history = override_config.agent_job_history;
     }
+    base.agent_model_prices.extend(override_config.agent_model_prices);
     if keys.has("agent_hosts") || !override_config.agent_hosts.is_empty() {
         base.agent_hosts = override_config.agent_hosts;
     }
@@ -914,6 +915,7 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, override
     if keys.has("agent_job_history") || override_config.agent_job_history != defaults.agent_job_history {
         resolved.agent_job_history = override_config.agent_job_history;
     }
+    resolved.agent_model_prices.extend(override_config.agent_model_prices);
     if keys.has("agent_hosts") || !override_config.agent_hosts.is_empty() {
         resolved.agent_hosts = override_config.agent_hosts;
     }
@@ -1326,6 +1328,7 @@ impl ResolvedConfig {
             agent_disk_gate: global.agent_disk_gate,
             agent_provider_gate: global.agent_provider_gate,
             agent_job_history: global.agent_job_history,
+            agent_model_prices: global.agent_model_prices,
             agent_hosts: global.agent_hosts,
             remotes: global.remotes,
             ui: crate::config::types::UiSettings {

@@ -785,6 +785,32 @@ pub fn validate_agent_hosts(hosts: &BTreeMap<String, AgentHostConfig>, profiles:
     Ok(())
 }
 
+/// USD per million tokens for a model in `agent.model_prices`. A job is priced only when all four rates are set.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AgentModelPrice {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_read: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<f64>,
+}
+
+impl AgentModelPrice {
+    pub fn cost(self, input: u64, cache_read: u64, cache_write: u64, output: u64) -> Option<f64> {
+        let rates = [self.input?, self.cache_read?, self.cache_write?, self.output?];
+        if rates.into_iter().any(|rate| !rate.is_finite() || rate < 0.0) {
+            return None;
+        }
+        let tokens = [input, cache_read, cache_write, output];
+        let cost = rates.into_iter().zip(tokens).map(|(rate, count)| count as f64 * rate).sum::<f64>() / 1_000_000.0;
+        cost.is_finite().then_some(cost)
+    }
+}
+
 /// How long job logs are kept (DEV-693): `agent.job_history` in the global
 /// config. Jobs of open tickets and running jobs are always kept.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1370,6 +1396,8 @@ pub struct GlobalConfig {
     pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
     pub agent_job_history: AgentJobHistoryConfig,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_model_prices: BTreeMap<String, AgentModelPrice>,
     /// `agent.hosts` (DEV-901), read from the user's own layers only.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_hosts: BTreeMap<String, AgentHostConfig>,
@@ -1494,6 +1522,8 @@ pub struct ResolvedConfig {
     pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
     pub agent_job_history: AgentJobHistoryConfig,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_model_prices: BTreeMap<String, AgentModelPrice>,
     /// `agent.hosts` (DEV-901), read from the user's own layers only.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_hosts: BTreeMap<String, AgentHostConfig>,
@@ -1761,6 +1791,7 @@ impl Default for GlobalConfig {
             agent_disk_gate: AgentDiskGateConfig::default(),
             agent_provider_gate: AgentProviderGateConfig::default(),
             agent_job_history: AgentJobHistoryConfig::default(),
+            agent_model_prices: BTreeMap::new(),
             agent_hosts: BTreeMap::new(),
             ui_theme: None,
             ui_name: None,
