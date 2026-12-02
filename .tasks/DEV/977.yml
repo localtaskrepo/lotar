@@ -1,11 +1,11 @@
 title: 'Agent hosts: limit a host to named repositories'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-codex'
+assignee: '@merge'
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-04T22:36:09.947485+00:00
+modified: 2026-12-05T00:31:49.167828+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -22,6 +22,7 @@ relationships:
   - DEV-898
   - DEV-1000
   - DEV-786
+  - DEV-998
 comments:
 - date: 2026-12-01T20:08:43.025663+00:00
   author: claude
@@ -1449,6 +1450,25 @@ comments:
 - date: 2026-12-03T15:49:00.294546+00:00
   author: automation
   text: 'Paused, not failed: the job job-20261203T154609.707Z-213 (review-after-claude) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261203T154609.707Z-213 why.'
+- date: 2026-12-05T00:31:37.134753+00:00
+  author: claude
+  text: |-
+    Review: passed — both findings of the first review are fixed; the merge has one trivial test-only conflict with main.
+
+    - Reviewed `8f5e29f3b` (one commit on `agent/DEV-977`, no newer ticket-branch commits) against `main` `8bf56e788`, with the ticket's Do list, comments #163–#165, the owner's dyson decisions and AGENTS.md.
+    - **Repo matching** (`crates/lotar-agent/src/services/agent_hosts.rs:663` `refused_repo`): it now uses the Git root, from `find_repo_root`, the same root host setup uses. Relative entries start at the folder holding the tasks folder, matching the `repos` map in `config-reference.md`. Names resolve only from the home config, at `load_home_config` and `_with_override`. That is the only source of `agent_hosts`, and nothing writes the resolved paths back to `~/.lotar`.
+    - **Queue reason** (`agent_queue_service.rs:1230`): the running job or held thread is now checked before slots and placement. That matches the worker's round (`:1578`), so no busy entry names a host. `agent queue` and `list-jobs` both read `entries_wait_for`.
+    - **Do list:** the `repos` list, refusal of unknown names at load, the queue reason, both help docs and tests are all in the branch. The patch release is still to do after the merge, as #163's next step says.
+    - **Not a REST change:** `AgentHostConfig` is not in `docs/openapi.json` or `api_types.rs`, so only `view/api/types.ts` needed the field.
+    - **Checks rerun:** `npm ci` passed, `npm run lint` passed, `cargo nextest run -p lotar-agent` passed (362/362), and the host/wait/busy tests in lotar-agent and lotar-core passed (49/49). The worktree is still clean.
+    - **For the merge:** `git merge-tree main HEAD` conflicts in the tests of `agent_hosts.rs`. Main's DEV-998 test `a_host_cut_off_after_its_hours_waits_for_the_next_days_hours` and this branch's two `repos` tests sit at the same place. Keep all three.
+    - No minor tickets filed. Not run: `test:agent` and smoke (the merge runs them). No UI change, so no screenshots needed.
+- date: 2026-12-05T00:31:49.167828+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-977` onto `main` conflicts in `crates/lotar-agent/src/services/agent_hosts.rs`; lotar aborted the rebase, `agent/DEV-977` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad20f78565e3d6d6cfc3d566f72b86580568ee4bd5b4621425b97939acf060fdd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66318f6e21b5a08c2a1d978c70bc03f8324d75bc059e01f5b0c65ac5d3d7064c
@@ -3041,3 +3061,26 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
+- at: 2026-12-05T00:31:37.134753+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:31:37.517368+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998"]}'
+- at: 2026-12-05T00:31:43.272655+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-05T00:31:49.167828+00:00
+  actor: automation
+  changes:
+  - field: comment_added

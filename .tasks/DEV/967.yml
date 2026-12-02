@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-01T16:24:16.197748+00:00
-modified: 2026-12-03T16:56:32.593674+00:00
+modified: 2026-12-05T00:25:47.818744+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -25,6 +25,7 @@ relationships:
   - DEV-1014
   - DEV-820
   - DEV-1015
+  - DEV-998
 comments:
 - date: 2026-12-01T16:35:44.082669+00:00
   author: claude
@@ -1058,3 +1059,9 @@ history:
   - field: tags
     old: agents, health, live-pending
     new: agents, health
+- at: 2026-12-05T00:25:47.818744+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014","DEV-820","DEV-1015"]}'
+    new: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014","DEV-820","DEV-1015","DEV-998"]}'

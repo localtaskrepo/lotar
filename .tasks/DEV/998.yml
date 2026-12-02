@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:07:23.112172+00:00
-modified: 2026-12-05T00:09:12.611747+00:00
+modified: 2026-12-05T00:31:37.520339+00:00
 relationships:
   related:
   - DEV-901
@@ -13,6 +13,9 @@ relationships:
   - DEV-797
   - DEV-1002
   - DEV-1036
+  - DEV-1032
+  - DEV-967
+  - DEV-977
 comments:
 - date: 2026-12-02T21:20:58.048443+00:00
   author: automation
@@ -457,6 +460,27 @@ comments:
 - date: 2026-12-05T00:09:12.611747+00:00
   author: automation
   text: Waited 20 min for the machine's check lock, held by the merge agent of STD-501 (job job-20261204T231600.274Z-88, pid 73848), since 23:48 UTC; the merge agent starts now.
+- date: 2026-12-05T00:25:47.440732+00:00
+  author: claude
+  text: |-
+    Merged into main as `8bf56e788`; not pushed: the main checkout has another session's uncommitted work.
+
+    - Rebase onto `df115cfb1` conflicted with DEV-1032 (`antigravity_usage` field) and DEV-967 (check lock released before end rules). Kept both: both struct fields; DEV-998's hours wait plus `drop(held_lock)` before the job ends.
+    - DEV-967 applied to DEV-998's new paths too: in `resume_session_to_end` and `run_job` the lock now drops right after the session ends, before `end_on_host`/the cut-off branch. So a hand-back or a resume after a cut-off doesn't hold it (the resume no longer waits on a lock it already holds).
+    - Checks with `LOTAR_CHECK_LOCK_HELD=1` after `npm ci`: lint passed; `test:agent` passed (nextest 2773/2773); smoke failed once on `ui.relationships` "delayed root reload" (already `wall-clock`, unrelated UI scroll test), passed 3/3 alone, and the full rerun passed 417/417.
+    - No rules or config changed: no `lotar trust` needed.
+    - Push held: `git status` in the main checkout lists `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts` from another session.
+  report:
+    commits:
+    - hash: 8bf56e788
+      what: DEV-998 rebased onto main (conflicts resolved) and fast-forwarded; .tasks amended in
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A247c90db20fef140af9e8815fcd2764cbb2ae40ef449b07cdf1d2f8527910d36
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead3a36d11e9b325e8975611126d9da7d849f83f78fa8be0c665a33caee51fad
@@ -468,9 +492,7 @@ description: |-
   Done: that behaviour, with a test that drives a host cut off at the end of its hours and the next day's resume; docs/help/agent.md says it.
 tags:
 - health
-- review-returned
-- review-returned-twice
-- job-paused
+- live-pending
 custom_fields:
   finding: host-hours:cutoff-resume
 history:
@@ -864,3 +886,25 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T00:25:47.440732+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:25:47.819918+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036"]}'
+    new: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967"]}'
+- at: 2026-12-05T00:25:54.904120+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice, job-paused
+    new: health, live-pending
+- at: 2026-12-05T00:31:37.520339+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967"]}'
+    new: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967","DEV-977"]}'

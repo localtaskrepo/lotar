@@ -1,14 +1,43 @@
 title: 'Disk gate reads the container''s free space on a quota volume: no hold or cleanup while /Volumes/Builds fills'
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-04T23:53:01.423798+00:00
-modified: 2026-12-04T23:53:03.699495+00:00
+modified: 2026-12-05T00:29:32.104641+00:00
 relationships:
   related:
   - DEV-937
+comments:
+- date: 2026-12-05T00:29:19.515356+00:00
+  author: claude
+  text: |-
+    Disk gate now reads what the quota leaves on a quota volume; purgeable space still counts elsewhere.
+
+    - `read_volume` in `crates/lotar-agent/src/services/disk_gate.rs` asks the volume for its quota (`getattrlist` `ATTR_VOL_QUOTA_SIZE` on the mount point). With a quota, or if that can't be read, the reading is `min(important use, statvfs)`, labelled `statvfs, the volume's quota`
+    - Without a quota it is still the important-use reading, so DEV-937 stays fixed
+    - Measured live: `/Volumes/Builds` quota 250 GB → 90 GiB (`df` 93Gi); `/` quota 0 → 199 GiB important use
+    - Tests: `on_a_quota_volume_the_reading_is_at_most_statvfs` (the min rule), `the_boot_volume_has_no_quota`
+    - `docs/help/agent.md` describes the quota rule and the new label
+  report:
+    commits:
+    - hash: cf11d6e6d
+      what: cap the reading at statvfs on quota volumes
+    checks:
+    - command: cargo nextest run -p lotar-agent disk_gate
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b448fce9d69af8182ec9dfcc5db177dac64cf4d5c0ec147153a0c9fcee306f2
 description: |-
   Found by local LOCA-839 (2026-12-04): `/Volumes/Builds` (APFS volume, 250 GB quota, the `agent.worktree.build_root`) was down to 2.1 GB free, yet the gate (floor 30 GB on this Mac) never held a job or removed an idle build profile. The serve log's last `disk gate` line is from 2026-11-26.
 
@@ -37,3 +66,27 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-05T00:26:00.503277+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T00:26:01.953012+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b448fce9d69af8182ec9dfcc5db177dac64cf4d5c0ec147153a0c9fcee306f2
+- at: 2026-12-05T00:29:19.515356+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:29:32.104641+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
