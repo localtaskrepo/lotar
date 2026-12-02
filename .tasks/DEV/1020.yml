@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@review-after-claude'
+assignee: '@review-after-codex'
 created: 2026-12-03T10:40:41.769043+00:00
-modified: 2026-12-03T18:01:07.844888+00:00
+modified: 2026-12-04T22:36:27.630757+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -82,3 +82,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-04T22:36:27.630757+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-after-codex'

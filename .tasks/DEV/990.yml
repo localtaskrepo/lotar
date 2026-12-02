@@ -1,16 +1,17 @@
 title: lotar polls dyson's T3 threads every ~20 s with no job there, keeping dyson on
-status: HelpNeeded
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T05:46:05.824441+00:00
-modified: 2026-12-03T22:32:09.350624+00:00
+modified: 2026-12-04T23:49:51.903279+00:00
 relationships:
   related:
   - DEV-797
   - DEV-901
   - DEV-941
+  - DEV-1036
 comments:
 - date: 2026-12-02T08:26:40.169239+00:00
   author: claude
@@ -404,10 +405,60 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2610)
+- date: 2026-12-04T21:03:50.878564+00:00
+  author: claude
+  text: |-
+    Reworked: both findings of review #32 fixed; amended to `acd075c4a`.
+
+    - **Route after restart** (`resumed.rs` `route_listed`): every thread a host's list shows is routed to that host (`agent_hosts::route_thread`). A thread whose job log was pruned before the process started now settles on dyson, not the Mac's T3 Code. Test: `a_listed_host_thread_is_routed_to_its_host`.
+    - **Overlapping looks** (`resumed.rs` `note_pending`): under a lock file (`<host>.pending.lock`, `fs2`), each process adds its threads to the note and removes only the exact thread+job keys it saw settled; written to `.pending.new` and renamed. `with_pending` now keeps every noted job of a thread, so an old job's key also leaves once a list shows it settled. Test: `overlapping_looks_keep_each_others_pending_threads` (fails with the old overwrite).
+    - Docs: `docs/help/agent.md` (T3 Code).
+  report:
+    commits:
+    - hash: acd075c4a
+      what: route host-listed threads to their host; merge the shared pending note under a lock
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_hosts|hosted|resumed|kept/)'
+      result: passed
+      reason: 51 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 75 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: Live dyson ssh and idle shutdown
+      result: not_run
+      reason: needs the build running in worker and serve
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge gate (DEV-797)
+    next: Review, then merge
+- date: 2026-12-04T23:48:49.921428+00:00
+  author: automation
+  text: The merge agent's job job-20261204T233246.929Z-2 failed (lotar agent logs job-20261204T233246.929Z-2); the fix agent retries it on branch agent/DEV-990.
+- date: 2026-12-04T23:49:23.478070+00:00
+  author: claude
+  text: |-
+    Nothing to fix: the merge failed because its lotar process exited, not because of the work.
+
+    - `lotar agent logs job-20261204T233246.929Z-2`: waited 15 min for the check lock, then "The lotar process that ran this job (pid 85717) exited before it ended … before it started the claude session". No check ran.
+    - Branch `agent/DEV-990` holds `8cf3d1615`, identical to the reviewed `acd075c4a` (`git range-diff` shows `=`), on top of current `main`, which has not moved since.
+    - No file change in this job; the merge can be retried as is.
+  report:
+    commits:
+    - hash: 8cf3d1615
+      what: DEV-990 fix (the reviewed acd075c4a, rebased on main, unchanged)
+    checks:
+    - command: cargo nextest (targeted)
+      result: not_run
+      reason: code identical to acd075c4a, whose review ran lint and the targeted and dev503 tests; the merge runs the full suites
+    next: Merge agent retries the merge of 8cf3d1615
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A854e76ed93496387f3f860318c3260da8a3165270252cc9d74c08e0873fc2cf2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e2352fcc7dc64535a562c85d7a2989e56bdaae48313157247f8b2b36dfb131
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A411edd49af55b99d8831bb13a2ca87e591a493a2170658866024bf9c165a0da4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7774c4a53ae323b4d9d0a54f56c26cc626be3d34320c095cbea9c01175be233
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59d6b3e43ba504eef127860d73e58acf06599d2a00b2c42a1423afada91fb922
 description: |-
   Found 2026-12-01 21:45 PST (LOCA-792, home-network repo): the lotar project's `agent worker` (pid 93819) and `lotar serve` (pid 93791) each run `ssh dyson sh -lc 't3 thread list --project …/lotar --json'` every 15-30 s, with no job on dyson and after its hours. `resumed::list_threads` (`crates/lotar-agent/src/services/agent_job_service/resumed.rs:188`) asks every `routed_hosts()` host on each pass. Each call reuses the Mac's ssh ControlMaster, so that master never reaches ControlPersist 1m, and dyson's idle poweroff (dyson-power) sees an ssh session or a running `t3` and stays on past 21:00.
   Check: on dyson, watch the children of the Mac's sshd-session for 90 s (or `journalctl -u dyson-idle-shutdown` saying busy all evening); on the Mac, `ps` shows `ssh … dyson sh -lc 't3 thread list …'` with a lotar parent.
@@ -416,6 +467,7 @@ tags:
 - health
 - review-returned
 - review-returned-twice
+- merge-retried
 custom_fields:
   finding: dyson-idle:thread-list-poll
 history:
@@ -725,3 +777,85 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T18:08:08.425649+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-797","DEV-901","DEV-941"]}'
+    new: '{"related":["DEV-797","DEV-901","DEV-941","DEV-1036"]}'
+- at: 2026-12-04T20:59:05.870059+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T20:59:07.863689+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7774c4a53ae323b4d9d0a54f56c26cc626be3d34320c095cbea9c01175be233
+- at: 2026-12-04T21:03:50.878564+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:04:04.285954+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-04T22:36:11.325888+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-after-codex'
+- at: 2026-12-04T22:48:33.298734+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-04T23:48:39.438562+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice, merge-retried
+- at: 2026-12-04T23:48:49.921428+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:48:58.259063+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-04T23:49:06.031434+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59d6b3e43ba504eef127860d73e58acf06599d2a00b2c42a1423afada91fb922
+- at: 2026-12-04T23:49:23.478070+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:49:51.903279+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

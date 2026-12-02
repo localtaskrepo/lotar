@@ -1,11 +1,11 @@
 title: 'One server serves every repo''s .tasks folder (step 1: read-only hub)'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-03T22:31:58.983681+00:00
+modified: 2026-12-04T23:33:49.909856+00:00
 relationships:
   blocks:
   - DEV-1005
@@ -33,6 +33,7 @@ relationships:
   - DEV-15
   - DEV-1030
   - DEV-1031
+  - DEV-1036
 comments:
 - date: 2026-12-02T21:39:13.402365+00:00
   author: claude
@@ -494,6 +495,39 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2660)
+- date: 2026-12-04T23:33:49.909856+00:00
+  author: claude
+  text: |-
+    Review-3 findings fixed in `d811458ab`: no lock files in served folders, no edit commands in the palette for read-only tickets.
+
+    - **Locks in a nested served folder:** the hub now tells the relationship service its own folder at start (`create_locks_only_in`, `crates/lotar-tasks/src/services/relationships.rs`). Missing locks are created only there; every other root (served or monorepo sibling) locks only existing ones. This covers primary-scoped, unscoped and external reads, and also own-folder relationship writes, which locked external roots the same way. The per-request `SnapshotLocks` enum, `check_in`/`graph_in` and `hub::reads_external_folder` are gone.
+    - New test `hub_creates_no_locks_in_a_served_folder_nested_in_its_own` (repo at `primary/second`): check and graph, scoped to FIRST and unscoped, plus a `related` link FIRST-1 to FIRST-2, leave the served tree byte-identical; the own folder still gets `.task.lock`. It fails without the fix at `GET /api/relationships/check?project=FIRST`.
+    - **Command palette:** `TaskPanel.vue` passes `editable: false` for an external ticket; `App.vue` then drops Set status, Set priority, Assign to me and Move. View and copy commands stay. The hub smoke opens the palette on SECOND-1 (no `task-status-Done`, no `task-move`) and on FIRST-1 (`task-status-Done` offered); it fails without the fix.
+    - Screenshots, palette on read-only SECOND-1: before ![](dev997-palette-before-1440-light.7b6ad79aa813cd53d8fa84aa7dea4175.png) ![](dev997-palette-before-390-dark.7c651eea8b84b7002e73911a9cd247fd.png) after ![](dev997-palette-after-1440-light.0f1e78c828526a6ecdeedd3dc60eb85f.png) ![](dev997-palette-after-390-dark.b33d211d26a7075462f244523010e2cd.png). Tagged `ui`.
+    - `.config/nextest.toml` (from the previous fix, unchanged now). Predicts: the two hub tests that wait on the 5 s SSE debounce stop failing under load. Must not change: the existing wall-clock entries and the default group for other tests. Check on: the next merge's `test:agent` run; it shows no hub test failure under load.
+  report:
+    commits:
+    - hash: d811458ab
+      what: read-only hub, with both review-3 findings fixed (amended the single branch commit)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -E 'test(/hub_/) | test(/relationship/)'
+      result: passed
+      reason: 121 tests
+    - command: cargo nextest run -E 'test(hub_creates_no_locks)' without the fix
+      result: failed
+      reason: reproduces the review's lock files, as intended
+    - command: npm run test:ui:agent -- TaskPanel keyboardShortcuts
+      result: passed
+      reason: 169 tests
+    - command: test:smoke:quick:agent ui.hub, ui.keyboard-shortcuts, ui.archive (LOTAR_WEB_UI_PATH=target/web)
+      result: passed
+      reason: 6 tests; ui.hub fails without the UI fix
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: merge gate per DEV-797
+    next: Review on another model, then the merge agent (branch is behind main; rebase at merge)
 references:
 - code: crates/lotar-core/src/storage/locator.rs#14-39
 - file: crates/lotar-lib/src/web_server.rs
@@ -526,6 +560,10 @@ references:
 - attachment: dev997-after-active-1920-dark.66782b8c275a78fefe175ba4d80f5aa3.png
 - attachment: dev997-after-active-1440-dark.17f12a179c21e51faa065fc0923f1ff0.png
 - attachment: dev997-after-active-390-light.01470ecb5eba277e0a0a69aabf89e060.png
+- attachment: dev997-palette-before-1440-light.7b6ad79aa813cd53d8fa84aa7dea4175.png
+- attachment: dev997-palette-before-390-dark.7c651eea8b84b7002e73911a9cd247fd.png
+- attachment: dev997-palette-after-1440-light.0f1e78c828526a6ecdeedd3dc60eb85f.png
+- attachment: dev997-palette-after-390-dark.b33d211d26a7075462f244523010e2cd.png
 releases:
 - 21
 description: |
@@ -580,6 +618,7 @@ tags:
 - web-ui
 - review-returned
 - review-returned-twice
+- ui
 history:
 - at: 2026-12-02T21:07:21.039506+00:00
   actor: claude
@@ -1314,3 +1353,45 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T18:08:08.439849+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030","DEV-1031"]}'
+    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030","DEV-1031","DEV-1036"]}'
+- at: 2026-12-04T21:18:34.336182+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T23:33:36.016007+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-palette-before-1440-light.7b6ad79aa813cd53d8fa84aa7dea4175.png
+- at: 2026-12-04T23:33:36.102470+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-palette-before-390-dark.7c651eea8b84b7002e73911a9cd247fd.png
+- at: 2026-12-04T23:33:36.183500+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-palette-after-1440-light.0f1e78c828526a6ecdeedd3dc60eb85f.png
+- at: 2026-12-04T23:33:36.277754+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-palette-after-390-dark.b33d211d26a7075462f244523010e2cd.png
+- at: 2026-12-04T23:33:36.337031+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, web-ui, review-returned, review-returned-twice
+    new: backend, web-ui, review-returned, review-returned-twice, ui
+- at: 2026-12-04T23:33:49.909856+00:00
+  actor: claude
+  changes:
+  - field: comment_added

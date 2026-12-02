@@ -1,11 +1,11 @@
 title: 'config validate: a typo in an automation rule says only "data did not match any variant of untagged enum AutomationRuleSet"'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-codex'
 created: 2026-12-01T19:02:46.412948+00:00
-modified: 2026-12-04T03:36:24.729756+00:00
+modified: 2026-12-04T22:36:28.688671+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -4808,3 +4808,22 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-04T21:10:07.728234+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-04T21:10:07.946402+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-04T22:36:28.688671+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-after-codex'

@@ -4,7 +4,7 @@ priority: High
 type: Chore
 reporter: claude
 created: 2026-12-02T18:06:58.196768+00:00
-modified: 2026-12-03T10:27:55.349812+00:00
+modified: 2026-12-04T23:26:33.670368+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -20,13 +20,13 @@ relationships:
   - DEV-970
   - DEV-972
   - DEV-988
-  - TEST-1
   - DEV-900
   - DEV-938
   - DEV-946
   - DEV-966
   - DEV-969
   - DEV-1000
+  - DEV-968
 comments:
 - date: 2026-12-02T20:36:16.742814+00:00
   author: claude
@@ -321,3 +321,9 @@ history:
   - field: tags
     old: health, recurring-fix, merge-retried
     new: health, recurring-fix
+- at: 2026-12-04T23:26:33.670368+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-138","DEV-297","DEV-815","DEV-939","DEV-941","DEV-945","DEV-949","DEV-961","DEV-970","DEV-972","DEV-988","DEV-900","DEV-938","DEV-946","DEV-966","DEV-969","DEV-1000"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-138","DEV-297","DEV-815","DEV-939","DEV-941","DEV-945","DEV-949","DEV-961","DEV-970","DEV-972","DEV-988","DEV-900","DEV-938","DEV-946","DEV-966","DEV-969","DEV-1000","DEV-968"]}'

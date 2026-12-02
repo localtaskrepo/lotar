@@ -1,0 +1,323 @@
+title: 'Automation events: archived, deleted, restored, moved, sprint started and closed, released'
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-04T21:28:28.499232+00:00
+modified: 2026-12-05T00:21:34.125610+00:00
+relationships:
+  related:
+  - DEV-1035
+comments:
+- date: 2026-12-04T23:45:37.144662+00:00
+  author: claude
+  text: |-
+    Done: rules can now run on archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed and released.
+
+    - archived and deleted fire before the change, so a rule can still write the ticket. unarchived, restored and moved fire after it. On moved, `${{previous.id}}` is the old ID.
+    - Sprint start and close, and shipping a release, run the rule once for each ticket in it, skipping deleted and archived ones. The sprint and release are available as `${{sprint.*}}` and `${{release.*}}`.
+    - No-ops fire nothing, and a rule's own `archive:` action fires no archived rule, so rules can't loop. A failing rule never stops the change.
+    - Also updated: config validate, simulate (CLI and REST), the web rule dialog and automation page, docs/help/automation.md, openapi and api_types.
+    - Screenshots of the rule dialog, before and after: attachments DEV-1038-before-light-1440 / after-light-1440, before-dark-1440 / after-dark-1440, before-dark-390 / after-dark-390.
+    - No instruction, rule or automation-config files changed.
+  report:
+    commits:
+    - hash: 103df026
+      what: DEV-1038 lifecycle automation events
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-tasks -p lotar-agent
+      result: passed
+      reason: 517 tests
+    - command: cargo nextest run -p lotar-lib --test integration (automation|sprint|release|move|archive|delete|restore|dev1038|unblock)
+      result: passed
+      reason: 340 tests, including 7 new in dev1038_lifecycle_automation_events_test.rs
+    - command: npm run test:ui:agent -- automation
+      result: passed
+      reason: 41 tests
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: full suites run at merge (DEV-797)
+    next: Merge runs the full suites
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4cb63b9599cf8c70b3b55045b9249fd0df7e90dced80a90da60448446e55c8e
+- attachment: DEV-1038-before-light-1440.1dff4c67e297de140d744df226090a74.png
+- attachment: DEV-1038-after-light-1440.592834308bd41964898bfa0063d1b692.png
+- attachment: DEV-1038-before-dark-1440.d3c7ae5ff62430153ccb8e4d2919a583.png
+- attachment: DEV-1038-after-dark-1440.46d43641e809d32f103c642a616a2ecf.png
+- attachment: DEV-1038-before-dark-390.f41d08651945318ddd9c610e48b05fa3.png
+- attachment: DEV-1038-after-dark-390.f4f143c63dfabc074f329e2f8b4c068e.png
+description: |-
+  Ravi wants automation rules to fire on more events, so that work like compacting a ticket can run when a ticket is archived or deleted, or when a sprint ends. He said, on 2026-12-04 in the product development thread about DEV-1035: "maybe no compression but still add additional event triggers if we don't have them yet. The ones I mentioned and maybe a few others that may be useful". The ones he mentioned: "on sprint end, on archive, on delete, etc." He decided against compressing ticket files on disk: git already compresses them, and a compressed file would break diffs, merges of `.tasks` and agents reading tickets.
+
+  ## Today
+
+  `AutomationEvent` (`crates/lotar-agent/src/services/automation_service.rs:201`) has created, updated, assigned, commented, sprint_changed, release_changed, the job events, manual and unblocked (docs/help/automation.md, "Actions (`on`)"). `sprint_changed` and `release_changed` fire only when a ticket's membership changes. Nothing fires when a ticket is archived, deleted, restored or moved, or when a sprint starts or closes or a release goes out. `archive` exists as an action, but there is no event for it.
+
+  Code paths without an event:
+  - archive and unarchive: `TaskService::archive_with_receipt` (`crates/lotar-tasks/src/services/task_service.rs:1997`); an archived ticket moves into the read-only `@archive` folder, so an `archived` rule has to run before or as part of the move
+  - delete and restore: `TaskService::delete_with_options` (`task_service.rs:1808`), `TaskService::restore` (`task_service.rs:1949`)
+  - move: `task_move.rs:31`
+  - sprint start and close: `actual.started_at` and `actual.closed_at` in `sprint_service.rs` (`lotar sprint start`, `lotar sprint close`)
+  - release out: `released_at` in `release_service.rs`
+
+  ## Change
+
+  New `on` hooks, each with the same conditions, actions and `previous` as today's hooks:
+  - [x] `archived` and `unarchived` (`archived` runs before the file goes read-only)
+  - [x] `deleted` (soft delete; a hard delete runs it before removing the file) and `restored`
+  - [x] `moved` (with the old ID in `previous.id`)
+  - [x] `sprint_started` and `sprint_closed`, once for each ticket in the sprint, with the sprint in the template context
+  - [x] `released`, once for each ticket in a release when its `released_at` is set
+  - [x] docs/help/automation.md lists them; `lotar config validate`, the web rule builder and `lotar automation simulate` know them
+  - [x] A test per event: a rule on it fires once, and doesn't fire for the other events
+
+  Not in this ticket: a `committed` event from a git hook (lotar ships no hooks, docs/help/git.md); due-date events (time conditions with `manual` from cron cover them).
+
+  ## Done when
+
+  Each new event runs a rule's `on.<event>` action once per ticket, with the rule's `when` checked on the ticket as it is (like `commented` and `unblocked`), its cooldown, and the same actions and template values as today's hooks. A failing rule is reported like any rule failure and never stops the archive, delete, restore, move, sprint or release change that fired it. A rule's own actions fire none of these events (its `archive:` action fires no `archived`/`unarchived`), so rules can't loop. A no-op (already archived, already deleted, restoring an active ticket, a dry-run move) fires nothing.
+
+  - [x] `archived`: fires before the file moves into `@archive`, so its actions still write the ticket; then the archive happens. `unarchived`: fires after the file left `@archive`.
+  - [x] `deleted`: fires before the soft-delete tombstone is written, and before a hard delete removes the file, so its actions still write the ticket. A ticket that is already deleted (a tombstone, a move stub) fires nothing, also when it is then hard-deleted.
+  - [x] `restored`: fires after the tombstone is cleared.
+  - [x] `moved`: fires after `lotar task move` (CLI, REST, MCP) on the ticket under its new ID; `${{previous.id}}` is the old ID, `previous.*` the ticket before the move. A move recorded by hand (`record_move`) fires nothing.
+  - [x] `sprint_started` / `sprint_closed`: fire when a sprint update (`lotar sprint start` / `close`, `sprint update`, REST, MCP) sets `actual.started_at` / `actual.closed_at` where it was empty, once for each ticket in the sprint that is neither deleted nor archived. `${{sprint.id}}`, `${{sprint.label}}`, `${{sprint.started_at}}`, `${{sprint.closed_at}}` name the sprint. One update that sets both fires started, then closed. Creating a sprint fires neither.
+  - [x] `released`: fires when a release's `released_at` goes from empty to set (CLI, REST, MCP), once for each ticket in it that is neither deleted nor archived; `${{release.id}}`, `${{release.version}}`, `${{release.label}}`, `${{release.released_at}}` name it. Changing the date of a released release, or creating one already released, fires nothing.
+  - [x] docs/help/automation.md lists the events and their template values; `lotar config validate` checks their actions; `lotar automation simulate --event <e>` and the REST simulate accept them; the web rule builder (rule dialog, automation page filter) offers them; `docs/openapi.json` and `api_types.rs` name them.
+  - [x] Tests: per event, a rule on it fires once, and a rule on each of the other new events doesn't fire.
+tags:
+- ui
+history:
+- at: 2026-12-04T21:28:30.258838+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1035"]}'
+- at: 2026-12-04T21:28:30.796603+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-04T21:36:03.508013+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-04T23:25:04.770345+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4cb63b9599cf8c70b3b55045b9249fd0df7e90dced80a90da60448446e55c8e
+- at: 2026-12-04T23:27:35.880427+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Ravi wants automation rules to fire on more events, so that work like compacting a ticket can run when a ticket is archived or deleted, or when a sprint ends. He said, on 2026-12-04 in the product development thread about DEV-1035: "maybe no compression but still add additional event triggers if we don't have them yet. The ones I mentioned and maybe a few others that may be useful". The ones he mentioned: "on sprint end, on archive, on delete, etc." He decided against compressing ticket files on disk: git already compresses them, and a compressed file would break diffs, merges of `.tasks` and agents reading tickets.
+
+      ## Today
+
+      `AutomationEvent` (`crates/lotar-agent/src/services/automation_service.rs:201`) has created, updated, assigned, commented, sprint_changed, release_changed, the job events, manual and unblocked (docs/help/automation.md, "Actions (`on`)"). `sprint_changed` and `release_changed` fire only when a ticket's membership changes. Nothing fires when a ticket is archived, deleted, restored or moved, or when a sprint starts or closes or a release goes out. `archive` exists as an action, but there is no event for it.
+
+      Code paths without an event:
+      - archive and unarchive: `TaskService::archive_with_receipt` (`crates/lotar-tasks/src/services/task_service.rs:1997`); an archived ticket moves into the read-only `@archive` folder, so an `archived` rule has to run before or as part of the move
+      - delete and restore: `TaskService::delete_with_options` (`task_service.rs:1808`), `TaskService::restore` (`task_service.rs:1949`)
+      - move: `task_move.rs:31`
+      - sprint start and close: `actual.started_at` and `actual.closed_at` in `sprint_service.rs` (`lotar sprint start`, `lotar sprint close`)
+      - release out: `released_at` in `release_service.rs`
+
+      ## Change
+
+      New `on` hooks, each with the same conditions, actions and `previous` as today's hooks:
+      - [ ] `archived` and `unarchived` (`archived` runs before the file goes read-only)
+      - [ ] `deleted` (soft delete; a hard delete runs it before removing the file) and `restored`
+      - [ ] `moved` (with the old ID in `previous.id`)
+      - [ ] `sprint_started` and `sprint_closed`, once for each ticket in the sprint, with the sprint in the template context
+      - [ ] `released`, once for each ticket in a release when its `released_at` is set
+      - [ ] docs/help/automation.md lists them; `lotar config validate`, the web rule builder and `lotar automation simulate` know them
+      - [ ] A test per event: a rule on it fires once, and doesn't fire for the other events
+
+      Not in this ticket: a `committed` event from a git hook (lotar ships no hooks, docs/help/git.md); due-date events (time conditions with `manual` from cron cover them).
+- at: 2026-12-04T23:27:55.430521+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: |-
+      Ravi wants automation rules to fire on more events, so that work like compacting a ticket can run when a ticket is archived or deleted, or when a sprint ends. He said, on 2026-12-04 in the product development thread about DEV-1035: "maybe no compression but still add additional event triggers if we don't have them yet. The ones I mentioned and maybe a few others that may be useful". The ones he mentioned: "on sprint end, on archive, on delete, etc." He decided against compressing ticket files on disk: git already compresses them, and a compressed file would break diffs, merges of `.tasks` and agents reading tickets.
+
+      ## Today
+
+      `AutomationEvent` (`crates/lotar-agent/src/services/automation_service.rs:201`) has created, updated, assigned, commented, sprint_changed, release_changed, the job events, manual and unblocked (docs/help/automation.md, "Actions (`on`)"). `sprint_changed` and `release_changed` fire only when a ticket's membership changes. Nothing fires when a ticket is archived, deleted, restored or moved, or when a sprint starts or closes or a release goes out. `archive` exists as an action, but there is no event for it.
+
+      Code paths without an event:
+      - archive and unarchive: `TaskService::archive_with_receipt` (`crates/lotar-tasks/src/services/task_service.rs:1997`); an archived ticket moves into the read-only `@archive` folder, so an `archived` rule has to run before or as part of the move
+      - delete and restore: `TaskService::delete_with_options` (`task_service.rs:1808`), `TaskService::restore` (`task_service.rs:1949`)
+      - move: `task_move.rs:31`
+      - sprint start and close: `actual.started_at` and `actual.closed_at` in `sprint_service.rs` (`lotar sprint start`, `lotar sprint close`)
+      - release out: `released_at` in `release_service.rs`
+
+      ## Change
+
+      New `on` hooks, each with the same conditions, actions and `previous` as today's hooks:
+      - [ ] `archived` and `unarchived` (`archived` runs before the file goes read-only)
+      - [ ] `deleted` (soft delete; a hard delete runs it before removing the file) and `restored`
+      - [ ] `moved` (with the old ID in `previous.id`)
+      - [ ] `sprint_started` and `sprint_closed`, once for each ticket in the sprint, with the sprint in the template context
+      - [ ] `released`, once for each ticket in a release when its `released_at` is set
+      - [ ] docs/help/automation.md lists them; `lotar config validate`, the web rule builder and `lotar automation simulate` know them
+      - [ ] A test per event: a rule on it fires once, and doesn't fire for the other events
+
+      Not in this ticket: a `committed` event from a git hook (lotar ships no hooks, docs/help/git.md); due-date events (time conditions with `manual` from cron cover them).
+
+      ## Done when
+
+      Each new event runs a rule's `on.<event>` action once per ticket, with the rule's `when` checked on the ticket as it is (like `commented` and `unblocked`), its cooldown, and the same actions and template values as today's hooks. A failing rule is reported like any rule failure and never stops the archive, delete, restore, move, sprint or release change that fired it. A rule's own actions fire none of these events (its `archive:` action fires no `archived`/`unarchived`), so rules can't loop. A no-op (already archived, already deleted, restoring an active ticket, a dry-run move) fires nothing.
+
+      - [ ] `archived`: fires before the file moves into `@archive`, so its actions still write the ticket; then the archive happens. `unarchived`: fires after the file left `@archive`.
+      - [ ] `deleted`: fires before the soft-delete tombstone is written, and before a hard delete removes the file, so its actions still write the ticket. A ticket that is already deleted (a tombstone, a move stub) fires nothing, also when it is then hard-deleted.
+      - [ ] `restored`: fires after the tombstone is cleared.
+      - [ ] `moved`: fires after `lotar task move` (CLI, REST, MCP) on the ticket under its new ID; `${{previous.id}}` is the old ID, `previous.*` the ticket before the move. A move recorded by hand (`record_move`) fires nothing.
+      - [ ] `sprint_started` / `sprint_closed`: fire when a sprint update (`lotar sprint start` / `close`, `sprint update`, REST, MCP) sets `actual.started_at` / `actual.closed_at` where it was empty, once for each ticket in the sprint that is neither deleted nor archived. `${{sprint.id}}`, `${{sprint.label}}`, `${{sprint.started_at}}`, `${{sprint.closed_at}}` name the sprint. One update that sets both fires started, then closed. Creating a sprint fires neither.
+      - [ ] `released`: fires when a release's `released_at` goes from empty to set (CLI, REST, MCP), once for each ticket in it that is neither deleted nor archived; `${{release.id}}`, `${{release.version}}`, `${{release.label}}`, `${{release.released_at}}` name it. Changing the date of a released release, or creating one already released, fires nothing.
+      - [ ] docs/help/automation.md lists the events and their template values; `lotar config validate` checks their actions; `lotar automation simulate --event <e>` and the REST simulate accept them; the web rule builder (rule dialog, automation page filter) offers them; `docs/openapi.json` and `api_types.rs` name them.
+      - [ ] Tests: per event, a rule on it fires once, and a rule on each of the other new events doesn't fire.
+- at: 2026-12-04T23:44:53.979574+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-light-1440.1dff4c67e297de140d744df226090a74.png
+- at: 2026-12-04T23:44:54.059783+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-light-1440.592834308bd41964898bfa0063d1b692.png
+- at: 2026-12-04T23:44:54.129405+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-dark-1440.d3c7ae5ff62430153ccb8e4d2919a583.png
+- at: 2026-12-04T23:44:54.207076+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-dark-1440.46d43641e809d32f103c642a616a2ecf.png
+- at: 2026-12-04T23:44:54.272428+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-dark-390.f41d08651945318ddd9c610e48b05fa3.png
+- at: 2026-12-04T23:44:54.334866+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-dark-390.f4f143c63dfabc074f329e2f8b4c068e.png
+- at: 2026-12-04T23:44:54.387386+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-04T23:45:20.478519+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Ravi wants automation rules to fire on more events, so that work like compacting a ticket can run when a ticket is archived or deleted, or when a sprint ends. He said, on 2026-12-04 in the product development thread about DEV-1035: "maybe no compression but still add additional event triggers if we don't have them yet. The ones I mentioned and maybe a few others that may be useful". The ones he mentioned: "on sprint end, on archive, on delete, etc." He decided against compressing ticket files on disk: git already compresses them, and a compressed file would break diffs, merges of `.tasks` and agents reading tickets.
+
+      ## Today
+
+      `AutomationEvent` (`crates/lotar-agent/src/services/automation_service.rs:201`) has created, updated, assigned, commented, sprint_changed, release_changed, the job events, manual and unblocked (docs/help/automation.md, "Actions (`on`)"). `sprint_changed` and `release_changed` fire only when a ticket's membership changes. Nothing fires when a ticket is archived, deleted, restored or moved, or when a sprint starts or closes or a release goes out. `archive` exists as an action, but there is no event for it.
+
+      Code paths without an event:
+      - archive and unarchive: `TaskService::archive_with_receipt` (`crates/lotar-tasks/src/services/task_service.rs:1997`); an archived ticket moves into the read-only `@archive` folder, so an `archived` rule has to run before or as part of the move
+      - delete and restore: `TaskService::delete_with_options` (`task_service.rs:1808`), `TaskService::restore` (`task_service.rs:1949`)
+      - move: `task_move.rs:31`
+      - sprint start and close: `actual.started_at` and `actual.closed_at` in `sprint_service.rs` (`lotar sprint start`, `lotar sprint close`)
+      - release out: `released_at` in `release_service.rs`
+
+      ## Change
+
+      New `on` hooks, each with the same conditions, actions and `previous` as today's hooks:
+      - [ ] `archived` and `unarchived` (`archived` runs before the file goes read-only)
+      - [ ] `deleted` (soft delete; a hard delete runs it before removing the file) and `restored`
+      - [ ] `moved` (with the old ID in `previous.id`)
+      - [ ] `sprint_started` and `sprint_closed`, once for each ticket in the sprint, with the sprint in the template context
+      - [ ] `released`, once for each ticket in a release when its `released_at` is set
+      - [ ] docs/help/automation.md lists them; `lotar config validate`, the web rule builder and `lotar automation simulate` know them
+      - [ ] A test per event: a rule on it fires once, and doesn't fire for the other events
+
+      Not in this ticket: a `committed` event from a git hook (lotar ships no hooks, docs/help/git.md); due-date events (time conditions with `manual` from cron cover them).
+
+      ## Done when
+
+      Each new event runs a rule's `on.<event>` action once per ticket, with the rule's `when` checked on the ticket as it is (like `commented` and `unblocked`), its cooldown, and the same actions and template values as today's hooks. A failing rule is reported like any rule failure and never stops the archive, delete, restore, move, sprint or release change that fired it. A rule's own actions fire none of these events (its `archive:` action fires no `archived`/`unarchived`), so rules can't loop. A no-op (already archived, already deleted, restoring an active ticket, a dry-run move) fires nothing.
+
+      - [ ] `archived`: fires before the file moves into `@archive`, so its actions still write the ticket; then the archive happens. `unarchived`: fires after the file left `@archive`.
+      - [ ] `deleted`: fires before the soft-delete tombstone is written, and before a hard delete removes the file, so its actions still write the ticket. A ticket that is already deleted (a tombstone, a move stub) fires nothing, also when it is then hard-deleted.
+      - [ ] `restored`: fires after the tombstone is cleared.
+      - [ ] `moved`: fires after `lotar task move` (CLI, REST, MCP) on the ticket under its new ID; `${{previous.id}}` is the old ID, `previous.*` the ticket before the move. A move recorded by hand (`record_move`) fires nothing.
+      - [ ] `sprint_started` / `sprint_closed`: fire when a sprint update (`lotar sprint start` / `close`, `sprint update`, REST, MCP) sets `actual.started_at` / `actual.closed_at` where it was empty, once for each ticket in the sprint that is neither deleted nor archived. `${{sprint.id}}`, `${{sprint.label}}`, `${{sprint.started_at}}`, `${{sprint.closed_at}}` name the sprint. One update that sets both fires started, then closed. Creating a sprint fires neither.
+      - [ ] `released`: fires when a release's `released_at` goes from empty to set (CLI, REST, MCP), once for each ticket in it that is neither deleted nor archived; `${{release.id}}`, `${{release.version}}`, `${{release.label}}`, `${{release.released_at}}` name it. Changing the date of a released release, or creating one already released, fires nothing.
+      - [ ] docs/help/automation.md lists the events and their template values; `lotar config validate` checks their actions; `lotar automation simulate --event <e>` and the REST simulate accept them; the web rule builder (rule dialog, automation page filter) offers them; `docs/openapi.json` and `api_types.rs` name them.
+      - [ ] Tests: per event, a rule on it fires once, and a rule on each of the other new events doesn't fire.
+    new: |-
+      Ravi wants automation rules to fire on more events, so that work like compacting a ticket can run when a ticket is archived or deleted, or when a sprint ends. He said, on 2026-12-04 in the product development thread about DEV-1035: "maybe no compression but still add additional event triggers if we don't have them yet. The ones I mentioned and maybe a few others that may be useful". The ones he mentioned: "on sprint end, on archive, on delete, etc." He decided against compressing ticket files on disk: git already compresses them, and a compressed file would break diffs, merges of `.tasks` and agents reading tickets.
+
+      ## Today
+
+      `AutomationEvent` (`crates/lotar-agent/src/services/automation_service.rs:201`) has created, updated, assigned, commented, sprint_changed, release_changed, the job events, manual and unblocked (docs/help/automation.md, "Actions (`on`)"). `sprint_changed` and `release_changed` fire only when a ticket's membership changes. Nothing fires when a ticket is archived, deleted, restored or moved, or when a sprint starts or closes or a release goes out. `archive` exists as an action, but there is no event for it.
+
+      Code paths without an event:
+      - archive and unarchive: `TaskService::archive_with_receipt` (`crates/lotar-tasks/src/services/task_service.rs:1997`); an archived ticket moves into the read-only `@archive` folder, so an `archived` rule has to run before or as part of the move
+      - delete and restore: `TaskService::delete_with_options` (`task_service.rs:1808`), `TaskService::restore` (`task_service.rs:1949`)
+      - move: `task_move.rs:31`
+      - sprint start and close: `actual.started_at` and `actual.closed_at` in `sprint_service.rs` (`lotar sprint start`, `lotar sprint close`)
+      - release out: `released_at` in `release_service.rs`
+
+      ## Change
+
+      New `on` hooks, each with the same conditions, actions and `previous` as today's hooks:
+      - [x] `archived` and `unarchived` (`archived` runs before the file goes read-only)
+      - [x] `deleted` (soft delete; a hard delete runs it before removing the file) and `restored`
+      - [x] `moved` (with the old ID in `previous.id`)
+      - [x] `sprint_started` and `sprint_closed`, once for each ticket in the sprint, with the sprint in the template context
+      - [x] `released`, once for each ticket in a release when its `released_at` is set
+      - [x] docs/help/automation.md lists them; `lotar config validate`, the web rule builder and `lotar automation simulate` know them
+      - [x] A test per event: a rule on it fires once, and doesn't fire for the other events
+
+      Not in this ticket: a `committed` event from a git hook (lotar ships no hooks, docs/help/git.md); due-date events (time conditions with `manual` from cron cover them).
+
+      ## Done when
+
+      Each new event runs a rule's `on.<event>` action once per ticket, with the rule's `when` checked on the ticket as it is (like `commented` and `unblocked`), its cooldown, and the same actions and template values as today's hooks. A failing rule is reported like any rule failure and never stops the archive, delete, restore, move, sprint or release change that fired it. A rule's own actions fire none of these events (its `archive:` action fires no `archived`/`unarchived`), so rules can't loop. A no-op (already archived, already deleted, restoring an active ticket, a dry-run move) fires nothing.
+
+      - [x] `archived`: fires before the file moves into `@archive`, so its actions still write the ticket; then the archive happens. `unarchived`: fires after the file left `@archive`.
+      - [x] `deleted`: fires before the soft-delete tombstone is written, and before a hard delete removes the file, so its actions still write the ticket. A ticket that is already deleted (a tombstone, a move stub) fires nothing, also when it is then hard-deleted.
+      - [x] `restored`: fires after the tombstone is cleared.
+      - [x] `moved`: fires after `lotar task move` (CLI, REST, MCP) on the ticket under its new ID; `${{previous.id}}` is the old ID, `previous.*` the ticket before the move. A move recorded by hand (`record_move`) fires nothing.
+      - [x] `sprint_started` / `sprint_closed`: fire when a sprint update (`lotar sprint start` / `close`, `sprint update`, REST, MCP) sets `actual.started_at` / `actual.closed_at` where it was empty, once for each ticket in the sprint that is neither deleted nor archived. `${{sprint.id}}`, `${{sprint.label}}`, `${{sprint.started_at}}`, `${{sprint.closed_at}}` name the sprint. One update that sets both fires started, then closed. Creating a sprint fires neither.
+      - [x] `released`: fires when a release's `released_at` goes from empty to set (CLI, REST, MCP), once for each ticket in it that is neither deleted nor archived; `${{release.id}}`, `${{release.version}}`, `${{release.label}}`, `${{release.released_at}}` name it. Changing the date of a released release, or creating one already released, fires nothing.
+      - [x] docs/help/automation.md lists the events and their template values; `lotar config validate` checks their actions; `lotar automation simulate --event <e>` and the REST simulate accept them; the web rule builder (rule dialog, automation page filter) offers them; `docs/openapi.json` and `api_types.rs` name them.
+      - [x] Tests: per event, a rule on it fires once, and a rule on each of the other new events doesn't fire.
+- at: 2026-12-04T23:45:37.144662+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:21:33.987831+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-05T00:21:34.125610+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'

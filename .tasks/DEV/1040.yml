@@ -1,0 +1,37 @@
+title: 'ticket-screenshot: an element taller than the viewport is captured with the sticky nav over its top'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-04T23:27:24.201419+00:00
+modified: 2026-12-04T23:27:27.512267+00:00
+relationships:
+  related:
+  - DEV-1017
+description: |-
+  Found in DEV-1017's review: all four 390 px captures of `.dependencies-page` hid the page title and header buttons under the sticky top bar.
+
+  Check: `node scripts/ticket-screenshot.mjs --url <serve>/dependencies --selector .dependencies-page --width 390 --no-attach --out <dir>` on a seeded Atlas demo with a few dependency links: the image's top shows the nav bar, not the page header.
+
+  Cause: `capture()` in `scripts/ticket-screenshot.mjs` calls `scrollIntoViewIfNeeded()` and then takes a full-page clip. A tall element scrolls the window, and the sticky nav is drawn at that scroll position, over the element.
+
+  Workaround: `--height` taller than the element (DEV-1017 used 4000).
+
+  Done when: a tall element captures from scroll 0 without the nav over it (for example scroll to the top before the full-page clip), with a test.
+tags:
+- health
+custom_fields:
+  finding: screenshot:ticket-screenshot-sticky-nav
+history:
+- at: 2026-12-04T23:27:26.870801+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1017"]}'
+- at: 2026-12-04T23:27:27.512267+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

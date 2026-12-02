@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:34:22.516822+00:00
-modified: 2026-12-03T22:51:30.727296+00:00
+modified: 2026-12-04T23:26:33.666226+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -29,13 +29,12 @@ relationships:
   - DEV-913
   - DEV-970
   - DEV-971
-  - TEST-1
-  - TEST-2
   - DEV-950
   - DEV-988
   - DEV-991
   - DEV-1033
   - DEV-1034
+  - DEV-994
 comments:
 - date: 2026-12-01T16:38:21.454440+00:00
   author: claude
@@ -1012,8 +1011,36 @@ comments:
 - date: 2026-12-03T17:01:34.170622+00:00
   author: claude
   text: 'Stalled since 2026-12-03T15:56Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-04T23:26:32.992124+00:00
+  author: claude
+  text: |-
+    DEV-988 is done; the branch is ready to merge, and the last 3 dangling links are removed.
+
+    - Merged `main` with `agent/DEV-968` in a scratch worktree: `lotar task relationships check` still showed 3 `missing` errors, all from ticket files written after the branch: DEV-994 and DEV-968 itself linked the local scenario tickets (mention linking, fixed by DEV-970).
+    - Removed those `related` entries directly in the main checkout's `.tasks/DEV/994.yml` and `.tasks/DEV/968.yml` (ticket edits live there, not in the branch, to avoid another rebase conflict). The check then reports 0 errors.
+    - Branch commit `abe16eb5d` is unchanged; no new commit.
+    - Note: from about 15:25 to now, every `lotar` command failed with `agents.fix.host: 'dyson' is not in agent.hosts` from the home config; it loads again now.
+  report:
+    commits:
+    - hash: abe16eb5d
+      what: removes the dangling links (unchanged, waits for the merge)
+    checks:
+    - command: lotar task relationships check (main + agent/DEV-968 + the two ticket edits, scratch worktree)
+      result: passed
+      reason: 0 errors
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: no code change in this job
+    - command: npm run -s test:agent
+      result: not_run
+      reason: merge runs it
+    - command: npm run -s smoke
+      result: not_run
+      reason: merge runs it
+    next: 'Merge agent: rebase agent/DEV-968 onto main and run the merge checks'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A965b8c219beeac72fcddfff62d3b2b09e86a195e30b59b50d808375cbddbf0cb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9eb96215d06111f7f03fcf6e40e578025bc600c4a9b96ace36c1c9433361a21
 description: |-
   Found by `lotar task relationships check` while building `lotar verify` (DEV-138), on the tracked DEV backlog (a clean worktree, no local scenario projects):
 
@@ -2166,3 +2193,18 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2","DEV-950","DEV-988","DEV-991","DEV-1033"]}'
     new: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2","DEV-950","DEV-988","DEV-991","DEV-1033","DEV-1034"]}'
+- at: 2026-12-04T23:25:14.176205+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9eb96215d06111f7f03fcf6e40e578025bc600c4a9b96ace36c1c9433361a21
+- at: 2026-12-04T23:26:32.992124+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:26:33.666226+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","DEV-950","DEV-988","DEV-991","DEV-1033","DEV-1034"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","DEV-950","DEV-988","DEV-991","DEV-1033","DEV-1034","DEV-994"]}'

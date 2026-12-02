@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T14:18:32.806763+00:00
-modified: 2026-12-03T19:26:16.392344+00:00
+modified: 2026-12-04T23:26:52.601798+00:00
 relationships:
   depends_on:
   - DEV-1026
@@ -17,6 +17,7 @@ relationships:
   - DEV-960
   - DEV-949
   - DEV-1027
+  - DEV-1036
 comments:
 - date: 2026-12-03T14:31:35.941446+00:00
   author: claude
@@ -528,3 +529,9 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949"]}'
     new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949","DEV-1027"]}'
+- at: 2026-12-04T23:26:52.601798+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949","DEV-1027"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949","DEV-1027","DEV-1036"]}'

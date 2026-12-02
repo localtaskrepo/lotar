@@ -1,11 +1,11 @@
 title: Web entry chunk is above the 520 kB size limit
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-03T22:34:11.126857+00:00
+modified: 2026-12-05T00:06:28.809270+00:00
 relationships:
   related:
   - DEV-274
@@ -13,6 +13,7 @@ relationships:
   - DEV-797
   - DEV-1017
   - DEV-1003
+  - DEV-1036
 comments:
 - date: 2026-12-02T08:35:05.316770+00:00
   author: claude
@@ -270,6 +271,41 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2617)
+- date: 2026-12-04T23:34:02.419468+00:00
+  author: claude
+  text: |-
+    Rework done: both review findings fixed. Entry: 500.51 kB, under the 520 kB limit.
+
+    - Review read `ea08b1cd6`; this round amends it to `0ac248d65`.
+    - **Reload page lost the task** (`view/main.ts`): the startup redirect now skips a URL with `taskPanel`. With startup set to Boards, Reload page opens the same task on Tasks.
+    - **Pending panel load blocked other reloads** (`view/utils/chunkLoad.ts`): the global counter is gone. The reload handler now lives in `installStaleChunkReload()` and decides one task after `vite:preloadError`. By then the panel loader has claimed its own rejected error (same object as the event payload). Only that error skips the reload. A Preferences chunk failing while the panel downloads still reloads the page.
+    - **Tests**: `view/__tests__/chunkLoad.spec.ts` covers a page chunk failure, the panel's own failure, the overlap, and the 10 s cooldown. `smoke/tests/ui.task-panel-load.smoke.spec.ts` adds two Chromium cases: Reload page with the Boards startup preference, and a held panel download plus a 503 on Preferences (the page reloads). Both fail against `ea08b1cd6` assets and pass now.
+    - Route chunk failures no longer call `preventDefault()` before the reload. The router gets the error, then the page reloads anyway.
+    - No visual change this round; the dialog screenshots from the last round still apply.
+    - No guidance finding. Earlier in this job, `lotar` refused every command for a few minutes (`agents.fix.host: 'dyson' is not in agent.hosts`). That came from STD-555's partial edit of `configs/lotar/agents.yml`, which `e648d87a` fixed.
+  report:
+    commits:
+    - hash: 0ac248d65
+      what: Reload page keeps the task with any startup page; only the panel's own chunk error skips the stale-chunk reload (amended ea08b1cd6)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts TaskPanel UiModal App chunkLoad Preferences
+      result: passed
+      reason: 198 tests, incl. new view/__tests__/chunkLoad.spec.ts
+    - command: npm run build:web
+      result: passed
+      reason: entry index-*.js 500.51 kB, under 520 kB
+    - command: npm run test:smoke:quick:agent -- ui.task-panel-load ui.relationships ui.keyboard-shortcuts
+      result: passed
+      reason: 26 tests, web from target/web
+    - command: ui.task-panel-load smoke against ea08b1cd6 assets
+      result: failed
+      reason: as expected, both new cases fail on the old build
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review 0ac248d65
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab1ad32f9d8fb9530c86c19fb7425addc9400c989ade462f56a5252c015b7a0
 - attachment: DEV-992-panel-before.5620b15483bd6f48ab7709f2b4cd598d.png
@@ -287,6 +323,7 @@ references:
 - attachment: DEV-992-dialog-dark-1440.dbc1f0c0047d3e2462de554d2c4d8fd3.png
 - attachment: DEV-992-dialog-light-390.cdad2088cfe53f19ee3daa624e605d18.png
 - attachment: DEV-992-dialog-dark-390.cb8d1edc34a0bdbd1e85c07689f921c5.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abffecbdb6c978857f3df9563fe7ef36d2279721cc14782974286b27e4f65ebb7
 description: 'Found while fixing DEV-952 (2026-12-02): on main f1cad40c7, `vite build` warns that `assets/index-*.js` is 748.63 kB, above the 520 kB limit DEV-274 set in `vite.config.mts` (it was ~513 kB then). Check: `npx vite build` prints the chunk-size warning (after DEV-952 lands: ''[plugin lotar-chunk-size-guard] ... above the 520 kB limit''). Done when the entry chunk is back under the limit, e.g. by moving more out of the entry with lazy imports, or the owner sets a new limit with a reason.'
 tags:
 - health
@@ -550,3 +587,37 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T18:08:08.430360+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-274","DEV-952","DEV-797","DEV-1017","DEV-1003"]}'
+    new: '{"related":["DEV-274","DEV-952","DEV-797","DEV-1017","DEV-1003","DEV-1036"]}'
+- at: 2026-12-04T21:31:24.380087+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T23:25:16.847509+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abffecbdb6c978857f3df9563fe7ef36d2279721cc14782974286b27e4f65ebb7
+- at: 2026-12-04T23:34:02.419468+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:06:28.662890+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-05T00:06:28.809270+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'

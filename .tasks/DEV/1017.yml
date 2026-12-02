@@ -1,17 +1,19 @@
 title: 'Dependencies page: a late URL update cancels navigating away (flaky Preferences visibility smoke)'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T06:54:15.531449+00:00
-modified: 2026-12-03T22:33:44.383201+00:00
+modified: 2026-12-04T23:27:38.448257+00:00
 relationships:
   related:
   - DEV-1003
   - DEV-992
   - DEV-797
   - DEV-1024
+  - DEV-1036
+  - DEV-1040
 comments:
 - date: 2026-12-03T07:03:15.624484+00:00
   author: claude
@@ -227,6 +229,35 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2652)
+- date: 2026-12-04T23:27:38.448257+00:00
+  author: claude
+  text: |-
+    Replaced the four clipped 390 px screenshots: the page title and header buttons now show. No code change.
+
+    - The only blocking finding was screenshot evidence. The code on `3de3ca531` stays as reviewed.
+    - Cause: `scripts/ticket-screenshot.mjs` scrolls a tall element into view, and the sticky top bar lands over it. Retook with `--width 390 --height 4000`, so the page fits without scrolling. Same setup as before: Atlas demo, 6 dependency links, `lotar serve`, Vite. Before = main's `view/pages/Dependencies.vue` swapped in.
+    - Before: ![light 390](attachment:dev1017-before-light-390.8b1e5c38d5f6133b0c02f5292b5ef0ba.webp) ![dark 390](attachment:dev1017-before-dark-390.480630e309409e97d2286836ca2f19fc.webp)
+    - After: ![light 390](attachment:dev1017-after-light-390.5bdf0af71a1bc5ee67748ac06004d370.webp) ![dark 390](attachment:dev1017-after-dark-390.d0ab25046bc306fb8eb41e480e1e2358.webp)
+    - Each pair matches apart from the "Updated N seconds ago" text. The 1920 and 1440 views in the 14:07 comment stay valid. The older 390 views there are replaced.
+    - Filed DEV-1040 for the script's sticky-bar crop.
+  report:
+    commits:
+    - hash: 3de3ca531
+      what: Dependencies navigation guard (unchanged; code passed the last review)
+    checks:
+    - command: Chromium 390 px captures, both themes, before and after
+      result: passed
+      reason: header visible
+    - command: npm run lint
+      result: not_run
+      reason: no code change since 3de3ca531, review passed it
+    - command: Dependencies unit tests and ui.relationships smoke
+      result: not_run
+      reason: no code change since 3de3ca531, review passed 35 + 19
+    - command: full suites
+      result: not_run
+      reason: merge gate per DEV-797
+    next: Review the four new 390 px attachments, then merge 3de3ca531.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6497e36e6d777343f1477bd49788c6cf76d72f370419ebbc9a30860a0e50f3d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A175bc689fec47d6b081fff5e7b294f397925752b6bf61f41c3d22733b2653b45
@@ -243,6 +274,11 @@ references:
 - attachment: dev1017-before-light-1440.f6e2e77e18e6549355c2caf0fcbee4db.webp
 - attachment: dev1017-before-light-1920.f6700e854991b42ff1a662ed30b421b6.webp
 - attachment: dev1017-before-light-390.6da3745b2e5aae55e8cb8626c91ff296.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0983c1fc25fdac07a03f562b88e2d81ceec1c259dd681943220f12c2c6929a68
+- attachment: dev1017-before-light-390.8b1e5c38d5f6133b0c02f5292b5ef0ba.webp
+- attachment: dev1017-before-dark-390.480630e309409e97d2286836ca2f19fc.webp
+- attachment: dev1017-after-light-390.5bdf0af71a1bc5ee67748ac06004d370.webp
+- attachment: dev1017-after-dark-390.d0ab25046bc306fb8eb41e480e1e2358.webp
 description: |-
   ## Found
 
@@ -259,6 +295,7 @@ description: |-
 tags:
 - review-returned
 - review-returned-twice
+- ui
 history:
 - at: 2026-12-03T06:54:17.070043+00:00
   actor: claude
@@ -489,3 +526,56 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T18:08:08.389885+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1003","DEV-992","DEV-797","DEV-1024"]}'
+    new: '{"related":["DEV-1003","DEV-992","DEV-797","DEV-1024","DEV-1036"]}'
+- at: 2026-12-04T21:18:45.196633+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T23:25:11.683449+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0983c1fc25fdac07a03f562b88e2d81ceec1c259dd681943220f12c2c6929a68
+- at: 2026-12-04T23:27:09.461831+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-before-light-390.8b1e5c38d5f6133b0c02f5292b5ef0ba.webp
+- at: 2026-12-04T23:27:09.558526+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-before-dark-390.480630e309409e97d2286836ca2f19fc.webp
+- at: 2026-12-04T23:27:09.650993+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-after-light-390.5bdf0af71a1bc5ee67748ac06004d370.webp
+- at: 2026-12-04T23:27:09.755108+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-after-dark-390.d0ab25046bc306fb8eb41e480e1e2358.webp
+- at: 2026-12-04T23:27:26.869686+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1003","DEV-992","DEV-797","DEV-1024","DEV-1036"]}'
+    new: '{"related":["DEV-1003","DEV-992","DEV-797","DEV-1024","DEV-1036","DEV-1040"]}'
+- at: 2026-12-04T23:27:38.343313+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: review-returned, review-returned-twice, ui
+- at: 2026-12-04T23:27:38.448257+00:00
+  actor: claude
+  changes:
+  - field: comment_added

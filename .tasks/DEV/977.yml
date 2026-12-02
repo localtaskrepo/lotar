@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@review-after-codex'
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-03T15:56:44.962072+00:00
+modified: 2026-12-04T22:36:09.947485+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -3035,3 +3035,9 @@ history:
   - field: tags
     old: live-pending, review-returned, job-paused
     new: review-returned, job-paused
+- at: 2026-12-04T22:36:09.947485+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-after-codex'

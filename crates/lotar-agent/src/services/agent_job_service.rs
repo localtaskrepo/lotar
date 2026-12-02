@@ -188,6 +188,10 @@ struct AgentJobState {
     /// Quota readings already probed from `agy usage --json` when the session ended,
     /// reused by `usage_limit_pause` so a paused job probes Antigravity at most once.
     antigravity_usage: Option<Vec<crate::services::provider_usage::UsageReading>>,
+    /// The job handed its ticket back because its work isn't on the Mac
+    /// (DEV-901, DEV-998): it fails, and neither a usage limit nor a queue
+    /// pause runs it again.
+    handed_back: bool,
 }
 
 /// Data needed to start a queued job when a slot becomes available
@@ -629,6 +633,7 @@ impl AgentJobService {
                     after_limit,
                     scope: scope.clone(),
                     antigravity_usage: None,
+                    handed_back: false,
                 },
             );
 
@@ -2686,6 +2691,7 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
                 after_limit: false,
                 scope: JobScope { commits: true, provider: job_provider(&profile) },
                 antigravity_usage: None,
+                handed_back: false,
             },
         );
         registry.running_count += 1;
@@ -2751,6 +2757,18 @@ fn resume_session_to_end(
     why: &str,
     host: Option<&str>,
 ) {
+    // Whatever way the resume ends, the job's slot on its host frees.
+    let _host_slot = HostSlot(job_id);
+    // Its host cut it off at the end of its hours (DEV-998), also before a restart of lotar.
+    let after_cut_off = crate::services::agent_hosts::was_cut_off(job_id);
+    // A host with hours (one that cut the job off, DEV-998) is waited for:
+    // until its hours, then until it answers, waking it.
+    if let Some((host_name, host_config)) = host.and_then(|host_name| Some((host_name, config.agent_hosts.get(host_name)?)))
+        && crate::services::agent_hosts::scheduled(host_config)
+        && !wait_for_host_hours(job_id, tasks_dir, host_name, host_config)
+    {
+        return;
+    }
     // A merge agent holds the machine's check lock until its run ends; the
     // OS freed it with the process that held it, so the takeover takes it
     // again before the session goes on (DEV-867).
@@ -2761,12 +2779,25 @@ fn resume_session_to_end(
         None => None,
     };
     // A headless agent on a host goes on there over ssh, in its worktree
-    // (DEV-931): its session file is there, not here.
+    // (DEV-931): its session file is there, not here. A t3 thread runs in
+    // the host's T3 Code; the job attaches its worktree first, so its
+    // commits come back also when the thread can't be resumed (DEV-998).
     let headless = runner_kind != AgentRunnerKind::T3;
-    let mut on_host = if headless { resumed_on_host(job_id, ticket_id, host, tasks_dir, config, false) } else { None };
+    let mut on_host = resumed_on_host(job_id, ticket_id, host, tasks_dir, config, !headless);
+    // A job whose work is on a host goes on only with that work attached,
+    // so its commits come back at its end: never here without it (DEV-998).
+    if let (Some(host_name), None) = (host, on_host.as_ref()) {
+        let message = format!(
+            "{why}, and its worktree on {host_name} can't be attached here, so its session doesn't go on. Its worktree and commits stay there. It doesn't run again by itself."
+        );
+        // The job ends: its end rules don't hold the lock (DEV-967).
+        drop(held_lock);
+        end_job(job_id, ticket_id, RunEnd::HandedBack(message), &[], tasks_dir, config);
+        return;
+    }
     let session = (|| {
         let mut table = crate::services::agent_runner::job_agent_table(agent, profile)?;
-        if let Some(hosted) = on_host.as_ref() {
+        if let Some(hosted) = on_host.as_ref().filter(|_| headless) {
             table = host_agent_table(hosted, table, agent, profile).map_err(LoTaRError::ValidationError)?;
         }
         // The turn it finishes keeps the environment the job gave it.
@@ -2779,22 +2810,46 @@ fn resume_session_to_end(
         Ok(session) => session,
         Err(err) => {
             let mut message = format!("{why}, and its session {name} could not be resumed: {err}");
+            // A t3 thread may still run in T3 Code, unless its host cut it
+            // off (DEV-998) and it stopped there: a new session would start a
+            // second thread beside it (DEV-738), and its worktree stays.
+            let mut thread_may_run = runner_kind == AgentRunnerKind::T3;
             // What it did there comes back first, so the next run starts from it.
+            let mut recovered = host.is_none();
             if let Some(mut hosted) = on_host.take() {
+                if thread_may_run && after_cut_off {
+                    match stop_host_thread(job_id, tasks_dir, name, &hosted) {
+                        Ok(()) => thread_may_run = false,
+                        Err(err) => message.push_str(&format!(". {err}")),
+                    }
+                }
                 crate::services::agent_hosts::release(job_id);
-                match hosted.bring_back(ticket_id, true) {
-                    Ok(notes) => notes.iter().for_each(|note| {
-                        update_job(job_id, |state| {
-                            record_and_emit(state, "agent_job_progress", Some(note.clone()));
-                        });
-                    }),
-                    Err(err) => message.push_str(&format!(". Its commits on {} didn't come back: {err}; its worktree stays there", hosted.name)),
+                if thread_may_run {
+                    message.push_str(&format!(". Its worktree and commits stay on {}", hosted.name));
+                } else {
+                    match hosted.bring_back(ticket_id, true) {
+                        Ok(notes) => {
+                            recovered = true;
+                            notes.iter().for_each(|note| {
+                                update_job(job_id, |state| {
+                                    record_and_emit(state, "agent_job_progress", Some(note.clone()));
+                                });
+                            });
+                        }
+                        Err(err) => message.push_str(&format!(". Its commits on {} didn't come back: {err}; its worktree stays there", hosted.name)),
+                    }
                 }
             }
             // The job ends or waits for its next run: its end rules don't hold the lock (DEV-967).
             drop(held_lock);
-            // A t3 job's thread may still run in T3 Code: a new session would start a second thread beside it (DEV-738).
-            if runner_kind == AgentRunnerKind::T3 {
+            // Its commits stay on the host, or its thread cut off there may
+            // still run (DEV-998): the ticket goes back, so no run starts
+            // without them or beside it, also not a failure's retry.
+            if (!thread_may_run && !recovered) || (thread_may_run && after_cut_off) {
+                end_job(job_id, ticket_id, RunEnd::HandedBack(format!("{message}. It doesn't run again by itself.")), &[], tasks_dir, config);
+                return;
+            }
+            if thread_may_run {
                 let note = "It doesn't run again: its T3 Code thread may still run, and a new session would start a second thread.";
                 update_job_failure(job_id, ticket_id, format!("{message}. {note}"), tasks_dir);
                 return;
@@ -2823,18 +2878,89 @@ fn resume_session_to_end(
     update_job(job_id, |state| {
         record_and_emit(state, "agent_job_progress", Some(note.clone()));
     });
-    if !headless {
-        on_host = resumed_on_host(job_id, ticket_id, host, tasks_dir, config, true);
-    }
     let mut context_messages = Vec::new();
+    let watch = on_host.as_ref().and_then(|hosted| watch_host(job_id, hosted));
     let end = drive_session(job_id, tasks_dir, &session, prompt, &[], profile, &mut context_messages);
+    // The agent's checks are over: the job's end rules, a resume after a
+    // cut-off or a hand-back don't hold the lock (DEV-967).
+    drop(held_lock);
     let end = match on_host {
-        Some(hosted) => finish_on_host(job_id, ticket_id, hosted, end, name),
+        Some(hosted) => match cut_off_by_hours(job_id, &hosted, &end, watch.as_ref()) {
+            Some(host_name) => {
+                drop((hosted, session, watch));
+                let _ = AgentContextService::append_messages(tasks_dir, config, ticket_id, context_messages, None);
+                let why = format!("{host_name} went away after its hours ended");
+                resume_session_to_end(job_id, runner_kind, agent, name, profile, tasks_dir, ticket_id, config, &why, Some(&host_name));
+                return;
+            }
+            // A t3 thread whose run didn't go on after its host cut it off
+            // (DEV-998) stops there, so it can run again beside no other (DEV-738).
+            None if !headless
+                && after_cut_off
+                && !should_stop_job(job_id)
+                && !matches!(end, RunEnd::Stopped | RunEnd::WaitingForAnswer(_) | RunEnd::Exited(Some(0))) =>
+            {
+                let message = format!("{why}, and its thread's run there didn't go on once the hours started");
+                let stopped = stop_host_thread(job_id, tasks_dir, name, &hosted);
+                crate::services::agent_hosts::release(job_id);
+                let mut hosted = hosted;
+                // It runs again only with its commits back and no thread
+                // that may still run there; else the ticket goes back.
+                let held = match stopped {
+                    Ok(()) => match hosted.bring_back(ticket_id, true) {
+                        Ok(notes) => {
+                            notes.iter().for_each(|note| {
+                                update_job(job_id, |state| {
+                                    record_and_emit(state, "agent_job_progress", Some(note.clone()));
+                                });
+                            });
+                            None
+                        }
+                        Err(err) => Some(format!("Its commits on {} didn't come back: {err}; its worktree stays there", hosted.name)),
+                    },
+                    Err(err) => Some(format!("{err}. Its worktree and commits stay on {}", hosted.name)),
+                };
+                match held {
+                    None => match run_again_in_new_session(job_id, tasks_dir) {
+                        Some(note) => end_unfinished_job(job_id, ticket_id, format!("{message}. {note}"), true, None, tasks_dir),
+                        None => update_job_failure(job_id, ticket_id, message, tasks_dir),
+                    },
+                    Some(held) => {
+                        let message = format!("{message}. {held}. It doesn't run again by itself.");
+                        end_job(job_id, ticket_id, RunEnd::HandedBack(message), &context_messages, tasks_dir, config);
+                    }
+                }
+                return;
+            }
+            None => finish_on_host(job_id, ticket_id, hosted, end, name),
+        },
         None => end,
     };
-    // The agent's checks are over: the job's end rules don't hold the lock (DEV-967).
-    drop(held_lock);
     end_job(job_id, ticket_id, end, &context_messages, tasks_dir, config);
+}
+
+/// How long a job its host cut off (DEV-998) tries to stop its thread
+/// there: the host's T3 Code may come up after its ssh does.
+const THREAD_STOP_FOR: Duration = if cfg!(test) { Duration::from_secs(1) } else { Duration::from_secs(60 * 60) };
+
+/// Stop the job's T3 Code thread on its host, with a note, trying again
+/// for [`THREAD_STOP_FOR`]; why not. The job keeps its slot there meanwhile.
+fn stop_host_thread(job_id: &str, tasks_dir: &std::path::Path, session: &str, hosted: &hosted::Hosted) -> Result<(), String> {
+    let thread = host_thread(session, &hosted.ssh).ok_or_else(|| format!("Its thread on {} isn't known, so it may still run there", hosted.name))?;
+    let started = std::time::Instant::now();
+    loop {
+        match crate::services::t3_thread_api::stop_thread(std::path::Path::new("t3"), &[], std::path::Path::new("/"), &thread, "lotar's job runs again") {
+            Ok(_) => break,
+            Err(err) if started.elapsed() >= THREAD_STOP_FOR || wait_cancelled(job_id, tasks_dir) => {
+                return Err(format!("Its thread {thread} on {} didn't stop, so it may still run there: {err}", hosted.name));
+            }
+            Err(_) => std::thread::sleep(HOST_WAIT_STEP * 12),
+        }
+    }
+    update_job(job_id, |state| {
+        record_and_emit(state, "agent_job_progress", Some(format!("Stopped its thread {thread} on {}.", hosted.name)));
+    });
+    Ok(())
 }
 
 /// Hand a running job a message (DEV-384) as its session's next turn, from
@@ -4451,6 +4577,7 @@ fn run_job(
             }
         }
     }
+    let watch = on_host.as_ref().and_then(|hosted| watch_host(&job_id, hosted));
     let end = match agent {
         _ if commit_retry.is_some() => RunEnd::Exited(Some(0)),
         None => run_command(&job_id, &profile, &prompt, env, &worktree_context.working_dir, &tasks_dir, &ticket_id, active_record),
@@ -4468,14 +4595,162 @@ fn run_job(
             run_session(&job_id, &launch, &profile, &prompt, env, &tasks_dir, &ticket_id, &mut context_messages)
         }
     };
+    // The agent's checks are over: the job's end rules, which may run long,
+    // and a resume after a cut-off don't hold the lock, so it's free once
+    // the job counts as ended (DEV-967).
+    drop(held_lock);
     let end = match on_host {
-        Some(hosted) => finish_on_host(&job_id, &ticket_id, hosted, end, &name),
+        Some(hosted) => {
+            let run =
+                JobRun { job_id: &job_id, runner_kind, agent, name: &name, profile: &profile, tasks_dir: &tasks_dir, ticket_id: &ticket_id, config: &config };
+            match end_on_host(&run, hosted, end, watch, &mut context_messages) {
+                Some(end) => end,
+                None => return,
+            }
+        }
         None => end,
     };
-    // The agent's checks are over: the job's end rules, which may run long,
-    // don't hold the lock, so it's free once the job counts as ended (DEV-967).
-    drop(held_lock);
     end_job(&job_id, &ticket_id, end, &context_messages, &tasks_dir, &config);
+}
+
+/// A job's run, as [`end_on_host`] goes on with it.
+struct JobRun<'a> {
+    job_id: &'a str,
+    runner_kind: AgentRunnerKind,
+    agent: Option<&'a str>,
+    name: &'a str,
+    profile: &'a AgentProfileDetail,
+    tasks_dir: &'a std::path::Path,
+    ticket_id: &'a str,
+    config: &'a ResolvedConfig,
+}
+
+/// The end of a session run on a host: cut off by its hours (DEV-998), the
+/// job waits for them and resumes its session there to its end (`None`);
+/// else its end once its commits came back.
+fn end_on_host(
+    run: &JobRun,
+    hosted: hosted::Hosted,
+    end: RunEnd,
+    watch: Option<crate::services::agent_hosts::HostWatch>,
+    context_messages: &mut Vec<crate::services::agent_context_service::AgentContextMessage>,
+) -> Option<RunEnd> {
+    let Some((agent, host_name)) = run.agent.zip(cut_off_by_hours(run.job_id, &hosted, &end, watch.as_ref())) else {
+        // Not cut off: a loss the watch marked doesn't outlive the job.
+        crate::services::agent_hosts::clear_cut_off(run.job_id);
+        return Some(finish_on_host(run.job_id, run.ticket_id, hosted, end, run.name));
+    };
+    drop((hosted, watch));
+    let _ = AgentContextService::append_messages(run.tasks_dir, run.config, run.ticket_id, std::mem::take(context_messages), None);
+    let why = format!("{host_name} went away after its hours ended");
+    resume_session_to_end(run.job_id, run.runner_kind, agent, run.name, run.profile, run.tasks_dir, run.ticket_id, run.config, &why, Some(&host_name));
+    None
+}
+
+/// Frees the job's slot on its host, and drops its cut-off mark, when dropped.
+struct HostSlot<'a>(&'a str);
+
+impl Drop for HostSlot<'_> {
+    fn drop(&mut self) {
+        crate::services::agent_hosts::release(self.0);
+        crate::services::agent_hosts::clear_cut_off(self.0);
+    }
+}
+
+/// Watch the job's host for a loss in the hour after its hours (DEV-998),
+/// with a note in the job when it sees one. The loss marks the job cut off
+/// at once: a restart of lotar before its runner reports it (T3 Code waits
+/// up to an hour) still takes it over as one.
+fn watch_host(job_id: &str, hosted: &hosted::Hosted) -> Option<crate::services::agent_hosts::HostWatch> {
+    let (job_id, name, host) = (job_id.to_string(), hosted.name.clone(), hosted.host.clone());
+    crate::services::agent_hosts::HostWatch::start(&hosted.host, move |at| {
+        if let Some(opens) = crate::services::agent_hosts::hours_just_ended(&host, at) {
+            crate::services::agent_hosts::mark_cut_off(&job_id, opens);
+        }
+        let note = format!("{name} doesn't answer since {}, after its hours ended.", crate::services::agent_hosts::host_clock(&host, at));
+        update_job(&job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
+    })
+}
+
+/// A host job cut off at the end of its host's hours (DEV-998): the run
+/// didn't end well and the host went away within an hour after its hours
+/// ended, as one that powers off then: the `watch` saw it go, also when it
+/// answers again by now, or it doesn't answer now. The job doesn't fail:
+/// its worktree stays there and it resumes when the hours start again
+/// ([`wait_for_host_hours`]), not before. The host's name, after a note
+/// in the job.
+fn cut_off_by_hours(job_id: &str, hosted: &hosted::Hosted, end: &RunEnd, watch: Option<&crate::services::agent_hosts::HostWatch>) -> Option<String> {
+    if should_stop_job(job_id) || matches!(end, RunEnd::Stopped | RunEnd::WaitingForAnswer(_) | RunEnd::Exited(Some(0))) {
+        return None;
+    }
+    let watched = watch.and_then(crate::services::agent_hosts::HostWatch::lost_at);
+    let opens = crate::services::agent_hosts::hours_just_ended(&hosted.host, watched.unwrap_or_else(crate::services::agent_hosts::now))?;
+    if watched.is_none() && hosted.ssh.run("true").is_ok() {
+        return None;
+    }
+    let note = format!(
+        "Paused, not failed: {} went away after its hours ended. Its worktree stays there; the job resumes there after {}.",
+        hosted.name,
+        crate::services::agent_hosts::host_clock(&hosted.host, opens)
+    );
+    update_job(job_id, |state| {
+        record_and_emit(state, "agent_job_progress", Some(note.clone()));
+    });
+    crate::services::agent_hosts::mark_cut_off(job_id, opens);
+    Some(hosted.name.clone())
+}
+
+/// How often a job that waits for its host's hours looks again.
+const HOST_WAIT_STEP: Duration = if cfg!(test) { Duration::from_millis(50) } else { Duration::from_secs(5) };
+
+/// Wait until the job's host answers (DEV-998): outside its hours until
+/// they start, then wake it until it answers, at most an hour. A job the
+/// host cut off waits for those hours also when it answers before. The
+/// job keeps its slot there meanwhile. `false` when it was cancelled.
+fn wait_for_host_hours(job_id: &str, tasks_dir: &std::path::Path, name: &str, host: &crate::config::types::AgentHostConfig) -> bool {
+    use crate::services::agent_hosts::{HostWait, host_clock, host_wait, wake};
+    crate::services::agent_hosts::assign(job_id, name);
+    let ssh = crate::services::agent_hosts::Ssh::new(&host.ssh);
+    let progress = |note: String| {
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
+    };
+    let (mut until, mut opened, cut_off) = (None, None, crate::services::agent_hosts::cut_off_until(job_id));
+    loop {
+        let now = crate::services::agent_hosts::now();
+        // Asleep until the hours start: no ssh meanwhile.
+        let step = match until {
+            Some(until) if now < until => None,
+            _ => Some(host_wait(host, now, ssh.run("true").is_ok(), opened, cut_off)),
+        };
+        // A host that answers takes the job, also a cancelled one: its commits come back.
+        if step == Some(HostWait::Resume) {
+            return true;
+        }
+        if wait_cancelled(job_id, tasks_dir) {
+            crate::services::agent_hosts::release(job_id);
+            return false;
+        }
+        if let Some(HostWait::Until(opens)) = step {
+            progress(format!("Waits for {name}'s hours: resumes there after {}.", host_clock(host, opens)));
+            until = Some(opens);
+        }
+        if step == Some(HostWait::Wake) {
+            if opened.is_none() {
+                opened = Some(now);
+                progress(format!("{name}'s hours started; waits for it to answer."));
+            }
+            if wake(name, host, now) {
+                progress(format!("Woke {name} at {}.", host_clock(host, now)));
+            }
+            std::thread::sleep(HOST_WAIT_STEP * 6);
+        } else {
+            std::thread::sleep(HOST_WAIT_STEP);
+        }
+    }
 }
 
 /// The job's agent table with `agent` run over ssh on its host (DEV-911),
@@ -5045,6 +5320,7 @@ fn end_job(
             note_question_on_host(job_id, ticket_id, tasks_dir);
         }
         RunEnd::HandedBack(message) if !should_stop_job(job_id) => {
+            update_job(job_id, |state| state.handed_back = true);
             hand_back_waiting_job(job_id, ticket_id, &message, tasks_dir, config);
             finalize_job(job_id, ticket_id, Some(1), context_messages, tasks_dir, config);
         }
@@ -6857,7 +7133,9 @@ fn finalize_job(
     });
     // A provider's usage limit pauses the job until the reset; it wins over
     // any other failure in the same output (DEV-584).
-    let limit_pause = if success { None } else { usage_limit_pause(job_id, tasks_dir, config) };
+    // A job that handed its ticket back runs again only when someone starts it.
+    let handed_back = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.handed_back)).unwrap_or(false);
+    let limit_pause = if success || handed_back { None } else { usage_limit_pause(job_id, tasks_dir, config) };
     let resumes_at = limit_pause.as_ref().map(|(_, at)| at.clone());
     // A failure every job like this one would hit pauses the queue instead
     // of failing (DEV-604); a job that completes ends a pause it would have hit.
@@ -6868,7 +7146,7 @@ fn finalize_job(
     let mut opened_pause = None;
     let paused: Option<(Option<PauseReason>, String)> = match limit_pause {
         Some((note, _)) => Some((None, note)),
-        None if success => None,
+        None if success || handed_back => None,
         None => {
             auth_failure(job_id).map(|line| (PauseReason::Auth, line)).or_else(|| pause_cause(job_id, failure_reason.as_deref())).and_then(|(reason, line)| {
                 let (note, opened) = pause_queue(job_id, tasks_dir, reason, &line, commit_failed && reason != PauseReason::Auth)?;
@@ -8844,6 +9122,7 @@ mod tests {
             after_limit: false,
             scope: JobScope { commits: true, provider: String::new() },
             antigravity_usage: None,
+            handed_back: false,
         }
     }
 

@@ -1,17 +1,63 @@
 title: Automation status notes go to an event log outside git, shown on the Timeline, not into the ticket file
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T19:26:14.779372+00:00
-modified: 2026-12-03T19:26:51.702660+00:00
+modified: 2026-12-04T23:50:27.588022+00:00
 relationships:
   related:
   - DEV-1001
   - DEV-1025
   - standards:STD-539
   - qis:QIS-280
+  - DEV-1035
+comments:
+- date: 2026-12-04T23:50:27.588022+00:00
+  author: claude
+  text: |-
+    Status notes now go to a per-ticket event log outside git and show on the Timeline as kind `event`.
+
+    - Log: `<agent_logs_dir>/ticket-<ID>.jsonl` (default `.tasks/@agent-logs`, git-ignored), lines `{at, actor, text}`; new `crates/lotar-agent/src/services/ticket_event_log.rs`
+    - New action `note:` (templates like `comment`); logs `off` or a write error falls back to an `automation` comment plus a stderr warning
+    - Moved to the log: prerequisite waits, "waits in the queue", untrusted skips and the `lotar trust` replay, "told no agent … yet", the merge agent's check-lock wait
+    - **Changed from the plan:** the merge hand-off ("lotar's merge needs the merge agent") stays a comment. Its report's failed checks are what `unpassed_checks` reads to keep the merge from landing; as an event they'd be lost. Description updated.
+    - Timeline: CLI text/JSON, MCP `task_timeline`, REST/TS/OpenAPI, web tab with an Events filter
+    - Check done by hand: a ticket assigned @fix with an open prerequisite: file has only the human comment, `task timeline` shows `event automation The @fix job waits…`
+    - Screenshots (Timeline tab): [before](https://lotar.pyxzl.net/api/attachments/get?path=dev1027-timeline-before-2x.485b8473c7670a73565094a9153fdcf3.webp), the note as COMMENT; [after](https://lotar.pyxzl.net/api/attachments/get?path=dev1027-timeline-after-2x.3488124cde84375eebf0011f43474c32.webp), the same note as EVENT
+    - Follow-up: [STD-557](https://standards.pyxzl.net/task/STD-557) (Blocked, waits): rule "Job paused: comment once" → `note:`
+    - Docs: `docs/help/automation.md` (Comments and the event log), `docs/help/task.md`
+    - No guidance correction
+  report:
+    commits:
+    - hash: 482ce1fe0
+      what: 'event log, note: action, timeline kind event, status notes moved'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 367/367
+    - command: cargo nextest run -p lotar-lib --test integration (trust, merge, check lock, automation, safety, cross-repo, queue, timeline, MCP, OpenAPI)
+      result: passed
+      reason: 159 + 86
+    - command: cargo nextest run -p lotar-lib --lib timeline|mcp
+      result: passed
+      reason: '76'
+    - command: vitest TaskPanelActivityFilter, automationRules
+      result: passed
+      reason: '22'
+    - command: 'manual Check: prerequisite wait in a scratch workspace'
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Merge 482ce1fe0; then STD-557 can switch the paused-job rule to note: after a release'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A701c72ebfac24da3b047a58da2e66cdab377137a319d962f45b07273f31017a4
+- attachment: dev1027-timeline-before-2x.485b8473c7670a73565094a9153fdcf3.webp
+- attachment: dev1027-timeline-after-2x.3488124cde84375eebf0011f43474c32.webp
 description: |-
   **Found** by claude in QIS-280, 2026-12-03 (proposal approved by Ravi in that thread: "File as proposed"). Ravi: "Some of it feels like log data that should go somewhere else and not into the git history."
 
@@ -25,12 +71,19 @@ description: |-
 
   **Check:** run an automation rule that waits on a prerequisite; the ticket file does not change, and the Timeline (CLI `task timeline`, web) shows the note.
 
-  **Done when:**
-  - [ ] An automation action can write an event (a note on the ticket's event log, kept beside the job logs, outside git) instead of a comment; `task timeline` and the web Timeline show events next to comments.
-  - [ ] lotar's own status notes (prerequisite waits, rule skips, pauses, lock waits, merge check output) go to the event log; a note that needs a person (a question, a hand-off, a failure someone must act on) stays a comment.
-  - [ ] Docs (`docs/help/automation.md`) say what goes where.
+  ## Done when
+  - [x] Event log: one JSON-lines file per ticket, `ticket-<ID>.jsonl`, in the project's job log folder (`agent_logs_dir`, default `.tasks/@agent-logs`, git-ignored). Each line: time, actor (`automation`), text.
+  - [x] Automation action `note: <text>` (takes `${{...}}` templates like `comment`) appends to the ticket's event log; the ticket file does not change. A rule with both `comment` and `note` writes both.
+  - [x] Fallback: when the event log can't be written (logging `off`, a write error) the note becomes an `automation` comment instead, so nothing is lost; a warning goes to stderr.
+  - [x] `lotar task timeline <ID>` (text and JSON), the MCP `task_timeline` and the web Timeline tab list events next to comments, sorted by time, with their own kind (`event`) the web filter can hide.
+  - [x] lotar's own status notes go to the event log: prerequisite waits ("The @… job waits for its open prerequisites", "could not be checked … waits in the queue"), rule skips in an untrusted workspace and their replay after `lotar trust`, "told no agent … yet", and a merge agent's check-lock wait.
+  - [x] These stay comments (a person acts on them): questions, hand-backs, failures (a run that failed or timed out, "told no agent: <error>", "didn't start: could not check its prerequisites", could not stop a thread), the merge's own result ("Merged without an agent", "Nothing to merge") and its hand-off ("lotar's merge needs the merge agent: …"): its report's failed checks keep the merge from landing (`unpassed_checks` reads them from comments), so it stays a comment (decided in the job, 2026-12-04).
+  - [x] REST/TS/OpenAPI agree on the new timeline entry; `docs/help/automation.md` says what goes to a comment and what to the event log, and documents `note:`.
+  - [x] Follow-up filed for the standards rule "Job paused: comment once" to use `note:` once a lotar release has it (the "Paused, not failed" note is a rule's comment, not lotar's).
 
   Related: DEV-1025 (repeated identical comments), DEV-1001 (relationship history), STD rules review.
+tags:
+- ui
 history:
 - at: 2026-12-03T19:26:16.393086+00:00
   actor: claude
@@ -55,3 +108,139 @@ history:
   - field: relationships
     old: '{"related":["DEV-1001","DEV-1025","standards:STD-539"]}'
     new: '{"related":["DEV-1001","DEV-1025","standards:STD-539","qis:QIS-280"]}'
+- at: 2026-12-04T14:24:47.036172+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-1025","standards:STD-539","qis:QIS-280"]}'
+    new: '{"related":["DEV-1001","DEV-1025","standards:STD-539","qis:QIS-280","DEV-1035"]}'
+- at: 2026-12-04T21:17:39.749217+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-04T23:25:01.911541+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A701c72ebfac24da3b047a58da2e66cdab377137a319d962f45b07273f31017a4
+- at: 2026-12-04T23:27:52.115810+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      **Found** by claude in QIS-280, 2026-12-03 (proposal approved by Ravi in that thread: "File as proposed"). Ravi: "Some of it feels like log data that should go somewhere else and not into the git history."
+
+      In quarter-inch-studio's `.tasks/QIS` (2.5 MB), `automation` wrote 457 KB of the 1.2 MB of comments. Most are status notes, not record:
+      - "The @fix job waits for its open prerequisites: …" (130)
+      - "Automation rule '…' told no agent on … yet" (134)
+      - "Automation rule 'Jobs: set up the worktree' skipped …", "Paused, not failed: the job …", "Automation rule 'Waiting: drop the workspace build output' …"
+      - "Waited N min for the machine's check lock …", "lotar's merge needs the merge agent: …" (check output, up to 17 KB each)
+
+      Job logs already live on disk outside git (`lotar agent list-jobs`), so the place exists.
+
+      **Check:** run an automation rule that waits on a prerequisite; the ticket file does not change, and the Timeline (CLI `task timeline`, web) shows the note.
+
+      **Done when:**
+      - [ ] An automation action can write an event (a note on the ticket's event log, kept beside the job logs, outside git) instead of a comment; `task timeline` and the web Timeline show events next to comments.
+      - [ ] lotar's own status notes (prerequisite waits, rule skips, pauses, lock waits, merge check output) go to the event log; a note that needs a person (a question, a hand-off, a failure someone must act on) stays a comment.
+      - [ ] Docs (`docs/help/automation.md`) say what goes where.
+
+      Related: DEV-1025 (repeated identical comments), DEV-1001 (relationship history), STD rules review.
+    new: |-
+      **Found** by claude in QIS-280, 2026-12-03 (proposal approved by Ravi in that thread: "File as proposed"). Ravi: "Some of it feels like log data that should go somewhere else and not into the git history."
+
+      In quarter-inch-studio's `.tasks/QIS` (2.5 MB), `automation` wrote 457 KB of the 1.2 MB of comments. Most are status notes, not record:
+      - "The @fix job waits for its open prerequisites: …" (130)
+      - "Automation rule '…' told no agent on … yet" (134)
+      - "Automation rule 'Jobs: set up the worktree' skipped …", "Paused, not failed: the job …", "Automation rule 'Waiting: drop the workspace build output' …"
+      - "Waited N min for the machine's check lock …", "lotar's merge needs the merge agent: …" (check output, up to 17 KB each)
+
+      Job logs already live on disk outside git (`lotar agent list-jobs`), so the place exists.
+
+      **Check:** run an automation rule that waits on a prerequisite; the ticket file does not change, and the Timeline (CLI `task timeline`, web) shows the note.
+
+      ## Done when
+      - [ ] Event log: one JSON-lines file per ticket, `ticket-<ID>.jsonl`, in the project's job log folder (`agent_logs_dir`, default `.tasks/@agent-logs`, git-ignored). Each line: time, actor (`automation`), text.
+      - [ ] Automation action `note: <text>` (takes `${{...}}` templates like `comment`) appends to the ticket's event log; the ticket file does not change. A rule with both `comment` and `note` writes both.
+      - [ ] Fallback: when the event log can't be written (logging `off`, a write error) the note becomes an `automation` comment instead, so nothing is lost; a warning goes to stderr.
+      - [ ] `lotar task timeline <ID>` (text and JSON), the MCP `task_timeline` and the web Timeline tab list events next to comments, sorted by time, with their own kind (`event`) the web filter can hide.
+      - [ ] lotar's own status notes go to the event log: prerequisite waits ("The @… job waits for its open prerequisites", "could not be checked … waits in the queue"), rule skips in an untrusted workspace and their replay after `lotar trust`, "told no agent … yet", check-lock waits, and the merge hand-off summary ("lotar's merge needs the merge agent: …" with its check output).
+      - [ ] These stay comments (a person acts on them): questions, hand-backs, failures (a run that failed or timed out, "told no agent: <error>", "didn't start: could not check its prerequisites", could not stop a thread), the merge's own result ("Merged without an agent", "Nothing to merge").
+      - [ ] REST/TS/OpenAPI agree on the new timeline entry; `docs/help/automation.md` says what goes to a comment and what to the event log, and documents `note:`.
+      - [ ] Follow-up filed for the standards rule "Job paused: comment once" to use `note:` once a lotar release has it (the "Paused, not failed" note is a rule's comment, not lotar's).
+
+      Related: DEV-1025 (repeated identical comments), DEV-1001 (relationship history), STD rules review.
+- at: 2026-12-04T23:48:38.411134+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-04T23:48:38.556838+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1027-timeline-before-2x.485b8473c7670a73565094a9153fdcf3.webp
+- at: 2026-12-04T23:48:38.800238+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1027-timeline-after-2x.3488124cde84375eebf0011f43474c32.webp
+- at: 2026-12-04T23:48:51.612472+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      **Found** by claude in QIS-280, 2026-12-03 (proposal approved by Ravi in that thread: "File as proposed"). Ravi: "Some of it feels like log data that should go somewhere else and not into the git history."
+
+      In quarter-inch-studio's `.tasks/QIS` (2.5 MB), `automation` wrote 457 KB of the 1.2 MB of comments. Most are status notes, not record:
+      - "The @fix job waits for its open prerequisites: …" (130)
+      - "Automation rule '…' told no agent on … yet" (134)
+      - "Automation rule 'Jobs: set up the worktree' skipped …", "Paused, not failed: the job …", "Automation rule 'Waiting: drop the workspace build output' …"
+      - "Waited N min for the machine's check lock …", "lotar's merge needs the merge agent: …" (check output, up to 17 KB each)
+
+      Job logs already live on disk outside git (`lotar agent list-jobs`), so the place exists.
+
+      **Check:** run an automation rule that waits on a prerequisite; the ticket file does not change, and the Timeline (CLI `task timeline`, web) shows the note.
+
+      ## Done when
+      - [ ] Event log: one JSON-lines file per ticket, `ticket-<ID>.jsonl`, in the project's job log folder (`agent_logs_dir`, default `.tasks/@agent-logs`, git-ignored). Each line: time, actor (`automation`), text.
+      - [ ] Automation action `note: <text>` (takes `${{...}}` templates like `comment`) appends to the ticket's event log; the ticket file does not change. A rule with both `comment` and `note` writes both.
+      - [ ] Fallback: when the event log can't be written (logging `off`, a write error) the note becomes an `automation` comment instead, so nothing is lost; a warning goes to stderr.
+      - [ ] `lotar task timeline <ID>` (text and JSON), the MCP `task_timeline` and the web Timeline tab list events next to comments, sorted by time, with their own kind (`event`) the web filter can hide.
+      - [ ] lotar's own status notes go to the event log: prerequisite waits ("The @… job waits for its open prerequisites", "could not be checked … waits in the queue"), rule skips in an untrusted workspace and their replay after `lotar trust`, "told no agent … yet", check-lock waits, and the merge hand-off summary ("lotar's merge needs the merge agent: …" with its check output).
+      - [ ] These stay comments (a person acts on them): questions, hand-backs, failures (a run that failed or timed out, "told no agent: <error>", "didn't start: could not check its prerequisites", could not stop a thread), the merge's own result ("Merged without an agent", "Nothing to merge").
+      - [ ] REST/TS/OpenAPI agree on the new timeline entry; `docs/help/automation.md` says what goes to a comment and what to the event log, and documents `note:`.
+      - [ ] Follow-up filed for the standards rule "Job paused: comment once" to use `note:` once a lotar release has it (the "Paused, not failed" note is a rule's comment, not lotar's).
+
+      Related: DEV-1025 (repeated identical comments), DEV-1001 (relationship history), STD rules review.
+    new: |-
+      **Found** by claude in QIS-280, 2026-12-03 (proposal approved by Ravi in that thread: "File as proposed"). Ravi: "Some of it feels like log data that should go somewhere else and not into the git history."
+
+      In quarter-inch-studio's `.tasks/QIS` (2.5 MB), `automation` wrote 457 KB of the 1.2 MB of comments. Most are status notes, not record:
+      - "The @fix job waits for its open prerequisites: …" (130)
+      - "Automation rule '…' told no agent on … yet" (134)
+      - "Automation rule 'Jobs: set up the worktree' skipped …", "Paused, not failed: the job …", "Automation rule 'Waiting: drop the workspace build output' …"
+      - "Waited N min for the machine's check lock …", "lotar's merge needs the merge agent: …" (check output, up to 17 KB each)
+
+      Job logs already live on disk outside git (`lotar agent list-jobs`), so the place exists.
+
+      **Check:** run an automation rule that waits on a prerequisite; the ticket file does not change, and the Timeline (CLI `task timeline`, web) shows the note.
+
+      ## Done when
+      - [x] Event log: one JSON-lines file per ticket, `ticket-<ID>.jsonl`, in the project's job log folder (`agent_logs_dir`, default `.tasks/@agent-logs`, git-ignored). Each line: time, actor (`automation`), text.
+      - [x] Automation action `note: <text>` (takes `${{...}}` templates like `comment`) appends to the ticket's event log; the ticket file does not change. A rule with both `comment` and `note` writes both.
+      - [x] Fallback: when the event log can't be written (logging `off`, a write error) the note becomes an `automation` comment instead, so nothing is lost; a warning goes to stderr.
+      - [x] `lotar task timeline <ID>` (text and JSON), the MCP `task_timeline` and the web Timeline tab list events next to comments, sorted by time, with their own kind (`event`) the web filter can hide.
+      - [x] lotar's own status notes go to the event log: prerequisite waits ("The @… job waits for its open prerequisites", "could not be checked … waits in the queue"), rule skips in an untrusted workspace and their replay after `lotar trust`, "told no agent … yet", and a merge agent's check-lock wait.
+      - [x] These stay comments (a person acts on them): questions, hand-backs, failures (a run that failed or timed out, "told no agent: <error>", "didn't start: could not check its prerequisites", could not stop a thread), the merge's own result ("Merged without an agent", "Nothing to merge") and its hand-off ("lotar's merge needs the merge agent: …"): its report's failed checks keep the merge from landing (`unpassed_checks` reads them from comments), so it stays a comment (decided in the job, 2026-12-04).
+      - [x] REST/TS/OpenAPI agree on the new timeline entry; `docs/help/automation.md` says what goes to a comment and what to the event log, and documents `note:`.
+      - [x] Follow-up filed for the standards rule "Job paused: comment once" to use `note:` once a lotar release has it (the "Paused, not failed" note is a rule's comment, not lotar's).
+
+      Related: DEV-1025 (repeated identical comments), DEV-1001 (relationship history), STD rules review.
+- at: 2026-12-04T23:50:27.588022+00:00
+  actor: claude
+  changes:
+  - field: comment_added

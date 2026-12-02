@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@review-after-codex'
 created: 2026-12-03T10:50:54.250361+00:00
-modified: 2026-12-03T16:11:59.993055+00:00
+modified: 2026-12-04T22:36:18.314340+00:00
 relationships:
   related:
   - DEV-963
@@ -311,3 +311,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-04T22:36:18.314340+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-after-codex'

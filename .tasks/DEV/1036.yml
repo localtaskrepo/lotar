@@ -1,0 +1,199 @@
+title: 'Repo health 2026-12-04: Waiting for the owner without a question: DEV-899 and 11 more'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-04T18:08:04.846507+00:00
+modified: 2026-12-04T23:26:56.662229+00:00
+relationships:
+  depends_on:
+  - DEV-1026
+  related:
+  - DEV-1006
+  - DEV-1017
+  - DEV-899
+  - DEV-955
+  - DEV-975
+  - DEV-978
+  - DEV-987
+  - DEV-990
+  - DEV-992
+  - DEV-995
+  - DEV-997
+  - DEV-998
+  - DEV-1001
+  - DEV-1025
+  - DEV-1032
+  - DEV-989
+comments:
+- date: 2026-12-04T23:26:51.776347+00:00
+  author: claude
+  text: |-
+    11 question findings gone; `live-behind:lotar` waits for release v0.16.7 (DEV-1026).
+
+    - `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` (15:25 PST) no longer lists any `[question:DEV-…]`: those tickets moved on (InProgress/Merging with agents).
+    - Still listed: `[live-behind:lotar]`, live `5190e2d9beff` (v0.16.6) vs main `4db87ad0391a`. Repo's live step is `mode: release`, so only a release fixes it, no file change.
+    - Why DEV-975 didn't hold: it was fixed by v0.16.6, then new commits landed on main (DEV-1001, DEV-1025, DEV-989, DEV-1032). It recurs after every merge until the next release.
+    - Now depends on DEV-1026 (Release v0.16.7, assigned mallox), tag `waits`.
+    - Side note: I created a duplicate release ticket DEV-1039 by mistake and soft-deleted it.
+    - Side note: `lotar` briefly failed with `agents.fix.host: 'dyson' is not in agent.hosts` while `~/.lotar` was being edited at 15:25; it worked on retry.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823ae809aca39614fe2bd92509c1b2150f8fce60dd4778579bbff1c8e7a05b29
+description: |-
+  12 findings of the daily repo-health run on 2026-12-04 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  ## Waiting for the owner without a question: DEV-899
+
+  DEV-899 (Cancelling a t3 job leaves its T3 thread running, and lotar takes it over as a new job) is HelpNeeded, but its last comment asks no question: "Answer: answered (Only a thread whose job handed the ticket back for an answer (your reply in T3 Code)) (answered in IN…" (lotar show DEV-899)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-899]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-955
+
+  DEV-955 (Refuse Done before a ticket’s commit is on main and its live step is complete) is HelpNeeded, but its last comment asks no question: "I would prefer we allow automation to handle this somehow through a new trigger if must be. If that's not an option we …" (lotar show DEV-955)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-955]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-995
+
+  DEV-995 (Task panel jumps back to the previous ticket when a slow comment or answer request finishes after switching tickets) is HelpNeeded, but its last comment asks no question: "Answer: fix (An agent reworks it once more) (answered in INBOX-2615)" (lotar show DEV-995)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-995]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-978
+
+  DEV-978 (Agent hosts: send jobs to the host when the memory gate holds or CPU load is high) is HelpNeeded, but its last comment asks no question: "Answer: fix (An agent reworks it once more) (answered in INBOX-2616)" (lotar show DEV-978)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-978]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-992
+
+  DEV-992 (Web entry chunk is above the 520 kB size limit) is HelpNeeded, but its last comment asks no question: "Answer: fix (An agent reworks it once more) (answered in INBOX-2617)" (lotar show DEV-992)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-992]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-998
+
+  DEV-998 (Agent hosts: a job cut off when its host powers off at the end of its hours pauses and continues when the hours start, instead of failing into retries) is HelpNeeded, but its last comment asks no question: "Answer: fix (An agent reworks it once more) (answered in INBOX-2619)" (lotar show DEV-998)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-998]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1006
+
+  DEV-1006 (Record each job's quota cost and sum it per ticket) is HelpNeeded, but its last comment asks no question: "Answer: fix (An agent reworks it once more) (answered in INBOX-2632)" (lotar show DEV-1006)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1006]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1017
+
+  DEV-1017 (Dependencies page: a late URL update cancels navigating away (flaky Preferences visibility smoke)) is HelpNeeded, but its last comment asks no question: "Answer: fix (An agent reworks it once more) (answered in INBOX-2652)" (lotar show DEV-1017)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1017]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-987
+
+  DEV-987 (Agent queue: a provider's reset is used up by a burst of jobs starting at once) is HelpNeeded, but its last comment asks no question: "Answer: fix (An agent reworks it once more) (answered in INBOX-2606)" (lotar show DEV-987)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-987]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-990
+
+  DEV-990 (lotar polls dyson's T3 threads every ~20 s with no job there, keeping dyson on) is HelpNeeded, but its last comment asks no question: "Answer: fix (An agent reworks it once more) (answered in INBOX-2610)" (lotar show DEV-990)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-990]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-997
+
+  DEV-997 (One server serves every repo's .tasks folder (step 1: read-only hub)) is HelpNeeded, but its last comment asks no question: "Answer: fix (An agent reworks it once more) (answered in INBOX-2660)" (lotar show DEV-997)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-997]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Running version behind main: lotar
+
+  lotar is live at 5190e2d9beff; the latest relevant main commit is 4db87ad0391a
+
+  Recurs after DEV-975 (closed 2026-12-03, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[live-behind:lotar]` while the problem is there.
+
+  Done when: The installed or deployed revision covers the latest relevant commit on main. Verify delivery using the live step in repos.json.
+tags:
+- health
+- recurring-fix
+- waits
+custom_fields:
+  finding: health:2026-12-04
+history:
+- at: 2026-12-04T18:08:08.393109+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998"]}'
+- at: 2026-12-04T18:08:10.325275+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-04T21:35:11.886167+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-04T23:25:03.863078+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823ae809aca39614fe2bd92509c1b2150f8fce60dd4778579bbff1c8e7a05b29
+- at: 2026-12-04T23:26:50.046960+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998"]}'
+- at: 2026-12-04T23:26:51.645567+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, waits
+- at: 2026-12-04T23:26:51.776347+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:26:52.604279+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1026"],"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998","DEV-1001","DEV-1025","DEV-1032","DEV-989"]}'
+- at: 2026-12-04T23:26:56.662229+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

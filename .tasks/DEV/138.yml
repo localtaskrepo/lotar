@@ -1,11 +1,11 @@
 title: Add unified read-only repository verification and pre-commit integration
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: mallox
-assignee: '@fix'
+assignee: '@review-after-codex'
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-12-04T03:36:03.811938+00:00
+modified: 2026-12-04T22:36:22.139419+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1067,6 +1067,13 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Merge agent lands agent/DEV-138 on main
+- date: 2026-12-04T21:09:38.375302+00:00
+  author: claude
+  text: |-
+    Unstalled: the fix was done and handed to review (it had stayed InProgress on @fix).
+
+    - The 03:36Z "ready to merge" comment came from a thread, not a lotar job, so no `job_completed` rule moved it on
+    - Ran `lotar assignee DEV-138 --clear`, then "Answered in the thread: review on Codex"; now Reviewing, @review-after-claude
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72c74e3dfc56829617a64085b3f13422478c82eb66fcab63705def8a1f6a476d
@@ -2253,3 +2260,26 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-04T21:09:31.779504+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-04T21:09:31.938144+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-04T21:09:38.375302+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T22:36:22.139419+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-after-codex'

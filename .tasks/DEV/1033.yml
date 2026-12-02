@@ -1,11 +1,11 @@
 title: Five t3 jobs listed running since 09:02 PST 12-03 with no T3 thread on the Mac or on dyson
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T19:59:31.307513+00:00
-modified: 2026-12-03T19:59:32.345912+00:00
+modified: 2026-12-04T23:52:35.721706+00:00
 relationships:
   related:
   - DEV-138
@@ -13,17 +13,89 @@ relationships:
   - DEV-968
   - DEV-974
   - DEV-979
+  - DEV-987
+  - DEV-1034
+comments:
+- date: 2026-12-04T04:15:10.820525+00:00
+  author: claude
+  text: |-
+    The owner OK'd removing them (2026-12-03 19:30 PST): `lotar agent cancel` worked for all five (job-20261203T170221.258Z-11, -12, -14, -15, -16), so the worker (pid 81900) didn't need killing.
+    - `lotar agent list-running`: no running jobs now.
+    - DEV-979, DEV-968, DEV-900, DEV-138 and DEV-974 stay InProgress @fix with no job. The live check's stall recovery should requeue them; until 12-08 08:00 PST they wait behind the Claude hold.
+    - Still open here: why five t3 jobs were listed running with pid 0 and no thread on either host after the 08:54 lotar 0.16.6 restart.
+- date: 2026-12-04T21:04:11.811257+00:00
+  author: claude
+  text: |-
+    Fixed: the five jobs never launched a thread; they deadlocked waiting for a Mac slot.
+
+    - Evidence: `.tasks/@agent-logs/job-20261203T170221.258Z-11.jsonl`: "Runs on this Mac, not on dyson: `t3 project add` failed there", then "Waits for a slot on this Mac: … (5 of DEV's max_parallel_jobs 4 running)", nothing more until the cancel.
+    - Cause: a job that falls back from its host keeps its running record while it waits (`wait_for_mac_slot`); `job_slots_for` only left out the asking job, so each of five waiters saw the other four as running (4 of 4).
+    - Fix: a waiter gets a `.slot-wait` marker (`agent_active_jobs.rs`); a waiter now counts running jobs plus waiters that started before it (start time, then job id). A new queue job still counts every waiter, so it can't jump ahead.
+    - Test: `host_fallback_waiters_dont_hold_each_others_slots` in `agent_queue_service.rs`.
+    - The five tickets already moved on (cancelled 12-04, fix threads ran 03:33 UTC).
+    - Not done: the "thread missing on its host" check from the original Done when; the cause wasn't a missing thread, so the Done when now names the deadlock.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 6e42f5c4d
+      what: host-fallback jobs waiting for a Mac slot no longer hold each other's slots
+    checks:
+    - command: cargo nextest run -p lotar-agent host_fallback_waiters
+      result: passed
+      reason: 'fails without the fix (all five waiters: 4 of 4 running)'
+    - command: cargo nextest run -p lotar-agent agent_queue_service agent_active_jobs agent_hosts
+      result: passed
+      reason: 47 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-04T23:48:45.712794+00:00
+  author: automation
+  text: The merge agent's job job-20261204T233303.868Z-3 failed (lotar agent logs job-20261204T233303.868Z-3); the fix agent retries it on branch agent/DEV-1033.
+- date: 2026-12-04T23:51:59.694005+00:00
+  author: claude
+  text: |-
+    Merge retry: the code is fine, nothing to change. The merge job died when its lotar process exited.
+
+    - `lotar agent logs job-20261204T233303.868Z-3`: waited 15 min for the machine's check lock, then "the lotar process running the job exited before the job ended" (pid 85717). No check ran and none failed.
+    - Branch `agent/DEV-1033` is one commit (`9391fd4d1`) on top of current main, so it needs no rebase.
+    - Regression test still passes. No new commit.
+  report:
+    commits:
+    - hash: 9391fd4d1
+      what: slot waiters after a host fallback count only earlier waiters
+    checks:
+    - command: cargo nextest run host_fallback_waiters_dont_hold_each_others_slots
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no file changed since the review; the merge runs it
+    next: Merge agent lands 9391fd4d1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03aeb66331fd4d4d214716e2b5ed48ba134920b65a95ce916288475c69b8f2d9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4067b7e750d0623d5dd38dd10f8b033db98cb2a8f1abe30fb0329dcdb81fd863
 description: |-
   Found by the chief of staff, 2026-12-03 ~12:00 PST.
 
   ## Found
   `lotar agent list-running` in this repo lists five jobs with pid 0, owner_pid 81900 (`lotar agent worker`, up since ~09:20), runner t3, started 17:02-17:05 UTC: DEV-979, DEV-968, DEV-900, DEV-138, DEV-974. All five were restarted by the live check's stalled rule at 17:01 UTC. Neither the Mac's T3 nor dyson's (reachable again since 11:58 PST) has a thread for them from today; the worker has no child processes. dyson booted at 09:01 PST, and from 11:26 to 11:58 the Mac's adapter to dyson passed no traffic (LOCA-818), so the worker's `ssh dyson t3 thread list` hung meanwhile.
 
-  ## Check
-  Why a t3 job stays running without a thread (launch failed, launched on an unreachable host, or the record never cleared), and whether the worker notices it now.
+  ## Cause (2026-12-04)
+  No thread was ever launched. Job log `job-20261203T170221.258Z-11`: "Runs on this Mac, not on dyson: `t3 project add` failed there", then "Waits for a slot on this Mac: waiting for a free slot (5 of DEV's agent.worktree.max_parallel_jobs 4 running)", then nothing until the cancel. A job that falls back from its host keeps its running record and waits in `wait_for_mac_slot`; `job_slots_for` leaves out only the asking job, so each of the five waiters counted the other four as running (4 of 4): none could ever start.
 
   ## Done when
-  A t3 job whose thread doesn't exist on its host is ended and its ticket continues (or fails with a reason) within minutes; these five tickets move on.
+  - [ ] A job waiting for a Mac slot after its host fell through counts only the running jobs and the waiters that started before it (start time, then job id); later waiters don't hold its slot. With 5 waiters and a limit of 4, the first four start, the fifth waits for one of them.
+  - [ ] A new job from the queue still counts every waiter as running, so it doesn't start ahead of them.
+  - [ ] A regression test covers both.
+  - [ ] The five tickets moved on: done 2026-12-04 by `lotar agent cancel` (comment 1); their fix threads ran 03:33 UTC.
+tags:
+- merge-retried
 history:
 - at: 2026-12-03T19:59:31.843270+00:00
   actor: claude
@@ -36,3 +108,124 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-04T04:15:10.820525+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T20:59:06.694103+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-04T20:59:08.440509+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03aeb66331fd4d4d214716e2b5ed48ba134920b65a95ce916288475c69b8f2d9
+- at: 2026-12-04T21:00:54.552054+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found by the chief of staff, 2026-12-03 ~12:00 PST.
+
+      ## Found
+      `lotar agent list-running` in this repo lists five jobs with pid 0, owner_pid 81900 (`lotar agent worker`, up since ~09:20), runner t3, started 17:02-17:05 UTC: DEV-979, DEV-968, DEV-900, DEV-138, DEV-974. All five were restarted by the live check's stalled rule at 17:01 UTC. Neither the Mac's T3 nor dyson's (reachable again since 11:58 PST) has a thread for them from today; the worker has no child processes. dyson booted at 09:01 PST, and from 11:26 to 11:58 the Mac's adapter to dyson passed no traffic (LOCA-818), so the worker's `ssh dyson t3 thread list` hung meanwhile.
+
+      ## Check
+      Why a t3 job stays running without a thread (launch failed, launched on an unreachable host, or the record never cleared), and whether the worker notices it now.
+
+      ## Done when
+      A t3 job whose thread doesn't exist on its host is ended and its ticket continues (or fails with a reason) within minutes; these five tickets move on.
+    new: |-
+      Found by the chief of staff, 2026-12-03 ~12:00 PST.
+
+      ## Found
+      `lotar agent list-running` in this repo lists five jobs with pid 0, owner_pid 81900 (`lotar agent worker`, up since ~09:20), runner t3, started 17:02-17:05 UTC: DEV-979, DEV-968, DEV-900, DEV-138, DEV-974. All five were restarted by the live check's stalled rule at 17:01 UTC. Neither the Mac's T3 nor dyson's (reachable again since 11:58 PST) has a thread for them from today; the worker has no child processes. dyson booted at 09:01 PST, and from 11:26 to 11:58 the Mac's adapter to dyson passed no traffic (LOCA-818), so the worker's `ssh dyson t3 thread list` hung meanwhile.
+
+      ## Cause (2026-12-04)
+      No thread was ever launched. Job log `job-20261203T170221.258Z-11`: "Runs on this Mac, not on dyson: `t3 project add` failed there", then "Waits for a slot on this Mac: waiting for a free slot (5 of DEV's agent.worktree.max_parallel_jobs 4 running)", then nothing until the cancel. A job that falls back from its host keeps its running record and waits in `wait_for_mac_slot`; `job_slots_for` leaves out only the asking job, so each of the five waiters counted the other four as running (4 of 4): none could ever start.
+
+      ## Done when
+      - [ ] A job waiting for a Mac slot after its host fell through counts only the running jobs and the waiters that started before it (start time, then job id); later waiters don't hold its slot. With 5 waiters and a limit of 4, the first four start, the fifth waits for one of them.
+      - [ ] A new job from the queue still counts every waiter as running, so it doesn't start ahead of them.
+      - [ ] A regression test covers both.
+      - [ ] The five tickets moved on: done 2026-12-04 by `lotar agent cancel` (comment 1); their fix threads ran 03:33 UTC.
+- at: 2026-12-04T21:04:11.811257+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:04:26.261942+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-04T21:06:53.720695+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979"]}'
+    new: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979","DEV-987"]}'
+- at: 2026-12-04T22:36:12.032979+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-after-codex'
+- at: 2026-12-04T23:12:21.795820+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-04T23:33:04.328488+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979","DEV-987"]}'
+    new: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979","DEV-987","DEV-1034"]}'
+- at: 2026-12-04T23:48:39.678080+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: ''
+    new: merge-retried
+- at: 2026-12-04T23:48:45.712794+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:48:54.863659+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-04T23:49:01.456104+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4067b7e750d0623d5dd38dd10f8b033db98cb2a8f1abe30fb0329dcdb81fd863
+- at: 2026-12-04T23:51:59.694005+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:52:35.721706+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

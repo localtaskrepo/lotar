@@ -3,9 +3,11 @@ status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-03T19:58:16.723199+00:00
-modified: 2026-12-04T03:44:15.249646+00:00
+modified: 2026-12-04T23:26:52.603128+00:00
+relationships:
+  related:
+  - DEV-1036
 comments:
 - date: 2026-12-03T20:03:55.174491+00:00
   author: claude
@@ -155,6 +157,11 @@ comments:
 - date: 2026-12-04T03:44:15.249646+00:00
   author: claude
   text: 'Landed 2026-12-04: lotar 505f328bb on main (harnessmux 0.6.0 from crates.io, path patch removed). Checks: lint:agent, test:rust:agent (2765 passed), cargo deny. Live once the next lotar release is installed. Follow-up: harnessmux HARN-45 (cargo inside the sandbox).'
+- date: 2026-12-04T23:26:00.000000+00:00
+  author: claude
+  text: 'Already done: the comment that reopened this is the 2026-12-03 probe report; the work landed as `4db87ad03` on main (harnessmux 0.6.0), checks in comment #20. Closed again (edited the file: lotar 0.16.6 refuses the global config, `agents.fix.host: dyson is not in agent.hosts`).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aded994111514dafbb0967760c4332c747e5cbccbad708bd27d727a2422aa06f1
 description: |-
   Owner, 2026-12-03 (staff thread, on standards STD-540, where to get more AI capacity): "but we can run antigravity if we want to through t3, and then we can just build support for antigravity which we should anyway file as a feature ticket to lotar."
 
@@ -275,3 +282,29 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-04T21:18:22.179064+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Done
+    new: InProgress
+- at: 2026-12-04T23:25:02.105554+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aded994111514dafbb0967760c4332c747e5cbccbad708bd27d727a2422aa06f1
+- at: 2026-12-04T23:26:00.000000+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+  - field: comment_added
+- at: 2026-12-04T23:26:52.603128+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1036"]}'

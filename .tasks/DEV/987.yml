@@ -1,11 +1,11 @@
 title: 'Agent queue: a provider''s reset is used up by a burst of jobs starting at once'
-status: HelpNeeded
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T03:50:40.507697+00:00
-modified: 2026-12-03T22:32:25.379130+00:00
+modified: 2026-12-04T23:49:16.908627+00:00
 relationships:
   blocks:
   - DEV-1010
@@ -13,6 +13,8 @@ relationships:
   - DEV-972
   - DEV-771
   - DEV-1010
+  - DEV-1036
+  - DEV-1033
 comments:
 - date: 2026-12-02T04:30:44.871863+00:00
   author: claude
@@ -431,10 +433,61 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2606)
+- date: 2026-12-04T21:06:33.008105+00:00
+  author: claude
+  text: |-
+    Fixed all three findings of review #33; amended into `5f4c348bc`.
+
+    - **Old hold after a reset** (`provider_gate.rs` `lifted_from`): holds saved now carry `limit_read: true`. A hold without it (saved by an earlier lotar) whose limit reading the usage file no longer keeps lifts on any newer reading with room (>2 min after it began) while no reading of the provider is at the limit. A deliberate hold (saved now, no limit reading) still stays until its deadline. Regression through the real single-reading store: `dev987_a_hold_saved_before_limits_lifts_after_its_reading_is_replaced`.
+    - **Partial Codex windows** (`provider_usage.rs` `codex_readings`): keeps each window's newest reading across all `token_count` events of the 8 newest sessions, so a five-hour-only event no longer hides a weekly 92%. Regression: `dev987_each_window_keeps_its_newest_reading` (one session and two).
+    - **Two Codex holds in the CLI/API**: `overview()` now lists one usage hold per provider (the one that lasts); dispatch still applies both. `dev987_overlapping_holds_report_the_one_that_lasts` now asserts `provider_holds` and `pauses` too.
+    - Docs: `docs/help/agent.md` (old holds, one hold per provider, `limit_read`), `docs/help/usage.md` (Codex reading per window).
+    - Not rebased: the merge resolves the two conflicts with `main`.
+  report:
+    commits:
+    - hash: 5f4c348bc
+      what: 'provider gate, rework of review #33 (amended)'
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -p lotar-lib -p lotar-core -E 'test(/dev987|dev503|t3_|provider_gate|provider_usage|dev771|dev763|config_validation_test|usage_hold|dev604|dev835|dev956/)'
+      result: passed
+      reason: 202 tests, after cargo build of the lotar binaries
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npx prettier --check docs/help/agent.md docs/help/usage.md
+      result: passed
+    - command: Windows cargo check
+      result: not_run
+      reason: macOS host, CI
+    - command: npm test
+      result: not_run
+      reason: full suites run at merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suites run at merge (DEV-797)
+    next: 'Review, then merge: main is 18 commits ahead; agent_job_service.rs and agent_queue_service.rs conflict, keep main''s host-wake and queue-reporting fixes'
+- date: 2026-12-04T21:06:53.052185+00:00
+  author: claude
+  text: |-
+    Merge note: DEV-1033 changes the same spots this branch touches.
+
+    - `job_slots_for` in `agent_queue_service.rs`: a job waiting for a Mac slot after its host fell through no longer counts later waiters.
+    - A `.slot-wait` marker in `agent_active_jobs.rs`, used by `wait_for_mac_slot` in `agent_job_service.rs`.
+    - When rebasing, keep both: DEV-1033's slot-wait change and this branch's provider-gate counting.
+- date: 2026-12-04T23:33:58.890254+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-987` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_queue_service.rs`, `crates/lotar-agent/src/services/provider_usage.rs`, `docs/help/usage.md`; lotar aborted the rebase, `agent/DEV-987` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-04T23:48:51.591963+00:00
+  author: automation
+  text: The merge agent's job job-20261204T233323.736Z-4 failed (lotar agent logs job-20261204T233323.736Z-4); the fix agent retries it on branch agent/DEV-987.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeffa743185c73bd3a45f2ecbac129b9676ea91af3558dddd74989be5d1e28255
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30476ffcbb289b7b7f99ab11f179ef04e8713420e44f388e1726d649ab05cfa6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1e7ffa93e1d67c7c67a1c157b7e06e229f41a72464046b2e445cf7cece8c306
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b49d5a67b83cefd1614bdb07dbf385f68deab1a82296bfc8dea93e7c83c1f3e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4146c45ff855675dc1b7d19995988c5b50b89ad7caa0ae9ed1c149341b9a9c5
 description: |-
   Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
 
@@ -454,6 +507,7 @@ description: |-
 tags:
 - review-returned
 - review-returned-twice
+- merge-retried
 history:
 - at: 2026-12-02T03:50:40.973604+00:00
   actor: claude
@@ -839,3 +893,86 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T18:08:08.419919+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010"]}'
+    new: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036"]}'
+- at: 2026-12-04T20:59:08.282442+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T20:59:09.936917+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b49d5a67b83cefd1614bdb07dbf385f68deab1a82296bfc8dea93e7c83c1f3e
+- at: 2026-12-04T21:06:33.008105+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:06:53.052185+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:06:53.721090+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036"]}'
+    new: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036","DEV-1033"]}'
+- at: 2026-12-04T21:06:57.248940+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-04T22:36:12.528863+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-after-codex'
+- at: 2026-12-04T23:16:43.832139+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-04T23:33:58.890254+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:48:39.571276+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: review-returned, review-returned-twice, merge-retried
+- at: 2026-12-04T23:48:51.591963+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:49:03.582580+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-04T23:49:16.908627+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4146c45ff855675dc1b7d19995988c5b50b89ad7caa0ae9ed1c149341b9a9c5

@@ -1,11 +1,11 @@
 title: 'Agent jobs deadlock on max_parallel_jobs: 5 started DEV jobs each wait for a free slot they hold themselves'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T22:51:29.796148+00:00
-modified: 2026-12-03T22:51:31.245481+00:00
+modified: 2026-12-05T00:06:40.909053+00:00
 relationships:
   related:
   - DEV-138
@@ -13,6 +13,40 @@ relationships:
   - DEV-968
   - DEV-974
   - DEV-979
+  - DEV-1033
+comments:
+- date: 2026-12-04T23:28:21.124300+00:00
+  author: claude
+  text: '2026-12-04 (chief of staff): happened again with 19 t3 jobs started 13:17-13:41 PST: each went to dyson, `t3 project add` failed there with no error output, fell back to the Mac and waited for one of the 4 slots the others held. All 19 cancelled on the owner''s OK; dyson is paused as a host (standards STD-555) until this ticket is Done. The tickets stay InProgress @fix.'
+- date: 2026-12-04T23:33:03.849086+00:00
+  author: claude
+  text: |-
+    Fixed why jobs fell back from dyson; the slot deadlock itself is fixed by DEV-1033.
+
+    - **Deadlock**: a job back from its host waits in `wait_for_mac_slot` and counted every other waiter as running (5 of 4). DEV-1033 (`6e42f5c4d`, Merging) already fixes it: a waiter counts only earlier waiters. I wrote the same fix, then dropped it as a duplicate.
+    - **The five jobs**: cancelled 2026-12-04 under DEV-1033; `lotar agent list-running` shows no job waiting for a Mac slot now.
+    - **`t3 project add` on dyson**: run by hand it says `ProjectAlreadyExistsError: An active project already exists for '.../lotar'` on **stdout**, exit 1, empty stderr. `Ssh::run_with_input` read only stderr ("no error output"), so `set_up` missed its "already exists" case and every t3 job fell back to the Mac.
+    - Fix `d8b08d250`: with an empty stderr, the error is stdout's `ERROR` line (`crates/lotar-agent/src/services/agent_hosts.rs`); test `t3_project_add_reads_its_error_from_stdout` in `hosted.rs`.
+    - Seen meanwhile: the installed lotar refused the config at 23:25 UTC (`agents.fix.host: 'dyson' is not in agent.hosts`, `~/.lotar` edited then); it works again now.
+  report:
+    commits:
+    - hash: d8b08d250
+      what: ssh errors read t3's ERROR line from stdout; existing project on dyson no longer sends jobs to the Mac
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/hosted::|agent_hosts::/)'
+      result: passed
+      reason: 36 tests, new one failed before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Merge DEV-1033 (waiter deadlock) and this; then lotar agent list-running shows no job stuck on 'Waits for a slot on this Mac'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15140ce700c575f043d916455bdfb38938dd7a6335378afe1555e2370ff076de
 description: |-
   Found 2026-12-03 22:50 UTC (status overview in standards). lotar agent list-running in lotar shows 5 jobs running since 17:02-17:05 UTC (job-20261203T170221.258Z-11 DEV-979, -12 DEV-968, -14 DEV-900, -15 DEV-138, -16 DEV-974), owner process 81900 (lotar agent worker), pid 0. Each log ends minutes after start with 'Runs on this Mac, not on dyson: `t3 project add` failed there: no error output', then 'Waits for a slot on this Mac: waiting for a free slot (5 of DEV's agent.worktree.max_parallel_jobs 4 running)' and nothing since. The jobs counted as running are the waiting jobs themselves, so none ever runs and they block the queue (lotar agent queue: Running 5, Queued 45).
   Check: lotar agent list-running; lotar agent logs <job> | tail -2.
@@ -33,3 +67,41 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-04T21:34:45.296524+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-04T23:25:03.561701+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15140ce700c575f043d916455bdfb38938dd7a6335378afe1555e2370ff076de
+- at: 2026-12-04T23:28:21.124300+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:33:03.849086+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:33:04.328987+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979"]}'
+    new: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979","DEV-1033"]}'
+- at: 2026-12-05T00:06:40.737547+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-05T00:06:40.909053+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'

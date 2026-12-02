@@ -675,7 +675,8 @@ mod tests {
     /// A Mac checkout and a "host" in one temp folder: the fake ssh runs each
     /// command here, with `<root>/mac` paths rewritten to `<root>/host`, logs
     /// it to `<root>/ssh.log`, and fakes `-R` (a socket at the forwarded
-    /// path) and `-L` (a TCP forward). The host has a `t3` whose version is in
+    /// path) and `-L` (a TCP forward). With `<root>/host-off` the host is
+    /// down; with `<root>/hold` a `true` it got waits. The host has a `t3` whose version is in
     /// `<root>/host-version` and T3 Code's state in `<root>/host-t3`.
     struct Fixture {
         _dir: tempfile::TempDir,
@@ -734,8 +735,10 @@ while True:
     threading.Thread(target=pipe, args=(a, b), daemon=True).start()
     threading.Thread(target=pipe, args=(b, a), daemon=True).start()' "$local"
 fi
+[ -e {root}/host-off ] && {{ echo 'ssh: connect to host dyson port 22: Host is down' >&2; exit 255; }}
 cmd="$*"
 printf '%s\n' "$cmd" >> {root}/ssh.log
+case "$cmd" in "sh -lc true"|"sh -lc 'true'") while [ -e {root}/hold ]; do sleep 0.02; done ;; esac
 case "$cmd" in "sh -lc "*) cmd="sh -c ${{cmd#sh -lc }}" ;; esac
 cmd=$(printf '%s' "$cmd" | sed "s#{root}/mac#{root}/host#g")
 T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
@@ -1278,7 +1281,9 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
     /// An ACP agent on stdio: it logs where it runs and each method it gets
     /// to `$FAKE_LOG`, refuses `session/resume` with `$FAKE_NO_RESUME`, and
     /// answers a prompt after a commit of `resumed.txt` when it runs in the
-    /// host's worktree.
+    /// host's worktree. With `$FAKE_CUT_OFF` (a folder) its first prompt
+    /// powers the host off there (`host-off`, DEV-998) and dies once a
+    /// `release` file there says the loss reaches lotar.
     const FAKE_ACP_AGENT: &str = r#"#!/bin/sh
 printf 'runs in %s\n' "$PWD" >> "$FAKE_LOG"
 respond() { printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$1" "$2"; }
@@ -1296,6 +1301,11 @@ while IFS= read -r line; do
         respond "$id" '{}'
       fi ;;
     session/prompt)
+      if [ -n "$FAKE_CUT_OFF" ] && [ ! -e "$FAKE_CUT_OFF/cut" ]; then
+        touch "$FAKE_CUT_OFF/cut" "$FAKE_CUT_OFF/host-off"
+        while [ ! -e "$FAKE_CUT_OFF/release" ]; do sleep 0.05; done
+        exit 1
+      fi
       case "$PWD" in */host/wt) echo resumed > resumed.txt && git add resumed.txt && git -c commit.gpgsign=false commit -q -m 'DEV-1 resumed' >/dev/null 2>&1 ;; esac
       printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Done"}}}}\n'
       respond "$id" '{"stopReason":"end_turn"}' ;;
@@ -1311,7 +1321,6 @@ done
     /// names the Mac worktree. Returns the tasks directory, the session's
     /// name and the job's profile; `ssh.log` starts empty.
     fn headless_job_to_take_over(fixture: &Fixture, job_id: &str, env: &[(&str, &str)]) -> (PathBuf, String, crate::config::types::AgentProfileDetail) {
-        use crate::services::agent_job_service::{JOB_REGISTRY, tests::unit_job_state};
         use crate::services::agent_runner::{block_on, open_session, registry, session_profile};
         let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
         let agent = fixture.root.join("bin/fake-acp");
@@ -1356,7 +1365,16 @@ done
         std::fs::write(fixture.root.join("ssh.log"), "").expect("clear the ssh log");
         std::fs::write(&log, "").expect("clear the agent log");
 
-        // In the Mac's repository, as the takeover finds the checkout from it.
+        let tasks_dir = job_in_registry(fixture, job_id, "claude");
+        (tasks_dir, name, profile)
+    }
+
+    /// The job `job_id` of DEV-1 on `runner`, in the Mac's worktree, as lotar
+    /// runs it; returns the tasks directory, in the Mac's repository, as a
+    /// takeover finds the checkout from it.
+    fn job_in_registry(fixture: &Fixture, job_id: &str, runner: &str) -> PathBuf {
+        use crate::services::agent_job_service::{JOB_REGISTRY, tests::unit_job_state};
+        let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
         let tasks_dir = repo.join(".tasks");
         std::fs::create_dir_all(&tasks_dir).expect("tasks");
         std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: DEV\n").expect("config");
@@ -1365,7 +1383,7 @@ done
         let mut state = unit_job_state(job_id);
         state.record.ticket_id = "DEV-1".to_string();
         state.record.tasks_dir = tasks_dir.clone();
-        state.record.runner = "claude".to_string();
+        state.record.runner = runner.to_string();
         state.record.worktree_path = Some(worktree.to_string_lossy().into_owned());
         state.record.worktree_branch = Some("agent/DEV-1".to_string());
         state.request = Some(crate::api_types::AgentJobCreateRequest {
@@ -1375,7 +1393,7 @@ done
             ..Default::default()
         });
         JOB_REGISTRY.lock().expect("registry").jobs.insert(job_id.to_string(), state);
-        (tasks_dir, name, profile)
+        tasks_dir
     }
 
     fn config_with_dyson() -> crate::config::types::ResolvedConfig {
@@ -1477,6 +1495,409 @@ done
         let retry = pending.iter().find(|entry| entry.ticket_id == "DEV-1").unwrap_or_else(|| panic!("the job is queued again: {pending:?}"));
         assert_eq!((retry.agent.as_str(), retry.prompt.as_str()), ("fix", "Fix it"), "{retry:?}");
         assert_eq!(retry.session, Some(crate::config::types::AgentSession::Fresh), "{retry:?}");
+    }
+
+    /// DEV-998: dyson powers off ten minutes after its hours, mid-turn, and
+    /// its runner reports the loss only 90 minutes later (as T3 Code does,
+    /// waiting for an unreachable environment). The job doesn't fail or
+    /// queue a retry: it waits for the next day's hours, wakes dyson with
+    /// its `wake` command, resumes its session there and its commits come
+    /// back.
+    #[test]
+    fn a_job_cut_off_at_the_end_of_its_hosts_hours_resumes_there_the_next_day() {
+        use crate::config::types::AgentRunnerKind;
+        use crate::services::agent_job_service::{AgentJobService, resume_session_to_end};
+        let fixture = fixture();
+        let queue = fixture.root.join("queue");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", &queue);
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            std::env::set_var("SHELL", "/bin/sh");
+        }
+        let job_id = "job-dev998-cut-off";
+        let cut_off = fixture.root.to_string_lossy().into_owned();
+        let (tasks_dir, name, profile) = headless_job_to_take_over(&fixture, job_id, &[("FAKE_CUT_OFF", &cut_off)]);
+        // Its hours ended 10 minutes ago, after an hour and 50 minutes.
+        let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
+        let clock = |ago: i64| now.checked_sub(jiff::SignedDuration::from_mins(ago)).expect("time").strftime("%H:%M").to_string();
+        let mut config = config_with_dyson();
+        let dyson = config.agent_hosts.get_mut("dyson").expect("dyson");
+        dyson.hours = Some(format!("{}-{}", clock(120), clock(10)));
+        dyson.timezone = Some("UTC".to_string());
+        dyson.wake = Some(format!("rm -f '{}'", fixture.root.join("host-off").display()));
+
+        let job = {
+            let (tasks_dir, name, profile) = (tasks_dir.clone(), name.clone(), profile.clone());
+            std::thread::spawn(move || {
+                resume_session_to_end(job_id, AgentRunnerKind::Claude, "claude", &name, &profile, &tasks_dir, "DEV-1", &config, "lotar exited", Some("dyson"));
+            })
+        };
+        let noted = |job_id: &str, start: &str| progress(job_id).iter().any(|note| note.starts_with(start));
+        let wait_for = |start: &str| {
+            let started = Instant::now();
+            while !noted(job_id, start) && !job.is_finished() && started.elapsed() < Duration::from_secs(30) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            assert!(noted(job_id, start), "{start}: {:?}", progress(job_id));
+        };
+        wait_for("dyson doesn't answer since");
+        assert!(agent_hosts::was_cut_off(job_id), "a restart of lotar now still takes it over as cut off");
+        // The loss reaches lotar 90 minutes later, past the hour after the hours.
+        agent_hosts::CLOCK_AHEAD.store(90 * 60, std::sync::atomic::Ordering::SeqCst);
+        std::fs::write(fixture.root.join("release"), "").expect("release");
+        wait_for("Waits for dyson's hours");
+        let notes = progress(job_id);
+        assert!(notes.iter().any(|note| note.starts_with("Paused, not failed: dyson went away after its hours ended")), "{notes:?}");
+        assert_eq!(AgentJobService::get_job(job_id).expect("job").status, "running", "not failed");
+        assert_eq!(agent_hosts::job_host(job_id).as_deref(), Some("dyson"), "it keeps its slot there");
+        let pending = crate::services::agent_queue_service::AgentQueueService::list_pending(&tasks_dir).expect("queue");
+        assert!(pending.is_empty(), "no retry: {pending:?}");
+        assert!(fixture.root.join("host/wt/work.txt").is_file(), "its work waits on dyson");
+        assert!(fixture.root.join("host-off").exists(), "dyson stays off until its hours");
+
+        // The next day, an hour before its hours end: lotar wakes dyson.
+        agent_hosts::CLOCK_AHEAD.store(23 * 3600, std::sync::atomic::Ordering::SeqCst);
+        job.join().expect("job thread");
+
+        let notes = progress(job_id);
+        assert!(notes.iter().any(|note| note.starts_with("Woke dyson at")), "{notes:?}");
+        let worktree = fixture.root.join("mac/wt");
+        for file in ["work.txt", "left.txt", "resumed.txt"] {
+            assert!(worktree.join(file).is_file(), "{file} came back: {notes:?}");
+        }
+        let agent_log = std::fs::read_to_string(fixture.root.join("agent.log")).expect("agent log");
+        assert_eq!(agent_log.matches("session/prompt").count(), 2, "cut off, then resumed: {agent_log}");
+        assert!(!fixture.root.join("host/wt").exists(), "the host's worktree went");
+        assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
+        let job = AgentJobService::get_job(job_id).expect("job");
+        assert_eq!(job.status, "completed", "{job:?}");
+    }
+
+    /// DEV-998: a t3 job on dyson whose session can't be resumed at the
+    /// takeover fails and frees its slot there.
+    #[test]
+    fn a_taken_over_t3_job_whose_session_cant_be_resumed_frees_its_host() {
+        use crate::config::types::AgentRunnerKind;
+        use crate::services::agent_job_service::{AgentJobService, resume_session_to_end};
+        let fixture = fixture();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", fixture.root.join("queue"));
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        }
+        let job_id = "job-dev998-t3-gone";
+        let (tasks_dir, _, profile) = headless_job_to_take_over(&fixture, job_id, &[]);
+        agent_hosts::assign(job_id, "dyson");
+
+        resume_session_to_end(
+            job_id,
+            AgentRunnerKind::T3,
+            "t3",
+            "lotar-dev998-gone",
+            &profile,
+            &tasks_dir,
+            "DEV-1",
+            &config_with_dyson(),
+            "lotar exited",
+            Some("dyson"),
+        );
+
+        let job = AgentJobService::get_job(job_id).expect("job");
+        assert_eq!(job.status, "failed", "{job:?}");
+        assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
+    }
+
+    /// DEV-998: lotar restarts after dyson cut a job off, and dyson is back
+    /// that night. The takeover still waits for the next day's hours, then
+    /// resumes the session there.
+    #[test]
+    fn a_job_taken_over_after_a_cut_off_waits_for_the_hours_also_when_its_host_is_back() {
+        use crate::config::types::AgentRunnerKind;
+        use crate::services::agent_job_service::{AgentJobService, resume_session_to_end};
+        let fixture = fixture();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", fixture.root.join("queue"));
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            std::env::set_var("SHELL", "/bin/sh");
+        }
+        let job_id = "job-dev998-taken-over-early";
+        let (tasks_dir, name, profile) = headless_job_to_take_over(&fixture, job_id, &[]);
+        // Its hours ended 10 minutes ago; it went then and is back now.
+        let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
+        let clock = |ago: i64| now.checked_sub(jiff::SignedDuration::from_mins(ago)).expect("time").strftime("%H:%M").to_string();
+        let mut config = config_with_dyson();
+        let dyson = config.agent_hosts.get_mut("dyson").expect("dyson");
+        dyson.hours = Some(format!("{}-{}", clock(120), clock(10)));
+        dyson.timezone = Some("UTC".to_string());
+        let opens = agent_hosts::hours_just_ended(dyson, agent_hosts::now()).expect("its hours just ended");
+        agent_hosts::mark_cut_off(job_id, opens);
+
+        let job = {
+            let tasks_dir = tasks_dir.clone();
+            std::thread::spawn(move || {
+                resume_session_to_end(job_id, AgentRunnerKind::Claude, "claude", &name, &profile, &tasks_dir, "DEV-1", &config, "lotar exited", Some("dyson"));
+            })
+        };
+        let started = Instant::now();
+        while !progress(job_id).iter().any(|note| note.starts_with("Waits for dyson's hours")) && started.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!job.is_finished(), "it doesn't go on that night: {:?}", progress(job_id));
+        let agent_log = || std::fs::read_to_string(fixture.root.join("agent.log")).unwrap_or_default();
+        assert_eq!(agent_log().matches("session/prompt").count(), 0, "no turn before the hours: {}", agent_log());
+
+        // The next day, within its hours: it answers, and the session goes on.
+        agent_hosts::CLOCK_AHEAD.store(23 * 3600, std::sync::atomic::Ordering::SeqCst);
+        job.join().expect("job thread");
+        assert_eq!(agent_log().matches("session/prompt").count(), 1, "{}", agent_log());
+        assert!(fixture.root.join("mac/wt/resumed.txt").is_file(), "its commits came back: {:?}", progress(job_id));
+        assert_eq!(AgentJobService::get_job(job_id).expect("job").status, "completed");
+    }
+
+    /// DEV-998: at the takeover, a job's worktree on this Mac is gone, so
+    /// its work on dyson can't be attached. Its session doesn't go on here,
+    /// and nothing runs it again: the ticket goes back.
+    #[test]
+    fn a_taken_over_job_whose_host_work_cant_be_attached_goes_back() {
+        use crate::config::types::AgentRunnerKind;
+        use crate::services::agent_job_service::{AgentJobService, resume_session_to_end};
+        let fixture = fixture();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", fixture.root.join("queue"));
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            std::env::set_var("SHELL", "/bin/sh");
+        }
+        let job_id = "job-dev998-unattached";
+        let (tasks_dir, name, profile) = headless_job_to_take_over(&fixture, job_id, &[]);
+        std::fs::rename(fixture.root.join("mac/wt"), fixture.root.join("mac/wt-gone")).expect("lose the Mac's worktree");
+
+        resume_session_to_end(
+            job_id,
+            AgentRunnerKind::Claude,
+            "claude",
+            &name,
+            &profile,
+            &tasks_dir,
+            "DEV-1",
+            &config_with_dyson(),
+            "lotar exited",
+            Some("dyson"),
+        );
+
+        let job = AgentJobService::get_job(job_id).expect("job");
+        assert_eq!(job.status, "failed", "{job:?}");
+        let reason = job.last_message.unwrap_or_default();
+        assert!(reason.contains("can't be attached") && reason.contains("doesn't run again by itself"), "{reason}");
+        let agent_log = std::fs::read_to_string(fixture.root.join("agent.log")).unwrap_or_default();
+        assert!(!agent_log.contains("session/"), "no session here: {agent_log}");
+        let pending = crate::services::agent_queue_service::AgentQueueService::list_pending(&tasks_dir).expect("queue");
+        assert!(pending.is_empty(), "no retry: {pending:?}");
+        assert!(fixture.root.join("host/wt").exists(), "its work stays on dyson");
+        assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
+    }
+
+    /// DEV-998: a t3 job started on dyson as usual. dyson powers off between
+    /// the last two times lotar asks it, at the end of the hour after its
+    /// hours, and T3 Code reports the loss 90 minutes after they ended. The
+    /// job waits for the next day's hours and wakes dyson; its thread's run
+    /// doesn't go on there, so the thread stops, its commits come back and
+    /// the job runs again in a new session.
+    #[test]
+    fn a_t3_job_cut_off_at_the_end_of_its_hosts_hours_brings_its_work_back_the_next_day_and_runs_again() {
+        use crate::services::agent_job_service::AgentJobService;
+        let fixture = fixture();
+        let job_id = "job-dev998-t3-cut-off";
+        let tasks_dir = t3_job_cut_off_until_the_next_day(&fixture, job_id, Night::Off);
+        let notes = progress(job_id);
+        assert!(fixture.root.join("mac/wt/work.txt").is_file(), "its commits came back: {notes:?}");
+        assert!(!fixture.root.join("host/wt").exists(), "the host's worktree went");
+        let job = AgentJobService::get_job(job_id).expect("job");
+        assert_eq!(job.status, "paused", "{job:?}");
+        let reason = job.summary.unwrap_or_default();
+        assert!(reason.contains("didn't go on once the hours started") && reason.contains("runs again in a new session"), "{reason}");
+        let pending = crate::services::agent_queue_service::AgentQueueService::list_pending(&tasks_dir).expect("queue");
+        let retry = pending.iter().find(|entry| entry.ticket_id == "DEV-1").unwrap_or_else(|| panic!("the job runs again: {pending:?}"));
+        assert_eq!(retry.session, Some(crate::config::types::AgentSession::Fresh), "{retry:?}");
+    }
+
+    /// DEV-998: as above, but dyson is back half an hour after it went,
+    /// before T3 Code reports the loss. The job still waits for the next
+    /// day's hours, and only then goes on there.
+    #[test]
+    fn a_t3_job_whose_host_comes_back_early_still_waits_for_its_hours() {
+        use crate::services::agent_job_service::AgentJobService;
+        let fixture = fixture();
+        let job_id = "job-dev998-t3-back-early";
+        t3_job_cut_off_until_the_next_day(&fixture, job_id, Night::BackEarly);
+        assert!(fixture.root.join("mac/wt/work.txt").is_file(), "its commits came back: {:?}", progress(job_id));
+        let job = AgentJobService::get_job(job_id).expect("job");
+        assert!(job.summary.unwrap_or_default().contains("runs again in a new session"), "{:?}", progress(job_id));
+    }
+
+    /// DEV-998: as above, but its commits can't come back from dyson after
+    /// the wake, and its thread's run there ended on a usage limit. The job
+    /// doesn't run again without them, neither in a new session nor as a
+    /// failure's or the limit's retry: it hands the ticket back.
+    #[test]
+    fn a_t3_job_cut_off_whose_commits_cant_come_back_runs_no_retry() {
+        use crate::services::agent_job_service::AgentJobService;
+        let fixture = fixture();
+        let job_id = "job-dev998-t3-stranded";
+        let tasks_dir = t3_job_cut_off_until_the_next_day(&fixture, job_id, Night::Stranded);
+        let job = AgentJobService::get_job(job_id).expect("job");
+        assert_eq!(job.status, "failed", "handed back: {job:?}");
+        let reason = job.last_message.unwrap_or_default();
+        assert!(reason.contains("didn't come back") && reason.contains("doesn't run again by itself"), "{reason}");
+        let pending = crate::services::agent_queue_service::AgentQueueService::list_pending(&tasks_dir).expect("queue");
+        assert!(pending.is_empty(), "no run without its commits: {pending:?}");
+    }
+
+    /// What happens to dyson in the night after it cut a t3 job off.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Night {
+        /// It stays off until lotar wakes it.
+        Off,
+        /// It comes back before T3 Code reports the loss.
+        BackEarly,
+        /// It stays off, its worktree breaks, and the thread's run there
+        /// ended on a usage limit.
+        Stranded,
+    }
+
+    /// A t3 job on dyson cut off at the end of its hours, through the next
+    /// day's wake and the stop of its thread there. Returns the tasks directory.
+    fn t3_job_cut_off_until_the_next_day(fixture: &Fixture, job_id: &'static str, night: Night) -> PathBuf {
+        use crate::config::types::AgentRunnerKind;
+        use crate::services::agent_job_service::{AgentJobService, JobRun, end_on_host, watch_host};
+        use std::sync::atomic::Ordering::SeqCst;
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", fixture.root.join("queue"));
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            std::env::set_var("HARNESSMUX_HOME", fixture.root.join("harnessmux"));
+            std::env::set_var("SHELL", "/bin/sh");
+        }
+        let tasks_dir = job_in_registry(fixture, job_id, "t3");
+        // Its hours ended 10 minutes ago, after an hour and 50 minutes.
+        let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
+        let clock = |ago: i64| now.checked_sub(jiff::SignedDuration::from_mins(ago)).expect("time").strftime("%H:%M").to_string();
+        let mut config = config_with_dyson();
+        let dyson = config.agent_hosts.get_mut("dyson").expect("dyson");
+        dyson.hours = Some(format!("{}-{}", clock(120), clock(10)));
+        dyson.timezone = Some("UTC".to_string());
+        dyson.wake = Some(format!("rm -f '{}'", fixture.root.join("host-off").display()));
+        let dyson = dyson.clone();
+        // Its thread on dyson's T3 Code; its run doesn't go on after the power-off.
+        let no_t3 = fixture.root.join("bin/no-t3");
+        script(&no_t3, "#!/bin/sh\nexit 1\n");
+        let profile =
+            crate::config::types::AgentProfileDetail { runner: "t3".to_string(), command: Some(no_t3.to_string_lossy().into_owned()), ..Default::default() };
+        let name = "lotar-dev998-t3";
+        let record = serde_json::json!({
+            "name": name, "agent": "t3", "cwd": fixture.root.join("mac/wt"), "agent_session": "thread-1",
+            "created": "2026-12-02T08:00:00Z", "last_used": "2026-12-02T20:00:00Z", "state": "idle",
+        });
+        crate::services::agent_runner::registry().save(&serde_json::from_value(record).expect("record")).expect("save");
+
+        // The job sets up on dyson and its thread runs there.
+        let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
+        let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new(), lotar_mcp: false };
+        let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
+        let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson, &checkout, &settings, None, Ok(Check::T3(fixture.local.clone()))).expect("set up");
+        assert!(hosted.thread);
+        commit_on_host(fixture, "work.txt");
+        std::fs::write(fixture.root.join("ssh.log"), "").expect("clear the ssh log");
+        let asks = || {
+            std::fs::read_to_string(fixture.root.join("ssh.log"))
+                .unwrap_or_default()
+                .lines()
+                .filter(|line| matches!(*line, "sh -lc true" | "sh -lc 'true'"))
+                .count()
+        };
+        let until = |what: &str, done: &dyn Fn() -> bool| {
+            let started = Instant::now();
+            while !done() && started.elapsed() < Duration::from_secs(30) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            assert!(done(), "{what}: {:?}", progress(job_id));
+        };
+        std::fs::write(fixture.root.join("hold"), "").expect("hold");
+        let watch = watch_host(job_id, &hosted);
+        assert!(watch.is_some(), "dyson has hours");
+        // lotar asks dyson within the hour after its hours; it answers once
+        // the hour is over, and is off when lotar asks next.
+        until("lotar asks dyson", &|| asks() == 1);
+        agent_hosts::CLOCK_AHEAD.store(90 * 60, SeqCst);
+        std::fs::write(fixture.root.join("host-off"), "").expect("power off");
+        std::fs::remove_file(fixture.root.join("hold")).expect("answer");
+        until("the watch sees dyson go", &|| progress(job_id).iter().any(|note| note.starts_with("dyson doesn't answer since")));
+        assert_eq!(asks(), 1, "the second ask didn't get through");
+        assert!(agent_hosts::was_cut_off(job_id), "before T3 Code reports it, a restart of lotar takes it over as cut off");
+        if night == Night::BackEarly {
+            std::fs::remove_file(fixture.root.join("host-off")).expect("dyson is back");
+        }
+        if night == Night::Stranded {
+            let limit = harnessmux::Failure {
+                resets_at: Some("2099-01-01T00:00:00Z".to_string()),
+                ..harnessmux::Failure::new("You've hit your usage limit", harnessmux::FailureKind::RateLimited)
+            };
+            crate::services::agent_job_service::update_job(job_id, |state| state.runner_errors.push(limit.clone()));
+        }
+
+        // T3 Code reports the loss 90 minutes after the hours ended.
+        let end = crate::services::agent_job_service::RunEnd::Failed("T3 Code's environment dyson isn't reachable".to_string());
+        let job = {
+            let (tasks_dir, profile) = (tasks_dir.clone(), profile.clone());
+            std::thread::spawn(move || {
+                let run = JobRun {
+                    job_id,
+                    runner_kind: AgentRunnerKind::T3,
+                    agent: Some("t3"),
+                    name,
+                    profile: &profile,
+                    tasks_dir: &tasks_dir,
+                    ticket_id: "DEV-1",
+                    config: &config,
+                };
+                end_on_host(&run, hosted, end, watch, &mut Vec::new())
+            })
+        };
+        until("the job waits", &|| progress(job_id).iter().any(|note| note.starts_with("Waits for dyson's hours")));
+        let notes = progress(job_id);
+        assert!(notes.iter().any(|note| note.starts_with("Paused, not failed: dyson went away after its hours ended")), "{notes:?}");
+        assert_eq!(AgentJobService::get_job(job_id).expect("job").status, "running", "not failed");
+        assert_eq!(agent_hosts::job_host(job_id).as_deref(), Some("dyson"), "it keeps its slot there");
+        let pending = crate::services::agent_queue_service::AgentQueueService::list_pending(&tasks_dir).expect("queue");
+        assert!(pending.is_empty(), "no retry: {pending:?}");
+        // Not before the hours: also not when dyson answers meanwhile.
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!job.is_finished(), "it goes on only after the hours start: {:?}", progress(job_id));
+
+        if night == Night::Stranded {
+            let dot_git = fixture.root.join("host/wt/.git");
+            let _ = std::fs::remove_dir_all(&dot_git);
+            let _ = std::fs::remove_file(&dot_git);
+            std::fs::write(&dot_git, "gitdir: /nowhere\n").expect("break dyson's worktree");
+        }
+
+        // The next day, within its hours: lotar wakes dyson, and its T3 Code
+        // takes the stop of the old thread.
+        let server = t3_server_on_host(fixture);
+        agent_hosts::CLOCK_AHEAD.store(23 * 3600, SeqCst);
+        assert!(job.join().expect("job thread").is_none(), "the job went on with the resume");
+
+        let notes = progress(job_id);
+        assert_eq!(notes.iter().any(|note| note.starts_with("Woke dyson at")), night != Night::BackEarly, "{notes:?}");
+        assert!(server.is_finished(), "the stop reached T3 Code on dyson: {notes:?} {:?}", AgentJobService::get_job(job_id));
+        let request = server.join().expect("the stop reached T3 Code on dyson");
+        assert_eq!((request["payload"]["type"].as_str(), request["payload"]["threadId"].as_str()), (Some("thread.stop"), Some("thread-1")));
+        assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
+        assert!(!agent_hosts::was_cut_off(job_id), "its cut-off mark went with the resume");
+        tasks_dir
     }
 
     /// DEV-936: a headless job on dyson cancelled while the takeover resumes

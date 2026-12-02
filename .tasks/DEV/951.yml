@@ -1,11 +1,11 @@
 title: 'Comments draw charts: a chart code block rendered with lotar''s own chart components'
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-11-29T21:12:23.803808+00:00
-modified: 2026-12-03T22:34:02.649895+00:00
+modified: 2026-12-05T00:06:52.687057+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -355,6 +355,51 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2636)
+- date: 2026-12-04T21:28:38.576398+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-951. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-04T21:28:40.769908+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-951. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-04T21:28:42.191142+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-951. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-04T21:28:57.213892+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-951 after `lotar trust`: its run command was skipped at 2026-12-04T21:28:36.625947+00:00.'
+- date: 2026-12-04T21:28:58.189769+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-951 after `lotar trust`: its run command was skipped at 2026-12-04T21:28:40.407794+00:00.'
+- date: 2026-12-04T21:28:59.056628+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-951 after `lotar trust`: its run command was skipped at 2026-12-04T21:28:41.762791+00:00.'
+- date: 2026-12-04T23:31:28.061576+00:00
+  author: claude
+  text: |-
+    Review #14 fixed: long x labels no longer reverse a line chart on a phone.
+
+    - **Cause**: `TrendChart.vue` reserved half of each edge label as margin. With two 45-character labels at 316 px, the margins took 326 px and the points ran right to left (`M170 … L160`).
+    - **Fix**: `edgeLabelChars` and `fitLabel` in `chartFrame.ts` shorten x labels with `…`, so half an edge label takes at most a fifth of the chart. The pointer tooltip still shows the whole label. The same example now draws `M62 … L254` at 390 px, with both labels inside (13–111 and 204–304 of 316). At 1440 and 1920 px it draws `M111 … L455`, and the second label now shows (before, it was hidden).
+    - **Tests**: `MarkdownContent.spec.ts` gets a phone-width test for point order, plot width, both labels inside the chart and the full label in the tooltip. `chartFrame.spec.ts` covers the two helpers.
+    - **Screenshots** (attached): `dev-951-r14-regional-before-after.png` (the review's example), `dev-951-r14-stages-before-after.png` (the earlier `Production` example, unchanged) and `dev-951-r14-insights-{overview,delivery,quality}-before-after.png` (full pages). In each image, the top row is before and the bottom row is after. Left to right: dark 1440, 1920, 390, then light 1440, 1920, 390.
+    - **Insights**: before and after match, except for text antialiasing in dark mode (diff 0 at 3 % fuzz in most images). Its date labels are shorter than the cut.
+  report:
+    commits:
+    - hash: 441a15005
+      what: long x labels in a line chart are shortened so the plot keeps its width (amended into the feature commit)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui -- chartSpec chartFrame MarkdownContent ProjectInsights insightsMetrics OpenQuestion App useActivity.feed
+      result: passed
+      reason: 86 tests in 8 files; the 2 new tests failed before the fix
+    - command: Playwright before/after on Vite + scratch lotar serve, light and dark at 390, 1440, 1920
+      result: passed
+      reason: points left to right at every width
+    - command: npm test; npm run smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review 441a15005, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac94730361fe45a8af2316ab03e5bdd724d737d8d1321db57629e5b39ef041e63
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c9924ae607082d275e534dcaba818598f32732507f181f9a9de39a3abd17455
@@ -399,6 +444,11 @@ references:
 - attachment: dev-951-before-line-dark-390.a91898094773c15883191620ac2ac8a6.png
 - attachment: dev-951-before-line-light-1440.45cc204ee804309915887992343eba10.png
 - attachment: dev-951-before-line-light-390.5cc641e27b6bcfcd4629cf02a95bc691.png
+- attachment: dev-951-r14-insights-delivery-before-after.3a5f8df0e8fa8dfa43b86d7e4696ac83.png
+- attachment: dev-951-r14-insights-overview-before-after.ae837e7699c8850b47d8b0364cf93ef0.png
+- attachment: dev-951-r14-insights-quality-before-after.78494c9a14b67e59f052fcdf515def85.png
+- attachment: dev-951-r14-regional-before-after.c2a15d1f3200dc21d25851912d186e13.png
+- attachment: dev-951-r14-stages-before-after.8a6e089a510ee1152a0e84022b166c50.png
 description: |-
   Agents report numbers to the owner in comments (costs, quota, reliability trends, the daily communication tally, measurements behind a question) as text and tables only: comments render Markdown (micromark, GFM) and images, no charts. lotar's web view already draws bar, pie and burndown charts (view/components/BarChart.vue, PieChart.vue, analytics/BurndownChart.vue). Owner 2026-11-29: "I'm wondering if graphing is something we should support better" (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -932,3 +982,75 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T21:28:38.576398+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:40.213523+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T21:28:40.769908+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:42.191142+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:57.213892+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:58.189769+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:59.056628+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:31:19.160033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-r14-insights-delivery-before-after.3a5f8df0e8fa8dfa43b86d7e4696ac83.png
+- at: 2026-12-04T23:31:19.248810+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-r14-insights-overview-before-after.ae837e7699c8850b47d8b0364cf93ef0.png
+- at: 2026-12-04T23:31:19.321551+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-r14-insights-quality-before-after.78494c9a14b67e59f052fcdf515def85.png
+- at: 2026-12-04T23:31:19.405047+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-r14-regional-before-after.c2a15d1f3200dc21d25851912d186e13.png
+- at: 2026-12-04T23:31:19.475877+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-r14-stages-before-after.8a6e089a510ee1152a0e84022b166c50.png
+- at: 2026-12-04T23:31:28.061576+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:06:52.555131+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-05T00:06:52.687057+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'

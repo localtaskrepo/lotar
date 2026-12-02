@@ -315,6 +315,182 @@ pub(crate) fn within_hours(host: &AgentHostConfig, now: Timestamp) -> bool {
     }
 }
 
+/// A host that goes away this long after the end of its hours was powered
+/// off by them (DEV-998): its job waits for the next hours.
+pub(crate) const CUT_OFF_WITHIN: SignedDuration = SignedDuration::from_mins(60);
+/// How long a waiting job tries to reach a host after its hours start
+/// before it resumes anyway, and fails the way a lost host does.
+pub(crate) const WAKE_FOR: SignedDuration = SignedDuration::from_mins(60);
+
+/// The time host hours are read at: tests move it ahead to a host's next
+/// hours (DEV-998).
+pub(crate) fn now() -> Timestamp {
+    #[cfg(test)]
+    if let Ok(ahead) = Timestamp::now().checked_add(SignedDuration::from_secs(CLOCK_AHEAD.load(std::sync::atomic::Ordering::SeqCst))) {
+        return ahead;
+    }
+    Timestamp::now()
+}
+
+#[cfg(test)]
+pub(crate) static CLOCK_AHEAD: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// The mark of a job its host cut off at the end of its hours (DEV-998),
+/// in the queue folder: it outlives lotar, so the job's takeover after a
+/// restart knows its thread's run there ended with the host.
+fn cut_off_mark(job_id: &str) -> PathBuf {
+    crate::services::agent_queue_service::queue_dir().join(format!("cut-off-{}", sanitize(job_id)))
+}
+
+/// Mark the job cut off, with when its host's hours start again: it
+/// waits for them also when the host answers before (DEV-998).
+pub(crate) fn mark_cut_off(job_id: &str, opens: Timestamp) {
+    let mark = cut_off_mark(job_id);
+    if let Some(parent) = mark.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(mark, opens.to_string());
+}
+
+pub(crate) fn was_cut_off(job_id: &str) -> bool {
+    cut_off_mark(job_id).exists()
+}
+
+/// When the hours of the host that cut the job off start again.
+pub(crate) fn cut_off_until(job_id: &str) -> Option<Timestamp> {
+    std::fs::read_to_string(cut_off_mark(job_id)).ok()?.trim().parse().ok()
+}
+
+pub(crate) fn clear_cut_off(job_id: &str) {
+    let _ = std::fs::remove_file(cut_off_mark(job_id));
+}
+
+/// When the host's hours start again, if they ended within
+/// [`CUT_OFF_WITHIN`] before `now` (DEV-998): hours shorter than that may
+/// have opened and closed again within it.
+pub(crate) fn hours_just_ended(host: &AgentHostConfig, now: Timestamp) -> Option<Timestamp> {
+    let (zone, hours) = (host.time_zone().ok()?, host.host_hours().ok()?);
+    let Window::Closed { opens } = window(hours, &zone, now) else {
+        return None;
+    };
+    let mut at = now.checked_sub(CUT_OFF_WITHIN).ok()?;
+    loop {
+        match window(hours, &zone, at) {
+            Window::Open { closes } => return (closes <= now).then_some(opens),
+            Window::Closed { opens: next } if at < next && next <= now => at = next,
+            _ => return None,
+        }
+    }
+}
+
+/// What a job that waits for its host's hours (DEV-998) does at `now`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum HostWait {
+    /// Resume there: the host answers, or didn't within [`WAKE_FOR`] of its hours.
+    Resume,
+    /// Outside its hours: sleep until they start.
+    Until(Timestamp),
+    /// Within its hours, it doesn't answer yet: wake it and ask again.
+    Wake,
+}
+
+/// The next step of a job that waits for its host: `answers` is whether
+/// ssh gets through now, `opened` when the hours started while it waited.
+/// A job the host cut off waits until its hours start again (`cut_off`,
+/// from [`cut_off_until`]), also when the host answers before.
+pub(crate) fn host_wait(host: &AgentHostConfig, now: Timestamp, answers: bool, opened: Option<Timestamp>, cut_off: Option<Timestamp>) -> HostWait {
+    if let Some(opens) = cut_off.filter(|opens| now < *opens) {
+        return HostWait::Until(opens);
+    }
+    let (Ok(zone), Ok(Some(hours))) = (host.time_zone(), host.host_hours()) else {
+        return HostWait::Resume;
+    };
+    match window(Some(hours), &zone, now) {
+        Window::Closed { opens } if !answers => HostWait::Until(opens),
+        Window::Closed { .. } => HostWait::Resume,
+        _ if answers => HostWait::Resume,
+        _ if opened.and_then(|opened| opened.checked_add(WAKE_FOR).ok()).is_some_and(|until| now >= until) => HostWait::Resume,
+        _ => HostWait::Wake,
+    }
+}
+
+/// Whether a job taken over on the host waits for it (DEV-998): the host
+/// has `hours`, so it may be off outside them or not up yet at their start.
+pub(crate) fn scheduled(host: &AgentHostConfig) -> bool {
+    matches!(host.host_hours(), Ok(Some(_)))
+}
+
+/// Whether a [`HostWatch`] asks the host at `at`, its last answer at
+/// `answered`: in the hour after its hours, and once after that hour when
+/// the last answer came within it, as the host may have gone between the
+/// two. The time it went away when it doesn't answer: `at`, or the last
+/// answer for that last ask.
+pub(crate) fn watch_ask(host: &AgentHostConfig, at: Timestamp, answered: Option<Timestamp>) -> Option<Timestamp> {
+    if hours_just_ended(host, at).is_some() {
+        return Some(at);
+    }
+    answered.filter(|answered| hours_just_ended(host, *answered).is_some())
+}
+
+/// How often a [`HostWatch`] asks the host in the hour after its hours.
+const WATCH_STEP: Duration = if cfg!(test) { Duration::from_millis(50) } else { Duration::from_secs(60) };
+
+/// Watches a job's host in the hour after its hours end (DEV-998): the
+/// first time ssh doesn't get through then (see [`watch_ask`]) is when the
+/// host went away. A
+/// runner may report the loss much later (T3 Code waits for an unreachable
+/// environment), so the job judges the cut-off by this time, not by when
+/// its runner ended. Stops when dropped.
+pub(crate) struct HostWatch {
+    lost: std::sync::Arc<Mutex<Option<Timestamp>>>,
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl HostWatch {
+    /// `None` for a host without `hours`. `on_lost` gets the time once.
+    pub fn start(host: &AgentHostConfig, on_lost: impl Fn(Timestamp) + Send + 'static) -> Option<Self> {
+        host.host_hours().ok().flatten()?;
+        let watch = Self { lost: std::sync::Arc::default(), stop: std::sync::Arc::default() };
+        let (lost, stop, host) = (watch.lost.clone(), watch.stop.clone(), host.clone());
+        std::thread::spawn(move || {
+            let ssh = Ssh::new(&host.ssh);
+            let mut answered = None;
+            while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                let at = now();
+                if let Some(went) = watch_ask(&host, at, answered) {
+                    if ssh.run("true").is_ok() {
+                        answered = Some(at);
+                    } else if !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                        if let Ok(mut lost) = lost.lock() {
+                            *lost = Some(went);
+                        }
+                        on_lost(went);
+                        return;
+                    }
+                }
+                std::thread::sleep(WATCH_STEP);
+            }
+        });
+        Some(watch)
+    }
+
+    /// When the host went away after its hours, if it did.
+    pub fn lost_at(&self) -> Option<Timestamp> {
+        *self.lost.lock().ok()?
+    }
+}
+
+impl Drop for HostWatch {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// `HH:MM` of `at` in the host's time zone.
+pub(crate) fn host_clock(host: &AgentHostConfig, at: Timestamp) -> String {
+    clock(at, &host.time_zone().unwrap_or(TimeZone::UTC))
+}
+
 /// The `t3` CLI on this Mac, to compare versions and list environments.
 #[derive(Debug, Clone)]
 pub(crate) struct LocalT3 {
@@ -738,6 +914,45 @@ mod tests {
         assert!(matches!(window(hours, &zone, at("2026-11-26T23:00")), Window::Open { closes } if closes == at("2026-11-27T06:00")));
         assert!(matches!(window(hours, &zone, at("2026-11-27T05:00")), Window::Open { closes } if closes == at("2026-11-27T06:00")));
         assert!(matches!(window(hours, &zone, at("2026-11-27T12:00")), Window::Closed { opens } if opens == at("2026-11-27T22:00")));
+    }
+
+    /// dyson powers off at 21:30, half an hour after its hours (DEV-998):
+    /// a job it cut off waits for 09:00, wakes it, and resumes once it answers.
+    #[test]
+    fn a_host_cut_off_after_its_hours_waits_for_the_next_days_hours() {
+        let dyson = host(Some("09:00-21:00"));
+        let morning = at("2026-11-27T09:00");
+        assert_eq!(hours_just_ended(&dyson, at("2026-11-26T21:30")), Some(morning));
+        assert_eq!(hours_just_ended(&dyson, at("2026-11-26T21:59")), Some(morning), "within the hour after");
+        assert_eq!(hours_just_ended(&dyson, at("2026-11-26T22:00")), None, "an hour or more after: the host went away for its own reasons");
+        assert_eq!(hours_just_ended(&dyson, at("2026-11-26T20:30")), None, "within its hours");
+        assert_eq!(hours_just_ended(&host(None), at("2026-11-26T21:30")), None, "no hours");
+        // Hours shorter than the hour after them: what counts is when they closed.
+        let short = host(Some("09:00-09:30"));
+        assert_eq!(hours_just_ended(&short, at("2026-11-26T09:40")), Some(morning), "ten minutes after they closed");
+        assert_eq!(hours_just_ended(&short, at("2026-11-26T10:29")), Some(morning));
+        assert_eq!(hours_just_ended(&short, at("2026-11-26T10:30")), None, "an hour after they closed");
+        assert_eq!(hours_just_ended(&short, at("2026-11-26T08:50")), None, "before they opened");
+
+        assert_eq!(host_wait(&dyson, at("2026-11-26T21:31"), false, None, None), HostWait::Until(morning));
+        assert_eq!(host_wait(&dyson, at("2026-11-27T03:00"), false, None, None), HostWait::Until(morning));
+        assert_eq!(host_wait(&dyson, morning, false, Some(morning), None), HostWait::Wake);
+        assert_eq!(host_wait(&dyson, at("2026-11-27T09:05"), true, Some(morning), None), HostWait::Resume);
+        assert_eq!(host_wait(&dyson, at("2026-11-27T10:00"), false, Some(morning), None), HostWait::Resume, "gives up waking it after an hour");
+        assert_eq!(host_wait(&dyson, at("2026-11-26T21:10"), true, None, None), HostWait::Resume, "still up after its hours");
+        assert_eq!(host_wait(&host(None), at("2026-11-26T21:31"), false, None, None), HostWait::Resume, "no hours: no wait, no wake");
+        // Cut off at 21:30, back at 22:00: it still waits for 09:00.
+        assert_eq!(host_wait(&dyson, at("2026-11-26T22:00"), true, None, Some(morning)), HostWait::Until(morning), "back early");
+        assert_eq!(host_wait(&dyson, at("2026-11-27T09:01"), true, None, Some(morning)), HostWait::Resume);
+        assert!(scheduled(&dyson) && !scheduled(&host(None)), "a host without hours is never waited for");
+        // The watch asks in the hour after the hours, and once after it when
+        // the host last answered within it: it may have gone in between.
+        let (last, after) = (at("2026-11-26T21:59"), at("2026-11-26T22:00"));
+        assert_eq!(watch_ask(&dyson, last, None), Some(last));
+        assert_eq!(watch_ask(&dyson, after, Some(last)), Some(last), "a loss between the last two asks counts");
+        assert_eq!(watch_ask(&dyson, at("2026-11-26T22:01"), Some(after)), None, "it answered after the hour");
+        assert_eq!(watch_ask(&dyson, after, None), None);
+        assert_eq!(watch_ask(&dyson, at("2026-11-26T20:30"), None), None, "within its hours");
     }
 
     #[test]

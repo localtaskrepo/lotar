@@ -1,0 +1,39 @@
+title: 'Disk gate reads the container''s free space on a quota volume: no hold or cleanup while /Volumes/Builds fills'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-04T23:53:01.423798+00:00
+modified: 2026-12-04T23:53:03.699495+00:00
+relationships:
+  related:
+  - DEV-937
+description: |-
+  Found by local LOCA-839 (2026-12-04): `/Volumes/Builds` (APFS volume, 250 GB quota, the `agent.worktree.build_root`) was down to 2.1 GB free, yet the gate (floor 30 GB on this Mac) never held a job or removed an idle build profile. The serve log's last `disk gate` line is from 2026-11-26.
+
+  Cause: since DEV-937 (`657c7031f`), `read_volume` in `crates/lotar-agent/src/services/disk_gate.rs` takes `NSURLVolumeAvailableCapacityForImportantUsageKey` first. On a volume with a quota it reports the container's free space plus purgeable, not what the quota leaves. Measured 2026-12-04 after a cleanup: `/Volumes/Builds` important use 182 GB, `volumeAvailableCapacity` 103 GB, `df` 104 GB; at 2.1 GB `df` the reading stayed far over 30 GB.
+
+  ## Check
+  On a quota volume as build root, `lotar agent queue` shows no `disk_hold` while `df -h <build_root>` is under `agent.disk_gate.min_free_gb`.
+
+  ## Done when
+  - [ ] The reading never exceeds the volume's own available capacity (e.g. min of important-use and statvfs available), so a full quota volume holds jobs and triggers the idle-build cleanup
+  - [ ] Purgeable Time Machine space on a volume without a quota still counts (DEV-937 stays fixed)
+  - [ ] Test for the min rule
+tags:
+- health
+custom_fields:
+  finding: disk:builds:disk-gate-quota
+history:
+- at: 2026-12-04T23:53:03.141697+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-937"]}'
+- at: 2026-12-04T23:53:03.699495+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

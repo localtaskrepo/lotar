@@ -1,11 +1,11 @@
 title: Comments render Mermaid diagrams
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-03T22:34:00.080217+00:00
+modified: 2026-12-05T00:06:40.103836+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -450,6 +450,58 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2644)
+- date: 2026-12-04T21:28:32.851461+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-952. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-04T21:28:34.090595+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-952. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-04T21:28:36.509565+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-952. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-04T21:28:54.340272+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-952 after `lotar trust`: its run command was skipped at 2026-12-04T21:28:32.392744+00:00.'
+- date: 2026-12-04T21:28:55.800630+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-952 after `lotar trust`: its run command was skipped at 2026-12-04T21:28:33.602968+00:00.'
+- date: 2026-12-04T21:28:56.527961+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-952 after `lotar trust`: its run command was skipped at 2026-12-04T21:28:35.013860+00:00.'
+- date: 2026-12-04T23:35:02.147333+00:00
+  author: claude
+  text: |-
+    Fixed both review findings: a failed flowchart download now offers **Try again**, and a missing page chunk reloads the tab again while Mermaid loads.
+
+    - `view/utils/mermaid.ts`: Mermaid loads each diagram type's code while it parses. When that download fails (Chromium, Firefox and Safari messages, or Vite's CSS preload), the block stays code without a per-block error, and the draw rejects. `MarkdownContent.vue` then shows `Diagrams didn't load` with **Try again**. Syntax errors still stay with their own block.
+    - `view/main.ts`: the stale-tab reload now runs from `router.onError`, so only failed page navigations trigger it. It goes to the target page, with the same 10-second loop guard. `view/utils/optionalLoads.ts` is removed. Side effect: a failed highlight.js language download no longer reloads the page; the code just stays unhighlighted.
+    - Tests: a unit test covers a diagram-type download failure next to an invalid block. The smoke test for download failures now runs for both `mermaid.core-*.js` and `flowDiagram-*.js`. A new smoke test holds Mermaid, blocks `Preferences-*.js` and checks that the tab reloads on `/preferences`. These three tests fail on `0c3b815b1` and pass now.
+    - Flowchart download error at 390 px: light ![light](attachment:DEV-952-flowchart-load-error-light-390.047d6e83426afa75f09ac7dea915c518.png) dark ![dark](attachment:DEV-952-flowchart-load-error-dark-390.e5b90613f2a7cea8421e8c557a05e161.png)
+    - Amended into `180af7820` (was `0c3b815b1`).
+    - The lotar CLI failed for a while at the start of this job (`agents.fix.host: 'dyson' is not in agent.hosts`, from the home config). It worked again later, so I filed nothing.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 180af7820
+      what: flowchart download failures get Try again; stale-tab reload only for page routes
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/mermaid.spec.ts view/__tests__/MarkdownContent*
+      result: passed
+      reason: 13 tests
+    - command: npm run build:smoke
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.mermaid.smoke.spec.ts smoke/tests/ui.comments.smoke.spec.ts
+      result: passed
+      reason: 9 tests
+    - command: New tests against the reviewed 0c3b815b1
+      result: failed
+      reason: as expected, 2 smoke and 1 unit test fail there
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
@@ -489,6 +541,9 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8389d2d165b7ee47262c983aca86564d516a4de6018e38c1f6cdbad5c2e39e25
 - attachment: DEV-952-load-error-light-390.6d6a0915cb4f4461028367ed193695c9.png
 - attachment: DEV-952-load-error-dark-390.3c28041d62788921b1cd8139767486de.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c73015e06cdcb0777c00a1d56177e1550cefe6bd97f59c8d99a6b4b018242b5
+- attachment: DEV-952-flowchart-load-error-light-390.047d6e83426afa75f09ac7dea915c518.png
+- attachment: DEV-952-flowchart-load-error-dark-390.e5b90613f2a7cea8421e8c557a05e161.png
 description: |-
   Agents describe flows, architectures and alternatives to the owner in prose and lists; lotar comments render Markdown and images, no diagrams. Owner 2026-11-29 picked Mermaid diagrams in comments next to lotar's own chart blocks (DEV-951 for ```chart; standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -1082,3 +1137,65 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T21:28:32.851461+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:33.432468+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T21:28:34.090595+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:36.509565+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:54.340272+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:55.800630+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:28:56.527961+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:25:12.570833+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c73015e06cdcb0777c00a1d56177e1550cefe6bd97f59c8d99a6b4b018242b5
+- at: 2026-12-04T23:34:52.255428+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-flowchart-load-error-light-390.047d6e83426afa75f09ac7dea915c518.png
+- at: 2026-12-04T23:34:52.372385+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-flowchart-load-error-dark-390.e5b90613f2a7cea8421e8c557a05e161.png
+- at: 2026-12-04T23:35:02.147333+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:06:39.958074+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-05T00:06:40.103836+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'

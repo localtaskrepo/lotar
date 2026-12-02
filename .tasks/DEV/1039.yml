@@ -1,0 +1,23 @@
+title: Release v0.16.7
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: mallox
+created: 2026-12-04T23:26:11.868450+00:00
+deleted_at: 2026-12-04T23:26:41.255913+00:00
+description: |-
+  Prepare the next LoTaR patch release using `.github/skills/release/SKILL.md` and `docs/release-guide.md`.
+
+  - Verify that fixes for tickets waiting on this release are on `main`. Add the tickets merged since `v0.16.6` to the release record.
+  - Bump the workspace crate versions and lockfile. Run `npm run lint`, `npm test`, and `npm run smoke`, then commit and push to `main`.
+  - Wait for GitHub QA on the release commit to pass. Push the signed tag and verify every Release workflow job succeeds.
+  - Install with `brew upgrade lotar` and verify the version and Developer ID signature. Mark the release record released, close this ticket, then open the next release ticket and record.
+
+  Tickets that need this installed version should be Blocked and depend on this ticket via `lotar task relationships add DEV-N <this> --kind depends-on`. Closing the release ticket hands those tickets back for verification.
+history:
+- at: 2026-12-04T23:26:41.255913+00:00
+  actor: claude
+  changes:
+  - field: deleted
+    new: 2026-12-04T23:26:41.255913+00:00

@@ -1,11 +1,14 @@
 title: Record each job's quota cost and sum it per ticket
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T21:39:32.788533+00:00
-modified: 2026-12-03T22:34:06.211094+00:00
+modified: 2026-12-04T23:31:21.536139+00:00
+relationships:
+  related:
+  - DEV-1036
 comments:
 - date: 2026-12-02T22:49:04.953220+00:00
   author: codex
@@ -209,6 +212,30 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2632)
+- date: 2026-12-04T23:31:21.536139+00:00
+  author: claude
+  text: |-
+    Fixed both review findings; amended signed commit `20fcbb340`.
+
+    - **Bad log folder:** `agent list-jobs` in `crates/lotar-lib/src/cli/handlers/agent.rs` now skips a folder it can't read, warns on stderr, and lists the rest. `finished_acp_jobs_report_list_price_and_ticket_totals` adds a project whose `logs_dir` is a regular file. Without the fix it exits 1 with `Not a directory`; with it, all 5 jobs are listed.
+    - **Takeover:** `adopt_orphaned_job` in `agent_job_service.rs` marks the job's token usage incomplete. The exited process held the earlier turns' counts, which the log doesn't keep, so a taken-over job saves no list price and counts as unpriced. New test `a_taken_over_job_saves_no_list_price` failed before the change.
+    - `docs/help/agent.md` names both cases.
+  report:
+    commits:
+    - hash: 20fcbb340
+      what: list-jobs skips an unreadable log folder; a taken-over job gets no list price
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E <dev503 harness jobs, orphan/takeover, list_jobs, turn_usage, agent_model_prices, dev510, dev944>
+      result: passed
+      reason: 111 tests
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: reserved for merge (DEV-797)
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e2722f2f5267debaf97799b0ea1946945522a47fa941be1dd3f25e9535a9c2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8738fb62c25d9df8cd6c57b02b461ed1dccfa0342d76f45124a428d1ddb0c2c
@@ -443,3 +470,19 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T18:08:08.385957+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1036"]}'
+- at: 2026-12-04T21:31:20.657420+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T23:31:21.536139+00:00
+  actor: claude
+  changes:
+  - field: comment_added

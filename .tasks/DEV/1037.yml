@@ -1,0 +1,145 @@
+title: Agent job reuses a half-deleted worktree and its job-end commit commits hundreds of file deletions
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-04T21:17:19.350070+00:00
+modified: 2026-12-04T21:39:14.613118+00:00
+relationships:
+  related:
+  - DEV-721
+comments:
+- date: 2026-12-04T21:39:02.278930+00:00
+  author: claude
+  text: |-
+    Half-deleted worktrees are restored before a job; a job-end commit of >100 deleted files is refused and hands the ticket back.
+
+    - `restore_mass_deletion` in `crates/lotar-agent/src/services/agent_job_service.rs`: a reused worktree missing >100 tracked files gets them back from HEAD (`git restore`) when its branch has no commits beyond main; with commits the job fails before starting and says so.
+    - `commit_leftover_work`: >100 uncommitted deletions → no commit, job fails (`The agent left <n> tracked files deleted…`), `job_failed` rules hand back (HelpNeeded).
+    - ≤100 missing files are left alone (may be agent work). Agent's own commits unaffected.
+    - Not covered: hosted (ssh) jobs' leftover commit on the remote host; their worktree is re-added from the restored Mac branch.
+    - Docs: `docs/help/agent.md` (Worktrees, leftover commit). Done-when rewritten as checkboxes.
+  report:
+    commits:
+    - hash: dda970427
+      what: restore mass-deleted worktree files at job start; refuse committing a mass deletion at job end
+    checks:
+    - command: cargo nextest run -p lotar-agent (3 new restore tests)
+      result: passed
+    - command: cargo nextest run --test integration (mass_deletion, uncommittable_leftover, shipped_agent_pipeline)
+      result: passed
+      reason: new test fails without the guard
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd20c3ce1fbfc02dbbe5d7b158bb5da1854cf53da8578bea87dc93250e1a583
+description: |-
+  Found by QIS-283 in quarter-inch-studio (claude, 2026-12-04).
+
+  ## Found
+
+  - standards' repo-health `--fix` cut `git worktree remove` off half way (STD-546), leaving `.lotar-worktrees/quarter-inch-studio/QIS-244` and `QIS-278` with ~350-450 tracked files deleted.
+  - Fix-agent jobs then ran in those worktrees. At job end LoTaR committed everything as "<ID>: changes from the fix agent": `agent/QIS-244` `f2d3d13` (13:08, 448 files deleted), `agent/QIS-278` `2d15876` (13:10, 348 files deleted). Both tickets went to Reviewing; a merge would wipe main.
+  - Related: DEV-721 (lotar's own cleanup left half-deleted worktrees; fixed).
+
+  ## Check
+
+  A job started in a worktree whose tracked files are missing (deleted, not committed by the agent) does not end with a commit that deletes them.
+
+  ## Done when
+
+  Mass deletion = more than 100 tracked files missing vs the branch's HEAD (`git diff HEAD --diff-filter=D`). 100 or fewer stay untouched: they may be an agent's uncommitted work.
+
+  - [ ] Job start, reused worktree (the ticket's own path, or the ticket branch checked out elsewhere), mass deletion, branch has no commits beyond the main checkout's HEAD: LoTaR restores the missing files from HEAD (nothing else touched) and the job log says `Restored <n> tracked files …`.
+  - [ ] Same, branch has commits beyond main: the job fails before it starts (`Worktree setup failed: … has commits beyond main …`), files untouched; its failure rules hand the ticket back.
+  - [ ] Restore fails (git error): the job fails before it starts with git's error.
+  - [ ] Job end, successful job leaves a mass deletion uncommitted: LoTaR commits nothing, the job fails (`The agent left <n> tracked files deleted and uncommitted …`) and `job_failed` rules hand the ticket back (HelpNeeded, reporter). An agent's own commit of a large deletion is unaffected.
+  - [ ] `docs/help/agent.md` describes both.
+  - [ ] Tests: unit tests for restore / under threshold / refusal; integration test where a job deletes 150 files and the ticket goes HelpNeeded with nothing committed (fails without the fix).
+history:
+- at: 2026-12-04T21:17:20.888743+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-721"]}'
+- at: 2026-12-04T21:17:21.370504+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-04T21:17:34.518627+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-04T21:17:35.860196+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd20c3ce1fbfc02dbbe5d7b158bb5da1854cf53da8578bea87dc93250e1a583
+- at: 2026-12-04T21:38:06.800960+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found by QIS-283 in quarter-inch-studio (claude, 2026-12-04).
+
+      ## Found
+
+      - standards' repo-health `--fix` cut `git worktree remove` off half way (STD-546), leaving `.lotar-worktrees/quarter-inch-studio/QIS-244` and `QIS-278` with ~350-450 tracked files deleted.
+      - Fix-agent jobs then ran in those worktrees. At job end LoTaR committed everything as "<ID>: changes from the fix agent": `agent/QIS-244` `f2d3d13` (13:08, 448 files deleted), `agent/QIS-278` `2d15876` (13:10, 348 files deleted). Both tickets went to Reviewing; a merge would wipe main.
+      - Related: DEV-721 (lotar's own cleanup left half-deleted worktrees; fixed).
+
+      ## Check
+
+      A job started in a worktree whose tracked files are missing (deleted, not committed by the agent) does not end with a commit that deletes them.
+
+      ## Done when
+
+      Before a job starts, LoTaR restores or recreates a worktree with deleted tracked files and no commits of its own beyond main (or refuses and says so); the job-end commit refuses a mass deletion the agent didn't make (e.g. more than N files deleted) and hands the ticket back instead.
+    new: |-
+      Found by QIS-283 in quarter-inch-studio (claude, 2026-12-04).
+
+      ## Found
+
+      - standards' repo-health `--fix` cut `git worktree remove` off half way (STD-546), leaving `.lotar-worktrees/quarter-inch-studio/QIS-244` and `QIS-278` with ~350-450 tracked files deleted.
+      - Fix-agent jobs then ran in those worktrees. At job end LoTaR committed everything as "<ID>: changes from the fix agent": `agent/QIS-244` `f2d3d13` (13:08, 448 files deleted), `agent/QIS-278` `2d15876` (13:10, 348 files deleted). Both tickets went to Reviewing; a merge would wipe main.
+      - Related: DEV-721 (lotar's own cleanup left half-deleted worktrees; fixed).
+
+      ## Check
+
+      A job started in a worktree whose tracked files are missing (deleted, not committed by the agent) does not end with a commit that deletes them.
+
+      ## Done when
+
+      Mass deletion = more than 100 tracked files missing vs the branch's HEAD (`git diff HEAD --diff-filter=D`). 100 or fewer stay untouched: they may be an agent's uncommitted work.
+
+      - [ ] Job start, reused worktree (the ticket's own path, or the ticket branch checked out elsewhere), mass deletion, branch has no commits beyond the main checkout's HEAD: LoTaR restores the missing files from HEAD (nothing else touched) and the job log says `Restored <n> tracked files …`.
+      - [ ] Same, branch has commits beyond main: the job fails before it starts (`Worktree setup failed: … has commits beyond main …`), files untouched; its failure rules hand the ticket back.
+      - [ ] Restore fails (git error): the job fails before it starts with git's error.
+      - [ ] Job end, successful job leaves a mass deletion uncommitted: LoTaR commits nothing, the job fails (`The agent left <n> tracked files deleted and uncommitted …`) and `job_failed` rules hand the ticket back (HelpNeeded, reporter). An agent's own commit of a large deletion is unaffected.
+      - [ ] `docs/help/agent.md` describes both.
+      - [ ] Tests: unit tests for restore / under threshold / refusal; integration test where a job deletes 150 files and the ticket goes HelpNeeded with nothing committed (fails without the fix).
+- at: 2026-12-04T21:39:02.278930+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:39:14.613118+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

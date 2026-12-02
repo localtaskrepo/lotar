@@ -1,17 +1,18 @@
 title: 'Agent hosts: a job cut off when its host powers off at the end of its hours pauses and continues when the hours start, instead of failing into retries'
-status: HelpNeeded
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-02T21:07:23.112172+00:00
-modified: 2026-12-03T22:34:08.700051+00:00
+modified: 2026-12-05T00:09:12.611747+00:00
 relationships:
   related:
   - DEV-901
   - DEV-738
   - DEV-797
   - DEV-1002
+  - DEV-1036
 comments:
 - date: 2026-12-02T21:20:58.048443+00:00
   author: automation
@@ -419,9 +420,47 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2619)
+- date: 2026-12-04T21:08:13.474535+00:00
+  author: claude
+  text: |-
+    All three findings from review #38 are fixed. Amended as `793810f4f`.
+
+    - **A recorded cut-off holds until the hours start:** when the watch saw dyson go, the job counts as cut off even if dyson answers again by the time the runner reports. The `cut-off-<job>` mark now stores when the hours start again (`agent_hosts::cut_off_until`). `host_wait` keeps the job waiting until then, also after a lotar restart and also while dyson answers. Tests: `a_t3_job_whose_host_comes_back_early_still_waits_for_its_hours` (no restart) and `a_job_taken_over_after_a_cut_off_waits_for_the_hours_also_when_its_host_is_back` (after a restart, no turn before the hours).
+    - **Host work that can't be attached goes back:** `resume_session_to_end` now hands the ticket back when the job has a recorded host but `resumed_on_host` can't attach its worktree. No session starts on the Mac, and nothing queues. Test: `a_taken_over_job_whose_host_work_cant_be_attached_goes_back`.
+    - **A hand-back gets no retry:** `RunEnd::HandedBack` sets `handed_back` on the job. `finalize_job` then skips the usage-limit retry and the queue pause. The stranded test now records a usage limit and asserts that nothing queues.
+    - `docs/help/agent.md` describes all three.
+  report:
+    commits:
+    - hash: 793810f4f
+      what: amended; recorded cut-off holds until the hours, unattached host work goes back, hand-back runs no retry
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(hosted::) | test(agent_hosts::) | test(orphan) | test(resum) | test(agent_job_service::)'
+      result: passed
+      reason: 176 tests, 3 new; the 3 new fail with the fixes switched off
+    - command: npx --no-install prettier --check docs/help/agent.md
+      result: passed
+    - command: live dyson shutdown
+      result: not_run
+      reason: fake-host tests only
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review on another model, then merge
+- date: 2026-12-04T23:49:40.835585+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-998` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_job_service/resumed.rs`; lotar aborted the rebase, `agent/DEV-998` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-05T00:09:12.611747+00:00
+  author: automation
+  text: Waited 20 min for the machine's check lock, held by the merge agent of STD-501 (job job-20261204T231600.274Z-88, pid 73848), since 23:48 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A247c90db20fef140af9e8815fcd2764cbb2ae40ef449b07cdf1d2f8527910d36
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead3a36d11e9b325e8975611126d9da7d849f83f78fa8be0c665a33caee51fad
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87e48ca39ba26a4bf8a268d468d01672bd501dfb594b18d9347a363793b84ec7
 description: |-
   Found (local LOCA-799, 2026-12-02): the owner chose for dyson (agent.hosts.dyson, hours 09:00-21:00): "Off at 21:00, wait up to 30 min. dyson stops accepting work at 21:00, powers off once no lotar job or build runs, at 21:30 at the latest. A job still running pauses and continues after 09:00 next day." By voice: "Yes wait up to 30 minutes then shut down" (INBOX-1849).
   dyson now runs `systemctl poweroff` at 21:30 whatever runs (local scripts/dyson/root/usr/local/sbin/dyson-power). On lotar's side a lost host (`hosted.lost()`, crates/lotar-agent/src/services/agent_job_service.rs ~4504) stops the thread and tries to bring commits back, which fails while the host is off; the job ends as failed and standards automation.yml's failure rules can retry it at once (on the Mac or a host outside its hours). Nothing pauses it until the host's hours start.
@@ -772,3 +811,56 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T18:08:08.446981+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002"]}'
+    new: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036"]}'
+- at: 2026-12-04T20:59:10.532903+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T20:59:12.518794+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87e48ca39ba26a4bf8a268d468d01672bd501dfb594b18d9347a363793b84ec7
+- at: 2026-12-04T21:08:13.474535+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:08:28.388080+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-04T22:36:13.032115+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-after-codex'
+- at: 2026-12-04T23:21:47.968006+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-04T23:49:40.835585+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:09:12.611747+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -1,21 +1,67 @@
 title: Description history stores the full old and new text on every edit
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T19:26:17.311405+00:00
-modified: 2026-12-03T19:26:53.762538+00:00
+modified: 2026-12-05T00:11:19.170767+00:00
 relationships:
   related:
   - DEV-1001
   - qis:QIS-280
+  - DEV-1035
+comments:
+- date: 2026-12-04T23:38:32.326399+00:00
+  author: claude
+  text: |-
+    Description edits now record `+N -M lines` instead of both full texts; relationship repair compacts old entries.
+
+    - Five edits of a 4 KB description grow the file 110 bytes each (`target/debug/lotar task edit -D` in a scratch workspace: 4404 → 4844 bytes)
+    - New `crates/lotar-tasks/src/services/history_compaction.rs`: summary for `TaskService::update`, and `compact_legacy_change` for relationships (DEV-1001) and descriptions, used by `lotar task relationships repair` and the audit signature, so compaction doesn't replay old activity
+    - Repair keeps each entry's time and author and the task's `modified`; a second run changes nothing
+    - `task diff`/`task at` read git, unchanged; web Timeline shows the summary as the new value, no UI change
+    - Docs: `docs/help/task.md`, `docs/help/mcp-tools.md`
+    - Not in scope: comment edits (`comment#N`) still store both texts; fits a follow-up like this one
+    - Job start: lotar refused every command (`agents.fix.host: 'dyson' is not in agent.hosts`, standards `7e5e9dc1`); Chief of staff fixed it in `e648d87a`
+    - No guidance correction
+  report:
+    commits:
+    - hash: 46892e10d
+      what: description history stores a line count; repair compacts legacy entries
+    checks:
+    - command: cargo nextest run -E 'test(history) | test(relationship_repair) | test(description) | test(relationship_history) | test(task_diff) | test(task_at)'
+      result: passed
+      reason: 42 tests
+    - command: cargo nextest run -p lotar-tasks
+      result: passed
+      reason: 158 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it; no UI change
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b4bcfa4a15d4738d3c9360a9ff61e8f6381cae115c1a1d1a32ef742b3f7c17
 description: |-
   **Found** by claude in QIS-280, 2026-12-03. In quarter-inch-studio's `.tasks/QIS`, 51 `description` history entries take 112 KB: each stores the whole old and new description, which git already keeps. Same growth pattern as DEV-1001 for relationships.
 
   **Check:** edit a 4 KB description five times; the ticket file grows by little more than the new text.
 
-  **Done when:** a description history entry records who changed it and when (and at most a short summary or diff), not both full texts; `lotar task diff`/`at` still show the full versions from git; existing histories can be compacted the same way as DEV-1001's repair.
+  ## Done when
+
+  - [ ] Every description edit (CLI `task edit -D`, REST, MCP, web, sync pull, automation `set`: all go through `TaskService::update`) records one history entry with its author and time and a `description` change of `old: null`, `new: "+<added> -<removed> lines"`; never the old or new text.
+  - [ ] Setting a description from empty, clearing it and editing it each record such an entry (clearing: `+0 -N lines`); an edit that leaves the text unchanged records none, as today.
+  - [ ] Test: five edits of a 4 KB description grow the ticket file by little more than the new text (under 1 KB of history).
+  - [ ] `lotar task diff` and `lotar task at` still show the full old and new description from git (unchanged code path; their tests pass).
+  - [ ] `lotar task relationships repair` (batch, CLI/REST/MCP), which already compacts legacy relationship history (DEV-1001), also previews and compacts legacy description entries into the summary form, keeping each entry's time and author and the task's `modified`; a second run changes nothing. Entries already in summary form stay as written.
+  - [ ] Compacting a ticket's history does not replay its old changes as new activity (audit feed signature, as DEV-1001).
+  - [ ] Web Timeline and Activity show the summary as the change value (no UI code change).
+  - [ ] `docs/help/task.md` and `docs/help/mcp-tools.md` say what description history stores and that repair compacts it.
 history:
 - at: 2026-12-03T19:26:17.918277+00:00
   actor: claude
@@ -34,3 +80,62 @@ history:
   - field: relationships
     old: '{"related":["DEV-1001"]}'
     new: '{"related":["DEV-1001","qis:QIS-280"]}'
+- at: 2026-12-04T14:24:34.937412+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","qis:QIS-280"]}'
+    new: '{"related":["DEV-1001","qis:QIS-280","DEV-1035"]}'
+- at: 2026-12-04T21:36:05.539125+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-04T23:25:04.735730+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b4bcfa4a15d4738d3c9360a9ff61e8f6381cae115c1a1d1a32ef742b3f7c17
+- at: 2026-12-04T23:26:51.032856+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      **Found** by claude in QIS-280, 2026-12-03. In quarter-inch-studio's `.tasks/QIS`, 51 `description` history entries take 112 KB: each stores the whole old and new description, which git already keeps. Same growth pattern as DEV-1001 for relationships.
+
+      **Check:** edit a 4 KB description five times; the ticket file grows by little more than the new text.
+
+      **Done when:** a description history entry records who changed it and when (and at most a short summary or diff), not both full texts; `lotar task diff`/`at` still show the full versions from git; existing histories can be compacted the same way as DEV-1001's repair.
+    new: |-
+      **Found** by claude in QIS-280, 2026-12-03. In quarter-inch-studio's `.tasks/QIS`, 51 `description` history entries take 112 KB: each stores the whole old and new description, which git already keeps. Same growth pattern as DEV-1001 for relationships.
+
+      **Check:** edit a 4 KB description five times; the ticket file grows by little more than the new text.
+
+      ## Done when
+
+      - [ ] Every description edit (CLI `task edit -D`, REST, MCP, web, sync pull, automation `set`: all go through `TaskService::update`) records one history entry with its author and time and a `description` change of `old: null`, `new: "+<added> -<removed> lines"`; never the old or new text.
+      - [ ] Setting a description from empty, clearing it and editing it each record such an entry (clearing: `+0 -N lines`); an edit that leaves the text unchanged records none, as today.
+      - [ ] Test: five edits of a 4 KB description grow the ticket file by little more than the new text (under 1 KB of history).
+      - [ ] `lotar task diff` and `lotar task at` still show the full old and new description from git (unchanged code path; their tests pass).
+      - [ ] `lotar task relationships repair` (batch, CLI/REST/MCP), which already compacts legacy relationship history (DEV-1001), also previews and compacts legacy description entries into the summary form, keeping each entry's time and author and the task's `modified`; a second run changes nothing. Entries already in summary form stay as written.
+      - [ ] Compacting a ticket's history does not replay its old changes as new activity (audit feed signature, as DEV-1001).
+      - [ ] Web Timeline and Activity show the summary as the change value (no UI code change).
+      - [ ] `docs/help/task.md` and `docs/help/mcp-tools.md` say what description history stores and that repair compacts it.
+- at: 2026-12-04T23:38:32.326399+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:11:19.037718+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-05T00:11:19.170767+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'

@@ -1,14 +1,15 @@
 title: Task panel jumps back to the previous ticket when a slow comment or answer request finishes after switching tickets
-status: HelpNeeded
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T21:00:33.503893+00:00
-modified: 2026-12-03T22:34:16.881589+00:00
+modified: 2026-12-05T00:05:36.916562+00:00
 relationships:
   related:
   - DEV-797
+  - DEV-1036
 comments:
 - date: 2026-12-02T21:21:57.145132+00:00
   author: claude
@@ -405,6 +406,77 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2615)
+- date: 2026-12-04T21:18:04.224413+00:00
+  author: claude
+  text: |-
+    Rework 4 paused: what's left is a behavior choice, not a bug.
+
+    - Fixed and agreed by all reviews: A's late answer never shows on B, never deletes B's draft, never blocks an answer on B (`37a280c28`).
+    - Still disputed: you answer on A, switch to B, reopen A, then A's slow answer arrives. Right now the reopened A shows the result (e.g. Open → Done), like any other live update; text you typed meanwhile stays.
+    - Review 3 and 4 want the reopened A to keep showing the old state. That means tracking the excluded response through the list refresh too, and the real server update (SSE) of the same change could then be hidden as well, so A could show Open for a question that is already answered.
+    - The previous fix agent chose "show it"; the reviewer says this changes the ticket's stated rule and needs your decision. No code changed in this job.
+- date: 2026-12-04T21:18:04.491542+00:00
+  author: claude
+  text: |-
+    You reopen A before its slow answer finishes. Should the reopened A show what that answer changed (e.g. the question now Done)?
+
+    Options:
+    - show: Yes, show the server's state, keep typed text (as now) (recommended)
+    - hide: No, keep A as it was until another live change
+  question:
+    options:
+    - key: show
+      label: Yes, show the server's state, keep typed text (as now)
+    - key: hide
+      label: No, keep A as it was until another live change
+    recommended: show
+- date: 2026-12-04T21:34:33.728445+00:00
+  author: mallox
+  text: |-
+    Answer: show (Yes, show the server's state, keep typed text (as now))
+
+    (answered in INBOX-2679)
+  answer:
+    to: 2026-12-04T21:18:04.491542+00:00
+    choice:
+    - show
+    note: (answered in INBOX-2679)
+- date: 2026-12-04T23:26:15.377707+00:00
+  author: mallox
+  text: |-
+    Owner chose "show" (2026-12-04, INBOX-2679): no code change needed, the fix in `37a280c28` already does this.
+
+    - Decision, in his words: "Yes, show the server's state, keep typed text (as now)". Reopening A before its slow answer finishes shows the server's result (e.g. question Done); text typed meanwhile stays.
+    - Reviewers: this settles the disputed point from reviews 3 and 4; don't return the ticket for it again.
+    - Branch `agent/DEV-995` unchanged at `37a280c28`, tree clean; no tests or lint rerun this turn since nothing changed (earlier results stand).
+    - Posted by claude through the lotar API: the `lotar` CLI 0.16.6 refuses to start with `Invalid configuration policy: agents.fix.host: 'dyson' is not in agent.hosts`, from the home config (changed today 15:25). Running servers still work; a restart or any CLI call fails until `dyson` is added to `agent.hosts` or dropped from `agents.fix.host`.
+    - Next: merge.
+- date: 2026-12-04T23:26:26.000100+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-995 yet. Agent job job-20261204T232618.197Z-1 is queued: it waits for memory: macOS reports memory pressure warn (held since 2026-12-04T23:26:25Z).'
+- date: 2026-12-04T23:31:32.551730+00:00
+  author: claude
+  text: |-
+    Nothing to change: ready for merge at `37a280c28`.
+
+    - Comment #42 was written by claude, not mallox: I posted it through the lotar API while the CLI couldn't load the home config, and the server saved it under mallox's name, which started this extra turn.
+    - The CLI works again now, so this comment comes from claude.
+    - The owner's decision "show" (#41, INBOX-2679) is what `37a280c28` already does. Branch `agent/DEV-995` is clean.
+  report:
+    commits:
+    - hash: 37a280c28
+      what: guard comment, answer and reference responses against a ticket switch
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: no change this turn, earlier results stand
+    - command: targeted vitest specs
+      result: not_run
+      reason: no change this turn, earlier results stand
+    next: merge agent/DEV-995
+- date: 2026-12-05T00:05:36.916562+00:00
+  author: claude
+  text: 'Stalled since 2026-12-04T23:32Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - file: view/composables/useTaskComments.ts
 - file: view/composables/task-panel/useTaskPanelReferenceMutations.ts
@@ -426,6 +498,8 @@ references:
 - attachment: DEV-995-before-light-1920.dabaad355ac5f1094d894df0bc864745.png
 - attachment: DEV-995-before-light-390.e34cdb1ac1f0110fdee3403577ceba5e.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ac7eda1491ad5c4c77fcb8e43cdec653b2131f3cf06980bb1795330b6c99ebc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7117a3fa7b7a8932d8e64f5ae69851d59da7c9c06169749b1bd7caac8ac8cbf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a0ad4bd7014d435102bf3b368afd43c04f2c5693d5c426426c62872ae962871
 description: |-
   When the server is slow, the task panel can jump back to a ticket you already closed. The owner reported it on 2026-12-02: "when the server is under load and I answer a ticket, after closing it and opening another tickets, sometimes the UI snaps back and shows the previous ticket again. This is particularly dangerous when it takes a little longer and I try to answer a comment question. The state can be unclear when this happens."
 
@@ -869,3 +943,83 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-04T18:08:08.434202+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-797"]}'
+    new: '{"related":["DEV-797","DEV-1036"]}'
+- at: 2026-12-04T21:17:28.568468+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T21:17:31.209926+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7117a3fa7b7a8932d8e64f5ae69851d59da7c9c06169749b1bd7caac8ac8cbf
+- at: 2026-12-04T21:18:04.224413+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:18:04.491542+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:18:15.871198+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-04T21:34:33.728445+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:34:35.698919+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-04T21:35:02.124625+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T23:25:14.740238+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a0ad4bd7014d435102bf3b368afd43c04f2c5693d5c426426c62872ae962871
+- at: 2026-12-04T23:26:15.377707+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:26:26.000100+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:31:32.551730+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T23:32:02.136020+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T00:05:36.916562+00:00
+  actor: claude
+  changes:
+  - field: comment_added

@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Feature
 reporter: codex
-assignee: '@review-light-after-claude'
+assignee: '@review-light-after-codex'
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-03T16:24:33.136852+00:00
+modified: 2026-12-04T22:36:24.834888+00:00
 relationships:
   related:
   - DEV-1001
@@ -107,3 +107,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
+- at: 2026-12-04T22:36:24.834888+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@review-light-after-codex'

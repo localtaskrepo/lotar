@@ -1,0 +1,188 @@
+title: 'Proposal: drop the comment_added history entries (4 to 7% of every ticket file)'
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-04T14:24:34.014434+00:00
+modified: 2026-12-05T00:11:08.360864+00:00
+relationships:
+  related:
+  - DEV-1001
+  - DEV-1028
+  - DEV-1027
+  - qis:QIS-280
+  - standards:STD-539
+  - DEV-1038
+comments:
+- date: 2026-12-04T14:24:44.881499+00:00
+  author: claude
+  text: |-
+    Drop the comment_added history entries and remove the existing ones (about 5% of every ticket file), and leave the per-commit collapse until DEV-1001 and DEV-1028 are merged?
+
+    Options:
+    - yes: Drop them, collapse later (recommended)
+    - no: Not now
+    - explore: Also collapse per commit now (14-18%, loses status times)
+  question:
+    options:
+    - key: yes
+      label: Drop them, collapse later
+    - key: no
+      label: Not now
+    - key: explore
+      label: Also collapse per commit now (14-18%, loses status times)
+    recommended: yes
+- date: 2026-12-04T21:28:36.520482+00:00
+  author: claude
+  text: 'Ravi, 2026-12-04 (product development thread): ''Maybe we should consider if we want to compress files when storing on disk ... Or we introduce some additional triggers. Like on sprint end, on archive, on delete, etc.'' After the measurement (gzip makes a ticket file about 16 times smaller, but git already compresses everything it stores: quarter-inch-studio''s whole pack is 7 MB, and git can''t store compressed files as small diffs), he decided: ''maybe no compression but still add additional event triggers''. Filed as DEV-1038. A compaction rule on archived, deleted or sprint_closed can follow once both are in.'
+- date: 2026-12-04T21:38:54.185548+00:00
+  author: mallox
+  text: |-
+    Answer: yes (Drop them, collapse later)
+
+    (answered in INBOX-2676)
+  answer:
+    to: 2026-12-04T14:24:44.881499+00:00
+    choice:
+    - yes
+    note: (answered in INBOX-2676)
+- date: 2026-12-04T23:39:32.268850+00:00
+  author: claude
+  text: |-
+    Done: a comment or answer no longer writes a `comment_added` history entry; the repair removes the old ones.
+
+    - `task_service.rs`: `push_comment` and the answer path stop writing the marker.
+    - `relationships.rs` `compacted_history`: batch relationship repair (DEV-1001's compaction) drops marker-only entries and keeps other changes in a mixed entry. `audit_service.rs` `history_signature` ignores the marker so the repair replays no activity.
+    - Insights: list rows with `include=history` now carry `comment_activity` (each comment's `date` and `author`, no text). `activityByActor` counts comments from it and skips old markers, so nothing is counted twice. REST contract updated in `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `api-quick-reference.md`, `serve.md`.
+    - Timeline and History tab are unchanged: the timeline already hid the markers, and its filter stays for unrepaired files.
+    - DEV measured on a copy with this build (`task relationships repair`): 15.62 MB → 13.88 MB, markers 10,369 → 3. About 0.96 MB is markers; the rest is DEV-1001's relationship compaction, which the live backlog hasn't had yet. The 3 left are in soft-deleted DEV-851 and DEV-854, which the repair skips, and in this ticket's description text.
+    - Not run on the live backlog yet: the installed 0.16.6 still writes markers and has no repair for them. Run it after the release is installed (next step).
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 4c41373e5
+      what: comments write no history entry; relationship repair drops old markers; insights counts comments
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (lotar-tasks repair + comment tests, lotar-core list_row, lotar-lib dev60/dev327/comment/timeline/answer/openapi/contract/audit, 218+152 tests)
+      result: passed
+    - command: vitest insights specs (view/vitest.config.ts)
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: 'After the merged build is installed: lotar --project DEV task relationships repair --dry-run, then --apply --expected-revision <rev> on the main checkout (and QIS, STD, LOCA)'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a4c0e7216776f90444a0b445e1a839b3dc7d4082d817b7749dbd8800df89623
+description: |-
+  Ticket files keep growing until the commit gate refuses them (QIS-280, STD-512). Ravi asked on 2026-12-03 whether lotar could compress what a ticket records: "It's not always relevant to get each individual time stamp, I think some operations and notes could possibly combined to save some space. Not sure if that's actually worth it though so we may need some guestimates or measure it to determine. Basically I'm wondering if we can take advantage of the fast that we don't solidify a tickets state until the git commit and can run a pre-commit hook to clean things up if we need to" (quarter-inch-studio session in the QIS-280 worktree). The agent there started measuring, was interrupted twice and never answered. Found by product development (2026-12-04), which made the measurement.
+
+  ## Evidence
+
+  Measured on 2026-12-04 over the ticket files of four repos (all bytes are the current files, not git history):
+
+  - **Collapsing history per commit** (his idea: all entries by one actor between two commits of `.tasks` become one, first old value and last new value per field): history shrinks 39 to 52%, that is 14 to 18% of all ticket bytes (QIS 849 to 407 KB, STD 2600 to 1577 KB, DEV 5253 to 2739 KB, LOCA 1192 to 599 KB). Most of that is relationships and description, which DEV-1001 (Merging) and DEV-1028 already shrink. The rest is status and assignee changes, and collapsing those loses the times insights uses for cycle time (`view/utils/insightsMetrics.ts`, `buildTimeline`).
+  - **`comment_added` markers**: every comment also writes a history entry with only `field: comment_added` and no values (`crates/lotar-tasks/src/services/task_service.rs:846-851`, and the answer path at `:1258-1263`). The comment already carries its own time and author. These entries take 4 to 7% of all ticket bytes: QIS 1,827 entries, 167 KB of 2.5 MB; STD 3,188, 289 KB of 6.6 MB; DEV 10,320, 943 KB of 15 MB; LOCA 2,279, 206 KB of 4.3 MB.
+  - The task timeline already drops them, because the comment stands for its own change (`crates/lotar-lib/src/services/task_timeline.rs:23-25`). The only other reader is insights' activity count, which counts them as activity (`view/utils/insightsMetrics.ts:476`; test at `view/__tests__/insightsMetrics.spec.ts:278`).
+  - Outside: beads (gastownhall/beads, MIT, about 29k stars) compacts old closed issues with an LLM summary, about 70% smaller after 30 days closed (`cmd/bd/compact.go`, code). For us that gains little today: history of Done tickets untouched for 30+ days is 0 to 171 KB per repo.
+
+  ## Proposal
+
+  1. Stop writing `comment_added` history entries; insights counts comments as activity from `comments` (time and author) instead.
+  2. A repair (next to DEV-1001's relationship compaction) removes the existing marker-only entries, and keeps any entry that also has other changes, minus the marker.
+  3. No pre-commit collapse for now: after DEV-1001 and DEV-1028 it saves little and would lose status times. Measure again once both are merged.
+
+  ## Cost
+
+  About 2 to 3 hours of agent work, no new dependency. Saves about 5% of every ticket file now and on every future comment; the answer to his question is in the measurement above. Risk: an outside tool that reads `comment_added` from history (none found in lotar).
+
+  ## Done when
+
+  - [ ] A new comment or answer adds no `comment_added` history entry; the timeline and History tab look the same.
+  - [ ] Insights' activity per actor counts comments from the comments list (test updated).
+  - [ ] The repair removes marker-only entries from existing tickets; run on DEV with the file size before and after in a comment.
+history:
+- at: 2026-12-04T14:24:34.937574+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1001","DEV-1028"]}'
+- at: 2026-12-04T14:24:44.881499+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T14:24:47.036554+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-1028"]}'
+    new: '{"related":["DEV-1001","DEV-1028","DEV-1027"]}'
+- at: 2026-12-04T14:24:48.133642+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-1028","DEV-1027"]}'
+    new: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280"]}'
+- at: 2026-12-04T14:24:52.330754+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280"]}'
+    new: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280","standards:STD-539"]}'
+- at: 2026-12-04T21:28:30.258353+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280","standards:STD-539"]}'
+    new: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280","standards:STD-539","DEV-1038"]}'
+- at: 2026-12-04T21:28:36.520482+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:38:54.185548+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-04T21:38:55.271354+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-04T21:41:00.490014+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-04T23:25:01.227532+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a4c0e7216776f90444a0b445e1a839b3dc7d4082d817b7749dbd8800df89623
+- at: 2026-12-04T23:39:32.199554+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: proposal
+    new: ''
+- at: 2026-12-04T23:39:32.268850+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T00:11:08.224130+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-05T00:11:08.360864+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'

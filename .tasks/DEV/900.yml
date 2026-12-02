@@ -1,11 +1,11 @@
 title: 'Two integration tests commit with the developer''s git signing: they fail while opgate is down'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light-after-codex'
 created: 2026-11-26T16:00:51.765811+00:00
-modified: 2026-12-04T03:35:53.104604+00:00
+modified: 2026-12-04T22:36:28.158706+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2162,3 +2162,22 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-04T21:09:25.402755+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-04T21:09:25.551440+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-light-after-claude'
+- at: 2026-12-04T22:36:28.158706+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@review-light-after-codex'

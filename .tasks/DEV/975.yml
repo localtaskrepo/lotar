@@ -4,10 +4,12 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-01T19:04:36.649957+00:00
-modified: 2026-12-03T16:57:27.091171+00:00
+modified: 2026-12-04T18:08:08.398536+00:00
 relationships:
   depends_on:
   - DEV-960
+  related:
+  - DEV-1036
 comments:
 - date: 2026-12-01T19:08:59.379457+00:00
   author: claude
@@ -115,3 +117,9 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-04T18:08:08.398536+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-1036"]}'
