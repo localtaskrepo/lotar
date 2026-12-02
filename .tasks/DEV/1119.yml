@@ -1,14 +1,16 @@
 title: 'automation run --dry-run still takes 3x lotar list after DEV-1117: 2.0 s vs 0.6 s on the DEV backlog'
-status: Todo
+status: InProgress
 priority: Low
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T22:24:32.577422+00:00
-modified: 2026-12-06T22:24:34.996871+00:00
+modified: 2026-12-07T00:05:22.645752+00:00
 relationships:
   related:
   - DEV-1117
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84c2dbe218c9401c2a4d80d52053910ce1341ab88b56dd625cd9a1d19f150b20
 description: 'Found (review of DEV-1117): after the per-ticket inventory reread was fixed, `lotar automation run --dry-run` on the DEV backlog takes 2.0 s (release build of 7568be3a5) against 0.6 s for `lotar list`; DEV-1117''s Done asked for about as long as `lotar list`. Check: `time lotar automation run --dry-run` and `time lotar list` in the lotar checkout; sample the run to find the remaining hotspot. Done: the dry run takes about as long as `lotar list`, or the remaining cost is named as needed.'
 tags:
 - health
@@ -25,3 +27,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T00:05:20.468769+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T00:05:22.645752+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84c2dbe218c9401c2a4d80d52053910ce1341ab88b56dd625cd9a1d19f150b20

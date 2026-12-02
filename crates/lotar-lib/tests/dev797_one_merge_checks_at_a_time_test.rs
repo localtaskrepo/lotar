@@ -90,12 +90,15 @@ fn progress(job: &str) -> Vec<String> {
     AgentJobService::events_for(job).into_iter().filter(|event| event.kind == "agent_job_progress").filter_map(|event| event.message).collect()
 }
 
-/// The job's status once it ended, and its progress lines.
+/// The job's status once it ended and its worker settled, and its progress
+/// lines. The worker still writes the ticket after the status ends (its end
+/// automation); a fixture dropped before then gets its `.tasks` recreated in
+/// the test's temp folder (DEV-982).
 fn wait_for_end(job: &str) -> (String, Vec<String>) {
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         let status = AgentJobService::get_job(job).map(|job| job.status).unwrap_or_default();
-        if matches!(status.as_str(), "completed" | "failed" | "cancelled") {
+        if matches!(status.as_str(), "completed" | "failed" | "cancelled") && AgentJobService::job_settled(job) {
             return (status, progress(job));
         }
         assert!(Instant::now() < deadline, "the merge job {job} didn't end: {status}");

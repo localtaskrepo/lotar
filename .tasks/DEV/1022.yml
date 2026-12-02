@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-03T12:45:40.401441+00:00
-modified: 2026-12-06T23:55:26.201485+00:00
+modified: 2026-12-07T00:05:13.872877+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -117,6 +117,36 @@ comments:
     - **Scope:** one file, +35/−1. No stray files, no second copy. Main has 2 newer commits (DEV-898, DEV-1108) that touch the same file. They don't change `saved_job_dto`.
     - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent dev1022 orphan stall` passed (3 tests). The takeover, orphan-recovery, hosted and saved-job tests passed (47 tests). `cargo clippy -p lotar-agent --all-targets -- -D warnings` was clean, and `rustfmt --check` passed. The full suites didn't run; the merge runs them.
     - **Minor findings:** none filed.
+- date: 2026-12-07T00:05:11.979797+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1022` is in `main`.
+
+    - Rebased `agent/DEV-1022` onto `main` (`96279b24428d`): `8527c3909ce6`
+    - Waited 4 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `8527c3909ce6`: https://github.com/localtaskrepo/lotar/actions/runs/47719116698
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1022` onto `main` (`2e5e8f039fc9`): `56ff879d7de7`
+    - The CI run passed on `8527c3909ce6`, and the rebase onto `main` was clean: `56ff879d7de7` landed without a new run
+    - Fast-forwarded `main` to `56ff879d7de7`
+    - Amended the pending `.tasks` changes into the merged commit: `37cd7e80c573`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 2e5e8f039
+      what: 'DEV-900 Two integration tests commit with the developer''s git signing: they fail while opgate is down'
+    - hash: 37cd7e80c
+      what: DEV-1022 Jobs snapshots use takeover and stall notes as last_message
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47719116698, on `8527c3909ce6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47719116698, on `8527c3909ce6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47719116698, on `8527c3909ce6` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab006bf742d2cb87f58766fdb5e9eca2887e118b06aaea0993e87d9ab74e59579
@@ -133,6 +163,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-03T12:45:42.477123+00:00
   actor: codex
@@ -295,3 +326,13 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-07T00:05:11.979797+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:05:13.872877+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
