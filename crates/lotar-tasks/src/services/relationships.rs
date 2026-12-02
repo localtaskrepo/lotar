@@ -23,6 +23,7 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 type Edge = (String, String, RelationshipKind);
@@ -472,6 +473,20 @@ fn snapshot_locks(storage: &Storage) -> LoTaRResult<ReadSnapshot> {
     snapshot_locks_with_wait(storage, std::thread::sleep)
 }
 
+static LOCK_HOME: OnceLock<PathBuf> = OnceLock::new();
+
+/// A hub (DEV-997) serves other folders read-only: from then on, missing
+/// synchronization locks are created only in `root`, its own folder. Other
+/// roots lock only the ones that exist and get no files from the server;
+/// their first writer is not excluded. Without a hub every root gets them.
+pub fn create_locks_only_in(root: &Path) {
+    let _ = LOCK_HOME.set(canonical_root(root));
+}
+
+fn creates_locks_in(root: &Path) -> bool {
+    LOCK_HOME.get().is_none_or(|home| home == root)
+}
+
 fn snapshot_locks_with_wait(storage: &Storage, mut wait: impl FnMut(Duration)) -> LoTaRResult<ReadSnapshot> {
     let deadline = Instant::now() + Duration::from_millis(500);
     loop {
@@ -507,10 +522,14 @@ fn lock_roots(roots: &[PathBuf], busy: &mut bool) -> LoTaRResult<ReadSnapshot> {
         if fs::symlink_metadata(&coordinator_dir).is_ok_and(|metadata| metadata.is_symlink()) {
             return Err(invalid("Relationship snapshot refuses a symlink coordinator directory"));
         }
-        fs::create_dir_all(&coordinator_dir).map_err(|error| {
-            invalid(format!("Relationship snapshot unavailable: cannot initialize synchronization directory {}: {error}", coordinator_dir.display()))
-        })?;
-        locks.push(read_lock(&root.join("@sprints/.sprints.lock"), busy)?);
+        let existing_only = !creates_locks_in(root);
+        let coordinator = root.join("@sprints/.sprints.lock");
+        if !(existing_only && !coordinator.try_exists()?) {
+            fs::create_dir_all(&coordinator_dir).map_err(|error| {
+                invalid(format!("Relationship snapshot unavailable: cannot initialize synchronization directory {}: {error}", coordinator_dir.display()))
+            })?;
+            locks.push(read_lock(&coordinator, busy)?);
+        }
         if root.join(crate::storage::transaction::JOURNAL_FILE_NAME).try_exists()? {
             return Err(invalid(format!(
                 "Relationship snapshot unavailable: pending transaction journal in {}; recovery must run through a mutation",
@@ -519,9 +538,13 @@ fn lock_roots(roots: &[PathBuf], busy: &mut bool) -> LoTaRResult<ReadSnapshot> {
         }
     }
     for root in roots {
+        let existing_only = !creates_locks_in(root);
         let prefixes = MultiFileTransaction::project_prefixes(root)?;
         for project in &prefixes {
-            locks.push(read_lock(&root.join(project).join(".task.lock"), busy)?);
+            let lock = root.join(project).join(".task.lock");
+            if !(existing_only && !lock.try_exists()?) {
+                locks.push(read_lock(&lock, busy)?);
+            }
         }
         projects.insert(root.clone(), prefixes);
     }

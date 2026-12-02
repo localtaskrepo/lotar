@@ -1166,6 +1166,8 @@ export interface SprintVelocityResponse {
 export interface ProjectDTO {
     name: string
     prefix: string
+    /** The project lives in another repository's tasks folder that this server serves read-only (DEV-997). */
+    read_only?: boolean
 }
 export interface ProjectCreateRequest {
     name: string
@@ -1848,6 +1850,7 @@ export interface SyncValidateResponse {
 export interface AgentJob {
     id: string
     ticket_id: string
+    project?: string
     runner: string
     agent?: string | null
     status: string
@@ -1945,6 +1948,7 @@ export interface AgentQueueStats {
 
 export interface AgentQueuedTicket {
     ticket_id: string
+    project?: string
     /** Agent profile; empty for a bare runner */
     agent: string
     runner?: string | null
@@ -1965,6 +1969,7 @@ export interface AgentQueuedTicket {
 
 export interface AgentParkedTicket {
     ticket_id: string
+    project?: string
     agent: string
     parked_at: string
     status?: string | null
@@ -2104,11 +2109,18 @@ export interface AgentQueueMoveResponse {
     queue: AgentQueueOverview
 }
 
+export interface AgentFolderQueue {
+    queue_stats: AgentQueueStats
+    queue: AgentQueueOverview
+}
+
 export interface AgentJobListResponse {
     jobs: AgentJob[]
     queue_stats?: AgentQueueStats | null
     /** The agent queue of every process (DEV-771) */
     queue?: AgentQueueOverview | null
+    /** Per-repository snapshots in hub mode. "." is the server's own queue. */
+    queues?: Record<string, AgentFolderQueue>
 }
 
 export interface AgentJobCancelRequest {

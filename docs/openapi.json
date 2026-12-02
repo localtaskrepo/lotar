@@ -9287,6 +9287,11 @@
           },
           "prefix": {
             "type": "string"
+          },
+          "read_only": {
+            "description": "The project lives in another repository's tasks folder that this server serves read-only (DEV-997).",
+            "type": "boolean",
+            "default": false
           }
         },
         "required": [
@@ -10827,6 +10832,7 @@
       "AgentJob": {
         "type": "object",
         "properties": {
+          "project": {"type": "string", "description": "Project prefix from the ticket ID, when known."},
           "id": {
             "type": "string"
           },
@@ -11015,14 +11021,13 @@
         "type": "object",
         "properties": {
           "queue_stats": {
-            "description": "Jobs running in every process for the tasks directory and the tickets waiting in its agent queue, as `lotar agent queue` counts them.",
-            "nullable": true,
+            "$ref": "#/components/schemas/AgentQueueStats",
+            "nullable": true
+          },
+          "queues": {
             "type": "object",
-            "properties": {
-              "running": {"type": "integer"},
-              "queued": {"type": "integer"},
-              "max_parallel": {"type": "integer", "nullable": true}
-            }
+            "description": "Per-repository queue snapshots in hub mode. The key '.' is the server's own queue.",
+            "additionalProperties": {"$ref": "#/components/schemas/AgentFolderQueue"}
           },
           "queue": {
             "$ref": "#/components/schemas/AgentQueueOverview",
@@ -11079,6 +11084,24 @@
         },
         "required": ["provider", "since", "until"]
       },
+      "AgentFolderQueue": {
+        "type": "object",
+        "properties": {
+          "queue_stats": {"$ref": "#/components/schemas/AgentQueueStats"},
+          "queue": {"$ref": "#/components/schemas/AgentQueueOverview"}
+        },
+        "required": ["queue_stats", "queue"]
+      },
+      "AgentQueueStats": {
+        "type": "object",
+        "description": "Running jobs, waiting jobs and configured capacity across the included queues.",
+        "properties": {
+          "running": {"type": "integer"},
+          "queued": {"type": "integer"},
+          "max_parallel": {"type": "integer", "nullable": true}
+        },
+        "required": ["running", "queued"]
+      },
       "AgentQueueOverview": {
         "type": "object",
         "description": "The agent queue as `lotar agent queue` shows it.",
@@ -11104,6 +11127,7 @@
       "AgentQueuedTicket": {
         "type": "object",
         "properties": {
+          "project": {"type": "string", "description": "Project prefix from the ticket ID, when known."},
           "ticket_id": {"type": "string"},
           "agent": {"type": "string", "description": "Agent profile; empty for a bare runner."},
           "runner": {"type": "string", "nullable": true},
@@ -11121,6 +11145,7 @@
       "AgentParkedTicket": {
         "type": "object",
         "properties": {
+          "project": {"type": "string", "description": "Project prefix from the ticket ID, when known."},
           "ticket_id": {"type": "string"},
           "agent": {"type": "string"},
           "parked_at": {"type": "string", "format": "date-time"},

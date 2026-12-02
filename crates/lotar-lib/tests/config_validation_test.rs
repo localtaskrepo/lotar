@@ -30,6 +30,7 @@ fn test_global_config_validation_valid() {
     let config = GlobalConfig {
         server_port: 8080,
         server_public_url: None,
+        server_serve: None,
         default_project: "TEST".to_string(),
         issue_states: ConfigurableField { values: vec![TaskStatus::from("Todo"), TaskStatus::from("InProgress"), TaskStatus::from("Done")] },
         issue_done_states: None,
@@ -111,6 +112,7 @@ fn test_global_config_validation_privileged_port_warning() {
     let config = GlobalConfig {
         server_port: 80, // Privileged port should trigger warning
         server_public_url: None,
+        server_serve: None,
         default_project: "TEST".to_string(),
         issue_states: ConfigurableField { values: vec![TaskStatus::from("Todo")] },
         issue_done_states: None,
@@ -199,6 +201,7 @@ fn test_global_config_validation_empty_lists_error() {
     let config = GlobalConfig {
         server_port: 8080,
         server_public_url: None,
+        server_serve: None,
         default_project: "TEST".to_string(),
         issue_states: ConfigurableField {
             values: vec![], // Empty list should trigger error
@@ -293,6 +296,7 @@ fn test_global_config_validation_invalid_defaults() {
     let config = GlobalConfig {
         server_port: 8080,
         server_public_url: None,
+        server_serve: None,
         default_project: "TEST".to_string(),
         issue_states: ConfigurableField { values: vec![TaskStatus::from("Todo"), TaskStatus::from("InProgress")] },
         issue_done_states: None,
@@ -380,6 +384,7 @@ fn test_global_config_duplicate_entries_warning() {
     let config = GlobalConfig {
         server_port: 8080,
         server_public_url: None,
+        server_serve: None,
         default_project: "TEST".to_string(),
         issue_states: ConfigurableField { values: vec![TaskStatus::from("Todo"), TaskStatus::from("todo")] },
         issue_done_states: None,

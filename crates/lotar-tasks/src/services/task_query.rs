@@ -688,6 +688,10 @@ pub fn sort_tasks_ranked<T: TaskSortFields>(tasks: &mut [(String, T)], spec: &So
 /// and ordered task list; pagination stays a caller concern.
 pub fn apply(tasks: &mut Vec<(String, TaskDTO)>, options: &TaskQueryOptions, now: Timestamp) {
     apply_smart_filters(tasks, options, now);
+    order_tasks(tasks, options);
+}
+
+pub(super) fn order_tasks(tasks: &mut [(String, TaskDTO)], options: &TaskQueryOptions) {
     if options.sort == SortSpec::Builtin(SortKey::Relevance) {
         sort_by_relevance(tasks, options.search.as_ref(), options.order);
     } else {

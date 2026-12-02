@@ -807,6 +807,9 @@ impl AgentJobUsage {
 pub struct AgentJob {
     pub id: String,
     pub ticket_id: String,
+    /// Project prefix from the ticket ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     pub runner: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub agent: Option<String>,
@@ -1145,6 +1148,16 @@ pub struct AgentJobListResponse {
     /// The tickets waiting in the agent queue of every process (DEV-771)
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub queue: Option<AgentQueueOverview>,
+    /// Per-repository queue snapshots in hub mode. "." is the server's own queue.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub queues: std::collections::BTreeMap<String, AgentFolderQueue>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AgentFolderQueue {
+    pub queue_stats: AgentQueueStats,
+    pub queue: AgentQueueOverview,
 }
 
 /// The agent queue as `lotar agent queue` shows it (DEV-771).
@@ -1227,6 +1240,9 @@ pub enum AgentProviderHoldsRequest {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentQueuedTicket {
     pub ticket_id: String,
+    /// Project prefix from the ticket ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     /// Agent profile; empty for a bare runner
     pub agent: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -1255,6 +1271,9 @@ pub struct AgentQueuedTicket {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentParkedTicket {
     pub ticket_id: String,
+    /// Project prefix from the ticket ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     /// Agent profile; empty for a bare runner
     pub agent: String,
     pub parked_at: String,
@@ -2848,6 +2867,9 @@ pub struct ProjectListResponse {
 pub struct ProjectDTO {
     pub name: String,
     pub prefix: String,
+    /// The project lives in another repository's tasks folder that this server serves read-only (DEV-997).
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub read_only: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

@@ -441,6 +441,11 @@ impl TaskQueryInput {
 }
 
 impl TaskQuery {
+    /// Apply the query's ordering to results already filtered across workspaces.
+    pub fn order_results(&self, tasks: &mut [(String, TaskDTO)]) {
+        task_query::order_tasks(tasks, &self.options);
+    }
+
     /// Whether the query orders by search relevance.
     pub fn sorts_by_relevance(&self) -> bool {
         self.options.sort == SortSpec::Builtin(SortKey::Relevance)

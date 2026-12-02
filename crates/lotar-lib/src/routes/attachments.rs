@@ -155,7 +155,12 @@ fn attachments_root(req: &HttpRequest) -> Result<std::path::PathBuf, HttpRespons
         None => base_config,
     };
     // Store-root resolution failures are server-side (DEV-58).
-    AttachmentService::resolve_attachments_root(resolver.path.as_path(), &config).map_err(map_lotar_error)
+    if hub::request_resolver().is_some() {
+        AttachmentService::compute_attachments_root(&resolver.path, &config)
+    } else {
+        AttachmentService::resolve_attachments_root(&resolver.path, &config)
+    }
+    .map_err(map_lotar_error)
 }
 
 fn immutable_cache_headers(etag: &str) -> Vec<(String, String)> {

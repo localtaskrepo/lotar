@@ -210,7 +210,9 @@ impl CommandHandler for ServeHandler {
         // Resolve web_ui_path: CLI/env first, then fall back to global config
         let effective_web_ui_path = web_ui_path.or_else(|| persistence::load_global_config(Some(&resolver.path)).ok().and_then(|cfg| cfg.web_ui_path));
 
+        // The port check runs first: it names the config layer that does not parse.
         let selection = resolve_serve_port(port, &resolver.path)?;
+        let hub = routes::hub::Hub::load(&resolver.absolute_path()?)?;
         renderer.log_info(format_args!(
             "serve: host={} port={} port_source={} open={} web_ui_path={:?} embedded_only={}",
             host,
@@ -266,6 +268,7 @@ impl CommandHandler for ServeHandler {
             web_ui_path: effective_web_ui_path.map(PathBuf::from),
             embedded_only: web_ui_embedded,
             allowed_hosts: allowed_host_names(&host, allow_host),
+            hub,
         };
 
         if let Some(ref path) = web_config.web_ui_path {

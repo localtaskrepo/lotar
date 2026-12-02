@@ -6,7 +6,9 @@ use crate::storage::manager::Storage;
 const MAX_CROSS_REPO_REFS: usize = 100;
 
 fn storage() -> Result<Storage, HttpResponse> {
-    TasksDirectoryResolver::resolve_read_only(None, None).map(|resolver| Storage { root_path: resolver.path }).map_err(internal_error)
+    hub::request_resolver()
+        .map_or_else(|| TasksDirectoryResolver::resolve_read_only(None, None).map_err(internal_error), Ok)
+        .map(|resolver| Storage { root_path: resolver.path })
 }
 
 fn query_text(req: &HttpRequest, key: &str) -> Result<Option<String>, HttpResponse> {

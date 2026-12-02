@@ -77,6 +77,8 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=dev797_one_merge_checks_at_a_time_test::a_merge_that_fails_before_its_agent_runs_frees_the_lock_before_its_end_rules_run)
 + test(/^web_api_integration_test::sse_/)
 + test(=web_api_integration_test::watcher_reports_config_edits_and_ignores_internal_files)
++ test(=cli_serve_features_test::hub_serves_external_jobs_queues_and_live_changes)
++ test(=cli_serve_features_test::hub_drops_buffered_events_when_a_collision_appears)
 + test(=dev503_harness_jobs_test::a_ticket_hands_its_context_from_harness_to_harness_through_its_states)
 + test(=dev626_resumed_t3_threads_test::a_cancelled_job_stops_its_thread_and_no_takeover_follows)
 + test(=dev626_resumed_t3_threads_test::a_cancelled_newest_job_keeps_an_earlier_thread_from_a_takeover)

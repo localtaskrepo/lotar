@@ -798,6 +798,7 @@ impl AgentJobService {
 
         Ok(get_job_dto(&job_id).unwrap_or_else(|| AgentJob {
             id: job_id,
+            project: job_project(&req.ticket_id),
             ticket_id: req.ticket_id,
             runner: runner_kind.as_str().to_string(),
             agent: req.agent,
@@ -849,7 +850,19 @@ impl AgentJobService {
     /// [`Self::list_jobs`], plus the jobs only the job logs hold (DEV-518): jobs of an earlier server run or of
     /// another process. A job this process holds wins over its log.
     pub fn list_jobs_in(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
-        let mut jobs = Self::list_jobs();
+        Self::add_logged_jobs(tasks_dir, Self::list_jobs())
+    }
+
+    /// Job snapshot restricted to a single tasks folder, for the serve hub.
+    pub fn folder_jobs(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
+        let own = JOB_REGISTRY
+            .lock()
+            .map(|registry| registry.jobs.values().filter(|state| in_folder(&state.record.tasks_dir, tasks_dir)).map(|state| state.record.to_dto()).collect())
+            .unwrap_or_default();
+        Self::add_logged_jobs(tasks_dir, own)
+    }
+
+    fn add_logged_jobs(tasks_dir: &std::path::Path, mut jobs: Vec<AgentJob>) -> Vec<AgentJob> {
         let mut seen: HashSet<String> = jobs.iter().map(|job| job.id.clone()).collect();
         let mut active: HashMap<_, _> = agent_active_jobs::records(tasks_dir).into_iter().map(|job| (job.job_id.clone(), job)).collect();
         for saved in saved_job_summaries(tasks_dir) {
@@ -865,8 +878,21 @@ impl AgentJobService {
     /// The job and its whole thread (DEV-518): the job from this process while it holds it, else from its log;
     /// the events from the log joined with the ones this process holds.
     pub fn job_with_events_in(tasks_dir: &std::path::Path, id: &str) -> Option<(AgentJob, Vec<AgentJobEvent>)> {
+        Self::job_with_events_at(tasks_dir, id, get_job_dto(id))
+    }
+
+    /// A job known to this specific folder, for hub lookups.
+    pub fn folder_job_with_events(tasks_dir: &std::path::Path, id: &str) -> Option<(AgentJob, Vec<AgentJobEvent>)> {
+        let own = JOB_REGISTRY.lock().ok().and_then(|registry| {
+            let state = registry.jobs.get(id)?;
+            in_folder(&state.record.tasks_dir, tasks_dir).then(|| state.record.to_dto())
+        });
+        Self::job_with_events_at(tasks_dir, id, own)
+    }
+
+    fn job_with_events_at(tasks_dir: &std::path::Path, id: &str, own: Option<AgentJob>) -> Option<(AgentJob, Vec<AgentJobEvent>)> {
         let saved = saved_job(tasks_dir, id);
-        if let Some(job) = get_job_dto(id) {
+        if let Some(job) = own {
             return Some((job, merged_thread(saved.as_ref(), Self::events_for(id))));
         }
         let record = agent_active_jobs::find_record(tasks_dir, id);
@@ -1014,6 +1040,21 @@ impl AgentJobService {
                 .filter_map(|state| state.queue_entry.as_ref())
                 .any(|entry| entry.ticket_id == ticket_id && entry.agent == agent && entry.runner.as_deref() == runner)
         })
+    }
+
+    pub(super) fn folder_active_jobs(tasks_dir: &std::path::Path) -> Vec<(String, String)> {
+        let root = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
+        JOB_REGISTRY
+            .lock()
+            .map(|registry| {
+                registry
+                    .active_by_ticket
+                    .iter()
+                    .filter(|(_, job)| registry.jobs.get(*job).is_some_and(|state| in_folder(&state.record.tasks_dir, &root)))
+                    .map(|(ticket, job)| (ticket.clone(), job.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// The job this process runs (or queues) for the ticket.
@@ -1231,9 +1272,14 @@ fn queued_entry_job(tasks_dir: &std::path::Path, entry: AgentQueueEntry, waits_f
     Some(queued_job(entry.job_id?, req, profile, entry.queued_at, waits_for))
 }
 
+fn job_project(ticket_id: &str) -> Option<String> {
+    crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project)
+}
+
 fn queued_job(id: String, req: AgentJobCreateRequest, profile: AgentProfileDetail, queued_at: String, waits_for: Option<String>) -> AgentJob {
     AgentJob {
         id,
+        project: job_project(&req.ticket_id),
         ticket_id: req.ticket_id,
         runner: profile.runner,
         agent: req.agent,
@@ -1298,6 +1344,7 @@ impl AgentJobRecord {
     fn to_dto(&self) -> AgentJob {
         AgentJob {
             id: self.id.clone(),
+            project: job_project(&self.ticket_id),
             ticket_id: self.ticket_id.clone(),
             runner: self.runner.clone(),
             agent: self.agent_profile.clone(),
@@ -1401,6 +1448,10 @@ fn get_job_dto(id: &str) -> Option<AgentJob> {
     registry.jobs.get(id).map(|state| state.record.to_dto())
 }
 
+fn in_folder(record_root: &std::path::Path, canonical_root: &std::path::Path) -> bool {
+    record_root == canonical_root || record_root.canonicalize().is_ok_and(|root| root == canonical_root)
+}
+
 /// The log folders the tasks directory's projects write to (`agent_logs_dir` can differ per project).
 pub fn job_log_dirs(tasks_dir: &std::path::Path) -> Vec<String> {
     let mut projects = vec![None];
@@ -1487,6 +1538,7 @@ fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob, running: 
     };
     AgentJob {
         id: header.job_id.clone(),
+        project: job_project(&header.ticket_id),
         ticket_id: header.ticket_id.clone(),
         runner: header.runner.clone(),
         agent: header.agent_profile.clone(),
@@ -1531,6 +1583,7 @@ fn orphan_without_log(record: ActiveJob) -> Option<AgentJob> {
     let started_at = record.started_at;
     Some(AgentJob {
         id: record.job_id,
+        project: job_project(&record.ticket_id),
         ticket_id: record.ticket_id,
         runner: record.runner,
         agent: record.agent,
@@ -9326,6 +9379,7 @@ fn job_event_payload(job: &AgentJob, event: &AgentJobEvent) -> serde_json::Value
     json!({
         "id": job.id,
         "ticket_id": job.ticket_id,
+        "project": job.project,
         "runner": job.runner,
         "agent": job.agent,
         "status": job.status,

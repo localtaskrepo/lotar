@@ -150,6 +150,28 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 		- A filesystem watcher monitors `.tasks/**` and emits `project_changed` events whenever YAML files are added/modified/removed, ensuring the UI refreshes even when tasks are edited outside the browser.
 	- Testing aids: set `LOTAR_SSE_READY=1` and pass `?ready=1` to receive a one-time `ready` event when the connection is established (used by the smoke suite).
 
+### Read-only hub
+
+Run one web server across several repositories while each repository keeps its own tasks folder. In the server folder's `config.yml` or in `~/.lotar`, register the paths and select which repos to serve.
+
+```yaml
+repos:
+  design: ../design
+  docs: ../docs/.tasks
+server:
+  serve: [design, docs]
+```
+
+Paths follow the [repo registry rules](config-reference.md). `serve: all` selects every registered repo. The server always includes its own tasks folder and uses it for instance settings. The server folder's value takes precedence over the home value, and `serve: []` disables the hub. Restart after changing the selection.
+
+The hub combines task and project lists. A project's prefix identifies its folder, which supplies that project's configuration. Ticket links in task responses use the server's configured `public_url`. Look up a ticket by its full ID or specify its project. If a selected folder is missing or two folders hold the same prefix, startup fails with a diagnostic. The hub notices new projects while running. If a collision appears later, hub API requests return a conflict until it is resolved.
+
+The server's own tasks remain writable. To edit an external ticket or manage an external queue, use that repository's LoTaR CLI or server. Sprint and release views remain scoped to the server folder.
+
+`GET /api/jobs` includes jobs and combined queue counts from every served folder. `data.queues` also contains each folder's queue, holds and counts, keyed by its registered name (`.` for the server folder). When several selected names resolve to the same folder, the first name alphabetically identifies it. Each job, queued entry and parked entry includes its project prefix when the ticket ID identifies one. Combined queue entries preserve the order within each folder's queue. The combined parallel limit is only present if all folders set one. If a queue cannot be read, the request returns an error naming the repository.
+
+`GET /api/events` streams task and job changes from the served folders, including when filtered by project. Jobs continue to run in the processes that own their queues.
+
 ### Status feed
 
 `GET /api/status` returns one small document about this instance, for tools that show several instances side by side and link into each one's UI. It needs no extra configuration. Task events keep the waiting tickets and question counts current. The server reuses job data from unchanged log files and leaves out log messages, job summaries and question text.

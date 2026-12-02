@@ -2177,15 +2177,19 @@ impl TaskService {
     /// Lookup suggestions are always relevance-ranked; ordinary task lists
     /// only when `sort_by=relevance` is requested.
     pub fn suggest(storage: &Storage, query: &str, project: Option<String>, limit: usize) -> Vec<(String, TaskDTO)> {
+        let filter = TaskListFilter { project, ..Default::default() };
+        Self::rank_suggestions(Self::list(storage, &filter), query, limit)
+    }
+
+    pub fn rank_suggestions(tasks: impl IntoIterator<Item = (String, TaskDTO)>, query: &str, limit: usize) -> Vec<(String, TaskDTO)> {
         let query = query.trim();
         let full_id = TaskId::parse(query).ok();
         let number = (!query.is_empty() && query.bytes().all(|b| b.is_ascii_digit())).then(|| query.parse::<u64>().ok()).flatten();
         let search = crate::utils::text_search::SearchQuery::parse(query);
-        let filter = TaskListFilter { project, ..Default::default() };
         // Do not prefilter by substring: padded aliases must reach the ranker.
         // ID matches rank first; text matches follow, best score first, with
         // the same rules as list search (all words, phrases, typos).
-        let mut ranked = Self::list(storage, &filter)
+        let mut ranked = tasks
             .into_iter()
             .filter_map(|(id, task)| {
                 let parsed = TaskId::parse(&id).ok()?;

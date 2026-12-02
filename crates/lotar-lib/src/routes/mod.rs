@@ -46,6 +46,7 @@ mod automation;
 mod branding;
 mod config;
 mod files;
+pub(crate) mod hub;
 mod jobs;
 mod projects;
 mod references;
@@ -82,8 +83,10 @@ pub(super) fn ok_json(status: u16, v: serde_json::Value) -> HttpResponse {
 /// for endpoints that read task history from Git. Symlinked paths resolve
 /// the same way as in the CLI (see `repo_relative_path`).
 pub(super) fn resolve_repo_tasks_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), HttpResponse> {
-    let resolver = TasksDirectoryResolver::resolve(None, None).map_err(internal_error)?;
-    let cwd = std::env::current_dir().unwrap_or_else(|_| resolver.path.clone());
+    let scoped = hub::request_resolver();
+    let cwd = scoped.as_ref().map(|resolver| resolver.path.clone()).or_else(|| std::env::current_dir().ok());
+    let resolver = resolve_tasks_dir()?;
+    let cwd = cwd.unwrap_or_else(|| resolver.path.clone());
     let repo_root = crate::utils::git::find_repo_root(&cwd).ok_or_else(|| bad_request("Not inside a git repository".into()))?;
     let tasks_rel =
         crate::utils::git::repo_relative_path(&repo_root, &resolver.path).ok_or_else(|| bad_request("Tasks directory not inside repository".into()))?;
@@ -106,7 +109,13 @@ pub(super) fn internal_error(message: impl std::fmt::Display) -> HttpResponse {
 
 /// Resolve the tasks directory for a request, or the 500 response to return.
 pub(super) fn resolve_tasks_dir() -> Result<TasksDirectoryResolver, HttpResponse> {
-    TasksDirectoryResolver::resolve(None, None).map_err(internal_error)
+    hub::request_resolver().map_or_else(|| TasksDirectoryResolver::resolve(None, None).map_err(internal_error), Ok)
+}
+
+/// Hub reads can open a workspace that has never had a global config file.
+fn read_storage(resolver: &TasksDirectoryResolver) -> crate::storage::manager::Storage {
+    use crate::storage::manager::Storage;
+    if hub::request_resolver().is_some() { Storage::open_read_only(&resolver.path) } else { Storage::new(&resolver.path) }
 }
 
 /// Deserialize a JSON request body, or the 400 response to return.

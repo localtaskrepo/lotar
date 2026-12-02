@@ -53,7 +53,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("GET", "/api/tasks/list", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let storage = crate::storage::manager::Storage::new(&resolver.path);
 
         // Up to 1000 per page so full-list views (board, calendar, insights)
         // need few requests: each request scans every task file.
@@ -61,7 +60,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(v) => v,
             Err(msg) => return bad_request(msg),
         };
-        let cfg = try_response!(load_merged_config(&resolver));
         // `include` and `ids` shape the answer; they are not filters (DEV-692).
         let mut params = req.query.clone();
         let with_history = match params.remove("include") {
@@ -89,11 +87,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         // The shared task query (DEV-230): invalid explicit values are 400s,
         // never silently ignored; results come filtered and in global order.
-        let query = match parse_list_query(&params, &cfg, &resolver) {
-            Ok(query) => query,
-            Err(response) => return response,
-        };
-        let tasks = crate::services::task_list::run(&storage, &query, Timestamp::now());
+        let mut tasks = try_response!(query_tasks(&params, &resolver));
+        if let Some(config) = hub::primary_config() {
+            for (id, task) in &mut tasks {
+                task.url = config.task_url(id);
+            }
+        }
         let total = tasks.len();
 
         // Rows leave out description, comments and history (DEV-692): they
@@ -135,8 +134,24 @@ pub(super) fn register(api_server: &mut ApiServer) {
             }
             None => None,
         };
-        let storage = crate::storage::manager::Storage::new(&resolver.path);
-        let values = ProjectService::values(&storage, project.as_deref());
+        let storage = read_storage(&resolver);
+        let mut values = ProjectService::values(&storage, project.as_deref());
+        if project.is_none()
+            && let Some(hub) = hub::unscoped()
+        {
+            for root in hub.roots().skip(1) {
+                let other = ProjectService::values(&crate::storage::manager::Storage::open_read_only(root), None);
+                values.people.extend(other.people);
+                values.tags.extend(other.tags);
+                for (name, items) in other.custom_fields {
+                    values.custom_fields.entry(name).or_default().extend(items);
+                }
+            }
+            for items in std::iter::once(&mut values.people).chain([&mut values.tags]).chain(values.custom_fields.values_mut()) {
+                items.sort_unstable();
+                items.dedup();
+            }
+        }
         ok_json(200, json!({"data": values}))
     });
 
@@ -144,8 +159,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("GET", "/api/tasks/export", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let storage = crate::storage::manager::Storage::new(&resolver.path);
-        let cfg = try_response!(load_merged_config(&resolver));
         // `format` is this endpoint's own parameter, not a filter (DEV-275).
         let mut params = req.query.clone();
         if let Some(format) = params.remove("format")
@@ -155,11 +168,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
         // Export shares the full list query (DEV-57): every filter, the
         // requested global order, and no pagination.
-        let query = match parse_list_query(&params, &cfg, &resolver) {
-            Ok(query) => query,
-            Err(response) => return response,
-        };
-        let tasks = crate::services::task_list::run(&storage, &query, Timestamp::now());
+        let tasks = try_response!(query_tasks(&params, &resolver));
 
         // RFC 4180 quoting; cells a spreadsheet would read as a formula get
         // a leading apostrophe (DEV-275).
@@ -207,14 +216,19 @@ pub(super) fn register(api_server: &mut ApiServer) {
             }
         };
         let resolver = try_response!(resolve_tasks_dir());
-        let storage = crate::storage::manager::Storage::new(&resolver.path);
+        let storage = read_storage(&resolver);
         let outcome = if include_deleted {
             TaskService::get_including_deleted(&storage, &id, req.query.get("project").map(|s| s.as_str()))
         } else {
             TaskService::get(&storage, &id, req.query.get("project").map(|s| s.as_str()))
         };
         match outcome {
-            Ok(task) => ok_json(200, json!({"data": task})),
+            Ok(mut task) => {
+                if let Some(config) = hub::primary_config() {
+                    task.url = config.task_url(&task.id);
+                }
+                ok_json(200, json!({"data": task}))
+            }
             Err(e) => map_lotar_error(e),
         }
     });
@@ -638,11 +652,21 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("GET", "/api/tasks/suggest", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let storage = crate::storage::manager::Storage::new(&resolver.path);
+        let storage = read_storage(&resolver);
         let q = req.query.get("q").cloned().unwrap_or_default();
         let project = req.query.get("project").cloned();
         let limit: usize = req.query.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(20);
-        let list = TaskService::suggest(&storage, &q, project, limit).into_iter().map(|(id, t)| json!({"id": id, "title": t.title})).collect::<Vec<_>>();
+        let tasks = if let Some(hub) = hub::unscoped() {
+            let hub = hub.as_ref();
+            let tasks = hub.roots().flat_map(|root| {
+                let storage = crate::storage::manager::Storage::open_read_only(root);
+                TaskService::list(&storage, &crate::api_types::TaskListFilter::default()).into_iter().filter(move |(id, _)| hub.owns_task(root, id))
+            });
+            TaskService::rank_suggestions(tasks, &q, limit)
+        } else {
+            TaskService::suggest(&storage, &q, project, limit)
+        };
+        let list = tasks.into_iter().map(|(id, t)| json!({"id": id, "title": t.title})).collect::<Vec<_>>();
         ok_json(200, json!({"data": list}))
     });
 
@@ -1260,16 +1284,41 @@ fn publish_reference_change(
     }
 }
 
-/// The shared task query (DEV-230) from REST query parameters; any invalid
-/// value is a 400.
-fn parse_list_query(
+/// Resolve each workspace's filters before sorting and paginating the combined result.
+fn query_tasks(
     params: &std::collections::HashMap<String, String>,
-    cfg: &crate::config::types::ResolvedConfig,
     resolver: &TasksDirectoryResolver,
-) -> Result<crate::services::task_list::TaskQuery, HttpResponse> {
-    crate::services::task_list::TaskQueryInput::from_params(params)
-        .and_then(|input| input.resolve(cfg, resolver.path.as_path()))
-        .map_err(|e| bad_request(e.to_string()))
+) -> Result<Vec<(String, crate::api_types::TaskDTO)>, HttpResponse> {
+    use crate::services::task_list::{TaskQueryInput, run};
+    let input = TaskQueryInput::from_params(params).map_err(|err| bad_request(err.to_string()))?;
+    let now = Timestamp::now();
+    let Some(hub) = hub::unscoped() else {
+        let config = load_merged_config(resolver)?;
+        let query = input.resolve(&config, &resolver.path).map_err(|err| bad_request(err.to_string()))?;
+        return Ok(run(&read_storage(resolver), &query, now));
+    };
+    let mut tasks = Vec::new();
+    let mut order = None;
+    let mut first_error = None;
+    for root in hub.roots() {
+        let resolver = hub::resolver(root.to_path_buf());
+        let config = load_merged_config(&resolver)?;
+        match input.clone().resolve(&config, root) {
+            Ok(query) => {
+                tasks.extend(run(&read_storage(&resolver), &query, now).into_iter().filter(|(id, _)| hub.owns_task(root, id)));
+                order.get_or_insert(query);
+            }
+            Err(err) => {
+                first_error.get_or_insert(err);
+            }
+        }
+    }
+    if let Some(order) = order {
+        order.order_results(&mut tasks);
+        Ok(tasks)
+    } else {
+        Err(bad_request(first_error.map_or_else(|| "No served folders".into(), |err| err.to_string())))
+    }
 }
 
 /// Repo-relative path of a task's current file, in whatever subfolder or

@@ -1,4 +1,7 @@
 use super::*;
+use crate::api_types::{AgentFolderQueue, AgentJob, AgentJobEvent, AgentJobListResponse, AgentQueueOverview, AgentQueueStats};
+use crate::services::{agent_job_service::AgentJobService, agent_queue_service::AgentQueueService};
+use std::path::Path;
 
 pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("POST", "/api/jobs", |req: &HttpRequest| {
@@ -17,6 +20,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // and the agent queue of every process (DEV-771)
 
     api_server.register_handler("GET", "/api/jobs", |req: &HttpRequest| {
+        if let Some(hub) = hub::unscoped() {
+            return list_hub_jobs(&hub, req);
+        }
         let resolver = resolve_tasks_dir().ok();
         let mut jobs = match &resolver {
             Some(resolver) => crate::services::agent_job_service::AgentJobService::list_jobs_in(&resolver.path),
@@ -54,7 +60,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Some(v) if !v.trim().is_empty() => v.clone(),
             _ => return bad_request("Missing job id".into()),
         };
-        match job_with_events(&id) {
+        match try_response!(job_with_events(&id)) {
             Some((job, _)) => ok_json(200, json!({"data": {"job": job}})),
             None => not_found(format!("Job '{}' not found", id)),
         }
@@ -67,7 +73,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Some(v) if !v.trim().is_empty() => v.clone(),
             _ => return bad_request("Missing job id".into()),
         };
-        match job_with_events(&id) {
+        match try_response!(job_with_events(&id)) {
             Some((job, events)) => ok_json(200, json!({"data": {"job": job, "events": events}})),
             None => not_found(format!("Job '{}' not found", id)),
         }
@@ -80,7 +86,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Some(v) if !v.trim().is_empty() => v.clone(),
             _ => return bad_request("Missing job id".into()),
         };
-        let resolver = try_response!(resolve_tasks_dir());
+        let resolver = try_response!(job_resolver(&id));
         match crate::services::agent_job_service::AgentJobService::run_inputs_in(&resolver.path, &id) {
             Some(inputs) => ok_json(200, json!({"data": {"inputs": inputs}})),
             None => not_found(format!("Job '{}' not found", id)),
@@ -107,7 +113,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(limit) => limit.map(|limit| usize::try_from(limit).unwrap_or(usize::MAX)),
             Err(err) => return bad_request(err),
         };
-        let resolver = try_response!(resolve_tasks_dir());
+        let resolver = try_response!(job_resolver(&id));
         match crate::services::agent_job_service::AgentJobService::transcript_in(&resolver.path, &id, after, limit) {
             Some(Ok(transcript)) => ok_json(200, json!({"data": {"transcript": transcript}})),
             Some(Err(err)) => bad_request(err),
@@ -122,7 +128,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Some(v) if !v.trim().is_empty() => v.clone(),
             _ => return bad_request("Missing job id".into()),
         };
-        let resolver = try_response!(resolve_tasks_dir());
+        let resolver = try_response!(job_resolver(&id));
         match crate::services::agent_job_service::AgentJobService::t3_thread_in(&resolver.path, &id) {
             Some(Ok(thread)) => ok_json(200, json!({"data": {"thread": thread}})),
             Some(Err(err)) => bad_request(err),
@@ -134,7 +140,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("POST", "/api/jobs/cancel", |req: &HttpRequest| {
         let payload: crate::api_types::AgentJobCancelRequest = try_response!(parse_body(req));
-        use crate::services::agent_job_service::AgentJobService;
         let cancelled = match resolve_tasks_dir() {
             Ok(resolver) => AgentJobService::cancel_job_in(&resolver.path, &payload.id),
             Err(_) => AgentJobService::cancel_job(&payload.id),
@@ -159,7 +164,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("POST", "/api/agent-queue/hold", |req: &HttpRequest| {
         use crate::api_types::AgentProviderHoldsRequest;
-        use crate::services::agent_queue_service::{AgentQueueService, HoldUpdate};
+        use crate::services::agent_queue_service::HoldUpdate;
         let resolver = try_response!(resolve_tasks_dir());
         let updates = match try_response!(parse_body(req)) {
             AgentProviderHoldsRequest::Single { provider, until, function, reason } => vec![HoldUpdate { provider, until, function, reason }],
@@ -215,11 +220,94 @@ pub(super) fn register(api_server: &mut ApiServer) {
     });
 }
 
-/// The job from this process, else from its log (DEV-518).
-fn job_with_events(id: &str) -> Option<(crate::api_types::AgentJob, Vec<crate::services::agent_job_service::AgentJobEvent>)> {
-    match resolve_tasks_dir() {
-        Ok(resolver) => crate::services::agent_job_service::AgentJobService::job_with_events_in(&resolver.path, id),
-        Err(_) => crate::services::agent_job_service::AgentJobService::get_job(id)
-            .map(|job| (job, crate::services::agent_job_service::AgentJobService::events_for(id))),
+fn list_hub_jobs(hub: &hub::Hub, req: &HttpRequest) -> HttpResponse {
+    let mut jobs = Vec::new();
+    let mut queues = std::collections::BTreeMap::new();
+    let mut queue = AgentQueueOverview {
+        worker_state: "idle".into(),
+        reason: None,
+        pending: Vec::new(),
+        waiting_for_prerequisites: Vec::new(),
+        provider_holds: Vec::new(),
+        memory_hold: None,
+    };
+    let mut stats = AgentQueueStats { running: 0, queued: 0, max_parallel: Some(0) };
+    let mut reasons = Vec::new();
+    for (index, folder) in hub.folders().iter().enumerate() {
+        let mut folder_jobs = AgentJobService::folder_jobs(&folder.path);
+        folder_jobs.retain(|job| job.project.as_deref().and_then(|project| hub.project_owner(project)).is_none_or(|root| root == folder.path));
+        if let Some(ticket_id) = req.query.get("ticket_id") {
+            let moves = crate::storage::moves::MoveResolver::new(&folder.path);
+            folder_jobs.retain(|job| job.ticket_id.eq_ignore_ascii_case(ticket_id) || moves.same(&job.ticket_id, ticket_id));
+        }
+        jobs.extend(folder_jobs);
+
+        let overview = if index == 0 { AgentQueueService::overview(&folder.path) } else { AgentQueueService::external_overview(&folder.path) };
+        let overview = match overview {
+            Ok(overview) => overview,
+            Err(err) => return internal_error(format!("Cannot read queue for repo '{}': {err}", folder.repo)),
+        };
+        let snapshot = AgentFolderQueue { queue: overview.to_api(), queue_stats: overview.stats };
+        stats.running += snapshot.queue_stats.running;
+        stats.queued += snapshot.queue_stats.queued;
+        stats.max_parallel = stats.max_parallel.zip(snapshot.queue_stats.max_parallel).map(|(a, b)| a.saturating_add(b));
+        if snapshot.queue.worker_state == "active" || queue.worker_state == "idle" {
+            queue.worker_state.clone_from(&snapshot.queue.worker_state);
+        }
+        if let Some(reason) = &snapshot.queue.reason {
+            reasons.push(format!("{}: {reason}", folder.repo));
+        }
+        queue.pending.extend(snapshot.queue.pending.iter().cloned());
+        queue.waiting_for_prerequisites.extend(snapshot.queue.waiting_for_prerequisites.iter().cloned());
+        queue.provider_holds.extend(snapshot.queue.provider_holds.iter().cloned());
+        if queue.memory_hold.is_none() {
+            queue.memory_hold.clone_from(&snapshot.queue.memory_hold);
+        }
+        queues.insert(folder.repo.clone(), snapshot);
     }
+    if let Some(status) = req.query.get("status") {
+        jobs.retain(|job| job.status.eq_ignore_ascii_case(status));
+    }
+    jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| a.ticket_id.cmp(&b.ticket_id)));
+    queue.reason = (!reasons.is_empty()).then(|| reasons.join("; "));
+    ok_json(200, json!({"data": AgentJobListResponse { jobs, queue_stats: Some(stats), queue: Some(queue), queues }}))
+}
+
+pub(super) struct FolderJob<'a> {
+    pub(super) root: &'a Path,
+    job: AgentJob,
+    events: Vec<AgentJobEvent>,
+}
+
+pub(super) fn find_hub_job<'a>(hub: &'a hub::Hub, id: &str) -> Result<Option<FolderJob<'a>>, HttpResponse> {
+    let mut found = None;
+    for root in hub.roots() {
+        if let Some((job, events)) = AgentJobService::folder_job_with_events(root, id)
+            && job.project.as_deref().and_then(|project| hub.project_owner(project)).is_none_or(|owner| owner == root)
+        {
+            if found.is_some() {
+                return Err(conflict(&format!("Job '{id}' is stored in more than one served folder")));
+            }
+            found = Some(FolderJob { root, job, events });
+        }
+    }
+    Ok(found)
+}
+
+fn job_resolver(id: &str) -> Result<TasksDirectoryResolver, HttpResponse> {
+    if let Some(hub) = hub::unscoped() {
+        return find_hub_job(&hub, id)?.map(|found| hub::resolver(found.root.to_path_buf())).ok_or_else(|| not_found(format!("Job '{id}' not found")));
+    }
+    resolve_tasks_dir()
+}
+
+/// The job from this process, else from its log (DEV-518).
+fn job_with_events(id: &str) -> Result<Option<(AgentJob, Vec<AgentJobEvent>)>, HttpResponse> {
+    if let Some(hub) = hub::unscoped() {
+        return Ok(find_hub_job(&hub, id)?.map(|found| (found.job, found.events)));
+    }
+    Ok(match resolve_tasks_dir() {
+        Ok(resolver) => AgentJobService::job_with_events_in(&resolver.path, id),
+        Err(_) => AgentJobService::get_job(id).map(|job| (job, AgentJobService::events_for(id))),
+    })
 }

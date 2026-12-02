@@ -112,6 +112,7 @@ pub struct WebServerConfig {
     /// Extra host names accepted in the `Host` header, besides loopback
     /// names and IP literals (DEV-254). `*` accepts any host.
     pub allowed_hosts: Vec<String>,
+    pub(crate) hub: Option<Arc<crate::routes::hub::Hub>>,
 }
 
 impl WebServerConfig {
@@ -190,7 +191,7 @@ pub fn serve_listeners(api_server: &api_server::ApiServer, listeners: &[&TcpList
     }
 
     // Best-effort: start a filesystem watcher thread to emit SSE events on changes under .tasks
-    start_tasks_watcher();
+    start_tasks_watchers(config.hub.as_ref());
 
     // Every accepted connection is serviced on its own thread. A browser
     // routinely opens speculative sockets that stay silent until their read
@@ -421,7 +422,7 @@ fn handle_connection(
 
     // SSE endpoints
     if path == "/api/events" || path == "/api/tasks/stream" {
-        handle_sse_connection(stream, &query);
+        handle_sse_connection(stream, &query, config.hub.clone());
     } else if path == "/__test/stop" && std::env::var("LOTAR_ALLOW_TEST_STOP").as_deref() == Ok("1") {
         if let Ok(mut map) = STOP_FLAGS.lock() {
             map.insert(port, true);
@@ -472,7 +473,11 @@ fn handle_connection(
         let head = method.eq_ignore_ascii_case("HEAD");
         let gzip_ok = accepts_gzip(&headers);
         let req = HttpRequest { method: if head { "GET".to_string() } else { method }, path: path.clone(), query, headers, body };
-        let mut resp = api_server.handle_request(&req);
+        let dispatch = || api_server.handle_request(&req);
+        let mut resp = match &config.hub {
+            Some(hub) => hub.dispatch(&req, dispatch),
+            None => dispatch(),
+        };
         resp.headers.push(("Access-Control-Allow-Methods".into(), "GET,POST,OPTIONS".into()));
         resp.headers.push(("Access-Control-Allow-Headers".into(), "Content-Type".into()));
         // A 304 has no body, and browsers may copy its headers onto the
@@ -727,8 +732,20 @@ fn content_type_for(path: &str) -> &'static str {
     }
 }
 
-fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<String, String>) {
+fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<String, String>, hub: Option<Arc<crate::routes::hub::Hub>>) {
     use std::time::{Duration, Instant};
+
+    // A prefix two served folders hold fails closed, as every hub request does.
+    if let Some(conflict) = hub.as_ref().and_then(|hub| hub.conflict()) {
+        let body = serde_json::json!({"error": {"code": "CONFLICT", "message": conflict}}).to_string();
+        let response = format!(
+            "HTTP/1.1 409 Conflict\r\nContent-Type: application/json\r\n{SECURITY_HEADERS}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let _ = stream.write_all(response.as_bytes());
+        let _ = stream.flush();
+        return;
+    }
 
     let debounce_ms = query
         .get("debounce_ms")
@@ -767,7 +784,7 @@ fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<String, String>
                 Some(kinds) => kinds.iter().any(|k| k.eq_ignore_ascii_case("project_changed")),
             };
             if wants_project_changed
-                && let Some(tasks_dir) = resolve_server_tasks_dir()
+                && let Some(tasks_dir) = hub.as_ref().and_then(|hub| hub.project_owner(proj_name).map(Path::to_path_buf)).or_else(resolve_server_tasks_dir)
                 && crate::storage::safety::is_valid_project_prefix(proj_name)
             {
                 let proj_dir = tasks_dir.join(proj_name);
@@ -809,6 +826,10 @@ fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<String, String>
 
             match rx.recv_timeout(timeout) {
                 Ok(evt) => {
+                    // While two folders hold one prefix, no event can name its folder.
+                    if hub.as_ref().is_some_and(|hub| hub.conflict().is_some()) {
+                        continue;
+                    }
                     if let Some(ref kinds) = kinds_filter
                         && !kinds.iter().any(|k| k.eq_ignore_ascii_case(&evt.kind))
                     {
@@ -828,7 +849,7 @@ fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<String, String>
                                 .get("ticket_id")
                                 .and_then(|v| v.as_str())
                                 .and_then(|id| crate::storage::TaskId::parse(id).ok())
-                                .is_some_and(|parsed| parsed.project == *pf),
+                                .is_some_and(|parsed| parsed.project.eq_ignore_ascii_case(pf)),
                             // Config changes name their project, or none for
                             // workspace-wide config, which concerns every
                             // project. Order and sprint changes span projects.
@@ -856,6 +877,11 @@ fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<String, String>
                     }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    // A collision that appeared while events waited voids them too.
+                    if hub.as_ref().is_some_and(|hub| hub.conflict().is_some()) {
+                        buffer.clear();
+                        deadline = None;
+                    }
                     if !buffer.is_empty() {
                         for evt in buffer.drain(..) {
                             let line = format!("event: {}\ndata: {}\n\n", evt.kind, serde_json::to_string(&evt.data).unwrap_or("null".to_string()));
@@ -1056,17 +1082,18 @@ fn wait_for_watcher_settled(max: Duration) {
     let _ = WATCHER_SETTLED.1.wait_timeout_while(settled, max, |settled| !*settled);
 }
 
-// Lightweight watcher that monitors the resolved tasks directory and emits project_changed
-fn start_tasks_watcher() {
-    let settled = WatcherSettled;
-    // Don't crash server if watcher setup fails
-    let tasks_dir = match resolve_server_tasks_dir() {
-        Some(path) => path,
-        None => return,
-    };
-    if !tasks_dir.exists() {
-        return;
+fn start_tasks_watchers(hub: Option<&Arc<crate::routes::hub::Hub>>) {
+    let settled = Arc::new(WatcherSettled);
+    if let Some(hub) = hub {
+        for (index, root) in hub.roots().enumerate() {
+            start_tasks_watcher(root.to_path_buf(), Arc::clone(&settled), Some(Arc::clone(hub)), index != 0);
+        }
+    } else if let Some(root) = resolve_server_tasks_dir().filter(|root| root.exists()) {
+        start_tasks_watcher(root, settled, None, false);
     }
+}
+
+fn start_tasks_watcher(tasks_dir: PathBuf, settled: Arc<WatcherSettled>, hub: Option<Arc<crate::routes::hub::Hub>>, external: bool) {
     // Spawn a detached thread that owns the watcher
     std::thread::spawn(move || {
         // Channel for notify events forwarded from the watcher callback
@@ -1099,10 +1126,14 @@ fn start_tasks_watcher() {
         if watcher.watch(&tasks_dir, RecursiveMode::Recursive).is_err() {
             return;
         }
+        let mut outside_watched = HashSet::new();
         for dir in &outside {
-            // The folder a job would create, so its first log is followed too.
-            if fs::create_dir_all(dir).is_ok() {
-                let _ = watcher.watch(dir, RecursiveMode::NonRecursive);
+            // A remote folder is read-only, including its log directory.
+            if !external {
+                let _ = fs::create_dir_all(dir);
+            }
+            if watcher.watch(dir, RecursiveMode::NonRecursive).is_ok() {
+                outside_watched.insert(dir.clone());
             }
         }
 
@@ -1150,7 +1181,36 @@ fn start_tasks_watcher() {
         let mut sprint_members: HashMap<Option<u32>, HashSet<String>> =
             order_snapshots.iter().map(|(id, tasks)| (*id, tasks.iter().cloned().collect())).collect();
         drop(settled);
-        while let Ok(first) = rx.recv() {
+        loop {
+            // External log directories can be created by their worker after
+            // startup. Attach the watcher as soon as they appear.
+            for dir in outside.iter().filter(|dir| !outside_watched.contains(*dir)).cloned().collect::<Vec<_>>() {
+                if watcher.watch(&dir, RecursiveMode::NonRecursive).is_ok() {
+                    if let Some(poller) = &mut poll_watcher {
+                        let _ = poller.watch(&dir, RecursiveMode::NonRecursive);
+                    }
+                    if let Ok(entries) = fs::read_dir(&dir) {
+                        for entry in entries.flatten() {
+                            for event in follower.changed(&entry.path()) {
+                                emit_followed_event(&event, &tasks_dir, hub.as_deref());
+                            }
+                        }
+                    }
+                    outside_watched.insert(dir);
+                }
+            }
+            let first = if outside_watched.len() == outside.len() {
+                match rx.recv() {
+                    Ok(event) => event,
+                    Err(_) => break,
+                }
+            } else {
+                match rx.recv_timeout(Duration::from_millis(500)) {
+                    Ok(event) => event,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            };
             let mut paths: Vec<PathBuf> = Vec::new();
             let mut collect = |res: notify::Result<notify::Event>| {
                 if let Ok(event) = res
@@ -1171,7 +1231,25 @@ fn start_tasks_watcher() {
                     Err(_) => break,
                 }
             }
-            process_watch_batch(&tasks_dir, &paths, &mut order_snapshots, &mut sprint_members, &mut announced, &mut follower);
+            if let Some(hub) = &hub
+                && paths.iter().any(|path| {
+                    path == &tasks_dir
+                        || (path.parent() == Some(tasks_dir.as_path())
+                            && path.file_name().and_then(|name| name.to_str()).is_some_and(crate::storage::safety::is_valid_project_prefix))
+                })
+            {
+                hub.refresh();
+            }
+            if external {
+                paths.retain(|path| {
+                    !path
+                        .strip_prefix(&tasks_dir)
+                        .ok()
+                        .and_then(|relative| relative.iter().next())
+                        .is_some_and(|part| part == "@sprints" || part == "@releases")
+                });
+            }
+            process_watch_batch(&tasks_dir, &paths, &mut order_snapshots, &mut sprint_members, &mut announced, &mut follower, hub.as_deref());
         }
 
         drop(poll_watcher);
@@ -1182,6 +1260,14 @@ fn start_tasks_watcher() {
 const WATCH_BATCH_QUIET: Duration = Duration::from_millis(40);
 const WATCH_BATCH_MAX: Duration = Duration::from_millis(250);
 
+fn emit_followed_event(event: &crate::api_events::ApiEvent, tasks_dir: &Path, hub: Option<&crate::routes::hub::Hub>) {
+    // Two repos can configure the same log directory. Only the project's watcher emits its events.
+    let owner = event.data.get("project").and_then(|project| project.as_str()).and_then(|project| hub?.project_owner(project));
+    if owner.is_none_or(|owner| owner == tasks_dir) {
+        crate::api_events::emit(event);
+    }
+}
+
 /// Turn one batch of changed paths under the tasks directory into events.
 fn process_watch_batch(
     tasks_dir: &Path,
@@ -1190,6 +1276,7 @@ fn process_watch_batch(
     sprint_members: &mut HashMap<Option<u32>, HashSet<String>>,
     announced: &mut HashMap<PathBuf, u64>,
     follower: &mut crate::services::agent_job_service::LogFollower,
+    hub: Option<&crate::routes::hub::Hub>,
 ) {
     let mut projects: Vec<String> = Vec::new();
     let mut tasks: Vec<(String, PathBuf)> = Vec::new();
@@ -1206,7 +1293,7 @@ fn process_watch_batch(
         let path = &path;
         if follower.follows(path) {
             for event in follower.changed(path) {
-                crate::api_events::emit(&event);
+                emit_followed_event(&event, tasks_dir, hub);
             }
             continue;
         }
@@ -1688,7 +1775,7 @@ mod tests {
         let events = crate::api_events::subscribe();
         let mut batch = |announced: &mut _| {
             let paths = [task.clone(), task.parent().expect("parent").to_path_buf()];
-            super::process_watch_batch(dir.path(), &paths, &mut Default::default(), &mut Default::default(), announced, &mut follower);
+            super::process_watch_batch(dir.path(), &paths, &mut Default::default(), &mut Default::default(), announced, &mut follower, None);
         };
         // Events of this test's project; other tests share the event bus.
         let seen = || -> Vec<String> {
@@ -1725,7 +1812,7 @@ mod tests {
 
         // Only the folders' create events arrive.
         let paths = [releases.clone(), task.parent().expect("parent").to_path_buf()];
-        super::process_watch_batch(dir.path(), &paths, &mut Default::default(), &mut Default::default(), &mut announced, &mut follower);
+        super::process_watch_batch(dir.path(), &paths, &mut Default::default(), &mut Default::default(), &mut announced, &mut follower, None);
 
         let seen: Vec<(String, serde_json::Value)> = events.try_iter().map(|e| (e.kind, e.data)).collect();
         assert!(

@@ -433,6 +433,9 @@ pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOpti
     if let Some(url) = &cfg.server_public_url {
         server.insert(Y::String("public_url".into()), Y::String(url.clone()));
     }
+    if let Some(serve) = &cfg.server_serve {
+        server.insert(Y::String("serve".into()), serde_yaml_ng::to_value(serve).unwrap_or(Y::Null));
+    }
     if !server.is_empty() {
         root.insert(Y::String("server".into()), Y::Mapping(server));
     }

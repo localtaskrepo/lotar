@@ -57,6 +57,10 @@ fn spawn_serve(cwd: &std::path::Path, extra_args: &[&str]) -> ServeChild {
 /// output, so tests can assert real startup contracts without assuming any
 /// foreign listener stays alive.
 fn try_spawn_serve(cwd: &std::path::Path, extra_args: &[&str]) -> ServeStart {
+    try_spawn_serve_with(cwd, extra_args, |_| {})
+}
+
+fn try_spawn_serve_with(cwd: &std::path::Path, extra_args: &[&str], configure: impl FnOnce(&mut Command)) -> ServeStart {
     let mut cmd = Command::new(crate::common::lotar_bin());
     cmd.current_dir(cwd)
         .env_remove("LOTAR_TASKS_DIR")
@@ -68,6 +72,7 @@ fn try_spawn_serve(cwd: &std::path::Path, extra_args: &[&str]) -> ServeStart {
         .args(extra_args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    configure(&mut cmd);
     let mut child = cmd.spawn().expect("spawn lotar serve");
 
     let stdout = child.stdout.take().expect("piped stdout");
@@ -700,4 +705,304 @@ fn serve_explicit_default_port_is_strict_when_held() {
             }
         }
     }
+}
+
+const HUB_ARGS: &[&str] = &["serve", "--host", "127.0.0.1", "--port", "0"];
+const HUB_CONFIG: &str = "repos:\n  second: ../second\n  alias: ../second/.tasks\nserver:\n  serve: [second, alias]\n  public_url: https://hub.example.test\nagents:\n  quick:\n    runner: command\n    command: 'true'\n";
+const JOB_HEADER: &str = r#"{"type":"header","job_id":"job-hub-remote","ticket_id":"SECOND-1","runner":"command","created_at":"2026-12-02T10:00:00Z"}"#;
+const AT: &str = "2026-12-02T10:00:00Z";
+
+fn hub_workspace() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+    let temp = tempfile::tempdir().unwrap();
+    let primary = temp.path().join("primary");
+    let second = temp.path().join("second");
+    let a = primary.join(".tasks/FIRST");
+    let b = second.join(".tasks/SECOND");
+    std::fs::create_dir_all(&a).unwrap();
+    std::fs::create_dir_all(&b).unwrap();
+    std::fs::write(primary.join(".tasks/config.yml"), HUB_CONFIG).unwrap();
+    std::fs::write(
+        second.join(".tasks/config.yml"),
+        "server:\n  public_url: https://repo.example.test\nagents:\n  quick:\n    runner: command\n    command: 'true'\n",
+    )
+    .unwrap();
+    std::fs::write(b.join("config.yml"), "project:\n  name: Second repo\nissue:\n  states: [Todo, Shipped]\n  done_states: [Shipped]\n").unwrap();
+    write_hub_task(&a.join("1.yml"), "Zulu local", "Todo");
+    write_hub_task(&b.join("1.yml"), "Alpha external", "Shipped");
+    (temp, primary, second)
+}
+
+fn write_hub_task(path: &std::path::Path, title: &str, status: &str) {
+    std::fs::write(path, format!("title: {title}\nstatus: {status}\npriority: Medium\ntype: Feature\ntags: [{status}]\ncreated: {AT}\nmodified: {AT}\n"))
+        .unwrap();
+}
+
+fn hub_json(serve: &ServeChild, method: &str, path: &str, payload: Option<&str>, expected: u16) -> serde_json::Value {
+    let (status, body) = serve.http_request(method, path, payload);
+    assert_eq!(status, expected, "{method} {path}: {}", String::from_utf8_lossy(&body));
+    serde_json::from_slice(&body).unwrap()
+}
+
+#[test]
+fn hub_routes_reads_and_refuses_external_writes() {
+    let (_temp, primary, second) = hub_workspace();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let get = |path, status| hub_json(&serve, "GET", path, None, status);
+    let first = get("/api/tasks/list?sort_by=title&order=asc&limit=1", 200);
+    let next = get("/api/tasks/list?sort_by=title&order=asc&limit=1&offset=1", 200);
+    assert_eq!(first["data"]["total"], 2);
+    assert_eq!(first["data"]["tasks"][0]["id"], "SECOND-1");
+    assert_eq!(first["data"]["tasks"][0]["url"], "https://hub.example.test/task/SECOND-1");
+    assert_eq!(next["data"]["tasks"][0]["id"], "FIRST-1");
+    assert_eq!(get("/api/tasks/suggest?q=SECOND-1&limit=1", 200)["data"][0]["id"], "SECOND-1");
+    assert_eq!(get("/api/tasks/values", 200)["data"]["tags"], serde_json::json!(["Shipped", "Todo"]));
+    let projects = get("/api/projects/list", 200);
+    assert_eq!(projects["data"]["total"], 2);
+    assert_eq!(projects["data"]["projects"][1]["name"], "Second repo");
+    let task = get("/api/tasks/get?id=SECOND-1", 200);
+    assert_eq!(task["data"]["status"], "Shipped");
+    assert_eq!(task["data"]["url"], "https://hub.example.test/task/SECOND-1");
+    assert_eq!(get("/api/projects/stats?project=SECOND", 200)["data"]["done_count"], 1);
+    assert_eq!(get("/api/config/show?project=SECOND", 200)["data"]["effective_done_states"], serde_json::json!(["Shipped"]));
+    let filtered = get("/api/tasks/list?project=SECOND&status=Shipped", 200);
+    assert_eq!(filtered["data"]["tasks"][0]["id"], "SECOND-1");
+    get("/api/tasks/get?id=1", 400);
+
+    let file = second.join(".tasks/SECOND/1.yml");
+    let original = std::fs::read(&file).unwrap();
+    for (path, payload) in [
+        ("/api/tasks/update", r#"{"id":"SECOND-1","title":"changed"}"#),
+        ("/api/tasks/add?project=FIRST", r#"{"project":"SECOND","title":"changed"}"#),
+        ("/api/tasks/move?project=FIRST", r#"{"id":"FIRST-1","project":"SECOND"}"#),
+        ("/api/tasks/delete?project=SECOND", r#"{"id":"1","hard":true}"#),
+    ] {
+        let rejected = hub_json(&serve, "POST", path, Some(payload), 403);
+        assert_eq!(rejected["error"]["code"], "READ_ONLY_FOLDER");
+    }
+    assert_eq!(std::fs::read(&file).unwrap(), original);
+    hub_json(&serve, "POST", "/api/tasks/update", Some(r#"{"id":"FIRST-1","title":"changed"}"#), 200);
+    assert_eq!(get("/api/tasks/get?id=FIRST-1", 200)["data"]["title"], "changed");
+    assert!(serve.stop().success());
+}
+
+#[test]
+fn hub_rejects_duplicate_prefixes_before_binding() {
+    let (_temp, primary, second) = hub_workspace();
+    std::fs::create_dir(second.join(".tasks/FIRST")).unwrap();
+    std::fs::write(primary.join(".tasks/config.yml"), HUB_CONFIG.replace("[second, alias]", "all")).unwrap();
+    let ServeStart::Failed { status, stdout, stderr } = try_spawn_serve(&primary, HUB_ARGS) else {
+        panic!("hub accepted a duplicate project");
+    };
+    assert!(!status.success());
+    assert!(!stdout.contains("URL:"), "{stdout}");
+    assert!(stderr.contains("Project prefix FIRST is held by both"), "{stderr}");
+    for root in [&primary, &second] {
+        let tasks = root.join(".tasks").canonicalize().unwrap();
+        assert!(stderr.contains(&tasks.to_string_lossy().to_string()), "{stderr}");
+    }
+}
+
+fn await_event(reader: &mut impl BufRead, kind: &str) -> serde_json::Value {
+    let expected = format!("event: {kind}");
+    loop {
+        let mut line = String::new();
+        assert_ne!(reader.read_line(&mut line).unwrap(), 0, "SSE closed before {kind}");
+        if line.trim_end() == expected {
+            line.clear();
+            assert_ne!(reader.read_line(&mut line).unwrap(), 0);
+            return serde_json::from_str(line.strip_prefix("data: ").unwrap()).unwrap();
+        }
+    }
+}
+
+#[test]
+fn hub_serves_external_jobs_queues_and_live_changes() {
+    let (temp, primary, second) = hub_workspace();
+    let configure = |cmd: &mut Command| {
+        cmd.env("LOTAR_AGENT_QUEUE_DIR", temp.path().join("queue"))
+            .env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1")
+            .env("LOTAR_SSE_READY", "1")
+            .env("LOTAR_TEST_FAST_IO", "1");
+    };
+    for (repo, ticket, provider) in [(&primary, "FIRST-1", "claude"), (&second, "SECOND-1", "codex")] {
+        // Use a separate CLI process, as the workers do. No runner is launched.
+        for args in [vec!["agent", "run", ticket, "go", "--agent", "quick"], vec!["agent", "queue", "hold", provider, "--until", "2099-12-02T10:00:00Z"]] {
+            let mut cmd = Command::new(common::lotar_bin());
+            cmd.current_dir(repo).env("LOTAR_TASKS_DIR", repo.join(".tasks")).env("LOTAR_IGNORE_HOME_CONFIG", "1").args(args);
+            configure(&mut cmd);
+            let output = cmd.output().unwrap();
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        }
+    }
+    let logs = second.join(".tasks/@agent-logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    let log = logs.join("job-hub-remote.jsonl");
+    std::fs::write(&log, format!("{JOB_HEADER}\n")).unwrap();
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&primary, HUB_ARGS, configure) else {
+        panic!("hub did not start");
+    };
+    let response = hub_json(&serve, "GET", "/api/jobs", None, 200);
+    let data = &response["data"];
+    assert_eq!(data["jobs"][0]["project"], "SECOND");
+    assert_eq!(data["queue_stats"]["queued"], 2);
+    assert_eq!(data["queue"]["pending"][0]["project"], "FIRST");
+    assert_eq!(data["queue"]["pending"][1]["project"], "SECOND");
+    assert_eq!(data["queues"]["alias"]["queue"]["provider_holds"][0]["provider"], "codex");
+    assert_eq!(data["queues"]["."]["queue"]["provider_holds"][0]["provider"], "claude");
+    let job = hub_json(&serve, "GET", "/api/jobs/get?id=job-hub-remote", None, 200);
+    assert_eq!(job["data"]["job"]["ticket_id"], "SECOND-1");
+    let rejected = hub_json(&serve, "POST", "/api/jobs/cancel", Some(r#"{"id":"job-hub-remote"}"#), 403);
+    assert_eq!(rejected["error"]["code"], "READ_ONLY_FOLDER");
+
+    let mut socket = serve.connect();
+    socket.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
+    write!(socket, "GET /api/events?ready=1&project=SECOND&kinds=agent_job_progress,task_updated HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+    let mut reader = BufReader::new(socket);
+    await_event(&mut reader, "ready");
+    writeln!(
+        std::fs::OpenOptions::new().append(true).open(&log).unwrap(),
+        "{{\"type\":\"event\",\"kind\":\"agent_job_progress\",\"at\":\"{AT}\",\"sequence\":1,\"message\":\"external progress\"}}"
+    )
+    .unwrap();
+    let event = await_event(&mut reader, "agent_job_progress");
+    assert_eq!(event["project"], "SECOND");
+    assert_eq!(event["message"], "external progress");
+
+    write_hub_task(&second.join(".tasks/SECOND/1.yml"), "Changed externally", "Shipped");
+    assert_eq!(await_event(&mut reader, "task_updated")["id"], "SECOND-1");
+    let added = second.join(".tasks/NEW");
+    std::fs::create_dir(&added).unwrap();
+    write_hub_task(&added.join("1.yml"), "New project", "Todo");
+    let await_status = |path, status| {
+        let deadline = Instant::now() + RESPONSE_TIMEOUT;
+        loop {
+            let (actual, body) = serve.get(path);
+            if actual == status {
+                return String::from_utf8(body).unwrap();
+            }
+            assert!(Instant::now() < deadline, "{path} did not reach {status}: {actual}");
+            thread::sleep(Duration::from_millis(20));
+        }
+    };
+    await_status("/api/tasks/get?id=NEW-1", 200);
+    // SPRINTS is a valid prefix; only the @sprints folder holds sprints.
+    let sprints = second.join(".tasks/SPRINTS");
+    std::fs::create_dir(&sprints).unwrap();
+    write_hub_task(&sprints.join("1.yml"), "Sprint project", "Todo");
+    await_status("/api/tasks/get?id=SPRINTS-1", 200);
+    let conflicting = second.join(".tasks/FIRST");
+    std::fs::create_dir(&conflicting).unwrap();
+    assert!(await_status("/api/tasks/list", 409).contains("Project prefix FIRST"));
+    let (status, body) = serve.get("/api/events?project=FIRST");
+    assert_eq!(status, 409, "{}", String::from_utf8_lossy(&body));
+    std::fs::remove_dir(&conflicting).unwrap();
+    await_status("/api/tasks/list", 200);
+    drop(reader);
+    assert!(serve.stop().success());
+}
+
+#[test]
+fn hub_drops_buffered_events_when_a_collision_appears() {
+    let (_temp, primary, second) = hub_workspace();
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&primary, HUB_ARGS, |cmd| {
+        cmd.env("LOTAR_SSE_READY", "1");
+    }) else {
+        panic!("hub did not start");
+    };
+    let mut socket = serve.connect();
+    socket.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
+    write!(socket, "GET /api/events?ready=1&project=FIRST&kinds=task_updated&debounce_ms=5000 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+    let mut reader = BufReader::new(socket);
+    await_event(&mut reader, "ready");
+    let flush_at = Instant::now() + Duration::from_secs(5);
+    hub_json(&serve, "POST", "/api/tasks/update", Some(r#"{"id":"FIRST-1","title":"buffered"}"#), 200);
+    std::fs::create_dir(second.join(".tasks/FIRST")).unwrap();
+    let deadline = Instant::now() + RESPONSE_TIMEOUT;
+    while serve.get("/api/tasks/list").0 != 409 {
+        assert!(Instant::now() < deadline, "the collision never reached the hub");
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert!(Instant::now() < flush_at, "the collision arrived after the flush; the test proves nothing");
+    // Past the debounce window, the stream must stay silent (the next heartbeat is 15 s away).
+    reader.get_ref().set_read_timeout(Some(flush_at - Instant::now() + Duration::from_secs(2))).unwrap();
+    loop {
+        let mut line = String::new();
+        match reader.read_line(&mut line) {
+            Err(err) => {
+                assert!(matches!(err.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut), "{err}");
+                break;
+            }
+            Ok(0) => panic!("SSE closed"),
+            // The blank line that ends the ready frame, and heartbeats.
+            Ok(_) if line.trim().is_empty() || line.starts_with(':') => {}
+            Ok(_) => panic!("buffered event flushed during a collision: {line}"),
+        }
+    }
+    drop(reader);
+    assert!(serve.stop().success());
+}
+
+fn tree(root: &std::path::Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut entries = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path.clone());
+                entries.push((path, Vec::new()));
+            } else {
+                let bytes = std::fs::read(&path).unwrap();
+                entries.push((path, bytes));
+            }
+        }
+    }
+    entries.sort();
+    entries
+}
+
+#[test]
+fn hub_reads_create_no_files_in_an_external_folder() {
+    let (_temp, primary, second) = hub_workspace();
+    std::fs::remove_file(second.join(".tasks/config.yml")).unwrap();
+    let before = tree(&second);
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    for path in [
+        "/api/tasks/get?id=SECOND-1",
+        "/api/tasks/timeline?id=SECOND-1",
+        "/api/config/show?project=SECOND",
+        "/api/relationships/graph?project=SECOND",
+        "/api/relationships/check?project=SECOND",
+        "/api/projects/stats?project=SECOND",
+    ] {
+        hub_json(&serve, "GET", path, None, 200);
+        assert!(tree(&second) == before, "GET {path} wrote into the external folder");
+    }
+    assert!(serve.stop().success());
+}
+
+#[test]
+fn hub_creates_no_locks_in_a_served_folder_nested_in_its_own() {
+    let (_temp, primary, _) = hub_workspace();
+    // The served repo sits inside the server's workspace, so its tasks folder is also a monorepo sibling root.
+    let nested = primary.join("second");
+    std::fs::create_dir_all(nested.join(".tasks/SECOND")).unwrap();
+    write_hub_task(&nested.join(".tasks/SECOND/1.yml"), "Alpha external", "Todo");
+    write_hub_task(&primary.join(".tasks/FIRST/2.yml"), "Yankee local", "Todo");
+    std::fs::write(
+        primary.join(".tasks/config.yml"),
+        HUB_CONFIG.replace("  second: ../second\n  alias: ../second/.tasks\n", "  second: second\n").replace("[second, alias]", "[second]"),
+    )
+    .unwrap();
+    let before = tree(&nested);
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    for path in ["/api/relationships/check?project=FIRST", "/api/relationships/check", "/api/relationships/graph?project=FIRST", "/api/relationships/graph"] {
+        hub_json(&serve, "GET", path, None, 200);
+        assert!(tree(&nested) == before, "GET {path} wrote into the served folder");
+    }
+    let link = r#"{"source":"FIRST-1","target":"FIRST-2","kind":"related","operation":"add"}"#;
+    hub_json(&serve, "POST", "/api/relationships/mutate", Some(link), 200);
+    assert!(tree(&nested) == before, "a relationship write in the server's own folder wrote into the served folder");
+    assert!(primary.join(".tasks/FIRST/.task.lock").exists(), "the server's own folder still gets its locks");
+    assert!(serve.stop().success());
 }

@@ -1307,6 +1307,20 @@ pub fn is_repo_name(name: &str) -> bool {
     name.chars().next().is_some_and(|c| c.is_ascii_alphanumeric()) && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
+/// The registered repositories whose task folders a server also serves.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum ServeFolders {
+    Names(Vec<String>),
+    All(ServeAll),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum ServeAll {
+    All,
+}
+
 /// Equality is the no-op boundary for config mutations (DEV-102); see
 /// [`ProjectConfig`]. The one wrinkle is `server_port`: the deserialized
 /// struct cannot distinguish an absent key from the built-in default, so
@@ -1320,6 +1334,8 @@ pub struct GlobalConfig {
     /// tasks carry their link `<public_url>/task/<ID>`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub server_public_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_serve: Option<ServeFolders>,
     #[serde(default = "default_project_name", rename = "default_project")]
     pub default_project: String,
 
@@ -1802,6 +1818,7 @@ impl Default for GlobalConfig {
         Self {
             server_port: default_port(),
             server_public_url: None,
+            server_serve: None,
             default_project: default_project_name(),
             issue_states: default_issue_states(),
             issue_done_states: None,

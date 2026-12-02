@@ -192,7 +192,7 @@ impl ConfigService {
 
         let _ = Self::set(resolver, &updates, false, Some(&prefix))?;
 
-        Ok(ProjectDTO { name: trimmed.to_string(), prefix })
+        Ok(ProjectDTO { name: trimmed.to_string(), prefix, read_only: false })
     }
 
     /// Set one or more fields with validation; returns aggregate result
@@ -508,7 +508,7 @@ fn insert_offered_custom_fields(
     let tasks = if resolved.ui_custom_fields_from == CustomFieldsFrom::Config {
         Vec::new()
     } else {
-        let storage = crate::storage::manager::Storage::new(&resolver.path);
+        let storage = crate::storage::manager::Storage::open_read_only(&resolver.path);
         storage.search(&crate::storage::TaskFilter { project: project.map(str::to_string), ..Default::default() })
     };
     let offered = offered_custom_fields(resolved, tasks.iter().map(|(_, task)| &task.custom_fields));

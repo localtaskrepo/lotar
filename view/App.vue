@@ -262,7 +262,7 @@ async function copyText(text: string, what: string) {
 const taskCommands = computed<PaletteCommand[]>(() => {
   const open = panelCommands.value
   if (!open) return []
-  const commands: PaletteCommand[] = [
+  const edits: PaletteCommand[] = [
     ...open.statuses
       .filter((status) => status !== open.status)
       .map((status) => ({
@@ -295,6 +295,9 @@ const taskCommands = computed<PaletteCommand[]>(() => {
       keywords: `${open.taskId} project transfer relocate`,
       run: () => open.moveTask(),
     },
+  ]
+  const commands: PaletteCommand[] = [
+    ...(open.editable ? edits : []),
     {
       id: 'task-toggle-view',
       group: 'This task',

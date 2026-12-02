@@ -482,6 +482,7 @@ impl AgentQueueEntry {
     /// The entry as `lotar agent queue` and the Agents page list it.
     pub fn to_api(&self, waits_for: String, starting: bool) -> AgentQueuedTicket {
         AgentQueuedTicket {
+            project: ticket_project(&self.ticket_id),
             ticket_id: self.ticket_id.clone(),
             agent: self.agent.clone(),
             runner: self.runner.clone(),
@@ -929,7 +930,7 @@ impl AgentQueueService {
         if let Some(at) = pending.iter().map(AgentQueueEntry::waiting_until).collect::<Option<Vec<_>>>().and_then(|times| times.into_iter().min()) {
             return (WorkerState::Active, Some(format!("waiting for a provider's usage limit to reset; the next job runs at {at}")));
         }
-        let reason = job_slots(tasks_dir, pending, AgentJobService::active_jobs())
+        let reason = job_slots(tasks_dir, pending, AgentJobService::folder_active_jobs(tasks_dir))
             .ok()
             .and_then(|slots| pending.iter().find_map(|entry| slots.wait_reason(entry_project(entry).as_deref())))
             .unwrap_or_else(|| "waiting for the running jobs of their tickets to end".to_string());
@@ -941,7 +942,11 @@ impl AgentQueueService {
     /// `pending` entries (DEV-522). Without a limit in this process's
     /// registry, the configured global limit (DEV-771).
     pub fn queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry]) -> AgentQueueStats {
-        let mut stats = combined_stats(AgentJobService::queue_stats(), crate::services::agent_active_jobs::list(tasks_dir).len(), pending.len());
+        Self::folder_queue_stats(tasks_dir, pending, AgentJobService::queue_stats())
+    }
+
+    fn folder_queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry], own: AgentQueueStats) -> AgentQueueStats {
+        let mut stats = combined_stats(own, crate::services::agent_active_jobs::list(tasks_dir).len(), pending.len());
         if stats.max_parallel.is_none() {
             stats.max_parallel = ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir)
                 .ok()
@@ -955,15 +960,21 @@ impl AgentQueueService {
     /// The queue as `lotar agent queue`, `GET /api/jobs` and the Agents page
     /// show it, with what each waiting ticket waits for (DEV-771).
     pub fn overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
-        Self::overview_with_host_checks(tasks_dir, true)
+        Self::overview_with(tasks_dir, AgentJobService::queue_stats(), true)
     }
 
     /// The status poll reports local slot limits without asking or waking hosts.
     pub fn status_overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
-        Self::overview_with_host_checks(tasks_dir, false)
+        Self::overview_with(tasks_dir, AgentJobService::queue_stats(), false)
     }
 
-    fn overview_with_host_checks(tasks_dir: &Path, check_hosts: bool) -> LoTaRResult<QueueOverview> {
+    /// Read a queue belonging to another repository. The hub's own jobs
+    /// belong to its primary queue, and the hub asks or wakes no hosts for it.
+    pub fn external_overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
+        Self::overview_with(tasks_dir, AgentQueueStats { running: 0, queued: 0, max_parallel: None }, false)
+    }
+
+    fn overview_with(tasks_dir: &Path, own: AgentQueueStats, check_hosts: bool) -> LoTaRResult<QueueOverview> {
         let pending = Self::list_pending(tasks_dir)?;
         let parked = Self::list_parked(tasks_dir)?;
         let taken = read_state(tasks_dir).map(|state| state.taken).unwrap_or_default();
@@ -974,7 +985,7 @@ impl AgentQueueService {
         let holds = Holds { memory: memory.hold.as_ref(), disk: disk.as_ref() };
         let waits_for = entries_wait_for(tasks_dir, state, &pending, &taken, &pauses, holds, check_hosts);
         Ok(QueueOverview {
-            stats: Self::queue_stats(tasks_dir, &pending),
+            stats: Self::folder_queue_stats(tasks_dir, &pending, own),
             state,
             reason,
             pending: pending
@@ -1483,6 +1494,7 @@ impl QueueOverview {
                 .parked
                 .iter()
                 .map(|parked| AgentParkedTicket {
+                    project: ticket_project(&parked.entry.ticket_id),
                     ticket_id: parked.entry.ticket_id.clone(),
                     agent: parked.entry.agent.clone(),
                     parked_at: parked.entry.queued_at.clone(),
@@ -1513,7 +1525,7 @@ fn entries_wait_for(
     holds: Holds<'_>,
     check_hosts: bool,
 ) -> Vec<String> {
-    let own = AgentJobService::active_jobs();
+    let own = AgentJobService::folder_active_jobs(tasks_dir);
     let mut running: HashMap<String, String> = own.iter().cloned().collect();
     running.extend(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| (job.ticket_id, job.job_id)));
     let mut provider_slots = crate::services::provider_gate::ProviderSlots::read(tasks_dir, &AgentJobService::active_job_providers());

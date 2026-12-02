@@ -43,8 +43,21 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(v) => v,
             Err(msg) => return bad_request(msg),
         };
-        let storage = crate::storage::manager::Storage::new(&resolver.path);
-        let mut projects = ProjectService::list(&storage);
+        let mut projects = if let Some(hub) = hub::unscoped() {
+            hub.roots()
+                .flat_map(|root| {
+                    let storage = crate::storage::manager::Storage::open_read_only(root);
+                    let read_only = root != hub.primary();
+                    ProjectService::list(&storage)
+                        .into_iter()
+                        .filter(|project| hub.owns(root, &project.prefix))
+                        .map(|project| crate::api_types::ProjectDTO { read_only, ..project })
+                        .collect::<Vec<_>>()
+                })
+                .collect()
+        } else {
+            ProjectService::list(&read_storage(&resolver))
+        };
         projects.sort_by(|a, b| a.prefix.cmp(&b.prefix));
         let total = projects.len();
         let (start, end) = crate::utils::pagination::slice_bounds(total, page.offset, page.limit);
@@ -67,7 +80,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         if !resolver.path.join(&prefix).is_dir() {
             return not_found(format!("Project '{name}' not found"));
         }
-        let storage = crate::storage::manager::Storage::new(&resolver.path);
+        let storage = read_storage(&resolver);
         let stats = ProjectService::stats(&storage, &name);
         ok_json(200, json!({"data": stats}))
     });
