@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: codex
 created: 2026-12-01T20:48:26.928096+00:00
-modified: 2026-12-03T03:02:12.076204+00:00
+modified: 2026-12-03T15:56:46.420365+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1206,7 +1206,6 @@ tags:
 - health
 - agents
 - small-diff
-- live-pending
 custom_fields:
   finding: tests:dev797-temp-cleanup
 history:
@@ -2492,3 +2491,9 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-03T15:56:46.420365+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents, small-diff, live-pending
+    new: health, agents, small-diff

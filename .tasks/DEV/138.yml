@@ -5,7 +5,7 @@ type: Feature
 reporter: mallox
 assignee: none
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-12-03T06:36:27.433272+00:00
+modified: 2026-12-03T15:56:45.829264+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1041,8 +1041,6 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72c74e3dfc56829617a64085b3f13422478c82eb66fcab63705def8a1f6a476d
 description: Requested alongside DEV-15/DEV-8/DEV-9. No top-level verify/validate command exists; config validate and scan --dry-run are separate. Implement one hook-friendly verification command reusing shared dependency integrity, global/all relevant project configuration validation, and scanner consistency checks. Deterministic JSON/text findings and exit 0 for clean, nonzero for blocking findings or execution failure; define warning policy and scanner fail-on-findings semantics rather than parsing preview text. Verification must never repair relationships, create tasks, rewrite source/configuration, stage/stash/checkout files or change Git config. Explicitly define working-tree versus staged/index validation and partial staging/cross-project target semantics; modified-only scanning is not staged validation. Replace or separate current .githooks/pre-commit mutating stash/fmt/add/checkout workflow with read-only validation and use the unified gate in this project. Existing local core.hooksPath=.githooks is not new authorization to install/change Git config. Test clean/failing exits, unreadable/corrupt/incomplete inputs, and exact no-write/index/config/stash invariants including partially staged files. Keep hook installation permission-gated. DEV-15 supplies dependency checker; ordinary scan writes and dry-run findings currently exit zero, so existing commands alone are not a complete pre-commit gate.
-tags:
-- live-pending
 history:
 - at: 2026-10-23T00:02:51.786860+00:00
   actor: mallox
@@ -2191,3 +2189,9 @@ history:
   - field: assignee
     old: mallox
     new: none
+- at: 2026-12-03T15:56:45.829264+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

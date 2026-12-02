@@ -1457,8 +1457,10 @@ fn sse_project_changed_emitted_on_fs_change() {
 
     // Open SSE stream with project filter and kinds=project_changed
     let (mut sse, leftover) = open_sse(port, "debounce_ms=0&kinds=project_changed&project=DEMO&ready=1");
-    // Drain the ready event if present
-    let _ = read_sse_events(&mut sse, 1, Duration::from_millis(500), leftover);
+    // DEV-989: wait for the ready event, so it can't arrive after the file
+    // change and pass for the first project_changed event.
+    let ready = read_sse_until(&mut sse, WATCH_EVENT_DEADLINE, leftover, |events| events.iter().any(|(kind, _)| kind == "ready"));
+    assert!(ready.iter().any(|(kind, _)| kind == "ready"), "no ready event: {ready:?}");
 
     // Give the watcher a moment to start listening, then create a YAML file
     std::thread::sleep(Duration::from_millis(60));
@@ -1469,7 +1471,7 @@ fn sse_project_changed_emitted_on_fs_change() {
     std::fs::write(&file_path, b"title: From watcher updated\n").unwrap();
 
     // Read one project_changed event
-    let events = read_sse_events(&mut sse, 1, Duration::from_millis(2000), Vec::new());
+    let events = read_sse_until(&mut sse, WATCH_EVENT_DEADLINE, Vec::new(), |events| !events.is_empty());
     assert!(!events.is_empty(), "expected a project_changed event from watcher, got: {events:?}");
     let (kind, data) = &events[0];
     assert_eq!(kind, "project_changed", "unexpected event kind: {kind}");

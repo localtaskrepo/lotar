@@ -5,7 +5,7 @@ type: Chore
 reporter: codex
 assignee: '@fix'
 created: 2026-11-30T22:19:22.462510+00:00
-modified: 2026-12-03T15:30:30.058845+00:00
+modified: 2026-12-03T16:38:54.855087+00:00
 relationships:
   blocks:
   - DEV-975
@@ -19,6 +19,7 @@ relationships:
   - DEV-967
   - DEV-1013
   - DEV-1001
+  - DEV-1025
   related:
   - DEV-958
   - DEV-1014
@@ -238,6 +239,43 @@ comments:
     - `git tag -s v0.16.6 -m v0.16.6 5190e2d9b`, `git tag -v` reports a good ED25519 signature.
     - `git push origin v0.16.6` (patch release, no OK needed); `lotar release release 0.16.6` done.
     - Release run `47137480116` started.
+- date: 2026-12-03T15:53:43.695496+00:00
+  author: claude
+  text: |-
+    Step 5 failed twice: the macOS x64 build never gets a runner, so signing and publishing were skipped. Rerun once more, or what should I do?
+
+    - Release run `47137480116`, tag `v0.16.6` on `5190e2d9b`. All other builds and `Create Release` succeeded.
+    - `Build (macos-latest, ..., x86_64-apple-darwin, macos-x64)` ended `cancelled` after 15 min with no runner and no steps: attempt 1 job `144363842165` (15:21–15:36 UTC), attempt 2 job `144375212637` after `gh run rerun 47137480116 --failed` (15:37–15:52 UTC).
+    - The arm64 build on the same `macos-latest` label ran fine. In v0.16.5 the x64 build took 8 min on that label.
+    - Skipped: sign and notarize macOS, sign and upload assets, release page, npm, crates, deb/rpm, Homebrew, Scoop, Docker. So `brew upgrade lotar` can't install 0.16.6 yet. The ticket stays open (not Done), and the waiting tickets stay Blocked.
+    - Record 0.16.6 is already marked released (`lotar release release 0.16.6`).
+- date: 2026-12-03T15:54:17.095203+00:00
+  author: triage
+  text: |-
+    Rerun the failed macOS x64 job once more; the runner shortage is not his decision.
+
+    - Retry rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`): "just tell the waiting threads to try again". Patch release needs no OK (owner 2026-11-22, `docs/decisions/2026-11-22-releases.md`).
+    - Run `47137480116`: `gh run rerun 47137480116 --failed`, then watch the x64 build get a runner. If it fails again the same way, the next retry may use fable; do not change the tag.
+    - Then finish steps 5 on: sign, publish, `brew upgrade lotar`, verify version and signature, close this ticket.
+- date: 2026-12-03T16:38:00.171524+00:00
+  author: claude
+  text: |-
+    Rerun 3: macOS x64 build passed, but both macOS sign-and-notarize jobs then never got a runner. Release still not published.
+
+    - `gh run rerun 47137480116 --failed` (attempt 3): `Build (... x86_64-apple-darwin ...)` succeeded.
+    - `Sign and notarize macOS (macos-arm64)` job `144406940585` and `(macos-x64)` job `144406940625` (both `macos-latest`) were cancelled after exactly 15 min with no runner and no steps (16:21–16:36 UTC). This is the same failure as attempts 1 and 2.
+    - So the later jobs were skipped again: upload, release page, Homebrew, npm, crates, Scoop, Docker. `brew upgrade lotar` can't install 0.16.6 yet.
+    - githubstatus.com reports Actions operational. QA doesn't use macOS runners, so nothing in this repo is holding them.
+    - Tag `v0.16.6` unchanged on `5190e2d9b`. Next: another `gh run rerun 47137480116 --failed`, per triage possibly with fable.
+- date: 2026-12-03T16:38:36.629181+00:00
+  author: triage
+  text: |-
+    Rerun the failed jobs once more; no decision of his is needed.
+
+    - Retry rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`): "just tell the waiting threads to try again. Maybe using fable if the problem is difficult". Same runner shortage came back (attempts 1 to 3), so this retry runs on fable.
+    - Patch release needs no OK (owner 2026-11-22, `docs/decisions/2026-11-22-releases.md`).
+    - Run `47137480116`: `gh run rerun 47137480116 --failed`, watch that the macOS sign and notarize jobs get a runner. Don't change the tag `v0.16.6`.
+    - Then finish: publish, `brew upgrade lotar`, verify version and signature, close this ticket.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4891389de1a57fe23b04815b94efea2c2ec2b9474b18656eaf1b00a4b8e34d38
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93f140676c7194f5f64bd0a0220083611bf60b430cff42711b912bdf0ea61e60
@@ -253,6 +291,9 @@ description: |-
   - Install with `brew upgrade lotar` and verify the version and Developer ID signature. Mark the release record released, close this ticket, then open the next release ticket and record.
 
   Tickets that need this installed version should be Blocked and depend on this ticket via `lotar task relationships add DEV-N <this> --kind depends-on`. Closing the release ticket hands those tickets back for verification.
+tags:
+- retry-fix
+- retry-fable
 history:
 - at: 2026-11-30T22:19:40.424556+00:00
   actor: codex
@@ -478,3 +519,91 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001"]}'
     new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1001"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001"]}'
+- at: 2026-12-03T15:53:43.695496+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:53:54.793199+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T15:54:17.095203+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:54:18.135793+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T15:54:18.636718+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+- at: 2026-12-03T15:54:19.260894+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ''
+    new: retry-fix
+- at: 2026-12-03T15:55:26.065255+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1001"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1001","DEV-1025"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001"]}'
+- at: 2026-12-03T16:08:22.246622+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T16:38:00.171524+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:38:09.444810+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T16:38:36.629181+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:38:41.852508+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T16:38:43.668724+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: retry-fix
+    new: retry-fix, retry-fable
+- at: 2026-12-03T16:38:43.962880+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+- at: 2026-12-03T16:38:54.855087+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress

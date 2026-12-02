@@ -1,11 +1,10 @@
 title: Implement ownership-registered staging and explicit temp maintenance
-status: HelpNeeded
+status: WontDo
 priority: Low
 type: Feature
 reporter: mallox
-assignee: '@fix'
 created: 2026-10-13T21:07:27.638816+00:00
-modified: 2026-12-03T10:51:06.329453+00:00
+modified: 2026-12-03T16:18:09.302518+00:00
 relationships:
   related:
   - DEV-293
@@ -55,8 +54,22 @@ comments:
     choice:
     - park
     note: 'Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-893)'
+- date: 2026-12-03T16:18:01.675672+00:00
+  author: claude
+  text: |-
+    Parked as WontDo, as answered in INBOX-893.
+
+    - Leftover `.<name>.tmp-*` and `.lotar-scan-*` files stay rare and harmless; nothing sweeps them.
+    - Design stays in `docs/developers/task-model.md#atomic-temp-maintenance-design-dev-84` for a later pickup.
+    - No code changed, no commits on `agent/DEV-110`.
+  report:
+    checks:
+    - command: none
+      result: not_run
+      reason: no code change, ticket parked
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A346111f0a699e5132eae17db173a137b51e5209f42a93a6ab6ba4543f1ea60ff
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad76934fa6489e03330b3fa71fc94bb4bb2fff0ebde967386450e97493b478793
 description: Implementation follow-up to DEV-84 design in docs/developers/task-model.md#atomic-temp-maintenance-design-dev-84. The design is not a shipped collector or permission to delete existing data. Implement explicit typed workspace/parent/purpose ownership context, private versioned per-write capsules, two-phase payload-identity registration, held lifetime lease, and stable workspace gate across registration/publication/retirement. Cover task/sprint/config/init/journal producers and scanner outer staging; preserve existing domain locks, callback/source validation, permissions and recovery semantics. Default inspection must open existing data only, never initialize roots, create/truncate locks, sweep directories, or persist reports. Legacy PID/counter and .lotar-scan files remain report-only; never retrofit proof. Any future apply mode requires separate human safety review and natively tested handle/identity, symlink/reparse/hardlink, locking and ACL backends; unavailable proof means report-only, never force/sweep. Journal data/purpose, ordinary storage/source locks, unknown formats/entries/roots and uncertain recovery stay protected. Implement deterministic isolated barriers/child-crash cases from DEV-84 matrix, including active lockless config and source outer-stage lifetime, mixed writer/collector lock ordering and stale-lease retirement. Validate all Linux/Windows cases and full lint/test/fresh-build smoke gates before enabling apply. Do not run maintenance against real workspace/system temp data as part of implementation. Keep REST/CLI contracts synchronized if new surfaces are added.
 history:
 - at: 2026-10-13T21:13:16.886274+00:00
@@ -122,3 +135,26 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-03T16:17:48.255672+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T16:17:51.812933+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad76934fa6489e03330b3fa71fc94bb4bb2fff0ebde967386450e97493b478793
+- at: 2026-12-03T16:18:01.675672+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:18:09.302518+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: WontDo
+  - field: assignee
+    old: '@fix'

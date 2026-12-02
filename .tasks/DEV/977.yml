@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-03T15:49:00.294546+00:00
+modified: 2026-12-03T15:56:44.962072+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1471,7 +1471,6 @@ description: |-
 
   dyson is ready meanwhile: same t3 (0.1.13), claude and codex signed in, /Users/mallox/Development and /Volumes/Builds/jobs exist there owned by agent, git identity set.
 tags:
-- live-pending
 - review-returned
 - job-paused
 history:
@@ -3030,3 +3029,9 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T15:56:44.962072+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, review-returned, job-paused
+    new: review-returned, job-paused

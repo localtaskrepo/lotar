@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-03T13:21:08.576223+00:00
+modified: 2026-12-03T15:56:57.107247+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -23,6 +23,7 @@ relationships:
   - DEV-988
   - DEV-991
   - DEV-1008
+  - DEV-1016
 comments:
 - date: 2026-12-01T20:08:43.722045+00:00
   author: claude
@@ -2089,7 +2090,6 @@ description: |-
 
   Only the rollout waits on DEV-977 (a host limited to named repositories); the code does not.
 tags:
-- live-pending
 - review-returned
 - review-returned-twice
 history:
@@ -4159,3 +4159,15 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-03T15:56:45.441600+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, review-returned, review-returned-twice
+    new: review-returned, review-returned-twice
+- at: 2026-12-03T15:56:57.107247+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016"]}'

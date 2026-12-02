@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T10:50:54.250361+00:00
-modified: 2026-12-03T15:42:45.059721+00:00
+modified: 2026-12-03T16:11:59.993055+00:00
 relationships:
   related:
   - DEV-963
@@ -137,6 +137,33 @@ comments:
       result: not_run
       reason: DEV-797 merge gates
     next: Limit worktree probes to T3 jobs and isolate failed listings by server. Add regressions for both paths.
+- date: 2026-12-03T16:11:48.835255+00:00
+  author: claude
+  text: |-
+    Both second-round findings fixed (`20d00be05`, amended).
+
+    - Review read HEAD `4de1e4f51`: correct commit
+    - Listing per server: `resumed::list_threads` now returns a `Listing` with the threads of every server that listed and the CLIs that couldn't; `None` only when no server listed
+    - `kept::settle` drops threads whose job's server couldn't list (`Listing::lists_job`) before it counts an unlisted thread as settled; resumed takeovers/stops and superseded settles only act on listed threads, so a healthy profile server keeps working beside a failing global one
+    - Regression `a_failing_server_leaves_the_threads_of_a_healthy_profile_server_listed` (`kept.rs`): failing global `agents.toml` command, healthy profile command; fails without the fix
+    - Worktree check `finished_job_worktree` probes only `t3` jobs' threads; regression `the_worktree_check_runs_no_command_of_a_finished_non_t3_job` shows a finished codex job's custom profile command no longer runs; fails without the fix
+  report:
+    commits:
+    - hash: 20d00be05
+      what: per-server T3 thread listing; worktree check reads only t3 jobs' threads
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 363 tests
+    - command: cargo nextest run --workspace -E 'test(/t3|kept|resumed|settle|worktree/)'
+      result: passed
+      reason: 155 tests
+    - command: T3 profile with /bin/sh command end to end
+      result: not_run
+      reason: harnessmux 0.5.0 thread show drops cli.args until HARN-43 lands
+    next: Review again; live profile check after lotar picks up a harnessmux with HARN-43
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea43f43b056ebfa37630b5c13919c74a5a518a5393f6bd6b841e485be349b1e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af11012151177a5586be2cb3fb75a4705f6b1c632a2eb3e0a14243ebb4329c8af
@@ -265,3 +292,22 @@ history:
   - field: tags
     old: health, review-returned, review-blocked
     new: health, review-returned, review-returned-twice
+- at: 2026-12-03T16:08:17.438821+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T16:11:48.835255+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:11:59.993055+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

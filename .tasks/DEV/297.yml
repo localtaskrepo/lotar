@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-03T10:59:21.920286+00:00
+modified: 2026-12-03T15:56:45.521154+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1388,8 +1388,6 @@ description: |-
   - 'lotar git link' (or a shipped post-commit hook) that adds a commit reference to every ticket ID found in the commit message, idempotent (no-op if already present, so no history entry or modified bump);
   - 'lotar task commits <ID>' listing both kinds: commits touching the file and commits referencing the ID.
   Workaround today: a post-commit hook calling 'lotar task reference add link <ID> <github commit URL>'.
-tags:
-- live-pending
 history:
 - at: 2026-11-11T23:37:13.269882+00:00
   actor: claude
@@ -2844,3 +2842,9 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T15:56:45.521154+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

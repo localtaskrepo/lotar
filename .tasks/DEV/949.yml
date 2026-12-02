@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-11-29T20:38:31.538515+00:00
-modified: 2026-12-03T03:11:15.519337+00:00
+modified: 2026-12-03T15:56:46.122358+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -4651,7 +4651,6 @@ description: |-
   - [ ] A question that differs in text or keys, or repeats an answered or withdrawn one, is posted.
   - [ ] docs/help/comment.md describes it.
 tags:
-- live-pending
 - waits
 history:
 - at: 2026-11-29T20:38:31.911970+00:00
@@ -9838,3 +9837,9 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-03T15:56:46.122358+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits
+    new: waits

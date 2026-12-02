@@ -1,18 +1,56 @@
 title: Document relationship history compaction in repair API schemas
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: codex
-assignee: '@fix'
+assignee: '@review-light-after-claude'
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-03T13:16:17.449829+00:00
+modified: 2026-12-03T16:24:33.136852+00:00
 relationships:
   related:
   - DEV-1001
+comments:
+- date: 2026-12-03T16:24:21.005384+00:00
+  author: claude
+  text: |-
+    REST and MCP repair contracts now describe batch history compaction.
+
+    - `docs/openapi.json`: `/api/relationships/repair` description and `RelationshipRepairRequest.issue_ids` say omitted/empty `issue_ids` also compacts legacy relationship history on writable active tasks (local root, project scope), so `changed_tasks` can list tasks without diagnostics; modified time and entry timestamps/authors stay; given `issue_ids` compacts no history
+    - `crates/lotar-lib/src/mcp/server/tools.rs`: `relationship_repair` and its `issue_ids` say the same
+    - Checked against `selected_repair_plan` and `compact_history` in `crates/lotar-tasks/src/services/relationships.rs`; `docs/help/mcp-tools.md` and `docs/help/task.md` already said this
+    - Added a `## Done when` checklist to the ticket
+    - No guidance correction
+  report:
+    commits:
+    - hash: a59e2e224
+      what: REST and MCP repair descriptions explain batch history compaction
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/mcp|openapi|dev15_relationship_transport|dev82_contract/)'
+      result: passed
+      reason: 181 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcba06d79b4d7de4a5aad279b62701fe10a3edd3b4ff5e5c36d23f1164e21c4c
 description: |-
   Found in review of DEV-1001 at 6f94eaf6c. Batch relationship repair now includes history-only changes in the revision-guarded preview and apply, even when there are no relationship diagnostics. The REST operation description (docs/openapi.json:94) and MCP tool description (crates/lotar-lib/src/mcp/server/tools.rs:220) both still say repair only handles assertion repairs.
 
-  Done when both advertised contracts explain that omitted or empty issue_ids also compacts old history on writable active tasks, that these tasks can appear in changed_tasks without diagnostics, and that supplying issue IDs keeps the existing selected-repair behavior. Verify the descriptions against the batch and selected repair paths and run the relevant contract checks.
+  ## Done when
+
+  - [ ] REST `POST /api/relationships/repair` description and `RelationshipRepairRequest.issue_ids` (docs/openapi.json) say: omitted or empty `issue_ids` also compacts old relationship history on writable active tasks in the local tasks root and project scope.
+  - [ ] Both say such tasks can appear in `changed_tasks` without any diagnostic, and that their modified time and entry timestamps/authors stay as they were.
+  - [ ] Both say supplying `issue_ids` keeps the selected-repair behavior: no history compaction.
+  - [ ] MCP `relationship_repair` tool description and its `issue_ids` description (crates/lotar-lib/src/mcp/server/tools.rs) say the same.
+  - [ ] Wording matches `selected_repair_plan` / `compact_history` in crates/lotar-tasks/src/services/relationships.rs; openapi contract tests and MCP tool tests pass.
+tags:
+- small-diff
 custom_fields:
   finding: contract:relationship-repair-history-compaction
 history:
@@ -21,3 +59,51 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-03T16:21:05.990861+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T16:21:08.278599+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcba06d79b4d7de4a5aad279b62701fe10a3edd3b4ff5e5c36d23f1164e21c4c
+- at: 2026-12-03T16:21:28.766246+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found in review of DEV-1001 at 6f94eaf6c. Batch relationship repair now includes history-only changes in the revision-guarded preview and apply, even when there are no relationship diagnostics. The REST operation description (docs/openapi.json:94) and MCP tool description (crates/lotar-lib/src/mcp/server/tools.rs:220) both still say repair only handles assertion repairs.
+
+      Done when both advertised contracts explain that omitted or empty issue_ids also compacts old history on writable active tasks, that these tasks can appear in changed_tasks without diagnostics, and that supplying issue IDs keeps the existing selected-repair behavior. Verify the descriptions against the batch and selected repair paths and run the relevant contract checks.
+    new: |-
+      Found in review of DEV-1001 at 6f94eaf6c. Batch relationship repair now includes history-only changes in the revision-guarded preview and apply, even when there are no relationship diagnostics. The REST operation description (docs/openapi.json:94) and MCP tool description (crates/lotar-lib/src/mcp/server/tools.rs:220) both still say repair only handles assertion repairs.
+
+      ## Done when
+
+      - [ ] REST `POST /api/relationships/repair` description and `RelationshipRepairRequest.issue_ids` (docs/openapi.json) say: omitted or empty `issue_ids` also compacts old relationship history on writable active tasks in the local tasks root and project scope.
+      - [ ] Both say such tasks can appear in `changed_tasks` without any diagnostic, and that their modified time and entry timestamps/authors stay as they were.
+      - [ ] Both say supplying `issue_ids` keeps the selected-repair behavior: no history compaction.
+      - [ ] MCP `relationship_repair` tool description and its `issue_ids` description (crates/lotar-lib/src/mcp/server/tools.rs) say the same.
+      - [ ] Wording matches `selected_repair_plan` / `compact_history` in crates/lotar-tasks/src/services/relationships.rs; openapi contract tests and MCP tool tests pass.
+- at: 2026-12-03T16:24:20.944902+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-03T16:24:21.005384+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:24:33.136852+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

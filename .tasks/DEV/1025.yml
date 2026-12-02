@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T14:18:32.806763+00:00
-modified: 2026-12-03T15:29:45.246419+00:00
+modified: 2026-12-03T15:55:29.316248+00:00
 relationships:
+  depends_on:
+  - DEV-960
   related:
   - standards:STD-533
   - DEV-797
@@ -198,6 +200,32 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-03T15:52:55.837966+00:00
+  author: claude
+  text: |-
+    Merged and pushed as `dfa11dd0d` on `main`.
+
+    - lotar's merge failed because two tests counted a repeated rule comment, which DEV-1025 now writes once a day. Updated both in the ticket's commit:
+      - `crates/lotar-lib/tests/dev584_usage_limit_pause_test.rs`: two pauses now leave one `paused: t3` comment (2 tests).
+      - `crates/lotar-lib/tests/dev60_shared_mutation_test.rs`: the rule's text now names `${{ticket.references[*]}}`, so each firing writes its own text and the test still counts firings.
+    - A `cargo nextest run --workspace --no-fail-fast` run found no other failures (2756 of 2757 passed before the fix).
+    - Rebased onto `f2cdb832b` (DEV-1001), ran `npm ci`, then `lint:agent`, `test:agent` and `smoke`: all passed on `98b027439`.
+    - Fast-forwarded main and amended the pending `.tasks` changes into the commit (`dfa11dd0d`), then pushed. No rule or config files changed, so no `lotar trust` was needed.
+  report:
+    commits:
+    - hash: dfa11dd0d
+      what: DEV-1025 dedupes repeated automation comments; two tests updated for it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Completion rule runs delivery (release live step for lotar)
+- date: 2026-12-03T15:55:29.316248+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A569627a4d6c9013ae820adc82a814ba3df0b93b44896a03b4a280e058fa4c489
 description: |-
@@ -228,7 +256,7 @@ description: |-
   - [ ] `docs/help/automation.md` says so under the `comment` action.
   - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
 tags:
-- review-returned
+- live-pending
 history:
 - at: 2026-12-03T14:18:33.414160+00:00
   actor: claude
@@ -440,3 +468,23 @@ history:
   - field: relationships
     old: '{"related":["standards:STD-533","DEV-797","DEV-89"]}'
     new: '{"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+- at: 2026-12-03T15:52:55.837966+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:53:03.599318+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending
+- at: 2026-12-03T15:55:26.060948+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+    new: '{"depends_on":["DEV-960"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+- at: 2026-12-03T15:55:29.316248+00:00
+  actor: automation
+  changes:
+  - field: comment_added

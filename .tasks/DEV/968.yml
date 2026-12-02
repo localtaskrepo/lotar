@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-01T16:34:22.516822+00:00
-modified: 2026-12-03T06:31:53.157833+00:00
+modified: 2026-12-03T15:56:45.898356+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1019,7 +1019,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 - waits
 custom_fields:
   finding: relationships:dev-backlog
@@ -2126,3 +2125,9 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-03T15:56:45.898356+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending, waits
+    new: health, small-diff, waits

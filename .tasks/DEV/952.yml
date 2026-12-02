@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-03T13:36:58.093584+00:00
+modified: 2026-12-03T15:56:57.096688+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -15,6 +15,7 @@ relationships:
   - DEV-969
   - DEV-297
   - DEV-992
+  - DEV-1016
 comments:
 - date: 2026-11-30T23:45:19.720755+00:00
   author: automation
@@ -493,7 +494,6 @@ description: |-
   - [ ] docs/help/comment.md describes it with an example.
 tags:
 - ui
-- live-pending
 - review-returned
 - review-returned-twice
 history:
@@ -1049,3 +1049,15 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T15:56:45.369974+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, live-pending, review-returned, review-returned-twice
+    new: ui, review-returned, review-returned-twice
+- at: 2026-12-03T15:56:57.096688+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"related":["DEV-951","DEV-274","DEV-969","DEV-297","DEV-992"]}'
+    new: '{"depends_on":["standards:STD-451"],"related":["DEV-951","DEV-274","DEV-969","DEV-297","DEV-992","DEV-1016"]}'

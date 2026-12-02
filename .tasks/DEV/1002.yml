@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-03T15:20:21.833890+00:00
+modified: 2026-12-03T16:04:59.234050+00:00
 relationships:
   related:
   - DEV-997
@@ -288,6 +288,36 @@ comments:
       result: not_run
       reason: DEV-797 merge gate
     next: Fix saved log invalidation, status validation and creation-time parity, with HTTP regressions.
+- date: 2026-12-03T16:04:48.225887+00:00
+  author: claude
+  text: |-
+    Fixed the three saved-job miscounts; amended as `31ed6c62f`.
+
+    - **Replaced logs** (`activity.rs`): the cache keeps the file's inode and the last 64 bytes it read. It resumes from its offset only when the inode is unchanged, the file grew and those bytes are still there. Otherwise it reads the log again from the start. Regression: a cached $0.25 cancellation, replaced by renaming a longer $1.25 completion over it, now shows the completion.
+    - **Unknown status**: a status line counts only when it is one of `AgentJobStatus`'s statuses (pause included) and has a valid date. Regression: appending `invalid-status` to a completed job keeps finished 1 and $0.25.
+    - **Queued run time**: both the live record and the saved log now count a run from `queued_at`, else `created_at`. `init_job_log` already writes the live record's `queued_at` into the header, so old logs count the same. I left the header's `created_at` (its start time) as is, because `/api/jobs` shows it. Regression: a run queued 25 h ago and started 5 min ago counts its completion but adds no run to the hourly or per-ticket counts.
+    - The extended `dev881_status_feed_test.rs` failed on `c14c413d2`'s reader. With only the queue-time rule patched in, it still failed on the unknown status. It passes now.
+    - `serve.md`, `api_types.rs` and `openapi.json` describe the queue-time rule.
+  report:
+    commits:
+    - hash: 31ed6c62f
+      what: status feed with the second round of review fixes
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev881 openapi status
+      result: passed
+      reason: 87 tests
+    - command: cargo nextest run -p lotar-agent agent_queue_service agent_hosts agent_log
+      result: passed
+      reason: 51 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Review 31ed6c62f again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
@@ -303,7 +333,6 @@ description: |-
   - [ ] `questions_24h` counts structured, non-deleted question comments by ticket, including answered questions and tickets that no longer wait. Plain comments and answers do not add to the count. The window rolls even when nothing is edited.
   - [ ] `docs/help/serve.md`, the Rust and TypeScript types, and OpenAPI document the additions so STAF-37 can replace its `/api/jobs` polling once the feed is installed. Existing clients can ignore new fields. The feed does not call the full job-list path or return job logs, summaries or question text.
 tags:
-- live-pending
 - review-returned
 - review-returned-twice
 history:
@@ -548,3 +577,28 @@ history:
   - field: tags
     old: live-pending, review-returned, review-blocked
     new: live-pending, review-returned, review-returned-twice
+- at: 2026-12-03T15:56:45.093275+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, review-returned, review-returned-twice
+    new: review-returned, review-returned-twice
+- at: 2026-12-03T16:00:53.657013+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T16:04:48.225887+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:04:59.234050+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

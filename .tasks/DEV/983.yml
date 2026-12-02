@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-03T03:07:16.211106+00:00
+modified: 2026-12-03T15:56:46.278079+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1604,7 +1604,6 @@ description: |-
   Done: a hosted review either gets a working lotar (CLI or MCP forward) or its final reply is posted to the ticket, and a blocking verdict blocks the merge.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: review-verdict:hosted-review-no-cli
 history:
@@ -3341,3 +3340,9 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-03T15:56:46.278079+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

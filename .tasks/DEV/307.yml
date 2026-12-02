@@ -1,11 +1,11 @@
 title: Board view columns overflow not handled well
-status: HelpNeeded
+status: Reviewing
 priority: Low
 type: Bug
 reporter: mallox
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-03T13:21:22.368544+00:00
+modified: 2026-12-03T16:24:12.557176+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -16,6 +16,8 @@ relationships:
   - DEV-962
   - DEV-977
   - DEV-988
+  - DEV-1016
+  - DEV-972
 comments:
 - date: 2026-12-01T16:15:49.537873+00:00
   author: claude
@@ -1383,14 +1385,40 @@ comments:
 - date: 2026-12-03T06:30:31.853393+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-307 yet. DEV-307 waits for DEV-988.'
+- date: 2026-12-03T16:24:03.068059+00:00
+  author: claude
+  text: |-
+    Prerequisite cleared: main has the dev892 test fix, so DEV-307 is ready to merge unchanged.
+
+    - DEV-988 closed as a duplicate (owner picked DEV-972); main carries the fix in `bf17ac289`.
+    - `agent/DEV-307` (`595871fec`) merges cleanly onto main `dfa11dd0d` (`git merge-tree`); its diff is only `view/components/BoardColumnsDialog.vue`, its unit test and a smoke test.
+    - `npx vitest run --config view/vitest.config.ts BoardColumnsDialog`: 8 passed.
+  report:
+    commits:
+    - hash: 595871fec
+      what: board columns dialog scrolls sideways with a mouse wheel
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts BoardColumnsDialog
+      result: passed
+      reason: 8 tests
+    - command: npm run lint
+      result: not_run
+      reason: branch unchanged since lint passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge agent lands agent/DEV-307 on main
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaefe3355e4ac1d973bed286fd611593efe8c1af8e0acdcf92900ae885806bde4
 - attachment: DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
 - attachment: DEV-307-after.5586967c227e53fad388703873fd65d0.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad41dc4e55c6fe5557ef2b34238898ccea76df950bd4a6ea3a4e0290d93936cf8
 description: 'When you try to configure the board view and have a lot of columns, there is no easy way to scroll to the right with a normal mouse to manage the states at the right of the board. '
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-01T16:15:49.462879+00:00
   actor: claude
@@ -2855,3 +2883,45 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-03T15:56:46.493553+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui
+- at: 2026-12-03T15:56:57.091517+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-949","DEV-950","DEV-961","DEV-962","DEV-977","DEV-988"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-949","DEV-950","DEV-961","DEV-962","DEV-977","DEV-988","DEV-1016"]}'
+- at: 2026-12-03T16:23:26.426505+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T16:23:29.180781+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad41dc4e55c6fe5557ef2b34238898ccea76df950bd4a6ea3a4e0290d93936cf8
+- at: 2026-12-03T16:24:03.068059+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:24:03.752704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-949","DEV-950","DEV-961","DEV-962","DEV-977","DEV-988","DEV-1016"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-949","DEV-950","DEV-961","DEV-962","DEV-977","DEV-988","DEV-1016","DEV-972"]}'
+- at: 2026-12-03T16:24:12.557176+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

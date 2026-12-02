@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-01T16:37:58.761934+00:00
-modified: 2026-12-03T15:30:50.112274+00:00
+modified: 2026-12-03T16:08:11.286788+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1042,6 +1042,38 @@ comments:
       result: not_run
       reason: full suites run at merge per DEV-797
     next: Rework both findings and rerun the targeted checks before review.
+- date: 2026-12-03T16:07:58.213031+00:00
+  author: claude
+  text: |-
+    Fixed both review findings; the review read HEAD `d9b5a10ec`, now amended to `1024f4728`.
+
+    - Untracked, unignored projects: `link_mentions` (`crates/lotar-tasks/src/services/relationships.rs`) now asks `git ls-files -- <project dir>` whether git tracks the project, in place of `git check-ignore`. A task in a tracked project links no task in an ignored or never-added project, and the other way round. Without git or a repo, every project counts as tracked
+    - Regression: `mentions_skip_untracked_projects` adds an ignored `LOC` and a never-added `NEW` next to tracked `RL`. It failed on the old code (`RL-1` linked `NEW-1`) and passes now
+    - Gitless: the test moved into a `git_required` module and calls `require_git()`. The `gitless` profile no longer selects it
+    - Trade-off: a new project's tasks link tracked tasks only once the project is committed. Both help pages say so (`docs/help/task.md`, `docs/help/config-reference.md`)
+  report:
+    commits:
+    - hash: 1024f4728
+      what: mention linking checks whether git tracks the target's project, not whether it ignores it
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(dev16_dev7) | test(relationship) | test(mention)'
+      result: passed
+      reason: 48 tests
+    - command: cargo nextest run -p lotar-tasks -E 'test(relationship)'
+      result: passed
+      reason: 65 tests
+    - command: npm run -s lint
+      result: passed
+    - command: cargo nextest list --profile gitless
+      result: passed
+      reason: the new test is not selected
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: Review again, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e6f2b74f2057c907752b266a682f72f407814318ba7a5576d0bfa79f7a121ed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A441f9e892841dcdceb397e0a6fb83716c2365d209423da7c81363bc4b6b5e2a2
@@ -2202,3 +2234,22 @@ history:
   - field: tags
     old: health, review-blocked
     new: health, review-returned
+- at: 2026-12-03T16:04:09.560696+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T16:07:58.213031+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:08:11.286788+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

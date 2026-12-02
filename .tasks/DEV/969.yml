@@ -1,11 +1,11 @@
 title: A merge job's end work runs 10+ min after agent_job_completed and never logs an end
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-01T16:34:33.223475+00:00
-modified: 2026-12-03T15:49:21.442863+00:00
+modified: 2026-12-03T16:00:29.427320+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2424,6 +2424,36 @@ comments:
       result: not_run
       reason: merge gates
     next: Capture or reproduce the blocked finalization, bound the wait and verify the terminal job log, and reconcile the timeout with DEV-963.
+- date: 2026-12-03T16:00:15.022474+00:00
+  author: claude
+  text: |-
+    Review findings fixed in `660a2b9f2`: hosted T3 calls time out, the job-end sweep has a total budget, and a hung call is tested through a real job's end.
+
+    - **Hosted calls** (`t3_thread_api.rs`): the three ssh calls in `with_remote_session` (read runtime, `t3 auth session issue`, `revoke`) now use the new `Ssh::run_within` (`agent_hosts.rs`) with the 60 s CLI limit. Test: `a_hosted_call_that_hangs_is_stopped_at_its_timeout` routes a thread to a fake ssh that sleeps.
+    - **Sweep budget** (`kept.rs`): `settle_now` gives the sweep 3 min, listing included. Each settle waits at most the time left, and no new settle starts after the deadline. The periodic look settles the rest and has no budget (`None`). Worst case is about 3 min plus one internal-API settle, down from 2 min per thread.
+    - **Through finalization** (`dev626_resumed_t3_threads_test.rs`): the fake `t3 thread show` hangs 20 s once an end rule ran. `a_hung_t3_code_call_ends_the_end_work_with_lines_in_the_job_log` checks the saved job log for `…did not answer within 500ms` and checks that its last line is `The job's end work took …: settling its T3 Code thread …`. `settling_kept_threads_as_a_job_ends_stops_at_its_budget` hangs 3 kept threads and allows at most 1 timeout. Without their fix, the first test fails (20.3 s) and the second fails (3 timeouts). The test-only knobs `LOTAR_TEST_T3_LIMIT_MS` and `LOTAR_TEST_END_WORK_REPORT_MS` follow `LOTAR_TEST_MOVED_ON_GRACE_MS`. All three tests are in the `wall-clock` group.
+    - **Wait not proven:** the comments no longer claim the cause. `settle_session` now calls harnessmux's settle "a candidate … the unsymbolized sample doesn't prove it (DEV-984)". Proving the 13-minute incident needs a symbolized sample or a live repeat. The new `still runs <step>` and `took` lines name the step the next time it happens. DEV-984 tracks that.
+    - **Conflict with DEV-963:** rebased onto main `f2cdb832b`. `t3`/`t3_within` keep the `prefix` argument from `e645e38c7`, and the timeout test passes `&[]` for it.
+    - **Not addressed:** harnessmux 0.5.0 starts `t3 thread show` without `kill_on_drop`. When lotar gives up, that process keeps running until it ends by itself. It no longer holds the job, so this is an upstream follow-up.
+  report:
+    commits:
+    - hash: 660a2b9f2
+      what: bound hosted T3 calls, budget the job-end kept-thread sweep, end-to-end tests, rebased on main f2cdb832b
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest (lotar-agent t3_thread_api, agent_hosts, end_work, agent_job_service, agent_runner; integration dev626, dev503, dev797, dev901, hosted: 295 tests)'
+      result: passed
+    - command: both new dev626 tests fail without their fix
+      result: passed
+      reason: 20.3s hang without the settle limit; 3 timed-out settles without the budget
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: live merge job on standards
+      result: not_run
+      reason: needs a merge after DEV-972; DEV-984 confirms from the log lines
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaabda19eeb28831ee85c9dab19d06a8170ca92b1adf2438cf81ea518930b8e09
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aea0cd04cfd439e11003b8c739df972e9ca53a9644a3f98c5898961ad0c86ce62
@@ -2450,7 +2480,6 @@ description: |-
 tags:
 - health
 - agents
-- live-pending
 - review-returned
 - review-returned-twice
 custom_fields:
@@ -5026,3 +5055,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff1d074a350d37b053dfec5ec3432a65a590f182efe11ef0206a05e10d8b1d6b
+- at: 2026-12-03T15:56:44.885889+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents, live-pending, review-returned, review-returned-twice
+    new: health, agents, review-returned, review-returned-twice
+- at: 2026-12-03T16:00:15.022474+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:00:29.427320+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

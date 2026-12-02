@@ -1,21 +1,40 @@
 title: 'Check DEV-1015: a merge handed back to mallox keeps no live-pending tag'
-status: Blocked
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-03T06:34:17.699486+00:00
-modified: 2026-12-03T06:34:19.725357+00:00
+modified: 2026-12-03T15:57:09.917539+00:00
 due_date: 2026-12-09
 relationships:
   depends_on:
   - DEV-1015
   related:
   - DEV-1015
+  - DEV-307
+  - DEV-898
+  - DEV-950
+  - DEV-952
+  - DEV-966
+  - DEV-972
+  - DEV-978
+  - DEV-989
 comments:
 - date: 2026-12-03T06:34:19.725357+00:00
   author: automation
   text: 'The @fix job waits for its open prerequisites: DEV-1015. It starts once they are done.'
+- date: 2026-12-03T15:56:56.646118+00:00
+  author: claude
+  text: |-
+    Done: no handed-back merge carries `live-pending` any more. The fix needed no file change: 24 tickets kept the tag from hand-backs before DEV-1015 landed, and I removed it.
+
+    - `lotar list 'tag:live-pending status:HelpNeeded'` found DEV-952, DEV-978, DEV-307 and DEV-898. Each got the tag from a merge hand-back on 12-02 (`status Merging → HelpNeeded`), before `121d8934e`.
+    - No merge has handed a ticket back since `121d8934e` (12-03 13:57Z), so the new rule has not run yet. DEV-1015's lifecycle test covers it.
+    - The same leftover tag was on 20 more unmerged tickets, whose last merge was handed back and which have no commit on main: DEV-966, 969, 977, 996, 1002, 962, 964, 961, 297, 973, 974, 138, 968, 979, 971, 949, 900, 983, 1008 and 982. The tag left them out of the "Stalled: merge after a passed review" and "Prerequisites done" checks. I ran `lotar task edit <ID> --untag live-pending` on all 24, as DEV-1015 did for DEV-989.
+    - Still tagged, correctly: the Merging tickets with their commits on main, DEV-950 (merged, waiting for its live step), and DEV-972 (Done; I left it alone).
+    - I did not reopen DEV-1015: its rule is correct, and these tags were older than it.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8b7f3992e5ae81c96f47035428f840434fcba8813e3f0760d0f7d9df7a15350
 description: |-
   Check: after DEV-1015 is on main, every DEV ticket HelpNeeded/mallox whose last merge job handed it back has no live-pending tag (lotar list 'tag:live-pending status:HelpNeeded', then each ticket's last question is the live step's, not a merge's). A live step's own HelpNeeded (scripts/live.ts) still carries live-pending.
 
@@ -33,3 +52,32 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T15:54:04.806178+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-03T15:54:06.319479+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8b7f3992e5ae81c96f47035428f840434fcba8813e3f0760d0f7d9df7a15350
+- at: 2026-12-03T15:56:56.646118+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:56:57.091175+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1015"],"related":["DEV-1015"]}'
+    new: '{"depends_on":["DEV-1015"],"related":["DEV-1015","DEV-307","DEV-898","DEV-950","DEV-952","DEV-966","DEV-972","DEV-978","DEV-989"]}'
+- at: 2026-12-03T15:57:09.917539+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

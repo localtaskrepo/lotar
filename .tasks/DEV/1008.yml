@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: codex
 created: 2026-12-02T22:15:23.890094+00:00
-modified: 2026-12-03T03:06:00.557795+00:00
+modified: 2026-12-03T15:56:46.353186+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -220,7 +220,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: test:sse-project-changed-startup-snapshot
 history:
@@ -402,3 +401,9 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-03T15:56:46.353186+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

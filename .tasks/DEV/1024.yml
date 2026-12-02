@@ -1,23 +1,80 @@
 title: Dependencies unit tests warn about a missing Vue Router route record
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-light-after-claude'
 created: 2026-12-03T14:09:53.802626+00:00
-modified: 2026-12-03T14:09:56.731059+00:00
+modified: 2026-12-03T16:25:18.117541+00:00
 relationships:
   related:
   - DEV-1017
+comments:
+- date: 2026-12-03T16:25:07.873041+00:00
+  author: claude
+  text: |-
+    Shallow Dependencies suite no longer prints missing-route warnings.
+
+    - `view/__tests__/Dependencies.spec.ts`: the `vue-router` mock now stubs `onBeforeRouteLeave` (as `Board.spec.ts`, `TasksList.*.spec.ts` do); the guard comes from `useProjectFilterSync` in `view/composables/useFilterBuilder.ts`
+    - `view/__tests__/Dependencies.navigation.spec.ts` unchanged: it keeps the real router and leave guard
+    - Before: 29 `VUE_ROUTER_R0020` lines; after: 0
+  report:
+    commits:
+    - hash: d20b575fa
+      what: stub onBeforeRouteLeave in the shallow Dependencies suite
+    checks:
+    - command: npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts
+      result: passed
+      reason: 31 tests, 0 VUE_ROUTER_R0020 (was 29)
+    - command: npx prettier --check + npx oxlint on the changed file
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    next: Light review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae528af573d56d86174d387425d1689aba06bb97733852b4a78fe34d94a112f13
 description: |-
   DEV-1017 adds a leave guard. The shallow mounts in `view/__tests__/Dependencies.spec.ts:64` still call the real `onBeforeRouteLeave` without a router view, so the passing tests repeatedly print `VUE_ROUTER_R0020`.
 
   ## Done when
 
   - `npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts` passes without missing-route warnings. Stub the leave hook in the shallow suite and keep the real-router navigation coverage.
+tags:
+- small-diff
 history:
 - at: 2026-12-03T14:09:56.731059+00:00
   actor: codex
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-03T16:24:21.663505+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T16:24:24.318335+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae528af573d56d86174d387425d1689aba06bb97733852b4a78fe34d94a112f13
+- at: 2026-12-03T16:25:07.820992+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-03T16:25:07.873041+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:25:18.117541+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

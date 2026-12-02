@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-01T19:02:46.412948+00:00
-modified: 2026-12-03T06:41:37.333733+00:00
+modified: 2026-12-03T15:56:45.754816+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2282,8 +2282,6 @@ description: |-
   - [ ] Both file forms do this: the `rules:` map and the bare rule list.
   - [ ] Valid files still load in both forms; saving still writes the `rules:` form.
   - [ ] A test in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers both forms.
-tags:
-- live-pending
 history:
 - at: 2026-12-01T19:02:47.546083+00:00
   actor: claude
@@ -4733,3 +4731,9 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-03T15:56:45.754816+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-01T16:38:01.340168+00:00
-modified: 2026-12-03T03:12:22.818785+00:00
+modified: 2026-12-03T15:56:46.041397+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1310,7 +1310,6 @@ references:
 description: 'Found in DEV-968: soft delete (`delete_with_receipt`, `crates/lotar-tasks/src/services/task_service.rs`) keeps the deleted ticket''s links and their mirrors (so restore can bring them back), but `lotar task relationships check` reports every link to or from a deleted ticket as a `deleted` error. DEV-699, DEV-834, DEV-851 and DEV-854 left 16 such errors in the DEV backlog; DEV-968 removed them by hand, and `repair` refuses to delete edges. Check: soft-delete a ticket with a `related` link in a scratch workspace, run `lotar task relationships check`. Done: soft delete and check agree (e.g. check ignores or warns on links of tombstones, or repair can drop them), owner decides which.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: relationships:soft-delete-keeps-links
 history:
@@ -2714,3 +2713,9 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-03T15:56:46.041397+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

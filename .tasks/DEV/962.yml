@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-11-30T23:41:08.059404+00:00
-modified: 2026-12-03T15:12:34.613281+00:00
+modified: 2026-12-03T16:04:02.717321+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -336,6 +336,42 @@ comments:
       result: not_run
       reason: full suite reserved for merge under DEV-797
     next: Fix cache invalidation and read-error recovery, add regression coverage, and rerun the targeted checks.
+- date: 2026-12-03T16:03:52.343725+00:00
+  author: claude
+  text: |-
+    Rework done: the list cache now notices a replaced log and retries a log it couldn't read.
+
+    - **Replaced log, same size and mtime**: the cache key (`LogStamp` in `agent_log_service.rs`) now also holds the file's device, inode and change time on Unix. On Windows it stays size + mtime. New test `job_summaries_follow_a_log_replaced_with_the_same_size_and_time` renames a same-length log with the old mtime over the original.
+    - **Failed read cached as a hit**: `read_log` now reports whether it read the log to its end. A log that failed to open or broke off partway is not cached and is read again on the next list. `read_saved_job` behaves as before. New test `job_summaries_read_a_log_again_once_it_is_readable` lists a log at mode `000`, then restores access without touching the contents. It skips itself when run as root.
+    - Both new tests failed with the old invalidation and pass now.
+    - Timing on the copied standards history (1,832 logs) is unchanged: 0.09 s warm, 0.08 s with `ticket_id`.
+    - Diff is now 209 lines, backend only. There is no `small-diff` tag to remove.
+  report:
+    commits:
+    - hash: 48ec02cd4
+      what: list cache follows replaced logs and retries unreadable ones
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent job_summaries (old invalidation)
+      result: failed
+      reason: expected, both new tests stale
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent agent_log_service
+      result: passed
+      reason: 12 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev771|dev503|dev518|dev1003|dev605|jobs/)'
+      result: passed
+      reason: 127 tests
+    - command: npm run lint
+      result: passed
+    - command: GET /api/jobs timing on a copy of standards .tasks, dev build
+      result: passed
+      reason: 0.71 s cold, 0.09 s warm, 0.08 s with ticket_id
+    - command: npm run -s test:agent
+      result: not_run
+      reason: merge only (DEV-797)
+    - command: npm run -s smoke
+      result: not_run
+      reason: merge only (DEV-797)
+    next: Review again; the merge runs the full suites
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14b8b230cbc8423621ac6dd78859b8279f3fa916fcdef74005f6f7f24b4e3c02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A325bd8b30e8e50dc60da0baeb9d6f4f93a49bdbf206b757ee9c82ea0c7ce4277
@@ -349,7 +385,6 @@ description: |-
   Done when: identify the slow phase, eliminate the reproduced delay, and verify the Agents list still includes historical records and the live queue.
 tags:
 - health
-- live-pending
 - review-returned
 - review-returned-twice
 custom_fields:
@@ -648,3 +683,28 @@ history:
   - field: tags
     old: health, live-pending, review-returned, review-blocked
     new: health, live-pending, review-returned, review-returned-twice
+- at: 2026-12-03T15:56:45.155660+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-03T16:00:33.716655+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T16:03:52.343725+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:04:02.717321+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

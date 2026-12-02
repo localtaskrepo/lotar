@@ -1,16 +1,42 @@
 title: Jobs snapshots use takeover and stall notes as last_message
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T12:45:40.401441+00:00
-modified: 2026-12-03T12:45:42.477123+00:00
+modified: 2026-12-03T16:20:56.800582+00:00
 relationships:
   related:
   - DEV-1013
   - DEV-789
   - DEV-1003
+  - DEV-964
+comments:
+- date: 2026-12-03T16:20:45.599672+00:00
+  author: claude
+  text: |-
+    Saved job snapshots keep the progress line through takeover and stall notes.
+
+    - `saved_job_dto` in `crates/lotar-agent/src/services/agent_job_service.rs`: `last_message` now skips `agent_job_orphaned` and `agent_job_stalled` entries. Both notes stay in the log.
+    - New test `dev1022_saved_last_message_tests` covers each note alone, both together, and progress after a takeover. It fails without the fix and passes with it.
+    - Out of scope: snapshots still take `agent_job_thought` and `agent_job_plan` messages as `last_message`. The in-memory job doesn't, and the Jobs page treats them as log-only. A follow-up can drop them too if wanted.
+    - I told the DEV-964 thread, which also edits this file, about the change.
+  report:
+    commits:
+    - hash: 52d2b745a
+      what: saved snapshots skip takeover/stall notes for last_message, plus regression test
+    checks:
+    - command: cargo nextest run -p lotar-agent dev1022 dev782
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
 description: |-
   A saved job's REST snapshot can replace its progress line with a takeover or stall note. The live Jobs card preserves progress through both notes, so a reload can change its summary.
 
@@ -30,3 +56,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-03T16:18:18.108515+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T16:18:19.615426+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
+- at: 2026-12-03T16:20:45.599672+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:20:46.009016+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1013","DEV-789","DEV-1003"]}'
+    new: '{"related":["DEV-1013","DEV-789","DEV-1003","DEV-964"]}'
+- at: 2026-12-03T16:20:56.800582+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

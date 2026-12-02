@@ -1,14 +1,43 @@
 title: 'Agent queue: takeover drops a retry''s fallback reset deadline'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T10:29:50.966834+00:00
-modified: 2026-12-03T10:29:53.517710+00:00
+modified: 2026-12-03T16:16:50.743288+00:00
 relationships:
   related:
   - DEV-963
+comments:
+- date: 2026-12-03T16:16:36.520078+00:00
+  author: claude
+  text: |-
+    A taken-over job now keeps its fallback reset deadline, so its next retry stays off the fallback until it resets.
+
+    - `ActiveJob` (`agent_active_jobs.rs`) gains `fallback_not_before` (serde default, old records still load); `active_record_of` writes it, the takeover in `agent_job_service.rs` restores it instead of `None`
+    - New test `dev1018_a_taken_over_retry_keeps_its_fallback_reset`: a taken-over usual-route retry hits Claude's limit; the next retry keeps Codex's reset. Fails without the fix (`fallback_not_before: None`)
+    - Other `ActiveJob` literals in tests get `fallback_not_before: None`
+  report:
+    commits:
+    - hash: 4825fc7e8
+      what: persist and restore fallback_not_before in the active-job record
+    checks:
+    - command: cargo nextest run --test integration -E 'test(dev1018) | test(dev963) | test(takeover) | test(orphan)'
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(orphan) | test(active)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ccd3f83a8083ed4b16ae2409e28392219e5f896d890c98ee1e88e52d32754a
 description: |-
   A retry from DEV-963 can start on its usual provider while the fallback is still out of quota. If another LoTaR process takes over that run and it then pauses for disk, signing or authentication, its next queue entry loses the fallback reset deadline. A new hold on the usual provider can then send it back to the fallback before that provider resets.
 
@@ -23,3 +52,27 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-03T16:12:14.983938+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T16:12:16.547912+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ccd3f83a8083ed4b16ae2409e28392219e5f896d890c98ee1e88e52d32754a
+- at: 2026-12-03T16:16:36.520078+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:16:50.743288+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

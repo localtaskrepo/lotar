@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-03T13:59:27.455258+00:00
+modified: 2026-12-03T15:59:19.099046+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -21,6 +21,7 @@ relationships:
   - DEV-969
   - DEV-970
   - DEV-994
+  - DEV-1016
 comments:
 - date: 2026-12-01T16:21:55.480544+00:00
   author: claude
@@ -2425,10 +2426,39 @@ comments:
       result: not_run
       reason: merge gate
     next: Keep the original settings when T3 recovers an existing thread and add a regression that verifies the saved profile after recovery
+- date: 2026-12-03T15:59:05.749363+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: a retry that finds the lost thread now keeps that thread's provider, model and effort.
+
+    - Review read `2e149e356`, the HEAD then. The finding held.
+    - `agent_runner.rs` `open_session`: a t3 session with no thread but with `agent_session_asked` set now resumes on its saved profile first. harnessmux looks for the lost thread; LoTaR waits for the answer (`t3_thread_lookup`, at most 30 s). Found: the session continues on its own provider and model. None found: LoTaR closes the session and resumes it on the retry's profile, which then launches the new thread. Thread list unreadable: the saved settings stay, so no launch goes to an unchecked provider.
+    - `agent_job_service.rs` `run_session`: when a thread is found, the job shows and records that thread's model and effort, and logs `found the T3 Code thread <id> its last launch made`.
+    - New test `dev966_t3_retry_that_finds_the_lost_thread_keeps_its_provider`: launch on `claudeAgent`, then the thread id is lost. The `codex` retry makes no second launch, and the session keeps `claudeAgent`/`claude-opus-5-5`. It failed on the old code (`codex`). The refused-launch test passes unchanged. The fake `t3 thread list` now gives `createdAt`.
+    - `docs/help/agent.md` updated to match.
+    - Note: run the tests with `--workspace`. `-p lotar-lib` reuses a stale `target/debug/lotar`, which first hid the fix.
+  report:
+    commits:
+    - hash: 0d1a77b52
+      what: alias, refused-launch retry, found thread keeps its provider
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/dev503_harness_jobs_test|agent_runner|agent_job_service|session|t3/)'
+      result: passed
+      reason: 295 tests
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6432b5626176b3ae2895b71bb491b29271a0b1dca9fc92c7965455c1365565b7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba874d77830addb72a4e1c68be8e31ab2e3fdd6caa54986db941854314a32abc
 description: |-
   `lotar agent run <id> <prompt> --agent fix --provider claude` queues without complaint, though the profile's runner is t3 and T3 Code knows Claude only as `claudeAgent`. T3 then refuses the launch ("Provider instance \"claude\" is disabled for project ..."). The automatic `@fix-retry` keeps the bad provider and fails the same way, and the ticket lands on the owner as "Retry with which agent, or WontDo?". The fresh-credits session (standards STD-404) hit this on 28 tickets across five repos on 2026-12-01 at 16:12 UTC, and inbox triage filed standards STD-451 for it.
 
@@ -2445,7 +2475,6 @@ description: |-
   - [ ] A retry after a failed overridden job uses the retry profile's provider, with a test
 tags:
 - health
-- live-pending
 - review-returned
 - review-returned-twice
 custom_fields:
@@ -5086,3 +5115,39 @@ history:
   - field: tags
     old: health, live-pending, review-returned, review-blocked
     new: health, live-pending, review-returned, review-returned-twice
+- at: 2026-12-03T15:53:08.366390+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T15:53:10.157434+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba874d77830addb72a4e1c68be8e31ab2e3fdd6caa54986db941854314a32abc
+- at: 2026-12-03T15:56:44.788203+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-03T15:56:57.098162+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-815","DEV-963","DEV-961","DEV-955","DEV-972","DEV-820","DEV-949","DEV-950","DEV-969","DEV-970","DEV-994"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-815","DEV-963","DEV-961","DEV-955","DEV-972","DEV-820","DEV-949","DEV-950","DEV-969","DEV-970","DEV-994","DEV-1016"]}'
+- at: 2026-12-03T15:59:05.749363+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:59:19.099046+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

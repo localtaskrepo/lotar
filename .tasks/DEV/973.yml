@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-01T19:02:44.759737+00:00
-modified: 2026-12-03T06:51:20.352592+00:00
+modified: 2026-12-03T15:56:45.669932+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2907,7 +2907,6 @@ description: |-
   - [ ] Unit test in `view/__tests__/questions.spec.ts`, a smoke test, and a browser check with before/after screenshots.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-01T19:02:46.033698+00:00
   actor: claude
@@ -6243,3 +6242,9 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-03T15:56:45.669932+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-01T16:02:11.779875+00:00
-modified: 2026-12-03T15:02:56.135986+00:00
+modified: 2026-12-03T16:23:16.316149+00:00
 relationships:
   related:
   - DEV-983
@@ -13,6 +13,7 @@ relationships:
   - DEV-820
   - DEV-797
   - DEV-963
+  - DEV-1022
 comments:
 - date: 2026-12-01T16:08:18.472536+00:00
   author: claude
@@ -281,10 +282,49 @@ comments:
       result: not_run
       reason: full suite reserved for merge under DEV-797
     next: Gate the actual launch after T3 setup, retain the original entry on save errors, and preserve manual queue order for mixed entries.
+- date: 2026-12-03T16:22:17.607881+00:00
+  author: claude
+  text: |-
+    Fixed the three review findings on `5f8104e85`. The hold is now checked right before the T3 thread opens, the queue entry stays saved until the runner launches, and mixed pinned and unpinned entries keep their order.
+
+    - **Hold during the T3 model lookup**: the last check (`launch_gate`) now runs inside `run_session`, after `resolve_t3_effort` (the `server.getConfig` catalog request) and right before `open_session`. `run_command` and commit retries are checked right before they run too. A held job ends as `RunEnd::Held`, leaves its host, and ends paused (or failed if the queue can't be written).
+      - New test `a_hold_set_during_the_t3_model_lookup_keeps_the_thread_from_launching`: the fake T3 server runs a hook during `server.getConfig` that sets the codex hold. No thread launches, the entry goes back with its prompt, and it launches once after the hold ends. Without the gate, both this test and the `job_started` test fail (checked).
+    - **Queue entry kept until launch**: the worker no longer settles a taken entry when its job starts. The entry stays in `taken` (marked `taken_by` with the worker's pid) until the job's gate either removes it (launch) or puts it back (hold), in one locked write. If that write fails, the entry stays taken. The worker's `restore_taken` then queues it again unchanged, with prompt, overrides and attempts. A job that ends before launching for any other reason (setup failure, cancel) removes its entry, as before.
+      - `restore_taken` now runs each worker pass. It leaves entries alone while their live worker or job still holds them, which covers a hand-off after an upgrade. It drops an entry when a dead worker's job left an active record, because the takeover runs that job.
+      - Tests: `a_hold_set_before_the_runner_launches_puts_the_entry_back` (failed late write, then restore gives back the same request) and `a_taken_entry_waits_for_the_worker_that_took_it`.
+    - **Mixed pinned order**: a taken entry remembers the entries before and after it. Every returning entry, pinned or not, goes back before the pinned entries that were after it. Unpinned `A` with pinned `B` moved behind it now returns as `A B` in both return orders (added to `pinned_entries_put_back_keep_their_order`).
+    - Docs: `docs/help/agent.md` § Provider usage holds says the entry shows as starting until launch, and is queued again if the write fails.
+    - Note: lotar-lib integration tests run `target/debug/lotar`, so run `cargo build --bin lotar` before them, or they test a stale binary.
+  report:
+    commits:
+    - hash: 5f8104e85
+      what: hold gated right before the T3 thread opens; queue entry kept until launch; mixed pinned order kept
+    checks:
+    - command: npm run -s lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 359 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-lib) & test(/queue|hold|pause|pinned|taken|dev503/)'
+      result: passed
+      reason: 154 tests, after cargo build --bin lotar
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-lib) & test(/agent|worker|job|orphan|takeover|t3/)'
+      result: failed
+      reason: 343 passed; dev892 merge_job_sets_done_except_on_a_release_ticket fails, the DEV-972 test fixed on main by bf17ac289, not on this branch
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite reserved for merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suite reserved for merge (DEV-797)
+    next: Review 5f8104e85; at merge keep DEV-963's fallback fields where it overlaps in start_job_inner
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f067423b1a040fbfdcdaddb173419cdc6dae54c049e61b2a43f18e3ba8d7dc5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74c5a45fc8df0b465b7e4be30be2f1b0976beb3e5993b592ffe1f694e61894e0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d5938f4837ef2cdc895e4426a241e367cdda9f726aaef5ca0bb8b2efa397776
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa60d8082f27a13d6b3d7549dbf5db0441aa9ac90bcfd49d314014d00df7e45d
 description: |-
   Found (STD-441): QIS-215, QIS-217, QIS-233, QIS-234 sat at `starting` from about 23:36Z on 2026-11-30 (the QIS worker waited on a T3 `thread show` subprocess under memory pressure). The codex hold was set at 23:46:02Z; the four jobs then launched on Codex at 23:46:06-26Z and each failed at Codex's usage limit (e.g. job-20261130T233611.864Z-1).
 
@@ -293,7 +333,6 @@ description: |-
   Done: dispatch rechecks provider holds right before the runner launches (after the slow T3 lookups), and reroutes or re-queues the job without losing its place, prompt or settings.
 tags:
 - health
-- live-pending
 - review-returned
 - review-returned-twice
 custom_fields:
@@ -484,3 +523,39 @@ history:
   - field: tags
     old: health, live-pending, review-returned, review-blocked
     new: health, live-pending, review-returned, review-returned-twice
+- at: 2026-12-03T15:56:45.218444+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-03T15:59:40.657038+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T15:59:42.899633+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa60d8082f27a13d6b3d7549dbf5db0441aa9ac90bcfd49d314014d00df7e45d
+- at: 2026-12-03T16:20:46.009290+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-983","DEV-972","DEV-820","DEV-797","DEV-963"]}'
+    new: '{"related":["DEV-983","DEV-972","DEV-820","DEV-797","DEV-963","DEV-1022"]}'
+- at: 2026-12-03T16:22:17.607881+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:23:16.316149+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

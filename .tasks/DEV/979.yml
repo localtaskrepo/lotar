@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-01T20:14:19.850167+00:00
-modified: 2026-12-03T03:12:31.887794+00:00
+modified: 2026-12-03T15:56:45.967795+00:00
 relationships:
   depends_on:
   - DEV-991
@@ -1418,7 +1418,6 @@ references:
 description: 'Recurs after DEV-818. Found 2026-12-01 in job job-20261201T201132.126Z-215 (STD-467): `cd ~/Development/staff && lotar add ... --finding notify:cwd-state` created STD-479 in standards instead of a STAF ticket, because the job env sets LOTAR_TASKS_DIR=/Users/mallox/Development/standards/.tasks. The skills tell agents to file findings in the repo they belong to. Check: in an agent job, `lotar add` run in another repo''s checkout (one with its own .tasks) files there, or refuses and names the variable. Done: that, with a test.'
 tags:
 - health
-- live-pending
 - waits
 custom_fields:
   finding: job-env:other-repo-tasks
@@ -2926,3 +2925,9 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-03T15:56:45.967795+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending, waits
+    new: health, waits
