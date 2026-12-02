@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T03:50:40.507697+00:00
-modified: 2026-12-05T03:37:46.331815+00:00
+modified: 2026-12-05T04:26:46.922050+00:00
 relationships:
   blocks:
   - DEV-1010
@@ -21,6 +21,7 @@ relationships:
   - DEV-963
   - DEV-977
   - DEV-978
+  - DEV-962
 comments:
 - date: 2026-12-02T04:30:44.871863+00:00
   author: claude
@@ -567,6 +568,9 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-987` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_queue_service.rs`, `docs/help/config-reference.md`; lotar aborted the rebase, `agent/DEV-987` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-05T04:26:46.463203+00:00
+  author: automation
+  text: Waited 49 min for the machine's check lock, held by lotar's merge checks of DEV-962 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-962 (pid 73997), since 03:21 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeffa743185c73bd3a45f2ecbac129b9676ea91af3558dddd74989be5d1e28255
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30476ffcbb289b7b7f99ab11f179ef04e8713420e44f388e1726d649ab05cfa6
@@ -1102,3 +1106,12 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T04:26:46.463203+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T04:26:46.922050+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-962"]}'

@@ -6,8 +6,8 @@
 //!
 //! Readings come from claude-agent-acp's `_claude/rateLimit` (harnessmux
 //! `Usage.rate_limit`), from Antigravity's `agy usage --json` (DEV-1032),
-//! and from a job paused on a usage limit, the only reading Codex and T3
-//! Code give today.
+//! from Codex's own session files (its `token_count` events carry its
+//! windows' used percent, DEV-987), and from a job paused on a usage limit.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -158,7 +158,136 @@ pub fn file_path() -> PathBuf {
 /// The saved readings by provider, account and window; none when there is
 /// no file yet.
 pub fn readings() -> Result<Vec<UsageReading>, String> {
+    refresh_codex();
     readings_in(&file_path())
+}
+
+/// Codex's newest session file is read at most this often.
+const CODEX_REFRESH: Duration = Duration::from_secs(60);
+/// The end of a session file read for its last `token_count` event.
+const CODEX_TAIL: u64 = 256 * 1024;
+
+static CODEX_READ: LazyLock<Mutex<HashMap<(PathBuf, PathBuf), Instant>>> = LazyLock::new(Default::default);
+
+/// Record Codex's newest window readings from its session files under
+/// `CODEX_HOME` (else `~/.codex`): every Codex run, in a job or not, writes
+/// its windows' used percent there. With `LOTAR_AGENT_QUEUE_DIR` set (an
+/// isolated state folder) only an explicit `CODEX_HOME` is read.
+pub fn refresh_codex() {
+    let home = match std::env::var_os("CODEX_HOME").filter(|home| !home.is_empty()) {
+        Some(home) => PathBuf::from(home),
+        None if std::env::var_os("LOTAR_AGENT_QUEUE_DIR").is_some() => return,
+        None => match dirs::home_dir() {
+            Some(home) => home.join(".codex"),
+            None => return,
+        },
+    };
+    let key = (home.clone(), file_path());
+    if let Ok(mut read) = CODEX_READ.lock() {
+        if read.get(&key).is_some_and(|at| at.elapsed() < CODEX_REFRESH) {
+            return;
+        }
+        read.insert(key, Instant::now());
+    }
+    for reading in codex_readings(&home) {
+        record(reading);
+    }
+}
+
+/// Each window's newest reading in the `token_count` events of Codex's
+/// recent session files: a newer event or session without a window (just
+/// started, only its `session_meta`, or one window only) must not hide
+/// another's reading of it (DEV-987).
+fn codex_readings(home: &std::path::Path) -> Vec<UsageReading> {
+    let mut newest: HashMap<Option<String>, (Timestamp, UsageReading)> = HashMap::new();
+    for tail in recent_sessions(&home.join("sessions")).iter().filter_map(|file| read_tail(file)) {
+        for reading in tail.lines().filter_map(codex_event).flatten() {
+            let Ok(read_at) = reading.read_at.parse::<Timestamp>() else {
+                continue;
+            };
+            if newest.get(&reading.window).is_none_or(|(newer, _)| read_at > *newer) {
+                newest.insert(reading.window.clone(), (read_at, reading));
+            }
+        }
+    }
+    let mut readings: Vec<UsageReading> = newest.into_values().map(|(_, reading)| reading).collect();
+    readings.sort_by(|a, b| a.window.cmp(&b.window));
+    readings
+}
+
+/// How many of the newest session files are searched for a reading.
+const CODEX_SESSIONS: usize = 8;
+
+/// The [`CODEX_SESSIONS`] newest `rollout-*.jsonl` files in the two newest
+/// `YYYY/MM/DD` folders, newest first.
+fn recent_sessions(sessions: &std::path::Path) -> Vec<PathBuf> {
+    let dirs_of = |dir: &std::path::Path| -> Vec<PathBuf> {
+        let mut dirs: Vec<PathBuf> =
+            std::fs::read_dir(dir).map(|entries| entries.flatten().map(|entry| entry.path()).filter(|path| path.is_dir()).collect()).unwrap_or_default();
+        dirs.sort_unstable_by(|a, b| b.cmp(a));
+        dirs
+    };
+    let days = dirs_of(sessions).iter().flat_map(|year| dirs_of(year)).flat_map(|month| dirs_of(&month)).take(2).collect::<Vec<_>>();
+    let mut files: Vec<_> = days
+        .iter()
+        .filter_map(|day| std::fs::read_dir(day).ok())
+        .flat_map(|entries| entries.flatten())
+        .filter(|entry| entry.file_name().to_str().is_some_and(|name| name.starts_with("rollout-") && name.ends_with(".jsonl")))
+        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
+        .collect();
+    files.sort_unstable_by(|a, b| b.cmp(a));
+    files.into_iter().take(CODEX_SESSIONS).map(|(_, path)| path).collect()
+}
+
+fn read_tail(path: &std::path::Path) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(len.saturating_sub(CODEX_TAIL))).ok()?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// A session line's window readings, when it is a `token_count` event
+/// with rate limits.
+fn codex_event(line: &str) -> Option<Vec<UsageReading>> {
+    if !line.contains("\"token_count\"") {
+        return None;
+    }
+    let event: serde_json::Value = serde_json::from_str(line).ok()?;
+    let payload = event.get("payload")?;
+    if payload.get("type")?.as_str()? != "token_count" {
+        return None;
+    }
+    let limits = payload.get("rate_limits").filter(|limits| limits.is_object())?;
+    let read_at = event.get("timestamp")?.as_str()?.parse::<Timestamp>().ok()?;
+    let readings: Vec<UsageReading> = ["primary", "secondary"].iter().filter_map(|name| codex_window(limits.get(*name)?, read_at)).collect();
+    (!readings.is_empty()).then_some(readings)
+}
+
+fn codex_window(window: &serde_json::Value, read_at: Timestamp) -> Option<UsageReading> {
+    let used = window.get("used_percent")?.as_f64()?;
+    let minutes = window.get("window_minutes").and_then(serde_json::Value::as_i64);
+    let name = match minutes {
+        Some(300) => "five_hour".to_string(),
+        Some(10080) => "seven_day".to_string(),
+        Some(minutes) => format!("{minutes}_minutes"),
+        None => return None,
+    };
+    let resets_at = window.get("resets_at").and_then(serde_json::Value::as_i64).and_then(|at| Timestamp::from_second(at).ok()).or_else(|| {
+        window.get("resets_in_seconds").and_then(serde_json::Value::as_i64).and_then(|secs| read_at.checked_add(jiff::SignedDuration::from_secs(secs)).ok())
+    });
+    Some(UsageReading {
+        provider: "codex".to_string(),
+        account: None,
+        window: Some(name),
+        status: if used >= 100.0 { "rejected" } else { "allowed" }.to_string(),
+        used_percent: Some(used),
+        resets_at: resets_at.map(|at| at.to_string()),
+        read_at: read_at.to_string(),
+        job_id: None,
+    })
 }
 
 fn readings_in(path: &std::path::Path) -> Result<Vec<UsageReading>, String> {
@@ -436,6 +565,71 @@ pub fn refresh_antigravity() -> Result<usize, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn codex_session_windows_become_readings() {
+        let dir = tempfile::tempdir().unwrap();
+        let day = dir.path().join("sessions/2026/12/02");
+        std::fs::create_dir_all(&day).unwrap();
+        let event = r#"{"timestamp":"2026-12-02T05:50:00.000Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"primary":{"used_percent":12.0,"window_minutes":300,"resets_at":1796200200},"secondary":{"used_percent":100.0,"window_minutes":10080,"resets_in_seconds":3600}}}}"#;
+        let other = r#"{"timestamp":"2026-12-02T05:51:00.000Z","type":"event_msg","payload":{"type":"agent_message","message":"done"}}"#;
+        std::fs::write(day.join("rollout-2026-12-02T05-00-00-a.jsonl"), format!("{event}\n{other}\n")).unwrap();
+
+        let readings = codex_readings(dir.path());
+        assert_eq!(readings.len(), 2);
+        assert_eq!((readings[0].window.as_deref(), readings[0].used_percent, readings[0].status.as_str()), (Some("five_hour"), Some(12.0), "allowed"));
+        assert_eq!(readings[0].resets_at.as_deref(), Some("2026-12-02T08:30:00Z"));
+        assert_eq!((readings[1].window.as_deref(), readings[1].status.as_str()), (Some("seven_day"), "rejected"));
+        assert_eq!(readings[1].resets_at.as_deref(), Some("2026-12-02T06:50:00Z"));
+        assert!(readings.iter().all(|reading| reading.provider == "codex" && reading.read_at == "2026-12-02T05:50:00Z"));
+    }
+
+    /// DEV-987 review #17: a newer session with only its `session_meta`
+    /// doesn't hide another session's fresh reading.
+    #[test]
+    fn dev987_a_newer_session_without_a_reading_hides_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let yesterday = dir.path().join("sessions/2026/12/01");
+        let today = dir.path().join("sessions/2026/12/02");
+        std::fs::create_dir_all(&yesterday).unwrap();
+        std::fs::create_dir_all(&today).unwrap();
+        let event = |at: &str, used: f64| {
+            format!(
+                r#"{{"timestamp":"{at}","type":"event_msg","payload":{{"type":"token_count","rate_limits":{{"secondary":{{"used_percent":{used},"window_minutes":10080,"resets_in_seconds":3600}}}}}}}}"#
+            )
+        };
+        std::fs::write(yesterday.join("rollout-2026-12-01T20-00-00-a.jsonl"), format!("{}\n", event("2026-12-01T20:00:00.000Z", 40.0))).unwrap();
+        std::fs::write(today.join("rollout-2026-12-02T05-00-00-b.jsonl"), format!("{}\n", event("2026-12-02T05:50:00.000Z", 92.0))).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        let meta = r#"{"timestamp":"2026-12-02T05:55:00.000Z","type":"session_meta","payload":{"id":"c"}}"#;
+        std::fs::write(today.join("rollout-2026-12-02T05-55-00-c.jsonl"), format!("{meta}\n")).unwrap();
+
+        let readings = codex_readings(dir.path());
+        assert_eq!(readings.len(), 1, "{readings:?}");
+        assert_eq!((readings[0].used_percent, readings[0].read_at.as_str()), (Some(92.0), "2026-12-02T05:50:00Z"));
+    }
+
+    /// DEV-987 review #33: a newer event with only the five-hour window
+    /// doesn't hide an older event's weekly reading, in one session or two.
+    #[test]
+    fn dev987_each_window_keeps_its_newest_reading() {
+        let dir = tempfile::tempdir().unwrap();
+        let day = dir.path().join("sessions/2026/12/02");
+        std::fs::create_dir_all(&day).unwrap();
+        let event = |at: &str, window: &str| {
+            format!(r#"{{"timestamp":"{at}","type":"event_msg","payload":{{"type":"token_count","rate_limits":{{"primary":{window}}}}}}}"#)
+        };
+        let weekly = |used: f64| format!(r#"{{"used_percent":{used},"window_minutes":10080,"resets_in_seconds":86400}}"#);
+        let five_hour = r#"{"used_percent":4.0,"window_minutes":300,"resets_in_seconds":3600}"#;
+        let one = format!("{}\n{}\n", event("2026-12-02T05:00:00.000Z", &weekly(40.0)), event("2026-12-02T05:50:00.000Z", &weekly(92.0)));
+        std::fs::write(day.join("rollout-2026-12-02T05-00-00-a.jsonl"), format!("{one}{}\n", event("2026-12-02T05:52:00.000Z", five_hour))).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(day.join("rollout-2026-12-02T05-53-00-b.jsonl"), format!("{}\n", event("2026-12-02T05:54:00.000Z", five_hour))).unwrap();
+
+        let readings = codex_readings(dir.path());
+        let windows: Vec<_> = readings.iter().map(|r| (r.window.as_deref().unwrap_or("-"), r.used_percent, r.read_at.as_str())).collect();
+        assert_eq!(windows, [("five_hour", Some(4.0), "2026-12-02T05:54:00Z"), ("seven_day", Some(92.0), "2026-12-02T05:50:00Z")]);
+    }
 
     fn profile(runner: &str, provider: Option<&str>, env: &[(&str, &str)]) -> AgentProfileDetail {
         AgentProfileDetail {

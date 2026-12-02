@@ -61,6 +61,7 @@ fn cfg() -> ResolvedConfig {
         agent_merge: None,
         agent_memory_gate: Default::default(),
         agent_disk_gate: Default::default(),
+        agent_provider_gate: Default::default(),
         agent_job_history: Default::default(),
         remotes: Default::default(),
         ui: Default::default(),

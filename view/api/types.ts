@@ -1348,6 +1348,14 @@ export interface AgentDiskGateConfig {
     idle_hours: number
 }
 
+/** `agent.provider_gate` (DEV-987, global only): paces each provider's jobs. */
+export interface AgentProviderGateConfig {
+    /** Jobs on one provider at once, machine-wide; 0: off. */
+    max_parallel_jobs: number
+    /** A fresh usage reading at or over this percent holds the provider; 0: off. */
+    max_used_percent: number
+}
+
 /** `agent.hosts.<name>` (DEV-901, the user's home config only): a second machine T3 jobs run on over ssh. */
 export interface AgentHostConfig {
     ssh: string
@@ -1471,6 +1479,7 @@ export interface ResolvedConfigDTO {
     agent_merge?: AgentMergeConfig | null
     agent_memory_gate?: AgentMemoryGateConfig
     agent_disk_gate?: AgentDiskGateConfig
+    agent_provider_gate?: AgentProviderGateConfig
     agent_job_history?: AgentJobHistoryConfig
     agent_hosts?: Record<string, AgentHostConfig>
     sprint_defaults?: SprintDefaultsConfig

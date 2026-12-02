@@ -624,6 +624,37 @@ const fn default_disk_gate_idle_hours() -> u64 {
     6
 }
 
+/// How the agent queue paces each provider's jobs (DEV-987):
+/// `agent.provider_gate` in the global config. A provider is `claude`,
+/// `codex`, or the runner's name for the others.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AgentProviderGateConfig {
+    /// Jobs that run on one provider at once, counted across every tasks
+    /// folder on this machine. 0 turns the limit off.
+    #[serde(default = "default_provider_gate_max_parallel_jobs")]
+    pub max_parallel_jobs: usize,
+    /// A provider whose newest usage reading (`lotar usage`) is at or over
+    /// this share of a window, in percent, starts no new job until the
+    /// window resets. 0 turns the hold off.
+    #[serde(default = "default_provider_gate_max_used_percent")]
+    pub max_used_percent: u8,
+}
+
+impl Default for AgentProviderGateConfig {
+    fn default() -> Self {
+        Self { max_parallel_jobs: default_provider_gate_max_parallel_jobs(), max_used_percent: default_provider_gate_max_used_percent() }
+    }
+}
+
+const fn default_provider_gate_max_parallel_jobs() -> usize {
+    3
+}
+
+const fn default_provider_gate_max_used_percent() -> u8 {
+    90
+}
+
 /// A second machine agent jobs run on over ssh (DEV-901): `agent.hosts.<name>`
 /// in the user's home config. A profile with `host: <name>` runs its jobs
 /// there when the Mac has no free slot.
@@ -1336,6 +1367,8 @@ pub struct GlobalConfig {
     #[serde(default)]
     pub agent_disk_gate: AgentDiskGateConfig,
     #[serde(default)]
+    pub agent_provider_gate: AgentProviderGateConfig,
+    #[serde(default)]
     pub agent_job_history: AgentJobHistoryConfig,
     /// `agent.hosts` (DEV-901), read from the user's own layers only.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1457,6 +1490,8 @@ pub struct ResolvedConfig {
     pub agent_memory_gate: AgentMemoryGateConfig,
     #[serde(default)]
     pub agent_disk_gate: AgentDiskGateConfig,
+    #[serde(default)]
+    pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
     pub agent_job_history: AgentJobHistoryConfig,
     /// `agent.hosts` (DEV-901), read from the user's own layers only.
@@ -1724,6 +1759,7 @@ impl Default for GlobalConfig {
             agent_merge: None,
             agent_memory_gate: AgentMemoryGateConfig::default(),
             agent_disk_gate: AgentDiskGateConfig::default(),
+            agent_provider_gate: AgentProviderGateConfig::default(),
             agent_job_history: AgentJobHistoryConfig::default(),
             agent_hosts: BTreeMap::new(),
             ui_theme: None,

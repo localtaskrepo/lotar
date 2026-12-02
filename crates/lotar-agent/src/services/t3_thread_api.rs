@@ -208,7 +208,7 @@ pub(super) fn project_default(program: &Path, env: &[(String, String)], project:
     let home = t3_home(env)?;
     let key = (home, project.canonicalize().unwrap_or_else(|_| project.to_path_buf()));
     if let Some(result) =
-        PROJECT_DEFAULTS.lock().ok().and_then(|cache| cache.get(&key).filter(|(at, _)| at.elapsed() < Duration::from_secs(2)).map(|(_, result)| result.clone()))
+        PROJECT_DEFAULTS.lock().ok().and_then(|cache| cache.get(&key).filter(|(at, _)| at.elapsed() < PROJECT_DEFAULT_TTL).map(|(_, result)| result.clone()))
     {
         return result;
     }
@@ -220,6 +220,9 @@ pub(super) fn project_default(program: &Path, env: &[(String, String)], project:
 }
 
 type ProjectDefaults = std::collections::HashMap<(PathBuf, PathBuf), (Instant, Result<ModelSelection, String>)>;
+/// How long a project's default is reused: the provider gate reads it for
+/// every T3 job that names no provider on each queue-worker tick (DEV-987).
+const PROJECT_DEFAULT_TTL: Duration = Duration::from_secs(30);
 // Several tickets can share this selection on each queue-worker tick.
 static PROJECT_DEFAULTS: LazyLock<Mutex<ProjectDefaults>> = LazyLock::new(|| Mutex::new(ProjectDefaults::new()));
 

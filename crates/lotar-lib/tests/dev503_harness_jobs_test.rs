@@ -1482,6 +1482,44 @@ fn dev956_t3_project_default_is_held_and_used_at_launch() {
     assert_eq!(launches[0]["modelSelection"], selection);
 }
 
+/// DEV-987 review: with open queues, a T3 Code job that names no provider
+/// counts on the one T3 Code's project default runs, beside the jobs routed
+/// there by name, so `agent.provider_gate.max_parallel_jobs` (3 by default)
+/// paces it too.
+#[test]
+fn dev987_a_t3_default_job_counts_on_the_default_provider() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", "")]);
+    let root = fixtures.get_temp_path();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    std::fs::write(root.join("list-threads"), "").unwrap();
+    let selection = serde_json::json!({"instanceId": "codex", "model": "gpt-6.2-sol"});
+    std::fs::write(root.join("project-default"), selection.to_string()).unwrap();
+    for _ in 2..=4 {
+        TaskService::create(&mut fixtures.create_storage(), TaskCreate { title: "More".into(), project: Some("TEST".into()), ..Default::default() }).unwrap();
+    }
+    let cli = |args: &[&str]| crate::common::lotar_cmd().unwrap().current_dir(root).args(args).assert().success();
+    for id in 1..=4 {
+        cli(&["agent", "run", &format!("TEST-{id}"), "Use the project default", "--agent", "fix"]);
+    }
+    // A worker holds the queue's lock, so the queue says what each entry waits for.
+    let queue_file = std::fs::read_dir(root.join("queue/agent-queue"))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().to_string())
+        .find(|name| name.starts_with("queue-") && name.ends_with(".json") && !name.ends_with(".holds.json"))
+        .unwrap();
+    let lock = std::fs::File::create(root.join("queue/agent-queue").join(queue_file.replace("queue-", "worker-").replace(".json", ".lock"))).unwrap();
+    fs2::FileExt::lock_exclusive(&lock).unwrap();
+    let queue = cli(&["--format", "json", "agent", "queue"]);
+    let queue: serde_json::Value = serde_json::from_slice(&queue.get_output().stdout).unwrap();
+    assert_eq!(
+        queue["pending"][3]["waits_for"].as_str().unwrap(),
+        "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)",
+        "{queue}"
+    );
+}
+
 #[test]
 fn t3_usage_hold_dispatches_the_same_work_on_its_fallback() {
     let (fixtures, _env) = t3_harness_with(&[(
@@ -1709,6 +1747,7 @@ fn dev963_a_taken_over_fallback_job_keeps_its_usual_route() {
             request: Some(request(Some("codex"), Some("gpt-6.2-sol"), Some(lotar::config::types::AgentSession::Fresh))),
             unrouted_request: Some(request(None, None, None)),
             host: None,
+            provider: None,
         },
     );
     AgentJobService::recover_orphaned_jobs(&tasks_dir);
@@ -3033,6 +3072,7 @@ fn a_taken_over_merge_job_waits_for_the_check_lock_before_it_resumes_its_session
             request: None,
             unrouted_request: None,
             host: None,
+            provider: None,
         },
     );
     AgentJobService::recover_orphaned_jobs(&tasks_dir);

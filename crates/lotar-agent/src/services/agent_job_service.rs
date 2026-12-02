@@ -431,7 +431,8 @@ impl AgentJobService {
             let provider = non_blank(req.provider.as_deref()).or_else(|| non_blank(req.runner.as_deref())).unwrap_or_default();
             return QueueRoute { scope: JobScope { commits: true, provider: canonical_provider(&provider).to_string() }, ..QueueRoute::default() };
         };
-        let t3_default = if ensure_profile_trusted(tasks_dir, req).is_ok() { t3_default_for_holds(tasks_dir, &profile, pauses) } else { None };
+        let gate_limited = config.agent_provider_gate.max_parallel_jobs > 0;
+        let t3_default = if ensure_profile_trusted(tasks_dir, req).is_ok() { t3_default_for_holds(tasks_dir, &profile, pauses, gate_limited) } else { None };
         if let Some(selection) = &t3_default {
             selection.apply(&mut profile);
         }
@@ -475,7 +476,9 @@ impl AgentJobService {
         ensure_profile_trusted(tasks_dir, &req)?;
         let respect_limits = mode != JobStartMode::Immediate;
         let pauses = if respect_limits { AgentQueueService::pauses(tasks_dir) } else { Vec::new() };
-        let t3_default = queued.as_ref().and_then(|entry| entry.t3_default.clone()).or_else(|| t3_default_for_holds(tasks_dir, &profile, &pauses));
+        let gate_limited = respect_limits && config.agent_provider_gate.max_parallel_jobs > 0;
+        let t3_default =
+            queued.as_ref().and_then(|entry| entry.t3_default.clone()).or_else(|| t3_default_for_holds(tasks_dir, &profile, &pauses, gate_limited));
         if let Some(selection) = &t3_default {
             selection.apply(&mut profile);
         }
@@ -577,10 +580,14 @@ impl AgentJobService {
 
             // The limits are the queue worker's, counting every process's jobs (DEV-646).
             // The Mac first; when it is full, the profile's agent host (DEV-901).
+            // The provider's slot under the machine's ledger, held to the
+            // end of this block: the other tasks folders count it (DEV-987).
+            let mut provider_slots = respect_limits.then(|| crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &own_providers(&registry)));
             let slot_wait = match mode {
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld
                     if !held
                         && memory_hold
+                        && provider_slots.as_ref().and_then(|slots| slots.wait_reason(&scope.provider)).is_none()
                         && host_takes_held(tasks_dir, is_merge_job)
                         && host_while_held(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id) =>
                 {
@@ -588,7 +595,10 @@ impl AgentJobService {
                     None
                 }
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld if !held => {
-                    host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id)?
+                    match provider_slots.as_ref().and_then(|slots| slots.wait_reason(&scope.provider)) {
+                        Some(reason) => Some(reason),
+                        None => host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id)?,
+                    }
                 }
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld => None,
                 JobStartMode::Immediate => {
@@ -603,7 +613,10 @@ impl AgentJobService {
             should_queue = respect_limits && (slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy);
             if should_queue {
                 crate::services::agent_hosts::release(&job_id);
+            } else if let Some(slots) = provider_slots.as_mut() {
+                slots.reserve(tasks_dir, &ticket_id, &scope.provider);
             }
+            drop(provider_slots);
             queued_at = queued_from.or_else(|| should_queue.then(|| created_at.clone()));
             registry.max_parallel_jobs =
                 crate::config::resolution::config_for_project(tasks_dir, None).ok().and_then(|global| global.agent_worktree.max_parallel_jobs);
@@ -875,6 +888,9 @@ impl AgentJobService {
             return Some(format!("it waits while the queue is {}", pause.summary()));
         }
         let registry = JOB_REGISTRY.lock().ok()?;
+        if let Some(reason) = AgentQueueService::provider_slot_wait_reason(&tasks_dir, &scope.provider, &own_providers(&registry)) {
+            return Some(format!("it is {reason}"));
+        }
         let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
         let merge_busy = registry
             .jobs
@@ -893,6 +909,12 @@ impl AgentJobService {
             .lock()
             .map(|registry| registry.pending_queue.iter().filter(|pending| pending.tasks_dir == tasks_dir).map(|pending| pending.ticket_id.clone()).collect())
             .unwrap_or_default()
+    }
+
+    /// The jobs this process runs, each with its provider, for
+    /// `agent.provider_gate` (DEV-987): its queued jobs don't count.
+    pub fn active_job_providers() -> Vec<crate::services::provider_gate::OwnJob> {
+        JOB_REGISTRY.lock().map(|registry| own_providers(&registry)).unwrap_or_default()
     }
 
     /// The tickets and jobs this process runs (or queues).
@@ -2771,7 +2793,7 @@ fn finish_orphaned_job(
     config: &ResolvedConfig,
 ) {
     let job_id = job.job_id.as_str();
-    let _slot = RunningJobSlot { job_id, ticket_id, tasks_dir };
+    let _slot = RunningJobSlot { job_id, ticket_id, tasks_dir, started: jiff::Timestamp::now() };
     // Its process exited during the worktree setup, before any runner (DEV-598).
     if job.in_setup {
         let message = "The lotar process running the job exited while it set up the job's worktree, before the job started.".to_string();
@@ -4248,7 +4270,7 @@ fn run_job(
     config: ResolvedConfig,
 ) {
     update_job(&job_id, |state| state.worker_running = true);
-    let _slot = RunningJobSlot { job_id: &job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir };
+    let _slot = RunningJobSlot { job_id: &job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir, started: jiff::Timestamp::now() };
     if should_stop_job(&job_id) {
         return;
     }
@@ -6902,6 +6924,9 @@ struct RunningJobSlot<'a> {
     job_id: &'a str,
     ticket_id: &'a str,
     tasks_dir: &'a std::path::Path,
+    /// When the job began to run: its provider slot was taken before, the
+    /// slot of the ticket's next job after (DEV-987).
+    started: jiff::Timestamp,
 }
 
 impl Drop for RunningJobSlot<'_> {
@@ -6920,6 +6945,9 @@ impl Drop for RunningJobSlot<'_> {
             }
             registry.running_count = registry.running_count.saturating_sub(1);
         }
+        // A job that ended before its record was seen still holds the slot
+        // its start took (DEV-987).
+        crate::services::provider_gate::release(self.tasks_dir, self.ticket_id, Some(self.started));
         process_pending_queue();
     }
 }
@@ -7994,6 +8022,7 @@ fn active_record_of(state: &AgentJobState, ticket_id: &str, started_at: &str, se
         request: state.request.clone(),
         unrouted_request: state.unrouted_request.clone(),
         host: crate::services::agent_hosts::job_host(&state.record.id),
+        provider: Some(state.scope.provider.clone()).filter(|provider| !provider.is_empty()),
     }
 }
 
@@ -8057,7 +8086,9 @@ fn process_pending_queue() {
                 registry.pending_queue.iter().enumerate().filter(|(_, pending)| locked.contains(pending.tasks_dir.as_path())).find_map(|(index, pending)| {
                     let pauses = AgentQueueService::pauses(&pending.tasks_dir);
                     let mut profile = pending.profile.clone();
-                    if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, &pauses) {
+                    if let Some(selection) =
+                        t3_default_for_holds(&pending.tasks_dir, &profile, &pauses, pending.config.agent_provider_gate.max_parallel_jobs > 0)
+                    {
                         selection.apply(&mut profile);
                     }
                     let scope = JobScope { commits: pending.scope.commits, provider: job_provider(&profile) };
@@ -8071,6 +8102,16 @@ fn process_pending_queue() {
                         |fallback| JobScope { commits: pending.scope.commits, provider: canonical_provider(&fallback.provider).to_string() },
                     );
                     if pending.is_merge_job && merge_busy {
+                        return None;
+                    }
+                    // The provider's slot under the machine's ledger, so another
+                    // tasks folder's worker counts it (DEV-987). Taken before the
+                    // held try, which holds the ledger while it places the job.
+                    if !crate::services::provider_gate::ProviderSlots::admit(&pending.tasks_dir, &own_providers(&registry)).reserve(
+                        &pending.tasks_dir,
+                        &pending.ticket_id,
+                        &scope.provider,
+                    ) {
                         return None;
                     }
                     // A Mac held by memory or CPU starts the job only on its
@@ -8094,6 +8135,9 @@ fn process_pending_queue() {
                     } else {
                         place()
                     };
+                    if !starts {
+                        crate::services::provider_gate::release(&pending.tasks_dir, &pending.ticket_id, None);
+                    }
                     starts.then_some((index, fallback, scope, profile))
                 });
             let Some((mut pending, fallback, scope, profile)) =
@@ -8195,10 +8239,18 @@ fn review_stage_or_profile(stage: &str, agent: Option<&str>) -> bool {
     stage.eq_ignore_ascii_case("review") || stage.eq_ignore_ascii_case("reviewing") || agent.is_some_and(|name| name.to_ascii_lowercase().contains("review"))
 }
 
-fn t3_default_for_holds(tasks_dir: &std::path::Path, profile: &AgentProfileDetail, pauses: &[QueuePause]) -> Option<super::t3_thread_api::ModelSelection> {
+/// T3 Code's default provider and model for a T3 job that names none,
+/// while a usage hold or `agent.provider_gate.max_parallel_jobs`
+/// (`gate_limited`, DEV-987) needs the provider it would run on.
+fn t3_default_for_holds(
+    tasks_dir: &std::path::Path,
+    profile: &AgentProfileDetail,
+    pauses: &[QueuePause],
+    gate_limited: bool,
+) -> Option<super::t3_thread_api::ModelSelection> {
     if profile.runner.parse::<AgentRunnerKind>() != Ok(AgentRunnerKind::T3)
         || profile.provider.is_some()
-        || !pauses.iter().any(|pause| pause.reason == PauseReason::Usage)
+        || !(gate_limited || pauses.iter().any(|pause| pause.reason == PauseReason::Usage))
     {
         return None;
     }
@@ -8208,6 +8260,55 @@ fn t3_default_for_holds(tasks_dir: &std::path::Path, profile: &AgentProfileDetai
     let env = spec.env.iter().chain(&profile.env).map(|(key, value)| (key.clone(), value.clone())).collect::<Vec<_>>();
     let project = crate::services::agent_runner::session_project(tasks_dir);
     super::t3_thread_api::project_default(&program, &env, &project).ok()
+}
+
+/// The registry's running jobs (slot key, provider): not those it queues.
+fn own_providers(registry: &JobRegistry) -> Vec<crate::services::provider_gate::OwnJob> {
+    registry
+        .active_by_ticket
+        .values()
+        .filter(|job| !registry.pending_queue.iter().any(|pending| &pending.job_id == *job))
+        .filter_map(|job| {
+            let state = registry.jobs.get(job)?;
+            Some((crate::services::provider_gate::slot_key(&state.record.tasks_dir, &state.record.ticket_id), state.scope.provider.clone()))
+        })
+        .collect()
+}
+
+/// The provider an older job record ran on, which it didn't save (DEV-987):
+/// its request's, else its profile's in its tasks folder, else its model's
+/// maker, else its runner.
+pub(crate) fn recorded_provider(tasks_dir: Option<&std::path::Path>, job: &crate::services::agent_active_jobs::ActiveJob) -> String {
+    let req = job.request.as_ref();
+    if let Some(provider) = req.and_then(|req| non_blank(req.provider.as_deref())) {
+        return canonical_provider(&provider).to_string();
+    }
+    let profile = tasks_dir.zip(req).and_then(|(tasks_dir, req)| {
+        let project = crate::storage::TaskId::parse(req.ticket_id.trim()).ok().map(|id| id.project);
+        let config = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?;
+        let req = AgentJobCreateRequest { agent: req.agent.clone().or_else(|| job.agent.clone()), ..req.clone() };
+        resolve_profile(&config, &req).ok()
+    });
+    if let Some(provider) = profile.as_ref().and_then(|profile| non_blank(profile.provider.as_deref())) {
+        return canonical_provider(&provider).to_string();
+    }
+    let model = req.and_then(|req| non_blank(req.model.as_deref())).or_else(|| profile.as_ref().and_then(|profile| non_blank(profile.model.as_deref())));
+    if let Some(maker) = model.as_deref().and_then(model_maker) {
+        return maker.to_string();
+    }
+    canonical_provider(&job.runner).to_string()
+}
+
+/// The provider whose model this is, by its name.
+fn model_maker(model: &str) -> Option<&'static str> {
+    let model = model.to_ascii_lowercase();
+    if model.starts_with("gpt") || model.contains("codex") {
+        Some("codex")
+    } else if ["claude", "opus", "sonnet", "haiku", "fable"].iter().any(|name| model.contains(name)) {
+        Some("claude")
+    } else {
+        None
+    }
 }
 
 /// Why a job for the ticket waits under `agent.worktree.max_parallel_jobs`:
@@ -9275,6 +9376,7 @@ mod tests {
                 request: None,
                 unrouted_request: None,
                 host: None,
+                provider: None,
             };
             crate::services::agent_active_jobs::register(&tasks_dir, &record);
             crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, job, ticket);
@@ -9351,6 +9453,7 @@ mod tests {
             request: None,
             unrouted_request: None,
             host: None,
+            provider: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &record("job-1", "AJB-1"));
         crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, "job-1", "AJB-1");
@@ -9980,6 +10083,7 @@ mod tests {
             unrouted_request: None,
             merge,
             host: Default::default(),
+            provider: None,
         }
     }
 

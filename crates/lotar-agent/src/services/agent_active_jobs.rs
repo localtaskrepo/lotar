@@ -55,6 +55,11 @@ pub struct ActiveJob {
     /// on the Mac.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
+    /// The provider the job runs on (`claude`, `codex`, else the runner's
+    /// name), which `agent.provider_gate` counts (DEV-987). Records written
+    /// before have none: their runner is read instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
 }
 
 /// What a ticket should be when its job ends, set while the job ran
@@ -676,6 +681,7 @@ mod tests {
             request: None,
             unrouted_request: None,
             host: Default::default(),
+            provider: None,
         };
         register(tasks.path(), &job);
         assert_eq!(for_ticket(tasks.path(), "T-1"), Some(job.clone()));

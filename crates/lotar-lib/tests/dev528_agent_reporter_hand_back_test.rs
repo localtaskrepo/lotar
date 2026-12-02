@@ -56,6 +56,7 @@ fn fail_job_after_hand_back(reporter: &str, hand_back_to: &str) -> (String, Opti
             request: None,
             unrouted_request: None,
             host: Default::default(),
+            provider: None,
         },
     );
     let outcome = JobOutcome { job_id: "job-merge".into(), status: Some("HelpNeeded".into()), assignee: Some(hand_back_to.into()), cleared: Vec::new() };

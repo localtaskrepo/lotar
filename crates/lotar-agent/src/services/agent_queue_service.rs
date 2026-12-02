@@ -130,11 +130,68 @@ pub struct QueuePause {
     /// can outlast the interval (DEV-742).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trying: Option<String>,
+    /// A usage hold `agent.provider_gate` derives from a usage reading
+    /// (DEV-987): never saved, read again with each look at the queue.
+    #[serde(skip)]
+    pub gate: bool,
+    /// When one held job may next try a saved usage hold's provider, so a
+    /// reset before the deadline is found (DEV-987); unset, `since` plus
+    /// [`USAGE_RECHECK`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recheck_at: Option<String>,
+    /// The reading at the limit a saved usage hold waits for: a newer
+    /// reading for its account and window with room lifts it (DEV-987).
+    /// Unset when no reading showed the limit: only the deadline ends it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<HoldLimit>,
+    /// The hold looked for its limit when it was saved (DEV-987): without
+    /// one it is deliberate, and only its deadline ends it. A hold saved
+    /// before holds looked lifts on any newer reading with room while no
+    /// reading shows the limit.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub limit_read: bool,
 }
 
+/// The reading a saved usage hold waits for: its account, window and time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HoldLimit {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<String>,
+    pub read_at: String,
+}
+
+/// How often a saved usage hold lets one held job try its provider
+/// (DEV-987): a hand reset, or a reset the hold's deadline missed, is found
+/// within this.
+pub(crate) const USAGE_RECHECK: jiff::SignedDuration = jiff::SignedDuration::from_hours(3);
+
 impl QueuePause {
+    /// A saved usage hold's try is due at its recheck; a gate's hold, read
+    /// again from each reading, has none.
     pub fn retry_due(&self) -> bool {
-        self.reason != PauseReason::Usage && time::parse_rfc3339(&self.next_try_at).ok().is_none_or(|at| at <= jiff::Timestamp::now())
+        let now = jiff::Timestamp::now();
+        if self.reason == PauseReason::Usage {
+            let recheck = self
+                .recheck_at
+                .as_deref()
+                .and_then(|at| time::parse_rfc3339(at).ok())
+                .or_else(|| time::parse_rfc3339(&self.since).ok().and_then(|since| since.checked_add(USAGE_RECHECK).ok()));
+            return !self.gate && recheck.is_some_and(|at| at <= now);
+        }
+        time::parse_rfc3339(&self.next_try_at).ok().is_none_or(|at| at <= now)
+    }
+
+    /// The ticket's job takes the try: the next is due an interval later. A
+    /// usage hold keeps its deadline (DEV-987).
+    fn mark_try(&mut self, ticket_id: &str) {
+        if self.reason == PauseReason::Usage {
+            self.recheck_at = jiff::Timestamp::now().checked_add(USAGE_RECHECK).ok().map(|at| at.to_rfc3339());
+        } else {
+            self.next_try_at = next_try_at();
+        }
+        self.trying = Some(ticket_id.to_string());
     }
 
     fn expired(&self) -> bool {
@@ -150,7 +207,8 @@ impl QueuePause {
 
     pub fn waits_for(&self) -> String {
         if let Some(hold) = self.provider_hold() {
-            return format!("waiting for the {} usage hold until {}", hold.provider, hold.until);
+            let why = if self.gate { format!(": {}", self.message) } else { String::new() };
+            return format!("waiting for the {} usage hold until {}{why}", hold.provider, hold.until);
         }
         format!("waiting for the paused queue: {} since {}; one held job tries again at {}", self.describe(), self.since, self.next_try_at)
     }
@@ -194,7 +252,7 @@ impl QueuePause {
     /// Whether the pause holds the queue entry back: a disk pause holds
     /// every entry, without reading its profile.
     fn holds_entry(&self, tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause]) -> bool {
-        self.reason == PauseReason::Disk || self.holds(&entry_route(tasks_dir, entry, pauses).scope)
+        self.reason == PauseReason::Disk || self.holds(&entry_route(tasks_dir, entry, pauses, false).scope)
     }
 
     /// One line for `agent queue` and `agent list-jobs`.
@@ -829,7 +887,7 @@ impl AgentQueueService {
             parked,
             memory,
             disk,
-            pauses,
+            pauses: one_hold_per_provider(pauses),
         })
     }
 
@@ -891,6 +949,10 @@ impl AgentQueueService {
                     job_id: job_id.to_string(),
                     ticket_id: retry.ticket_id.clone(),
                     trying: Some(retry.ticket_id.clone()),
+                    gate: false,
+                    recheck_at: None,
+                    limit: None,
+                    limit_read: false,
                 },
             };
             state.pending.retain(|item| !same_entry(item, retry));
@@ -923,6 +985,9 @@ impl AgentQueueService {
             return Err(LoTaRError::ValidationError("Supply at least one provider usage hold".to_string()));
         }
 
+        // The reading each hold waits for, read before the queue's lock.
+        let limits: HashMap<&str, Option<HoldLimit>> =
+            deadlines.keys().map(|provider| (*provider, crate::services::provider_gate::hold_limit(tasks_dir, provider))).collect();
         let pending = {
             let (mut file, queue_path) = lock_queue(tasks_dir)?;
             let mut state = load_state(&mut file, tasks_dir)?;
@@ -930,15 +995,23 @@ impl AgentQueueService {
             for (provider, until) in deadlines {
                 let open = state.pauses.iter().position(|pause| PauseReason::Usage.joins(Some(provider), pause)).map(|index| state.pauses.remove(index));
                 if until > now {
+                    // A held job's try that hit the limit again keeps the
+                    // hold's next recheck (DEV-987).
+                    let (since, trying, recheck_at, open_limit) =
+                        open.map_or_else(|| (now.to_rfc3339(), None, None, None), |pause| (pause.since, pause.trying, pause.recheck_at, pause.limit));
                     state.pauses.push(QueuePause {
                         reason: PauseReason::Usage,
                         provider: Some(provider.to_string()),
                         message: format!("{provider} usage hold"),
-                        since: open.map_or_else(|| now.to_rfc3339(), |pause| pause.since),
+                        since,
                         next_try_at: until.to_rfc3339(),
                         job_id: String::new(),
                         ticket_id: String::new(),
-                        trying: None,
+                        trying,
+                        gate: false,
+                        recheck_at,
+                        limit: limits.get(provider).cloned().flatten().or(open_limit),
+                        limit_read: true,
                     });
                 }
             }
@@ -968,8 +1041,18 @@ impl AgentQueueService {
     }
 
     /// The queue's open pauses.
+    /// With the usage holds `agent.provider_gate` derives from the providers'
+    /// readings (DEV-987); an operator's hold on a provider wins over its.
     pub fn pauses(tasks_dir: &Path) -> Vec<QueuePause> {
-        read_state(tasks_dir).map(|state| state.pauses).unwrap_or_default()
+        with_gate_holds(tasks_dir, read_state(tasks_dir).map(|state| state.pauses).unwrap_or_default())
+    }
+
+    /// Why a job on `provider` waits for a slot under
+    /// `agent.provider_gate.max_parallel_jobs`, counted across every tasks
+    /// folder on this machine; `own` are this process's jobs (job id,
+    /// provider). `None`: it may start (DEV-987).
+    pub fn provider_slot_wait_reason(tasks_dir: &Path, provider: &str, own: &[(String, String)]) -> Option<String> {
+        crate::services::provider_gate::ProviderSlots::read(tasks_dir, own).wait_reason(provider)
     }
 
     /// The first open pause that holds a job of `scope` back.
@@ -988,6 +1071,13 @@ impl AgentQueueService {
         if held.is_empty() || !held.iter().all(QueuePause::retry_due) {
             return false;
         }
+        // The gate's hold applies beside a saved one on the same provider.
+        if crate::services::provider_gate::usage_holds(tasks_dir).iter().any(|hold| hold.holds(scope)) {
+            return false;
+        }
+        // A usage hold's check is one per provider on the machine; the
+        // ledger is taken before the queue, as the worker does.
+        let mut rechecks = crate::services::provider_gate::ProviderSlots::rechecks();
         let mut taken = false;
         let _ = with_locked_queue(tasks_dir, |state| {
             let pending = &state.pending;
@@ -1000,12 +1090,27 @@ impl AgentQueueService {
             {
                 return;
             }
+            let usage: Vec<String> = state
+                .pauses
+                .iter()
+                .filter(|pause| pause.holds(scope) && pause.reason == PauseReason::Usage)
+                .filter_map(|pause| pause.provider.clone())
+                .collect();
+            if let Some(next) = usage.iter().find_map(|provider| rechecks.recheck_wait(provider)) {
+                for pause in state.pauses.iter_mut().filter(|pause| pause.holds(scope) && pause.reason == PauseReason::Usage) {
+                    pause.recheck_at = Some(next.clone());
+                }
+                return;
+            }
+            for provider in &usage {
+                rechecks.claim_recheck(provider);
+            }
             for pause in state.pauses.iter_mut().filter(|pause| pause.holds(scope)) {
-                pause.next_try_at = next_try_at();
-                pause.trying = Some(ticket_id.to_string());
+                pause.mark_try(ticket_id);
             }
             taken = true;
         });
+        drop(rechecks);
         taken
     }
 
@@ -1236,14 +1341,20 @@ fn entries_wait_for(
     let own = AgentJobService::active_jobs();
     let mut running: HashMap<String, String> = own.iter().cloned().collect();
     running.extend(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| (job.ticket_id, job.job_id)));
+    let mut provider_slots = crate::services::provider_gate::ProviderSlots::read(tasks_dir, &AgentJobService::active_job_providers());
     let mut slots = job_slots(tasks_dir, pending, own).ok();
     pending
         .iter()
         .map(|entry| {
+            // A taken entry's job starts: it holds a slot. Its provider slot
+            // is in the ledger already.
             if taken.iter().any(|item| same_entry(item, entry)) {
+                if let Some(slots) = slots.as_mut() {
+                    slots.take(entry);
+                }
                 return "starting".to_string();
             }
-            let scope = entry_route(tasks_dir, entry, pauses).scope;
+            let scope = entry_route(tasks_dir, entry, pauses, provider_slots.limited()).scope;
             if let Some(pause) = pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
                 return pause.waits_for_scope(&scope);
             }
@@ -1261,7 +1372,10 @@ fn entries_wait_for(
             // waking the host from a listing. Short of disk it waits: its
             // worktree is set up here first.
             if let Some(held) = held {
-                let host_may_take = disk.is_none() && entry.waiting_until().is_none() && !pauses.iter().any(|pause| pause.holds(&scope));
+                let host_may_take = disk.is_none()
+                    && entry.waiting_until().is_none()
+                    && !pauses.iter().any(|pause| pause.holds(&scope))
+                    && provider_slots.wait_reason(&scope.provider).is_none();
                 return match slots.as_mut().filter(|_| host_may_take).and_then(|slots| slots.place(tasks_dir, entry, false)) {
                     Some(Ok(placement)) => format!("starting on {} with the worker's next round", placement.name),
                     Some(Err(why)) => format!("{held}; {why}"),
@@ -1274,25 +1388,34 @@ fn entries_wait_for(
             if let Some(pause) = pauses.iter().find(|pause| pause.holds(&scope)) {
                 return pause.waits_for();
             }
-            // A busy ticket's entry waits without a slot, as in the worker's
-            // round (DEV-786), so it names no slot or host reason (DEV-977).
+            // As the worker: an entry whose ticket still runs a job takes no
+            // slot, so it names no slot or host reason (DEV-786, DEV-977), and
+            // the provider's slot is taken only by an entry that starts (DEV-987).
             if let Some(job) = running.get(&entry.ticket_id) {
                 return format!("waiting for its ticket's running job {job}");
             }
             if let Some(thread) = &entry.held_by {
                 return format!("waiting for the T3 Code thread {thread} of its ticket's earlier job");
             }
+            if let Some(reason) = provider_slots.wait_reason(&scope.provider) {
+                return reason;
+            }
+            let mut host = None;
             if let Some(slots) = slots.as_mut()
                 && !slots.take(entry)
             {
                 let reason = slots.wait_reason(entry_project(entry).as_deref()).unwrap_or_default();
                 match slots.place(tasks_dir, entry, false) {
-                    Some(Ok(placement)) => return format!("starting on {} with the worker's next round", placement.name),
+                    Some(Ok(placed)) => host = Some(placed.name),
                     Some(Err(why)) => return format!("{reason}; {why}"),
                     None => return reason,
                 }
             }
-            "starting with the worker's next round".to_string()
+            provider_slots.take(&scope.provider);
+            match host {
+                Some(host) => format!("starting on {host} with the worker's next round"),
+                None => "starting with the worker's next round".to_string(),
+            }
         })
         .collect()
 }
@@ -1598,6 +1721,8 @@ fn combined_stats(mut own: AgentQueueStats, recorded_running: usize, pending: us
 
 /// Drop a taken entry, once its job is registered or it is given up, and
 /// queue `again` in its place unless the entry was removed meanwhile.
+/// The provider slot its pass took goes with it, unless its job runs here
+/// (DEV-987).
 fn settle_taken(tasks_dir: &Path, entry: &AgentQueueEntry, again: Option<&AgentQueueEntry>) -> LoTaRResult<()> {
     with_locked_queue(tasks_dir, |state| {
         let Some(pos) = state.taken.iter().position(|item| same_entry(item, entry)) else {
@@ -1609,17 +1734,28 @@ fn settle_taken(tasks_dir: &Path, entry: &AgentQueueEntry, again: Option<&AgentQ
         {
             place(tasks_dir, &mut state.pending, again.clone());
         }
-    })
+    })?;
+    if AgentJobService::active_job_id(&entry.ticket_id).is_none() {
+        crate::services::provider_gate::release(tasks_dir, &entry.ticket_id, None);
+    }
+    Ok(())
 }
 
-/// Queue the taken entries again, ahead of the others.
+/// Queue the taken entries again, ahead of the others, and give up their
+/// provider slots.
 fn restore_taken(tasks_dir: &Path) -> LoTaRResult<()> {
+    let mut tickets = Vec::new();
     with_locked_queue(tasks_dir, |state| {
+        tickets.extend(state.taken.iter().map(|entry| entry.ticket_id.clone()));
         let mut restored: Vec<_> =
             std::mem::take(&mut state.taken).into_iter().filter(|entry| !state.pending.iter().any(|item| same_entry(item, entry))).collect();
         restored.append(&mut state.pending);
         state.pending = restored;
-    })
+    })?;
+    for ticket in tickets.iter().filter(|ticket| AgentJobService::active_job_id(ticket).is_none()) {
+        crate::services::provider_gate::release(tasks_dir, ticket, None);
+    }
+    Ok(())
 }
 
 /// Queue a failed entry again with one attempt more, or give it up after
@@ -1642,22 +1778,35 @@ fn requeue_entry(tasks_dir: &Path, mut entry: AgentQueueEntry, err: &LoTaRError)
 /// `memory_held`: the memory gate holds (DEV-623), so no entry starts on
 /// this machine, but an entry goes to its profile's agent host when that
 /// has room (DEV-978); `disk_held`: the disk gate holds, so only merge
-/// entries start (DEV-837).
+/// entries start (DEV-837). A provider at
+/// `agent.provider_gate.max_parallel_jobs`, or held by its usage readings,
+/// starts none of its entries (DEV-987).
 fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> LoTaRResult<Vec<AgentQueueEntry>> {
     let mut entries = Ok(Vec::new());
+    let gate_holds = crate::services::provider_gate::usage_holds(tasks_dir);
+    // This process's jobs, read before the ledger: no job registry lock is
+    // taken while it is held. The ledger holds until the queue is saved, so
+    // another tasks folder's worker counts the slots this pass takes.
+    let own_jobs = AgentJobService::active_jobs();
+    let mut provider_slots = crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &AgentJobService::active_job_providers());
     with_locked_queue(tasks_dir, |state| {
-        let mut slots = match job_slots(tasks_dir, &state.pending, AgentJobService::active_jobs()) {
+        let mut slots = match job_slots(tasks_dir, &state.pending, own_jobs.clone()) {
             Ok(slots) => slots,
             Err(err) => {
                 entries = Err(err);
                 return;
             }
         };
-        let own: HashSet<String> =
-            AgentJobService::active_jobs().into_iter().map(|(ticket, _)| ticket).chain(state.taken.iter().map(|entry| entry.ticket_id.clone())).collect();
+        // The saved pauses first: only they are changed and saved. The
+        // gate's holds apply beside a saved hold on the same provider: a
+        // saved hold's recheck doesn't start a job over the threshold.
+        let saved = state.pauses.len();
+        let mut pauses = state.pauses.clone();
+        pauses.extend(gate_holds.iter().cloned());
+        let own: HashSet<String> = own_jobs.iter().map(|(ticket, _)| ticket.clone()).chain(state.taken.iter().map(|entry| entry.ticket_id.clone())).collect();
         // Each pause gives one held entry a try when it is due; an entry
         // two pauses hold takes it only when both are due.
-        let mut retry_due: Vec<bool> = state.pauses.iter().map(|pause| pause.try_free(tasks_dir, None, |ticket| own.contains(ticket))).collect();
+        let mut retry_due: Vec<bool> = pauses.iter().map(|pause| pause.try_free(tasks_dir, None, |ticket| own.contains(ticket))).collect();
         // Tickets with a job here or in another process: their entries wait
         // without a slot, so the entries after them start meanwhile (DEV-786).
         let mut busy: Vec<String> =
@@ -1681,9 +1830,26 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 keep.push(entry);
                 continue;
             }
-            let QueueRoute { scope, fallback, t3_default } = entry_route(tasks_dir, &entry, &state.pauses);
-            let held: Vec<usize> = state.pauses.iter().enumerate().filter(|(_, pause)| pause.holds(&scope)).map(|(index, _)| index).collect();
-            if !held.iter().all(|&index| retry_due[index]) {
+            let QueueRoute { scope, fallback, t3_default } = entry_route(tasks_dir, &entry, &pauses, provider_slots.limited());
+            let held: Vec<usize> = pauses.iter().enumerate().filter(|(_, pause)| pause.holds(&scope)).map(|(index, _)| index).collect();
+            if !held.iter().all(|&index| retry_due[index]) || provider_slots.wait_reason(&scope.provider).is_some() {
+                keep.push(entry);
+                continue;
+            }
+            // A saved usage hold's check is one per provider on the
+            // machine: another tasks folder's job may have taken it.
+            let rechecks: Vec<(usize, String)> = held
+                .iter()
+                .filter(|&&index| pauses[index].reason == PauseReason::Usage)
+                .filter_map(|&index| Some((index, pauses[index].provider.clone()?)))
+                .collect();
+            if let Some(next) = rechecks.iter().find_map(|(_, provider)| provider_slots.recheck_wait(provider)) {
+                for (index, _) in &rechecks {
+                    retry_due[*index] = false;
+                    if *index < saved {
+                        state.pauses[*index].recheck_at = Some(next.clone());
+                    }
+                }
                 keep.push(entry);
                 continue;
             }
@@ -1692,10 +1858,15 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 keep.push(entry);
                 continue;
             }
+            provider_slots.reserve(tasks_dir, &entry.ticket_id, &scope.provider);
+            for (_, provider) in &rechecks {
+                provider_slots.claim_recheck(provider);
+            }
             for index in held {
                 retry_due[index] = false;
-                state.pauses[index].next_try_at = next_try_at();
-                state.pauses[index].trying = Some(entry.ticket_id.clone());
+                if index < saved {
+                    state.pauses[index].mark_try(&entry.ticket_id);
+                }
             }
             busy.push(entry.ticket_id.clone());
             entry.taken_from = entry.pinned.then_some(keep.len());
@@ -1707,6 +1878,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
         state.taken.extend(take.iter().cloned());
         entries = Ok(take);
     })?;
+    drop(provider_slots);
     entries
 }
 
@@ -1814,6 +1986,33 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     Ok(JobSlots { total, projects: slots, hosts: HashMap::new() })
 }
 
+/// `open` and the gate's usage holds. A saved usage hold on the same
+/// provider that ends no earlier covers the gate's; one that ends earlier
+/// comes after it, so the first hold found for a provider is the one that
+/// lasts: dispatch applies both (DEV-987).
+fn with_gate_holds(tasks_dir: &Path, mut open: Vec<QueuePause>) -> Vec<QueuePause> {
+    for hold in crate::services::provider_gate::usage_holds(tasks_dir) {
+        let until = |pause: &QueuePause| time::parse_rfc3339(&pause.next_try_at).ok();
+        let saved = |pause: &QueuePause| pause.reason == PauseReason::Usage && pause.provider == hold.provider;
+        if open.iter().any(|pause| saved(pause) && until(pause) >= until(&hold)) {
+            continue;
+        }
+        match open.iter().position(saved) {
+            Some(at) => open.insert(at, hold),
+            None => open.push(hold),
+        }
+    }
+    open
+}
+
+/// `pauses` with one usage hold per provider, the first: the one that
+/// lasts ([`with_gate_holds`]). For the CLI and API; dispatch applies all
+/// (DEV-987).
+fn one_hold_per_provider(pauses: Vec<QueuePause>) -> Vec<QueuePause> {
+    let mut held = HashSet::new();
+    pauses.into_iter().filter(|pause| pause.reason != PauseReason::Usage || held.insert(pause.provider.clone())).collect()
+}
+
 fn entry_project(entry: &AgentQueueEntry) -> Option<String> {
     ticket_project(&entry.ticket_id)
 }
@@ -1822,8 +2021,10 @@ fn ticket_project(ticket_id: &str) -> Option<String> {
     crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project)
 }
 
-fn entry_route(tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause]) -> QueueRoute {
-    if pauses.iter().all(|pause| pause.reason == PauseReason::Disk) {
+/// `provider`: the route's provider counts though no pause may hold it
+/// (`agent.provider_gate.max_parallel_jobs`, DEV-987).
+fn entry_route(tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause], provider: bool) -> QueueRoute {
+    if !provider && pauses.iter().all(|pause| pause.reason == PauseReason::Disk) {
         return QueueRoute::default();
     }
     let allow_fallback = entry.commit_retry.is_none() && entry.not_before.is_none() && !fallback_waits(entry.fallback_not_before.as_deref());
@@ -1937,6 +2138,10 @@ fn load_state(file: &mut File, tasks_dir: &Path) -> LoTaRResult<AgentQueueState>
         state.pauses.extend(holds);
     }
     state.pauses.retain(|pause| !pause.expired());
+    if state.pauses.iter().any(|pause| pause.reason == PauseReason::Usage) {
+        let lifted = crate::services::provider_gate::lifted_providers(tasks_dir, &state.pauses);
+        state.pauses.retain(|pause| pause.reason != PauseReason::Usage || pause.provider.as_ref().is_none_or(|provider| !lifted.contains(provider)));
+    }
     if state.version != QUEUE_VERSION {
         state.version = QUEUE_VERSION;
     }
@@ -2661,6 +2866,467 @@ mod tests {
         assert!(taken.iter().all(|entry| entry.fallback.is_none()), "expired holds restore the original route");
     }
 
+    /// A queue folder whose `fix` profile runs on Codex and falls back to
+    /// Claude, with tickets TEST-1 to TEST-`tickets`.
+    fn codex_queue(dir: &Path, tickets: usize, gate: &str) -> PathBuf {
+        let tasks_dir = dir.join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            format!(
+                "agent:\n{gate}agents:\n  fix:\n    runner: t3\n    provider: codex\n    usage_fallback:\n      provider: claudeAgent\n      model: sonnet\n  review:\n    runner: t3\n    provider: codex\n"
+            ),
+        )
+        .unwrap();
+        std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+        for id in 1..=tickets {
+            std::fs::write(
+                tasks_dir.join(format!("TEST/{id}.yml")),
+                "title: Work\nstatus: Todo\npriority: High\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+            )
+            .unwrap();
+        }
+        tasks_dir
+    }
+
+    /// DEV-987: ten queued Codex jobs start no more than
+    /// `agent.provider_gate.max_parallel_jobs` at once, jobs running on
+    /// Codex in any tasks folder counted; the others say why they wait.
+    #[test]
+    fn dev987_a_provider_starts_no_more_than_its_limit_at_once() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 10, "  provider_gate:\n    max_parallel_jobs: 3\n");
+        for id in 1..=10 {
+            AgentQueueService::enqueue(&tasks_dir, AgentQueueEntry { agent: "fix".into(), ..entry(&format!("TEST-{id}")) }.request()).unwrap();
+        }
+        // A Codex job of another repository holds one of the three slots.
+        let other = dir.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        let record: crate::services::agent_active_jobs::ActiveJob = serde_json::from_value(serde_json::json!({
+            "job_id": "job-elsewhere", "ticket_id": "OTH-1", "runner": "t3", "provider": "codex",
+            "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+        }))
+        .unwrap();
+        crate::services::agent_active_jobs::register(&other, &record);
+
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default());
+        let waiting = why.iter().filter(|why| why.starts_with("waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)")).count();
+        assert_eq!(waiting, 8, "{why:?}");
+
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1", "TEST-2"]);
+        assert_eq!(read_state(&tasks_dir).unwrap().pending.len(), 8);
+
+        crate::services::agent_active_jobs::unregister(&other, "job-elsewhere");
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.len(), 1, "the other repository's job ended: one slot is free, the two taken entries keep theirs until their jobs end");
+    }
+
+    /// DEV-987: a fresh seven_day reading over the threshold holds new
+    /// Codex jobs until the reset and sends those with a fallback to
+    /// Claude; a review waits. A paused job's reading, with no percent,
+    /// holds nothing.
+    #[test]
+    fn dev987_a_reading_over_the_threshold_holds_the_provider_and_routes_to_the_fallback() {
+        use crate::services::provider_usage::{UsageReading, record};
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 2, "  provider_gate:\n    max_used_percent: 90\n");
+        AgentQueueService::enqueue(&tasks_dir, AgentQueueEntry { agent: "fix".into(), ..entry("TEST-1") }.request()).unwrap();
+        AgentQueueService::enqueue(&tasks_dir, AgentQueueEntry { agent: "review".into(), ..entry("TEST-2") }.request()).unwrap();
+        let reading = |used: Option<f64>, status: &str| UsageReading {
+            provider: "codex".into(),
+            account: None,
+            window: Some("seven_day".into()),
+            status: status.into(),
+            used_percent: used,
+            resets_at: Some("2099-12-08T19:23:00Z".into()),
+            read_at: time::now_rfc3339(),
+            job_id: Some("job-1".into()),
+        };
+        record(reading(None, "rejected"));
+        assert!(AgentQueueService::pauses(&tasks_dir).is_empty(), "a reading without a percent holds nothing");
+
+        record(reading(Some(92.0), "allowed_warning"));
+        let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        assert_eq!(queue.provider_holds.len(), 1);
+        let review = queue.pending.iter().find(|entry| entry.ticket_id == "TEST-2").unwrap();
+        assert_eq!(
+            review.waits_for,
+            "waiting for the codex usage hold until 2099-12-08T19:23:00+00:00: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)"
+        );
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
+        assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("claudeAgent"));
+        assert!(read_state(&tasks_dir).unwrap().pauses.is_empty(), "the gate's hold is never saved");
+
+        // An operator's hold that ends first comes after the gate's: both apply.
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-02T00:00:00Z").unwrap();
+        let holds = AgentQueueService::pauses(&tasks_dir);
+        assert_eq!((holds.len(), holds[0].next_try_at.as_str(), holds[0].gate), (2, "2099-12-08T19:23:00+00:00", true));
+    }
+
+    fn enqueue_as(tasks_dir: &Path, agent: &str, ticket: &str) {
+        AgentQueueService::enqueue(tasks_dir, AgentQueueEntry { agent: agent.into(), ..entry(ticket) }.request()).unwrap();
+    }
+
+    /// A job record in `tasks_dir`, owned by this process.
+    fn running_record(tasks_dir: &Path, job: &str, ticket: &str, extra: &serde_json::Value) {
+        let mut record = serde_json::json!({
+            "job_id": job, "ticket_id": ticket, "runner": "t3",
+            "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+        });
+        record.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        crate::services::agent_active_jobs::register(tasks_dir, &serde_json::from_value(record).unwrap());
+    }
+
+    /// DEV-987 review: the workers of two repositories released at once
+    /// take no more than the limit together. The first worker's entries
+    /// have no job record yet when the second one looks.
+    #[test]
+    fn dev987_two_repositories_released_at_once_share_the_limit() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let gate = "  provider_gate:\n    max_parallel_jobs: 3\n";
+        let (a, b) = (codex_queue(&dir.path().join("a"), 5, gate), codex_queue(&dir.path().join("b"), 5, gate));
+        for id in 1..=5 {
+            enqueue_as(&a, "fix", &format!("TEST-{id}"));
+            enqueue_as(&b, "fix", &format!("TEST-{id}"));
+        }
+        let (from_a, from_b) = std::thread::scope(|scope| {
+            let from_a = scope.spawn(|| dequeue_startable(&a, false, false).unwrap().len());
+            let from_b = scope.spawn(|| dequeue_startable(&b, false, false).unwrap().len());
+            (from_a.join().unwrap(), from_b.join().unwrap())
+        });
+        assert_eq!(from_a + from_b, 3, "a took {from_a}, b took {from_b}");
+        // An entry given back frees its slot.
+        let owner = if read_state(&a).unwrap().taken.is_empty() { &b } else { &a };
+        let first = read_state(owner).unwrap().taken[0].clone();
+        settle_taken(owner, &first, Some(&first)).unwrap();
+        assert_eq!(dequeue_startable(&b, false, false).unwrap().len() + dequeue_startable(&a, false, false).unwrap().len(), 1);
+    }
+
+    /// DEV-987 review: the queue's preview takes a provider slot only for
+    /// an entry that would start, as the worker does: an entry whose
+    /// ticket still runs a job leaves it to the next.
+    #[test]
+    fn dev987_the_preview_counts_a_provider_slot_only_for_an_entry_that_starts() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 2, "  provider_gate:\n    max_parallel_jobs: 1\n");
+        enqueue_as(&tasks_dir, "fix", "TEST-1");
+        enqueue_as(&tasks_dir, "fix", "TEST-2");
+        running_record(&tasks_dir, "job-earlier", "TEST-1", &serde_json::json!({"provider": "claude"}));
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default());
+        assert!(why[0].starts_with("waiting for its ticket's running job"), "{why:?}");
+        assert_eq!(why[1], "starting with the worker's next round", "{why:?}");
+        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2"]);
+    }
+
+    /// DEV-987 review: a T3 Code job recorded before jobs saved their
+    /// provider counts on the provider its request named, not as `t3`.
+    #[test]
+    fn dev987_an_older_t3_record_counts_on_the_provider_it_ran_on() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 1, "  provider_gate:\n    max_parallel_jobs: 1\n");
+        enqueue_as(&tasks_dir, "fix", "TEST-1");
+        let other = dir.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        running_record(&other, "job-old", "OTH-1", &serde_json::json!({"request": {"ticket_id": "OTH-1", "prompt": "p", "provider": "codex"}}));
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default());
+        assert!(why[0].starts_with("waiting for a free codex slot (1 of agent.provider_gate.max_parallel_jobs 1 running)"), "{why:?}");
+    }
+
+    /// Codex's session file under `home` with one `token_count` event:
+    /// `used` percent of its weekly window, read now.
+    fn codex_session(home: &Path, used: f64) {
+        let now = jiff::Timestamp::now();
+        let day = home.join("sessions").join(now.strftime("%Y/%m/%d").to_string());
+        std::fs::create_dir_all(&day).unwrap();
+        let event = serde_json::json!({"timestamp": now.to_string(), "type": "event_msg", "payload": {"type": "token_count", "info": null,
+            "rate_limits": {"limit_id": "codex", "primary": {"used_percent": used, "window_minutes": 10080, "resets_at": now.as_second() + 3 * 86_400},
+                "secondary": null}}});
+        std::fs::write(day.join("rollout-test.jsonl"), format!("{{\"type\":\"session_meta\"}}\n{event}\n")).unwrap();
+    }
+
+    /// DEV-987 review: Codex's own reading of its weekly window, from its
+    /// session files, holds Codex at the threshold.
+    #[test]
+    fn dev987_codex_sessions_give_the_gate_its_window_reading() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().join("state").to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _codex = EnvGuard::set("CODEX_HOME", dir.path().join("codex").to_str().unwrap());
+        codex_session(&dir.path().join("codex"), 92.0);
+        let tasks_dir = codex_queue(dir.path(), 1, "  provider_gate:\n    max_used_percent: 90\n");
+        enqueue_as(&tasks_dir, "review", "TEST-1");
+        let holds = AgentQueueService::pauses(&tasks_dir);
+        assert_eq!(holds.len(), 1, "{holds:?}");
+        assert!(holds[0].waits_for().contains("codex used 92% of its seven_day window"), "{}", holds[0].waits_for());
+    }
+
+    /// DEV-987 review: a saved usage hold lifts, in every repository, once
+    /// a reading newer than the hold says the provider has room again.
+    #[test]
+    fn dev987_a_newer_reading_with_room_lifts_saved_usage_holds() {
+        use crate::services::provider_usage::{UsageReading, record};
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let gate = "  provider_gate:\n    max_parallel_jobs: 3\n";
+        let (a, b) = (codex_queue(&dir.path().join("a"), 1, gate), codex_queue(&dir.path().join("b"), 1, gate));
+        let rejected = |read_at: String| UsageReading {
+            provider: "codex".into(),
+            account: None,
+            window: None,
+            status: "rejected".into(),
+            used_percent: None,
+            resets_at: Some("2099-12-08T19:23:00Z".into()),
+            read_at,
+            job_id: Some("job-1".into()),
+        };
+        record(rejected(time::now_rfc3339()));
+        for tasks_dir in [&a, &b] {
+            AgentQueueService::hold_provider(tasks_dir, "codex", "2099-12-08T19:23:00Z").unwrap();
+            assert_eq!(AgentQueueService::pauses(tasks_dir).len(), 1);
+        }
+        let later = jiff::Timestamp::now().checked_add(jiff::SignedDuration::from_mins(5)).unwrap().to_string();
+        record(UsageReading { window: Some("seven_day".into()), status: "allowed".into(), used_percent: Some(4.0), ..rejected(later) });
+        for tasks_dir in [&a, &b] {
+            assert!(AgentQueueService::pauses(tasks_dir).is_empty(), "{:?}", AgentQueueService::pauses(tasks_dir));
+        }
+    }
+
+    /// DEV-987 review #4: a saved hold remembers the reading it waits for,
+    /// so a newer reading for that window lifts it, though it replaced the
+    /// reading at the limit in the usage file.
+    #[test]
+    fn dev987_a_saved_hold_lifts_when_its_window_recovers() {
+        use crate::services::provider_usage::{UsageReading, record};
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 1, "  provider_gate:\n    max_parallel_jobs: 3\n");
+        let seven_day = |used: f64, read_at: String| UsageReading {
+            provider: "codex".into(),
+            account: None,
+            window: Some("seven_day".into()),
+            status: "allowed".into(),
+            used_percent: Some(used),
+            resets_at: Some("2099-12-08T19:23:00Z".into()),
+            read_at,
+            job_id: None,
+        };
+        record(seven_day(92.0, time::now_rfc3339()));
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-08T19:23:00Z").unwrap();
+        let saved = read_state(&tasks_dir).unwrap().pauses;
+        assert_eq!(saved[0].limit.as_ref().and_then(|limit| limit.window.as_deref()), Some("seven_day"), "{saved:?}");
+        // Another window with room proves nothing for the weekly one.
+        let later = jiff::Timestamp::now().checked_add(jiff::SignedDuration::from_mins(5)).unwrap().to_string();
+        record(UsageReading { window: Some("five_hour".into()), ..seven_day(3.0, later.clone()) });
+        assert_eq!(read_state(&tasks_dir).unwrap().pauses.len(), 1);
+        record(seven_day(4.0, later));
+        assert!(AgentQueueService::pauses(&tasks_dir).is_empty(), "{:?}", AgentQueueService::pauses(&tasks_dir));
+    }
+
+    /// DEV-987 review #33: a hold saved before holds kept their limit lifts
+    /// once the usage file's newer reading with room replaced the one at
+    /// the limit; a deliberate hold (no reading showed a limit) stays.
+    #[test]
+    fn dev987_a_hold_saved_before_limits_lifts_after_its_reading_is_replaced() {
+        use crate::services::provider_usage::{UsageReading, record};
+        fn strip(value: &mut serde_json::Value) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    map.remove("limit");
+                    map.remove("limit_read");
+                    map.values_mut().for_each(strip);
+                }
+                serde_json::Value::Array(items) => items.iter_mut().for_each(strip),
+                _ => {}
+            }
+        }
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 1, "  provider_gate:\n    max_parallel_jobs: 3\n");
+        let seven_day = |provider: &str, used: f64, read_at: String| UsageReading {
+            provider: provider.into(),
+            account: None,
+            window: Some("seven_day".into()),
+            status: "allowed".into(),
+            used_percent: Some(used),
+            resets_at: Some("2099-12-08T19:23:00Z".into()),
+            read_at,
+            job_id: None,
+        };
+        record(UsageReading { status: "rejected".into(), used_percent: None, ..seven_day("codex", 0.0, time::now_rfc3339()) });
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-08T19:23:00Z").unwrap();
+        // As a version before DEV-987 saved it: no limit, not looked for.
+        let sidecar = queue_file_path(&tasks_dir).with_extension("holds.json");
+        let mut saved: serde_json::Value = serde_json::from_slice(&std::fs::read(&sidecar).unwrap()).unwrap();
+        strip(&mut saved);
+        std::fs::write(&sidecar, serde_json::to_vec(&saved).unwrap()).unwrap();
+        AgentQueueService::hold_provider(&tasks_dir, "claude", "2099-12-08T19:23:00Z").unwrap();
+        let held = |provider: &str| AgentQueueService::pauses(&tasks_dir).iter().any(|pause| pause.provider.as_deref() == Some(provider));
+        assert!(held("codex") && held("claude"));
+
+        let later = jiff::Timestamp::now().checked_add(jiff::SignedDuration::from_mins(5)).unwrap().to_string();
+        record(seven_day("codex", 4.0, later.clone()));
+        record(seven_day("claude", 4.0, later));
+        let readings = crate::services::provider_usage::readings().unwrap();
+        assert!(readings.iter().all(|reading| reading.status != "rejected"), "the newer reading replaced the one at the limit: {readings:?}");
+        assert!(!held("codex"), "{:?}", AgentQueueService::pauses(&tasks_dir));
+        assert!(held("claude"), "a deliberate hold stays until its deadline");
+    }
+
+    /// DEV-987 review #4: a saved hold's recheck doesn't start a job while a
+    /// fresh reading is over the threshold, and one tasks folder's check
+    /// on a provider is the machine's: another folder waits for its result.
+    #[test]
+    fn dev987_a_recheck_keeps_the_threshold_and_is_one_per_provider() {
+        use crate::services::provider_usage::{UsageReading, record};
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let gate = "  provider_gate:\n    max_parallel_jobs: 3\n";
+        let (a, b) = (codex_queue(&dir.path().join("a"), 1, gate), codex_queue(&dir.path().join("b"), 1, gate));
+        let hours_ago = jiff::Timestamp::now().checked_sub(jiff::SignedDuration::from_hours(4)).unwrap().to_rfc3339();
+        for tasks_dir in [&a, &b] {
+            enqueue_as(tasks_dir, "review", "TEST-1");
+            AgentQueueService::hold_provider(tasks_dir, "codex", "2099-12-08T19:23:00Z").unwrap();
+            with_locked_queue(tasks_dir, |state| state.pauses[0].since = hours_ago.clone()).unwrap();
+        }
+        let reading = |used: f64| UsageReading {
+            provider: "codex".into(),
+            account: None,
+            window: Some("seven_day".into()),
+            status: "allowed".into(),
+            used_percent: Some(used),
+            resets_at: Some("2099-12-08T19:23:00Z".into()),
+            read_at: time::now_rfc3339(),
+            job_id: None,
+        };
+        record(reading(92.0));
+        assert!(dequeue_startable(&a, false, false).unwrap().is_empty(), "the recheck is due, but codex is over the threshold");
+        record(reading(50.0));
+        assert_eq!(dequeue_startable(&a, false, false).unwrap().len(), 1, "the recheck is due and codex has room");
+        assert!(dequeue_startable(&b, false, false).unwrap().is_empty(), "a's job checks codex for both folders");
+        let recheck = read_state(&b).unwrap().pauses[0].recheck_at.clone();
+        assert!(recheck.as_deref().and_then(|at| time::parse_rfc3339(at).ok()).is_some_and(|at| at > jiff::Timestamp::now()), "{recheck:?}");
+    }
+
+    /// DEV-987 review #17: a saved hold that ends before the gate's
+    /// threshold hold doesn't hide it: the queue says the later deadline and
+    /// why, as dispatch applies both.
+    #[test]
+    fn dev987_overlapping_holds_report_the_one_that_lasts() {
+        use crate::services::provider_usage::{UsageReading, record};
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 1, "  provider_gate:\n    max_used_percent: 90\n");
+        enqueue_as(&tasks_dir, "review", "TEST-1");
+        let now = jiff::Timestamp::now();
+        let in_hours = |hours: i64| now.checked_add(jiff::SignedDuration::from_hours(hours)).unwrap();
+        AgentQueueService::hold_provider(&tasks_dir, "codex", &in_hours(1).to_rfc3339()).unwrap();
+        record(UsageReading {
+            provider: "codex".into(),
+            account: None,
+            window: Some("seven_day".into()),
+            status: "allowed".into(),
+            used_percent: Some(92.0),
+            resets_at: Some(in_hours(48).to_rfc3339()),
+            read_at: now.to_rfc3339(),
+            job_id: None,
+        });
+        let first = AgentQueueService::holding(&tasks_dir, &scope(false, "codex")).unwrap();
+        assert!(first.gate, "{first:?}");
+        assert_eq!(time::parse_rfc3339(&first.next_try_at).ok(), Some(in_hours(48)));
+        assert_eq!(AgentQueueService::pauses(&tasks_dir).len(), 2, "dispatch applies both holds");
+        let overview = AgentQueueService::overview(&tasks_dir).unwrap();
+        let waits = overview.pending[0].waits_for.clone();
+        assert!(waits.contains("codex used 92% of its seven_day window"), "{waits}");
+        // The CLI and API show one hold per provider: the one that lasts.
+        let public = overview.to_api().provider_holds;
+        assert_eq!(public.len(), 1, "{public:?}");
+        assert_eq!((public[0].provider.as_str(), time::parse_rfc3339(&public[0].until).ok()), ("codex", Some(in_hours(48))));
+        assert_eq!(overview.pauses.len(), 1, "{:?}", overview.pauses);
+
+        // A saved hold that lasts longer covers the gate's.
+        AgentQueueService::hold_provider(&tasks_dir, "codex", &in_hours(72).to_rfc3339()).unwrap();
+        let holds = AgentQueueService::pauses(&tasks_dir);
+        assert_eq!(holds.len(), 1, "{holds:?}");
+        assert!(!holds[0].gate);
+    }
+
+    /// DEV-987 review #4: a job that ends gives back only the provider slot
+    /// it took: not the slot the ticket's next job took after it started,
+    /// nor one another process took.
+    #[test]
+    fn dev987_an_ending_job_releases_only_its_own_slot() {
+        use crate::services::provider_gate::{ProviderSlots, release};
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 1, "  provider_gate:\n    max_parallel_jobs: 1\n");
+        let full = || ProviderSlots::read(&tasks_dir, &[]).wait_reason("codex").is_some();
+        let started = jiff::Timestamp::now();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert!(ProviderSlots::admit(&tasks_dir, &[]).reserve(&tasks_dir, "TEST-1", "codex"));
+        release(&tasks_dir, "TEST-1", Some(started));
+        assert!(full(), "the next job's slot, taken after the ending job started, stays");
+
+        // The slot another live process took for the ticket: this test's
+        // parent (Unix only: Windows CI compiles this module too).
+        #[cfg(unix)]
+        {
+            let ledger = queue_dir().join("provider-slots.json");
+            let parent = std::os::unix::process::parent_id();
+            let text = std::fs::read_to_string(&ledger).unwrap().replace(&format!("\"pid\": {}", std::process::id()), &format!("\"pid\": {parent}"));
+            std::fs::write(&ledger, text).unwrap();
+            release(&tasks_dir, "TEST-1", None);
+            assert!(full(), "another process's slot stays");
+
+            let text = std::fs::read_to_string(&ledger).unwrap().replace(&format!("\"pid\": {parent}"), &format!("\"pid\": {}", std::process::id()));
+            std::fs::write(&ledger, text).unwrap();
+        }
+        release(&tasks_dir, "TEST-1", None);
+        assert!(!full(), "its own slot goes");
+    }
+
+    /// DEV-987 review: a usage hold that has lasted hours lets one held job
+    /// try the provider every few hours, so a reset by hand is found
+    /// without a reading; the hold keeps its deadline meanwhile.
+    #[test]
+    fn dev987_a_long_usage_hold_lets_one_held_job_check_the_provider() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 2, "  provider_gate:\n    max_parallel_jobs: 3\n");
+        enqueue_as(&tasks_dir, "review", "TEST-1");
+        enqueue_as(&tasks_dir, "review", "TEST-2");
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-08T19:23:00Z").unwrap();
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "a new hold holds");
+        let hours_ago = jiff::Timestamp::now().checked_sub(jiff::SignedDuration::from_hours(4)).unwrap().to_rfc3339();
+        with_locked_queue(&tasks_dir, |state| state.pauses[0].since = hours_ago.clone()).unwrap();
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
+        let holds = AgentQueueService::pauses(&tasks_dir);
+        assert_eq!((holds.len(), holds[0].next_try_at.as_str()), (1, "2099-12-08T19:23:00+00:00"), "{holds:?}");
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "one check at a time");
+    }
+
     /// DEV-835: a login pause holds only the jobs on its provider, beside a
     /// signing pause; one held entry tries again when it is due, and the
     /// first job on that provider that completes resumes them.
@@ -3045,6 +3711,7 @@ mod tests {
             request: None,
             unrouted_request: None,
             host: Default::default(),
+            provider: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &elsewhere);
         let later = AgentQueueEntry { not_before: Some("2999-01-01T00:00:00Z".into()), ..entry("WFA-4") };
@@ -3057,8 +3724,8 @@ mod tests {
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &taken, &[], Holds::default());
         assert_eq!(why[0], "starting");
         assert_eq!(why[1], "waiting for a provider's usage limit to reset at 2999-01-01T00:00:00Z");
-        assert_eq!(why[2], "waiting for its ticket's running job job-elsewhere", "WFA-1 waits without a slot");
-        assert_eq!(why[3], "starting with the worker's next round", "WFA-2 takes the second slot");
+        assert_eq!(why[2], "waiting for its ticket's running job job-elsewhere", "WFA-1 takes no slot; WFA-5, starting, takes the second");
+        assert_eq!(why[3], "waiting for a free slot (2 of the global agent.worktree.max_parallel_jobs 2 running)");
 
         let hold = MemoryHold { reason: "swap 9.5 of 10.0 GB used".into(), since: "2026-11-21T00:00:00Z".parse().unwrap() };
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[1..], &[], &[], Holds { memory: Some(&hold), disk: None });
@@ -3121,6 +3788,7 @@ mod tests {
             request: None,
             unrouted_request: None,
             host: Default::default(),
+            provider: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &running);
         let limited = |ticket: &str| {
@@ -3317,6 +3985,7 @@ mod tests {
             request: None,
             unrouted_request: None,
             host: Default::default(),
+            provider: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &running);
         let started = dequeue_startable(&tasks_dir, false, false).unwrap();

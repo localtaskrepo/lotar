@@ -517,7 +517,7 @@ fn adopt(
     let host = resumed.host.clone();
     std::thread::spawn(move || {
         let job_id = new_job.as_str();
-        let _slot = RunningJobSlot { job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir };
+        let _slot = RunningJobSlot { job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir, started: jiff::Timestamp::now() };
         if !start_job(job_id, AgentRunnerKind::T3, &profile, &tasks_dir, &ticket_id, &config, &started_at, Some(worktree)) {
             return;
         }

@@ -64,6 +64,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
         request: None,
         unrouted_request: None,
         host: Default::default(),
+        provider: None,
     };
     agent_active_jobs::register(&fixtures.tasks_root, &elsewhere);
 

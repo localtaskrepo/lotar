@@ -106,6 +106,7 @@ fn fix_job(id: &str, ticket: &str, session: Option<&str>, merge: bool) -> Active
         request: None,
         unrouted_request: None,
         host: Default::default(),
+        provider: None,
     }
 }
 

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:06:40.477007+00:00
-modified: 2026-12-05T03:58:35.662937+00:00
+modified: 2026-12-05T04:12:38.240230+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -359,6 +359,32 @@ comments:
 - date: 2026-12-05T03:58:35.004465+00:00
   author: automation
   text: Waited 92 min for the machine's check lock, held by lotar's merge checks of DEV-961 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-961 (pid 73997), since 01:11 UTC; the merge agent starts now.
+- date: 2026-12-05T04:12:31.138973+00:00
+  author: claude
+  text: |-
+    Merged into main as `76190020e`, not pushed yet.
+
+    - Rebase conflicted with DEV-815 (`2ecc540a8`), which wrapped relationship writes in `with_cache` retries. Kept main's structure and put DEV-996's scoped locking inside it: `begin_related` in `link_mentions`, `begin_create` in `create` and `commit_prepared_create`. Separate changes, both kept.
+    - `npm ci` passed. Full checks with `LOTAR_CHECK_LOCK_HELD=1`: `lint:agent` passed, `test:agent` passed (nextest 2825/2825), `smoke` passed (417/417).
+    - `git merge --ff-only` worked; the lotar files in `.tasks` were amended into the commit.
+    - Not pushed: the main checkout has another session's uncommitted `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts`, and a push needs a clean checkout.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+    - Not run: the live check from the ticket (timing an INBOX add in standards). It needs a lotar build that includes this commit.
+  report:
+    commits:
+    - hash: 76190020e
+      what: INBOX adds lock only the projects of mentioned tasks that exist (rebased onto DEV-815; .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: live check from the ticket (time lotar add --finding ... --project INBOX in standards, lsof STD/.task.lock)
+      result: not_run
+      reason: needs the installed lotar build with this commit
+    next: Push main once the main checkout is clean (another session's view/components/QuestionPrompt.vue is uncommitted)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af993510d4c3b9af30e03d0b7e247e4544fcb7341720e0ecff8be442ff8f18fed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d410253b4078cb21d9413b58107198f741b4fb9ea5a4ef2392b38597b48069c
@@ -366,7 +392,7 @@ references:
 description: 'Found 2026-12-02 (standards STD-448 job): pid 82103 ''lotar add QIS-230 ... --finding inbox:QIS-230 --project INBOX'', started by the scheduled ''node scripts/repos.ts --live --report'', held /Users/mallox/Development/standards/.tasks/STD/.task.lock for about 5 minutes in state R. Every ''lotar comment STD-...'' failed meanwhile with ''Storage lock ... still busy after 2 seconds''. Check: time ''lotar add --finding ... --project INBOX'' in standards and lsof the STD .task.lock while it runs. Done when: an add to one project holds no other project''s lock, or holds it only briefly, with a test.'
 tags:
 - health
-- review-returned
+- live-pending
 custom_fields:
   finding: lock:std-task-lock
 history:
@@ -720,3 +746,13 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-988"],"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989","DEV-950","DEV-972","DEV-988","DEV-1003","DEV-815"]}'
     new: '{"depends_on":["DEV-988"],"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989","DEV-950","DEV-972","DEV-988","DEV-1003","DEV-815","DEV-961"]}'
+- at: 2026-12-05T04:12:31.138973+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T04:12:38.240230+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, live-pending
