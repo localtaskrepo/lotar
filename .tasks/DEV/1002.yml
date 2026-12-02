@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-05T20:09:55.402126+00:00
+modified: 2026-12-06T14:24:55.962757+00:00
 relationships:
   related:
   - DEV-997
@@ -380,6 +380,28 @@ comments:
     - The rework ran on dyson and amended onto newer main, so the Mac copy `31ed6c62f` (the old version) couldn't fast-forward.
     - Mac worktree reset to `4bb3b1eec`; the old commit is kept as branch `backup/DEV-1002-mac-31ed6c62f`.
     - Ran "Answered in the thread: review on Codex": status Reviewing, assignee `@review-after-claude`.
+- date: 2026-12-06T14:24:55.962757+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s lint:agent` failed, and again when rerun on its own:
+    ```
+    crates/lotar-agent/src/services/agent_queue_service.rs:2769:19: error[E0061]: this function takes 7 arguments but 6 arguments were supplied
+    crates/lotar-agent/src/services/agent_queue_service.rs:2779:19: error[E0061]: this function takes 7 arguments but 6 arguments were supplied
+    crates/lotar-agent/src/services/agent_queue_service.rs:3477:19: error[E0061]: this function takes 7 arguments but 6 arguments were supplied
+    error: could not compile `lotar-agent` (lib test) due to 3 previous errors
+    ```.
+
+    - Rebased `agent/DEV-1002` onto `main` (`693c5e7d843d`): `2d78be122208`
+    - Waited 110 min for the machine's check lock, held by lotar's merge checks of STD-613 in /Users/mallox/Development/.lotar-worktrees/standards/STD-613 (pid 95531), since 10:25 UTC
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: first run
+    - command: npm run -s lint:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
@@ -763,3 +785,7 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T14:24:55.962757+00:00
+  actor: automation
+  changes:
+  - field: comment_added

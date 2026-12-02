@@ -3450,7 +3450,7 @@
     "/api/status": {
       "get": {
         "summary": "Status feed of this instance",
-        "description": "One small document for a tool that shows several instances: this instance's running jobs, its agent queue and the tickets HelpNeeded or Blocked, each with an absolute link into this instance's UI. Read-only, no parameters, cheap to call every minute. See docs/help/serve.md#status-feed.",
+        "description": "A read-only snapshot of this instance's running jobs, queue, waiting tickets, configured hosts and 24-hour job and question counts. All links are absolute. See docs/help/serve.md#status-feed.",
         "responses": {
           "200": {
             "description": "The status feed",
@@ -11130,14 +11130,74 @@
         "type": "object",
         "description": "GET /api/status. Fields are only added, never change meaning; `version` grows with them.",
         "properties": {
-          "version": {"type": "integer", "description": "Format version, 1."},
+          "version": {"type": "integer", "description": "Format version, 2."},
           "instance": {"$ref": "#/components/schemas/StatusInstance"},
           "generated_at": {"type": "string", "format": "date-time"},
           "running": {"type": "array", "description": "Jobs running now, oldest first.", "items": {"$ref": "#/components/schemas/StatusRunningJob"}},
           "queue": {"$ref": "#/components/schemas/StatusQueue"},
-          "waiting": {"type": "array", "description": "Tickets HelpNeeded or Blocked, longest waiting first.", "items": {"$ref": "#/components/schemas/StatusWaitingTicket"}}
+          "waiting": {"type": "array", "description": "Tickets HelpNeeded or Blocked, longest waiting first.", "items": {"$ref": "#/components/schemas/StatusWaitingTicket"}},
+          "jobs_24h": {"$ref": "#/components/schemas/StatusJobActivity"},
+          "hosts": {"type": "array", "items": {"$ref": "#/components/schemas/StatusAgentHost"}},
+          "questions_24h": {
+            "type": "object",
+            "description": "Open and answered structured question comments by ticket in the last 24 hours, excluding deleted questions and tickets.",
+            "additionalProperties": {"type": "integer", "minimum": 1}
+          }
         },
-        "required": ["version", "instance", "generated_at", "running", "queue", "waiting"]
+        "required": ["version", "instance", "generated_at", "running", "queue", "waiting", "jobs_24h", "hosts", "questions_24h"]
+      },
+      "StatusJobActivity": {
+        "type": "object",
+        "description": "Job activity in the 24 hours ending at generated_at.",
+        "properties": {
+          "profiles": {
+            "type": "object",
+            "description": "Keyed by agent profile, or the empty string for a bare runner.",
+            "additionalProperties": {"$ref": "#/components/schemas/StatusJobProfile"}
+          },
+          "runs_by_ticket": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
+          "failed_jobs": {"type": "array", "description": "Newest finish first.", "items": {"$ref": "#/components/schemas/StatusFailedJob"}}
+        },
+        "required": ["profiles", "runs_by_ticket", "failed_jobs"]
+      },
+      "StatusJobProfile": {
+        "type": "object",
+        "properties": {
+          "finished": {"type": "integer", "minimum": 0, "description": "Jobs that ended successfully in the window."},
+          "failed": {"type": "integer", "minimum": 0},
+          "cancelled": {"type": "integer", "minimum": 0},
+          "cost_usd": {"type": "number", "description": "Recorded costs of completed, failed and cancelled jobs that ended in the window."},
+          "runs_per_hour": {
+            "type": "array",
+            "description": "Counts runs by the time they were queued, else created, in one-hour buckets ending at generated_at, most recent first.",
+            "minItems": 24,
+            "maxItems": 24,
+            "items": {"type": "integer", "minimum": 0}
+          }
+        },
+        "required": ["finished", "failed", "cancelled", "cost_usd", "runs_per_hour"]
+      },
+      "StatusFailedJob": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {"type": "string"},
+          "profile": {"type": "string"},
+          "finished_at": {"type": "string", "format": "date-time"},
+          "job_url": {"type": "string", "format": "uri"}
+        },
+        "required": ["ticket_id", "profile", "finished_at", "job_url"]
+      },
+      "StatusAgentHost": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "hours": {"type": ["string", "null"], "description": "Scheduled hours as HH:MM-HH:MM, or null for always."},
+          "timezone": {"type": ["string", "null"], "description": "Effective IANA timezone, when known."},
+          "within_hours": {"type": "boolean", "description": "Whether its schedule is open at generated_at."},
+          "reachable": {"type": ["boolean", "null"], "description": "Recent observed reachability from job placement, or null when unknown."},
+          "running_job_ids": {"type": "array", "items": {"type": "string"}}
+        },
+        "required": ["name", "hours", "timezone", "within_hours", "reachable", "running_job_ids"]
       },
       "StatusInstance": {
         "type": "object",
@@ -11166,7 +11226,7 @@
         "properties": {
           "count": {"type": "integer", "description": "Number of entries."},
           "held": {"type": "boolean", "description": "The queue starts no new job: memory or disk space is short, or the queue is paused."},
-          "held_reason": {"type": "string", "nullable": true, "description": "Why it is held."},
+          "held_reason": {"type": ["string", "null"], "description": "Why it is held."},
           "entries": {"type": "array", "description": "Waiting entries in start order, as `lotar agent queue` lists them.", "items": {"$ref": "#/components/schemas/StatusQueueEntry"}}
         },
         "required": ["count", "held", "entries"]
@@ -11188,7 +11248,7 @@
           "ticket_id": {"type": "string"},
           "title": {"type": "string"},
           "status": {"type": "string", "enum": ["HelpNeeded", "Blocked"]},
-          "assignee": {"type": "string", "nullable": true, "description": "Who it waits on."},
+          "assignee": {"type": ["string", "null"], "description": "Who it waits on."},
           "since": {"type": "string", "format": "date-time", "description": "When it got that status: the date of its question."},
           "ticket_url": {"type": "string", "format": "uri"}
         },

@@ -2009,6 +2009,40 @@ export interface StatusFeed {
     running: StatusRunningJob[]
     queue: StatusQueue
     waiting: StatusWaitingTicket[]
+    jobs_24h: StatusJobActivity
+    hosts: StatusAgentHost[]
+    questions_24h: Record<string, number>
+}
+
+export interface StatusJobActivity {
+    profiles: Record<string, StatusJobProfile>
+    runs_by_ticket: Record<string, number>
+    failed_jobs: StatusFailedJob[]
+}
+
+export interface StatusJobProfile {
+    finished: number
+    failed: number
+    cancelled: number
+    cost_usd: number
+    /** 24 one-hour buckets ending at generated_at, most recent first */
+    runs_per_hour: number[]
+}
+
+export interface StatusFailedJob {
+    ticket_id: string
+    profile: string
+    finished_at: string
+    job_url: string
+}
+
+export interface StatusAgentHost {
+    name: string
+    hours: string | null
+    timezone: string | null
+    within_hours: boolean
+    reachable: boolean | null
+    running_job_ids: string[]
 }
 
 export interface StatusRunningJob {

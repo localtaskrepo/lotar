@@ -5,12 +5,13 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:10:03.179958+00:00
-modified: 2026-12-06T09:08:53.735727+00:00
+modified: 2026-12-06T13:09:12.613797+00:00
 relationships:
   related:
   - DEV-1014
   - DEV-750
   - DEV-781
+  - DEV-1046
 comments:
 - date: 2026-12-06T06:33:47.784821+00:00
   author: claude
@@ -269,3 +270,8 @@ history:
   - field: tags
     old: review-returned, review-no-verdict, review-passed
     new: review-returned
+- at: 2026-12-06T13:09:12.613797+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1046"]}'

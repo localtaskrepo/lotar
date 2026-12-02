@@ -5,11 +5,17 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:10:01.390578+00:00
-modified: 2026-12-06T12:25:52.924863+00:00
+modified: 2026-12-06T14:24:00.607382+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-1095
   - DEV-1076
+  - DEV-1072
+  - DEV-1079
+  - DEV-1082
+  - DEV-1089
 comments:
 - date: 2026-12-06T05:18:49.913111+00:00
   author: claude
@@ -42,12 +48,41 @@ comments:
 - date: 2026-12-06T12:25:52.924863+00:00
   author: automation
   text: Waited 126 min for the machine's check lock, held by lotar's merge checks of STD-613 in /Users/mallox/Development/.lotar-worktrees/standards/STD-613 (pid 95531), since 08:44 UTC; the merge agent starts now.
+- date: 2026-12-06T12:33:58.059539+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `693c5e7d8` on `main`.
+
+    - `main` had moved to `c977024b9` (DEV-1079, DEV-1082, STD-595): rebased cleanly, no conflicts.
+    - Renamed the commit from "Changes the agent left uncommitted on dyson" to the ticket title.
+    - Reran on the rebased commit with `LOTAR_CHECK_LOCK_HELD=1`: `npm ci`, `npm run -s lint:agent`, `npm run -s test:agent` (nextest 2929/2929 in 270 s, 5 min 11 s total), `npm run -s smoke` (421/421 in 94 s): all passed.
+    - `git merge --ff-only` in the main checkout; the `.tasks` changes there (DEV-1072, DEV-1079, DEV-1087) were added to the commit.
+    - No rule or config files changed: `lotar trust` not needed.
+    - Pushed `c977024b9..693c5e7d8`; nothing left unpushed.
+  report:
+    commits:
+    - hash: 693c5e7d8
+      what: 'DEV-1087 Rust timeout tests: fake the clock so they stop failing CI'
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T12:37:41.494454+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A211c4cd4843c4f568a7ed4f971ba755590ae797ba331c6b44eaeabd4561e6ae5
 description: |-
   Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
   Found: retries are 0 locally and in CI; in the last 400 QA runs most Rust failures were timing tests: utils::git::timeout_tests hanging_command_is_killed_at_the_timeout (11 runs in a row Nov 15-17), blob_batch_tests hanging_cat_file_fails_the_activity_feed_at_the_timeout (4, incl. today), dev318 a_job_on_another_model (5), an_agent_that_never_reads_its_prompt_still_completes (3); the hosted ssh tests failed 17 runs (looks like a real Linux breakage: check separately).
   Do: a test clock or millisecond timeouts so these are deterministic, then move them out of the serial wall-clock group.
+tags:
+- live-pending
 history:
 - at: 2026-12-06T01:10:02.470983+00:00
   actor: claude
@@ -105,3 +140,32 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T12:33:58.059539+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T12:33:58.549393+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1072","DEV-1079","DEV-1082"]}'
+- at: 2026-12-06T12:34:04.506452+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-06T12:37:38.885308+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T12:37:41.494454+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T14:24:00.607382+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1089"]}'
