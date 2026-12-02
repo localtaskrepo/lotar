@@ -7,29 +7,13 @@ import { scrollBehavior } from './utils/routerScroll'
 import TasksList from './pages/TasksList.vue'
 import './styles.css'
 import './themes.css'
+import { installStaleChunkReload } from './utils/chunkLoad'
 import { getStartupRedirectPath, storeLastVisitedStartupRoute } from './utils/preferences'
 import { initializeThemeFromStorage } from './utils/theme'
 
 if (typeof window !== 'undefined') {
     initializeThemeFromStorage()
-    // After an upgrade, an open tab still names the old content-hashed page
-    // chunks, which the server no longer has. Reload once to pick up the new
-    // build instead of leaving the navigation dead.
-    window.addEventListener('vite:preloadError', (event) => {
-        const key = 'lotar.chunkReloadAt'
-        let last: number
-        try {
-            last = Number(sessionStorage.getItem(key)) || 0
-            sessionStorage.setItem(key, String(Date.now()))
-        } catch {
-            // Without session storage a retry loop cannot be ruled out: keep the error.
-            return
-        }
-        // A second failure right after the reload is a real error, not a stale tab.
-        if (Date.now() - last < 10_000) return
-        event.preventDefault()
-        window.location.reload()
-    })
+    installStaleChunkReload()
 }
 
 const router = createRouter({
@@ -63,7 +47,8 @@ let startupRouteHandled = false
 router.beforeEach((to, from, next) => {
     if (!startupRouteHandled) {
         startupRouteHandled = true
-        if (to.path === '/') {
+        // A task link (also the panel's Reload page) opens that task where it points.
+        if (to.path === '/' && !to.query.taskPanel) {
             const redirect = getStartupRedirectPath(to.path)
             if (redirect) {
                 next(redirect)

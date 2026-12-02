@@ -1,11 +1,11 @@
 title: Add unified read-only repository verification and pre-commit integration
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: mallox
-assignee: '@review-after-codex'
+assignee: mallox
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-12-05T06:47:43.856111+00:00
+modified: 2026-12-05T11:29:00.270029+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -24,6 +24,9 @@ relationships:
   - DEV-297
   - DEV-1033
   - DEV-1034
+  - DEV-1056
+  - DEV-1032
+  - DEV-1058
 comments:
 - date: 2026-10-23T00:02:51.786860+00:00
   text: 'Integration handoff: DEV-15,DEV-8,DEV-9 implemented and verified Done. Reuse services::relationships::check and nested task relationships check (nonzero for errors/incomplete, warning-only zero); do not parse display text. Shared graph/check/repair/mutate APIs and MCP tools now available. Actual self-use: DEV inventory complete with37 existing missing Related mirrors left unapplied; global+DEV config validate pass; scan --dry-run --modified-only found no TODOs. Scan preview still lacks fail-on-findings/staged-index semantics, so no unified verify/hook gate was claimed implemented. Existing checked-in precommit stashes/formats/stages/checkouts and was NOT run or reconfigured. Own project safe hook adoption/replacement stays explicit acceptance criterion here. Verification reads may initialize ignored advisory synchronization metadata inside existing roots only (no absent roots or task/config/history/journal mutation); define immutable staged-snapshot behavior and warning policy for unified gate. Preserve Git/index/config/stash and partially staged files; installation remains separately authorized. No Git/config/hook changes made in dependency work.'
@@ -1077,6 +1080,74 @@ comments:
 - date: 2026-12-05T06:47:43.856111+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-138 is assigned to @review-after-codex now.'
+- date: 2026-12-05T10:41:11.959817+00:00
+  author: claude
+  text: |-
+    Review: passed. `lotar verify` does what the ticket asks; one minor test gap filed as [DEV-1056](https://lotar.pyxzl.net/task/DEV-1056).
+
+    - **Reviewed:** `main..HEAD` = `bff05bd25`, `4003316b4` (verify service, CLI handler, `.githooks/pre-commit` step, help docs, tests). Also read the ticket, comments #1, #3, #6 and #121, and the earlier review's fix
+    - **Ticket asks, all met:** exit codes 0 passed, 1 blocking, 2 could not verify. Sorted JSON and text output. A warning policy, plus `--strict` as the scanner's fail-on-findings switch. `--staged` reads the index, not the working tree. HEAD's own errors count as `pre_existing` and don't block. No repair, no new tasks, no writes. The hook is installed nowhere and no Git config changes
+    - **Reran:**
+      - `npm ci`: ok
+      - `cargo nextest run -p lotar-lib --test integration -E 'test(/dev138_/)'`: 11/11 passed
+      - `npm run lint`: passed
+    - **Real repo:** `lotar --tasks-dir <wt>/.tasks verify --staged` passes in 1.2 s (75 errors, all pre-existing) and leaves `git status` clean. The working-tree run exits 1 on the backlog's existing errors, as documented
+    - **Hook end to end** (scratch repo, the built binary as pre-commit): `git commit -a` and `git commit <path>` with a broken link block. They read Git's temporary index (`index.lock`, `next-index-*.lock`). A partial commit that leaves a staged broken file out passes. No stash, index clean
+    - **Skip guard:** the installed `lotar 0.16.7` exits 1 on `lotar help verify`, so the hook skips verify until a release ships it, as #3 says
+    - **Rebase needed:** `git merge-tree main HEAD` conflicts in `src/main.rs`. Main's DEV-1032 changed `Commands::Usage` to `Commands::Usage { .. }` next to the new `Commands::Verify` arm. This is a one-line resolution for the merge
+    - **STD-390:** the change adds a check to the commit hook, but the fix comments have no Predicts / Must not change / Check on lines. The diff removes no existing hook step
+    - **Minor, filed:** [DEV-1056](https://lotar.pyxzl.net/task/DEV-1056). The tests cover corrupt files and a partially staged task file, but not a permission-unreadable file or a partially staged source file
+- date: 2026-12-05T10:41:27.190906+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-138` onto `main` conflicts in `src/main.rs`; lotar aborted the rebase, `agent/DEV-138` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-05T11:15:26.376847+00:00
+  author: automation
+  text: Waited 34 min for the machine's check lock, held by lotar's merge checks of STD-478 in /Users/mallox/Development/.lotar-worktrees/standards/STD-478 (pid 69701), since 10:35 UTC; the merge agent starts now.
+- date: 2026-12-05T11:28:52.311021+00:00
+  author: claude
+  text: |-
+    Not merged: rebased and checked, but one smoke test failed. It is unrelated to DEV-138.
+
+    - **Rebase:** `src/main.rs` conflict in the command match. Main changed `Commands::Usage` to `Commands::Usage { .. }`, the branch added `Commands::Verify`. I kept both. New heads are `818b9c3fd` and `224fd3ee2` on `365f182c7`
+    - **`npm ci`:** ok
+    - **`lint:agent`:** passed
+    - **`test:agent`:** passed (nextest 2885/2885, view 1651/1651)
+    - **`smoke`:** 1 of 418 failed: `ui.relationships.smoke.spec.ts` "preserves plot height and page/plot scroll through a delayed root reload" (`expected 262 to be less than 2`)
+    - Run alone 3 times, it passed, passed, then failed, so the failure isn't just load. DEV-138 touches no UI or smoke file. Filed as [DEV-1058](https://lotar.pyxzl.net/task/DEV-1058)
+    - Main checkout unchanged, nothing pushed
+  report:
+    commits:
+    - hash: 818b9c3fd
+      what: Add unified read-only repository verification and pre-commit integration (rebased)
+    - hash: 224fd3ee2
+      what: verify --staged names files by their real path (rebased)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: 1 of 418, a UI relationships scroll test unrelated to DEV-138, filed as DEV-1058
+    next: 'Owner: land DEV-138 despite the unrelated flaky smoke test, or wait for DEV-1058'
+- date: 2026-12-05T11:28:52.987160+00:00
+  author: claude
+  text: |-
+    Smoke failed only on a flaky UI scroll test DEV-138 doesn't touch (DEV-1058). Land DEV-138 anyway?
+
+    Options:
+    - land: Land now, DEV-1058 fixes the test (recommended)
+    - wait: Wait until DEV-1058 is fixed, then merge
+  question:
+    options:
+    - key: land
+      label: Land now, DEV-1058 fixes the test
+    - key: wait
+      label: Wait until DEV-1058 is fixed, then merge
+    recommended: land
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72c74e3dfc56829617a64085b3f13422478c82eb66fcab63705def8a1f6a476d
@@ -2290,3 +2361,68 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T10:40:57.616991+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1056"]}'
+- at: 2026-12-05T10:41:11.959817+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T10:41:12.421589+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1032"]}'
+- at: 2026-12-05T10:41:21.752331+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-05T10:41:27.190906+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:15:26.376847+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:28:43.466718+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1058"]}'
+- at: 2026-12-05T11:28:52.311021+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:28:52.987160+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:29:00.146002+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-05T11:29:00.207709+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-05T11:29:00.270029+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

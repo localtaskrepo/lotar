@@ -1,0 +1,29 @@
+title: 'lotar verify: test a permission-unreadable task/config and a partially staged source file'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T10:40:55.888353+00:00
+modified: 2026-12-05T10:40:58.141141+00:00
+relationships:
+  related:
+  - DEV-138
+description: |-
+  Found in the review of DEV-138. Its ticket asks to test "unreadable" inputs and "partially staged files", but `crates/lotar-lib/tests/dev138_verify_test.rs` only covers:
+
+  - a corrupt (unparsable) task and global config, not a file the process can't read (the `unreadable` code paths in `crates/lotar-lib/src/services/verify_service.rs` `config_findings` are untested)
+  - a partially staged task file, not a partially staged source file whose staged part has a TODO the working tree removed (or the reverse)
+
+  Done when: tests cover both, `--staged` and working tree.
+history:
+- at: 2026-12-05T10:40:57.616570+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-138"]}'
+- at: 2026-12-05T10:40:58.141141+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

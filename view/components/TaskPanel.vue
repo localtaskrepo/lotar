@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <Transition name="task-panel">
+    <Transition name="task-panel" appear>
       <div
         v-if="open"
         class="task-panel__overlay"

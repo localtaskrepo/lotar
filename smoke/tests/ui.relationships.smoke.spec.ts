@@ -761,6 +761,8 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
                     await withPage('about:blank', async (page) => {
                         await page.setViewportSize({ width, height: 1000 });
                         await page.goto(`${server.url}/dependencies?project=REL`);
+                        // The page chunk loads after the entry: wait for its filter bar before counting.
+                        await page.getByRole('button', { name: 'Toggle filters', exact: true }).waitFor();
                         expect(await page.getByRole('combobox', { name: 'Focus task', exact: true }).count()).toBe(0);
                         expect(await page.locator('input[type="text"]').count()).toBe(1);
                         expect(

@@ -1,11 +1,11 @@
 title: Web entry chunk is above the 520 kB size limit
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-05T00:06:28.809270+00:00
+modified: 2026-12-05T11:32:52.925267+00:00
 relationships:
   related:
   - DEV-274
@@ -14,6 +14,7 @@ relationships:
   - DEV-1017
   - DEV-1003
   - DEV-1036
+  - DEV-995
 comments:
 - date: 2026-12-02T08:35:05.316770+00:00
   author: claude
@@ -306,6 +307,48 @@ comments:
       result: not_run
       reason: the merge runs the full suites (DEV-797)
     next: Review 0ac248d65
+- date: 2026-12-05T11:32:43.889952+00:00
+  author: claude
+  text: |-
+    Review: passed. The entry chunk is 500.51 kB (500.94 kB merged onto current main), under the 520 kB limit, and both findings from the last review are fixed.
+
+    - **Read:** the diff of `0ac248d65` (9 files), the ticket and all 11 comments, review #8's findings, DEV-952's overlap at `vite.config.mts` (DEV-952 isn't merged yet, so main has no chunk guard), and the main commits since the branch was cut. The branch merges cleanly onto `365f182c7`, including DEV-995's change to `TaskPanel.vue`.
+    - **Reload page with a different startup page** (`view/main.ts:51`): the startup redirect now skips `/?taskPanel=…`. The new smoke case passes. The page chunk keeps its own `taskPanel` handling.
+    - **Overlapping loads** (`view/utils/chunkLoad.ts`): only the panel's own rejected error skips the reload. In the built `index-*.js`, Vite's preload helper sends the same object as the event `payload` and as the rejection. It sends the event before the promise rejects, so the panel's catch has claimed the error by the time the `setTimeout` callback runs. The unit and smoke cases cover the overlap.
+    - **Limit:** stays at 520 kB, so the owner doesn't need to decide on a new limit. The `vite.config.mts` comment is updated to match.
+    - **UI:** I read the fix agent's dialog and panel screenshots. My own Playwright screenshots (failed load → dialog → Retry → panel) look right in light and dark at 1920, 1440 and 390 px.
+    - **Clean:** no stray files and no second branch. The worktree is clean after the checks, and the scratch worktree and server are removed.
+    - No minor findings, no tickets filed.
+  report:
+    commits:
+    - hash: 0ac248d65
+      what: reviewed lazy task panel, scoped stale-chunk reload, startup redirect keeps taskPanel
+    checks:
+    - command: npm ci
+      result: passed
+    - command: lint (vue-tsc, smoke tsc, oxlint, eslint, prettier check)
+      result: passed
+    - command: cargo clippy / cargo fmt
+      result: not_run
+      reason: no Rust in the diff
+    - command: npx vitest run --config view/vitest.config.ts TaskPanel UiModal App chunkLoad Preferences
+      result: passed
+      reason: 198 tests
+    - command: npm run build:web
+      result: passed
+      reason: entry 500.51 kB
+    - command: vite build of the branch merged onto main 365f182c7 (scratch worktree)
+      result: passed
+      reason: entry 500.94 kB, no warning
+    - command: npm run test:smoke:quick:agent -- ui.task-panel-load ui.relationships ui.keyboard-shortcuts
+      result: passed
+      reason: 26 tests
+    - command: Playwright screenshots, dialog and panel, light/dark at 1920/1440/390
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Merge 0ac248d65
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab1ad32f9d8fb9530c86c19fb7425addc9400c989ade462f56a5252c015b7a0
 - attachment: DEV-992-panel-before.5620b15483bd6f48ab7709f2b4cd598d.png
@@ -621,3 +664,21 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-05T11:32:43.889952+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:32:44.342322+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-995"]}'
+- at: 2026-12-05T11:32:52.925267+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

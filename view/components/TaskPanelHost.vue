@@ -1,5 +1,6 @@
 <template>
   <TaskPanel
+    v-if="panelLoaded"
     :open="panelState.open"
     :task-id="panelState.taskId ?? undefined"
     :initial-project="panelState.initialProject ?? undefined"
@@ -14,21 +15,77 @@
     @restored="handleRestored"
     @redirected="handleRedirected"
   />
+  <UiModal
+    :open="Boolean(retryPanelLoad && panelState.open)"
+    aria-labelledby="task-panel-load-error-title"
+    size="sm"
+    initial-focus=".task-panel-load-error__retry"
+    @close="handleClose"
+  >
+    <div class="task-panel-load-error">
+      <strong id="task-panel-load-error-title">The task panel didn't load</strong>
+      <p>Check the connection to the server, then try again. After an update, reload the page.</p>
+      <div class="task-panel-load-error__actions">
+        <UiButton class="task-panel-load-error__retry" variant="primary" @click="retryLoad">Retry</UiButton>
+        <UiButton @click="reloadPage">Reload page</UiButton>
+        <UiButton @click="handleClose">Close</UiButton>
+      </div>
+    </div>
+  </UiModal>
 </template>
 
 <script setup lang="ts">
 import type { TaskDTO } from '../api/types'
-import { computed, inject, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, ref, shallowRef, watch } from 'vue'
 import { routerKey } from 'vue-router'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
 import { useTaskStore } from '../composables/useTaskStore'
+import { loadWithInPlaceRecovery } from '../utils/chunkLoad'
 import { forgetRecentTask } from '../utils/recentTasks'
 import { track } from '../utils/reactivity'
 import { isDeletedTask } from '../utils/text'
 import { showToast } from './toast'
-import TaskPanel from './TaskPanel.vue'
+import UiButton from './UiButton.vue'
+import UiModal from './UiModal.vue'
 
 const { state: panelState, closeTaskPanel, notifyCreated, notifyUpdated, setNavigatedTask } = useTaskPanelController()
+
+// DEV-992: the panel (editor, markdown, tabs) loads on first open, not with the
+// entry chunk; once mounted it stays, so later opens and closes animate. A
+// failed download shows Retry instead of leaving the click dead or reloading
+// the page (which would drop the clicked task); the next open retries too.
+const retryPanelLoad = shallowRef<(() => void) | null>(null)
+const TaskPanel = defineAsyncComponent({
+  loader: () => loadWithInPlaceRecovery(() => import('./TaskPanel.vue')),
+  onError: (_error, retry) => {
+    retryPanelLoad.value = retry
+  },
+})
+
+function retryLoad() {
+  const retry = retryPanelLoad.value
+  retryPanelLoad.value = null
+  retry?.()
+}
+
+// A tab open across an upgrade names a panel chunk the server no longer has:
+// reload with the task in the URL, so the new build opens it.
+function reloadPage() {
+  const url = new URL(window.location.href)
+  const id = panelState.taskId
+  if (id && id !== 'new') url.searchParams.set('taskPanel', id)
+  window.location.replace(url.toString())
+}
+
+const panelLoaded = ref(panelState.open)
+watch(
+  () => panelState.open,
+  (open) => {
+    if (!open) return
+    panelLoaded.value = true
+    retryLoad()
+  },
+)
 const router = inject(routerKey, null)
 watch(
   () => router?.currentRoute.value.query.taskPanel,
@@ -122,3 +179,20 @@ watch([lifecycleState, () => panelState.taskId], ([state, id], [previous, previo
   }
 })
 </script>
+
+<style scoped>
+.task-panel-load-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.task-panel-load-error p {
+  margin: 0;
+}
+.task-panel-load-error__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+</style>

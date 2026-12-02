@@ -1,18 +1,22 @@
 title: Agent job reuses a half-deleted worktree and its job-end commit commits hundreds of file deletions
-status: Merging
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-04T21:17:19.350070+00:00
-modified: 2026-12-05T10:29:56.759695+00:00
+modified: 2026-12-05T11:29:46.021380+00:00
 relationships:
+  depends_on:
+  - DEV-1057
   related:
   - DEV-721
   - DEV-1048
   - DEV-995
   - DEV-962
   - DEV-987
+  - DEV-1057
+  - DEV-1053
 comments:
 - date: 2026-12-04T21:39:02.278930+00:00
   author: claude
@@ -67,8 +71,78 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-05T11:02:42.100363+00:00
+  author: automation
+  text: Waited 33 min for the machine's check lock, held by the merge agent of STD-530 (job job-20261205T031735.541Z-44, pid 69701), since 08:56 UTC; the merge agent starts now.
+- date: 2026-12-05T11:04:36.255524+00:00
+  author: claude
+  text: |-
+    Not merged: after rebasing onto main, `test:agent` failed in a check-lock test that came from main, not from this branch.
+
+    - `main` moved on 8 commits; rebased cleanly: `cbeda4057` → `3a3700113`. `npm ci` ok, `lint:agent` passed.
+    - `test:agent` failed: `check_lock::tests::two_runs_never_hold_the_lock_at_once` (`check_lock.rs:331`, waiters named "another check run" instead of the holder).
+    - Alone: `cargo nextest run -p lotar-agent --lib check_lock` failed 1 of 3 runs. The file came from DEV-1053 on main; this branch only changes `agent_job_service.rs`, its integration test and `docs/help/agent.md`.
+    - Filed DEV-1057 for the flaky test. `smoke` not run.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: check_lock two_runs_never_hold_the_lock_at_once, from main (DEV-1053), flaky also alone; DEV-1057
+    - command: npm run -s smoke
+      result: not_run
+      reason: test:agent failed first
+- date: 2026-12-05T11:04:37.345450+00:00
+  author: claude
+  text: |-
+    test:agent fails only in a flaky check-lock test from main (DEV-1053, filed DEV-1057), not in this branch's code. Land DEV-1037 anyway?
+
+    Options:
+    - land: Land it after smoke passes, ignoring DEV-1057's test
+    - wait: Wait for DEV-1057's fix, then merge again (recommended)
+  question:
+    options:
+    - key: land
+      label: Land it after smoke passes, ignoring DEV-1057's test
+    - key: wait
+      label: Wait for DEV-1057's fix, then merge again
+    recommended: wait
+- date: 2026-12-05T11:05:00.008908+00:00
+  author: triage
+  text: |-
+    Answer: wait (Wait for DEV-1057's fix, then merge again)
+
+    Owner rule: never skip tests (~/.claude/CLAUDE.md, Code); a merge doesn't land a branch whose checks fail. DEV-1057 (the flaky check-lock test) is already InProgress with @fix.
+  answer:
+    to: 2026-12-05T11:04:37.345450+00:00
+    choice:
+    - wait
+    note: 'Owner rule: never skip tests (~/.claude/CLAUDE.md, Code); a merge doesn''t land a branch whose checks fail. DEV-1057 (the flaky check-lock test) is already InProgress with @fix.'
+- date: 2026-12-05T11:29:16.285614+00:00
+  author: claude
+  text: |-
+    Waiting, as decided: no merge until DEV-1057's fix lands on main.
+
+    - No change to this branch; `agent/DEV-1037` stays at `3a3700113`.
+    - DEV-1057 (flaky `check_lock::tests::two_runs_never_hold_the_lock_at_once`) is now `Merging` with @merge.
+    - Next: once DEV-1057 is on main, move DEV-1037 back to Merging; the merge rebases and reruns lint, `test:agent` and smoke.
+- date: 2026-12-05T11:29:42.080840+00:00
+  author: triage
+  text: |-
+    Waits for DEV-1057 (the answer `wait` is already given, INBOX-2796); no question for the owner left.
+
+    - DEV-1057 (flaky check-lock test) is `Merging` with @merge; it is now this ticket's prerequisite.
+    - It continues when DEV-1057 is done ("Prerequisites done"): the merge then rebases and reruns lint, `test:agent`, smoke.
+- date: 2026-12-05T11:29:44.402115+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-1057. It starts once they are done.'
+- date: 2026-12-05T11:29:46.021380+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1037 yet. DEV-1037 waits for DEV-1057.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd20c3ce1fbfc02dbbe5d7b158bb5da1854cf53da8578bea87dc93250e1a583
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A547de5db12f56bed835d01dd9a62a0ecc19df0ad2c3703e9d48580ecea3d6678
 description: |-
   Found by QIS-283 in quarter-inch-studio (claude, 2026-12-04).
 
@@ -203,3 +277,115 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-962","DEV-987"]}'
+- at: 2026-12-05T11:02:42.100363+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:04:27.393692+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1057"]}'
+- at: 2026-12-05T11:04:36.255524+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:04:36.687932+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1053"]}'
+- at: 2026-12-05T11:04:37.345450+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:04:45.109612+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-05T11:04:45.165223+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-05T11:04:45.221898+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-05T11:05:00.008908+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:05:01.033711+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-05T11:29:04.673028+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-05T11:29:06.121221+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A547de5db12f56bed835d01dd9a62a0ecc19df0ad2c3703e9d48580ecea3d6678
+- at: 2026-12-05T11:29:16.285614+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:29:23.341112+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-05T11:29:38.367258+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1057"]}'
+- at: 2026-12-05T11:29:38.908888+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-05T11:29:41.494075+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: none
+- at: 2026-12-05T11:29:42.080840+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:29:43.934330+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: none
+    new: '@fix'
+- at: 2026-12-05T11:29:44.402115+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T11:29:46.021380+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -26,9 +26,9 @@ const baseConfig: UserConfig = {
     build: {
         outDir: resolve(__dirname, 'target/web'),
         emptyOutDir: true,
-        // DEV-274: pages load on demand; the entry chunk (~513 kB) still holds
-        // the global task panel (markdown + DOMPurify) and the default Tasks
-        // page. Keep the warning close above it so growth stays visible.
+        // DEV-274: pages load on demand; DEV-992: so does the global task
+        // panel. The entry chunk (~500 kB) holds the default Tasks page and
+        // the app shell. Keep the warning close above it so growth stays visible.
         chunkSizeWarningLimit: 520,
     },
     define: {

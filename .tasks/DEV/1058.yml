@@ -1,0 +1,35 @@
+title: 'Flaky smoke: relationships ''preserves plot height and page/plot scroll through a delayed root reload'' fails alone about 1 run in 3'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T11:28:42.520100+00:00
+modified: 2026-12-05T11:28:43.918257+00:00
+relationships:
+  related:
+  - DEV-138
+description: |-
+  Found by the DEV-138 merge job (2026-12-05) on `agent/DEV-138` rebased onto `365f182c7`; DEV-138 changes no UI or smoke files.
+
+  - Full `npm run -s smoke`: 1 failed, 417 passed: `smoke/tests/ui.relationships.smoke.spec.ts` > "preserves plot height and page/plot scroll through a delayed root reload" (already in the serial `wall-clock` group).
+  - Alone, 3 runs: passed, passed, failed. So it also fails alone: a real failure, not only load.
+  - Error: `expected 262 to be less than 2`; pending state `{"windowY":136,"top":0,"plotTop":341.86,"documentHeight":1517}` vs before `{"windowY":349,"top":2196,"plotTop":79.86,"documentHeight":1370}`: page and plot scroll were not kept during the delayed reload.
+
+  Check: `npx vitest run --config smoke/vitest.config.ts tests/ui.relationships.smoke.spec.ts -t "delayed root reload"` five times in a row.
+  Done when: it passes every run, alone and in the full smoke suite.
+tags:
+- health
+custom_fields:
+  finding: smoke:ui.relationships.delayed-root-reload-scroll
+history:
+- at: 2026-12-05T11:28:43.466370+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-138"]}'
+- at: 2026-12-05T11:28:43.918257+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
