@@ -1911,8 +1911,14 @@ export interface AgentProviderHoldRequest {
 
 export type AgentProviderHoldsRequest = AgentProviderHoldRequest | { holds: AgentProviderHoldRequest[] }
 
+export interface AgentMemoryHold {
+    reason: string
+    since: string
+}
+
 export interface AgentQueueOverview {
     provider_holds?: AgentProviderHold[]
+    memory_hold?: AgentMemoryHold
     worker_state: 'active' | 'stopped' | 'idle'
     reason?: string | null
     /** In start order: priority, kind, arrival; moved entries keep their place (DEV-786) */

@@ -6,8 +6,50 @@ use crate::common;
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::api_server::{ApiServer, HttpRequest};
 use lotar::services::agent_active_jobs::{self, ActiveJob};
+use lotar::services::{agent_queue_service::AgentQueueService, memory_gate};
 use serde_json::Value;
 use std::collections::HashMap;
+
+fn jobs(api: &ApiServer) -> Value {
+    let resp =
+        api.handle_request(&HttpRequest { method: "GET".into(), path: "/api/jobs".into(), query: HashMap::new(), headers: HashMap::new(), body: Vec::new() });
+    assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+    serde_json::from_slice::<Value>(&resp.body).unwrap()["data"].clone()
+}
+
+#[test]
+fn the_jobs_route_shows_an_open_memory_hold_alongside_provider_holds() {
+    let fixtures = common::TestFixtures::new();
+    let tasks_dir = fixtures.tasks_root.canonicalize().unwrap();
+    let queue_dir = fixtures.get_temp_path().join("queue");
+    let _tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", &queue_dir.to_string_lossy());
+    let config = tasks_dir.join("config.yml");
+    std::fs::write(&config, "default:\n  project: TEST\nagent:\n  memory_gate:\n    enabled: true\n").unwrap();
+    let _memory = EnvVarGuard::set("LOTAR_MEMORY_READING", "pressure=warn");
+
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    assert!(jobs(&api)["queue"].get("memory_hold").is_none(), "no hold has been recorded");
+
+    AgentQueueService::hold_provider(&tasks_dir, "claude", "2099-01-01T00:00:00Z").unwrap();
+    let hold = memory_gate::check(&tasks_dir).expect("the reading holds the gate");
+    assert_eq!(memory_gate::status(&tasks_dir).hold.as_ref(), Some(&hold));
+    let data = jobs(&api);
+    let queue = &data["queue"];
+    assert_eq!(queue["worker_state"], "idle", "{queue}");
+    assert_eq!(queue["pending"], serde_json::json!([]), "{queue}");
+    assert_eq!(queue["memory_hold"], hold.to_json(), "{queue}");
+    assert_eq!(queue["memory_hold"]["reason"], "macOS reports memory pressure warn", "{queue}");
+    let since = queue["memory_hold"]["since"].as_str().unwrap().parse::<jiff::Timestamp>().unwrap();
+    assert_eq!(since.as_second(), hold.since.as_second());
+    assert_eq!(queue["provider_holds"][0]["provider"], "claude", "{queue}");
+
+    std::fs::write(&config, "default:\n  project: TEST\nagent:\n  memory_gate:\n    enabled: false\n").unwrap();
+    let data = jobs(&api);
+    assert!(data["queue"].get("memory_hold").is_none(), "{data}");
+    assert_eq!(data["queue"]["provider_holds"], queue["provider_holds"], "{data}");
+}
 
 #[test]
 fn the_jobs_route_shows_what_another_process_queued_and_runs() {
@@ -55,11 +97,8 @@ fn the_jobs_route_shows_what_another_process_queued_and_runs() {
 
     let mut api = ApiServer::new();
     lotar::routes::initialize(&mut api);
-    let resp =
-        api.handle_request(&HttpRequest { method: "GET".into(), path: "/api/jobs".into(), query: HashMap::new(), headers: HashMap::new(), body: Vec::new() });
+    let data = jobs(&api);
     agent_active_jobs::unregister(&fixtures.tasks_root, &elsewhere.job_id);
-    assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
-    let data = serde_json::from_slice::<Value>(&resp.body).unwrap()["data"].clone();
 
     assert_eq!(data["queue_stats"]["running"], 1, "{data}");
     assert_eq!(data["queue_stats"]["queued"], 2, "{data}");

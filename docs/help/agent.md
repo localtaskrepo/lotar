@@ -628,6 +628,7 @@ LoTaR starts no new job while the machine is short of memory: macOS reports memo
 - The queue worker takes no entry while the gate holds: entries stay queued with their attempts unchanged, and no ticket gets a comment. In `lotar serve` a new job waits as `queued`, and its waiting reason names the memory hold.
 - While held, the queue reads memory again every 30 s. Held jobs start once memory has been normal for `agent.memory_gate.settle_seconds` (default 120); short of memory again during that time, the wait starts over. A job is never failed or retried for this.
 - `lotar agent queue` and `lotar agent list-jobs` say why jobs wait and since when, for example `waiting for memory: swap 9.4 of 10.0 GB used (94%, limit 85%, 12% of memory free) (held since 2026-11-16T21:30:00Z)`. With `--format json` both print `memory_hold`.
+- `GET /api/jobs` includes `queue.memory_hold` while the gate holds, even with an empty queue or an active provider hold. Its `reason` is what the gate currently waits for, including the settling period. Its RFC 3339 `since` is when the hold began. The API omits the field when there is no active memory hold.
 - A memory reading that fails holds nothing; `lotar agent queue` warns about it.
 - `lotar serve` writes each hold's start and end once to its stderr (its log under launchd), whichever process decided it: `[lotar] memory hold started: <reason>, since <time>` and `[lotar] memory hold ended: <reason>, since <time>, until <time>`, with the last short-of-memory reason. It reads the shared state file every 30 s, so a hold that started and ended in between still gets both lines. A failed reading ends a hold at its time. A server started during a hold logs its start; one that ended before the server started is not logged again.
 - Each hold that ends is added to `memory-gate-<hash>-holds.jsonl` next to the state file (the last 1000 holds), whichever process ended it; `lotar agent queue holds` lists them and the hold in effect, so the hours the gate held can be counted.
@@ -642,7 +643,7 @@ agent:
     settle_seconds: 120
 ```
 
-The last reading is kept next to the agent queue (`memory-gate-<hash>.json`), so the worker, `lotar serve` and `lotar agent queue` share it. A hold or failed reading that no process read again for 60 s (the worker and `lotar serve` stopped) is not shown as current: `lotar agent queue` and `lotar agent list-jobs` then read memory themselves, without saving it. Tests set `LOTAR_MEMORY_READING` to replace the reading: `normal`, or for example `pressure=warn,swap=9.5/10,free=12` (swap in GB, free memory in percent; without `free` it is unknown).
+The last reading is kept next to the agent queue (`memory-gate-<hash>.json`), so the worker, `lotar serve` and `lotar agent queue` share it. After 60 s without a new reading during a hold or after a failed reading, `lotar agent queue`, `lotar agent list-jobs` and `GET /api/jobs` read memory again without saving the reading. Tests set `LOTAR_MEMORY_READING` to replace the reading: `normal`, or for example `pressure=warn,swap=9.5/10,free=12` (swap in GB, free memory in percent; without `free` it is unknown).
 
 ### Disk gate
 

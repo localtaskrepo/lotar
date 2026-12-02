@@ -8,6 +8,7 @@
 //! process see the same hold. Each hold that ended is added to a history
 //! file beside it, so the hours the gate held can be counted (DEV-882).
 
+use crate::api_types::AgentMemoryHold;
 use crate::config::manager::ConfigManager;
 use crate::config::types::AgentMemoryGateConfig;
 use jiff::{SignedDuration, Timestamp};
@@ -121,7 +122,11 @@ impl MemoryHold {
     }
 
     pub fn to_json(&self) -> serde_json::Value {
-        serde_json::json!({ "reason": self.reason, "since": stamp(self.since) })
+        serde_json::json!(self.to_api())
+    }
+
+    pub(crate) fn to_api(&self) -> AgentMemoryHold {
+        AgentMemoryHold { reason: self.reason.clone(), since: stamp(self.since) }
     }
 }
 

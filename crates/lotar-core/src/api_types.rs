@@ -1080,6 +1080,18 @@ pub struct AgentQueueOverview {
     /// Open usage holds, including holds with no entries currently waiting.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provider_holds: Vec<AgentProviderHold>,
+    /// Active memory-gate hold, including when no entries are waiting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_hold: Option<AgentMemoryHold>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AgentMemoryHold {
+    /// What the memory gate is waiting for now.
+    pub reason: String,
+    /// When the hold started (RFC 3339).
+    pub since: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -10993,10 +10993,20 @@
           "worker_state": {"type": "string", "enum": ["active", "stopped", "idle"]},
           "reason": {"type": "string", "nullable": true, "description": "What the waiting tickets wait for."},
           "provider_holds": {"type": "array", "description": "Active provider usage holds.", "items": {"$ref": "#/components/schemas/AgentProviderHold"}},
+          "memory_hold": {"$ref": "#/components/schemas/AgentMemoryHold"},
           "pending": {"type": "array", "description": "The waiting tickets in start order: priority, kind, arrival; moved entries keep their place. Entries being started come first.", "items": {"$ref": "#/components/schemas/AgentQueuedTicket"}},
           "waiting_for_prerequisites": {"type": "array", "items": {"$ref": "#/components/schemas/AgentParkedTicket"}}
         },
         "required": ["worker_state", "pending", "waiting_for_prerequisites"]
+      },
+      "AgentMemoryHold": {
+        "type": "object",
+        "description": "Active memory-gate hold, including when no jobs are waiting.",
+        "properties": {
+          "reason": {"type": "string", "description": "What the memory gate is waiting for now."},
+          "since": {"type": "string", "format": "date-time", "description": "When the hold started."}
+        },
+        "required": ["reason", "since"]
       },
       "AgentQueuedTicket": {
         "type": "object",

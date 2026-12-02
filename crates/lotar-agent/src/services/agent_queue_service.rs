@@ -1149,6 +1149,7 @@ impl QueueOverview {
             reason: self.reason.clone(),
             pending: self.pending.iter().map(|queued| queued.entry.to_api(queued.waits_for.clone(), queued.starting)).collect(),
             provider_holds: self.pauses.iter().filter_map(QueuePause::provider_hold).collect(),
+            memory_hold: self.memory.hold.as_ref().map(MemoryHold::to_api),
             waiting_for_prerequisites: self
                 .parked
                 .iter()
