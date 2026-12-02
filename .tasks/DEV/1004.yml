@@ -5,11 +5,15 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:39:04.299965+00:00
-modified: 2026-12-03T03:14:26.628501+00:00
+modified: 2026-12-03T06:32:20.902297+00:00
 relationships:
+  depends_on:
+  - DEV-960
   related:
   - DEV-997
   - DEV-956
+  - DEV-950
+  - DEV-1007
 comments:
 - date: 2026-12-02T22:47:31.128942+00:00
   author: codex
@@ -112,6 +116,32 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-03T03:36:37.247005+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `bf17ac289` on origin.
+
+    - The failing test `dev892_release_merge_done_test` wasn't caused by this work: it failed on `main` too. DEV-950 (`8863f0822`) made a completed merge job leave the ticket `Merging` + `live-pending`, so that delivery sets Done, but the test still expected `Done`.
+    - The fix only updates the test's assertion to match that config. It's a separate commit, titled DEV-950. A `--no-fail-fast` run showed it was the only failure (2738 of 2739 passed).
+    - After the fix, all three checks passed: `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` (416 of 416).
+    - `--ff-only` into `main`, then the `.tasks` changes were amended into the last commit. That changed `.tasks/DEV/config.yml`, so I ran `lotar trust`: Trusted.
+    - Pushed `f1cad40c7..bf17ac289`, which also carries the STD-496 standards copy `6f650be39`. No DEV ticket is InProgress.
+  report:
+    commits:
+    - hash: 8dac44d54
+      what: Queue API memory_hold
+    - hash: bf17ac289
+      what: DEV-950 merge lifecycle test expects Merging + live-pending (with .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-03T03:40:36.142206+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb8f834474b3b28fe82c234c4a0aeb488862175d3258fca80c0dc6dd686a7ae8
 description: |-
@@ -132,6 +162,7 @@ description: |-
 tags:
 - agent
 - backend
+- live-pending
 history:
 - at: 2026-12-02T21:39:04.851797+00:00
   actor: claude
@@ -257,3 +288,35 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T03:36:37.247005+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:36:37.625748+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997","DEV-956"]}'
+    new: '{"related":["DEV-997","DEV-956","DEV-950"]}'
+- at: 2026-12-03T03:36:44.383459+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, live-pending
+- at: 2026-12-03T03:40:32.772190+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997","DEV-956","DEV-950"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-997","DEV-956","DEV-950"]}'
+- at: 2026-12-03T03:40:36.142206+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:32:20.902297+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-997","DEV-956","DEV-950"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-997","DEV-956","DEV-950","DEV-1007"]}'

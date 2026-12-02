@@ -5,12 +5,13 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-03T03:11:25.231588+00:00
+modified: 2026-12-03T06:54:17.070199+00:00
 relationships:
   related:
   - DEV-274
   - DEV-952
   - DEV-797
+  - DEV-1017
 comments:
 - date: 2026-12-02T08:35:05.316770+00:00
   author: claude
@@ -274,3 +275,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-03T06:54:17.070199+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-274","DEV-952","DEV-797"]}'
+    new: '{"related":["DEV-274","DEV-952","DEV-797","DEV-1017"]}'

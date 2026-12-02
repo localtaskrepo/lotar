@@ -29,7 +29,7 @@ impl TaskTimelineService {
         entries.extend(crate::types::live_comments(&task.comments).map(|(index, comment)| TaskTimelineEntry::Comment {
             at: comment.date.clone(),
             index,
-            comment: comment.clone(),
+            comment: Box::new(comment.clone()),
         }));
         entries.extend(task_commits(tasks_dir, &task.id).into_iter().map(|commit| TaskTimelineEntry::Commit {
             at: commit.date.to_rfc3339(),
@@ -43,7 +43,7 @@ impl TaskTimelineService {
         entries.extend(
             AgentJobService::list_jobs_in(tasks_dir).into_iter().filter(|job| job.ticket_id == task.id || moves.same(&job.ticket_id, &task.id)).map(|job| {
                 let thread = threads.then(|| AgentJobService::full_thread_in(tasks_dir, &job.id));
-                TaskTimelineEntry::Job { at: job.created_at.clone(), job, thread }
+                TaskTimelineEntry::Job { at: job.created_at.clone(), job: Box::new(job), thread }
             }),
         );
         entries.sort_by_key(|entry| sort_key(entry.at()));

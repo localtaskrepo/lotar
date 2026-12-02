@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-03T02:55:51.898549+00:00
+modified: 2026-12-03T06:35:52.365297+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1263,6 +1263,51 @@ comments:
     choice:
     - live-wait
     note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (in Reviewing; STD-493 is Done), as in comments #6, #134, #146. Nothing for the owner.'
+- date: 2026-12-03T06:32:38.999594+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - `agent/DEV-977` isn't on main; a merge doesn't land a branch whose checks fail (`docs/decisions/2026-11-15-inbox-triage.md`).
+    - Prerequisite DEV-972 is Reviewing. The live-step question #151 was answered live-wait in #152. Continues when DEV-972 is done.
+- date: 2026-12-03T06:32:40.990346+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T06:32:42.358796+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-03T06:35:24.238277+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-977` at `2f0b84821`)
+- date: 2026-12-03T06:35:24.401459+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T06:35:52.365197+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 (2f0b84821) isn't on main. It waits for DEV-972 (red dev892 test), as in comments #6, #152, #153. Nothing for the owner.
+  answer:
+    to: 2026-12-03T06:35:24.401459+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 (2f0b84821) isn''t on main. It waits for DEV-972 (red dev892 test), as in comments #6, #152, #153. Nothing for the owner.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad20f78565e3d6d6cfc3d566f72b86580568ee4bd5b4621425b97939acf060fdd
 description: |-
@@ -2650,6 +2695,54 @@ history:
     old: Blocked
     new: HelpNeeded
 - at: 2026-12-03T02:55:51.898454+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:32:35.959861+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:32:38.999594+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:32:40.309421+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:32:40.990346+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:32:42.358796+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:35:24.238277+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:35:24.401459+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:35:24.662833+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T06:35:24.955196+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T06:35:52.365197+00:00
   actor: triage
   changes:
   - field: comment_added

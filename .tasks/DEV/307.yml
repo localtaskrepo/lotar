@@ -1,11 +1,11 @@
 title: Board view columns overflow not handled well
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: mallox
-assignee: mallox
+assignee: '@fix'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-03T03:06:17.072393+00:00
+modified: 2026-12-03T06:30:31.853393+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1370,6 +1370,19 @@ comments:
     choice:
     - live-wait
     note: Still blocked on prerequisite DEV-988 (not done), so agent/DEV-307 is not merged; leave open. Prerequisite rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+- date: 2026-12-03T06:30:27.614911+00:00
+  author: triage
+  text: |-
+    Waits for DEV-988, which waits for the owner's pick (INBOX-2466); nothing to answer here.
+
+    - `agent/DEV-307` (`595871fec`) is unmerged because main's `test:agent` fails on the stale `dev892` test (DEV-988).
+    - Continues when DEV-988 is done ("Prerequisites done").
+- date: 2026-12-03T06:30:30.329011+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-03T06:30:31.853393+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-307 yet. DEV-307 waits for DEV-988.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaefe3355e4ac1d973bed286fd611593efe8c1af8e0acdcf92900ae885806bde4
 - attachment: DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
@@ -2810,5 +2823,29 @@ history:
     new: HelpNeeded
 - at: 2026-12-03T03:06:17.072241+00:00
   actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:22.984352+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:30:27.614911+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:29.733134+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:30:30.329011+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:31.853393+00:00
+  actor: automation
   changes:
   - field: comment_added

@@ -1,11 +1,11 @@
 title: A merge job's end work runs 10+ min after agent_job_completed and never logs an end
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-01T16:34:33.223475+00:00
-modified: 2026-12-03T03:02:05.231090+00:00
+modified: 2026-12-03T06:31:32.271147+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2273,6 +2273,30 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-03T06:30:36.740349+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: DEV-969 waits for DEV-972 (Reviewing, red test on main; infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). No live step to verify; the merge reruns when DEV-972 is done.
+  answer:
+    to: 2026-12-03T03:02:04.834360+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: DEV-969 waits for DEV-972 (Reviewing, red test on main; infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). No live step to verify; the merge reruns when DEV-972 is done.'
+- date: 2026-12-03T06:31:29.344900+00:00
+  author: triage
+  text: |-
+    Nothing here needs mallox: the ticket waits for DEV-972 (Reviewing), then the merge.
+
+    - The status had flipped back to HelpNeeded after the live-step question; that question is answered `live-wait`. The branch `agent/DEV-969` is not merged, so no live step exists yet.
+    - DEV-972 (red `dev892_release_merge_done_test` on main) depends on STD-493, which is Done. It continues when DEV-972 is done. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-03T06:31:30.910003+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T06:31:32.271147+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-969 yet. DEV-969 waits for DEV-972.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaabda19eeb28831ee85c9dab19d06a8170ca92b1adf2438cf81ea518930b8e09
 description: |-
@@ -4729,3 +4753,31 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-03T06:30:36.740349+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:31:25.485055+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:31:29.344900+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:31:30.442001+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:31:30.910003+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:31:32.271147+00:00
+  actor: automation
+  changes:
+  - field: comment_added

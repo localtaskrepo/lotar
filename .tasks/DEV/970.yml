@@ -1,11 +1,11 @@
 title: Mention linking links tracked tickets to local untracked scenario projects (TEST-1)
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-01T16:37:58.761934+00:00
-modified: 2026-12-03T03:06:48.090666+00:00
+modified: 2026-12-03T06:30:32.397897+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -976,6 +976,19 @@ comments:
     choice:
     - live-wait
     note: 'Still waits for DEV-988 (its prerequisite; the owner picks the branch for the test fix, INBOX-2466). Merge reruns once it is done (owner wait answer 2026-11-15, comment #7; same as #105).'
+- date: 2026-12-03T06:30:28.329385+00:00
+  author: triage
+  text: |-
+    Waits for DEV-988 (INBOX-2466): the owner picks which branch lands the `dev892` test fix, then the merge reruns.
+
+    - Fix finished: `d9b5a10ec` on `agent/DEV-970`; the merge is blocked by red `test:agent` on main
+    - `depends-on` DEV-988 stays; it continues when DEV-988 is done
+- date: 2026-12-03T06:30:30.373966+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-03T06:30:32.397897+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-970 yet. DEV-970 waits for DEV-988.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e6f2b74f2057c907752b266a682f72f407814318ba7a5576d0bfa79f7a121ed
 description: 'Found in DEV-968: a DEV comment or description that writes `TEST-1` gets a `related` link to TEST-1, because `link_mentions` (`crates/lotar-tasks/src/services/relationships.rs`) links any existing ticket, and the main checkout holds the git-ignored scenario project TEST (`npm run seed:test-tasks`). Clones and worktrees lack TEST, so `lotar task relationships check` reports `missing` errors there. DEV-968 removed 26 such links, and filing DEV-968 itself linked it and DEV-138 again. Check: mention `TEST-1` in a DEV comment in the main checkout; `grep -c "  - TEST-" .tasks/DEV/*.yml` stays 0. Done: mention linking skips targets a clone would not have (git-ignored project dirs, or projects outside the source project''s tracked set), or the owner decides otherwise.'
@@ -2048,5 +2061,29 @@ history:
     new: HelpNeeded
 - at: 2026-12-03T03:06:48.090581+00:00
   actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:24.104703+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:30:28.329385+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:29.792536+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:30:30.373966+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:32.397897+00:00
+  actor: automation
   changes:
   - field: comment_added

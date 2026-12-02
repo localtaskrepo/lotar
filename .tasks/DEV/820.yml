@@ -1,11 +1,11 @@
 title: agent.worktree.build_root does nothing in repos that ignore target/ (staff, harnessmux, autospec)
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-11-23T01:03:01.554607+00:00
-modified: 2026-12-03T02:56:43.673992+00:00
+modified: 2026-12-03T06:46:21.027925+00:00
 relationships:
   depends_on:
   - local:LOCA-601
@@ -3078,6 +3078,77 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-03T06:30:39.761608+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Standing answer (#358, #352 and earlier): leave it open. The branch merges after DEV-972 (Reviewing) fixes the failing test on main; the owner's repo choice is recorded in #2 (INBOX-662).
+  answer:
+    to: 2026-12-03T02:56:43.302555+00:00
+    choice:
+    - live-wait
+    note: 'Standing answer (#358, #352 and earlier): leave it open. The branch merges after DEV-972 (Reviewing) fixes the failing test on main; the owner''s repo choice is recorded in #2 (INBOX-662).'
+- date: 2026-12-03T06:36:23.763024+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing needs the owner (triaged via INBOX-2513).
+
+    - Owner's choice is recorded (INBOX-662, 2026-11-23, in #2): change `target/` to `target` in the 3 repos
+    - Only open step: merge of `agent/DEV-820` (`c8bcf61ae`), which waits for DEV-972 (Reviewing, prerequisite linked)
+    - Continues when DEV-972 is done ("Prerequisites done"): rebase, retry the merge
+- date: 2026-12-03T06:36:25.148143+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T06:36:30.154944+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-820 yet. DEV-820 waits for DEV-972.'
+- date: 2026-12-03T06:41:24.076249+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-820` at `c8bcf61ae`)
+- date: 2026-12-03T06:41:24.356897+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T06:41:57.737775+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Standing answer (#364 and earlier): leave it open. agent/DEV-820 (c8bcf61ae) merges after DEV-972 (Reviewing) fixes the failing test on main; owner's choice is recorded in #2 (INBOX-662). Retrying fails the same check.
+  answer:
+    to: 2026-12-03T06:41:24.356897+00:00
+    choice:
+    - live-wait
+    note: 'Standing answer (#364 and earlier): leave it open. agent/DEV-820 (c8bcf61ae) merges after DEV-972 (Reviewing) fixes the failing test on main; owner''s choice is recorded in #2 (INBOX-662). Retrying fails the same check.'
+- date: 2026-12-03T06:46:14.534018+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing needs the owner (triaged via INBOX-2525).
+
+    - Owner's choice is recorded (INBOX-662, 2026-11-23, in #2): `target/` becomes `target` in the 3 repos
+    - Live-step question #369 already has the `live-wait` answer in #370
+    - Only open step: merge of `agent/DEV-820` (`c8bcf61ae`), after DEV-972 (Reviewing, prerequisite linked)
+- date: 2026-12-03T06:46:15.972166+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T06:46:21.027925+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-820 yet. DEV-820 waits for DEV-972.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4074206412d0a940bbf774cafc520b7b09482d159f7b58798430c0843151d68d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3ac78fa0e08d7edf939e73e763a07d8ec0476fe873d3f6af0376bc82c55a6c7
@@ -6620,3 +6691,79 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-03T06:30:39.761608+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:17.460928+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:36:23.763024+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:24.695811+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:36:25.148143+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:30.154944+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:41:24.076249+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:41:24.356897+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:41:24.619004+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T06:41:25.361159+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T06:41:57.737775+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:46:14.534018+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:46:15.458141+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:46:15.912151+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:46:15.972166+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:46:21.027925+00:00
+  actor: automation
+  changes:
+  - field: comment_added

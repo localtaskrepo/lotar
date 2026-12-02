@@ -472,6 +472,7 @@ fn adopt(
                     effort: profile.effort.clone(),
                     usage: None,
                     question: None,
+                    stalled_since: None,
                     is_merge_job: is_merge_job_candidate(&task, resumed.agent.as_deref()),
                 },
                 events: Vec::new(),

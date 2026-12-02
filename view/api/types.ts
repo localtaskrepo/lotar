@@ -1789,6 +1789,10 @@ export interface AgentJob {
     created_at: string
     /** When the job was queued, for a job that waited in the queue (DEV-882). */
     queued_at?: string | null
+    /** Last recorded activity before the job's LoTaR owner was found dead. */
+    orphaned_since?: string
+    /** When the job's inactivity timeout fired. */
+    stalled_since?: string
     started_at?: string | null
     finished_at?: string | null
     exit_code?: number | null

@@ -1,11 +1,10 @@
 title: DEV backlog links to deleted tickets and to local TEST scenario tasks
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
 created: 2026-12-01T16:34:22.516822+00:00
-modified: 2026-12-03T02:55:45.538725+00:00
+modified: 2026-12-03T06:31:53.157833+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -964,6 +963,49 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-03T06:30:27.100130+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T02:55:45.177104+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T06:31:08.792398+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-968` at `abe16eb5d`)
+- date: 2026-12-03T06:31:08.959477+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T06:31:41.780831+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as the earlier live-wait comments (e.g. 105). The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T06:31:08.959477+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as the earlier live-wait comments (e.g. 105). The merge reruns once DEV-988 is done.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A965b8c219beeac72fcddfff62d3b2b09e86a195e30b59b50d808375cbddbf0cb
 description: |-
@@ -2045,3 +2087,42 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-03T06:30:27.100130+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:28.058861+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:31:08.792398+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:31:08.959477+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:31:09.170120+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T06:31:41.780831+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:31:43.148713+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:31:53.157833+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox

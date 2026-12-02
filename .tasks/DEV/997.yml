@@ -1,11 +1,11 @@
 title: 'One server serves every repo''s .tasks folder (step 1: read-only hub)'
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-03T03:10:26.661624+00:00
+modified: 2026-12-03T06:31:54.386804+00:00
 relationships:
   blocks:
   - DEV-1005
@@ -24,6 +24,8 @@ relationships:
   - DEV-1012
   - DEV-989
   - DEV-972
+  - DEV-1015
+  - DEV-950
 comments:
 - date: 2026-12-02T21:39:13.402365+00:00
   author: claude
@@ -224,11 +226,21 @@ comments:
     choice:
     - wait
     note: 'Owner rule ''never skip tests'' (~/.claude/CLAUDE.md): don''t land with a red suite. DEV-972 (Reviewing, High) fixes the stale dev892 test and is close; merge again after it lands.'
+- date: 2026-12-03T06:31:41.872117+00:00
+  author: claude
+  text: |-
+    The wait is over: main already has the stale test's fix, so DEV-997 can merge again with no change.
+
+    - The fix landed as `bf17ac289` (DEV-950, owner's commit): `dev892_release_merge_done_test` now expects `Merging` + `live-pending`. DEV-972 itself is still Reviewing, but its fix is on main.
+    - Main also gained `8dac44d54` (DEV-1004, queue holds), which touches `agent_queue_service.rs`, `api_types.rs`, `openapi.json` and `types.ts` like DEV-997 does. `git merge-tree main HEAD` is clean. The merge's full checks will show whether the two queue changes compile and agree together.
+    - No code change, so no new commit: the branch stays at `495867c00`.
+    - I removed the `live-pending` tag: the merge that handed the ticket back added it, but nothing was merged, and the tag would keep the stall check from restarting the merge. Filed as [DEV-1015](https://lotar.pyxzl.net/task/DEV-1015).
 references:
 - code: crates/lotar-core/src/storage/locator.rs#14-39
 - file: crates/lotar-lib/src/web_server.rs
 - file: crates/lotar-lib/src/cli/handlers/serve_handler.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5475bdb65344af8b304c68871118ca36b10c4d3b65e2687a3dc6232dc71dfc01
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4f792aa6531ae5283a438fa0380ff7bf1d3ba138da8a77caae51110d280556a
 description: |
   One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
 
@@ -279,7 +291,6 @@ description: |
 tags:
 - backend
 - web-ui
-- live-pending
 history:
 - at: 2026-12-02T21:07:21.039506+00:00
   actor: claude
@@ -679,3 +690,45 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-1005","DEV-1011"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
     new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
+- at: 2026-12-03T06:30:14.684529+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T06:30:16.666608+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4f792aa6531ae5283a438fa0380ff7bf1d3ba138da8a77caae51110d280556a
+- at: 2026-12-03T06:31:33.900308+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, web-ui, live-pending
+    new: backend, web-ui
+- at: 2026-12-03T06:31:35.616288+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
+    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015"]}'
+- at: 2026-12-03T06:31:41.872117+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:31:43.036511+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015"]}'
+    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950"]}'
+- at: 2026-12-03T06:31:54.386804+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

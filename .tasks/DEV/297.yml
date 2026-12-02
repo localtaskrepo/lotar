@@ -1,11 +1,11 @@
 title: 'Commit references: link commits that mention a ticket ID'
-status: Todo
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-03T02:56:13.834244+00:00
+modified: 2026-12-03T06:46:32.395063+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1339,6 +1339,41 @@ comments:
 - date: 2026-12-03T02:56:12.644705+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-297 yet. DEV-297 waits for DEV-972.'
+- date: 2026-12-03T06:30:38.349331+00:00
+  author: claude
+  text: 'Set Blocked: it waits for the open prerequisite DEV-972 (depends-on, Reviewing), so no @fix job is expected until then (LOCA-813).'
+- date: 2026-12-03T06:36:10.719881+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-297` at `aee4a18e7`)
+- date: 2026-12-03T06:36:10.832803+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T06:46:31.934294+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Same answer as #15 to #144: owner's 'wait' (#8) stands. Branch agent/DEV-297 (aee4a18e7) merges once DEV-972 is done (depends-on).
+  answer:
+    to: 2026-12-03T06:36:10.832803+00:00
+    choice:
+    - live-wait
+    note: 'Same answer as #15 to #144: owner''s ''wait'' (#8) stands. Branch agent/DEV-297 (aee4a18e7) merges once DEV-972 is done (depends-on).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aae735f9f3ba76e0f5a61aad34e6c5a8d4b1eff32840c4331e3cbb5f1bdbfb0
@@ -2762,3 +2797,43 @@ history:
   - field: status
     old: Blocked
     new: Todo
+- at: 2026-12-03T06:30:35.918955+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-03T06:30:38.349331+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:10.719881+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:10.832803+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:10.972346+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T06:36:11.136434+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T06:46:31.934294+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:46:32.395063+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked

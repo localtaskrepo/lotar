@@ -740,7 +740,7 @@ impl AgentJobUsage {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJob {
     pub id: String,
@@ -750,6 +750,12 @@ pub struct AgentJob {
     pub agent: Option<String>,
     pub status: String,
     pub created_at: String,
+    /// Last recorded activity of an unfinished job whose LoTaR owner has exited (DEV-1003).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orphaned_since: Option<String>,
+    /// When the job's inactivity timeout fired (DEV-1003).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stalled_since: Option<String>,
     /// When the job was queued, for a job that waited in the queue (DEV-882).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub queued_at: Option<String>,
@@ -970,14 +976,14 @@ pub enum TaskTimelineEntry {
         at: String,
         /// The comment's 0-based index on the task.
         index: usize,
-        comment: crate::types::TaskComment,
+        comment: Box<crate::types::TaskComment>,
     },
     /// A commit that changed the task's file.
     Commit { at: String, commit: String, author: String, email: String, message: String },
     /// An agent job on the task, at the time it was asked for.
     Job {
         at: String,
-        job: AgentJob,
+        job: Box<AgentJob>,
         /// The job's whole thread, only when asked for.
         #[serde(skip_serializing_if = "Option::is_none", default)]
         thread: Option<Vec<AgentJobEvent>>,

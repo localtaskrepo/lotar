@@ -1,11 +1,10 @@
 title: 'Web UI: show "2 of 3 answered" on a ticket with several questions'
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
 created: 2026-12-01T19:02:44.759737+00:00
-modified: 2026-12-03T02:52:09.235698+00:00
+modified: 2026-12-03T06:51:20.352592+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2845,6 +2844,49 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-03T06:30:28.866966+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Leave it open: main is still red until DEV-988 is done (HelpNeeded, owner picks which of four branches lands, INBOX-2466). DEV-973 already depends on DEV-988 and continues when it is done (infra case, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-03T02:52:08.878845+00:00
+    choice:
+    - live-wait
+    note: 'Leave it open: main is still red until DEV-988 is done (HelpNeeded, owner picks which of four branches lands, INBOX-2466). DEV-973 already depends on DEV-988 and continues when it is done (infra case, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-03T06:50:37.637456+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-973` at `acfabb031`)
+- date: 2026-12-03T06:50:37.849041+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T06:51:10.402140+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Leave it open: main is red until DEV-988 is done (owner picks which branch lands, INBOX-2466). DEV-973 depends on DEV-988 and continues when it is done (infra case, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-03T06:50:37.849041+00:00
+    choice:
+    - live-wait
+    note: 'Leave it open: main is red until DEV-988 is done (owner picks which branch lands, INBOX-2466). DEV-973 depends on DEV-988 and continues when it is done (infra case, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e5dd921eebf1d9ec27ceb2a73cb6527e0764b0374f0244efabe5be5577b5bab
 - attachment: dev973-before-light-1440.ddf79adecd0cdddb2ec26b53335e0db1.png
@@ -6152,3 +6194,52 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-03T06:30:28.866966+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:46:57.151104+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:47:04.911605+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-03T06:50:37.637456+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:50:37.849041+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:50:38.171628+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-03T06:50:38.561260+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T06:51:10.402140+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:51:10.856174+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:51:20.352592+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox

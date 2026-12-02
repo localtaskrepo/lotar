@@ -5,12 +5,14 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:39:02.300975+00:00
-modified: 2026-12-03T01:52:56.644680+00:00
+modified: 2026-12-03T06:54:17.069423+00:00
 relationships:
   related:
   - DEV-944
   - DEV-997
   - DEV-1013
+  - DEV-996
+  - DEV-1017
 comments:
 - date: 2026-12-02T22:43:24.495144+00:00
   author: codex
@@ -62,6 +64,114 @@ comments:
     - Reran: `npm ci` passed; `npm run -s lint:agent` passed; `cargo nextest` for the new jobs-route test, the SSE log-follow test, `watch::tests`, the orphan, timeline and contract tests passed (29 + 74 tests). The worktree is clean afterwards.
     - Minor, filed as [DEV-1013](https://lotar.pyxzl.net/task/DEV-1013): the UI's SSE kind lists (`view/pages/AgentJobs.vue:1020`, `useAgentActivity.ts:21`, `TaskPanelTimelineTab.vue:340`) leave out both new kinds. The takeover note used to arrive live as `agent_job_progress` and now appears only when the log reloads, under the generic label in `view/utils/agentJobs.ts:110`.
     - No UI change in the diff, so no screenshots were needed.
+- date: 2026-12-03T03:39:50.433306+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  74.983s] 2000/2739 tests run: 1999 passed, 1 failed, 0 skipped
+            FAIL [   0.108s] (1987/2739) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1735 filtered out; finished in 0.09s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (13208322) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 739/2739 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebase onto `main` changed nothing (`ca4d22bf83b1`)
+    - Waited 104 min for the machine's check lock, held by lotar's merge checks of DEV-996 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-996 (pid 1307), since 01:39 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-03T03:49:52.195370+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261203T015258.235Z-66 (merge) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261203T015258.235Z-66 why.'
+- date: 2026-12-03T06:46:34.665977+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s smoke` failed, and again when rerun on its own:
+    ```
+     ✓ |wall-clock| tests/cli.automation.smoke.spec.ts (16 tests) 1000ms
+       ✓ CLI automation smoke scenarios (16)
+         ✓ supports condition matching with changes block 320ms
+     ✓ |wall-clock| tests/harness.agent-launcher.smoke.spec.ts (7 tests) 611ms
+
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+     FAIL  |wall-clock| tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > exposes Dependencies in navigation and persists its Preferences visibility without blocking the route
+    TimeoutError: locator.uncheck: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('checkbox', { name: 'Dependencies', exact: true })
+
+     ❯ tests/ui.relationships.smoke.spec.ts:470:93
+        468|                     );
+        469|                     await nav.getByRole('link', { name: 'Preferences',…
+        470|                     await page.getByRole('checkbox', { name: 'Dependen…
+           |                                                                                             ^
+        471|                     expect(await nav.getByRole('link', { name: 'Depend…
+        472|                     await page.reload();
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:460:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+     Test Files  1 failed | 118 passed (119)
+          Tests  1 failed | 415 passed (416)
+       Start at  22:43:51
+       Duration  162.42s (tests 95%, import 4%)
+    ```.
+
+    - Rebase onto `main` changed nothing (`a36f9732f0e1`)
+    - Waited 2 min for the machine's check lock, held by lotar's merge checks of STD-495 in /Users/mallox/Development/.lotar-worktrees/standards/STD-495 (pid 1363), since 06:30 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: first run
+    - command: npm run -s smoke
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7c28c0e23e162c7434eba2cf5f7b1e4a57cedcc78d5c7bdfedc5eb53311afe5
 description: |-
@@ -80,6 +190,7 @@ description: |-
 tags:
 - agent
 - backend
+- job-paused
 history:
 - at: 2026-12-02T21:39:03.416481+00:00
   actor: claude
@@ -165,3 +276,33 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
+- at: 2026-12-03T03:39:50.433306+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:39:51.136415+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-944","DEV-997","DEV-1013"]}'
+    new: '{"related":["DEV-944","DEV-997","DEV-1013","DEV-996"]}'
+- at: 2026-12-03T03:49:52.158184+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, job-paused
+- at: 2026-12-03T03:49:52.195370+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:46:34.665977+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:54:17.069423+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-944","DEV-997","DEV-1013","DEV-996"]}'
+    new: '{"related":["DEV-944","DEV-997","DEV-1013","DEV-996","DEV-1017"]}'

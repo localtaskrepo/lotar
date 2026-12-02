@@ -350,7 +350,7 @@ fn read_outcome(path: &Path) -> Option<JobOutcome> {
 }
 
 /// Every record, live or orphaned; expired end markers are removed on the way.
-fn records(tasks_dir: &Path) -> Vec<ActiveJob> {
+pub(super) fn records(tasks_dir: &Path) -> Vec<ActiveJob> {
     records_in(&dir(tasks_dir)).into_iter().map(|record| record.job).collect()
 }
 
@@ -482,6 +482,12 @@ pub fn for_ticket_elsewhere(tasks_dir: &Path, ticket_id: &str) -> Option<ActiveJ
 
 pub fn find(tasks_dir: &Path, job_id: &str) -> Option<ActiveJob> {
     list(tasks_dir).into_iter().find(|job| job.job_id == job_id)
+}
+
+/// The job's record even if its owner has exited.
+pub(super) fn find_record(tasks_dir: &Path, job_id: &str) -> Option<ActiveJob> {
+    let name = safe_name(job_id)?;
+    read_record(&dir(tasks_dir).join(format!("{name}.json"))).filter(|job| job.job_id == job_id)
 }
 
 /// Ask the owning process to cancel the job; it checks while it waits for

@@ -118,3 +118,87 @@ fn the_jobs_route_shows_what_another_process_queued_and_runs() {
     assert_eq!(queue["pending"], cli["pending"], "the CLI lists the same entries");
     assert_eq!(queue["waiting_for_prerequisites"], serde_json::json!([]), "{queue}");
 }
+
+#[test]
+fn jobs_api_exposes_orphans_and_stalls() {
+    let fixtures = common::TestFixtures::new();
+    let tasks = &fixtures.tasks_root;
+    let queue = fixtures.get_temp_path().join("queue");
+    let _tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks.to_string_lossy());
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", &queue.to_string_lossy());
+    let logs = tasks.join("@agent-logs");
+    std::fs::create_dir_all(&logs).expect("log directory");
+    let start = "2026-11-21T00:00:00Z";
+    let activity = "2026-11-21T00:01:00Z";
+    let stall = "2026-11-21T00:02:00Z";
+    let ended = "2026-11-21T00:03:00Z";
+    let record = |id: &str, owner_pid| {
+        agent_active_jobs::register(
+            tasks,
+            &ActiveJob {
+                job_id: id.into(),
+                ticket_id: "TEST-1".into(),
+                runner: "command".into(),
+                agent: None,
+                owner_pid,
+                child_pid: 0,
+                started_at: start.into(),
+                session_id: None,
+                merge: false,
+                assignee_at_start: None,
+                in_setup: false,
+                request: None,
+                host: None,
+            },
+        );
+    };
+    for (id, owner, stalled, status) in [
+        ("job-live", std::process::id(), false, None),
+        ("job-orphan", 0, true, None),
+        ("job-finished", 0, false, Some("completed")),
+        ("job-stall", 0, true, Some("failed")),
+    ] {
+        record(id, owner);
+        let mut log = format!(
+            "{{\"type\":\"header\",\"job_id\":\"{id}\",\"ticket_id\":\"TEST-1\",\"runner\":\"command\",\"created_at\":\"{start}\"}}\n\
+             {{\"type\":\"event\",\"kind\":\"agent_job_started\",\"at\":\"{start}\"}}\n\
+             {{\"type\":\"event\",\"kind\":\"agent_job_progress\",\"at\":\"{activity}\"}}\n"
+        );
+        if stalled {
+            log.push_str(&format!("{{\"type\":\"event\",\"kind\":\"agent_job_stalled\",\"at\":\"{stall}\"}}\n"));
+        }
+        if let Some(status) = status {
+            log.push_str(&format!("{{\"type\":\"status\",\"status\":\"{status}\",\"at\":\"{ended}\"}}\n"));
+        }
+        std::fs::write(logs.join(format!("{id}.jsonl")), log).expect("job log");
+    }
+    record("job-without-log", 0);
+
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let get = |path: &str, id: Option<&str>| {
+        let query = id.map(|id| HashMap::from([("id".into(), id.into())])).unwrap_or_default();
+        let response = api.handle_request(&HttpRequest { method: "GET".into(), path: path.into(), query, headers: HashMap::new(), body: Vec::new() });
+        assert_eq!(response.status, 200, "{path} {id:?}");
+        serde_json::from_slice::<Value>(&response.body).expect("jobs response")["data"].clone()
+    };
+    let list = get("/api/jobs", None);
+    let job = |id: &str| list["jobs"].as_array().expect("job list").iter().find(|job| job["id"] == id).expect(id);
+    assert_eq!(job("job-orphan")["orphaned_since"], stall);
+    assert_eq!(job("job-without-log")["orphaned_since"], start);
+    assert_eq!(job("job-stall")["stalled_since"], stall);
+    for id in ["job-live", "job-finished", "job-stall"] {
+        assert!(job(id).get("orphaned_since").is_none(), "{id}");
+    }
+    for id in ["job-live", "job-finished", "job-orphan"] {
+        assert!(job(id).get("stalled_since").is_none(), "{id}");
+    }
+    for path in ["/api/jobs/get", "/api/jobs/logs"] {
+        for id in ["job-orphan", "job-without-log", "job-stall"] {
+            assert_eq!(&get(path, Some(id))["job"], job(id));
+        }
+    }
+
+    record("job-orphan", std::process::id());
+    assert!(get("/api/jobs/get", Some("job-orphan"))["job"].get("orphaned_since").is_none());
+}

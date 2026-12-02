@@ -10775,6 +10775,16 @@
             "nullable": true,
             "description": "When the job was queued, for a job that waited in the queue."
           },
+          "orphaned_since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last recorded activity, or the registry start time, for an unfinished job whose LoTaR owner process has exited."
+          },
+          "stalled_since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the job's inactivity timeout fired. Omitted while orphaned."
+          },
           "started_at": {
             "type": "string",
             "nullable": true

@@ -1,0 +1,37 @@
+title: 'Dependencies page: a late URL update cancels navigating away (flaky Preferences visibility smoke)'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T06:54:15.531449+00:00
+modified: 2026-12-03T06:54:17.483119+00:00
+relationships:
+  related:
+  - DEV-1003
+  - DEV-992
+description: |-
+  ## Found
+
+  DEV-1003's merge: `smoke/tests/ui.relationships.smoke.spec.ts` "exposes Dependencies in navigation and persists its Preferences visibility" timed out 4 times in a row at `locator.uncheck` (load average about 6, another repo's merge checks running beside it). It then passed 7 of 7 on both the branch and `main` binaries. DEV-992 logged the same timeout once.
+
+  ## Cause
+
+  Traced with `framenavigated`: the test clicks Preferences while the Dependencies page's filter sync is still writing its query. `writeRoute` in `view/pages/Dependencies.vue:427` always calls `router.replace({ path: '/dependencies', ... })`. When that runs after the click, it cancels the pending push to `/preferences`, so the page stays on Dependencies. `onBeforeUnmount` only bumps `routeRequest`. It doesn't stop a later `writeRoute`.
+
+  ## Done when
+
+  - Navigating away from Dependencies during its first load lands on the target page: `writeRoute` doesn't replace the route once the page is leaving or the route is no longer `/dependencies`.
+  - A test reproduces the race (for example, a delayed projects response) and fails before the fix.
+history:
+- at: 2026-12-03T06:54:17.070043+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1003","DEV-992"]}'
+- at: 2026-12-03T06:54:17.483119+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

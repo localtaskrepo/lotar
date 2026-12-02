@@ -1,11 +1,10 @@
 title: 'config validate: a typo in an automation rule says only "data did not match any variant of untagged enum AutomationRuleSet"'
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
 created: 2026-12-01T19:02:46.412948+00:00
-modified: 2026-12-03T02:46:55.330105+00:00
+modified: 2026-12-03T06:41:37.333733+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2215,6 +2214,61 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-03T06:30:26.091625+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Waits for DEV-988 (red main, prerequisite, still open): the branch can't be verified on main before it is green. Same answer as before on this ticket (2026-12-03) and on INBOX-2347, INBOX-2372, INBOX-2409.
+  answer:
+    to: 2026-12-03T02:46:54.970548+00:00
+    choice:
+    - live-wait
+    note: 'Waits for DEV-988 (red main, prerequisite, still open): the branch can''t be verified on main before it is green. Same answer as before on this ticket (2026-12-03) and on INBOX-2347, INBOX-2372, INBOX-2409.'
+- date: 2026-12-03T06:36:41.930732+00:00
+  author: triage
+  text: |-
+    Waits for DEV-988, nothing for the owner: Blocked, assignee cleared.
+
+    - DEV-988 is HelpNeeded (INBOX-2466); DEV-974 continues when it is done.
+- date: 2026-12-03T06:36:43.305885+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-03T06:36:44.533043+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-974 yet. DEV-974 waits for DEV-988.'
+- date: 2026-12-03T06:40:52.668023+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-974` at `8eab2f76c`)
+- date: 2026-12-03T06:40:52.916010+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T06:41:28.842719+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Waits for DEV-988 (red main, prerequisite, still open): the branch can't be verified on main before it is green. Same answer as before on this ticket and on INBOX-2347, INBOX-2372, INBOX-2409.
+  answer:
+    to: 2026-12-03T06:40:52.916010+00:00
+    choice:
+    - live-wait
+    note: 'Waits for DEV-988 (red main, prerequisite, still open): the branch can''t be verified on main before it is green. Same answer as before on this ticket and on INBOX-2347, INBOX-2372, INBOX-2409.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aab4c4c435145b450d32de6c50cdfeae05530ac401ebe452890515fb693958f
 description: |-
@@ -4616,3 +4670,66 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-03T06:30:26.091625+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:39.287135+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:36:41.930732+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:42.868264+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:36:43.305885+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:44.533043+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:40:52.668023+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:40:52.916010+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:40:53.189542+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T06:40:53.533344+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T06:41:28.842719+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:41:29.706321+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:41:37.333733+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox

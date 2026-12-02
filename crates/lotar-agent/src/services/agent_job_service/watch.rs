@@ -100,10 +100,14 @@ impl JobWatch {
         if let Some(stall) = self.stall
             && now.duration_since(self.last_activity) >= stall
         {
-            return Some(WatchEnd::Stalled(format!(
-                "Stalled: the agent sent nothing for {}s (the profile's stall_timeout_seconds); LoTaR stopped it.",
-                stall.as_secs()
-            )));
+            let why = format!("Stalled: the agent sent nothing for {}s (the profile's stall_timeout_seconds); LoTaR stopped it.", stall.as_secs());
+            update_job(&self.job_id, |state| {
+                if state.record.status == super::AgentJobStatus::Running && state.record.stalled_since.is_none() {
+                    let event = record_and_emit(state, "agent_job_stalled", Some(why.clone()));
+                    state.record.stalled_since = Some(event.at);
+                }
+            });
+            return Some(WatchEnd::Stalled(why));
         }
         if !self.reconcile {
             return None;
@@ -270,6 +274,9 @@ mod tests {
         JOB_REGISTRY.lock().unwrap().jobs.get_mut(id).unwrap().record.question = None;
         let end = watch.check_at(start + Duration::from_secs(630));
         assert_eq!(end, Some(WatchEnd::Stalled("Stalled: the agent sent nothing for 30s (the profile's stall_timeout_seconds); LoTaR stopped it.".into())));
+        let events = super::super::AgentJobService::events_for(id);
+        let stalled = events.iter().find(|event| event.kind == "agent_job_stalled").expect("stall event");
+        assert_eq!(super::super::AgentJobService::get_job(id).expect("job").stalled_since.as_deref(), Some(stalled.at.as_str()));
         assert_eq!(JobWatch::new(id, &tasks_dir, "TEST-1", Some(0)).check_at(start + Duration::from_secs(3600)), None, "0: no limit");
     }
 }

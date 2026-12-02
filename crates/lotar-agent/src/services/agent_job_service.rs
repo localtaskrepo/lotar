@@ -1,6 +1,7 @@
 use crate::api_types::{AgentJob, AgentJobCreateRequest};
 use crate::config::types::{AgentInstructionsConfig, AgentProfileDetail, AgentRunnerKind, AgentSession, ResolvedConfig};
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::agent_active_jobs::{self, ActiveJob};
 use crate::services::agent_context_service::{AgentContextService, build_assistant_message, build_user_message};
 use crate::services::agent_log_service::AgentLogService;
 use crate::services::agent_queue_service::{AgentQueueEntry, AgentQueueService, CarriedOutcome, CommitRetry, JobScope, PauseReason, QueuePause};
@@ -122,6 +123,7 @@ struct AgentJobRecord {
     effort: Option<String>,
     usage: Option<crate::api_types::AgentJobUsage>,
     question: Option<crate::api_types::AgentJobQuestion>,
+    stalled_since: Option<String>,
     is_merge_job: bool,
 }
 
@@ -593,6 +595,7 @@ impl AgentJobService {
                         effort: job_effort.clone(),
                         usage: None,
                         question: None,
+                        stalled_since: None,
                         is_merge_job,
                     },
                     events: Vec::new(),
@@ -654,6 +657,8 @@ impl AgentJobService {
             agent: req.agent,
             status: AgentJobStatus::Queued.as_str().to_string(),
             created_at: created_at.clone(),
+            orphaned_since: None,
+            stalled_since: None,
             queued_at,
             started_at: None,
             finished_at: None,
@@ -699,13 +704,15 @@ impl AgentJobService {
     /// another process. A job this process holds wins over its log.
     pub fn list_jobs_in(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
         let mut jobs = Self::list_jobs();
-        let mut seen: std::collections::HashSet<String> = jobs.iter().map(|job| job.id.clone()).collect();
-        let running: std::collections::HashSet<String> = crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| job.job_id).collect();
+        let mut seen: HashSet<String> = jobs.iter().map(|job| job.id.clone()).collect();
+        let mut active: HashMap<_, _> = agent_active_jobs::records(tasks_dir).into_iter().map(|job| (job.job_id.clone(), job)).collect();
         for saved in saved_jobs(tasks_dir) {
             if seen.insert(saved.header.job_id.clone()) {
-                jobs.push(saved_job_dto(&saved, running.contains(&saved.header.job_id)));
+                let record = active.remove(&saved.header.job_id);
+                jobs.push(logged_job_snapshot(&saved, record.as_ref()));
             }
         }
+        jobs.extend(active.into_values().filter(|record| !seen.contains(&record.job_id)).filter_map(orphan_without_log));
         jobs
     }
 
@@ -716,9 +723,12 @@ impl AgentJobService {
         if let Some(job) = get_job_dto(id) {
             return Some((job, merged_thread(saved.as_ref(), Self::events_for(id))));
         }
+        let record = agent_active_jobs::find_record(tasks_dir, id);
         if let Some(saved) = saved {
-            let running = crate::services::agent_active_jobs::find(tasks_dir, id).is_some();
-            return Some((saved_job_dto(&saved, running), saved_events(&saved)));
+            return Some((logged_job_snapshot(&saved, record.as_ref()), saved_events(&saved)));
+        }
+        if let Some(orphan) = record.and_then(orphan_without_log) {
+            return Some((orphan, Vec::new()));
         }
         let pending = AgentQueueService::list_pending(tasks_dir).ok()?;
         if !pending.iter().any(|entry| entry.job_id.as_deref() == Some(id)) {
@@ -754,7 +764,6 @@ impl AgentJobService {
         };
         // The queue worker owns jobs it dispatches. Ask it to stop the
         // runner and record the job's final status.
-        use crate::services::agent_active_jobs;
         if !agent_active_jobs::request_cancel(tasks_dir, id) {
             return Ok(None);
         }
@@ -1054,6 +1063,8 @@ fn queued_job(id: String, req: AgentJobCreateRequest, profile: AgentProfileDetai
         agent: req.agent,
         status: AgentJobStatus::Queued.as_str().to_string(),
         created_at: queued_at.clone(),
+        orphaned_since: None,
+        stalled_since: None,
         queued_at: Some(queued_at),
         started_at: None,
         finished_at: None,
@@ -1080,6 +1091,8 @@ impl AgentJobRecord {
             agent: self.agent_profile.clone(),
             status: self.status.as_str().to_string(),
             created_at: self.created_at.clone(),
+            orphaned_since: None,
+            stalled_since: self.stalled_since.clone().filter(|_| matches!(self.status, AgentJobStatus::Running | AgentJobStatus::Failed)),
             queued_at: self.queued_at.clone(),
             started_at: self.started_at.clone(),
             finished_at: self.finished_at.clone(),
@@ -1101,6 +1114,7 @@ impl AgentJobRecord {
         let mut dto = self.to_dto();
         if cancelled && dto.status != AgentJobStatus::Cancelled.as_str() {
             dto.status = AgentJobStatus::Cancelled.as_str().to_string();
+            dto.stalled_since = None;
         }
         dto
     }
@@ -1176,6 +1190,17 @@ fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob, running: 
     let header = &saved.header;
     let status = saved.status.as_ref();
     let fallback = if running { AgentJobStatus::Running } else { AgentJobStatus::Failed };
+    let stalled_since = if status.is_none_or(|status| status.status == AgentJobStatus::Failed.as_str()) {
+        saved
+            .events
+            .iter()
+            .rev()
+            .find(|entry| matches!(entry.kind.as_str(), "agent_job_stalled" | "agent_job_orphaned"))
+            .filter(|entry| entry.kind == "agent_job_stalled")
+            .map(|entry| entry.at.clone())
+    } else {
+        None
+    };
     AgentJob {
         id: header.job_id.clone(),
         ticket_id: header.ticket_id.clone(),
@@ -1183,6 +1208,8 @@ fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob, running: 
         agent: header.agent_profile.clone(),
         status: status.map_or_else(|| fallback.as_str().to_string(), |status| status.status.clone()),
         created_at: header.created_at.clone(),
+        orphaned_since: None,
+        stalled_since,
         queued_at: header.queued_at.clone(),
         started_at: saved.events.iter().find(|entry| entry.kind == "agent_job_started").map(|entry| entry.at.clone()),
         finished_at: status.map(|status| status.at.clone()),
@@ -1198,6 +1225,39 @@ fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob, running: 
         question: logged_question(saved, running),
         host: header.host.clone(),
     }
+}
+
+/// A final log status wins over any leftover registry record. With an unfinished log, only a confirmed
+/// dead owner establishes an orphan, and the last entry is the latest time we knew it was still active.
+fn logged_job_snapshot(saved: &crate::services::agent_log_service::SavedJob, record: Option<&ActiveJob>) -> AgentJob {
+    let running = record.is_some_and(|record| agent_active_jobs::process_alive(record.owner_pid));
+    let mut job = saved_job_dto(saved, running);
+    if let Some(record) = record.filter(|_| !running && saved.status.is_none()) {
+        job.orphaned_since = Some(saved.events.last().map_or_else(|| record.started_at.clone(), |entry| entry.at.clone()));
+        job.stalled_since = None;
+    }
+    job
+}
+
+/// Setup can stop before creating the log, and logging can be disabled. The registry still names the orphan.
+fn orphan_without_log(record: ActiveJob) -> Option<AgentJob> {
+    if agent_active_jobs::process_alive(record.owner_pid) {
+        return None;
+    }
+    let started_at = record.started_at;
+    Some(AgentJob {
+        id: record.job_id,
+        ticket_id: record.ticket_id,
+        runner: record.runner,
+        agent: record.agent,
+        status: AgentJobStatus::Failed.as_str().to_string(),
+        created_at: started_at.clone(),
+        orphaned_since: Some(started_at.clone()),
+        started_at: (!record.in_setup).then_some(started_at),
+        session_id: record.session_id,
+        host: record.host,
+        ..AgentJob::default()
+    })
 }
 
 /// The question a logged job waits on (DEV-782): its last event asks, and it still runs without an end. Only
@@ -2589,6 +2649,7 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
                     effort: header.as_ref().and_then(|header| header.effort.clone()),
                     usage: None,
                     question: None,
+                    stalled_since: None,
                     is_merge_job,
                 },
                 events: Vec::new(),
@@ -2613,7 +2674,7 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
     update_job(&job.job_id, |state| {
         let note =
             format!("The lotar process that ran this job (pid {}) exited before it ended; process {} took it over.", orphan.owner_pid, std::process::id());
-        record_and_emit(state, "agent_job_progress", Some(note));
+        record_and_emit(state, "agent_job_orphaned", Some(note));
     });
     let tasks_dir = tasks_dir.to_path_buf();
     thread::spawn(move || finish_orphaned_job(&job, runner_kind, &profile, &tasks_dir, &ticket_id, &config));
@@ -8569,6 +8630,7 @@ mod tests {
                 effort: None,
                 usage: None,
                 question: None,
+                stalled_since: None,
                 is_merge_job: false,
             },
             events: Vec::new(),
@@ -9072,6 +9134,9 @@ mod tests {
         }
         let job = AgentJobService::get_job(job_id).expect("job");
         assert_eq!(job.status, "failed", "{job:?}");
+        assert!(job.orphaned_since.is_none(), "the job has a new owner");
+        let events = AgentLogService::load_events(workspace.path(), &logs_dir, job_id).expect("events");
+        assert!(events.iter().any(|event| event.kind == "agent_job_orphaned"), "{events:?}");
         let reason = job.summary.or(job.last_message).unwrap_or_default();
         assert!(reason.contains("exited before the job ended, before it started the t3 session"), "{reason}");
     }

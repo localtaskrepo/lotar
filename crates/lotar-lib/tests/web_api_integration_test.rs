@@ -1243,7 +1243,7 @@ fn sse_streams_job_log_lines_another_process_appends() {
 
     let mut server = start_server();
     let port = server.port();
-    let kinds = "agent_job_started,agent_job_message,agent_job_progress,agent_job_question,agent_job_completed";
+    let kinds = "agent_job_started,agent_job_message,agent_job_progress,agent_job_question,agent_job_orphaned,agent_job_stalled,agent_job_failed";
     let (mut sse, leftover) = open_sse(port, &format!("debounce_ms=10&kinds={kinds}&project=FOL&ready=1"));
     // Waits for `ready` (it returns on it): under load it comes after 500ms
     // and would land among the job's events.
@@ -1265,25 +1265,28 @@ fn sse_streams_job_log_lines_another_process_appends() {
     append("job-fol.jsonl", first);
     thread::sleep(Duration::from_millis(400));
     append("job-fol.jsonl", &format!("{rest}\n{}\n{}\n", event("agent_job_progress", 3, "Bash: ls"), event("agent_job_question", 4, "Allow?")));
+    append("job-fol.jsonl", &format!("{}\n{}\n", event("agent_job_orphaned", 5, "Owner exited"), event("agent_job_stalled", 6, "Timed out")));
     append(
         "job-fol.jsonl",
-        &format!("{}\n{}\n", r#"{"type":"status","status":"completed","at":"2026-11-21T10:01:00Z","exit_code":0}"#, event("agent_job_completed", 5, "")),
+        &format!("{}\n{}\n", r#"{"type":"status","status":"failed","at":"2026-11-21T10:01:00Z","exit_code":1}"#, event("agent_job_failed", 7, "")),
     );
 
-    let events = read_sse_events(&mut sse, 5, Duration::from_secs(5), Vec::new());
+    let events = read_sse_events(&mut sse, 7, Duration::from_secs(5), Vec::new());
     let seen: Vec<(String, Value)> = events.into_iter().map(|(kind, data)| (kind, serde_json::from_str(&data).expect("event JSON"))).collect();
     let kinds_seen: Vec<&str> = seen.iter().map(|(kind, _)| kind.as_str()).collect();
     assert_eq!(
         kinds_seen,
-        ["agent_job_started", "agent_job_message", "agent_job_progress", "agent_job_question", "agent_job_completed"],
+        ["agent_job_started", "agent_job_message", "agent_job_progress", "agent_job_question", "agent_job_orphaned", "agent_job_stalled", "agent_job_failed"],
         "FOL's lines in order, OTHER's filtered out: {seen:?}"
     );
     assert!(seen.iter().all(|(_, data)| data["id"] == "job-fol" && data["ticket_id"] == "FOL-1"));
-    assert_eq!(seen.iter().map(|(_, data)| data["sequence"].as_u64().unwrap()).collect::<Vec<_>>(), [1, 2, 3, 4, 5]);
+    assert_eq!(seen.iter().map(|(_, data)| data["sequence"].as_u64().unwrap()).collect::<Vec<_>>(), [1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(seen[1].1["message"], "hello", "the partial line went out once complete");
     assert_eq!(seen[3].1["status"], "running");
-    assert_eq!(seen[4].1["status"], "completed");
-    assert_eq!(seen[4].1["finished_at"], "2026-11-21T10:01:00Z");
+    assert_eq!(seen[4].1["at"], "2026-11-21T10:00:00Z");
+    assert_eq!(seen[5].1["at"], "2026-11-21T10:00:00Z");
+    assert_eq!(seen[6].1["status"], "failed");
+    assert_eq!(seen[6].1["finished_at"], "2026-11-21T10:01:00Z");
 
     server.stop();
 }

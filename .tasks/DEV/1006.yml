@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T21:39:32.788533+00:00
-modified: 2026-12-03T02:59:38.218284+00:00
+modified: 2026-12-03T06:31:52.141083+00:00
 comments:
 - date: 2026-12-02T22:49:04.953220+00:00
   author: codex
@@ -63,8 +63,33 @@ comments:
       - `npm run lint:agent` exited 0.
       - `--format json show DEV-950` on the real logs takes about 0.1 s and returns 6 jobs (4 fix, 1 review, 1 merge), all unpriced as expected.
     - No UI review needed: the only frontend change is the types in `view/api/types.ts`. No minor tickets filed.
+- date: 2026-12-03T06:31:40.914809+00:00
+  author: claude
+  text: |-
+    Fixed the review's blocker: model names with a dot no longer break the config.
+
+    - `crates/lotar-core/src/config/normalization.rs`: added `model_prices` to the maps whose keys are names, not config paths.
+    - `agent_model_prices_merge_by_model_and_round_trip` now includes `gpt-6.2-sol`; it failed without the fix (`Invalid type for config field 'agent.model_prices'`) and passes with it.
+    - The repo's own `.tasks/config.yml` loads: `config validate` passes, `config show` has `default_project: DEV`, the server URL and both `gpt-6.x-sol` prices.
+    - Amended signed commit `0ed457905`.
+  report:
+    commits:
+    - hash: 0ed457905
+      what: DEV-1006 Record each job's quota cost and sum it per ticket (amended)
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration config_normalization
+      result: passed
+    - command: lotar config validate on the repo's .tasks
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e2722f2f5267debaf97799b0ea1946945522a47fa941be1dd3f25e9535a9c2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8738fb62c25d9df8cd6c57b02b461ed1dccfa0342d76f45124a428d1ddb0c2c
 description: |
   Owner decided (2026-12-02, finance talk in standards): "Measure actuals first": record what each ticket actually costs before deciding on estimates or a round cap.
 
@@ -191,3 +216,27 @@ history:
   - field: tags
     old: finance, review-blocked
     new: finance, review-returned
+- at: 2026-12-03T06:30:16.347092+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T06:30:18.773492+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8738fb62c25d9df8cd6c57b02b461ed1dccfa0342d76f45124a428d1ddb0c2c
+- at: 2026-12-03T06:31:40.914809+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:31:52.141083+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -1,0 +1,35 @@
+title: 'Check DEV-1015: a merge handed back to mallox keeps no live-pending tag'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T06:34:17.699486+00:00
+modified: 2026-12-03T06:34:19.725357+00:00
+due_date: 2026-12-09
+relationships:
+  depends_on:
+  - DEV-1015
+  related:
+  - DEV-1015
+comments:
+- date: 2026-12-03T06:34:19.725357+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-1015. It starts once they are done.'
+description: |-
+  Check: after DEV-1015 is on main, every DEV ticket HelpNeeded/mallox whose last merge job handed it back has no live-pending tag (lotar list 'tag:live-pending status:HelpNeeded', then each ticket's last question is the live step's, not a merge's). A live step's own HelpNeeded (scripts/live.ts) still carries live-pending.
+
+  Done: no handed-back merge carries live-pending; else reopen DEV-1015 with the ticket.
+tags:
+- waits
+- health
+history:
+- at: 2026-12-03T06:34:19.309311+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T06:34:19.725357+00:00
+  actor: automation
+  changes:
+  - field: comment_added

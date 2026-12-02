@@ -132,7 +132,7 @@ mod tests {
                     actor: Some("ann".into()),
                     changes: vec![crate::types::TaskChange { field: "status".into(), old: Some("Todo".into()), new: Some("Doing".into()) }],
                 },
-                TaskTimelineEntry::Job { at: "2026-01-01T10:00:00Z".into(), job, thread: Some(thread) },
+                TaskTimelineEntry::Job { at: "2026-01-01T10:00:00Z".into(), job: Box::new(job), thread: Some(thread) },
             ],
         };
         let text = render_timeline_text(&timeline);

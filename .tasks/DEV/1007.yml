@@ -1,14 +1,15 @@
 title: 'Agent queue: listing can wake a host when local slots are full'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@review-after-codex'
+assignee: '@merge'
 created: 2026-12-02T22:07:43.765576+00:00
-modified: 2026-12-02T22:56:57.236921+00:00
+modified: 2026-12-03T06:32:27.448839+00:00
 relationships:
   related:
   - DEV-978
+  - DEV-1004
 comments:
 - date: 2026-12-02T22:53:20.389117+00:00
   author: codex
@@ -50,6 +51,19 @@ comments:
       result: not_run
       reason: full suite reserved for merge
     next: Review cb0fdd481. When integrating DEV-978, keep may_wake=false for both listing paths.
+- date: 2026-12-03T06:32:20.433078+00:00
+  author: claude
+  text: |-
+    Review: passed. Queue listings no longer wake a host. The worker and direct dispatch still can.
+
+    - Reviewed `cb0fdd481` (the only commit on `main..HEAD`; the branch has nothing newer). It merges cleanly with main `bf17ac289`, including DEV-1004's change to `agent_queue_service.rs`.
+    - `agent_queue_service.rs:1218` (listing, `entries_wait_for`) now passes `may_wake=false`. `dequeue_startable` (`:1574`) and `host_or_wait` in `agent_job_service.rs:7568` pass `true`. Both `host_or_wait` callers start jobs (the direct start at `:546` and the pending-queue drain at `:7445`). No other caller reaches `wake`.
+    - The gate-held listing path is DEV-978's and isn't on main yet. Its regression checks are in the same test and the fix agent ran them on a DEV-978 snapshot. I didn't rerun that.
+    - Failed before the fix: I set the listing back to `true` in a scratch worktree, and `only_dispatch_wakes_an_unreachable_agent_host` failed with "full-slot listing must not wake the host". I removed the scratch worktree.
+    - The fake host and probe hooks in `agent_hosts.rs` are `#[cfg(test)]` only. The test covers "Done when": the listing does not wake the host, and dispatch writes the wake stamp.
+    - The docs in `docs/help/agent.md:615` (a host is woken only while work waits) still match, so no docs change is needed.
+    - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(agent_queue_service) | test(agent_hosts)'` ran 42 tests, all passed. `npm run lint:agent` passed.
+    - No stray files, no owner decisions involved. No minor tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb0c8076d868c7ec2d44215edbf26a09946721b628d2edc27f8bb01978861660
 description: |-
@@ -94,3 +108,22 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-codex'
+- at: 2026-12-03T06:32:20.433078+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:32:20.902961+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-978"]}'
+    new: '{"related":["DEV-978","DEV-1004"]}'
+- at: 2026-12-03T06:32:27.448839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'

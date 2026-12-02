@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-02T05:25:53.910685+00:00
-modified: 2026-12-03T02:25:25.184835+00:00
+modified: 2026-12-03T06:33:59.872986+00:00
 relationships:
   related:
   - DEV-963
@@ -19,6 +19,7 @@ relationships:
   - DEV-996
   - DEV-1001
   - DEV-997
+  - DEV-1015
 comments:
 - date: 2026-12-02T08:22:23.800677+00:00
   author: claude
@@ -180,7 +181,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: test:sse_project_changed_emitted_on_fs_change
 history:
@@ -309,3 +309,15 @@ history:
   - field: relationships
     old: '{"related":["DEV-963","DEV-969","DEV-1008","DEV-797","DEV-972","DEV-982","DEV-988","DEV-991","DEV-996","DEV-1001"]}'
     new: '{"related":["DEV-963","DEV-969","DEV-1008","DEV-797","DEV-972","DEV-982","DEV-988","DEV-991","DEV-996","DEV-1001","DEV-997"]}'
+- at: 2026-12-03T06:31:35.615771+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-963","DEV-969","DEV-1008","DEV-797","DEV-972","DEV-982","DEV-988","DEV-991","DEV-996","DEV-1001","DEV-997"]}'
+    new: '{"related":["DEV-963","DEV-969","DEV-1008","DEV-797","DEV-972","DEV-982","DEV-988","DEV-991","DEV-996","DEV-1001","DEV-997","DEV-1015"]}'
+- at: 2026-12-03T06:33:59.872986+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

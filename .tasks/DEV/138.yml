@@ -1,11 +1,11 @@
 title: Add unified read-only repository verification and pre-commit integration
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Feature
 reporter: mallox
-assignee: mallox
+assignee: none
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-12-03T02:42:06.671432+00:00
+modified: 2026-12-03T06:36:27.433272+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -981,6 +981,62 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-03T06:30:13.502882+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Owner's 'wait' (comment #8) stands: the branch merges once DEV-972 is done (Reviewing). Same answer as #99, #105, #111.
+  answer:
+    to: 2026-12-03T02:42:06.363669+00:00
+    choice:
+    - live-wait
+    note: 'Owner''s ''wait'' (comment #8) stands: the branch merges once DEV-972 is done (Reviewing). Same answer as #99, #105, #111.'
+- date: 2026-12-03T06:32:15.369585+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; continues when it is done ("Prerequisites done"). Nothing for the owner.
+
+    - Owner's "wait" (comment #8) stands; the live-step question was answered live-wait (#99, #105, #111, #114)
+    - DEV-972 is in Reviewing; the branch merges after it lands
+- date: 2026-12-03T06:32:17.465671+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T06:32:19.059422+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-138 yet. DEV-138 waits for DEV-972.'
+- date: 2026-12-03T06:35:49.389677+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-138` at `6d4804585`)
+- date: 2026-12-03T06:35:49.563372+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T06:36:14.650206+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Owner's 'wait' (comment #8) stands: branch merges once DEV-972 (Reviewing) is done. Same answer as #99, #105, #111, #114.
+  answer:
+    to: 2026-12-03T06:35:49.563372+00:00
+    choice:
+    - live-wait
+    note: 'Owner''s ''wait'' (comment #8) stands: branch merges once DEV-972 (Reviewing) is done. Same answer as #99, #105, #111, #114.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72c74e3dfc56829617a64085b3f13422478c82eb66fcab63705def8a1f6a476d
@@ -2071,3 +2127,67 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-03T06:30:13.502882+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:32:11.708870+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:32:15.369585+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:32:16.956530+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:32:17.465671+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:32:19.059422+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:35:49.389677+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:35:49.563372+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:35:49.757979+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T06:35:49.924549+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T06:36:14.650206+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:36:15.127005+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:36:27.433272+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: none

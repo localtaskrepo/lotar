@@ -1,11 +1,11 @@
 title: Fix job started for an already completed release ticket
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Bug
 reporter: codex
-assignee: mallox
+assignee: '@fix'
 created: 2026-11-30T23:38:09.367336+00:00
-modified: 2026-12-03T02:26:40.334966+00:00
+modified: 2026-12-03T06:46:50.544955+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1146,6 +1146,64 @@ comments:
     choice:
     - live-wait
     note: 'Leave it open: waits for DEV-972; same answer as comments 118, 112, 106, 100, 94. The merge reruns once DEV-972 is done. Nothing for the owner.'
+- date: 2026-12-03T06:30:30.350218+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972, nothing for the owner here.
+
+    - The last question (#123) is answered (#124, live-wait). The merge waits for the prerequisite DEV-972 (Reviewing).
+    - It continues when DEV-972 is done ("Prerequisites done").
+- date: 2026-12-03T06:30:33.408775+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T06:30:35.190154+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-961 yet. DEV-961 waits for DEV-972.'
+- date: 2026-12-03T06:30:44.543214+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-961` at `3820da2a2`)
+- date: 2026-12-03T06:30:44.739982+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T06:31:15.471081+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Leave it open: waits for DEV-972 (Reviewing); same answer as comments 124, 118, 112, 106, 100, 94. The merge reruns once DEV-972 is done. Nothing for the owner.
+  answer:
+    to: 2026-12-03T06:30:44.739982+00:00
+    choice:
+    - live-wait
+    note: 'Leave it open: waits for DEV-972 (Reviewing); same answer as comments 124, 118, 112, 106, 100, 94. The merge reruns once DEV-972 is done. Nothing for the owner.'
+- date: 2026-12-03T06:46:47.822767+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972, nothing for the owner here.
+
+    - The live-step question (#129) was already answered `live-wait` (#130); no open question remains.
+    - DEV-972 is in Reviewing. Continues when it is done; then rerun the merge of `agent/DEV-961`.
+- date: 2026-12-03T06:46:49.153608+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T06:46:50.544955+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-961 yet. DEV-961 waits for DEV-972.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea49d8eae667eaabbbefb2100afe0c4b21d52915ee1d5914489505f7350cf9d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55c36460848c9da7511f1adb0ce93f66276987c8e51db976b158737f214ba680
@@ -2366,5 +2424,77 @@ history:
     new: HelpNeeded
 - at: 2026-12-03T02:26:40.334876+00:00
   actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:25.345481+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:30:30.350218+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:32.899403+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:30:33.408775+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:35.190154+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:44.543214+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:44.739982+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:30:45.187363+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T06:30:45.362461+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T06:31:15.471081+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:46:45.109028+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T06:46:47.822767+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:46:48.724671+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T06:46:49.153608+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:46:50.544955+00:00
+  actor: automation
   changes:
   - field: comment_added

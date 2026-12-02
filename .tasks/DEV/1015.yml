@@ -1,0 +1,105 @@
+title: Merge rule tags a handed-back merge live-pending, which blocks its later merge
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-light-after-claude'
+created: 2026-12-03T06:31:33.950898+00:00
+modified: 2026-12-03T06:34:42.751995+00:00
+relationships:
+  blocks:
+  - DEV-1016
+  related:
+  - DEV-989
+  - DEV-997
+  - DEV-1016
+comments:
+- date: 2026-12-03T06:34:28.634473+00:00
+  author: claude
+  text: |-
+    Handed-back merges now lose the live-pending tag.
+
+    - Cause: lotar's hand-back outcome replaces only `set.status` of 'Merge agent lifecycle'; its `add: live-pending` still ran.
+    - Fix: new rule after it in `.tasks/DEV/automation.yml`: an update that moves `Merging` → `HelpNeeded` and assigns `mallox` in one write (lotar's `apply_job_outcome`) removes `live-pending`. `scripts/live.ts` sets assignee, then status, so its HelpNeeded keeps the tag.
+    - DEV-989 (not on main, branch `agent/DEV-989` at `7c83e6bec`): stray tag removed. DEV-997 had none left.
+    - Source fix in standards: [STD-524](https://standards.pyxzl.net/task/STD-524), so the next copy keeps the rule.
+    - Predicts: no HelpNeeded/mallox merge hand-back carries `live-pending`; such tickets show up again in 'Stalled: merge after a passed review' and 'Prerequisites done'.
+    - Must not change: a landed merge still gets `live-pending` (Merging, live check); the live step's own HelpNeeded questions keep it, so live-retry/verify/carry answers still match.
+    - Check on: 2026-12-09, [DEV-1016](https://lotar.pyxzl.net/task/DEV-1016) (Blocked, waits, depends on DEV-1015).
+  report:
+    commits:
+    - hash: db635f653
+      what: 'rule ''Merge handed back: not live-pending'' in .tasks/DEV/automation.yml'
+    checks:
+    - command: 'scratch lotar serve: Merging->HelpNeeded+mallox in one update drops live-pending; assignee then status (live.ts) keeps it'
+      result: passed
+    - command: lotar config validate --project DEV
+      result: passed
+      reason: only the existing unknown-type 'Change' warning
+    - command: npx prettier --check .tasks/DEV/automation.yml
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: config-only change, no code
+    next: Merge; run lotar trust after the rules change
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a7321b9184e9da8dde8d2e9acce2b6c8c1bf3cd154a771150f74b4ddcf28862
+description: |-
+  Found: DEV-997 and DEV-989 merges stopped on a failing check and handed the ticket to mallox (HelpNeeded), but 'Merge agent lifecycle' job_completed still added tag live-pending. The ticket isn't merged, and the tag excludes it from 'Stalled: merge after a passed review' and 'Prerequisites done'.
+
+  Check: a merge job that ends with the ticket HelpNeeded/mallox gets no live-pending tag (.tasks/DEV/automation.yml, source configs/lotar/automation.yml in standards).
+
+  Done: the tag is added only when the merge landed; DEV-989 loses the stray tag.
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: rules:merge-handback-live-pending
+history:
+- at: 2026-12-03T06:31:35.615273+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-989","DEV-997"]}'
+- at: 2026-12-03T06:31:36.138569+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T06:31:57.569061+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T06:32:01.138049+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a7321b9184e9da8dde8d2e9acce2b6c8c1bf3cd154a771150f74b4ddcf28862
+- at: 2026-12-03T06:34:18.488639+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-989","DEV-997"]}'
+    new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016"]}'
+- at: 2026-12-03T06:34:28.575667+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-03T06:34:28.634473+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T06:34:42.751995+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
