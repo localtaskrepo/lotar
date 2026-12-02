@@ -1,11 +1,10 @@
 title: 'Flaky smoke again: ''preserves plot height ... delayed root reload'' shifts the plot by 262 px (DEV-873 regressed)'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T03:02:40.295904+00:00
-modified: 2026-12-06T20:10:52.935646+00:00
+modified: 2026-12-06T20:22:35.612440+00:00
 relationships:
   related:
   - DEV-873
@@ -97,6 +96,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695206414, on `38479b5a92c8` before a clean rebase'
+- date: 2026-12-06T20:22:11.211535+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A11a691f80db65c04bc232f055f3395ffd5ad36b5d416cdcce66efe0649e47017
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8c2beb9643f5d070ad5f7f4918169f3fb11ee3e0784f1263ff233857a366c1d
@@ -114,7 +116,6 @@ tags:
 - health
 - flaky
 - small-diff
-- live-pending
 history:
 - at: 2026-12-05T03:02:41.494357+00:00
   actor: claude
@@ -257,3 +258,24 @@ history:
   - field: tags
     old: health, flaky, merge-retried, fix-retried, small-diff
     new: health, flaky, small-diff, live-pending
+- at: 2026-12-06T20:22:11.211535+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:22:13.738192+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T20:22:35.057972+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T20:22:35.612440+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, flaky, small-diff, live-pending
+    new: health, flaky, small-diff

@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T19:02:44.658591+00:00
-modified: 2026-12-06T20:15:19.894585+00:00
+modified: 2026-12-06T20:22:37.886571+00:00
 relationships:
   related:
   - DEV-1102
   - DEV-997
+  - DEV-1021
 comments:
 - date: 2026-12-06T20:15:19.894585+00:00
   author: claude
@@ -46,3 +47,8 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T20:22:37.886571+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1021"]}'

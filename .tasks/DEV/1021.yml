@@ -1,11 +1,11 @@
 title: 'T3 calls drop the t3 command''s arguments: an agent table or profile command such as env t3 can''t reach T3 Code'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-03T10:50:54.250361+00:00
-modified: 2026-12-06T20:20:45.984836+00:00
+modified: 2026-12-06T20:22:44.107540+00:00
 relationships:
   related:
   - DEV-963
@@ -15,6 +15,8 @@ relationships:
   - DEV-969
   - DEV-899
   - DEV-998
+  - DEV-1101
+  - DEV-1103
 comments:
 - date: 2026-12-03T13:26:47.541057+00:00
   author: claude
@@ -282,6 +284,21 @@ comments:
       result: not_run
       reason: the merge runs it
     next: 'Merge agent: fast-forward agent/DEV-1021 after the full suites'
+- date: 2026-12-06T20:22:37.369064+00:00
+  author: claude
+  text: |-
+    Review: passed for `76515643e` (the rebase onto main). Both sides are kept, nothing blocks.
+
+    - Merge: `git merge-tree main HEAD` is clean against current main `177f981a8`. The diff touches only 7 Rust files under `crates/lotar-agent/src/services`. No stray files, no second branch.
+    - `resumed.rs`: one `Listing { threads, unknown, unreachable }`. DEV-990's `hosts_to_ask` / `note_listed` / `note_pending` / `unknown_threads` are kept. The `t3 thread list` fallback (`list_on`) goes through `cli.command()` and keeps DEV-969's 120s `output_within` limit. `None` only when no server listed.
+    - `kept.rs`: main's `settle(…, deadline)` and `due` are kept, plus the `lists_job` filter. Both test modules are present.
+    - `t3_thread_api.rs`: `t3()` → `t3_within(cli, …, t3_limit(CLI_TIMEOUT))`, so the storage-lock check and the 60s limit apply to every `T3Cli` call. `read_project_default` still runs in `project` (`cli.in_dir`).
+    - Main's new callers (DEV-899 `stop_cancelled_thread`, DEV-998 host stops) use `job_t3_cli` / `T3Cli::routed()`. Routed threads go over ssh via `thread_route` as before.
+    - Every `launch_command()` caller keeps its args (`grep -rn "launch_command()" crates/`). The other `Command::new(program)` sites aren't `t3`.
+    - Done when, harnessmux side: the dependency is now harnessmux `0.6.0`, whose `backend/t3.rs:758` passes `.args(&cli.args)` before `thread show` (also `thread list` and `environment list`).
+    - Reran: `npm ci` passed. `npm run lint` passed. `cargo nextest run -p lotar-agent -E 'test(/t3|kept|resumed|worktree_check|thread/)'`: 77 passed.
+    - The one failing queue test, `while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue`, also fails here alone. It comes from main's DEV-1101 (`9e4f0ad5b`), and [DEV-1103](https://lotar.pyxzl.net/task/DEV-1103) already tracks it. It isn't from this branch.
+    - No UI changes. No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea43f43b056ebfa37630b5c13919c74a5a518a5393f6bd6b841e485be349b1e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af11012151177a5586be2cb3fb75a4705f6b1c632a2eb3e0a14243ebb4329c8af
@@ -537,3 +554,30 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T20:22:37.369064+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:22:37.885121+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1101","DEV-1103"]}'
+- at: 2026-12-06T20:22:38.593935+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-06T20:22:44.107540+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

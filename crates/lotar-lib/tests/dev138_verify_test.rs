@@ -253,6 +253,28 @@ mod git_required {
     }
 
     #[test]
+    fn a_config_head_already_breaks_is_pre_existing_and_named_by_its_real_path() {
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        repo(root);
+        clean_workspace(root);
+        fs::write(root.join(".tasks/VT/config.yml"), "issue:\n  states: [unclosed\n").unwrap();
+        git(root, &["add", "."]);
+        git(root, &["commit", "-q", "-m", "init"]);
+        task(root, 3, "");
+        git(root, &["add", ".tasks/VT/3.yml"]);
+
+        let (code, report, out) = verify(root, &["--staged"]);
+        assert_eq!(code, 0, "{out}");
+        let broken = report["findings"].as_array().unwrap().iter().find(|f| f["code"] == "unparsable").expect(&out);
+        assert_eq!(broken["pre_existing"], true, "{out}");
+        let message = broken["message"].as_str().unwrap();
+        let real = root.join(".tasks").join("VT").join("config.yml");
+        assert!(message.contains(real.to_string_lossy().as_ref()), "{out}");
+        assert!(!message.contains("lotar-verify-"), "the snapshot path leaked: {out}");
+    }
+
+    #[test]
     fn unmerged_paths_block() {
         let temp = crate::common::temp_dir();
         let root = temp.path();

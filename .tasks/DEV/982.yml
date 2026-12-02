@@ -1,10 +1,11 @@
 title: Merge check-lock tests can leave their scratch directory behind
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-01T20:48:26.928096+00:00
-modified: 2026-12-06T19:12:53.334363+00:00
+modified: 2026-12-06T20:22:01.131670+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1261,6 +1262,9 @@ comments:
 - date: 2026-12-06T19:12:27.939878+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-982 yet. DEV-982 waits for standards:STD-649.'
+- date: 2026-12-06T20:22:01.131670+00:00
+  author: claude
+  text: 'Stalled since 2026-12-06T19:12Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a485cb130ab121177a498a83097c380010847851f4a90bf9a90a93ae09b6658
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9d01f7072018101ce407089db0f5eeefe8c0ff80d29a90036fcc8de0156ced4
@@ -2663,3 +2667,18 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-06T20:21:55.014743+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-06T20:21:55.561500+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T20:22:01.131670+00:00
+  actor: claude
+  changes:
+  - field: comment_added

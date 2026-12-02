@@ -1,20 +1,24 @@
 title: 'Board Group by Parent: lanes miss children listed only on the parent, and show a bare ID when the parent isn''t loaded'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T13:29:53.178968+00:00
-modified: 2026-12-05T13:29:54.758940+00:00
+modified: 2026-12-06T20:22:43.870778+00:00
 relationships:
   related:
   - DEV-1061
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4493631e5ad8fe8137752ceeea4c0f73fa0bafeddfafcee7e29617b32f2fd32a
 description: |-
   Found in the review of DEV-1061. `view/pages/Board.vue:1091` groups a card by its own `relationships.parent` only. With `auto.reciprocal_relationships: false`, a child that only its parent's `children` list names goes to `(none)`, but `parent:` and the epic close do find it. `groupLabel` (`view/pages/Board.vue:1131`) takes the title from the loaded tasks, so when a filter hides the parent, its lane heading is only `<ID>`. The ticket asks for `<ID> <title>`.
 
   ## Done when
   - [ ] A card that a loaded task's `children` list names goes into that parent's lane, even when the card has no `parent` of its own.
+  - [ ] When both apply, the card's own `parent` wins: it shows in that one lane only. Several loaded tasks naming a parent-less card in `children`: it shows in each of their lanes.
   - [ ] A parent lane's heading is `<ID> <title>` even when the board's filter hides the parent (for example, read the title from the children's data or fetch it).
+  - [ ] A parent the board must fetch is fetched once per board; when the fetch fails or finds nothing, the heading stays `<ID>` and the board keeps working.
   - [ ] `view/__tests__/Board.spec.ts` covers both cases.
 tags:
 - ui
@@ -24,3 +28,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T20:22:05.678687+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T20:22:08.583402+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4493631e5ad8fe8137752ceeea4c0f73fa0bafeddfafcee7e29617b32f2fd32a
+- at: 2026-12-06T20:22:43.870778+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found in the review of DEV-1061. `view/pages/Board.vue:1091` groups a card by its own `relationships.parent` only. With `auto.reciprocal_relationships: false`, a child that only its parent's `children` list names goes to `(none)`, but `parent:` and the epic close do find it. `groupLabel` (`view/pages/Board.vue:1131`) takes the title from the loaded tasks, so when a filter hides the parent, its lane heading is only `<ID>`. The ticket asks for `<ID> <title>`.
+
+      ## Done when
+      - [ ] A card that a loaded task's `children` list names goes into that parent's lane, even when the card has no `parent` of its own.
+      - [ ] A parent lane's heading is `<ID> <title>` even when the board's filter hides the parent (for example, read the title from the children's data or fetch it).
+      - [ ] `view/__tests__/Board.spec.ts` covers both cases.
+    new: |-
+      Found in the review of DEV-1061. `view/pages/Board.vue:1091` groups a card by its own `relationships.parent` only. With `auto.reciprocal_relationships: false`, a child that only its parent's `children` list names goes to `(none)`, but `parent:` and the epic close do find it. `groupLabel` (`view/pages/Board.vue:1131`) takes the title from the loaded tasks, so when a filter hides the parent, its lane heading is only `<ID>`. The ticket asks for `<ID> <title>`.
+
+      ## Done when
+      - [ ] A card that a loaded task's `children` list names goes into that parent's lane, even when the card has no `parent` of its own.
+      - [ ] When both apply, the card's own `parent` wins: it shows in that one lane only. Several loaded tasks naming a parent-less card in `children`: it shows in each of their lanes.
+      - [ ] A parent lane's heading is `<ID> <title>` even when the board's filter hides the parent (for example, read the title from the children's data or fetch it).
+      - [ ] A parent the board must fetch is fetched once per board; when the fetch fails or finds nothing, the heading stays `<ID>` and the board keeps working.
+      - [ ] `view/__tests__/Board.spec.ts` covers both cases.

@@ -332,15 +332,35 @@ fn staged_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
     std::fs::create_dir_all(&sources).map_err(|e| format!("Cannot create the snapshot: {e}"))?;
     git.write_blobs(staged_task_blobs.iter().chain(&head_task_blobs).chain(&source_blobs))?;
 
+    // Messages that name a file name it in the real tasks directory, so HEAD's
+    // and the index's copies compare equal and nobody sees the snapshot path.
     let mut staged = task_findings(&staged_tasks)?;
-    let baseline: HashSet<(VerifyCheck, String, String, String)> =
-        if head.is_empty() { HashSet::new() } else { task_findings(&head_tasks)?.into_iter().map(|f| (f.check, f.code, f.location, f.message)).collect() };
+    for item in &mut staged {
+        item.message = unsnapshot(&item.message, &staged_tasks, tasks_dir);
+    }
+    let baseline: HashSet<(VerifyCheck, String, String, String)> = if head.is_empty() {
+        HashSet::new()
+    } else {
+        task_findings(&head_tasks)?.into_iter().map(|f| (f.check, f.code, f.location, unsnapshot(&f.message, &head_tasks, tasks_dir))).collect()
+    };
     for item in &mut staged {
         item.pre_existing = baseline.contains(&(item.check, item.code.clone(), item.location.clone(), item.message.clone()));
     }
     findings.extend(staged);
     findings.extend(scan_findings(&staged_tasks, &sources, &sources, Some(&changed_sources))?);
     Ok(findings)
+}
+
+/// `message` with the snapshot directory `snapshot` (also as resolved, which
+/// differs where the temp dir is a symlink) replaced by `real`.
+fn unsnapshot(message: &str, snapshot: &Path, real: &Path) -> String {
+    let real = real.to_string_lossy();
+    let mut message = message.to_string();
+    let resolved = snapshot.canonicalize().ok();
+    for path in resolved.iter().map(PathBuf::as_path).chain([snapshot]) {
+        message = message.replace(path.to_string_lossy().as_ref(), &real);
+    }
+    message
 }
 
 fn strip_dir<'a>(path: &'a str, dir: &str) -> &'a str {

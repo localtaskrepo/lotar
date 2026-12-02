@@ -5,16 +5,50 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T12:48:22.327109+00:00
-modified: 2026-12-05T23:16:48.318876+00:00
+modified: 2026-12-06T20:21:58.112861+00:00
 relationships:
   related:
   - DEV-1059
+comments:
+- date: 2026-12-06T20:21:56.926385+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1063` is in `main`.
+
+    - Rebased `agent/DEV-1063` onto `main` (`5afa056c27e6`): `a682bb356d6d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `a682bb356d6d`: https://github.com/localtaskrepo/lotar/actions/runs/47696107446
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1063` onto `main` (`177f981a8a7f`): `bfd3d28a2bcb`
+    - The CI run passed on `a682bb356d6d`, and the rebase onto `main` was clean: `bfd3d28a2bcb` landed without a new run
+    - Fast-forwarded `main` to `bfd3d28a2bcb`
+    - Amended the pending `.tasks` changes into the merged commit: `7e8946ff62b1`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9e4f0ad5b
+      what: 'DEV-1101 Provider gate: an agent host''s jobs count against its own limit, not the machine-wide cap'
+    - hash: 177f981a8
+      what: 'DEV-1105 QA on main skips jobs for changes whose own run was cancelled: a green run can leave commits unchecked'
+    - hash: 7e8946ff6
+      what: DEV-1063 Changes the agent left uncommitted on dyson
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47696107446, on `a682bb356d6d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47696107446, on `a682bb356d6d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47696107446, on `a682bb356d6d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A6f88594132256e708e6b7032598f996adcc35475b1a6a8d65a3e498f696e4281
 description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
   Today only depends_on and related may name another repo's ticket, one-sided (relationships.rs:1700-1713). Done when parent/children may name <repo>:<ID> through the repos setting, show its status and title like the external depends_on, count it in the epic's progress, and the epic closes when every child in every repo is done. First use: the design round's epic STD-521 over G-48, FND-53, LOCA-886, STAF-71 and DEV-1059.
+tags:
+- live-pending
 history:
 - at: 2026-12-05T12:48:22.971824+00:00
   actor: claude
@@ -55,3 +89,13 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T20:21:56.926385+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:21:58.112861+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
