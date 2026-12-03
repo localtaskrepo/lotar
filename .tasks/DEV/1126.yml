@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T00:27:15.476573+00:00
-modified: 2026-12-07T15:52:53.849794+00:00
+modified: 2026-12-07T16:47:02.501755+00:00
 relationships:
   depends_on:
   - DEV-1119
@@ -53,6 +53,39 @@ comments:
     - `parse_tasks_keeps_each_result_in_its_place` now has only its DEV-1119 comment (lines 886-887)
     - `rustfmt --edition 2024 --check` passes on the file. I didn't rerun the tests: the commit only moves comments, so no code changed
     - No other files changed and no UI is involved. Findings: none
+- date: 2026-12-07T16:46:48.751900+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1126` is in `main`.
+
+    - Rebase onto `main` changed nothing (`b124342a0530`)
+    - Waited 25 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 7 min on `b124342a0530`: https://github.com/localtaskrepo/lotar/actions/runs/47859912234
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1126` onto `main` (`93ee35c3211a`): `e10c279d15b9`
+    - The CI run passed on `b124342a0530`, and the rebase onto `main` was clean: `e10c279d15b9` landed without a new run
+    - Fast-forwarded `main` to `e10c279d15b9`
+    - Amended the pending `.tasks` changes into the merged commit: `d0e8350ecd2d`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[review:dev15-relationship-cases-doc-comment]`
+  report:
+    commits:
+    - hash: 93ee35c32
+      what: 'DEV-1012 server.serve: lotar config set refuses it although the docs list it as global-only'
+    - hash: d0e8350ec
+      what: DEV-1126 DEV-1119's test took the DEV-1117 test's doc comment
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47859912234, on `b124342a0530` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47859912234, on `b124342a0530` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47859912234, on `b124342a0530` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af82ecc18d442483f21c8b256bb89bca8776d75a3fffc2dcc390f4575b81d5623
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab12c4dbe757c8930fe41ec98dca0ad51f1e450e293cc192a7b30833acba3891a
@@ -62,6 +95,7 @@ description: |-
   Done: lines 886-888 sit above `dependency_memo_reads_the_inventory_once_until_a_task_is_written`'s `#[test]`, and the new test has only its own doc comment.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: review:dev15-relationship-cases-doc-comment
 history:
@@ -153,3 +187,9 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-07T16:47:02.501755+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

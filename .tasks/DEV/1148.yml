@@ -1,11 +1,11 @@
 title: Hub add-code-reference dialog suggests and previews files from the server folder's repo
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T14:05:25.223991+00:00
-modified: 2026-12-07T16:26:25.140744+00:00
+modified: 2026-12-07T16:27:38.858145+00:00
 relationships:
   depends_on:
   - DEV-1147
@@ -136,3 +136,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98f9bada7d64966d3db2f17b39be390f03f158d2c556f36216401ca18265cbe0
+- at: 2026-12-07T16:27:38.858145+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

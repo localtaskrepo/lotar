@@ -1,16 +1,16 @@
 title: 'server.serve: lotar config set refuses it although the docs list it as global-only'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T01:44:42.912831+00:00
-modified: 2026-12-07T16:26:25.585490+00:00
+modified: 2026-12-07T16:37:19.281359+00:00
 relationships:
   depends_on:
   - DEV-997
   related:
   - DEV-997
+  - DEV-1132
 comments:
 - date: 2026-12-03T03:10:27.560407+00:00
   author: claude
@@ -108,9 +108,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47862355596 on 0c26f1f76
+- date: 2026-12-07T16:35:47.970962+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 93ee35c3211a22d285e3252841fd03dc4816cc44
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34c967ef54bd7751b422665e913ad69e95941f904ed2a2e2aec9f73b94c6a81
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa36656223429b648f6ca68002a6ec2815e5f59eb5b5b8b5912a22d762557d367
+releases:
+- 25
 description: |-
   Found reviewing DEV-997 (`28719ed34`). `crates/lotar-core/src/config/fields.rs:83` registers `field("server_serve")` without `.global()`, so `lotar config set server.serve all --global` fails with "Canonical field 'server.serve' maps to 'server_serve' which is not settable for global configurations". `docs/help/config-reference.md` lists `server.serve` with `server.port` and `server.public_url` as global-only keys, which `config set --global` accepts.
 
@@ -121,7 +133,6 @@ description: |-
   - [ ] Tests cover the server folder's `server.serve` overriding home (including `[]`) and an unknown repo name failing `lotar serve`.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-03T01:44:44.197614+00:00
   actor: claude
@@ -211,3 +222,30 @@ history:
   - field: tags
     old: backend
     new: backend, live-pending
+- at: 2026-12-07T16:35:42.453920+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T16:35:55.438718+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T16:36:13.257807+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T16:37:17.472835+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T16:37:19.281359+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend

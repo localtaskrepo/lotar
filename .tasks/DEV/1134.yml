@@ -1,11 +1,11 @@
 title: 'Web UI nav: the current item hides the keyboard focus ring'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-07T07:03:43.003179+00:00
-modified: 2026-12-07T16:14:28.951564+00:00
+modified: 2026-12-07T16:45:40.630852+00:00
 relationships:
   related:
   - DEV-1122
@@ -38,6 +38,22 @@ comments:
       result: not_run
       reason: the merge runs the full suites (DEV-797)
     next: Review the screenshots, then merge
+- date: 2026-12-07T16:45:04.262819+00:00
+  author: claude
+  text: |-
+    Review: passed. The focused current nav link now shows both the focus ring and its bar or underline, in the sidebar and on phones.
+
+    - **Read:** `42b7e2d8b` (+9 lines in `view/styles.css`); the only commit on `main..HEAD`. Also the ticket, DEV-1122, DEV-1136, the fix comment, and the latest commits to the file on main (`d1197e402` from DEV-1136 is the base of the phone rule).
+    - **"Done when":** the fix agent rewrote it to cover the surfaces left after DEV-1136. That matches the ticket's 2026-12-07 update. The bottom bar, More and the sheet are gone, and no `.nav__more` rules are left.
+    - **Code:** `.nav__link.active:focus-visible` (`view/styles.css:675`, and `:754` inside the ≤ 900 px block) adds a selector with more weight than `.nav__link.active`, so the order of the rules doesn't matter. Links that are not current keep the `:660` rule.
+    - **Reran:** `npm ci` passed, `npm run lint` passed, and `vitest --config view/vitest.config.ts view/__tests__/App.spec.ts` passed 14/14.
+    - **App:** I built the UI with `vite build`, served it with `lotar serve --web-ui-path` on a scratch workspace, and used Playwright to Tab through the nav at 1920, 1440 and 390 px, light and dark. Results (computed box-shadow):
+      - Focused current link: the bar or underline plus the ring.
+      - Current link without focus: the bar or underline only.
+      - Focused Sprints link: the ring only.
+    - **Screenshots:** I read all 8 of the fix agent's shots and my own 12; I found no problem the fix caused. The fix agent attached none at 1920 px. My shots cover that width; between 1440 and 1920 px no breakpoint changes the nav, so it looks the same.
+    - **Minor, filed [DEV-1149](https://lotar.pyxzl.net/task/DEV-1149):** on phones, `.nav`'s `overflow-x: auto` with no top padding cuts off the top edge of the focus ring on every focused nav link. That came with DEV-1136, not with this fix.
+    - **Test:** none added. The fix is purely visual, so before/after screenshots are the proof the rules ask for.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a7e4506998d437758e81a4aa38d5e510be4d17b971fcb2c86fc2b786eec8787
 - attachment: DEV-1134-after-phone-dark.fdde29a0c7ab444a736c4bb1625b2007.png
@@ -145,3 +161,21 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1149"]}'
+- at: 2026-12-07T16:45:13.481601+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-07T16:45:40.630852+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui

@@ -1,11 +1,11 @@
 title: Epic progress shows a child whose number is stored twice in its project; lookups refuse it
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T00:37:09.232994+00:00
-modified: 2026-12-07T16:06:09.514846+00:00
+modified: 2026-12-07T16:42:14.178459+00:00
 relationships:
   depends_on:
   - DEV-1125
@@ -24,6 +24,42 @@ comments:
 - date: 2026-12-07T07:12:16.034327+00:00
   author: claude
   text: 'Stalled since 2026-12-07T00:39Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-07T16:29:52.445018+00:00
+  author: claude
+  text: |-
+    Decided: epic progress follows the listing, not the lookup.
+
+    - After the rebase onto main, which now has DEV-1125's `04f0327df`, a number stored twice in one project counts from the first path. That is the copy `lotar list` shows, and the scan already warns about the duplicate. `lotar show` still refuses the ID.
+    - I kept DEV-1125's single walk. Marking in-project duplicates as `None` would need another walk per project, archive included.
+    - `crates/lotar-tasks/src/services/epic.rs`: the `Listing` doc comment now says the `None` fallback covers only IDs found in more than one workspace root.
+    - Test `a_child_stored_twice_in_its_project_counts_as_the_listing_shows_it` in `crates/lotar-lib/tests/dev1061_epic_progress_test.rs`: with `EP/3.yml` and `EP/web/3.yml`, `show EP-3` fails, while the list and the epic's progress both show `EP/3.yml`.
+  report:
+    commits:
+    - hash: eae92542c
+      what: child progress follows the listing; doc comment fixed; test
+    checks:
+    - command: cargo nextest run --workspace -E 'test(dev1061)'
+      result: passed
+      reason: 6 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+- date: 2026-12-07T16:41:45.236050+00:00
+  author: claude
+  text: |-
+    Review: passed. `eae92542c` does what the ticket's "Done" asks: it decides that epic progress follows the listing, fixes the doc comment and adds a test.
+
+    - Read: the diff (`crates/lotar-tasks/src/services/epic.rs`, `crates/lotar-lib/tests/dev1061_epic_progress_test.rs`), the ticket and its comments, DEV-1125's `04f0327df`, and `layout::unique_numbers` / `layout::find` in `crates/lotar-core/src/storage/layout.rs`.
+    - The decision was the ticket's to make ("decide whether ..."), so it needed no owner decision. It keeps DEV-1125's single walk.
+    - The new doc comment is accurate: `scan` sets `None` only for an ID found in more than one workspace root. `unique_numbers` sorts by path, so the first path wins (`EP/3.yml` before `EP/web/3.yml`), and it warns about the duplicate.
+    - The test pins the chosen behaviour (`show` refuses the ID; the list and the epic's progress both read `EP/3.yml`). It would not have failed before the change, since the fix is to the doc comment, not the code; that is fine here.
+    - Reran: `npm ci` (ok), `cargo nextest run -E 'test(/dev1061|stored_twice/)'` (8 passed), `rustfmt --edition 2024 --check` on both files (ok). Worktree clean afterwards.
+    - No stray files, no UI change. No minor tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A273dda728ee9d57197a01f1223a43caafe2369c81d9b15b084992fa22d90c8bf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535c63cde10fff0a7d4c9f9917a7e59e3d6a9a9f03c77e41cf59adc358469b79
@@ -88,3 +124,30 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535c63cde10fff0a7d4c9f9917a7e59e3d6a9a9f03c77e41cf59adc358469b79
+- at: 2026-12-07T16:31:18.389637+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T16:41:55.909644+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-07T16:42:14.178459+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

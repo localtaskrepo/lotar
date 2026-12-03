@@ -750,9 +750,12 @@ impl AgentQueueService {
             let parked = &state.parked[index].entry;
             let (commit_retry, carried_outcome, ticket_created) = (parked.commit_retry.clone(), parked.carried_outcome.clone(), parked.ticket_created.clone());
             let queued_on_done = parked.queued_on_done.clone();
+            // A retry kept off its usage fallback stays off it until the fallback resets (DEV-1020).
+            let (fallback_not_before, fallback_limited) = (parked.fallback_not_before.clone(), parked.fallback_limited.clone());
             let priority = ticket_priority(tasks_dir, &parked.ticket_id);
             moved = queue_entry(&parked.request()).map(|entry| {
-                let entry = AgentQueueEntry { commit_retry, carried_outcome, priority, ticket_created, queued_on_done, ..entry };
+                let entry =
+                    AgentQueueEntry { commit_retry, carried_outcome, fallback_not_before, fallback_limited, priority, ticket_created, queued_on_done, ..entry };
                 state.parked.remove(index);
                 if !state.pending.iter().any(|item| {
                     crate::storage::identity::aliases_match(&item.ticket_id, &entry.ticket_id) && item.agent == entry.agent && item.runner == entry.runner
@@ -4387,7 +4390,8 @@ mod tests {
 
     /// DEV-530: unpark moves the parked job to the queue in one step, as a
     /// fresh entry that keeps what a retry carries (thread name, commit
-    /// retry, carried outcome); one the queue refuses stays parked.
+    /// retry, carried outcome, fallback deadline and limited fallbacks); one the
+    /// queue refuses stays parked.
     #[test]
     fn unpark_moves_the_parked_job_to_the_queue() {
         let dir = tempdir().unwrap();
@@ -4414,8 +4418,13 @@ mod tests {
             status_at_pause: "Reviewing".to_string(),
             assignee_at_pause: Some("@review".to_string()),
         };
-        let first =
-            AgentQueueEntry { attempts: 2, ..AgentQueueEntry::retry_of(&req("TEST-1", "Review TEST-1"), Some(commit_retry.clone()), Some(carried.clone())) };
+        let fallback_limited = vec![FallbackLimit { provider: "codex".to_string(), until: "2099-01-01T00:00:00Z".to_string() }];
+        let first = AgentQueueEntry {
+            attempts: 2,
+            fallback_not_before: Some("2099-01-01T00:00:00Z".to_string()),
+            fallback_limited: fallback_limited.clone(),
+            ..AgentQueueEntry::retry_of(&req("TEST-1", "Review TEST-1"), Some(commit_retry.clone()), Some(carried.clone()))
+        };
         AgentQueueService::park(&tasks_dir, &first, Some("Reviewing")).unwrap();
         AgentQueueService::park(&tasks_dir, &AgentQueueEntry::retry_of(&req("TEST-2", "  "), None, None), None).unwrap();
 
@@ -4430,6 +4439,8 @@ mod tests {
         assert_eq!(pending[0].thread_name.as_deref(), Some("TEST-1 review"));
         assert_eq!(pending[0].commit_retry.as_ref(), Some(&commit_retry));
         assert_eq!(pending[0].carried_outcome.as_ref(), Some(&carried));
+        assert_eq!(pending[0].fallback_not_before.as_deref(), Some("2099-01-01T00:00:00Z"));
+        assert_eq!(pending[0].fallback_limited, fallback_limited);
         let parked = AgentQueueService::list_parked(&tasks_dir).unwrap();
         assert_eq!(parked.iter().map(|item| item.entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2"]);
     }

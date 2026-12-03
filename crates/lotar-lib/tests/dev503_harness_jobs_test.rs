@@ -1970,6 +1970,26 @@ fn dev963_a_profiles_own_t3_home_settles_the_fallbacks_thread_there() {
     assert!(mcp_calls(root, "t3_thread_send").is_empty(), "the retry must not continue the Codex thread");
 }
 
+/// DEV-1020: the retry is parked behind an open dependency and unparked when it closes, while Claude is still held:
+/// it keeps off Codex until Codex's reset instead of falling back again.
+#[test]
+fn dev1020_an_unparked_retry_keeps_off_the_fallback_until_its_reset() {
+    let (fixtures, _env, retry) = dev963_fallback_hits_its_limit("    provider: claudeAgent\n    model: sonnet\n");
+    let root = fixtures.get_temp_path();
+    dev963_assert_rerouted(&fixtures, &retry);
+
+    AgentQueueService::remove(&fixtures.tasks_root, "TEST-1").unwrap();
+    AgentQueueService::park(&fixtures.tasks_root, &retry, None).unwrap();
+    assert!(AgentQueueService::unpark(&fixtures.tasks_root, "TEST-1").unwrap());
+    let unparked = dev963_retry(&fixtures);
+    assert_eq!(unparked.fallback_not_before, retry.fallback_not_before);
+    assert!(!retry.fallback_limited.is_empty(), "the retry names the fallback that hit its limit");
+    assert_eq!(unparked.fallback_limited, retry.fallback_limited, "it keeps off only the fallback that hit its limit");
+    let queue = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", "json", "agent", "queue"]).assert().success();
+    let queue: serde_json::Value = serde_json::from_slice(&queue.get_output().stdout).unwrap();
+    assert!(queue["pending"][0]["waits_for"].as_str().unwrap_or_default().contains("claude usage hold"), "it keeps off Codex: {queue}");
+}
+
 /// DEV-963: Codex resets while Claude is still held: the retry goes to Codex again, in a fresh thread, and the
 /// settled Codex thread is not resumed beside it.
 #[test]

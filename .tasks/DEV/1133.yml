@@ -1,15 +1,46 @@
 title: 'Agent queue: takeover drops a retry''s fallback_limited providers (DEV-1092), so it keeps off every fallback entry'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T06:51:05.461525+00:00
-modified: 2026-12-07T15:24:30.299585+00:00
+modified: 2026-12-07T16:29:07.371845+00:00
 relationships:
   related:
   - DEV-1018
   - DEV-1092
+  - DEV-963
+comments:
+- date: 2026-12-07T16:28:14.799552+00:00
+  author: claude
+  text: |-
+    Fixed: a taken-over job keeps its `fallback_limited` providers, so its retry still takes the other fallback entries.
+
+    - `agent_active_jobs.rs`: `ActiveJob` gains `fallback_limited` (serde default, skipped when empty, so old records still read).
+    - `agent_job_service.rs`: `active_record_of` writes it, `adopt_orphaned_job` restores it instead of `Vec::new()`.
+    - Test `dev1133_a_taken_over_retry_still_takes_a_second_fallback_entry` (`dev503_harness_jobs_test.rs`): takeover of a retry kept off Codex, Claude limit pauses it; the retry keeps only Codex off and, with Claude held, starts on the second entry (`other`).
+    - Other `ActiveJob` literals in tests got `fallback_limited: Vec::new()`.
+    - Note: a t3 retry waiting on Claude's reset resumes its thread and never falls back (`queue_route`, `resumes_thread`), so the test clears that wait as the DEV-963 tests do.
+  report:
+    commits:
+    - hash: f7681fbdb
+      what: ActiveJob persists fallback_limited, adopt_orphaned_job restores it, test
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E test(/dev1133/)
+      result: passed
+      reason: 'fails without the restore (fallback_limited: [])'
+    - command: cargo nextest run -p lotar-lib -p lotar-agent -E test(/dev1133|dev1018|dev963|dev1092|takeover|taken_over|active_jobs/)
+      result: passed
+      reason: 54 tests
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npm run lint:frontend / lint:js
+      result: not_run
+      reason: no frontend or JS change
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affdc3263e401d068f5297cd7b56212923b2cbd2a769d42cdd23f85e7a5971f64
 description: 'Found reviewing DEV-1018: its branch persists only `fallback_not_before` in the active-job record. Main since DEV-1092 also keeps `fallback_limited` per job (`agent_job_service.rs:3215` restores it as an empty list on takeover). With the list lost, `FallbackKeptOff::of` (`agent_queue_service.rs:2441`) turns a future `fallback_not_before` into `All`: a taken-over retry keeps off every fallback entry, not only the one whose limit it hit. Done when `ActiveJob` persists and `adopt_orphaned_job` restores `fallback_limited` too, with a test of a taken-over retry that a second fallback entry still takes.'
@@ -37,3 +68,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affdc3263e401d068f5297cd7b56212923b2cbd2a769d42cdd23f85e7a5971f64
+- at: 2026-12-07T16:28:15.033422+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-963"]}'
+- at: 2026-12-07T16:29:07.371845+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
