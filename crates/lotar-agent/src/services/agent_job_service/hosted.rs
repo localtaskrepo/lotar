@@ -830,7 +830,7 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
         run_git(&repo, &["config", "commit.gpgsign", "true"]);
         run_git(&repo, &["config", "gpg.program", &root.join("bin/gpg").to_string_lossy()]);
         run_git(&repo, &["worktree", "add", "-q", "-b", "agent/DEV-1", &root.join("mac/wt").to_string_lossy()]);
-        let local = LocalT3 { program: root.join("bin/t3"), env: Vec::new() };
+        let local = LocalT3 { program: root.join("bin/t3"), args: Vec::new(), env: Vec::new() };
         Fixture { _dir: dir, root, local }
     }
 

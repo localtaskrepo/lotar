@@ -10,15 +10,15 @@
 use super::kept::HostThread;
 use super::{
     AgentJobRecord, AgentJobService, AgentJobState, AgentJobStatus, JOB_REGISTRY, RunningJobSlot, active_record_of, is_merge_job_candidate, make_job_id,
-    prune_finished_jobs, record_and_emit, resume_session_to_end, saved_jobs, start_job, t3_cli, t3_thread_show, ticket_done_state, update_job,
+    prune_finished_jobs, record_and_emit, resume_session_to_end, saved_jobs, start_job, t3_clis, t3_thread_show, ticket_done_state, update_job,
 };
 use crate::config::types::{AgentProfileDetail, AgentRunnerKind};
+use crate::services::t3_thread_api::T3Cli;
 use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
 use crate::storage::manager::Storage;
 use crate::utils::time;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
@@ -57,6 +57,11 @@ impl Resumed {
     fn shown(&self) -> &str {
         self.link.as_deref().unwrap_or(&self.thread)
     }
+
+    /// T3's CLI for the T3 Code server the job's profile ran the thread on.
+    fn cli(&self, tasks_dir: &Path) -> Option<T3Cli> {
+        super::job_t3_cli(tasks_dir, &self.ticket_id, self.agent.as_deref())
+    }
 }
 
 /// Take over or report the threads of the tasks directory's ended `t3` jobs
@@ -87,13 +92,14 @@ fn look_at_threads(tasks_dir: &Path) {
     if kept.is_empty() && !super::kept::runs_t3(tasks_dir) {
         return;
     }
-    let Some((program, env, cwd)) = t3_cli(tasks_dir) else {
-        return;
-    };
+    // The T3 Code servers the jobs' profiles ran their threads on (DEV-1021).
+    let jobs = ended.iter().map(|resumed| (resumed.ticket_id.as_str(), resumed.agent.as_deref()));
+    let clis = t3_clis(tasks_dir, jobs.chain(kept.values().flatten().map(super::kept::Thread::job)));
     // T3 Code can't list its threads: the next look tries again.
-    let Some(listed) = list_threads(&program, &env, &cwd, tasks_dir) else {
+    let Some(listing) = list_threads(&clis, tasks_dir) else {
         return;
     };
+    let listed = &listing.threads;
     let mut by_ticket: BTreeMap<String, Vec<Resumed>> = BTreeMap::new();
     for mut resumed in ended {
         let Some(thread) = listed.get(&resumed.thread).filter(|thread| thread.status == "running" || thread.status == "waiting") else {
@@ -106,9 +112,9 @@ fn look_at_threads(tasks_dir: &Path) {
     }
     for (ticket_id, mut threads) in by_ticket {
         threads.sort_by(|a, b| b.ended_at.cmp(&a.ended_at));
-        on_ticket(tasks_dir, &ticket_id, threads, &program, &env, &cwd);
+        on_ticket(tasks_dir, &ticket_id, threads);
     }
-    super::kept::settle(tasks_dir, kept, &listed, None);
+    super::kept::settle(tasks_dir, kept, &listing, None);
 }
 
 /// Each thread of an ended `t3` job with the newest job that ran it, unless
@@ -172,44 +178,52 @@ impl Listed {
     }
 }
 
-/// What [`list_threads`] found: the threads by id, and the configured hosts
-/// whose threads it didn't list (DEV-990).
+/// What [`list_threads`] found: the threads by id, the configured hosts
+/// whose threads it didn't list (DEV-990), and the T3 Code servers that
+/// couldn't list theirs (DEV-1021).
 pub(super) struct Listing {
     pub(super) threads: HashMap<String, Listed>,
     /// Job threads, by id, on hosts left out by [`hosts_to_ask`] or whose
     /// list failed, that no earlier list showed settled: unknown, not
     /// settled for not being listed.
     pub(super) unknown: HashSet<String>,
+    /// The CLIs whose server couldn't list its threads: its threads are left
+    /// out, not settled or archived.
+    pub(super) unreachable: Vec<T3Cli>,
 }
 
 impl Listing {
     pub(super) fn get(&self, thread: &str) -> Option<&Listed> {
         self.threads.get(thread)
     }
+
+    /// Whether the T3 Code server of a job on the agent profile `agent` of
+    /// `ticket_id` listed its threads, so a thread of it `threads` leaves out
+    /// is settled or archived.
+    pub(super) fn lists_job(&self, tasks_dir: &Path, ticket_id: &str, agent: Option<&str>) -> bool {
+        self.unreachable.is_empty() || super::job_t3_cli(tasks_dir, ticket_id, agent).is_some_and(|cli| !self.unreachable.contains(&cli))
+    }
 }
 
-/// The project's unsettled threads by id, and the recently settled ones, from T3 Code's internal API
-/// ([`crate::services::t3_thread_api::list_threads`], DEV-941); where that fails, every thread from
-/// `t3 thread list --json`. A thread not listed is settled or archived, unless it is in
-/// [`Listing::unknown`].
-pub(super) fn list_threads(program: &Path, env: &[(String, String)], cwd: &Path, tasks_dir: &Path) -> Option<Listing> {
+/// The project's unsettled threads by id, and the recently settled ones, from the internal API of each
+/// T3 Code server `clis` reach ([`crate::services::t3_thread_api::list_threads`], DEV-941); where that
+/// fails, every thread from `t3 thread list --json`. A thread a server doesn't list is settled or
+/// archived, unless it is in [`Listing::unknown`]; a server that can't list its threads keeps the
+/// others' ([`Listing::lists_job`]). `None` when no server listed its threads, or no `t3` reaches one.
+pub(super) fn list_threads(clis: &[T3Cli], tasks_dir: &Path) -> Option<Listing> {
     crate::storage::safety::check_no_storage_lock("t3 thread list");
     let project = crate::services::agent_runner::session_project(tasks_dir);
-    let mut listed = match crate::services::t3_thread_api::list_threads(program, env, cwd, &project) {
-        Ok(threads) => serde_json::Value::Array(threads),
-        Err(err) => {
-            if !API_LIST_FAILED.swap(true, Ordering::Relaxed) && std::env::var("LOTAR_TEST_SILENT").as_deref() != Ok("1") {
-                eprintln!("[lotar] T3 Code's internal API can't list threads, so `t3 thread list` lists them: {err}");
-            }
-            let mut command = Command::new(program);
-            command.args(["thread", "list", "--project"]).arg(&project).arg("--json").envs(env.iter().map(|(key, value)| (key, value))).current_dir(cwd);
-            // It pages through every thread the project ever had, but a job's end work waits on it (DEV-969).
-            let output = crate::utils::git::output_within(&mut command, crate::services::t3_thread_api::t3_limit(Duration::from_secs(120)))
-                .ok()
-                .filter(|output| output.status.success())?;
-            serde_json::from_slice(&output.stdout).ok()?
+    let mut listed = Vec::new();
+    let mut unreachable = Vec::new();
+    for cli in clis {
+        match list_on(cli, &project) {
+            Some(threads) => listed.extend(threads),
+            None => unreachable.push(cli.clone()),
         }
-    };
+    }
+    if unreachable.len() == clis.len() {
+        return None;
+    }
     // The threads of host jobs are on the hosts' T3 Code, in a project at the same path (DEV-901).
     let hosts = crate::config::resolution::config_for_project(tasks_dir, None).map(|config| config.agent_hosts).unwrap_or_default();
     let lists = lists_dir(tasks_dir);
@@ -217,13 +231,12 @@ pub(super) fn list_threads(program: &Path, env: &[(String, String)], cwd: &Path,
     let mut unlisted: HashSet<String> = hosts.keys().cloned().collect();
     for (name, ssh) in hosts_to_ask(tasks_dir, &lists, &hosts, &hosted) {
         let script = format!("t3 thread list --project {} --json", crate::services::agent_hosts::quote(&project.to_string_lossy()));
-        let there = ssh.run(&script).ok().and_then(|text| serde_json::from_str::<serde_json::Value>(text.trim()).ok());
-        match (listed.as_array_mut(), there) {
-            (Some(here), Some(serde_json::Value::Array(there))) => {
+        match ssh.run(&script).ok().and_then(|text| serde_json::from_str::<serde_json::Value>(text.trim()).ok()) {
+            Some(serde_json::Value::Array(there)) => {
                 note_listed(&lists, &name, &hosted, &there);
                 route_listed(&ssh, &there);
                 unlisted.remove(&name);
-                here.extend(there);
+                listed.extend(there);
             }
             _ => note_failed(&lists, &name, &hosted),
         }
@@ -231,7 +244,6 @@ pub(super) fn list_threads(program: &Path, env: &[(String, String)], cwd: &Path,
     note_pending(&lists, &hosts, &hosted);
     let text = |thread: &serde_json::Value, key: &str| thread.get(key).and_then(|value| value.as_str()).unwrap_or_default().to_string();
     let threads = listed
-        .as_array()?
         .iter()
         .map(|thread| {
             let link = Some(text(thread, "link")).filter(|link| !link.is_empty());
@@ -248,7 +260,29 @@ pub(super) fn list_threads(program: &Path, env: &[(String, String)], cwd: &Path,
         })
         .collect();
     let unknown = unknown_threads(&unlisted, &hosted);
-    Some(Listing { threads, unknown })
+    Some(Listing { threads, unknown, unreachable })
+}
+
+/// The project's threads on the T3 Code server `cli` reaches.
+fn list_on(cli: &T3Cli, project: &Path) -> Option<Vec<serde_json::Value>> {
+    match crate::services::t3_thread_api::list_threads(cli, project) {
+        Ok(threads) => Some(threads),
+        Err(err) => {
+            if !API_LIST_FAILED.swap(true, Ordering::Relaxed) && std::env::var("LOTAR_TEST_SILENT").as_deref() != Ok("1") {
+                eprintln!("[lotar] T3 Code's internal API can't list threads, so `t3 thread list` lists them: {err}");
+            }
+            let mut command = cli.command();
+            command.args(["thread", "list", "--project"]).arg(project).arg("--json");
+            // It pages through every thread the project ever had, but a job's end work waits on it (DEV-969).
+            let output = crate::utils::git::output_within(&mut command, crate::services::t3_thread_api::t3_limit(Duration::from_secs(120)))
+                .ok()
+                .filter(|output| output.status.success())?;
+            match serde_json::from_slice(&output.stdout).ok()? {
+                serde_json::Value::Array(threads) => Some(threads),
+                _ => None,
+            }
+        }
+    }
 }
 
 /// How long a host whose thread list failed isn't asked again unless a job
@@ -446,7 +480,7 @@ fn note_failed(failures: &Path, name: &str, hosted: &[HostThread]) {
 /// answer, or left to the job queued for it; the others are stopped. On a Blocked ticket all are stopped; on one
 /// assigned to a person only an answered thread is taken over. Under
 /// the ticket's lock, so one process handles them, once per run.
-fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>, program: &Path, env: &[(String, String)], cwd: &Path) {
+fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>) {
     let Some(_lock) = crate::services::agent_active_jobs::lock_resumed_threads(tasks_dir, ticket_id) else {
         return;
     };
@@ -456,7 +490,7 @@ fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>, program: 
     let (waiting, threads): (Vec<Resumed>, Vec<Resumed>) = threads
         .into_iter()
         .filter(|resumed| session_of(&resumed.thread).is_none_or(|record| !followed(&record)))
-        .partition(|resumed| resumed.waiting || waits_for_answer(program, env, cwd, &resumed.thread));
+        .partition(|resumed| resumed.waiting || waits_for_answer(tasks_dir, resumed));
     // The owner's own use of a done ticket's thread.
     if threads.is_empty() || ticket_done_state(tasks_dir, ticket_id) == Some(true) {
         return;
@@ -465,7 +499,7 @@ fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>, program: 
     if super::ticket_state(tasks_dir, ticket_id).is_some_and(|(status, _)| status.eq_ignore_ascii_case("blocked")) {
         for resumed in threads {
             if crate::services::agent_active_jobs::first_look_at_run(tasks_dir, &resumed.thread, &resumed.run) {
-                stop(tasks_dir, ticket_id, &resumed, &format!("while {ticket_id} is Blocked"), program, env, cwd);
+                stop(tasks_dir, ticket_id, &resumed, &format!("while {ticket_id} is Blocked"));
             }
         }
         return;
@@ -543,7 +577,7 @@ fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>, program: 
     });
     for resumed in threads {
         if crate::services::agent_active_jobs::first_look_at_run(tasks_dir, &resumed.thread, &resumed.run) {
-            stop(tasks_dir, ticket_id, &resumed, &format!("beside {beside}"), program, env, cwd);
+            stop(tasks_dir, ticket_id, &resumed, &format!("beside {beside}"));
         }
     }
 }
@@ -567,9 +601,10 @@ fn newest_job_cancelled(tasks_dir: &Path, ticket_id: &str) -> bool {
 
 /// Stop a thread T3 Code runs again `why` ("beside the job …"), and comment
 /// what lotar did: a ticket runs one thread at a time (DEV-836).
-fn stop(tasks_dir: &Path, ticket_id: &str, resumed: &Resumed, why: &str, program: &Path, env: &[(String, String)], cwd: &Path) {
+fn stop(tasks_dir: &Path, ticket_id: &str, resumed: &Resumed, why: &str) {
     let reason = format!("lotar runs one thread of {ticket_id} at a time, none while it is Blocked");
-    let text = match crate::services::t3_thread_api::stop_thread(program, env, cwd, &resumed.thread, &reason) {
+    let stopped = resumed.cli(tasks_dir).ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".to_string());
+    let text = match stopped.and_then(|cli| crate::services::t3_thread_api::stop_thread(&cli, &resumed.thread, &reason)) {
         Ok(()) => format!(
             "T3 Code ran the thread {} of the job {} again, {why}. lotar stopped it: a ticket runs one thread at a time, none while it is Blocked.",
             resumed.shown(),
@@ -597,8 +632,10 @@ pub(super) fn followed(record: &harnessmux::SessionRecord) -> bool {
     super::block_on(harnessmux::ipc::owner_running(&registry, &record.name))
 }
 
-fn waits_for_answer(program: &Path, env: &[(String, String)], cwd: &Path, thread: &str) -> bool {
-    t3_thread_show(program, env, cwd, thread)
+fn waits_for_answer(tasks_dir: &Path, resumed: &Resumed) -> bool {
+    resumed
+        .cli(tasks_dir)
+        .and_then(|cli| t3_thread_show(&cli, &resumed.thread))
         .and_then(|shown| shown.get("pendingRequestCount").and_then(serde_json::Value::as_u64))
         .is_some_and(|count| count > 0)
 }

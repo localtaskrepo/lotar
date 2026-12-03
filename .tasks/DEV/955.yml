@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: '@merge'
 created: 2026-11-30T01:11:39.931735+00:00
-modified: 2026-12-06T20:40:09.290070+00:00
+modified: 2026-12-06T20:58:39.195096+00:00
 relationships:
   blocks:
   - DEV-1070
@@ -19,6 +19,7 @@ relationships:
   - DEV-1034
   - DEV-815
   - DEV-1112
+  - DEV-1035
 comments:
 - date: 2026-11-30T01:25:32.420423+00:00
   author: codex
@@ -298,6 +299,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-955` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-955` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-06T20:58:32.223504+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-955 is on main as `5a8d966ce`.
+
+    - Rebase conflict in `crates/lotar-lib/tests/integration.rs`: both sides added a `mod` line to the list (`dev955_refuse_done_test` and main's `dev979_job_tasks_dir_other_repo_test`). Kept both, in sorted order.
+    - `npm ci` passed after each rebase.
+    - CI passed on `2f0774363` ([run](https://github.com/localtaskrepo/lotar/actions/runs/47699125163)). Main then moved by `4e68a0d4d` (DEV-1035), so I rebased again without conflicts and CI passed on `b058cd8b6` ([run](https://github.com/localtaskrepo/lotar/actions/runs/47699989489)). The `merge/DEV-955` branch is deleted.
+    - Ran `git merge --ff-only` in the main checkout, then amended the pending `.tasks` ticket edits into the commit, which is now `5a8d966ce`. Pushed `4e68a0d4d..5a8d966ce`.
+    - No rules or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 5a8d966ce
+      what: DEV-955 Done refusal (work not on main, live step incomplete), rebased onto main
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub run https://github.com/localtaskrepo/lotar/actions/runs/47699989489 on b058cd8b6 (the rebased commit; 5a8d966ce adds only .tasks files)
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub run https://github.com/localtaskrepo/lotar/actions/runs/47699989489 on b058cd8b6
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub run https://github.com/localtaskrepo/lotar/actions/runs/47699989489 on b058cd8b6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A144e76a78b3f7c89be8109d14d4374caaa02086ca75de7ce038cdd65eea6bed0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9966e382fd94704c0ee9a8f3bed4dbe05d8eab89d66647ca953e1148094c9c0f
@@ -314,7 +339,7 @@ description: |-
   - [ ] An attempted Done transition refuses integrated work when its applicable live step is incomplete. Agree the durable evidence format with standards:STD-416; apply the same rules to CLI, UI/API, and automation so they cannot disagree.
   - [ ] Tests cover each refusal and confirm completed and no-work tickets still close.
 tags:
-- retry-fix
+- live-pending
 history:
 - at: 2026-11-30T01:11:40.661930+00:00
   actor: codex
@@ -612,3 +637,18 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T20:58:32.223504+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:58:32.717018+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1035"]}'
+- at: 2026-12-06T20:58:39.195096+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: retry-fix
+    new: live-pending

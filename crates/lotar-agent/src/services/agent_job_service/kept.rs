@@ -35,6 +35,13 @@ pub(super) struct Thread {
     host: Option<String>,
 }
 
+impl Thread {
+    /// The ticket and agent profile of the thread's job.
+    pub(super) fn job(&self) -> (&str, Option<&str>) {
+        (&self.ticket_id, self.agent.as_deref())
+    }
+}
+
 /// Each thread of the tasks directory's ended `t3` jobs, whatever their outcome, by ticket and oldest job first.
 pub(super) fn threads(tasks_dir: &Path) -> BTreeMap<String, Vec<Thread>> {
     let root = workspace_root_of(tasks_dir);
@@ -123,10 +130,10 @@ pub(super) fn settle_now(tasks_dir: &Path) {
     if threads.is_empty() && !runs_t3(tasks_dir) {
         return;
     }
-    let Some((program, env, cwd)) = super::t3_cli(tasks_dir) else { return };
+    let clis = super::t3_clis(tasks_dir, threads.values().flatten().map(Thread::job));
     // T3 Code can't list its threads: the next look tries again.
-    if let Some(listed) = resumed::list_threads(&program, &env, &cwd, tasks_dir) {
-        settle(tasks_dir, threads, &listed, Some(deadline));
+    if let Some(listing) = resumed::list_threads(&clis, tasks_dir) {
+        settle(tasks_dir, threads, &listing, Some(deadline));
     }
 }
 
@@ -143,15 +150,16 @@ pub(super) fn settle_superseded(tasks_dir: &Path, ticket_id: &str, own: Option<&
     if earlier.is_empty() {
         return Vec::new();
     }
-    let Some((program, env, cwd)) = super::t3_cli(tasks_dir) else { return Vec::new() };
-    let Some(listed) = resumed::list_threads(&program, &env, &cwd, tasks_dir) else { return Vec::new() };
+    let clis = super::t3_clis(tasks_dir, earlier.iter().map(Thread::job));
+    let Some(listing) = resumed::list_threads(&clis, tasks_dir) else { return Vec::new() };
+    let listed = &listing.threads;
     let mut notes = Vec::new();
     for thread in &earlier {
         let Some(shown) = listed.get(&thread.thread).filter(|shown| !shown.settled && ended(&shown.status)) else { continue };
         let link = shown.link.as_deref().unwrap_or(&thread.thread);
         let Some((job, _)) = thread.job.as_ref() else { continue };
         let status = &shown.status;
-        let note = match crate::services::t3_thread_api::settle_thread(&program, &[], &env, &cwd, &thread.thread) {
+        let note = match settle_ended(tasks_dir, thread) {
             Ok(()) => format!("Settled the T3 Code thread {link} of the earlier job {job} ({status}): this job is the ticket's attempt now."),
             Err(err) => format!("Could not settle the T3 Code thread {link} of the earlier job {job} ({status}), so it stays in T3 Code's sidebar: {err}"),
         };
@@ -165,9 +173,13 @@ pub(super) fn settle_superseded(tasks_dir: &Path, ticket_id: &str, own: Option<&
 /// completed ones of jobs that ended before the job of a settled thread, or
 /// of one `listed` leaves out: T3 Code lists no older settled threads and no
 /// archived ones (DEV-941). A done ticket's job threads no job log names count
-/// too ([`unlogged`]). Past `deadline` none is settled any more: the next look
-/// settles those.
+/// too ([`unlogged`]). A thread whose T3 Code server couldn't list its threads
+/// is left out: it may be listed as unsettled the next time (DEV-1021). Past
+/// `deadline` none is settled any more: the next look settles those.
 pub(super) fn settle(tasks_dir: &Path, mut threads: BTreeMap<String, Vec<Thread>>, listed: &resumed::Listing, deadline: Option<Instant>) {
+    for threads in threads.values_mut() {
+        threads.retain(|thread| listed.lists_job(tasks_dir, &thread.ticket_id, thread.agent.as_deref()));
+    }
     for thread in unlogged(tasks_dir, &threads, &listed.threads) {
         threads.entry(thread.ticket_id.clone()).or_default().insert(0, thread);
     }
@@ -254,7 +266,7 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
         }
         let link = shown.link.as_deref();
         let settled = match config.as_ref() {
-            _ if shown.status != "completed" => settle_ended(tasks_dir, &thread.thread).map(|()| link.unwrap_or(&thread.thread).to_string()),
+            _ if shown.status != "completed" => settle_ended(tasks_dir, thread).map(|()| link.unwrap_or(&thread.thread).to_string()),
             Some(config) => record_for(tasks_dir, &thread.thread, record, thread.agent.as_deref(), config)
                 .and_then(|record| settle_session(&record, thread.agent.as_deref(), config, limit)),
             None => Err(format!("{ticket_id}'s configuration can't be read")),
@@ -270,10 +282,12 @@ fn settle_ticket(tasks_dir: &Path, ticket_id: &str, threads: &[(&Thread, &resume
     true
 }
 
-/// Settle `thread`, whose run ended otherwise than `completed`, through T3 Code's internal API (`thread.settle`).
-fn settle_ended(tasks_dir: &Path, thread: &str) -> Result<(), String> {
-    let (program, env, cwd) = super::t3_cli(tasks_dir).ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".to_string())?;
-    crate::services::t3_thread_api::settle_thread(&program, &[], &env, &cwd, thread)
+/// Settle `thread`, whose run ended otherwise than `completed`, through the internal API (`thread.settle`) of the T3
+/// Code server its job's profile ran it on (DEV-1021).
+fn settle_ended(tasks_dir: &Path, thread: &Thread) -> Result<(), String> {
+    let cli = super::job_t3_cli(tasks_dir, &thread.ticket_id, thread.agent.as_deref())
+        .ok_or_else(|| "harnessmux has no t3 agent to reach T3 Code with".to_string())?;
+    crate::services::t3_thread_api::settle_thread(&cli, &thread.thread)
 }
 
 /// The harnessmux record to settle `thread` with: the session that holds it, else one made for it, as a ticket's next
@@ -338,8 +352,84 @@ fn note(tasks_dir: &Path, thread: &Thread, message: String) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Thread, due, resumed};
+    use super::*;
+    use crate::services::agent_log_service::{DEFAULT_LOGS_DIR, JobLogHeader, JobStatusLine};
     use std::collections::{HashMap, HashSet};
+
+    fn ended_job(workspace: &Path, logs_dir: &str, job_id: &str, agent: Option<&str>, thread: &str) {
+        let header = JobLogHeader {
+            job_id: job_id.to_string(),
+            ticket_id: "AJB-1".to_string(),
+            runner: "t3".to_string(),
+            created_at: time::now_rfc3339(),
+            queued_at: None,
+            worktree_path: None,
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: agent.map(str::to_string),
+            host: None,
+        };
+        AgentLogService::init_log(workspace, Some(logs_dir), header).unwrap();
+        let status = JobStatusLine {
+            status: "completed".to_string(),
+            at: time::now_rfc3339(),
+            exit_code: Some(0),
+            summary: None,
+            usage: None,
+            round_kind: None,
+            session_id: None,
+            worktree_path: None,
+            worktree_branch: None,
+            ticket_commit: None,
+            agent_session: Some(thread.to_string()),
+            resumes_at: None,
+        };
+        AgentLogService::write_status_with_usage(workspace, Some(logs_dir), job_id, status).unwrap();
+    }
+
+    /// DEV-1021: a T3 Code server that can't list its threads leaves out only
+    /// its own jobs' threads: the profile's healthy server still lists its
+    /// threads, and a thread of the failing server doesn't count as settled.
+    #[cfg(unix)]
+    #[test]
+    fn a_failing_server_leaves_the_threads_of_a_healthy_profile_server_listed() {
+        let dir = tempfile::tempdir().unwrap();
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let global = dir.path().join("global.sh");
+        std::fs::write(&global, "exit 1\n").unwrap();
+        let profile = dir.path().join("profile.sh");
+        let listing = r#"[ "$1 $2" = 'thread list' ] || exit 1
+echo '[{"threadId":"mcp:profile","status":"completed","settled":false}]'
+"#;
+        std::fs::write(&profile, listing).unwrap();
+        let harnessmux = dir.path().join("harnessmux");
+        std::fs::create_dir_all(harnessmux.join("config")).unwrap();
+        std::fs::write(harnessmux.join("config/agents.toml"), format!("[agents.t3]\ncommand = [\"/bin/sh\", \"{}\"]\n", global.display())).unwrap();
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            format!("default:\n  project: AJB\nagents:\n  other-t3:\n    runner: t3\n    command: /bin/sh\n    args: ['{}']\n", profile.display()),
+        )
+        .unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("HARNESSMUX_HOME", &harnessmux);
+            std::env::set_var("T3CODE_HOME", dir.path().join("no-t3-server"));
+            std::env::set_var("LOTAR_TEST_SILENT", "1");
+        }
+        let logs_dir = tasks_dir.join(DEFAULT_LOGS_DIR).to_string_lossy().to_string();
+        ended_job(dir.path(), &logs_dir, "job-dev1021-global", None, "mcp:global");
+        ended_job(dir.path(), &logs_dir, "job-dev1021-profile", Some("other-t3"), "mcp:profile");
+
+        let kept = threads(&tasks_dir);
+        let clis = super::super::t3_clis(&tasks_dir, kept.values().flatten().map(Thread::job));
+        assert_eq!(clis.len(), 2, "the agent table's server and the profile's");
+        let listing = resumed::list_threads(&clis, &tasks_dir).expect("the profile's server lists its threads");
+        assert!(listing.threads.contains_key("mcp:profile"));
+        assert!(listing.lists_job(&tasks_dir, "AJB-1", Some("other-t3")), "the profile's thread, absent or not, is known");
+        assert!(!listing.lists_job(&tasks_dir, "AJB-1", None), "the global server's threads are left out, not settled");
+    }
 
     fn thread(id: &str, host: Option<&str>) -> Thread {
         Thread { ticket_id: "DEV-1".to_string(), job: None, agent: None, thread: id.to_string(), ended_at: String::new(), host: host.map(str::to_string) }
@@ -347,7 +437,7 @@ mod tests {
 
     fn due_ids(threads: &[Thread], unknown: &[&str]) -> Vec<String> {
         let shown: HashMap<String, resumed::Listed> = [("mac".to_string(), resumed::Listed::of("completed", false))].into();
-        let listed = resumed::Listing { threads: shown, unknown: unknown.iter().map(|id| (*id).to_string()).collect::<HashSet<_>>() };
+        let listed = resumed::Listing { threads: shown, unknown: unknown.iter().map(|id| (*id).to_string()).collect::<HashSet<_>>(), unreachable: Vec::new() };
         due(threads, &listed, false).into_iter().map(|(thread, _)| thread.thread.clone()).collect()
     }
 

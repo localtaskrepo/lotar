@@ -4,9 +4,10 @@
 //! entry names it with its link (`t3 session started, <thread>: <link>`), and
 //! an ended job's status line keeps it too. So each job of a ticket resolves
 //! to its own thread, also when several jobs ran several threads. lotar asks
-//! the T3 Code server on this machine with `t3 thread show`, at most once per
-//! thread in [`RECHECK`] and for at most [`TIMEOUT`], and only reads: the job's
-//! outcome and the ticket stay as they are.
+//! the T3 Code server on this machine with `t3 thread show`, the one the job's
+//! profile ran it on, at most once per thread in [`RECHECK`] and for at most
+//! [`TIMEOUT`], and only reads: the job's outcome and the ticket stay as they
+//! are.
 //!
 //! The milestones harnessmux reads from T3 Code's MCP events (DEV-877) are in
 //! the job's log too. The newest one since the job's last prompt gives the
@@ -15,7 +16,7 @@
 //! came after its last change. A thread it shows past the run (waiting on
 //! background work, a newer run) keeps its own state.
 
-use super::{AgentJobService, saved_job, t3_cli, t3_thread_waits};
+use super::{AgentJobService, job_t3_cli, saved_job, t3_thread_waits};
 use crate::api_types::{AgentJobEvent, AgentJobT3Thread};
 use crate::config::types::AgentRunnerKind;
 use std::collections::HashMap;
@@ -62,11 +63,12 @@ impl AgentJobService {
         {
             return Some(Ok(with_milestone(answer, milestone)));
         }
-        let answer = match t3_cli(tasks_dir) {
+        // The T3 Code server the job's profile ran it on (DEV-1021).
+        let answer = match job_t3_cli(tasks_dir, &job.ticket_id, job.agent.as_deref()) {
             None => Answer::from(unavailable(Some(thread.clone()), link, "T3 Code's CLI (t3) isn't installed or harnessmux has no t3 agent.")),
-            Some((program, env, cwd)) => {
-                let mut command = Command::new(&program);
-                command.args(["thread", "show", &thread, "--json", "--messages", "0"]).envs(env.iter().map(|(key, value)| (key, value))).current_dir(&cwd);
+            Some(cli) => {
+                let mut command = cli.command();
+                command.args(["thread", "show", &thread, "--json", "--messages", "0"]);
                 ask(&mut command, &thread, link)
             }
         };
@@ -426,5 +428,71 @@ mod tests {
         assert_eq!(garbage.state, "unavailable");
         let shown = ask(Command::new("sh").args(["-c", r#"echo '{"thread":{"status":"running","activeRunId":"run:1"}}'"#]), "t", None);
         assert_eq!((shown.thread.state.as_str(), shown.active_run.as_deref()), ("running", Some("run:1")));
+    }
+
+    /// DEV-1021: a job whose agent profile runs T3 through another command
+    /// (`/bin/sh <script>`, as `env t3`) has its thread read there, not
+    /// through the agent table's `t3`, which may reach another server.
+    #[cfg(unix)]
+    #[test]
+    fn a_job_s_thread_is_read_through_its_profile_s_t3_command() {
+        use crate::services::agent_log_service::{AgentLogService, DEFAULT_LOGS_DIR, JobLogHeader, JobStatusLine};
+
+        let dir = tempfile::tempdir().unwrap();
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let script = |name: &str, status: &str| {
+            let path = dir.path().join(name);
+            let answer = format!("[ \"$1 $2 $3\" = 'thread show mcp:dev1021' ] || exit 1\necho '{{\"thread\":{{\"status\":\"{status}\"}}}}'\n");
+            std::fs::write(&path, answer).unwrap();
+            path.to_string_lossy().to_string()
+        };
+        let (global, profile) = (script("global.sh", "failed"), script("profile.sh", "running"));
+        let harnessmux = dir.path().join("harnessmux");
+        std::fs::create_dir_all(harnessmux.join("config")).unwrap();
+        std::fs::write(harnessmux.join("config/agents.toml"), format!("[agents.t3]\ncommand = [\"/bin/sh\", \"{global}\"]\n")).unwrap();
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            format!("default:\n  project: AJB\nagents:\n  other-t3:\n    runner: t3\n    command: /bin/sh\n    args: ['{profile}']\n"),
+        )
+        .unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("HARNESSMUX_HOME", &harnessmux) };
+        let logs_dir = tasks_dir.join(DEFAULT_LOGS_DIR).to_string_lossy().to_string();
+        let job = |job_id: &str, agent: Option<&str>| {
+            let header = JobLogHeader {
+                job_id: job_id.to_string(),
+                ticket_id: "AJB-1".to_string(),
+                runner: "t3".to_string(),
+                created_at: crate::utils::time::now_rfc3339(),
+                queued_at: None,
+                worktree_path: None,
+                worktree_branch: None,
+                model: None,
+                effort: None,
+                agent_profile: agent.map(str::to_string),
+                host: None,
+            };
+            AgentLogService::init_log(dir.path(), Some(&logs_dir), header).unwrap();
+            let status = JobStatusLine {
+                status: "completed".to_string(),
+                at: crate::utils::time::now_rfc3339(),
+                exit_code: Some(0),
+                summary: None,
+                usage: None,
+                round_kind: None,
+                session_id: None,
+                worktree_path: None,
+                worktree_branch: None,
+                ticket_commit: None,
+                agent_session: Some("mcp:dev1021".to_string()),
+                resumes_at: None,
+            };
+            AgentLogService::write_status_with_usage(dir.path(), Some(&logs_dir), job_id, status).unwrap();
+            ANSWERS.lock().unwrap().clear();
+            AgentJobService::t3_thread_in(&tasks_dir, job_id).unwrap().unwrap().state
+        };
+        assert_eq!(job("job-dev1021-profile", Some("other-t3")), "running", "the profile's command reads the thread");
+        assert_eq!(job("job-dev1021-global", None), "failed", "a job with no profile reads it through the agent table");
     }
 }

@@ -22,7 +22,7 @@
 use std::io::ErrorKind;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
@@ -32,36 +32,63 @@ use tungstenite::{Message, http::HeaderValue};
 /// How long connecting and waiting for the server's answer may take.
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Rename `thread` to `title`. `program` is the `t3` CLI, `env` its
-/// environment; the error says which step failed.
-pub(crate) fn rename_thread(program: &Path, env: &[(String, String)], cwd: &Path, thread: &str, title: &str) -> Result<(), String> {
-    send(program, &[], env, cwd, &rename_command(thread, title))
+/// T3's CLI as the agent table's command runs it: `program` with `args`
+/// before each `t3` subcommand (`env t3`, DEV-1021), its environment, and
+/// the directory to run it in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct T3Cli {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
+    pub cwd: PathBuf,
+}
+
+impl T3Cli {
+    /// The `t3` CLI a thread on an agent host is reached with: its commands go over ssh.
+    pub(crate) fn routed() -> Self {
+        Self { program: PathBuf::from("t3"), args: Vec::new(), env: Vec::new(), cwd: PathBuf::from("/") }
+    }
+
+    /// The same CLI, run in `cwd`.
+    pub(crate) fn in_dir(&self, cwd: &Path) -> Self {
+        Self { cwd: cwd.to_path_buf(), ..self.clone() }
+    }
+
+    /// A `t3` command, without its subcommand yet, that reads no input.
+    pub(crate) fn command(&self) -> Command {
+        let mut command = Command::new(&self.program);
+        command.args(&self.args).envs(self.env.iter().map(|(key, value)| (key, value))).current_dir(&self.cwd).stdin(Stdio::null());
+        command
+    }
+}
+
+/// Rename `thread` to `title`; the error says which step failed.
+pub(crate) fn rename_thread(cli: &T3Cli, thread: &str, title: &str) -> Result<(), String> {
+    send(cli, &rename_command(thread, title))
 }
 
 /// Move `thread` to T3 Code's Settled group. T3 Code never resumes a settled
 /// thread at a usage limit's reset: settling turns its auto-resume off.
-/// `args` go before the `t3` subcommands, as the agent table's command
-/// gives them (`env t3`).
-pub(crate) fn settle_thread(program: &Path, args: &[String], env: &[(String, String)], cwd: &Path, thread: &str) -> Result<(), String> {
-    send(program, args, env, cwd, &command("thread.settle", thread))
+pub(crate) fn settle_thread(cli: &T3Cli, thread: &str) -> Result<(), String> {
+    send(cli, &command("thread.settle", thread))
 }
 
 /// Stop the run `thread` is running, as T3 Code's Stop button does.
-pub(crate) fn stop_thread(program: &Path, env: &[(String, String)], cwd: &Path, thread: &str, reason: &str) -> Result<(), String> {
+pub(crate) fn stop_thread(cli: &T3Cli, thread: &str, reason: &str) -> Result<(), String> {
     let mut stop = command("thread.stop", thread);
     stop["reason"] = serde_json::Value::from(reason);
-    send(program, &[], env, cwd, &stop)
+    send(cli, &stop)
 }
 
-fn send(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, command: &serde_json::Value) -> Result<(), String> {
+fn send(cli: &T3Cli, command: &serde_json::Value) -> Result<(), String> {
     let thread = command.get("threadId").and_then(serde_json::Value::as_str).unwrap_or_default();
     if let Some(ssh) = crate::services::agent_hosts::thread_route(thread) {
         return with_remote_session(&ssh, "orchestration:operate", |origin, token| dispatch(origin, token, command));
     }
-    let origin = server_origin(env)?;
-    let (session_id, token) = issue_session(program, prefix, env, cwd)?;
+    let origin = server_origin(&cli.env)?;
+    let (session_id, token) = issue_session(cli)?;
     let sent = dispatch(&origin, &token, command);
-    revoke_session(program, prefix, env, cwd, &session_id);
+    revoke_session(cli, &session_id);
     sent
 }
 
@@ -124,9 +151,9 @@ fn server_origin(env: &[(String, String)]) -> Result<String, String> {
 }
 
 /// A bearer session that may only operate threads, for two minutes.
-fn issue_session(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path) -> Result<(String, String), String> {
+fn issue_session(cli: &T3Cli) -> Result<(String, String), String> {
     let args = ["auth", "session", "issue", "--scope", "orchestration:operate", "--ttl", "2m", "--label", "lotar thread command", "--json"];
-    let output = t3(program, prefix, env, cwd, &args)?;
+    let output = t3(cli, &args)?;
     let issued: serde_json::Value = serde_json::from_slice(&output).map_err(|err| format!("`t3 auth session issue` printed no JSON: {err}"))?;
     let field = |name: &str| issued.get(name).and_then(serde_json::Value::as_str).map(str::to_string);
     field("sessionId").zip(field("token")).ok_or_else(|| "`t3 auth session issue` printed no sessionId and token".to_string())
@@ -140,13 +167,13 @@ const LIST_SESSION_MARGIN: Duration = Duration::from_secs(5 * 60);
 static LIST_SESSIONS: LazyLock<Mutex<std::collections::HashMap<PathBuf, (String, Instant)>>> = LazyLock::new(|| Mutex::new(std::collections::HashMap::new()));
 
 /// The token of the reused read-only session, issued when there is none or it ends soon.
-fn list_session(program: &Path, env: &[(String, String)], cwd: &Path, home: &Path) -> Result<String, String> {
+fn list_session(cli: &T3Cli, home: &Path) -> Result<String, String> {
     if let Some((token, _)) = LIST_SESSIONS.lock().ok().and_then(|sessions| sessions.get(home).filter(|(_, until)| Instant::now() < *until).cloned()) {
         return Ok(token);
     }
     let ttl = format!("{}m", LIST_SESSION_TTL.as_secs() / 60);
     let args = ["auth", "session", "issue", "--scope", "orchestration:read", "--ttl", &ttl, "--label", "lotar thread list", "--json"];
-    let output = t3(program, &[], env, cwd, &args)?;
+    let output = t3(cli, &args)?;
     let issued: serde_json::Value = serde_json::from_slice(&output).map_err(|err| format!("`t3 auth session issue` printed no JSON: {err}"))?;
     let token = issued.get("token").and_then(serde_json::Value::as_str).ok_or("`t3 auth session issue` printed no token")?.to_string();
     if let Ok(mut sessions) = LIST_SESSIONS.lock() {
@@ -158,10 +185,10 @@ fn list_session(program: &Path, env: &[(String, String)], cwd: &Path, home: &Pat
 /// The unsettled threads, and the recently settled ones, of the T3 Code project at `project` (the deepest one whose
 /// folder holds it), as `t3 thread list --json` prints them: `threadId`, `status`, `latestRunId`, `link`,
 /// `settled`, `title` and `runtimeMode`. Subagents are left out, as the CLI leaves them out.
-pub(crate) fn list_threads(program: &Path, env: &[(String, String)], cwd: &Path, project: &Path) -> Result<Vec<serde_json::Value>, String> {
-    let home = t3_home(env)?;
-    let origin = server_origin(env)?;
-    let token = list_session(program, env, cwd, &home)?;
+pub(crate) fn list_threads(cli: &T3Cli, project: &Path) -> Result<Vec<serde_json::Value>, String> {
+    let home = t3_home(&cli.env)?;
+    let origin = server_origin(&cli.env)?;
+    let token = list_session(cli, &home)?;
     let socket = connect(&origin, &token).inspect_err(|_| {
         // A refused session (revoked, expired early) is issued again at the next list.
         if let Ok(mut sessions) = LIST_SESSIONS.lock() {
@@ -203,16 +230,16 @@ impl ModelSelection {
     }
 }
 
-/// The model T3 Code inherits for new threads in this project.
-pub(super) fn project_default(program: &Path, env: &[(String, String)], project: &Path) -> Result<ModelSelection, String> {
-    let home = t3_home(env)?;
+/// The model T3 Code inherits for new threads in this project; `t3` runs there.
+pub(super) fn project_default(cli: &T3Cli, project: &Path) -> Result<ModelSelection, String> {
+    let home = t3_home(&cli.env)?;
     let key = (home, project.canonicalize().unwrap_or_else(|_| project.to_path_buf()));
     if let Some(result) =
         PROJECT_DEFAULTS.lock().ok().and_then(|cache| cache.get(&key).filter(|(at, _)| at.elapsed() < PROJECT_DEFAULT_TTL).map(|(_, result)| result.clone()))
     {
         return result;
     }
-    let result = read_project_default(program, env, &key.0, &key.1);
+    let result = read_project_default(&cli.in_dir(project), &key.0, &key.1);
     if let Ok(mut cache) = PROJECT_DEFAULTS.lock() {
         cache.insert(key, (Instant::now(), result.clone()));
     }
@@ -226,9 +253,9 @@ const PROJECT_DEFAULT_TTL: Duration = Duration::from_secs(30);
 // Several tickets can share this selection on each queue-worker tick.
 static PROJECT_DEFAULTS: LazyLock<Mutex<ProjectDefaults>> = LazyLock::new(|| Mutex::new(ProjectDefaults::new()));
 
-fn read_project_default(program: &Path, env: &[(String, String)], home: &Path, project: &Path) -> Result<ModelSelection, String> {
-    let origin = server_origin(env)?;
-    let token = list_session(program, env, project, home)?;
+fn read_project_default(cli: &T3Cli, home: &Path, project: &Path) -> Result<ModelSelection, String> {
+    let origin = server_origin(&cli.env)?;
+    let token = list_session(cli, home)?;
     let socket = connect(&origin, &token).inspect_err(|_| {
         if let Ok(mut sessions) = LIST_SESSIONS.lock() {
             sessions.remove(home);
@@ -257,21 +284,14 @@ fn read_project_default(program: &Path, env: &[(String, String)], home: &Path, p
 }
 
 /// The reasoning option advertised by the T3 Code server that will launch the thread.
-pub(crate) fn effort_option(
-    program: &Path,
-    env: &[(String, String)],
-    cwd: &Path,
-    ssh: Option<&crate::services::agent_hosts::Ssh>,
-    provider: &str,
-    model: &str,
-) -> Result<Option<String>, String> {
+pub(crate) fn effort_option(cli: &T3Cli, ssh: Option<&crate::services::agent_hosts::Ssh>, provider: &str, model: &str) -> Result<Option<String>, String> {
     let config = |origin: &str, token: &str| request_value(origin, token, "server.getConfig", &serde_json::json!({}));
     let catalog = if let Some(ssh) = ssh {
         with_remote_session(ssh, "orchestration:read", config)?
     } else {
-        let home = t3_home(env)?;
-        let origin = server_origin(env)?;
-        let token = list_session(program, env, cwd, &home)?;
+        let home = t3_home(&cli.env)?;
+        let origin = server_origin(&cli.env)?;
+        let token = list_session(cli, &home)?;
         config(&origin, &token).inspect_err(|_| {
             if let Ok(mut sessions) = LIST_SESSIONS.lock() {
                 sessions.remove(&home);
@@ -408,8 +428,8 @@ fn hosted_segment(id: &str) -> String {
 }
 
 /// Revoke the session; it expires within two minutes if this fails.
-fn revoke_session(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, session_id: &str) {
-    let _ = t3(program, prefix, env, cwd, &["auth", "session", "revoke", session_id]);
+fn revoke_session(cli: &T3Cli, session_id: &str) {
+    let _ = t3(cli, &["auth", "session", "revoke", session_id]);
 }
 
 /// How long a `t3` CLI call, here or over ssh on an agent host, may take: a
@@ -422,15 +442,13 @@ pub(crate) fn t3_limit(limit: Duration) -> Duration {
     std::env::var("LOTAR_TEST_T3_LIMIT_MS").ok().and_then(|ms| ms.trim().parse().ok()).map_or(limit, Duration::from_millis)
 }
 
-fn t3(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    t3_within(program, prefix, env, cwd, args, t3_limit(CLI_TIMEOUT))
+fn t3(cli: &T3Cli, args: &[&str]) -> Result<Vec<u8>, String> {
+    t3_within(cli, args, t3_limit(CLI_TIMEOUT))
 }
 
-fn t3_within(program: &Path, prefix: &[String], env: &[(String, String)], cwd: &Path, args: &[&str], timeout: Duration) -> Result<Vec<u8>, String> {
+fn t3_within(cli: &T3Cli, args: &[&str], timeout: Duration) -> Result<Vec<u8>, String> {
     crate::storage::safety::check_no_storage_lock("t3");
-    let mut command = Command::new(program);
-    command.args(prefix).args(args).envs(env.iter().map(|(key, value)| (key, value))).current_dir(cwd);
-    let output = crate::utils::git::output_within(&mut command, timeout).map_err(|err| match err.kind() {
+    let output = crate::utils::git::output_within(cli.command().args(args), timeout).map_err(|err| match err.kind() {
         ErrorKind::TimedOut => format!("`t3 {}` did not finish within {}s and was stopped", args.join(" "), timeout.as_secs()),
         _ => format!("could not run `t3 {}`: {err}", args.join(" ")),
     })?;
@@ -547,7 +565,8 @@ mod tests {
     #[test]
     fn a_t3_call_that_hangs_is_stopped_at_its_timeout() {
         let started = Instant::now();
-        let err = t3_within(Path::new("/bin/sleep"), &[], &[], Path::new("/"), &["30"], Duration::from_millis(300)).expect_err("a hanging call times out");
+        let err = t3_within(&T3Cli { program: PathBuf::from("/bin/sleep"), ..T3Cli::routed() }, &["30"], Duration::from_millis(300))
+            .expect_err("a hanging call times out");
         assert!(err.contains("did not finish within"), "{err}");
         assert!(started.elapsed() < Duration::from_secs(20), "stopped long before the command ends: {:?}", started.elapsed());
     }
@@ -569,7 +588,7 @@ mod tests {
         }
         crate::services::agent_hosts::route_thread("t-hosted", &crate::services::agent_hosts::Ssh::new("dyson"));
         let started = Instant::now();
-        let err = settle_thread(Path::new("t3"), &[], &[], Path::new("/"), "t-hosted").expect_err("a host that never answers fails the settle");
+        let err = settle_thread(&T3Cli::routed(), "t-hosted").expect_err("a host that never answers fails the settle");
         assert!(err.contains("dyson did not answer within 300ms"), "{err}");
         assert!(started.elapsed() < Duration::from_secs(20), "stopped long before ssh ends: {:?}", started.elapsed());
     }
@@ -638,6 +657,7 @@ mod tests {
 
     /// DEV-963: a `t3` command that needs its arguments (`/bin/sh t3.sh`, as `env t3`) gets them before each
     /// subcommand, so the thread is settled.
+    #[cfg(unix)]
     #[test]
     fn settle_runs_the_t3_command_with_its_arguments() {
         let (origin, server) = fake_server(serde_json::json!({"_tag": "Success", "value": {"sequence": 9}}));
@@ -647,8 +667,8 @@ mod tests {
         let t3 = home.path().join("t3.sh");
         std::fs::write(&t3, "case \"$1 $2 $3\" in\n  'auth session issue') echo '{\"sessionId\":\"s1\",\"token\":\"secret\"}' ;;\n  'auth session revoke') ;;\n  *) exit 1 ;;\nesac\n").unwrap();
         let env = vec![("T3CODE_HOME".to_string(), home.path().to_string_lossy().to_string())];
-        let args = vec![t3.to_string_lossy().to_string()];
-        assert_eq!(settle_thread(Path::new("/bin/sh"), &args, &env, home.path(), "mcp:abc"), Ok(()));
+        let cli = T3Cli { program: PathBuf::from("/bin/sh"), args: vec![t3.to_string_lossy().to_string()], env, cwd: home.path().to_path_buf() };
+        assert_eq!(settle_thread(&cli, "mcp:abc"), Ok(()));
         assert_eq!(server.join().unwrap()["payload"]["type"], "thread.settle");
     }
 

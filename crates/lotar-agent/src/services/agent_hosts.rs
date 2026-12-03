@@ -514,6 +514,8 @@ pub(crate) fn host_clock(host: &AgentHostConfig, at: Timestamp) -> String {
 #[derive(Debug, Clone)]
 pub(crate) struct LocalT3 {
     pub program: PathBuf,
+    /// What goes before each `t3` subcommand (`env t3`).
+    pub args: Vec<String>,
     pub env: Vec<(String, String)>,
 }
 
@@ -521,6 +523,7 @@ impl LocalT3 {
     fn run(&self, args: &[&str]) -> Result<String, String> {
         crate::storage::safety::check_no_storage_lock("t3");
         let output = Command::new(&self.program)
+            .args(&self.args)
             .args(args)
             .envs(self.env.iter().map(|(key, value)| (key, value)))
             .stdin(Stdio::null())
@@ -1146,7 +1149,7 @@ mod tests {
         // SAFETY: nextest runs each test in its own process.
         unsafe { std::env::set_var("LOTAR_SSH", ssh) };
         let t3 = write("t3", "#!/bin/sh\ncase \"$1\" in --version) echo 0.1.13 ;; *) echo '[{\"environmentId\":\"df0b\",\"label\":\"dyson\",\"status\":\"reachable\"}]' ;; esac\n".to_string());
-        LocalT3 { program: t3, env: Vec::new() }
+        LocalT3 { program: t3, args: Vec::new(), env: Vec::new() }
     }
 
     #[cfg(unix)]
