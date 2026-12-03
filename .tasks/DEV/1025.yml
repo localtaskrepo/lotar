@@ -5,15 +5,18 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T14:18:32.806763+00:00
-modified: 2026-12-03T15:55:29.316248+00:00
+modified: 2026-12-03T19:26:16.392344+00:00
 relationships:
   depends_on:
-  - DEV-960
+  - DEV-1026
   related:
   - standards:STD-533
   - DEV-797
   - DEV-89
   - DEV-1001
+  - DEV-960
+  - DEV-949
+  - DEV-1027
 comments:
 - date: 2026-12-03T14:31:35.941446+00:00
   author: claude
@@ -228,6 +231,8 @@ comments:
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A569627a4d6c9013ae820adc82a814ba3df0b93b44896a03b4a280e058fa4c489
+releases:
+- 20
 description: |-
   **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
 
@@ -488,3 +493,38 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T16:55:52.972853+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#20'
+- at: 2026-12-03T16:55:55.900118+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+    new: '{"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+- at: 2026-12-03T16:55:57.101495+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+- at: 2026-12-03T16:56:11.364676+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960"]}'
+- at: 2026-12-03T17:04:58.369034+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949"]}'
+- at: 2026-12-03T19:26:16.392344+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949","DEV-1027"]}'

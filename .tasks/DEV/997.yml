@@ -3,15 +3,16 @@ status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-03T14:41:49.259130+00:00
+modified: 2026-12-03T22:31:58.983681+00:00
 relationships:
   blocks:
   - DEV-1005
   - DEV-1011
   - DEV-1012
   - DEV-1019
+  - DEV-1029
   related:
   - standards:STD-425
   - DEV-765
@@ -30,6 +31,8 @@ relationships:
   - DEV-1019
   - DEV-1007
   - DEV-15
+  - DEV-1030
+  - DEV-1031
 comments:
 - date: 2026-12-02T21:39:13.402365+00:00
   author: claude
@@ -477,6 +480,20 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-03T19:53:51.675404+00:00
+  author: claude
+  text: 'Owner 2026-12-03 chose a single instance as the next step (his words and picks are in DEV-1029). Follow-ups, each blocked on the one before it: DEV-1029 (writes, jobs, queue, automation), DEV-1030 (CLI and MCP through the instance), DEV-1031 (instance settings in git), then standards STD-541. Scope of this ticket is unchanged.'
+- date: 2026-12-03T22:31:58.983616+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    (answered in INBOX-2660)
+  answer:
+    to: 2026-12-03T14:41:49.259130+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-2660)
 references:
 - code: crates/lotar-core/src/storage/locator.rs#14-39
 - file: crates/lotar-lib/src/web_server.rs
@@ -509,6 +526,8 @@ references:
 - attachment: dev997-after-active-1920-dark.66782b8c275a78fefe175ba4d80f5aa3.png
 - attachment: dev997-after-active-1440-dark.17f12a179c21e51faa065fc0923f1ff0.png
 - attachment: dev997-after-active-390-light.01470ecb5eba277e0a0a69aabf89e060.png
+releases:
+- 21
 description: |
   One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
 
@@ -1258,3 +1277,40 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T19:53:09.594339+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15"]}'
+    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15"]}'
+- at: 2026-12-03T19:53:18.241145+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15"]}'
+    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030"]}'
+- at: 2026-12-03T19:53:20.004544+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030"]}'
+    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030","DEV-1031"]}'
+- at: 2026-12-03T19:53:51.675404+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T19:55:26.689474+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-03T22:31:58.983616+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T22:31:58.983681+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

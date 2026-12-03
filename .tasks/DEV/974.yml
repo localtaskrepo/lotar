@@ -1,10 +1,11 @@
 title: 'config validate: a typo in an automation rule says only "data did not match any variant of untagged enum AutomationRuleSet"'
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-01T19:02:46.412948+00:00
-modified: 2026-12-03T15:56:45.754816+00:00
+modified: 2026-12-04T03:36:24.729756+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -16,6 +17,8 @@ relationships:
   - DEV-892
   - DEV-972
   - DEV-991
+  - DEV-1033
+  - DEV-1034
 comments:
 - date: 2026-12-01T19:10:27.107571+00:00
   author: claude
@@ -2269,8 +2272,40 @@ comments:
     choice:
     - live-wait
     note: 'Waits for DEV-988 (red main, prerequisite, still open): the branch can''t be verified on main before it is green. Same answer as before on this ticket and on INBOX-2347, INBOX-2372, INBOX-2409.'
+- date: 2026-12-03T17:01:39.679714+00:00
+  author: claude
+  text: 'Stalled since 2026-12-03T15:56Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-04T03:36:24.729756+00:00
+  author: claude
+  text: |-
+    Ready to merge: main is green again, and the branch needed no changes.
+
+    - DEV-988 closed as a duplicate. Main has the dev892 test fix in `bf17ac289` and `121d8934e`.
+    - The branch is still `8eab2f76c`, 17 commits behind main. `git merge-tree main HEAD` shows no conflicts.
+    - Targeted checks passed: the config_validate tests (13), the lotar-agent automation tests (79), and `npm run lint`.
+  report:
+    commits:
+    - hash: 8eab2f76c
+      what: read AutomationRuleSet by shape so serde's real error shows
+    checks:
+    - command: cargo nextest run --workspace -E 'test(config_validate)'
+      result: passed
+      reason: 13 tests
+    - command: cargo nextest run -p lotar-agent automation
+      result: passed
+      reason: 79 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: rebase onto main and run the merge checks'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aab4c4c435145b450d32de6c50cdfeae05530ac401ebe452890515fb693958f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A460778a5a4c83af5f3437e2ba25a5c27482007f84ea0d6a764b6bef401d6d3a4
 description: |-
   Found reviewing DEV-950. A misspelled key in `automation.yml`, e.g. `current: { questions: { opne: 0 } }`, makes `lotar config validate` print `Automation (global): could not read the rules: Serialization error: data did not match any variant of untagged enum AutomationRuleSet`: no rule name, no key, no line. The untagged `AutomationRuleSet` swallows serde's real error (`unknown field opne`).
 
@@ -4737,3 +4772,39 @@ history:
   - field: tags
     old: live-pending
     new: ''
+- at: 2026-12-03T17:01:37.762951+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-03T17:01:37.908578+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T17:01:39.679714+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T19:59:31.849578+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"blocks":["DEV-993"],"related":["DEV-950","DEV-993","DEV-892","DEV-972","DEV-991"]}'
+    new: '{"depends_on":["DEV-988"],"blocks":["DEV-993"],"related":["DEV-950","DEV-993","DEV-892","DEV-972","DEV-991","DEV-1033"]}'
+- at: 2026-12-03T22:51:30.729801+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"blocks":["DEV-993"],"related":["DEV-950","DEV-993","DEV-892","DEV-972","DEV-991","DEV-1033"]}'
+    new: '{"depends_on":["DEV-988"],"blocks":["DEV-993"],"related":["DEV-950","DEV-993","DEV-892","DEV-972","DEV-991","DEV-1033","DEV-1034"]}'
+- at: 2026-12-04T03:33:15.116930+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A460778a5a4c83af5f3437e2ba25a5c27482007f84ea0d6a764b6bef401d6d3a4
+- at: 2026-12-04T03:36:24.729756+00:00
+  actor: claude
+  changes:
+  - field: comment_added

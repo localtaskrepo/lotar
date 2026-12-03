@@ -185,6 +185,9 @@ struct AgentJobState {
     /// Whether it commits and its provider, which say the pauses that hold
     /// it ([`job_commits_with`], [`job_provider`]).
     scope: JobScope,
+    /// Quota readings already probed from `agy usage --json` when the session ended,
+    /// reused by `usage_limit_pause` so a paused job probes Antigravity at most once.
+    antigravity_usage: Option<Vec<crate::services::provider_usage::UsageReading>>,
 }
 
 /// Data needed to start a queued job when a slot becomes available
@@ -625,6 +628,7 @@ impl AgentJobService {
                     carried_outcome,
                     after_limit,
                     scope: scope.clone(),
+                    antigravity_usage: None,
                 },
             );
 
@@ -2681,6 +2685,7 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
                 carried_outcome: None,
                 after_limit: false,
                 scope: JobScope { commits: true, provider: job_provider(&profile) },
+                antigravity_usage: None,
             },
         );
         registry.running_count += 1;
@@ -5885,7 +5890,14 @@ fn drive_session(
         usage_source: &usage_source,
         asks_result: matches!(profile.runner.parse(), Ok(AgentRunnerKind::T3)),
     };
-    drive_turns(job_id, tasks_dir, session, &mut events, settings, meter, context_messages)
+    let end = drive_turns(job_id, tasks_dir, session, &mut events, settings, meter, context_messages);
+    let agy_readings = crate::services::provider_usage::record_antigravity(&usage_source, profile, job_id);
+    if matches!(usage_source.provider.as_str(), "antigravity" | "antigravity-3p") {
+        update_job(job_id, |state| {
+            state.antigravity_usage = Some(agy_readings.clone());
+        });
+    }
+    end
 }
 
 /// What a job's turns run with.
@@ -7073,7 +7085,7 @@ fn pause_cause(job_id: &str, note: Option<&str>) -> Option<(PauseReason, String)
 /// tool calls are its words, and a failed job that only talked about a rate
 /// limit fails.
 fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) -> Option<(String, String)> {
-    let (request, unrouted, fallback_not_before, ticket_id, runner, errors, session) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let (request, unrouted, fallback_not_before, ticket_id, runner, errors, session, cached_agy_usage) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
         Some((
             state.request.clone()?,
@@ -7083,6 +7095,7 @@ fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &Resolve
             state.record.runner.clone(),
             state.runner_errors.clone(),
             state.record.session_id.clone(),
+            state.antigravity_usage.clone(),
         ))
     })?;
     let now = Timestamp::now();
@@ -7098,13 +7111,25 @@ fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &Resolve
     let profile = resolve_profile(config, &request).unwrap_or_else(|_| AgentProfileDetail {
         runner: runner.clone(),
         provider: request.provider.clone(),
+        model: request.model.clone(),
         ..AgentProfileDetail::default()
     });
-    let source = crate::services::provider_usage::Source::of(&profile);
+    let mut source = crate::services::provider_usage::Source::of(&profile);
+    if source.provider == "antigravity" && limit.line.to_ascii_lowercase().contains("third-party quota reached") {
+        source.provider = "antigravity-3p".to_string();
+        update_job(job_id, |state| {
+            state.scope.provider = "antigravity-3p".to_string();
+        });
+    }
+    let agy_readings = cached_agy_usage.unwrap_or_else(|| crate::services::provider_usage::record_antigravity(&source, &profile, job_id));
+    if limit.resets_at.is_none() {
+        // When Antigravity's error omits a reset timestamp, take the latest reset of rejected buckets in the job's own model group.
+        limit.resets_at = crate::services::provider_usage::antigravity_rejected_reset(&agy_readings, &source.provider);
+    }
     let named_reset = limit.resets_at.filter(|_| limit.ignored_reset(now).is_none());
     crate::services::provider_usage::record(crate::services::provider_usage::UsageReading::rejected(&source, &limit.line, named_reset, job_id, now));
     let resumes_at = limit.resume_at(now).to_rfc3339();
-    let provider = profile.provider.clone().unwrap_or_else(|| runner.clone());
+    let provider = if source.provider == "antigravity-3p" { source.provider.clone() } else { profile.provider.clone().unwrap_or_else(|| runner.clone()) };
     let record =
         (runner == AgentRunnerKind::T3.as_str()).then(|| session.and_then(|name| crate::services::agent_runner::registry().load(&name).ok())).flatten();
     let thread = record.as_ref().and_then(|record| record.agent_session.clone());
@@ -7666,7 +7691,14 @@ fn job_commits_with(config: &ResolvedConfig, profile: &AgentProfileDetail, runne
 /// runner, the one that signs in (DEV-835). T3 Code's `claudeAgent` signs
 /// in with Claude Code's login, so it is `claude`, as the runner is.
 fn job_provider(profile: &AgentProfileDetail) -> String {
-    canonical_provider(profile.provider.as_deref().unwrap_or(&profile.runner)).to_string()
+    let provider = canonical_provider(profile.provider.as_deref().unwrap_or(&profile.runner));
+    if (provider == "antigravity" || provider == "agy") && crate::services::provider_usage::is_antigravity_3p_model(profile.model.as_deref()) {
+        "antigravity-3p".to_string()
+    } else if provider == "agy" {
+        "antigravity".to_string()
+    } else {
+        provider.to_string()
+    }
 }
 
 pub(super) fn canonical_provider(provider: &str) -> &str {
@@ -8811,6 +8843,7 @@ mod tests {
             carried_outcome: None,
             after_limit: false,
             scope: JobScope { commits: true, provider: String::new() },
+            antigravity_usage: None,
         }
     }
 

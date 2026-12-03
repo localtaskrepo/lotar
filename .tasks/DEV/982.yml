@@ -1,10 +1,11 @@
 title: Merge check-lock tests can leave their scratch directory behind
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@review-light-after-claude'
 created: 2026-12-01T20:48:26.928096+00:00
-modified: 2026-12-03T15:56:46.420365+00:00
+modified: 2026-12-03T17:01:28.859606+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1195,9 +1196,34 @@ comments:
 - date: 2026-12-03T03:01:59.738857+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-982 yet. DEV-982 waits for DEV-988.'
+- date: 2026-12-03T17:00:51.872239+00:00
+  author: claude
+  text: 'Stalled since 2026-12-03T15:56Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-03T17:01:20.108161+00:00
+  author: claude
+  text: |-
+    Ready to merge: the dev892 fix it waited for is on main, nothing to change.
+
+    - [DEV-988](https://lotar.pyxzl.net/task/DEV-988) closed WontDo as a duplicate; the owner picked DEV-972's copy of the dev892 fix, which is on main.
+    - Branch `agent/DEV-982` still at `2c27c24ce`; main moved to `4acf4c91e` (it includes DEV-967's change to the same test file).
+    - `git merge-tree --write-tree main HEAD` merges cleanly.
+    - No new commit in this job; the merge runs the full suites.
+  report:
+    commits:
+    - hash: 2c27c24ce
+      what: wait for background merge work before fixture teardown
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: merges cleanly onto main 4acf4c91e
+    - command: targeted nextest
+      result: not_run
+      reason: no files changed since the earlier verified run; the merge runs the full suites
+    next: Merge agent lands agent/DEV-982 onto main
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a485cb130ab121177a498a83097c380010847851f4a90bf9a90a93ae09b6658
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9d01f7072018101ce407089db0f5eeefe8c0ff80d29a90036fcc8de0156ced4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcfc045ef6c604070473759a3bf8dd5c7377e0fb809eab339bc6232e27e9d32c
 description: |-
   In the DEV-967 review, the nextest assertions passed but the Rust runner failed its temp guard with `.lotar-test-scratch` left behind. Reproduced with the new DEV-967 test excluded and then individually on `lotars_merge_waits_for_another_merges_checks` and `a_merge_agent_waits_for_another_merges_checks_and_holds_the_lock_while_it_runs` in `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`. The new DEV-967 test on its own passed the same guard.
 
@@ -2497,3 +2523,36 @@ history:
   - field: tags
     old: health, agents, small-diff, live-pending
     new: health, agents, small-diff
+- at: 2026-12-03T17:00:49.487005+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-03T17:00:49.710481+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T17:00:51.872239+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T17:00:59.799715+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcfc045ef6c604070473759a3bf8dd5c7377e0fb809eab339bc6232e27e9d32c
+- at: 2026-12-03T17:01:20.108161+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T17:01:28.859606+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

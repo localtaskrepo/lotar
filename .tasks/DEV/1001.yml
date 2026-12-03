@@ -5,10 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:29:49.539351+00:00
-modified: 2026-12-03T15:30:33.039589+00:00
+modified: 2026-12-03T19:26:17.917382+00:00
 relationships:
   depends_on:
-  - DEV-960
+  - DEV-1026
   related:
   - DEV-989
   - DEV-1014
@@ -21,6 +21,8 @@ relationships:
   - DEV-1013
   - DEV-960
   - DEV-1025
+  - DEV-1027
+  - DEV-1028
 comments:
 - date: 2026-12-02T22:32:20.383147+00:00
   author: codex
@@ -291,6 +293,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5bbe58478e2d87fcfe5862764513cd8a9d46edfdef28cf8c3e51b657032f707
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a399344a2f053e67a7141b954895213ea80ce0a9dcf810014a97a4bba75d77b
+releases:
+- 20
 description: 'Found (standards STD-512, 2026-12-02): standards/.tasks/STD/493.yml reached 3.1 MB with ~495 related INBOX tickets; every link adds a history entry whose old and new hold the whole related list as JSON (crates/lotar-tasks/src/services/relationships.rs stage_tasks). Check: link 500 tickets to one; its file stays under 200 KB. Done: relationship history records only what was added or removed; existing histories compacted the same way (lotar repair or a migration).'
 tags:
 - health
@@ -498,3 +502,32 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T16:55:52.915099+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#20'
+- at: 2026-12-03T16:55:53.446239+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025"]}'
+    new: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025"]}'
+- at: 2026-12-03T16:55:54.694360+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025"]}'
+- at: 2026-12-03T19:26:16.391314+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1026"],"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025","DEV-1027"]}'
+- at: 2026-12-03T19:26:17.917382+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1026"],"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025","DEV-1027"]}'
+    new: '{"depends_on":["DEV-1026"],"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025","DEV-1027","DEV-1028"]}'

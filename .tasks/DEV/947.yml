@@ -1,11 +1,11 @@
 title: 'Repo health 2026-11-29: Leftover worktree: /private/tmp/rev-DEV-777 and 2 more'
-status: Blocked
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-11-29T18:02:53.697001+00:00
-modified: 2026-11-30T23:43:55.712785+00:00
+modified: 2026-12-03T18:09:27.150250+00:00
 relationships:
   depends_on:
   - DEV-815
@@ -40,6 +40,9 @@ comments:
     - The fix agent confirmed normal cleanup can follow once its work is on `main` and the worktree is clean and idle.
     - Verified `refs/backup/DEV-815/pre-rebase` points to the original commit, `2aaa1b4e6`.
     - Cleanup still waits for DEV-815 and DEV-820.
+- date: 2026-12-03T18:09:25.336046+00:00
+  author: claude
+  text: 'repos.ts --report 2026-12-03: none of [worktree:/private/tmp/rev-DEV-777], [worktree:/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-815], [worktree:/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-820] was found since 2026-12-01, so the problems are gone. If one comes back, a new ticket is filed.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33e057167f913206b175c4338fc5eda0195ce6fb80f473f09e131502b62132f8
 description: |-
@@ -133,3 +136,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-03T18:09:25.336046+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T18:09:27.150250+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Done

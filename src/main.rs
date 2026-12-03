@@ -152,9 +152,9 @@ fn main() {
     let _archived_writes = lotar::storage::operations::allow_archived_writes(cli.force_archived);
 
     // Machine-wide, so no tasks directory (DEV-862).
-    if matches!(cli.command, Commands::Usage) {
+    if let Commands::Usage { refresh } = cli.command {
         let renderer = output::OutputRenderer::new(cli.format, if cli.verbose { output::LogLevel::Info } else { cli.log_level });
-        if let Err(error) = lotar::cli::handlers::usage::UsageHandler::execute(&renderer) {
+        if let Err(error) = lotar::cli::handlers::usage::UsageHandler::execute(refresh, &renderer) {
             renderer.emit_error(&error);
             std::process::exit(1);
         }
@@ -877,7 +877,7 @@ fn main() {
         Commands::Trust { status, revoke } => {
             lotar::cli::handlers::trust::TrustHandler::execute(status, revoke, &resolver, &renderer).inspect_err(|e| renderer.emit_error(e))
         }
-        Commands::Usage => Ok(()),
+        Commands::Usage { .. } => Ok(()),
         Commands::Completions(args) => {
             renderer.log_info("BEGIN COMPLETIONS");
             match CompletionsHandler::execute(args, cli.project.as_deref(), &resolver, &renderer) {

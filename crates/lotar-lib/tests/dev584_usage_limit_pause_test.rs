@@ -251,6 +251,195 @@ fn lotar_usage_lists_the_readings_from_any_directory() {
     assert!(!broken.status.success() && String::from_utf8_lossy(&broken.stderr).contains("usage.json"), "{broken:?}");
 }
 
+#[cfg(unix)]
+#[test]
+fn lotar_usage_refresh_records_antigravity_windows_from_agy_json() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let queue = dir.path().join("queue");
+    let fake_agy = dir.path().join("fake-agy");
+    std::fs::write(
+        &fake_agy,
+        r#"#!/bin/sh
+cat <<'JSON'
+{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.95,"reset_time":"2026-12-10T20:20:12Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.8,"reset_time":"2026-12-04T01:20:12Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}
+JSON
+"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out = Command::new(common::lotar_bin())
+        .current_dir(dir.path())
+        .env("LOTAR_AGENT_QUEUE_DIR", &queue)
+        .env("LOTAR_AGY_BIN", &fake_agy)
+        .args(["--format", "json", "usage", "--refresh"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let parsed: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let readings = parsed["readings"].as_array().unwrap();
+    assert_eq!(readings.len(), 2, "{parsed}");
+    assert_eq!(
+        (&readings[0]["provider"], &readings[0]["window"], &readings[0]["used_percent"]),
+        (&"antigravity".into(), &"five_hour".into(), &serde_json::json!(20.0))
+    );
+    assert_eq!(
+        (&readings[1]["provider"], &readings[1]["window"], &readings[1]["used_percent"]),
+        (&"antigravity".into(), &"seven_day".into(), &serde_json::json!(5.0))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn lotar_usage_refresh_prints_error_and_shows_rest_when_agy_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let queue = dir.path().join("queue");
+    std::fs::create_dir_all(&queue).unwrap();
+    std::fs::write(
+        queue.join("usage.json"),
+        r#"{"readings":[{"provider":"claude","account":null,"window":"seven_day","status":"allowed_warning","used_percent":26.0,"resets_at":"2026-12-01T16:00:00.000Z","read_at":"2026-11-25T12:00:00Z","job_id":"j1"}]}"#,
+    )
+    .unwrap();
+    let fake_agy = dir.path().join("fake-agy-fail");
+    std::fs::write(&fake_agy, "#!/bin/sh\necho 'agy backend offline' >&2\nexit 1\n").unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let text = Command::new(common::lotar_bin())
+        .current_dir(dir.path())
+        .env("LOTAR_AGENT_QUEUE_DIR", &queue)
+        .env("LOTAR_AGY_BIN", &fake_agy)
+        .args(["usage", "--refresh"])
+        .output()
+        .unwrap();
+    assert!(text.status.success(), "{text:?}");
+    let stdout = String::from_utf8_lossy(&text.stdout);
+    let stderr = String::from_utf8_lossy(&text.stderr);
+    assert!(stderr.contains("agy backend offline"), "expected refresh error on stderr: {stderr}");
+    assert!(stdout.contains("PROVIDER") && stdout.contains("claude") && stdout.contains("26%"), "expected saved table on stdout: {stdout}");
+
+    let json_out = Command::new(common::lotar_bin())
+        .current_dir(dir.path())
+        .env("LOTAR_AGENT_QUEUE_DIR", &queue)
+        .env("LOTAR_AGY_BIN", &fake_agy)
+        .args(["--format", "json", "usage", "--refresh"])
+        .output()
+        .unwrap();
+    assert!(json_out.status.success(), "{json_out:?}");
+    let parsed: serde_json::Value = serde_json::from_slice(&json_out.stdout).unwrap();
+    assert_eq!(parsed["readings"][0]["provider"], "claude", "{parsed}");
+}
+
+#[cfg(unix)]
+#[test]
+fn antigravity_pause_probes_agy_once_and_picks_latest_rejected_reset_in_its_group() {
+    const FAKE_AGY_ACP: &str = r#"#!/bin/sh
+dir=$(dirname "$0")
+respond() { printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$1" "$2"; }
+while IFS= read -r line; do
+  id=$(printf '%s' "$line" | sed -nE 's/.*"id":("[^"]*"|[0-9]+).*/\1/p')
+  case "$line" in
+    *'"method":"initialize"'*)
+      respond "$id" '{"protocolVersion":1,"agentCapabilities":{"loadSession":true},"agentInfo":{"name":"fake-agy","version":"1.0.0"},"authMethods":[]}' ;;
+    *'"method":"session/new"'*) respond "$id" '{"sessionId":"agy-1"}' ;;
+    *'"method":"session/prompt"'*)
+      echo x >> "$dir/starts"
+      printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"RESOURCE_EXHAUSTED: Model quota exhausted."}}\n' "$id" ;;
+    *'"method":'*) if [ -n "$id" ]; then respond "$id" '{}'; fi ;;
+  esac
+done
+"#;
+    let ws = workspace_on(FAKE_AGY_ACP, "[agents.antigravity]\n", "    runner: antigravity\n    model: gemini-4-neon-high\n");
+    let now = Timestamp::now().as_second();
+    let in_1h = Timestamp::from_second(now + 3600).unwrap();
+    let in_4h = Timestamp::from_second(now + 4 * 3600).unwrap();
+    let in_6h = Timestamp::from_second(now + 6 * 3600).unwrap();
+    let fake_agy = ws.root.join("fake-agy-usage");
+    let probes = ws.root.join("agy-probes");
+    std::fs::write(
+        &fake_agy,
+        format!(
+            r#"#!/bin/sh
+echo x >> "{probes}"
+cat <<'JSON'
+{{"status":"SUCCESS","command":{{"name":"usage","data":{{"groups":[{{"name":"Gemini Models","buckets":[{{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.09,"reset_time":"{in_1h}"}},{{"id":"gemini-5h","window":"5h","remaining_fraction":0.0,"reset_time":"{in_4h}"}}]}},{{"name":"Claude and GPT models","buckets":[{{"id":"3p-5h","window":"5h","remaining_fraction":0.0,"reset_time":"{in_6h}"}}]}}]}}}}}}
+JSON
+"#,
+            probes = probes.display(),
+            in_1h = in_1h,
+            in_4h = in_4h,
+            in_6h = in_6h,
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let status = lotar(&ws).env("LOTAR_AGY_BIN", &fake_agy).args(["agent", "run", "TEST-1", "Fix it", "--agent", "fixer"]).status().unwrap();
+    assert!(status.success());
+    wait_for("the job to pause", || !jobs(&ws, "paused").is_empty());
+    let paused = jobs(&ws, "paused").remove(0);
+    let resumes_at = paused["resumes_at"].as_str().unwrap_or_default().parse::<Timestamp>().ok();
+    assert_eq!(resumes_at, Some(in_4h), "must pick rejected gemini-5h (4h), not 91% weekly (1h) or 3p-5h (6h): {paused}");
+    let probe_count = std::fs::read_to_string(&probes).unwrap_or_default().lines().count();
+    assert_eq!(probe_count, 1, "agy usage --json must be probed once per paused job, not twice");
+}
+
+/// DEV-1032: agy 1.5.23 sends a third-party quota limit as an ordinary reply with `stopReason: end_turn`.
+/// harnessmux turns it into a `rate_limited` failure with `resets_at` from `Resets in 3h51m10s.`, and lotar
+/// pauses the job until then under provider `antigravity-3p` (summary, usage reading, and `${{agent.provider}}`).
+#[test]
+fn antigravity_recorded_third_party_quota_reply_pauses_under_antigravity_3p() {
+    const FAKE_AGY_3P_LIMIT: &str = r#"#!/bin/sh
+respond() { printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$1" "$2"; }
+while IFS= read -r line; do
+  id=$(printf '%s' "$line" | sed -nE 's/.*"id":("[^"]*"|[0-9]+).*/\1/p')
+  case "$line" in
+    *'"method":"initialize"'*)
+      respond "$id" '{"protocolVersion":1,"agentCapabilities":{"loadSession":true},"agentInfo":{"name":"Antigravity ACP Server","version":"1.5.23"},"authMethods":[]}' ;;
+    *'"method":"session/new"'*)
+      respond "$id" '{"sessionId":"agy-3p-1","configOptions":[{"id":"model","name":"Model","category":"model","type":"select","currentValue":"claude-sonnet-5-5","options":[{"value":"claude-sonnet-5-5","name":"Claude Sonnet 5.5"}]},{"id":"thought_level","name":"Thinking Level","category":"thought_level","type":"select","currentValue":"low","options":[{"value":"low","name":"Low"}]},{"id":"mode","name":"Mode","category":"mode","type":"select","currentValue":"default","options":[{"value":"default","name":"Default"}]}]}' ;;
+    *'"method":"session/set_config_option"'*)
+      respond "$id" '{"configOptions":[{"id":"model","name":"Model","category":"model","type":"select","currentValue":"claude-sonnet-5-5","options":[{"value":"claude-sonnet-5-5","name":"Claude Sonnet 5.5"}]},{"id":"thought_level","name":"Thinking Level","category":"thought_level","type":"select","currentValue":"low","options":[{"value":"low","name":"Low"}]},{"id":"mode","name":"Mode","category":"mode","type":"select","currentValue":"default","options":[{"value":"default","name":"Default"}]}]}' ;;
+    *'"method":"session/prompt"'*)
+      printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"agy-3p-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"\\n⚠ Third-party quota reached. Please switch to Gemini models or upgrade your subscription to increase your limits. Resets in 3h51m10s.\\n"}}}}\n'
+      respond "$id" '{"stopReason":"end_turn"}' ;;
+    *'"method":'*) if [ -n "$id" ]; then respond "$id" '{}'; fi ;;
+  esac
+done
+"#;
+    let ws = workspace_on(FAKE_AGY_3P_LIMIT, "[agents.antigravity]\n", "    runner: antigravity\n    model: claude-sonnet-5-5-low\n");
+    std::fs::write(
+        ws._fixtures.tasks_root.join("automation.yml"),
+        "automation:\n  rules:\n    - name: Paused\n      on:\n        job_paused:\n          comment: \"paused: ${{agent.provider}}\"\n    - name: Failed\n      on:\n        job_failed:\n          set:\n            status: HelpNeeded\n          comment: \"failed\"\n",
+    )
+    .unwrap();
+    let before = Timestamp::now().as_second();
+    // Point LOTAR_AGY_BIN at /usr/bin/false so the reset time must come from the reply text, not `agy usage --json`.
+    let status = lotar(&ws).env("LOTAR_AGY_BIN", "/usr/bin/false").args(["agent", "run", "TEST-1", "Fix it", "--agent", "fixer"]).status().unwrap();
+    assert!(status.success());
+    wait_for("the job to pause", || !jobs(&ws, "paused").is_empty());
+    let after = Timestamp::now().as_second();
+    let paused = jobs(&ws, "paused").remove(0);
+    let resumes_at = paused["resumes_at"].as_str().unwrap_or_default().parse::<Timestamp>().expect("resumes_at");
+    let delta = 3 * 3600 + 51 * 60 + 10;
+    assert!(
+        (before + delta..=after + delta + 2).contains(&resumes_at.as_second()),
+        "resumes_at {resumes_at} should be ~3h51m10s from now ({before}..{after}): {paused}"
+    );
+    let summary = paused["summary"].as_str().unwrap_or_default();
+    assert!(
+        summary.contains("antigravity-3p hit its usage limit") && summary.contains("Third-party quota reached") && summary.contains("after the reset"),
+        "{summary}"
+    );
+    assert!(jobs(&ws, "failed").is_empty(), "no job failed");
+    wait_for("the job_paused rule's comment", || comments(&ws).iter().any(|text| text == "paused: antigravity-3p"));
+    let usage = json(&ws, &["usage"]);
+    let readings = usage["readings"].as_array().expect("usage readings");
+    let rejected = readings.iter().find(|r| r["provider"] == "antigravity-3p" && r["status"] == "rejected").expect("antigravity-3p rejected reading");
+    let recorded_reset = rejected["resets_at"].as_str().unwrap_or_default().parse::<Timestamp>().expect("recorded resets_at");
+    assert_eq!(recorded_reset, resumes_at, "{rejected}");
+}
+
 /// A reset more than 7 days away isn't believed (DEV-770): the job waits the
 /// default, its note names the ignored time, and its retry completes.
 #[test]

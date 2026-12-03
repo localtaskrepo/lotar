@@ -1,10 +1,11 @@
 title: Soft-deleting a linked ticket makes task relationships check fail on every link to it
-status: Blocked
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review-after-claude'
 created: 2026-12-01T16:38:01.340168+00:00
-modified: 2026-12-03T15:56:46.041397+00:00
+modified: 2026-12-03T17:05:14.717694+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1304,9 +1305,38 @@ comments:
 - date: 2026-12-03T03:12:13.843564+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-971 yet. DEV-971 waits for DEV-988.'
+- date: 2026-12-03T17:01:22.719875+00:00
+  author: claude
+  text: 'Stalled since 2026-12-03T15:56Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-03T17:05:05.487310+00:00
+  author: claude
+  text: |-
+    Rebased onto main with the dev892 test fix; targeted checks pass, ready for the merge.
+
+    - DEV-988 closed WontDo; main fixed the test itself in `bf17ac289` (DEV-950): it now expects Merging + live-pending
+    - Rebased `agent/DEV-971` onto `4acf4c91e`, clean: new commit `d972824cb` (signed), no code changes
+    - `dev892_release_merge_done_test` and all relationships tests pass (94 tests); `npm run -s lint` passes
+  report:
+    commits:
+    - hash: d972824cb
+      what: links of soft-deleted tickets are warnings in relationships check (rebased onto main 4acf4c91e)
+    checks:
+    - command: cargo nextest run --workspace -E 'test(dev15_relationships) | test(dev892_release_merge_done) | test(relationships)'
+      result: passed
+      reason: 94 tests
+    - command: npm run -s lint
+      result: passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge agent lands agent/DEV-971
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe9cf372efc8ad2be943bf09eec161098d8ec40f3f6f3373f4516b0511e01803
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8889e0aeebe447fad3576cf0a6cea4dc1dae1b7f56fcc7fc8347cadecbea0827
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4fb3a7f41ede4d4614bb4d651a74249b4b89ad59458948e7502f69316d2e3210
 description: 'Found in DEV-968: soft delete (`delete_with_receipt`, `crates/lotar-tasks/src/services/task_service.rs`) keeps the deleted ticket''s links and their mirrors (so restore can bring them back), but `lotar task relationships check` reports every link to or from a deleted ticket as a `deleted` error. DEV-699, DEV-834, DEV-851 and DEV-854 left 16 such errors in the DEV backlog; DEV-968 removed them by hand, and `repair` refuses to delete edges. Check: soft-delete a ticket with a `related` link in a scratch workspace, run `lotar task relationships check`. Done: soft delete and check agree (e.g. check ignores or warns on links of tombstones, or repair can drop them), owner decides which.'
 tags:
 - health
@@ -2719,3 +2749,36 @@ history:
   - field: tags
     old: health, live-pending
     new: health
+- at: 2026-12-03T17:01:20.664967+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-03T17:01:20.832971+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T17:01:22.719875+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T17:01:55.186587+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4fb3a7f41ede4d4614bb4d651a74249b4b89ad59458948e7502f69316d2e3210
+- at: 2026-12-03T17:05:05.487310+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T17:05:14.717694+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

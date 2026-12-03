@@ -1,0 +1,277 @@
+title: 'Run Antigravity (Gemini 4) jobs live: sign-in, quota and usage'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T19:58:16.723199+00:00
+modified: 2026-12-04T03:44:15.249646+00:00
+comments:
+- date: 2026-12-03T20:03:55.174491+00:00
+  author: claude
+  text: 'Owner decided (2026-12-03, standards STD-540): "let''s start with a Gemini trial". Plan: Google AI Pro on his personal Google account (or the Google One plan he already pays for, if it is AI Pro). Measure the trial in tickets merged per week against Claude jobs (standards docs/evidence/finance.md); whether to move to AI Ultra 5x ($99.99) is his call after a month.'
+- date: 2026-12-03T20:06:43.693618+00:00
+  author: claude
+  text: |-
+    Owner, 2026-12-03 (staff thread): "And I know about the antigravity question and how Google handles it. At least t3 seems to be accepted right now. And if they block us because they don't like how we use it, we only spent 20 bucks on a test"
+
+    This replaces step 1. Don't stop for the terms question; he accepts the risk. Plan: Google AI Pro on his personal account. Try lotar's `t3` runner on T3's Antigravity provider first, since that is the route he says is accepted now. The direct `antigravity` runner comes second, in the same ticket. If no Antigravity sign-in works on the Mac, ask him once (HelpNeeded).
+- date: 2026-12-03T20:09:43.630658+00:00
+  author: claude
+  text: 'Owner, 2026-12-03: "okay, we''re now subscribed to pro". Google AI Pro is active on his personal Google account from 2026-12-03.'
+- date: 2026-12-03T20:10:55.545672+00:00
+  author: claude
+  text: 'Owner, 2026-12-03 (picker "Gemini builds it now (Recommended)"): Gemini 4 Neon works this ticket itself through T3''s Antigravity provider, as a delegated T3 task from the staff thread, in its own worktree, instead of the Claude fix queue (held until 12-08). Out of the queue; the staff thread reviews the result. That run also counts as the first Gemini trial result.'
+- date: 2026-12-03T20:21:23.321382+00:00
+  author: claude
+  text: 'Started 2026-12-03 on T3''s Antigravity provider, model gemini-4-neon-high, as a delegated task from the staff thread (works in its own lotar and harnessmux worktrees). Found before the start: the CLI''s ACP server is `agy acp` (harnessmux expects `agy_acp_server`); `agy models` on AI Pro also lists claude-opus-5-5 and claude-sonnet-5-5.'
+- date: 2026-12-03T20:47:45.397857+00:00
+  author: mallox
+  text: 'Worktrees created (dev-1032 in lotar and harnessmux). Probed agy 1.5.23 live: `agy acp` speaks ACP v1 with resume/load/cancel/additionalDirectories/stdio MCP, configOptions model + thought_level (low/medium/high/xhigh) + mode (default/accept-edits/auto/plan), accepts both base model IDs (gemini-4-neon) and effort-suffixed slugs (gemini-4-neon-high) from models.availableModels, reports token usage (non-cached inputTokens + cachedReadTokens + outputTokens = totalTokens, plus context usage_update), and uses PascalCase rawInput keys (CommandLine, Path) and top-level toolCall.name (e.g. run_command, mcp_<server>_<tool>). `agy usage --json` exposes 5h and weekly remaining_fraction and reset_time for Gemini and 3p model groups.'
+- date: 2026-12-03T21:23:24.437620+00:00
+  author: mallox
+  text: |-
+    Implemented and verified Antigravity (Gemini 4 Neon) live on branches dev-1032:
+    - harnessmux (`~/.t3/worktrees/harnessmux/dev-1032`, commit `3e82d7f`): fixed `[agents.antigravity]` (`agy acp`, `thought_level` effort mapping, `plan`/`accept-edits`/`auto` modes, `live = true`), split effort-suffixed model slugs like `gemini-4-neon-high` into `model` + `thought_level`, matched Antigravity's `rawInput.CommandLine`/`Path` and top-level `toolCall.name` in permission rules, classified `RESOURCE_EXHAUSTED`/`quota exhausted` as `rate_limited`, added scrubbed recording `tests/recordings/antigravity-tool-calls.jsonl` + replay/unit tests, updated README.
+    - lotar (`~/.t3/worktrees/lotar/dev-1032`, commit `86a31475c`, patched locally to the harnessmux worktree): added `agy usage --json` quota parsing & recording (`five_hour`, `seven_day`, active `3p_*`) after Antigravity jobs and on `lotar usage --refresh`, added `RESOURCE_EXHAUSTED` + compound reset duration parsing in `usage_limit.rs` with fallback to `agy usage --json` reset times, added `CommandLine`/`Path` tool summaries and `mcp_<server>_*` allow rules, updated `docs/help/agent.md` and `docs/help/usage.md`.
+    - Live E2E in scratch repo (`gemini-4-neon-high`): start, follow, LoTaR MCP server (`task_get` + `task_comment_add`), workspace auto-edit + auto-commit, `deny_commands: git push`, job log status line tokens (no cost), `lotar usage` (5h + weekly), `--session continue` resume, `lotar agent cancel`, and `lotar usage --refresh` all held.
+    - Checks: harnessmux (`cargo fmt --all --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo nextest run`, `cargo deny check`) passed; lotar (`npm run lint:agent`, `cargo deny check`, targeted `npm run test:rust:agent` on `lotar-agent`, `dev584_usage_limit_pause_test`, `dev503_harness_jobs_test`) passed. Full lotar test/UI/smoke suites not run (targeted per AGENTS.md; before merging lotar, release harnessmux and drop `[patch.crates-io]`).
+- date: 2026-12-03T21:24:25.793907+00:00
+  author: claude
+  text: |-
+    Gemini 4 Neon (T3 Antigravity, delegated from the staff thread) finished 2026-12-03 ~21:20 UTC. Branches `dev-1032`, signed:
+    - harnessmux `3e82d7f` (~/.t3/worktrees/harnessmux/dev-1032): `agy acp`, model and effort split, Antigravity tool-call names in rules, limit-hit errors, `live = true`.
+    - lotar `86a31475c` (~/.t3/worktrees/lotar/dev-1032): `lotar usage` reads `agy usage --json` (5h and weekly, Gemini and 3p buckets), quota hold on RESOURCE_EXHAUSTED, token usage in the job status line, MCP names `mcp_<server>_<tool>`. Cargo.toml has `[patch.crates-io]` to the harnessmux worktree: landing needs a harnessmux release and a version bump.
+    - Live: a lotar job on `antigravity` with gemini-4-neon-high (start, follow, MCP comment, resume, cancel, `git push` denied). Its checks passed; it didn't run the full lotar test suite, the UI tests or smoke, and didn't try the `t3` runner on Antigravity.
+    - Cost of the whole ticket: 5.6% of the AI Pro Gemini week and 22% of one 5-hour window (`agy usage --json`). The Claude/GPT bucket is separate and untouched.
+    Next: an independent review before landing.
+- date: 2026-12-03T21:31:24.032639+00:00
+  author: claude
+  text: |-
+    Review 2026-12-03 (Opus 5.5 via Antigravity, read-only): land after fixes. harnessmux nextest 101/101, targeted lotar-agent tests 25/25 passed.
+    Blocking:
+    1. Writes outside the worktree aren't refused: harnessmux agents.toml:118 maps `workspace` to agy mode `accept-edits`, so agy edits without a permission request and `confine_writes` (lotar agent_runner.rs:407, harnessmux rules.rs:45) never sees them (live logs: only 2 MCP calls and `git push` asked). The rules.rs:567 test covers a request agy never sends; docs/help/agent.md:121 claims refusal "whatever the agent". Fix: `workspace` → agy mode `default`, verify live that edits and commands both ask.
+    2. provider_usage.rs:275 records agy's `3p-*` buckets (Claude/GPT in Antigravity) under provider `antigravity`; standards scripts/credit.ts `low()` then holds all Gemini jobs when Claude-via-agy passes 90%. Fix: own provider (e.g. `antigravity-3p`) or ignore unless the job's model is in that group.
+    Before unattended workspace jobs:
+    3. agy `run_command` with `rawInput.BypassSandbox: true` (sandbox escape retry) is approved by the `allow` policy; a push the parser misses (`$GIT push`, python subprocess, gh/curl to the API) then runs with network. Also not covered: `manage_task` `send_input` (`Input`) and `run_workflow` scripts. Fix: refuse BypassSandbox at `workspace`; cover those inputs.
+    Non-blocking:
+    4. agent_job_service.rs:7109-7113 picks the earliest reset across all >90% buckets (5h rejected in 4h, weekly 91% resetting in 1h → retry after 1h, pause again). Use the latest reset of rejected readings in the job's model group; untested.
+    5. acp_map.rs:166-169 adds guessed quota texts to FAILURE_TEXTS, widening rate_limited detection for Claude/Codex replies; no recording shows agy sending them as a reply. Keep in failure::TEXTS only.
+    6. agent_runner.rs:401 `mcp_<server>_*` also matches server `git_remote` when `git` is allowed.
+    7. usage.rs:12: `lotar usage --refresh` exits 1 with no table when agy fails; print the error and show the rest.
+    8. agy usage probed twice per paused job (agent_job_service.rs:5889, 7106), each up to 10s; required `remaining_fraction` (provider_usage.rs:248) drops all readings if one bucket lacks it.
+    9. harnessmux README.md:103 tool-name text outdated; no CHANGELOG entry.
+    10. `--model gemini-4-neon-low --effort high` silently drops `low`; worth a notice event.
+    Next: Gemini 4 Neon fixes these on the same branches (amend), then a re-check.
+- date: 2026-12-03T22:07:33.230176+00:00
+  author: mallox
+  text: |-
+    Fixed all 10 review findings on branches dev-1032 (amended, signed):
+    - harnessmux `a13e1ce` (~/.t3/worktrees/harnessmux/dev-1032)
+    - lotar `03e7f3a8e` (~/.t3/worktrees/lotar/dev-1032)
+
+    Per finding:
+    1. Mapped Antigravity `workspace` to agy mode `default` (agents.toml, README, recording, docs/help/agent.md); replaced synthetic rules.rs test with SDK-round-tripped requests recorded live from `agy acp` 1.5.23; qualified docs/help/agent.md (rules apply to permission requests the agent sends; Antigravity auto-allows temp dirs).
+    2. Split Antigravity's `3p-*` (Claude/GPT) buckets onto provider `antigravity-3p` (`five_hour`/`seven_day`) while Gemini stays on `antigravity`; `Source::of` and `job_provider` route 3p models to `antigravity-3p`; documented in docs/help/usage.md that standards' credit hold (`scripts/credit.ts`) holds each provider independently by `provider`, so `antigravity-3p` never holds Gemini jobs.
+    3. Refused `run_command` with `rawInput.BypassSandbox: true` outside `full` permissions (and when `confine_writes` is set); applied `deny_commands` to `manage_task` `send_input` (`Input`) and `run_workflow` (`Script`/`ScriptPath`, checking shell lines, Python string literals, and string lists). Tested with recording-shaped requests and CLI replay.
+    4. Added `provider_usage::antigravity_rejected_reset` picking the latest reset among `rejected` readings in the job's own model group (ignoring >90% warnings and other groups); unit- and integration-tested.
+    5. Removed guessed quota texts from harnessmux `acp_map::FAILURE_TEXTS`, keeping them in `failure::TEXTS` only.
+    6. Replaced `mcp_<server>_*` wildcard on Antigravity in `agent_runner.rs` with exact `mcp_lotar_<tool>` entries for `LOTAR_MCP_JOB_TOOLS` when `lotar` is allowed (no collision between e.g. `git` and `git_remote`); updated docs/help/agent.md.
+    7. `lotar usage --refresh` now warns on stderr and still prints saved readings (text and JSON) if `agy` fails.
+    8. Cached `drive_session`'s `agy usage --json` readings on `AgentJobState` so `usage_limit_pause` probes `agy` once per paused job (verified with probe counter test); made `AgyUsageBucket::remaining_fraction` optional so a bucket lacking it is skipped instead of dropping all readings.
+    9. Updated harnessmux README.md tool-name/rules/mode text and added an `## Unreleased` CHANGELOG.md entry.
+    10. Emitted a `notice` event when `--effort` overrides an effort-suffixed model slug (e.g. `--model gemini-4-neon-low --effort high`).
+
+    Live verification (lotar job on `antigravity` runner, `gemini-4-neon-low`, `permissions: workspace`, outside `TMPDIR`):
+    - Edit inside worktree (`inside.txt`): asked permission -> allowed (`policy allow`), file created and auto-committed.
+    - Edit outside worktree (`outside.txt`): asked permission -> refused (`rule confine_writes`), file not created.
+    - Shell command (`echo live_cmd_ok` on `--session continue`): asked permission -> allowed (`policy allow`).
+    - `lotar usage`: recorded Gemini under `antigravity` (44.3% / 11.3% `allowed`) and 3p under `antigravity-3p` (91.5% `allowed_warning` / 45.8% `allowed`).
+
+    Checks passed: harnessmux `cargo fmt --all --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo nextest run`, `cargo deny check`; lotar `npm run lint:agent`, `cargo deny check`, full `npm run test:rust:agent`. Skipped lotar UI/release/hooks/seed/Playwright smoke suites (no frontend/UI/script changes).
+- date: 2026-12-03T22:12:43.255856+00:00
+  author: claude
+  text: |-
+    Re-check 2026-12-03 (Opus 5.5 in the staff thread; owner chose it over waiting for the Antigravity Claude quota). Gemini's fixes for findings 1-10 hold up: workspace now asks for edits (`default` mode), outside edits are refused, the 3p buckets are their own provider `antigravity-3p` (standards credit.ts matches providers exactly), BypassSandbox is refused below `full`, the pause takes the latest rejected reset of the job's group.
+    New finding, fixed: harnessmux started `agy acp` without `--sandbox`. Live, a workspace session's shell then reached github.com (HTTP 200) and wrote outside the worktree, so a `git push` the parser misses would have gone out. With `agy acp --sandbox` (live, same prompt): no DNS (`Could not resolve host: github.com`), a write to $HOME is `operation not permitted`; writes to the temp folders still work. agents.toml now starts `agy acp --sandbox`; test, README and CHANGELOG updated; harnessmux nextest 103/103, clippy, fmt passed. Amended: harnessmux 4163616 (lotar 03e7f3a8e unchanged).
+    Trade-off: Antigravity jobs at workspace have no network at all (no cargo or npm fetches), stricter than Claude's sandbox, which only blocks the git hosts.
+    Not verified live: the rebuilt binary with the built-in table (agy was uninstalled from the Mac at ~14:11 PST, between the probe and this check; the probe used the same command line via a user agents.toml).
+- date: 2026-12-03T22:16:13.470883+00:00
+  author: claude
+  text: |-
+    Live check of the rebuilt harnessmux (4163616), 2026-12-03 ~14:15 PST, with T3's Antigravity 1.5.23 as `agy`: `agy acp --sandbox` is too strict to land. In a workspace session the shell can't write the worktree at all (`operation not permitted: inside.txt`, `mkdir: target`), can't read ~/.gitconfig.local (so no git commit), has no DNS; only the temp folders are writable. Same with the repo under $HOME (agy trustedWorkspaces = /Users/mallox) and with `--add-dir <repo>`. So neither state lands: without `--sandbox` the shell reaches github.com and writes anywhere (rules only), with it a job can't build or commit.
+    Next: find how agy's terminal sandbox takes writable roots and network rules (binary strings mention `sandboxRoots`, `sandbox_mode`, `SandboxProxy`, settings.json), aiming for: worktree and add-dirs writable, toolchain caches usable, git hosts blocked. Owner decides if no such setting exists.
+- date: 2026-12-03T22:34:00.801911+00:00
+  author: claude
+  text: |-
+    Recorded limit hit, 2026-12-03 22:33Z (owner-approved credits test, agy 1.5.23, claude-sonnet-5-5-low, harnessmux 4163616): when the Claude/GPT 5-hour bucket is at 0, agy sends the limit as an ordinary reply and ends the turn normally (`stopReason: end_turn`), so harnessmux reports `turn.finished` and exit 0, not rate_limited:
+    `\n⚠ Third-party quota reached. Please switch to Gemini models or upgrade your subscription to increase your limits. Resets in 3h51m10s.\n`
+    To fix before landing: add `Third-party quota reached` to acp_map FAILURE_TEXTS (this is the recording finding 5 asked for), parse the `Resets in 3h51m10s` duration as the reset, and add the line to the antigravity recording. The Gemini bucket's wording at 0 is still unrecorded (likely similar). No AI credits were used: further turns returned the same reply.
+- date: 2026-12-03T22:57:19.000984+00:00
+  author: mallox
+  text: |-
+    Research on Antigravity 1.5.23 terminal sandbox (exebox / macOS Seatbelt) in `agy acp`:
+
+    1. Why `agy acp --sandbox` mounted the worktree read-only: `backend.PermissionGrantsFor` only emits `write_file(<workspace>)` when `allowWorkspaceWrites` is true. `populatePermissionConfig` passes false, so `default` and `accept-edits` modes only grant `read_file(<cwd>)` (making `<cwd>` read-only in Seatbelt). Only `auto` mode (`AutoModeToolConfig`) passes true (which is why T3 Code works without `--sandbox`), but `auto` mode skips ACP `session/request_permission` for sandboxed and safe-classified bypass commands.
+    2. Why `settings.json` didn't help: `agy acp` unmarshals only 5 keys (`toolPermission`, `enableTerminalSandbox`, `allowNonWorkspaceAccess`, `useG1Credits`, `includeDefaultCustomizations`) and its in-memory `settingsProvider` stubs `GetGlobalPermissionGrants() -> nil` and `GetSandboxProxy() -> zero`. ACP `session/new` (`cwd`, `additionalDirectories`, `_meta`) has no sandbox or network settings.
+    3. Working mechanism (verified live): `CliSettingsStore.GetProjectPermissionGrants` STILL reads `<gemini-dir>/config/projects/default-cli-project.json` (proto `exa.project_pb.Project`, field `permissionGrants.permissionGrants.{allow,deny,ask}`). Starting `agy acp --sandbox --gemini-dir <per-session-dir> --app-data-dir antigravity-cli` keeps macOS Keychain OAuth working and feeds per-session grants into `exebox`, while `mode = default` keeps every `run_command` prompting harnessmux.
+    4. Verified live results with per-session `default-cli-project.json`:
+       - `write_file(<cwd>)`, `write_file(<add-dir>)`, and `write_file(<git-dir>)` (required because `exebox` otherwise marks `<cwd>/.git` read-only; for worktrees use the main repo `.git`) make worktree, add-dirs, and `git add`/`git commit -c commit.gpgsign=false` work (outside writes stay `Operation not permitted`; `~/.ssh`/`~/.npmrc`/`~/.cargo/credentials*` stay denied).
+       - `read_file(~/.gitconfig.local)` makes `~/.gitconfig.local` readable (`~/.gitconfig` is already readable by default; note `opgate-ssh-sign` still fails inside the sandbox because `~/.ssh/opgate-agent.sock` is denied by Seatbelt).
+       - `write_file(~/.cargo/registry)`, `write_file(~/.cargo/git)`, `write_file(~/.npm/_cacache)` make caches writable while keeping credentials denied.
+       - Network: `command.SandboxConfig` only has `AllowedDomains` (no `DeniedDomains`). `read_url(*)` + `deny read_url(github.com)` does NOT block github.com (returns 200). An explicit `read_url(<host>)` allowlist (e.g. `index.crates.io`, `static.crates.io`, `registry.npmjs.org`) starts Antigravity's built-in localhost HTTP proxy (`HTTPS_PROXY=http://127.0.0.1:<port>`), returns 200 for listed registries, rejects `github.com`/`gitlab.com`/`bitbucket.org` with HTTP 403 (`not allowed by policy`), and blocks SSH/DNS/raw TCP at Seatbelt.
+    5. Recommendation for harnessmux: for Antigravity at `workspace` permissions, materialize a per-session `--gemini-dir` containing `config/projects/default-cli-project.json` with `write_file` for cwd, add-dirs, git dir, and toolchain caches, `read_file` for `~/.gitconfig.local` (if present), and either no `read_url` (offline) or an explicit registry allowlist (`index.crates.io`, `static.crates.io`, `registry.npmjs.org`, etc.), keeping `--sandbox` and `mode = default`.
+- date: 2026-12-03T22:58:58.027127+00:00
+  author: claude
+  text: 'Owner decision 2026-12-03, network for Antigravity jobs below `full`: "Package registries" — crates.io and npm only (index.crates.io, static.crates.io, crates.io, registry.npmjs.org); git hosts and SSH blocked. Approach from comment #14: per-session `--gemini-dir` with `config/projects/default-cli-project.json` grants, `--sandbox`, mode `default`. Next: Gemini implements it plus the recorded limit reply (comment #13), amends both commits, verifies live.'
+- date: 2026-12-03T23:59:58.350584+00:00
+  author: claude
+  text: '2026-12-03 23:59Z: the implementation run (comment #15''s next step) stopped when the Gemini 5-hour window ran out. Recorded Gemini limit reply, same shape as the 3p one: `⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 1h20m42s.` (also cover this text, under provider `antigravity`). State: harnessmux has uncommitted new tests in src/agents.rs and tests/cli.rs (+148 lines), lotar untouched; HEADs still 4163616 / 03e7f3a8e. Gemini week 74% left; the 5-hour window resets 2026-12-04T01:20Z, then a new run continues from the worktree.'
+- date: 2026-12-04T02:47:22.104233+00:00
+  author: mallox
+  text: |-
+    Implemented the final two DEV-1032 items on dev-1032 (amended, signed):
+    - harnessmux a0ad1cf (~/.t3/worktrees/harnessmux/dev-1032)
+    - lotar 0d7124a77 (~/.t3/worktrees/lotar/dev-1032)
+
+    1. Sandbox grants: below `full`, harnessmux launches `agy acp --sandbox --gemini-dir <state>/sessions/<name>/gemini --app-data-dir antigravity-cli` with per-session `config/projects/default-cli-project.json` grants: at `workspace`, `write_file` for cwd, add-dirs, and git common dir; at both `read-only` and `workspace`, `read_file(~/.gitconfig.local)` and `write_file` for ~/.cargo/registry, ~/.cargo/git, ~/.npm/_cacache when present, plus `read_url` for `agents.toml` `sandbox_hosts` (index.crates.io, static.crates.io, crates.io, registry.npmjs.org). `full` keeps today's behaviour. Updated README, CHANGELOG, and docs/help/agent.md (stricter registry-only network, unsigned-only commits inside sandbox with host commits by lotar, and macOS `CARGO_HTTP_CAINFO="$SSL_CERT_FILE"` note for agy's proxy CA).
+    2. Quota limit replies: added `Third-party quota reached` (recorded comment #13) plus `Individual quota reached` and `You have exhausted your quota on this model` (from agy 1.5.23 binary strings/changelog) to harnessmux `acp_map` (`FAILURE_TEXTS` and `LAST_PARAGRAPH_FAILURES`), `failure::TEXTS`, and lotar `usage_limit::LIMIT`. Parsed relative `Resets in <duration>` (including `3h51m10s`) into `resets_at` in harnessmux and lotar, ensured lotar pauses under `antigravity-3p` (summary, usage.json, `${{agent.provider}}`), appended the quota exchanges to `tests/recordings/antigravity-tool-calls.jsonl`, and tested end to end via `replay` and lotar's pause integration suite.
+
+    Live verification (gemini-4-neon-low, workspace permissions, scratch git worktree under ~/.t3/scratch, cleaned up after, ~/.gemini untouched):
+    - harnessmux: shell write inside worktree succeeded; `git add` + unsigned `git commit` succeeded; shell write outside worktree failed (`operation not permitted`); `curl https://index.crates.io/config.json` returned 200; `curl https://github.com/` returned 403; `git push` denied by `rule deny_commands git push`; every `run_command` sent a permission request; `kill -9` owner + `harnessmux resume` + second turn resumed the same `agent_session` and remembered the turn-1 code word.
+    - lotar job: wrote file inside worktree and auto-committed with a valid host signature; `cargo search serde --limit 1` failed with TLS CA error until `CARGO_HTTP_CAINFO="$SSL_CERT_FILE"` was passed (agy's MITM proxy sets `SSL_CERT_FILE`/`CURL_CA_BUNDLE`/`npm_config_cafile` but not `CARGO_HTTP_CAINFO`), with which `cargo search serde --limit 1` succeeded (`serde = "1.0.229"`).
+
+    Checks passed: harnessmux `cargo fmt --all --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo nextest run`, `cargo deny check`; lotar `npm run lint:agent`, `cargo deny check`, `npm run test:rust:agent`. Skipped lotar UI/release/hooks/seed/Playwright smoke suites (no frontend/UI/script changes).
+- date: 2026-12-04T02:48:48.448699+00:00
+  author: claude
+  text: |-
+    Re-check 2026-12-04 (Opus 5.5, staff thread) of the Gemini amendments: harnessmux a0ad1cf, lotar 0d7124a77. Read the diff. Below `full`, harnessmux writes the per-session grants under `<state>/sessions/<name>/gemini` and removes them with the session. At `full` and in replay nothing changes. The site list lives in agents.toml. The quota replies become rate_limited with `Resets in` parsed into the reset time, tested through `replay`; lotar pauses under antigravity-3p for the third-party text. Gemini's live results cover every point in the brief. Its checks passed in both repos, minus lotar's UI, release, hooks, seed and smoke suites (nothing changed there).
+    One gap, filed in harnessmux: inside the sandbox, cargo can't reach crates.io until the command sets CARGO_HTTP_CAINFO="$SSL_CERT_FILE" (agy's proxy certificate), so a job that needs a crate that isn't cached yet fails to build. npm and curl work. Not a landing blocker: today's state has no network at all.
+    Note: a second, duplicate run worked in the same harnessmux worktree between 01:25 and 01:43Z (T3 had already resumed the stopped run on its own). It stopped; I removed its duplicate agents.toml lines before the amend.
+    Next: the owner decides on landing.
+- date: 2026-12-04T03:31:59.073434+00:00
+  author: claude
+  text: 'Owner decision 2026-12-04 (picker): "Land it". Merge harnessmux, release 0.6.0, bump lotar to it and merge lotar; no lotar release or install. The cargo-in-sandbox gap is harnessmux HARN-45. Done: harnessmux 3ffbe18 (DEV-1032 a0ad1cf + Release 0.6.0), main and tag v0.6.0 pushed; lotar waits for crates.io.'
+- date: 2026-12-04T03:44:15.249646+00:00
+  author: claude
+  text: 'Landed 2026-12-04: lotar 505f328bb on main (harnessmux 0.6.0 from crates.io, path patch removed). Checks: lint:agent, test:rust:agent (2765 passed), cargo deny. Live once the next lotar release is installed. Follow-up: harnessmux HARN-45 (cargo inside the sandbox).'
+description: |-
+  Owner, 2026-12-03 (staff thread, on standards STD-540, where to get more AI capacity): "but we can run antigravity if we want to through t3, and then we can just build support for antigravity which we should anyway file as a feature ticket to lotar."
+
+  ## Now
+  - harnessmux has an `antigravity` agent (`agy_acp_server`) built from Google's docs, marked "not run live" (harnessmux README, agents.toml; docs/agent-cli-research.md). lotar lists the `antigravity` runner (docs/help/agent.md). T3 Code has an Antigravity provider, switched off on this Mac.
+  - `~/.gemini/` and `~/.antigravity/` exist on the Mac, so an Antigravity sign-in may already be there.
+
+  ## Do
+  1. Check Google's current Antigravity terms and FAQ (antigravity.google/docs) on whether a consumer Google AI Pro or Ultra login (`auth.type: oauth-personal`) may run `agy` headless jobs that another tool queues. Forum answers disagree (discuss.ai.google.dev, 2026). If it's not clearly allowed, comment what you found and ask the owner one question before running anything on his account. A Gemini API key is metered and only for testing.
+  2. Run a real lotar job on the `antigravity` runner with Gemini 4 Neon in a test repo: start, follow, resume, cancel, permissions, MCP (lotar's own server). Fix what breaks, here or in harnessmux, and mark the agent `live = true` once it holds.
+  3. Quota: let `lotar usage` read Antigravity's 5-hour and weekly limits (or its limit-hit errors), so the credit hold (standards scripts/credit.ts) can hold and release it like Claude and Codex.
+  4. Usage: put the job's tokens (it reports tokens, no cost) in the job log's status line, as Codex does.
+
+  ## Done when
+  - One lotar job on `antigravity` ran end to end with Gemini 4 Neon, the agent is marked live, and `lotar usage` shows its window or says why it can't.
+  - The terms question is answered on this ticket, with sources.
+history:
+- at: 2026-12-03T19:58:17.318381+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T20:03:55.174491+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T20:06:43.693618+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T20:09:43.630658+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T20:10:55.493389+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: claude
+- at: 2026-12-03T20:10:55.545672+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T20:21:23.321382+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T20:47:45.397857+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T20:47:46.358645+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-12-03T21:23:24.437620+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T21:24:25.793907+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T21:31:24.032639+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T22:07:33.230176+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T22:12:43.255856+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T22:16:13.470883+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T22:34:00.801911+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T22:57:19.000984+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-03T22:58:58.027127+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T23:59:58.350584+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T02:47:22.104233+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-04T02:48:48.448699+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T03:31:59.073434+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-04T03:44:14.907803+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done
+- at: 2026-12-04T03:44:15.249646+00:00
+  actor: claude
+  changes:
+  - field: comment_added

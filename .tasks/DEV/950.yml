@@ -1,11 +1,10 @@
 title: 'Automation: a condition on open questions, so a rule fires when the last open question is answered'
-status: Blocked
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: none
 created: 2026-11-29T21:12:23.066224+00:00
-modified: 2026-12-03T15:56:57.095497+00:00
+modified: 2026-12-03T16:55:44.518947+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -243,6 +242,15 @@ comments:
 - date: 2026-12-03T02:26:15.421338+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-950 yet. DEV-950 waits for DEV-960.'
+- date: 2026-12-03T16:55:31.143980+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: bf17ac2894a7060c1e9c0a7a9c8873d08cbb9b63
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c11d25231f35136ec35922d385a8eb8b7be8bda80d37e15ad7bbb265624a199
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f9bbde4aceb9aed674f33cd3ab9381f2416475df2c9b42789ea3e90710f696f
@@ -263,8 +271,6 @@ description: |-
   - [ ] A rule with `current: { questions: { open: 0 } }` on `commented` fires on the answer to the last open question and not on the earlier ones; a test covers it, also with a withdrawn question.
   - [ ] `lotar automation simulate` and `lotar config validate` know the condition.
   - [ ] docs/help/automation.md (Comment conditions) and comment.md describe it.
-tags:
-- live-pending
 history:
 - at: 2026-11-29T21:12:30.429318+00:00
   actor: claude
@@ -687,3 +693,24 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-996","DEV-1004","DEV-997","DEV-972","DEV-1002"]}'
     new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-996","DEV-1004","DEV-997","DEV-972","DEV-1002","DEV-1016"]}'
+- at: 2026-12-03T16:55:31.143980+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:55:31.385797+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-03T16:55:44.341021+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: none
+- at: 2026-12-03T16:55:44.518947+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

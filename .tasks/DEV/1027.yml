@@ -1,0 +1,57 @@
+title: Automation status notes go to an event log outside git, shown on the Timeline, not into the ticket file
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T19:26:14.779372+00:00
+modified: 2026-12-03T19:26:51.702660+00:00
+relationships:
+  related:
+  - DEV-1001
+  - DEV-1025
+  - standards:STD-539
+  - qis:QIS-280
+description: |-
+  **Found** by claude in QIS-280, 2026-12-03 (proposal approved by Ravi in that thread: "File as proposed"). Ravi: "Some of it feels like log data that should go somewhere else and not into the git history."
+
+  In quarter-inch-studio's `.tasks/QIS` (2.5 MB), `automation` wrote 457 KB of the 1.2 MB of comments. Most are status notes, not record:
+  - "The @fix job waits for its open prerequisites: …" (130)
+  - "Automation rule '…' told no agent on … yet" (134)
+  - "Automation rule 'Jobs: set up the worktree' skipped …", "Paused, not failed: the job …", "Automation rule 'Waiting: drop the workspace build output' …"
+  - "Waited N min for the machine's check lock …", "lotar's merge needs the merge agent: …" (check output, up to 17 KB each)
+
+  Job logs already live on disk outside git (`lotar agent list-jobs`), so the place exists.
+
+  **Check:** run an automation rule that waits on a prerequisite; the ticket file does not change, and the Timeline (CLI `task timeline`, web) shows the note.
+
+  **Done when:**
+  - [ ] An automation action can write an event (a note on the ticket's event log, kept beside the job logs, outside git) instead of a comment; `task timeline` and the web Timeline show events next to comments.
+  - [ ] lotar's own status notes (prerequisite waits, rule skips, pauses, lock waits, merge check output) go to the event log; a note that needs a person (a question, a hand-off, a failure someone must act on) stays a comment.
+  - [ ] Docs (`docs/help/automation.md`) say what goes where.
+
+  Related: DEV-1025 (repeated identical comments), DEV-1001 (relationship history), STD rules review.
+history:
+- at: 2026-12-03T19:26:16.393086+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1001","DEV-1025"]}'
+- at: 2026-12-03T19:26:16.868565+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T19:26:50.456848+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-1025"]}'
+    new: '{"related":["DEV-1001","DEV-1025","standards:STD-539"]}'
+- at: 2026-12-03T19:26:51.702660+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-1025","standards:STD-539"]}'
+    new: '{"related":["DEV-1001","DEV-1025","standards:STD-539","qis:QIS-280"]}'

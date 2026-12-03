@@ -1,0 +1,35 @@
+title: 'Agent jobs deadlock on max_parallel_jobs: 5 started DEV jobs each wait for a free slot they hold themselves'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T22:51:29.796148+00:00
+modified: 2026-12-03T22:51:31.245481+00:00
+relationships:
+  related:
+  - DEV-138
+  - DEV-900
+  - DEV-968
+  - DEV-974
+  - DEV-979
+description: |-
+  Found 2026-12-03 22:50 UTC (status overview in standards). lotar agent list-running in lotar shows 5 jobs running since 17:02-17:05 UTC (job-20261203T170221.258Z-11 DEV-979, -12 DEV-968, -14 DEV-900, -15 DEV-138, -16 DEV-974), owner process 81900 (lotar agent worker), pid 0. Each log ends minutes after start with 'Runs on this Mac, not on dyson: `t3 project add` failed there: no error output', then 'Waits for a slot on this Mac: waiting for a free slot (5 of DEV's agent.worktree.max_parallel_jobs 4 running)' and nothing since. The jobs counted as running are the waiting jobs themselves, so none ever runs and they block the queue (lotar agent queue: Running 5, Queued 45).
+  Check: lotar agent list-running; lotar agent logs <job> | tail -2.
+  Done when: a job waiting for a slot does not count against max_parallel_jobs (or the fallback from dyson reserves a slot before it starts), the five jobs either run or go back to the queue, and why `t3 project add` fails on dyson without output is found or filed.
+tags:
+- health
+custom_fields:
+  finding: status-overview:slot-deadlock
+history:
+- at: 2026-12-03T22:51:30.722259+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979"]}'
+- at: 2026-12-03T22:51:31.245481+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

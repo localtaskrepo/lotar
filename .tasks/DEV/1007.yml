@@ -1,11 +1,10 @@
 title: 'Agent queue: listing can wake a host when local slots are full'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-02T22:07:43.765576+00:00
-modified: 2026-12-03T13:13:56.620819+00:00
+modified: 2026-12-03T16:56:44.545336+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -154,6 +153,15 @@ comments:
 - date: 2026-12-03T07:45:31.277494+00:00
   author: automation
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-03T16:56:33.388502+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 6c572ac1ea50cb7011e15ef9b1d7fe4ec687a0bd
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb0c8076d868c7ec2d44215edbf26a09946721b628d2edc27f8bb01978861660
 releases:
@@ -164,7 +172,6 @@ description: |-
   Done when a fake host test shows listing never calls the wake hook on either path, and dispatch can still wake the host when appropriate.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: agent-hosts:wake-from-listing
 history:
@@ -267,3 +274,24 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1004","DEV-1003","DEV-1009","DEV-997"]}'
     new: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1004","DEV-1003","DEV-1009","DEV-997","DEV-1002"]}'
+- at: 2026-12-03T16:56:33.388502+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:56:33.521685+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-03T16:56:44.412483+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-03T16:56:44.545336+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

@@ -255,7 +255,11 @@ pub enum Commands {
 
     /// Each provider's newest usage-limit reading from agent jobs: used
     /// share per window and its reset time
-    Usage,
+    Usage {
+        /// Poll installed CLIs that expose live quota (such as Antigravity's `agy usage --json`) and update `usage.json` before printing
+        #[arg(long)]
+        refresh: bool,
+    },
 
     /// Git integration helpers (hooks, status checks)
     Git {

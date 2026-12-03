@@ -1,11 +1,10 @@
 title: Check lock stays held after its merge job ended, so every full test run waits
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T16:24:16.197748+00:00
-modified: 2026-12-03T13:19:51.350033+00:00
+modified: 2026-12-03T16:56:32.593674+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -553,6 +552,15 @@ comments:
 - date: 2026-12-03T12:20:34.520457+00:00
   author: automation
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-03T16:56:17.193274+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: f41b5a4478f22850e98d0875965c9fb66f857324
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9cf62be095ebd9140f0891d1258506529e861ab8f5175835ac70082290a4419
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0daa0647a8720d0f5157f7a3f552b389b2c970622854d0339a3f915907466d7
@@ -589,7 +597,6 @@ description: |-
 tags:
 - agents
 - health
-- live-pending
 custom_fields:
   finding: fresh-credits:check-lock-held-after-job
 history:
@@ -1030,3 +1037,24 @@ history:
   changes:
   - field: releases
     new: '#19'
+- at: 2026-12-03T16:56:17.193274+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:56:17.413621+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-03T16:56:32.459154+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-03T16:56:32.593674+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, health, live-pending
+    new: agents, health

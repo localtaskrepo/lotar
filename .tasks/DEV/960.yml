@@ -1,11 +1,10 @@
 title: Release v0.16.6
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: codex
-assignee: '@fix'
 created: 2026-11-30T22:19:22.462510+00:00
-modified: 2026-12-03T16:38:54.855087+00:00
+modified: 2026-12-03T16:56:25.895004+00:00
 relationships:
   blocks:
   - DEV-975
@@ -18,14 +17,15 @@ relationships:
   - DEV-963
   - DEV-967
   - DEV-1013
-  - DEV-1001
-  - DEV-1025
   related:
   - DEV-958
   - DEV-1014
   - DEV-820
   - DEV-1015
   - DEV-1001
+  - DEV-989
+  - DEV-1025
+  - DEV-1026
 comments:
 - date: 2026-12-03T02:26:06.276615+00:00
   author: triage
@@ -276,6 +276,46 @@ comments:
     - Patch release needs no OK (owner 2026-11-22, `docs/decisions/2026-11-22-releases.md`).
     - Run `47137480116`: `gh run rerun 47137480116 --failed`, watch that the macOS sign and notarize jobs get a runner. Don't change the tag `v0.16.6`.
     - Then finish: publish, `brew upgrade lotar`, verify version and signature, close this ticket.
+- date: 2026-12-03T16:54:48.965503+00:00
+  author: claude
+  text: |-
+    Step 5: Release run green on attempt 4; every job succeeded.
+
+    - `gh run rerun 47137480116 --failed`: both `Sign and notarize macOS` jobs got runners and passed. So did upload, release page, npm, crates, deb/rpm, Scoop, Homebrew tap and Docker.
+    - Before the rerun I checked: no other repo in the org had runs queued that could hold the macOS runners. Attempts 1 to 3 looked like a GitHub-side shortage.
+- date: 2026-12-03T16:55:23.099649+00:00
+  author: claude
+  text: |-
+    Step 6: 0.16.6 installed here; signed and notarized.
+
+    - `brew upgrade lotar` installed it; `lotar --version` prints `lotar 0.16.6`.
+    - `codesign -dv` on `/opt/homebrew/Cellar/lotar/0.16.6/bin/lotar` shows `Developer ID Application: Ravi Gairola (3HKD37M482)`. `codesign --verify --strict` passes. `spctl -a -t install` reports `Notarized Developer ID`.
+- date: 2026-12-03T16:56:10.972650+00:00
+  author: claude
+  text: |-
+    Steps 7–8: DEV-960 closed; next release ticket DEV-1026 and record 0.16.7 opened.
+
+    - `lotar status DEV-960 Done` takes effect when this job ends. That fires `unblocked` for the tickets still Blocked on it (DEV-975, with @fix). I could not check the handoff from inside the job.
+    - Created [DEV-1026](https://lotar.pyxzl.net/task/DEV-1026) "Release v0.16.7" (assigned to mallox), `lotar release create 0.16.7`, `lotar release add 0.16.7 DEV-1026`.
+    - DEV-989 ``, DEV-1001 `f2cdb832b` and DEV-1025 `dfa11dd0d` merged after tag `v0.16.6` (`git log v0.16.6..origin/main`), so they aren't in 0.16.6. Moved them to record 0.16.7, and their `depends-on` now points at DEV-1026 instead of DEV-960.
+  report:
+    checks:
+    - command: gh run view 47137480116
+      result: passed
+      reason: all jobs green on attempt 4
+    - command: brew upgrade lotar; lotar --version
+      result: passed
+      reason: 0.16.6
+    - command: codesign --verify --strict; spctl -a -t install
+      result: passed
+      reason: Notarized Developer ID
+    - command: waiting tickets assigned after Done
+      result: not_run
+      reason: Done applies when this job ends
+    next: DEV-1026 releases 0.16.7 with DEV-989, DEV-1001, DEV-1025
+- date: 2026-12-03T16:56:15.458586+00:00
+  author: claude
+  text: 'Correction: DEV-989''s commit, after the tag, is `4acf4c91e`.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4891389de1a57fe23b04815b94efea2c2ec2b9474b18656eaf1b00a4b8e34d38
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93f140676c7194f5f64bd0a0220083611bf60b430cff42711b912bdf0ea61e60
@@ -607,3 +647,63 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-03T16:45:41.246155+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1001","DEV-1025"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1001","DEV-1025"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+- at: 2026-12-03T16:50:36.198935+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1001","DEV-1025"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1001","DEV-1025","DEV-989"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+- at: 2026-12-03T16:54:48.965503+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:55:23.099649+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:55:53.448794+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1001","DEV-1025","DEV-989"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1025","DEV-989"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+- at: 2026-12-03T16:55:55.902484+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-1025","DEV-989"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-989"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+- at: 2026-12-03T16:56:08.906688+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013","DEV-989"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+- at: 2026-12-03T16:56:10.972650+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:56:11.365554+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967","DEV-1013"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015","DEV-1001","DEV-989","DEV-1025","DEV-1026"]}'
+- at: 2026-12-03T16:56:15.458586+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:56:25.895004+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

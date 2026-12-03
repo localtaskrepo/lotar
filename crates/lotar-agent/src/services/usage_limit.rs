@@ -31,7 +31,7 @@ const MAX_WAIT_SECONDS: i64 = 7 * 24 * 3600;
 #[expect(clippy::expect_used, reason = "a literal pattern, covered by the tests")]
 static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)usage limit|rate limit|hit your limit|-hour limit|weekly limit|quota exceeded|exceeded your current quota|insufficient_quota|too many requests|try again at",
+        r"(?i)usage limit|rate limit|hit your limit|-hour limit|weekly limit|quota exceeded|exceeded your current quota|insufficient_quota|too many requests|try again at|resource[_ ]exhausted|quota exhausted|exhausted your capacity|third-party quota reached|individual quota reached|exhausted your quota on this model",
     )
     .expect("limit pattern")
 });
@@ -142,8 +142,15 @@ static TRY_AT: LazyLock<Regex> = LazyLock::new(|| {
 static RESETS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)resets (?:at )?(\d{1,2})(?::(\d{2}))? ?([ap]m)(?: \(([A-Za-z_]+/[A-Za-z_/]+)\))?").expect("resets pattern"));
 #[expect(clippy::expect_used, reason = "literal patterns, covered by the tests")]
-static TRY_IN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)(?:try again|retry|resets) in (\d+) ?(s|sec|second|m|min|minute|h|hr|hour)s?\b").expect("try-again-in pattern"));
+static TRY_IN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:try again|retry|resets?|refresh(?:es)?) (?:in|after) ((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?:[,\s]+(?:and\s+)?)?)+)\b",
+    )
+    .expect("try-again-in pattern")
+});
+#[expect(clippy::expect_used, reason = "literal patterns, covered by the tests")]
+static DURATION_PART: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(\d+)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)").expect("duration part pattern"));
 
 /// The reset time a limit line names, if any.
 fn reset_time(line: &str, now: Timestamp, zone: &TimeZone) -> Option<Timestamp> {
@@ -175,14 +182,23 @@ fn reset_time(line: &str, now: Timestamp, zone: &TimeZone) -> Option<Timestamp> 
         return if reset <= now { zone.to_timestamp(at.tomorrow().ok()?).ok() } else { Some(reset) };
     }
     if let Some(caps) = TRY_IN.captures(line) {
-        let count: i64 = caps[1].parse().ok()?;
-        let unit = caps[2].to_ascii_lowercase();
-        let seconds = match unit.chars().next()? {
-            'h' => count.saturating_mul(3600),
-            'm' => count.saturating_mul(60),
-            _ => count,
-        };
-        return now.saturating_add(SignedDuration::from_secs(seconds)).ok();
+        let mut seconds = 0_i64;
+        let mut matched = false;
+        for part in DURATION_PART.captures_iter(&caps[1]) {
+            let count: i64 = part[1].parse().ok()?;
+            let unit = part[2].to_ascii_lowercase();
+            let factor = match unit.chars().next()? {
+                'd' => 86_400,
+                'h' => 3_600,
+                'm' => 60,
+                _ => 1,
+            };
+            seconds = seconds.saturating_add(count.saturating_mul(factor));
+            matched = true;
+        }
+        if matched {
+            return now.saturating_add(SignedDuration::from_secs(seconds)).ok();
+        }
     }
     None
 }
@@ -238,6 +254,22 @@ mod tests {
         assert_eq!(at("usage limit reached, resets 2026-11-18T12:30:00Z"), Some("2026-11-18T12:30:00Z".parse().expect("timestamp")));
         assert_eq!(at("Claude AI usage limit reached|1795089600"), Timestamp::from_second(1_795_089_600).ok());
         assert_eq!(at("429 Too Many Requests: try again in 20 minutes"), Some("2026-11-18T10:20:00Z".parse().expect("timestamp")));
+        assert_eq!(
+            at("RESOURCE_EXHAUSTED: You have exhausted your capacity on this model. Your quota will reset after 4h32m."),
+            Some("2026-11-18T14:32:00Z".parse().expect("timestamp"))
+        );
+        assert_eq!(at("Model quota exhausted, resets in 4 hours, 43 minutes."), Some("2026-11-18T14:43:00Z".parse().expect("timestamp")));
+        assert_eq!(
+            at("\n⚠ Third-party quota reached. Please switch to Gemini models or upgrade your subscription to increase your limits. Resets in 3h51m10s.\n"),
+            Some("2026-11-18T13:51:10Z".parse().expect("timestamp"))
+        );
+        assert_eq!(
+            at("⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 1h20m42s."),
+            Some("2026-11-18T11:20:42Z".parse().expect("timestamp"))
+        );
+        let model_exhausted = find_in(["\n⚠ You have exhausted your quota on this model.\n"], now(), &berlin()).expect("limit");
+        assert_eq!(model_exhausted.line, "⚠ You have exhausted your quota on this model.");
+        assert_eq!(model_exhausted.resets_at, None);
     }
 
     #[test]

@@ -388,13 +388,23 @@ fn session_rules(profile: &AgentProfileDetail) -> harnessmux::Rules {
     let workspace = profile.permissions.unwrap_or_default() == AgentPermissions::Workspace;
     let tools = profile.tools.as_ref();
     let servers = profile.mcp.as_ref().map(|mcp| mcp.allow.as_slice()).unwrap_or_default();
+    let antigravity = profile.runner.parse::<AgentRunnerKind>() == Ok(AgentRunnerKind::Antigravity);
     harnessmux::Rules {
         deny_commands: if workspace { vec!["git push".to_string()] } else { Vec::new() },
         allow_tools: tools
             .map(|tools| tools.allowed.clone())
             .unwrap_or_default()
             .into_iter()
-            .chain(servers.iter().map(|server| format!("mcp__{server}__*")))
+            .chain(servers.iter().flat_map(|server| {
+                let mut patterns = vec![format!("mcp__{server}__*")];
+                // Antigravity flattens MCP tool names with single underscores (`mcp_<server>_<tool>`), so a
+                // wildcard `mcp_<server>_*` would collide with other servers sharing a prefix (`git` vs
+                // `git_remote`). Expand LoTaR's known job tools explicitly; other servers belong in `tools.allowed`.
+                if antigravity && server == "lotar" {
+                    patterns.extend(LOTAR_MCP_JOB_TOOLS.iter().map(|tool| format!("mcp_lotar_{tool}")));
+                }
+                patterns
+            }))
             .collect(),
         deny_tools: tools.map(|tools| tools.disallowed.clone()).unwrap_or_default(),
         confine_writes: workspace,
@@ -611,6 +621,16 @@ mod tests {
         detail.permissions = Some(AgentPermissions::Full);
         let full = session_profile(&detail, HashMap::new()).unwrap();
         assert!(full.rules.deny_commands.is_empty() && !full.rules.confine_writes);
+
+        let mut agy = profile("antigravity");
+        agy.mcp = Some(crate::config::types::AgentMcpConfig { allow: vec!["lotar".into(), "git".into()], ..Default::default() });
+        let agy_session = session_profile(&agy, HashMap::new()).unwrap();
+        let lotar_get = serde_json::json!({"toolCall": {"kind": "other", "name": "mcp_lotar_task_get", "title": "Run mcp_lotar_task_get"}});
+        assert_eq!(agy_session.rules.decide(&lotar_get, &roots).map(|(allow, _)| allow), Some(true));
+        let lotar_other = serde_json::json!({"toolCall": {"kind": "other", "name": "mcp_lotar_extra_delete", "title": "Run mcp_lotar_extra_delete"}});
+        assert_eq!(agy_session.rules.decide(&lotar_other, &roots), None, "lotar allow must not match another server");
+        let git_remote = serde_json::json!({"toolCall": {"kind": "other", "name": "mcp_git_remote_push", "title": "Run mcp_git_remote_push"}});
+        assert_eq!(agy_session.rules.decide(&git_remote, &roots), None, "mcp.allow [git] must not match server git_remote");
     }
 
     #[test]

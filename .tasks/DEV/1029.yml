@@ -1,0 +1,78 @@
+title: 'Single instance, step 2: writes, agent jobs, queue and automation for every served folder'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-03T19:53:08.961781+00:00
+modified: 2026-12-03T19:55:38.730721+00:00
+effort: 80.00h
+relationships:
+  depends_on:
+  - DEV-997
+  blocks:
+  - DEV-1030
+  - DEV-1031
+comments:
+- date: 2026-12-03T19:55:38.730721+00:00
+  author: claude
+  text: 'Owner 2026-12-03: "I think this will be a new major release for lotar then as this is a big change." Asked which version, he picked "0.17.0" (offered: 1.0.0, 0.17.0, a 1.0.0-rc first). Release record 0.17.0 "Single instance" holds DEV-997, DEV-1029, DEV-1030 and DEV-1031; his pick is the OK for the minor bump. Until then 0.16.x patches ship as usual; the hub is off unless a server sets `server.serve`.'
+releases:
+- 21
+description: |-
+  One `lotar serve` instance should do everything for every folder it serves: writes, agent jobs, the queue and automation, not only reads (DEV-997). Then the real-time view and control over all projects live in one process and one web UI.
+
+  ## Plan
+  - **Writes:** a write to a served folder's ticket goes to the folder that holds it, with that folder's locks, transaction journal and config. Remove the 403 that DEV-997 added for external writes.
+  - **Jobs:** job code gets the task's own tasks folder, so the worktree, branch, merge and ticket amend come from that project's repo (`resolve_repo_root`). Job logs stay in each folder.
+  - **Queue:** the instance holds every served folder's worker lock and runs one queue with one parallel limit, so a separate worker for a served folder doesn't start. Orphan recovery runs over all folders at startup.
+  - **Automation:** the instance runs each folder's rules for changes in that folder, including `unblocked` across folders. Trust stays per folder: an untrusted folder's `run` commands are skipped.
+  - **Settings:** anything about a task (statuses, agent profiles, rules) comes from the task's folder. Anything about the server (port, URL, queue limit) comes from the instance's folder.
+  - **Web UI:** creating and editing work in every served project.
+
+  ## Done when
+  - [ ] Create, edit, status, comment, relationships and attachments work for a ticket in a served folder, through REST and the web UI
+  - [ ] A job for a served folder's ticket runs in a worktree of that folder's repo and merges there, ticket changes amended into its merge commit
+  - [ ] One instance runs every served folder's queue, and a second worker for a served folder refuses to start
+  - [ ] Automation fires for changes in every served folder, using that folder's rules and trust
+  - [ ] Tests in isolated temp workspaces with two git repos, plus a smoke test of an edit and a job in the second repo
+  - [ ] Docs: `serve.md`, `agent.md`, `automation.md`
+
+  ## Owner's decision
+
+  Owner 2026-12-03, in the lotar thread:
+  > The more I think about it the more I think we should move to a single instance which then can also show status of what's going on. Yes, making that available to other instances and agents to query is a nice extra, but really the real time info and control over everything can then live in the one process and interface. That may also make automation a little easier to manage since we then have only one instance where everything goes through, and can still have per project automation settings. With that we may even be able to move some of the config from the global lotar config file into the instance that's running, so that we have less config in the user home directory where we have no git history
+
+  Then he picked, on 2026-12-03:
+  - Config home: "standards/.tasks (Recommended)". In generic terms, the instance's own tasks folder, tracked in git.
+  - CLI writes: "Through the instance (Recommended)"
+  - Next: "File the 4 tickets (Recommended)"
+
+  Owner 2026-12-02: "let's separate what's lotar functionality and what's sepcific to the swarm and and make sure that one can support the other. In the end we want to allow users to switch out components as needed." So lotar stays generic here: no repo, role, agent name or host of his in the code. It runs on Windows too.
+
+  Builds on DEV-997 (read-only hub: `server.serve`, prefix routing, jobs and queues across folders). Background: standards STD-425.
+tags:
+- backend
+- agent
+- web-ui
+history:
+- at: 2026-12-03T19:53:17.467789+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-997"]}'
+    new: '{"depends_on":["DEV-997"],"blocks":["DEV-1030"]}'
+- at: 2026-12-03T19:53:19.197910+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-997"],"blocks":["DEV-1030"]}'
+    new: '{"depends_on":["DEV-997"],"blocks":["DEV-1030","DEV-1031"]}'
+- at: 2026-12-03T19:55:26.532442+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-03T19:55:38.730721+00:00
+  actor: claude
+  changes:
+  - field: comment_added

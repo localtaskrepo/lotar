@@ -1,0 +1,36 @@
+title: Description history stores the full old and new text on every edit
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T19:26:17.311405+00:00
+modified: 2026-12-03T19:26:53.762538+00:00
+relationships:
+  related:
+  - DEV-1001
+  - qis:QIS-280
+description: |-
+  **Found** by claude in QIS-280, 2026-12-03. In quarter-inch-studio's `.tasks/QIS`, 51 `description` history entries take 112 KB: each stores the whole old and new description, which git already keeps. Same growth pattern as DEV-1001 for relationships.
+
+  **Check:** edit a 4 KB description five times; the ticket file grows by little more than the new text.
+
+  **Done when:** a description history entry records who changed it and when (and at most a short summary or diff), not both full texts; `lotar task diff`/`at` still show the full versions from git; existing histories can be compacted the same way as DEV-1001's repair.
+history:
+- at: 2026-12-03T19:26:17.918277+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1001"]}'
+- at: 2026-12-03T19:26:18.363542+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T19:26:53.762538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001"]}'
+    new: '{"related":["DEV-1001","qis:QIS-280"]}'

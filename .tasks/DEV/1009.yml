@@ -1,11 +1,10 @@
 title: Rust test runner rejects nextest's --no-fail-fast flag before running tests
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-02T22:29:03.582716+00:00
-modified: 2026-12-03T11:45:50.429213+00:00
+modified: 2026-12-03T16:57:21.319855+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -192,6 +191,15 @@ comments:
 - date: 2026-12-03T08:25:25.928715+00:00
   author: automation
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-03T16:57:11.121569+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 6902acbc453e9ebd953922d231ffe0203d69bc93
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A131a08b860d56f7282985190fd83d2347fa4ce50c685232d55aef7b97430b8b7
 releases:
@@ -199,7 +207,6 @@ releases:
 description: 'Found while verifying the INBOX lock fix. `npm run test:rust:agent -- --no-fail-fast -E "test(=dev317_finding_report_test::recurring_finding_does_not_lock_unrelated_projects)"` exits before compiling: nextest rejects combining `--no-run` with `--no-fail-fast`. `scripts/rust-test-runner.mjs` passes run-only flags to its separate build invocation. Done when that command builds and runs the selected test with `--no-fail-fast` applied to the test invocation. Cover the split in the runner test.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: rust-test-runner:no-fail-fast
 history:
@@ -302,3 +309,24 @@ history:
   changes:
   - field: releases
     new: '#19'
+- at: 2026-12-03T16:57:11.121569+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:57:11.229756+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-03T16:57:21.216863+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-03T16:57:21.319855+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

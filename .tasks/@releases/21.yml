@@ -1,0 +1,5 @@
+version: 0.17.0
+label: Single instance
+notes: 'One lotar instance serves every repo''s tasks folder: reads, writes, jobs, queue and automation; CLI and MCP write through it; instance settings in git (owner 2026-12-03)'
+created: 2026-12-03T19:55:26.419430+00:00
+modified: 2026-12-03T19:55:26.419430+00:00

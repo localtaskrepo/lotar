@@ -1,11 +1,10 @@
 title: 'Running version behind main: lotar'
-status: Blocked
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-01T19:04:36.649957+00:00
-modified: 2026-12-01T19:09:10.258710+00:00
+modified: 2026-12-03T16:57:27.091171+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -18,8 +17,23 @@ comments:
     - Installed: `lotar 0.16.5` = `f5c52dc1b`; main is at `e59077bb5` (STD-423 security pass: `Cargo.lock`, `package-lock.json`, `view/`), inside the `release` live paths in `repos.json`.
     - Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` still lists `[live-behind:lotar]`.
     - Next: when DEV-960 ships and `brew upgrade lotar` installs 0.16.6, rerun the check; it should stop listing the finding.
+- date: 2026-12-03T16:57:17.706760+00:00
+  author: claude
+  text: |-
+    Fixed by release v0.16.6 (DEV-960): installed lotar covers main.
+
+    - `lotar --version` prints `lotar 0.16.6`.
+    - `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[live-behind:lotar]`.
+    - No files changed, no commit.
+    - Other findings in that run (idle worktree `target/` dirs, merged branches, `.tasks/DEV/automation.yml` drift) are outside this ticket; left alone.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: no live-behind:lotar
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae687ee6d6f1b6ceff61002df3254b5cf432f73b1069f150e556615abd62ccc8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac303bc7029f33fa325f572c812f010dcfafb929a7710ae4e9c692e0cec60836
 description: |-
   lotar is live at f5c52dc1b421; the latest relevant main commit is e59077bb5ef9
 
@@ -34,7 +48,6 @@ description: |-
   The installed or deployed revision covers the latest relevant commit on main. Verify delivery using the live step in repos.json.
 tags:
 - health
-- waits
 custom_fields:
   finding: live-behind:lotar
 history:
@@ -76,3 +89,29 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-03T16:56:27.449725+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-03T16:56:42.302161+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac303bc7029f33fa325f572c812f010dcfafb929a7710ae4e9c692e0cec60836
+- at: 2026-12-03T16:57:17.706760+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:57:27.091171+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

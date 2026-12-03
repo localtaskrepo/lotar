@@ -1,10 +1,11 @@
 title: 'Two integration tests commit with the developer''s git signing: they fail while opgate is down'
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-11-26T16:00:51.765811+00:00
-modified: 2026-12-03T15:56:46.207476+00:00
+modified: 2026-12-04T03:35:53.104604+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -15,6 +16,8 @@ relationships:
   - DEV-988
   - DEV-991
   - DEV-994
+  - DEV-1033
+  - DEV-1034
 comments:
 - date: 2026-11-28T21:16:55.048049+00:00
   author: claude
@@ -1020,6 +1023,30 @@ comments:
 - date: 2026-12-03T03:07:22.845891+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-900 yet. DEV-900 waits for DEV-988.'
+- date: 2026-12-03T17:01:09.809184+00:00
+  author: claude
+  text: 'Stalled since 2026-12-03T15:56Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-04T03:35:53.104604+00:00
+  author: claude
+  text: |-
+    Ready to merge: the main-side blocker is gone, and both tests pass with signing broken.
+
+    - DEV-988 closed as a duplicate; the dev892 test fix is on main as `bf17ac289` (DEV-950/DEV-972), so `test:agent` no longer fails there
+    - Branch `agent/DEV-900` still holds `b9814b95e`; no new changes. It is behind main; the merge agent rebases it
+    - Checked with a global git config that requires signing through `/usr/bin/false`, standing in for opgate being down: all 16 `dev626_resumed_t3_threads_test` and `dev489_review_comments_test` tests pass
+    - `dev489_review_comments_test` runs no `git commit` (its `--commit` is a lotar flag), so it needed no change
+  report:
+    commits:
+    - hash: b9814b95e
+      what: commit.gpgsign=false on the dev626 test's git commit
+    checks:
+    - command: GIT_CONFIG_GLOBAL=<gpgsign=true, gpg.program=/usr/bin/false> cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev626_resumed_t3_threads_test::/) | test(/dev489_review_comments_test::/)'
+      result: passed
+      reason: 16/16
+    - command: npm run lint
+      result: not_run
+      reason: no files changed in this job
+    next: Merge agent rebases agent/DEV-900 onto main and runs the full suites
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73c872e23eadfb0ab99660c83be18f9728c4e10810f095e86449e990b2439c39
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72cd82de7670d40d75665f2cc370c578b5e0a26f8fea483927f4238d16605bcc
@@ -2104,3 +2131,34 @@ history:
   - field: tags
     old: health, small-diff, live-pending
     new: health, small-diff
+- at: 2026-12-03T17:01:07.886+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-03T17:01:08.103183+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T17:01:09.809184+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T19:59:31.845697+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-871","DEV-950","DEV-972","DEV-988","DEV-991","DEV-994"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-871","DEV-950","DEV-972","DEV-988","DEV-991","DEV-994","DEV-1033"]}'
+- at: 2026-12-03T22:51:30.724943+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-871","DEV-950","DEV-972","DEV-988","DEV-991","DEV-994","DEV-1033"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-871","DEV-950","DEV-972","DEV-988","DEV-991","DEV-994","DEV-1033","DEV-1034"]}'
+- at: 2026-12-04T03:35:53.104604+00:00
+  actor: claude
+  changes:
+  - field: comment_added

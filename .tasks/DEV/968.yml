@@ -1,10 +1,11 @@
 title: DEV backlog links to deleted tickets and to local TEST scenario tasks
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-01T16:34:22.516822+00:00
-modified: 2026-12-03T15:56:45.898356+00:00
+modified: 2026-12-03T22:51:30.727296+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -33,6 +34,8 @@ relationships:
   - DEV-950
   - DEV-988
   - DEV-991
+  - DEV-1033
+  - DEV-1034
 comments:
 - date: 2026-12-01T16:38:21.454440+00:00
   author: claude
@@ -1006,6 +1009,9 @@ comments:
     choice:
     - live-wait
     note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as the earlier live-wait comments (e.g. 105). The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T17:01:34.170622+00:00
+  author: claude
+  text: 'Stalled since 2026-12-03T15:56Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A965b8c219beeac72fcddfff62d3b2b09e86a195e30b59b50d808375cbddbf0cb
 description: |-
@@ -1019,7 +1025,6 @@ description: |-
 tags:
 - health
 - small-diff
-- waits
 custom_fields:
   finding: relationships:dev-backlog
 history:
@@ -2131,3 +2136,33 @@ history:
   - field: tags
     old: health, small-diff, live-pending, waits
     new: health, small-diff, waits
+- at: 2026-12-03T17:01:32.414479+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, small-diff, waits
+    new: health, small-diff
+- at: 2026-12-03T17:01:32.581734+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T17:01:34.170622+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T19:59:31.847608+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2","DEV-950","DEV-988","DEV-991"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2","DEV-950","DEV-988","DEV-991","DEV-1033"]}'
+- at: 2026-12-03T22:51:30.727296+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2","DEV-950","DEV-988","DEV-991","DEV-1033"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2","DEV-950","DEV-988","DEV-991","DEV-1033","DEV-1034"]}'

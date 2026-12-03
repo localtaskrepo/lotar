@@ -1,11 +1,10 @@
 title: 'Agent queue: a usage-limit pause re-queues a fallback job pinned to the held provider, so it waits for that provider''s reset after the original provider is back'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T16:02:09.940484+00:00
-modified: 2026-12-03T13:08:25.479345+00:00
+modified: 2026-12-03T16:57:10.622756+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -522,6 +521,15 @@ comments:
 - date: 2026-12-03T11:35:33.365532+00:00
   author: automation
   text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-03T16:56:55.106762+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: e645e38c78c7dd18d4a52bf90058a939bbd5fd66
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adae2d831d9eeb491ea2d5ada43bfea547e595fa876a3d879d10c261fc2a82359
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab774a867461efd49ca7cb282e3858b3388eaaee465b1ab19192f404d258fb2c7
@@ -537,7 +545,6 @@ description: |-
   Done: a pause of a job that ran on a fallback route keeps the profile's usual routing (fallback again only while its provider is held), and a run that did no work doesn't pin `session: continue` to the other provider's thread. Test: Claude held, job moved to Codex, Codex usage limit, Claude released -> job starts on Claude.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: provider-hold:usage-pause-pins-provider
 history:
@@ -975,3 +982,24 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020","DEV-1021","DEV-1015"]}'
     new: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020","DEV-1021","DEV-1015","DEV-964"]}'
+- at: 2026-12-03T16:56:55.106762+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:56:55.328060+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-03T16:57:10.505582+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-03T16:57:10.622756+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

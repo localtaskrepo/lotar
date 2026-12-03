@@ -1,11 +1,11 @@
 title: Add unified read-only repository verification and pre-commit integration
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: mallox
-assignee: none
+assignee: '@fix'
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-12-03T15:56:45.829264+00:00
+modified: 2026-12-04T03:36:03.811938+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -22,6 +22,8 @@ relationships:
   - DEV-971
   - DEV-994
   - DEV-297
+  - DEV-1033
+  - DEV-1034
 comments:
 - date: 2026-10-23T00:02:51.786860+00:00
   text: 'Integration handoff: DEV-15,DEV-8,DEV-9 implemented and verified Done. Reuse services::relationships::check and nested task relationships check (nonzero for errors/incomplete, warning-only zero); do not parse display text. Shared graph/check/repair/mutate APIs and MCP tools now available. Actual self-use: DEV inventory complete with37 existing missing Related mirrors left unapplied; global+DEV config validate pass; scan --dry-run --modified-only found no TODOs. Scan preview still lacks fail-on-findings/staged-index semantics, so no unified verify/hook gate was claimed implemented. Existing checked-in precommit stashes/formats/stages/checkouts and was NOT run or reconfigured. Own project safe hook adoption/replacement stays explicit acceptance criterion here. Verification reads may initialize ignored advisory synchronization metadata inside existing roots only (no absent roots or task/config/history/journal mutation); define immutable staged-snapshot behavior and warning policy for unified gate. Preserve Git/index/config/stash and partially staged files; installation remains separately authorized. No Git/config/hook changes made in dependency work.'
@@ -1037,6 +1039,34 @@ comments:
     choice:
     - live-wait
     note: 'Owner''s ''wait'' (comment #8) stands: branch merges once DEV-972 (Reviewing) is done. Same answer as #99, #105, #111, #114.'
+- date: 2026-12-04T03:36:03.811938+00:00
+  author: claude
+  text: |-
+    DEV-972 is done; rebased DEV-138 onto main and it's ready to merge.
+
+    - Rebased `agent/DEV-138` onto `4acf4c91e` with no conflicts. The new heads are `bff05bd25` and `4003316b4`, both signed
+    - No code changes
+    - `npm run lint` passes, and so do the `dev138` tests (11/11)
+    - `dev892_release_merge_done_test`, which this ticket waited on, now passes on the rebased branch
+  report:
+    commits:
+    - hash: bff05bd25
+      what: verify command and read-only pre-commit hook
+    - hash: 4003316b4
+      what: verify --staged names files by their real path
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace dev138
+      result: passed
+      reason: 11/11
+    - command: cargo nextest run --workspace dev892
+      result: passed
+      reason: DEV-972's test
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge agent lands agent/DEV-138 on main
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72c74e3dfc56829617a64085b3f13422478c82eb66fcab63705def8a1f6a476d
@@ -2195,3 +2225,31 @@ history:
   - field: tags
     old: live-pending
     new: ''
+- at: 2026-12-03T17:02:43.242357+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-03T17:02:43.323005+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: none
+    new: '@fix'
+- at: 2026-12-03T19:59:31.843642+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-287","DEV-293","DEV-968","DEV-970","DEV-961","DEV-950","DEV-972","DEV-988","DEV-991","DEV-971","DEV-994","DEV-297"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-287","DEV-293","DEV-968","DEV-970","DEV-961","DEV-950","DEV-972","DEV-988","DEV-991","DEV-971","DEV-994","DEV-297","DEV-1033"]}'
+- at: 2026-12-03T22:51:30.722622+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-287","DEV-293","DEV-968","DEV-970","DEV-961","DEV-950","DEV-972","DEV-988","DEV-991","DEV-971","DEV-994","DEV-297","DEV-1033"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-287","DEV-293","DEV-968","DEV-970","DEV-961","DEV-950","DEV-972","DEV-988","DEV-991","DEV-971","DEV-994","DEV-297","DEV-1033","DEV-1034"]}'
+- at: 2026-12-04T03:36:03.811938+00:00
+  actor: claude
+  changes:
+  - field: comment_added

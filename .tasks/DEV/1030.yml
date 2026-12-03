@@ -1,0 +1,59 @@
+title: 'Single instance, step 3: the CLI and MCP write through the running instance'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-03T19:53:16.945985+00:00
+modified: 2026-12-03T19:55:26.591987+00:00
+effort: 40.00h
+relationships:
+  depends_on:
+  - DEV-1029
+  related:
+  - DEV-997
+releases:
+- 21
+description: |-
+  When a `lotar serve` instance serves the current tasks folder, the CLI and the MCP server should send their writes to it over its REST API instead of writing the files themselves. Then rules, events and the queue all run in one process. Today automation runs in whichever process makes the change, with the config that process found.
+
+  ## Plan
+  - Find the instance: a served folder knows its instance (from the instance config, or a small pointer file the instance writes into each served folder, e.g. `.instance` with the URL, gitignored). Pick one and document it.
+  - Write commands (add, edit, status, assign, comment, relationships, sprint and release changes, agent run and cancel) use the instance's API when it is reachable. Reads may also go through it.
+  - No instance running, or not reachable: write the files directly as today, and say so once with `--verbose`.
+  - `--format json` output is the same either way.
+  - The MCP server does the same for its write tools.
+
+  ## Done when
+  - [ ] With an instance running, a CLI write fires its rules once, in the instance, and the web UI sees it as a live event with its author
+  - [ ] With no instance, the CLI behaves exactly as today
+  - [ ] The MCP write tools behave the same way
+  - [ ] Tests for both paths; docs in `serve.md`, `precedence.md` and `mcp.md`
+
+  ## Owner's decision
+
+  Owner 2026-12-03, in the lotar thread:
+  > The more I think about it the more I think we should move to a single instance which then can also show status of what's going on. Yes, making that available to other instances and agents to query is a nice extra, but really the real time info and control over everything can then live in the one process and interface. That may also make automation a little easier to manage since we then have only one instance where everything goes through, and can still have per project automation settings. With that we may even be able to move some of the config from the global lotar config file into the instance that's running, so that we have less config in the user home directory where we have no git history
+
+  Then he picked, on 2026-12-03:
+  - Config home: "standards/.tasks (Recommended)". In generic terms, the instance's own tasks folder, tracked in git.
+  - CLI writes: "Through the instance (Recommended)"
+  - Next: "File the 4 tickets (Recommended)"
+
+  Owner 2026-12-02: "let's separate what's lotar functionality and what's sepcific to the swarm and and make sure that one can support the other. In the end we want to allow users to switch out components as needed." So lotar stays generic here: no repo, role, agent name or host of his in the code. It runs on Windows too.
+
+  Builds on DEV-997 (read-only hub: `server.serve`, prefix routing, jobs and queues across folders). Background: standards STD-425.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-03T19:53:18.240924+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1029"]}'
+    new: '{"depends_on":["DEV-1029"],"related":["DEV-997"]}'
+- at: 2026-12-03T19:55:26.591987+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'

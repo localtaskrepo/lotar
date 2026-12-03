@@ -1,24 +1,51 @@
 title: Document when a merge agent releases the check lock
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-light-after-claude'
 created: 2026-12-01T19:25:26.294693+00:00
-modified: 2026-12-01T19:33:07.012829+00:00
+modified: 2026-12-03T16:57:18.205089+00:00
 relationships:
   depends_on:
   - DEV-967
   related:
   - DEV-967
+  - DEV-867
 comments:
 - date: 2026-12-01T19:33:07.012829+00:00
   author: automation
   text: 'The @fix job waits for its open prerequisites: DEV-967. It starts once they are done.'
+- date: 2026-12-03T16:57:08.224813+00:00
+  author: claude
+  text: |-
+    Docs now say a merge agent frees the check lock after its run, before the job's end rules (DEV-967).
+
+    - `docs/help/agent.md`: the merge agent bullet and the takeover bullet said "until the job ends"; now "until its run ends and a remote host handed its work back", plus: end rules don't hold it, the lock is free once the job counts as ended
+    - Checked against `run_job` and `resume_session_to_end` in `agent_job_service.rs` (`drop(held_lock)` before `end_job`, also on the worktree-setup and session-keep failures and the wait-for-next-run path)
+    - Hand-off (lotar's merge → agent keeps the lock) and takeover (takes it again, DEV-867) wording unchanged
+    - Commit `f14c00069`, 2 lines changed
+  report:
+    commits:
+    - hash: f14c00069
+      what: merge agent and takeover bullets say the lock is freed after the run and host hand-back, not at job end
+    checks:
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only change, no code
+    - command: npm test
+      result: not_run
+      reason: docs-only; the merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A876e871a1c42150c2383aa5c93b1bd4b038e75454b1539b1d42392ecaf3b76b3
 description: 'Found during review of DEV-967: `docs/help/agent.md:526` and `:527` say normal and resumed merge agents hold the check lock until the job ends. DEV-967 releases it after the run and host hand-back, before end rules. Once DEV-967 lands, update both bullets. Check the contract against `run_job` and `resume_session_to_end` in `agent_job_service.rs`, keeping the hand-off and takeover guarantees.'
 tags:
 - health
 - agents
+- small-diff
 custom_fields:
   finding: docs:merge-agent-check-lock-lifetime
 history:
@@ -43,3 +70,45 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T16:56:30.817308+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-03T16:56:35.857021+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T16:56:37.473050+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A876e871a1c42150c2383aa5c93b1bd4b038e75454b1539b1d42392ecaf3b76b3
+- at: 2026-12-03T16:57:08.117351+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents
+    new: health, agents, small-diff
+- at: 2026-12-03T16:57:08.224813+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:57:08.629401+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-967"],"related":["DEV-967"]}'
+    new: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-867"]}'
+- at: 2026-12-03T16:57:18.205089+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

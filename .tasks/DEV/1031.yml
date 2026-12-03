@@ -1,0 +1,58 @@
+title: 'Single instance, step 4: instance settings in its own tasks folder, shared automation rules merged with project rules'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-03T19:53:18.678047+00:00
+modified: 2026-12-03T19:55:26.641526+00:00
+effort: 40.00h
+relationships:
+  depends_on:
+  - DEV-1029
+  related:
+  - DEV-997
+releases:
+- 21
+description: |-
+  An instance's settings should live in its own tasks folder, tracked in git, instead of in the home config (`~/.lotar`, which has no history). The settings are the served folders, agent profiles, queue limits, hosts and gates, server settings, and the automation rules shared by all served projects. Each project keeps its own settings and rules in its repo.
+
+  ## Plan
+  - **Config layers for a served folder's project:** CLI flags, env, project config (in its repo), the repo's `.tasks/config.yml`, the instance config, home, defaults. Document this in `precedence.md` and show it in `lotar config show --explain`.
+  - **Automation:** the instance's `automation.yml` holds the shared rules and merges with a project's own rules. A project rule with the same name replaces the shared one, and a project can turn a shared rule off. Today the first file found wins. Folders that no instance serves keep today's behaviour.
+  - **Home config:** keeps only what is personal or machine-specific: identity, secrets, local paths. `lotar config validate` warns about instance settings that are still in the home config and says where they go.
+  - **Repo names:** the `repos` map's paths can live in the instance config with `~/` or relative paths.
+
+  ## Done when
+  - [ ] The served folders, agent profiles, queue and server settings work from the instance's `config.yml`
+  - [ ] Shared automation rules merge with project rules as above, with tests
+  - [ ] `config show --explain` names the instance layer
+  - [ ] Docs: `precedence.md`, `config-reference.md`, `automation.md`, `serve.md`
+
+  ## Owner's decision
+
+  Owner 2026-12-03, in the lotar thread:
+  > The more I think about it the more I think we should move to a single instance which then can also show status of what's going on. Yes, making that available to other instances and agents to query is a nice extra, but really the real time info and control over everything can then live in the one process and interface. That may also make automation a little easier to manage since we then have only one instance where everything goes through, and can still have per project automation settings. With that we may even be able to move some of the config from the global lotar config file into the instance that's running, so that we have less config in the user home directory where we have no git history
+
+  Then he picked, on 2026-12-03:
+  - Config home: "standards/.tasks (Recommended)". In generic terms, the instance's own tasks folder, tracked in git.
+  - CLI writes: "Through the instance (Recommended)"
+  - Next: "File the 4 tickets (Recommended)"
+
+  Owner 2026-12-02: "let's separate what's lotar functionality and what's sepcific to the swarm and and make sure that one can support the other. In the end we want to allow users to switch out components as needed." So lotar stays generic here: no repo, role, agent name or host of his in the code. It runs on Windows too.
+
+  Builds on DEV-997 (read-only hub: `server.serve`, prefix routing, jobs and queues across folders). Background: standards STD-425.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-03T19:53:20.004338+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-1029"]}'
+    new: '{"depends_on":["DEV-1029"],"related":["DEV-997"]}'
+- at: 2026-12-03T19:55:26.641526+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'

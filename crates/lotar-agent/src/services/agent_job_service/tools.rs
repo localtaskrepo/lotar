@@ -119,14 +119,14 @@ fn apply(tool: &mut AgentJobTool, fields: ToolFields, prefixes: &[String]) {
 /// What a person wants to see of a tool's input: the command, the path, the query.
 fn summary(input: &Value, kind: Option<&str>) -> Option<String> {
     let text = |key: &str| input.get(key).and_then(Value::as_str).map(str::to_string);
-    let command = || match input.get("command") {
+    let command = || match input.get("command").or_else(|| input.get("CommandLine")) {
         Some(Value::String(command)) => Some(command.clone()),
         // Codex sends some commands as argv.
         Some(Value::Array(argv)) => Some(argv.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" ")),
         _ => None,
     };
-    let path = || ["file_path", "path", "notebook_path"].into_iter().find_map(text);
-    let query = || ["query", "pattern", "url", "prompt", "description"].into_iter().find_map(text);
+    let path = || ["file_path", "path", "Path", "TargetFile", "notebook_path"].into_iter().find_map(text);
+    let query = || ["query", "Query", "pattern", "Pattern", "url", "Url", "prompt", "description"].into_iter().find_map(text);
     match kind {
         Some("execute") => command().or_else(path),
         Some("read" | "edit" | "delete" | "move") => path().or_else(command),
@@ -307,6 +307,26 @@ mod tests {
         let mut calls = ToolCalls::default();
         let tool = calls.started("s".into(), fields(Some("grep"), Some("search"), Some(json!({"pattern": "fn main", "path": "src"})), &[]), AT.into(), &none());
         assert_eq!(tool.input.as_deref(), Some("fn main"));
+    }
+
+    #[test]
+    fn antigravity_command_line_and_path_inputs_are_summarised() {
+        let mut calls = ToolCalls::default();
+        let prefixes = ["/repo/".to_string()];
+        let run = calls.started(
+            "cmd-1".into(),
+            fields(Some("echo hi"), Some("execute"), Some(json!({"CommandLine": "echo hi", "WaitMsBeforeAsync": 5000})), &[]),
+            AT.into(),
+            &prefixes,
+        );
+        assert_eq!(run.input.as_deref(), Some("echo hi"));
+        let edit = calls.started(
+            "edit-1".into(),
+            fields(Some("write_file"), Some("edit"), Some(json!({"Path": "/repo/src/lib.rs", "Content": "ok"})), &[]),
+            AT.into(),
+            &prefixes,
+        );
+        assert_eq!(edit.input.as_deref(), Some("src/lib.rs"));
     }
 
     #[test]

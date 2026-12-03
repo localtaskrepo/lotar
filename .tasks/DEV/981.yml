@@ -1,11 +1,11 @@
 title: Classify merge check-lock tests for Git-less runs
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
+assignee: '@review-after-claude'
 created: 2026-12-01T20:44:10.160050+00:00
-modified: 2026-12-02T10:01:06.126906+00:00
+modified: 2026-12-03T16:59:28.920863+00:00
 relationships:
   depends_on:
   - DEV-967
@@ -13,6 +13,7 @@ relationships:
   - DEV-967
   - DEV-79
   - DEV-972
+  - DEV-797
 comments:
 - date: 2026-12-02T10:00:55.795912+00:00
   author: claude
@@ -32,8 +33,45 @@ comments:
 - date: 2026-12-02T10:01:06.126906+00:00
   author: automation
   text: 'The @merge job waits for its open prerequisites: DEV-967. It starts once they are done.'
+- date: 2026-12-03T16:56:45.325378+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-981` is in `main` already.
+- date: 2026-12-03T16:56:46.962968+00:00
+  author: automation
+  text: The merge agent's job job-20261203T165643.546Z-3 failed (lotar agent logs job-20261203T165643.546Z-3); the fix agent retries it on branch agent/DEV-981.
+- date: 2026-12-03T16:59:16.116903+00:00
+  author: claude
+  text: |-
+    Fixed: the Git tests in the DEV-797 file now sit in `mod git_required`, so the gitless profile skips them.
+
+    - DEV-967 is on main now (`f41b5a447`); branch fast-forwarded to `4acf4c91e` first
+    - `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`: the six `require_git()` tests and their helpers moved into `mod git_required` (re-indent only, so the diff is large)
+    - `.config/nextest.toml`: both DEV-967 wall-clock selectors now name `git_required::`
+    - `the_tests_never_wait_for_the_machines_check_lock` stays outside and is still selected in `--profile gitless`
+  report:
+    commits:
+    - hash: f5dd6080f
+      what: six Git tests under mod git_required, wall-clock selectors updated
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev797_one_merge_checks_at_a_time_test::/)'
+      result: passed
+      reason: 7 of 7
+    - command: cargo nextest list --profile gitless (dev797)
+      result: passed
+      reason: only the_tests_never_wait_for_the_machines_check_lock selected
+    - command: cargo nextest show-config test-groups
+      result: passed
+      reason: both DEV-967 tests in wall-clock
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ab39d0a96fb890ec580be245845e5beb84efba6dce175da9f427c1037c7c348a2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bb29d5ba24cb4c5b72bde5f7046d2c506e8882231d06d7302a1e92de97ea740
 description: |-
   The Git-dependent cases in `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`, including the regression reviewed in DEV-967, call `require_git()` outside a `git_required` module. The nextest `gitless` profile therefore selects cases that are guaranteed to fail when its Git probe cannot initialize a repo.
 
@@ -41,6 +79,7 @@ description: |-
 tags:
 - health
 - agents
+- merge-retried
 custom_fields:
   finding: tests:dev797-gitless-selection
 history:
@@ -122,3 +161,56 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T16:56:32.193944+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Merging
+- at: 2026-12-03T16:56:45.325378+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:56:46.519606+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, agents
+    new: health, agents, merge-retried
+- at: 2026-12-03T16:56:46.962968+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:56:49.712466+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-03T16:56:51.414273+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bb29d5ba24cb4c5b72bde5f7046d2c506e8882231d06d7302a1e92de97ea740
+- at: 2026-12-03T16:59:16.116903+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T16:59:16.675789+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79","DEV-972"]}'
+    new: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79","DEV-972","DEV-797"]}'
+- at: 2026-12-03T16:59:28.920863+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

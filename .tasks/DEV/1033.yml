@@ -1,0 +1,38 @@
+title: Five t3 jobs listed running since 09:02 PST 12-03 with no T3 thread on the Mac or on dyson
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T19:59:31.307513+00:00
+modified: 2026-12-03T19:59:32.345912+00:00
+relationships:
+  related:
+  - DEV-138
+  - DEV-900
+  - DEV-968
+  - DEV-974
+  - DEV-979
+description: |-
+  Found by the chief of staff, 2026-12-03 ~12:00 PST.
+
+  ## Found
+  `lotar agent list-running` in this repo lists five jobs with pid 0, owner_pid 81900 (`lotar agent worker`, up since ~09:20), runner t3, started 17:02-17:05 UTC: DEV-979, DEV-968, DEV-900, DEV-138, DEV-974. All five were restarted by the live check's stalled rule at 17:01 UTC. Neither the Mac's T3 nor dyson's (reachable again since 11:58 PST) has a thread for them from today; the worker has no child processes. dyson booted at 09:01 PST, and from 11:26 to 11:58 the Mac's adapter to dyson passed no traffic (LOCA-818), so the worker's `ssh dyson t3 thread list` hung meanwhile.
+
+  ## Check
+  Why a t3 job stays running without a thread (launch failed, launched on an unreachable host, or the record never cleared), and whether the worker notices it now.
+
+  ## Done when
+  A t3 job whose thread doesn't exist on its host is ended and its ticket continues (or fails with a reason) within minutes; these five tickets move on.
+history:
+- at: 2026-12-03T19:59:31.843270+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979"]}'
+- at: 2026-12-03T19:59:32.345912+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

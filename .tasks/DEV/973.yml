@@ -1,15 +1,17 @@
 title: 'Web UI: show "2 of 3 answered" on a ticket with several questions'
-status: Blocked
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@review-after-claude'
 created: 2026-12-01T19:02:44.759737+00:00
-modified: 2026-12-03T15:56:45.669932+00:00
+modified: 2026-12-03T17:03:13.802678+00:00
 relationships:
   depends_on:
   - DEV-988
   related:
   - DEV-950
+  - DEV-972
 comments:
 - date: 2026-12-01T19:07:49.522578+00:00
   author: claude
@@ -2887,6 +2889,36 @@ comments:
     choice:
     - live-wait
     note: 'Leave it open: main is red until DEV-988 is done (owner picks which branch lands, INBOX-2466). DEV-973 depends on DEV-988 and continues when it is done (infra case, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-03T17:01:44.183703+00:00
+  author: claude
+  text: 'Stalled since 2026-12-03T15:56Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-03T17:03:02.934898+00:00
+  author: claude
+  text: |-
+    Ready to merge again: main's red test is fixed, and this branch needs no changes.
+
+    - The block is gone: DEV-988 closed as a duplicate of DEV-972, and main has the fix in `bf17ac289` (test expects Merging + `live-pending`)
+    - `agent/DEV-973` (`acfabb031`) merges into main without conflicts (`git merge-tree`). Main's newer commits touch other `view/` and `smoke/` files, none of this branch's 5
+    - Targeted tests rerun on the branch: `questions.spec.ts` and `TaskPanelCommentsTab`, 10 passed
+    - No new commit: the work is the reviewed commit `acfabb031`
+  report:
+    commits:
+    - hash: acfabb031
+      what: question progress line (unchanged, review passed at 5369871ff)
+    checks:
+    - command: npm run -s test:ui:agent -- view/__tests__/questions.spec.ts TaskPanelCommentsTab
+      result: passed
+      reason: 10 tests
+    - command: npm run lint
+      result: not_run
+      reason: no files changed in this job
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge agent rebases agent/DEV-973 onto main and runs the merge checks
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e5dd921eebf1d9ec27ceb2a73cb6527e0764b0374f0244efabe5be5577b5bab
 - attachment: dev973-before-light-1440.ddf79adecd0cdddb2ec26b53335e0db1.png
@@ -2895,6 +2927,7 @@ references:
 - attachment: dev973-after-light-390.f7efbfc35f4541ba069e5fc32fa80104.png
 - attachment: dev973-before-dark-1440.e415e54966040325c60d2dbe1603d185.png
 - attachment: dev973-after-dark-1440.ef81af420029db0fa9b09174ee74b047.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa7005eed35e725e9c5451d25ffe4719bb901a25140d44ec41cde737b140eef4
 description: |-
   Left over from DEV-950's proposal: the condition `current: { questions: { open: 0 } }` and `${{ticket.open_questions}}` shipped; the web UI line "2 of 3 answered" on a ticket with several questions did not (not in DEV-950's "Done when").
 
@@ -6248,3 +6281,42 @@ history:
   - field: tags
     old: ui, live-pending
     new: ui
+- at: 2026-12-03T17:01:42.701700+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-03T17:01:42.926665+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T17:01:44.183703+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T17:02:39.067158+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa7005eed35e725e9c5451d25ffe4719bb901a25140d44ec41cde737b140eef4
+- at: 2026-12-03T17:03:02.934898+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T17:03:03.583272+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-950"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-950","DEV-972"]}'
+- at: 2026-12-03T17:03:13.802678+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

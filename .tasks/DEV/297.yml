@@ -1,11 +1,11 @@
 title: 'Commit references: link commits that mention a ticket ID'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-03T15:56:45.521154+00:00
+modified: 2026-12-03T18:11:19.259004+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2848,3 +2848,15 @@ history:
   - field: tags
     old: live-pending
     new: ''
+- at: 2026-12-03T18:11:19.035895+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-03T18:11:19.259004+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

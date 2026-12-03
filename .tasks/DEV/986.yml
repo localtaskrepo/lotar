@@ -1,11 +1,11 @@
 title: 'Agent queue: a review waits up to a week for its held provider instead of falling back'
-status: Blocked
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-02T03:50:39.188519+00:00
-modified: 2026-12-03T01:34:34.823858+00:00
+modified: 2026-12-03T16:57:08.179103+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -344,3 +344,9 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T16:57:08.179103+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Reviewing

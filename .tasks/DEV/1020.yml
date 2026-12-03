@@ -1,11 +1,11 @@
 title: 'Agent queue: unblocking a dependency loses the fallback retry deadline'
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T10:40:41.769043+00:00
-modified: 2026-12-03T10:40:49.011371+00:00
+modified: 2026-12-03T18:01:07.844888+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -15,6 +15,34 @@ comments:
 - date: 2026-12-03T10:40:49.011371+00:00
   author: automation
   text: 'The @fix job waits for its open prerequisites: DEV-963. It starts once they are done.'
+- date: 2026-12-03T18:00:55.688148+00:00
+  author: claude
+  text: |-
+    Unparking a retry now keeps its fallback deadline: it waits for the usual provider instead of falling back before the reset.
+
+    - `AgentQueueService::unpark` (`crates/lotar-agent/src/services/agent_queue_service.rs`) carries `fallback_not_before` onto the requeued entry, beside commit retry and carried outcome
+    - New test `dev1020_an_unparked_retry_keeps_off_the_fallback_until_its_reset` (`crates/lotar-lib/tests/dev503_harness_jobs_test.rs`): Codex retry parked, unparked while Claude is held; it keeps the deadline and waits for `claude usage hold`. Failed before the fix, passes now
+    - 21 changed lines: no `small-diff` tag
+  report:
+    commits:
+    - hash: d2647dfe6
+      what: unpark keeps fallback_not_before, plus test
+    checks:
+    - command: cargo nextest run --test integration -E 'test(dev1020) | test(dev963)'
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(unpark)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e82077e7bb1a4366a2a280b937882a1c3eecedc0af750bfcf60c98777e3b29
 description: A DEV-963 retry that reaches dispatch before the fallback provider resets can be parked if a dependency is open. `prerequisites_allow_start` parks the full entry, but `crates/lotar-agent/src/services/agent_queue_service.rs:572` rebuilds it from `request()` when the dependency closes, dropping `fallback_not_before`. If the usual provider is held again at that point, the retry can run on the fallback before its reset. Found by code review of `07e30bd8b`. Preserve the fallback deadline when unparking, and cover requeue through a dependency closing while the usual provider is held.
 tags:
 - health
@@ -30,3 +58,27 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T16:57:20.659914+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-03T16:57:22.506294+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e82077e7bb1a4366a2a280b937882a1c3eecedc0af750bfcf60c98777e3b29
+- at: 2026-12-03T18:00:55.688148+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T18:01:07.844888+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

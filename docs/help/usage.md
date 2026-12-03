@@ -6,6 +6,7 @@ Show each provider's newest usage-limit reading from agent jobs: how much of a w
 
 ```bash
 lotar usage                 # a table: provider, account, window, used, status, resets at, read at
+lotar usage --refresh       # also poll CLIs with live quota (Antigravity's `agy usage --json`) first
 lotar --format json usage   # {"file": "...", "readings": [...]} for scripts
 ```
 
@@ -21,14 +22,14 @@ claude    -        seven_day  26%   allowed_warning  2026-12-01T16:00:00.000Z  2
 
 An agent job saves a reading when:
 
-- its agent reports a usage window. The Claude runner (claude-agent-acp) reports Claude's windows (`five_hour`, `seven_day` and others) during each turn: their status, and the used share once Claude warns about it.
+- its agent reports a usage window. The Claude runner (claude-agent-acp) reports Claude's windows (`five_hour`, `seven_day` and others) during each turn: their status, and the used share once Claude warns about it. After an Antigravity job (or a `t3` job on an `antigravity` provider), LoTaR also queries `agy usage --json` and records Gemini's `five_hour` and `seven_day` windows under provider `antigravity` and active Claude/GPT (`3p-*`) windows under provider `antigravity-3p` (`five_hour`, `seven_day`) with their used share and reset time. Because the two quota groups use separate provider names, standards' credit hold (`scripts/credit.ts`, which reads `lotar --format json usage` and holds each provider independently by its `provider` field) holds `antigravity` for Gemini jobs and `antigravity-3p` for Claude/GPT-via-Antigravity jobs—exhausting `antigravity-3p` never holds Gemini jobs. `lotar usage --refresh` queries `agy usage --json` on demand (printing a warning to stderr and still showing saved readings if `agy` fails).
 - it pauses on a usage limit (see [agent](agent.md)). This saves a `rejected` reading with the reset time the job waits for. It is the only reading the Codex and T3 Code runners give: they report no windows while they work. The window is `five_hour` or `seven_day` when the limit's text names a 5-hour or weekly limit, else empty. A reset more than 7 days away is left out, as the retry ignores it.
 
 Each reading has:
 
 | Field | Meaning |
 | --- | --- |
-| `provider` | `claude` or `codex`; for a `t3` profile its `provider` (`claudeAgent` is `claude`), `t3` when it names none; else the runner's name |
+| `provider` | `claude`, `codex`, `antigravity` (Gemini models on Antigravity) or `antigravity-3p` (Claude/GPT models on Antigravity); for a `t3` profile its `provider` (`claudeAgent` is `claude`), `t3` when it names none; else the runner's name |
 | `account` | The profile's `CLAUDE_CONFIG_DIR` (Claude) or `CODEX_HOME` (Codex) from its `env`; `null` for the default login |
 | `window` | The window as the agent names it, or `null` |
 | `status` | `allowed`, `allowed_warning` or `rejected` |

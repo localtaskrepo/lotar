@@ -7,7 +7,10 @@ use crate::services::provider_usage::{self, UsageReading};
 pub struct UsageHandler;
 
 impl UsageHandler {
-    pub fn execute(renderer: &OutputRenderer) -> Result<(), String> {
+    pub fn execute(refresh: bool, renderer: &OutputRenderer) -> Result<(), String> {
+        if refresh && let Err(err) = provider_usage::refresh_antigravity() {
+            renderer.emit_warning(format!("Could not refresh Antigravity usage: {err}"));
+        }
         let file = provider_usage::file_path();
         let readings = provider_usage::readings()?;
         if matches!(renderer.format, OutputFormat::Json) {
