@@ -1,14 +1,47 @@
 title: Refusal rules with a work condition run git on every edit, not only on a change to Done
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-06T20:39:40.597505+00:00
-modified: 2026-12-06T23:56:23.631316+00:00
+modified: 2026-12-07T00:04:14.102108+00:00
 relationships:
   related:
   - DEV-955
+  - DEV-815
+comments:
+- date: 2026-12-07T00:04:00.805870+00:00
+  author: claude
+  text: |-
+    Edits that can't match a refusal rule's other conditions no longer run git; a change to Done still does.
+
+    - No more git in `prepare_update_check` (`crates/lotar-agent/src/services/automation_service.rs`). Under the lock, `RefusalCheck` matches each `work` rule as landed, not landed and unknown. Git is needed only when those three answers differ.
+    - When they differ, the check fails and `UpdateCheck::ask_git` (`crates/lotar-tasks/src/hooks.rs`) runs git outside the locks. `update_composed` then tries the update once more (`task_service.rs`), so git still never runs under the locks (DEV-815).
+    - Rule order stays the same: the first refusal that matches wins. An earlier rule without `work` can refuse without git.
+    - `docs/help/automation.md` Work conditions now says when git runs.
+    - Test `only_a_change_that_can_be_refused_asks_git` (`crates/lotar-lib/tests/dev955_refuse_done_test.rs`): a logging `git` on PATH sees no `cherry` call for a tag edit, a title edit or a change to InProgress, and sees one for a change to Done. It fails without the fix.
+    - Run it workspace-wide (no `-p lotar-lib`): with `-p`, nextest doesn't rebuild the `lotar` binary.
+  report:
+    commits:
+    - hash: f271bf24c
+      what: refusal check asks git only when the work answer can change a rule's outcome
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/dev955|automation|update|relationship|dev815|dev55_|dev60_/)'
+      result: passed
+      reason: 441 tests
+    - command: new test fails without the fix
+      result: passed
+      reason: tag edit logged git cherry
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb4fe5dc7011c7debc2897d50cb9b9a891f3d0808e7a38e6e19da3fae25212d2
 description: |-
@@ -39,3 +72,21 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb4fe5dc7011c7debc2897d50cb9b9a891f3d0808e7a38e6e19da3fae25212d2
+- at: 2026-12-07T00:04:00.805870+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:04:01.369278+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-815"]}'
+- at: 2026-12-07T00:04:14.102108+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
