@@ -1,14 +1,16 @@
 title: 'Provider gate: a job back from its agent host claims its Mac slot without a ledger reservation'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T20:04:42.326983+00:00
-modified: 2026-12-06T20:04:44.160412+00:00
+modified: 2026-12-06T23:33:04.354058+00:00
 relationships:
   related:
   - DEV-1101
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A114423a3a2d9fcbfb5e9487c2781075d2ec99f343b79e98691fe8f769c798530
 description: |-
   Found (review of DEV-1101, 2026-12-06): `mac_wait_reason` in `crates/lotar-agent/src/services/agent_job_service.rs` (around line 5500) reads the provider gate with `provider_slot_wait_reason` and then counts the job from its active record. It takes no slot in `provider-slots.json` under the ledger lock, so a worker in another tasks folder that admits at the same moment can start one job over `agent.provider_gate.max_parallel_jobs`. `docs/help/agent.md` says every job takes its slot in the ledger before it starts.
 
@@ -21,3 +23,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T23:33:02.459613+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T23:33:04.354058+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A114423a3a2d9fcbfb5e9487c2781075d2ec99f343b79e98691fe8f769c798530

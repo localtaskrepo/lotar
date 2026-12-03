@@ -1,17 +1,18 @@
 title: Description history stores the full old and new text on every edit
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-03T19:26:17.311405+00:00
-modified: 2026-12-06T23:24:53.622302+00:00
+modified: 2026-12-06T23:32:23.498892+00:00
 relationships:
   related:
   - DEV-1001
   - qis:QIS-280
   - DEV-1035
   - DEV-1117
+  - DEV-1124
 comments:
 - date: 2026-12-04T23:38:32.326399+00:00
   author: claude
@@ -111,6 +112,18 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review 0e0afd608, then merge
+- date: 2026-12-06T23:32:15.011389+00:00
+  author: claude
+  text: |-
+    Review: passed. `0e0afd608` does what Done when asks; one minor doc gap filed as DEV-1124.
+
+    - Read: the diff against main `c8d074564` (9 files, +140 −13; main is 2 unrelated commits ahead, no overlap), the ticket, DEV-1001's compaction, and the UI's history rendering
+    - Edits: `task_service.rs:1481` records `description_change` (`old: null`, `new: "+A -R lines"`), and an unchanged text still records nothing. Every write goes through this path; no other code writes `description` history
+    - Repair: `relationships.rs` `compacted_history` now calls `history_compaction::compact_legacy_change`. It compacts description entries, leaves summaries alone, and still drops `comment_added`. The test checks time, author and `modified`, and that a second run changes nothing
+    - Audit feed: `history_signature` compacts both sides, so repaired entries don't replay; `audit_service.rs` test added
+    - UI: `ActivityDrawer.vue` and `TaskPanelTimelineTab.vue` show `new` on its own when `old` is null, so no UI change is needed
+    - Reran: `npm ci` ok; `cargo nextest` for description, compaction, repair, `task_diff_fields` and `task_history_git` (diff/at): 24/24 passed; `npm run lint` passed
+    - Minor, DEV-1124: `docs/help/mcp-tools.md` says repair compacts description history but not what `task_update` records (Done when asked for both); `task.md` covers it
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b4bcfa4a15d4738d3c9360a9ff61e8f6381cae115c1a1d1a32ef742b3f7c17
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b0fb27dbbac5265f64f1ef682336d79d24a15749cf8ad20a51e588711add38
@@ -275,3 +288,30 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T23:31:58.500903+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1124"]}'
+- at: 2026-12-06T23:32:15.011389+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:32:15.752874+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: retry-fix
+    new: retry-fix, review-passed
+- at: 2026-12-06T23:32:23.498892+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: retry-fix, review-passed
+    new: retry-fix

@@ -1,0 +1,29 @@
+title: 'Help: mcp-tools.md task_update doesn''t say description history stores only a line count'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T23:31:56.356659+00:00
+modified: 2026-12-06T23:31:59.250836+00:00
+relationships:
+  related:
+  - DEV-1028
+description: |-
+  **Found** in the DEV-1028 review, 2026-12-06. DEV-1028's Done when asks `docs/help/task.md` and `docs/help/mcp-tools.md` to say what description history stores. `task.md` does (`+3 -1 lines`, full texts via `lotar task diff` / `lotar task at`). `mcp-tools.md` only says `relationship_repair` compacts description history (line 154). `task_update` (line 44) doesn't say what a description edit records.
+
+  **Check:** `grep -n 'lines' docs/help/mcp-tools.md` finds the summary format in the `task_update` section.
+
+  ## Done when
+  - [ ] `docs/help/mcp-tools.md` `task_update` says a description edit records `+<added> -<removed> lines`, not the texts, and that `task_diff`/`task_at` read them from git.
+history:
+- at: 2026-12-06T23:31:58.501769+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1028"]}'
+- at: 2026-12-06T23:31:59.250836+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

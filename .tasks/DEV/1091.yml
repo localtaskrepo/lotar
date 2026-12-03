@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T04:15:52.788245+00:00
-modified: 2026-12-06T23:29:05.190205+00:00
+modified: 2026-12-06T23:29:37.513941+00:00
 relationships:
   related:
   - DEV-1085
@@ -80,6 +80,29 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47715728929, on `9e64e696cf8b` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-06T23:29:31.639386+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `c8d074564` on origin.
+
+    - LoTaR had already fast-forwarded `main` to `f2c772e29` and amended `.tasks` (`992caedf6`). Then new `.tasks` changes came in (`1091`, `1094`, `1107`), which stopped its push.
+    - I amended those `.tasks` changes into the merge commit, which gave `c8d074564`. Then `git push` passed its hooks: `0e9466af8..c8d074564`.
+    - Checks: lint, test:agent and smoke passed on CI run 47715728929 (`9e64e696c`). The rebase onto `0e9466af8` was clean, so I didn't rerun them.
+    - No rules or config changed, so `lotar trust` isn't needed.
+  report:
+    commits:
+    - hash: c8d074564
+      what: DEV-1091 in-process wait reason names skipped usage_fallback entries
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47715728929 on 9e64e696c, clean rebase to f2c772e29
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5a8527b4a95c74622b29b6fcd018a1a5661db9210924155f3bcecf29e898b60
 description: |-
@@ -90,6 +113,7 @@ description: |-
   - [ ] A test covers it.
 tags:
 - agent-jobs
+- live-pending
 history:
 - at: 2026-12-06T04:15:55.067803+00:00
   actor: claude
@@ -146,3 +170,13 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T23:29:31.639386+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:29:37.513941+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, live-pending
