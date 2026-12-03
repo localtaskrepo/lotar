@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T21:16:06.519638+00:00
-modified: 2026-12-06T23:57:10.308857+00:00
+modified: 2026-12-07T00:09:41.318895+00:00
 relationships:
   depends_on:
   - DEV-978
@@ -111,6 +111,44 @@ comments:
     - Reran: `npm ci` passed; `cargo nextest run -p lotar-agent memory_gate` passed (18); `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed; `rustfmt --edition 2024 --check` on the file passed
     - Not run: the full suites, which the merge runs. No UI changes, so no screenshots
     - Findings: none, no tickets filed
+- date: 2026-12-07T00:09:40.047018+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-999` is in `main`.
+
+    - Rebased `agent/DEV-999` onto `main` (`96279b24428d`): `3ea1f1547327`
+    - The install `npm ci` passed
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `3ea1f1547327`: https://github.com/localtaskrepo/lotar/actions/runs/47719354972
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-999` onto `main` (`2df603535b1b`): `9a65649dbda4`
+    - The CI run passed on `3ea1f1547327`, and the rebase onto `main` was clean: `9a65649dbda4` landed without a new run
+    - Fast-forwarded `main` to `9a65649dbda4`
+    - Amended the pending `.tasks` changes into the merged commit: `98bb9dd41136`
+    - Pushed 4 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[cpu-gate:disabled-load-sample]`
+  report:
+    commits:
+    - hash: 2e5e8f039
+      what: 'DEV-900 Two integration tests commit with the developer''s git signing: they fail while opgate is down'
+    - hash: 37cd7e80c
+      what: DEV-1022 Jobs snapshots use takeover and stall notes as last_message
+    - hash: 2df603535
+      what: DEV-982 Merge check-lock tests can leave their scratch directory behind
+    - hash: 98bb9dd41
+      what: 'DEV-999 CPU gate: skip the load sample when max_load_per_core is zero'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47719354972, on `3ea1f1547327` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47719354972, on `3ea1f1547327` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47719354972, on `3ea1f1547327` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab210809044e6852c403de003426c18e7cf0e003308291d2ac23a77f8a913c780
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ad0e3a5604cf171e23a0c7a2bdda2903337fe6e2f75fa16ea3de8467e8f22e77d
@@ -121,6 +159,7 @@ description: |-
   Done when zero skips the load probe while keeping the memory gate active, with a focused test. The disabled threshold already suppresses CPU holds.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: cpu-gate:disabled-load-sample
 history:
@@ -301,3 +340,13 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-07T00:09:40.047018+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:09:41.318895+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T13:56:07.744941+00:00
-modified: 2026-12-06T23:57:02.212937+00:00
+modified: 2026-12-07T00:10:01.910724+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-837
   - DEV-887
@@ -297,6 +299,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47717402610, on `896ebed7f0e3` before a clean rebase'
+- date: 2026-12-07T00:10:01.910724+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b5e4f1925217a3d62ecd9cffe8cb8230f699509ad1be67a14453683ea74e5da
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb7225345e988ea049db748695c12c04996ee72af53357041bfd7646ef159ffb
@@ -609,3 +614,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-999"]}'
+- at: 2026-12-07T00:09:47.390755+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-07T00:10:01.910724+00:00
+  actor: automation
+  changes:
+  - field: comment_added

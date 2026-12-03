@@ -217,13 +217,13 @@ fn all_tool_definitions(enum_hints: Option<&EnumHints>) -> Vec<Value> {
         }),
         json!({
             "name": "relationship_repair",
-            "description": "Preview conservative relationship repairs by default. Explicit apply=true requires the unchanged preview revision. Repairs only proven duplicates/aliases and unambiguous reciprocal assertions; adding a mirror can restore an intentionally manually deleted side. Never guesses targets, breaks cycles, chooses parents, or restores deleted tasks.",
+            "description": "Preview conservative relationship repairs by default. Explicit apply=true requires the unchanged preview revision. Repairs only proven duplicates/aliases and unambiguous reciprocal assertions. Batch repair (omitted or empty issue_ids) also compacts legacy relationship history on writable active tasks in the local tasks root and project scope, so changed_tasks can list tasks without diagnostics; their modification time and entry timestamps/authors stay. Supplying issue_ids repairs only those diagnostics and compacts no history. Adding a mirror can restore an intentionally manually deleted side. Never guesses targets, breaks cycles, chooses parents, or restores deleted tasks.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "project": {"type": ["string", "null"]},
                     "apply": {"type": "boolean", "default": false},
-                    "issue_ids": {"type": "array", "items": {"type": "string"}, "description": "Exact diagnostic IDs to repair. Omitted or empty repairs all safe issues in project scope. Unknown, stale, unsafe, or out-of-scope IDs are rejected."},
+                    "issue_ids": {"type": "array", "items": {"type": "string"}, "description": "Exact diagnostic IDs to repair. Omitted or empty repairs all safe issues in project scope and compacts legacy relationship history. Unknown, stale, unsafe, or out-of-scope IDs are rejected."},
                     "revision": {"type": ["string", "null"]}
                 },
                 "additionalProperties": false
