@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:07:23.112172+00:00
-modified: 2026-12-05T01:25:41.008013+00:00
+modified: 2026-12-05T02:02:33.494948+00:00
 relationships:
   related:
   - DEV-901
@@ -19,6 +19,7 @@ relationships:
   - DEV-978
   - DEV-969
   - DEV-962
+  - DEV-1026
 comments:
 - date: 2026-12-02T21:20:58.048443+00:00
   author: automation
@@ -488,6 +489,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A247c90db20fef140af9e8815fcd2764cbb2ae40ef449b07cdf1d2f8527910d36
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead3a36d11e9b325e8975611126d9da7d849f83f78fa8be0c665a33caee51fad
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87e48ca39ba26a4bf8a268d468d01672bd501dfb594b18d9347a363793b84ec7
+releases:
+- 20
 description: |-
   Found (local LOCA-799, 2026-12-02): the owner chose for dyson (agent.hosts.dyson, hours 09:00-21:00): "Off at 21:00, wait up to 30 min. dyson stops accepting work at 21:00, powers off once no lotar job or build runs, at 21:30 at the latest. A job still running pauses and continues after 09:00 next day." By voice: "Yes wait up to 30 minutes then shut down" (INBOX-1849).
   dyson now runs `systemctl poweroff` at 21:30 whatever runs (local scripts/dyson/root/usr/local/sbin/dyson-power). On lotar's side a lost host (`hosted.lost()`, crates/lotar-agent/src/services/agent_job_service.rs ~4504) stops the thread and tries to bring commits back, which fails while the host is off; the job ends as failed and standards automation.yml's failure rules can retry it at once (on the Mac or a host outside its hours). Nothing pauses it until the host's hours start.
@@ -929,3 +932,14 @@ history:
   - field: relationships
     old: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967","DEV-977","DEV-978","DEV-969"]}'
     new: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967","DEV-977","DEV-978","DEV-969","DEV-962"]}'
+- at: 2026-12-05T01:59:41.048846+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967","DEV-977","DEV-978","DEV-969","DEV-962"]}'
+    new: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002","DEV-1036","DEV-1032","DEV-967","DEV-977","DEV-978","DEV-969","DEV-962","DEV-1026"]}'
+- at: 2026-12-05T02:02:33.494948+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#20'

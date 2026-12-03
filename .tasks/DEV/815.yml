@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-12-05T01:21:28.361174+00:00
+modified: 2026-12-05T02:27:13.572232+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -21,6 +21,12 @@ relationships:
   - DEV-966
   - DEV-797
   - DEV-994
+  - DEV-1001
+  - DEV-969
+  - DEV-978
+  - DEV-970
+  - DEV-1026
+  - DEV-996
 comments:
 - date: 2026-11-23T05:18:17.237664+00:00
   author: claude
@@ -645,6 +651,33 @@ comments:
 - date: 2026-12-05T01:21:28.361174+00:00
   author: automation
   text: Waited 88 min for the machine's check lock, held by the merge agent of STD-501 (job job-20261204T231600.274Z-88, pid 73848), since 23:48 UTC; the merge agent starts now.
+- date: 2026-12-05T01:36:19.548097+00:00
+  author: claude
+  text: |-
+    Merged: `2ecc540a8` on main (fast-forward); not pushed.
+
+    - **Rebase conflicts**, both sides kept:
+      - `t3_thread_api.rs`: main's t3 timeouts (DEV-969, `t3_within`) plus the branch's `check_no_storage_lock` calls, now in `t3_within` and `with_remote_session`.
+      - `dev15_relationship_cases.rs`: main's history tests (DEV-1001) and the branch's lock tests, one after the other.
+    - **Compile fixes after the rebase** (types only, behavior unchanged):
+      - `relationships.rs`: main's history compaction now clones the task out of the branch's `Arc<Task>` (`Task::clone(previous)`).
+      - `agent_active_jobs.rs`: main's mac-slots lock (DEV-978) holds the branch's `StorageLock` instead of `File`. It is untracked like other non-task locks.
+    - **Checks** (on `39dc8f1e8`, the code of `2ecc540a8`; `npm ci` ran first): `lint:agent` passed; `test:agent` passed (nextest 2809/2809, vitest 1639/1639); `smoke` passed (417/417).
+    - **Not pushed**: the main checkout has uncommitted `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts` from another session.
+    - **Trust**: not needed; no rule or config files changed.
+    - **Not checked here**: the flock probe on standards after the install, the last "Done when" item.
+  report:
+    commits:
+    - hash: 2ecc540a8
+      what: DEV-815 rebased onto main 0f7a14bd9 and fast-forwarded; lotar files amended in
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: 'Push with the next push: main checkout has uncommitted view/ work from another session'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac511ed2234431868156fac482dcb0d600259367e18be7e2edbe853f3ad1d1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
@@ -653,6 +686,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41d4b83462b9888736471afeeeb1b2fc1b718d46684acdc46b0d16e8f1217160
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae45ce0edaeab85eb8cdcd899acb149db6e6c4c35d69e7f3f69e0963691d52f4f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6664f16d412a752d50cbc4857e746ab21989ee7aa20c6f1fdd40e14e6459b92f
+releases:
+- 20
 description: |-
   The owner keeps getting sprint lock errors in the web UI (2026-11-22). Writes wait 2 s for `@sprints/.sprints.lock` (`acquire_storage_lock`, `DEFAULT_STORAGE_LOCK_WAIT`) and then fail with "Storage lock .../@sprints/.sprints.lock is still busy after 2 seconds".
 
@@ -676,10 +711,7 @@ description: |-
   - [x] npm run lint, npm test and npm run smoke pass.
   - [ ] After the install (merge/release check, not this job): the flock probe on standards shows no hold over 1 s under load.
 tags:
-- job-paused
-- fix-retried
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-11-22T22:13:05.495443+00:00
   actor: claude
@@ -1300,3 +1332,42 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T01:36:19.548097+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:36:20.060716+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994"]}'
+    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978"]}'
+- at: 2026-12-05T01:36:28.943129+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: job-paused, fix-retried, review-returned, review-returned-twice
+    new: live-pending
+- at: 2026-12-05T01:42:31.875012+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978"]}'
+    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970"]}'
+- at: 2026-12-05T01:59:41.033384+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970"]}'
+    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026"]}'
+- at: 2026-12-05T02:02:33.254364+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#20'
+- at: 2026-12-05T02:27:13.572232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026"]}'
+    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026","DEV-996"]}'

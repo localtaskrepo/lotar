@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:34:33.223475+00:00
-modified: 2026-12-05T01:25:40.994416+00:00
+modified: 2026-12-05T02:02:33.313729+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -30,6 +30,9 @@ relationships:
   - DEV-604
   - DEV-977
   - DEV-962
+  - DEV-815
+  - DEV-961
+  - DEV-1026
 comments:
 - date: 2026-12-01T16:50:03.125629+00:00
   author: claude
@@ -2535,6 +2538,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aea0cd04cfd439e11003b8c739df972e9ca53a9644a3f98c5898961ad0c86ce62
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1da15bec0b1197e9a947557884f79eba6f1c1bcc1619f1d5c66ac3f2628de2ab
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff1d074a350d37b053dfec5ec3432a65a590f182efe11ef0206a05e10d8b1d6b
+releases:
+- 20
 description: |-
   Found in DEV-967: the standards worker (`lotar agent worker`, pid 93796) still holds the check lock at 18:15 UTC for `job-20261201T160035.450Z-50` (merge agent of STD-412, claude runner), which logged `agent_job_completed` at 16:14:29 UTC. DEV-967 frees the lock before the end work; this ticket is about the end work itself.
 
@@ -5232,3 +5237,26 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977"]}'
     new: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977","DEV-962"]}'
+- at: 2026-12-05T01:36:20.062213+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977","DEV-962"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977","DEV-962","DEV-815"]}'
+- at: 2026-12-05T01:55:10.392497+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977","DEV-962","DEV-815"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977","DEV-962","DEV-815","DEV-961"]}'
+- at: 2026-12-05T01:59:41.035167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977","DEV-962","DEV-815","DEV-961"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994","DEV-1032","DEV-978","DEV-998","DEV-604","DEV-977","DEV-962","DEV-815","DEV-961","DEV-1026"]}'
+- at: 2026-12-05T02:02:33.313729+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#20'

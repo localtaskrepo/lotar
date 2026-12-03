@@ -1,11 +1,11 @@
 title: 'Repo health 2026-12-04: Waiting for the owner without a question: DEV-899 and 11 more'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-04T18:08:04.846507+00:00
-modified: 2026-12-04T23:26:56.662229+00:00
+modified: 2026-12-05T02:28:04.990714+00:00
 relationships:
   depends_on:
   - DEV-1026
@@ -143,7 +143,6 @@ description: |-
 tags:
 - health
 - recurring-fix
-- waits
 custom_fields:
   finding: health:2026-12-04
 history:
@@ -197,3 +196,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-05T02:28:04.990714+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, recurring-fix, waits
+    new: health, recurring-fix

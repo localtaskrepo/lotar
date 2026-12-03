@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-03T19:58:16.723199+00:00
-modified: 2026-12-05T01:25:40.992417+00:00
+modified: 2026-12-05T01:59:41.032658+00:00
 relationships:
   related:
   - DEV-1036
@@ -12,6 +12,7 @@ relationships:
   - DEV-987
   - DEV-969
   - DEV-962
+  - DEV-1026
 comments:
 - date: 2026-12-03T20:03:55.174491+00:00
   author: claude
@@ -166,6 +167,8 @@ comments:
   text: 'Already done: the comment that reopened this is the 2026-12-03 probe report; the work landed as `4db87ad03` on main (harnessmux 0.6.0), checks in comment #20. Closed again (edited the file: lotar 0.16.6 refuses the global config, `agents.fix.host: dyson is not in agent.hosts`).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aded994111514dafbb0967760c4332c747e5cbccbad708bd27d727a2422aa06f1
+releases:
+- 20
 description: |-
   Owner, 2026-12-03 (staff thread, on standards STD-540, where to get more AI capacity): "but we can run antigravity if we want to through t3, and then we can just build support for antigravity which we should anyway file as a feature ticket to lotar."
 
@@ -336,3 +339,14 @@ history:
   - field: relationships
     old: '{"related":["DEV-1036","DEV-998","DEV-987","DEV-969"]}'
     new: '{"related":["DEV-1036","DEV-998","DEV-987","DEV-969","DEV-962"]}'
+- at: 2026-12-05T01:59:31.388939+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#20'
+- at: 2026-12-05T01:59:41.032658+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1036","DEV-998","DEV-987","DEV-969","DEV-962"]}'
+    new: '{"related":["DEV-1036","DEV-998","DEV-987","DEV-969","DEV-962","DEV-1026"]}'

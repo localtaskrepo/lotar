@@ -1,11 +1,11 @@
 title: Release v0.16.7
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-03T16:55:47.294362+00:00
-modified: 2026-12-04T23:26:50.033560+00:00
+modified: 2026-12-05T02:28:49.452331+00:00
 relationships:
   blocks:
   - DEV-1001
@@ -14,6 +14,61 @@ relationships:
   - DEV-1036
   related:
   - DEV-960
+  - DEV-1032
+  - DEV-815
+  - DEV-969
+  - DEV-977
+  - DEV-978
+  - DEV-998
+  - DEV-1044
+comments:
+- date: 2026-12-05T01:59:40.618771+00:00
+  author: claude
+  text: |-
+    Step 1: the fixes waiting for this release are on origin/main. The release is held up because five merged tickets can't be pushed.
+
+    - **On origin/main** (`df115cfb1`): DEV-1001 `f2cdb832b`, DEV-1025 `dfa11dd0d`, DEV-989 `4acf4c91e`, DEV-1032 `4db87ad03`. DEV-1032 was in no release record, so I added it to 0.16.7. DEV-1036 waits only for the release (its `live-behind:lotar` finding).
+    - **Merged on local main, not pushed** (6 commits): DEV-998 `8bf56e788`, DEV-978 `e165e1dba` `54d9aab1d`, DEV-977 `b7f805a4d`, DEV-969 `0f7a14bd9`, DEV-815 `2ecc540a8`. Each merge agent passed its checks and then skipped step 6, because the merge prompt pushes only from a clean main checkout. The checkout has another session's uncommitted `view/components/QuestionPrompt.vue` and untracked `view/__tests__/QuestionPrompt.spec.ts` (since 14:22 PST). I couldn't find which session or ticket they belong to.
+    - **Why this blocks the release:** the version bump has to go on top of local main, so pushing it also pushes those six commits. Releasing only what is on origin/main would mean rebasing their commits.
+- date: 2026-12-05T02:02:33.654521+00:00
+  author: claude
+  text: |-
+    Step 2: version bump `4137283ab` is pushed to origin/main, together with the six finished merges.
+
+    - **Bump:** `Cargo.toml` workspace version and the five `=0.16.7` pins, `Cargo.lock` by `cargo update -w`. Signed, only those two files.
+    - **Pushed with it**, as the chief of staff decided (option 1; their merges passed lint, `test:agent` and smoke): DEV-998 `8bf56e788`, DEV-978 `e165e1dba` `54d9aab1d`, DEV-977 `b7f805a4d`, DEV-969 `0f7a14bd9`, DEV-815 `2ecc540a8`. `git log @{u}..` listed only those six commits plus the bump. The uncommitted `QuestionPrompt.vue` and `QuestionPrompt.spec.ts` stay in the checkout, untouched.
+    - **Release record 0.16.7:** added DEV-1032, DEV-998, DEV-978, DEV-977, DEV-969 and DEV-815. It now matches `git log v0.16.6..origin/main`.
+    - **Checks:** `npm run lint` passed, `cargo run --locked -- --version` prints `lotar 0.16.7`, and the pre-push hook passed. I didn't run `npm test` or smoke again: DEV-815's merge ran both on the same code (`39dc8f1e8`: nextest 2809/2809, smoke 417/417), and the bump changes only version numbers. QA on CI is next.
+- date: 2026-12-05T02:11:20.341037+00:00
+  author: claude
+  text: |-
+    Steps 3 and 4: QA passed on `4137283ab`; signed tag `v0.16.7` is pushed and record 0.16.7 is marked released.
+
+    - QA run `47465092021`: every job succeeded (Rust quality, UI unit tests, smoke, Windows sanity, security audit, release-target builds).
+    - `git tag -s v0.16.7 -m v0.16.7 4137283ab`; `git tag -v` reports a good ED25519 signature. `git push origin v0.16.7` (patch release, no OK needed). `lotar release release 0.16.7` done.
+    - Release run `47465964586` started.
+- date: 2026-12-05T02:27:59.546591+00:00
+  author: claude
+  text: |-
+    Step 5: Release run `47465964586` green on the first attempt: every job succeeded.
+
+    - Builds (8 targets), sign and notarize macOS (arm64, x64), sign and upload assets, deb/rpm, npm, crates, release page, Docker, Scoop, Homebrew tap.
+    - GitHub shows `v0.16.7` as the latest release.
+- date: 2026-12-05T02:27:59.589664+00:00
+  author: claude
+  text: |-
+    Step 6: 0.16.7 installed here; signed and notarized.
+
+    - `brew upgrade lotar` installed it; `lotar --version` prints `lotar 0.16.7`.
+    - `codesign -dvv /opt/homebrew/opt/lotar/bin/lotar`: `Authority=Developer ID Application: Ravi Gairola (3HKD37M482)`, `Identifier=net.pyxzl.lotar`, `TeamIdentifier=3HKD37M482`. `spctl -a -t install` reports `Notarized Developer ID`.
+- date: 2026-12-05T02:28:48.985496+00:00
+  author: claude
+  text: |-
+    Steps 7 and 8: DEV-1026 is closed; the next release ticket DEV-1044 and record 0.16.8 are open.
+
+    - `lotar status DEV-1026 Done`: DEV-1036 went from Blocked to InProgress with `@fix`. DEV-1001, DEV-1025 and DEV-989 stay in Merging with `live-pending` until standards' live check (every 5 min) sees the installed release.
+    - Created [DEV-1044](https://lotar.pyxzl.net/task/DEV-1044) "Release v0.16.8" (Chore, assigned mallox), then `lotar release create 0.16.8` and `lotar release add 0.16.8 DEV-1044`.
+    - Nothing has merged on main since `v0.16.7` yet.
 releases:
 - 20
 description: |-
@@ -61,3 +116,44 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-1001","DEV-1025","DEV-989"],"related":["DEV-960"]}'
     new: '{"blocks":["DEV-1001","DEV-1025","DEV-989","DEV-1036"],"related":["DEV-960"]}'
+- at: 2026-12-05T01:59:40.618771+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:59:41.032370+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1001","DEV-1025","DEV-989","DEV-1036"],"related":["DEV-960"]}'
+    new: '{"blocks":["DEV-1001","DEV-1025","DEV-989","DEV-1036"],"related":["DEV-960","DEV-1032","DEV-815","DEV-969","DEV-977","DEV-978","DEV-998"]}'
+- at: 2026-12-05T02:02:33.654521+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:11:20.341037+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:27:59.546591+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:27:59.589664+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:28:02.977536+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done
+- at: 2026-12-05T02:28:48.985496+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:28:49.452331+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1044"]}'

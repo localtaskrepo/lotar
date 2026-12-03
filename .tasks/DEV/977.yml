@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-05T01:25:41.000001+00:00
+modified: 2026-12-05T02:02:33.381063+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -26,6 +26,9 @@ relationships:
   - DEV-961
   - DEV-969
   - DEV-962
+  - DEV-1002
+  - DEV-966
+  - DEV-1026
 comments:
 - date: 2026-12-01T20:08:43.025663+00:00
   author: claude
@@ -1505,6 +1508,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad20f78565e3d6d6cfc3d566f72b86580568ee4bd5b4621425b97939acf060fdd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66318f6e21b5a08c2a1d978c70bc03f8324d75bc059e01f5b0c65ac5d3d7064c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfa6f02a0bd0628f00ad4160f8a5273cdd93db5356aab0239014b8e2bcfbb27b
+releases:
+- 20
 description: |-
   Agent hosts (DEV-901, DEV-911) take a job from any repository whose profile names the host. The owner wants dyson used now, but some repositories must never run there: a host needs a way to name the repositories it may take.
 
@@ -3147,3 +3152,26 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969"]}'
     new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969","DEV-962"]}'
+- at: 2026-12-05T01:38:41.009410+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969","DEV-962"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969","DEV-962","DEV-1002"]}'
+- at: 2026-12-05T01:49:37.388416+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969","DEV-962","DEV-1002"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969","DEV-962","DEV-1002","DEV-966"]}'
+- at: 2026-12-05T01:59:41.040706+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969","DEV-962","DEV-1002","DEV-966"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000","DEV-786","DEV-998","DEV-961","DEV-969","DEV-962","DEV-1002","DEV-966","DEV-1026"]}'
+- at: 2026-12-05T02:02:33.381063+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#20'

@@ -1,11 +1,11 @@
 title: 'Status feed: a light 24 h job summary, agent hosts with their hours, repeated questions per ticket'
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-codex'
+assignee: '@fix'
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-04T22:36:16.708647+00:00
+modified: 2026-12-05T01:39:07.048333+00:00
 relationships:
   related:
   - DEV-997
@@ -17,6 +17,8 @@ relationships:
   - DEV-1014
   - DEV-950
   - DEV-1007
+  - DEV-977
+  - DEV-978
 comments:
 - date: 2026-12-02T22:35:46.444005+00:00
   author: codex
@@ -318,6 +320,52 @@ comments:
       result: not_run
       reason: merge gate
     next: Review 31ed6c62f again
+- date: 2026-12-05T01:38:40.591578+00:00
+  author: claude
+  text: |-
+    Review: blocking. `31ed6c62f` fixes the three saved-job miscounts, but rebasing it onto main would let the status poll contact hosts again.
+
+    - **Read:** `git diff main...HEAD` (one commit, `31ed6c62f`), the ticket and its review/fix comments, `agent_hosts.rs`, `agent_log_service.rs`, and main's commits since the branch base (`5190e2d9b`..`2ecc540a8`: DEV-977, DEV-978, DEV-998).
+    - **Reran:** `npm ci` passed. `npm run -s lint:agent` passed. `cargo nextest run -p lotar-lib --test integration -E 'test(/dev881|openapi/)'` passed 5 of 5. `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service|agent_hosts|activity/)'` passed 42 of 42.
+    - **Fixed from the last review:** a replaced log is read again from the start (inode plus a 64-byte tail check). A status line with an unknown status is skipped. Live and saved runs both count from `queued_at`, else `created_at`. Each has a regression case in `dev881_status_feed_test.rs`. Types, OpenAPI and `serve.md` agree.
+    - **Blocking, `crates/lotar-agent/src/services/agent_queue_service.rs` `entries_wait_for`:** `git merge-tree main HEAD` conflicts here and in `docs/help/serve.md`. DEV-978 (`e165e1dba`) adds a second `slots.place(tasks_dir, entry, false)` call on main, in the memory/CPU-hold branch. Git merges that call without a conflict, and the branch's `check_hosts` gate covers only the slot-full call. On main, `place` calls `agent_hosts::cached_probe`, which runs an ssh check whenever its cached answer is older than 60 s. Each poll during a memory or CPU hold would then contact the host, which "Done when" rules out: "Polling does not contact or wake hosts".
+      - **Fix:** rebase onto main, resolve both conflicts, and gate the memory/CPU-hold `place` with `check_hosts` as well. Extend the test near `"a status poll must not wake the host"` to run with a `MemoryHold` and `check_hosts = false`. It should assert no probe or wake and the plain `waiting for memory or CPU: ...` reason. Also update the other `entries_wait_for` calls that main added (`dequeue_startable` now takes 3 arguments).
+    - **Not run:** the full suites and smoke, which the merge runs. No UI changed, so there was no UI review.
+    - **Tickets filed:** none.
+- date: 2026-12-05T01:38:48.781474+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-05T01:39:07.048295+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    Owner 2026-12-03 (docs/decisions/2026-12-03-review-rounds.md): "Yes, triage reworks once more when findings converge". They converge: round 1 had 2 findings plus 2 conflicts, round 2 had 3 saved-job miscounts, round 3 has one (gate the memory/CPU-hold place() with check_hosts, then rebase). None needs a design decision.
+  answer:
+    to: 2026-12-05T01:38:48.781474+00:00
+    choice:
+    - fix
+    note: 'Owner 2026-12-03 (docs/decisions/2026-12-03-review-rounds.md): "Yes, triage reworks once more when findings converge". They converge: round 1 had 2 findings plus 2 conflicts, round 2 had 3 saved-job miscounts, round 3 has one (gate the memory/CPU-hold place() with check_hosts, then rebase). None needs a design decision.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
@@ -608,3 +656,45 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
+- at: 2026-12-05T01:38:40.591578+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:38:41.008462+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008","DEV-1014","DEV-950","DEV-1007"]}'
+    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008","DEV-1014","DEV-950","DEV-1007","DEV-977","DEV-978"]}'
+- at: 2026-12-05T01:38:41.529581+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: review-returned, review-returned-twice, review-blocked
+- at: 2026-12-05T01:38:48.601660+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-codex'
+    new: mallox
+  - field: tags
+    old: review-returned, review-returned-twice, review-blocked
+    new: review-returned, review-returned-twice
+- at: 2026-12-05T01:38:48.781474+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:39:07.048295+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:39:07.048333+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

@@ -334,6 +334,11 @@ pub struct AgentQueueEntry {
     /// under the same ID is another ticket, whose entry this is not (DEV-843).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ticket_created: Option<String>,
+    /// Its ticket was done already when it was queued: an explicit
+    /// follow-up, which that completion doesn't stop (DEV-961). Holds when
+    /// the ticket went done, so a later closure stops it again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queued_on_done: Option<String>,
 }
 
 /// A moved entry and its place in the queue, from 1.
@@ -429,6 +434,7 @@ impl AgentQueueEntry {
             fallback: None,
             t3_default: None,
             ticket_created: None,
+            queued_on_done: None,
         }
     }
 
@@ -507,6 +513,7 @@ impl AgentQueueService {
     fn enqueue_entry(tasks_dir: &Path, mut entry: AgentQueueEntry) -> LoTaRResult<bool> {
         entry.priority = ticket_priority(tasks_dir, &entry.ticket_id);
         entry.ticket_created = ticket_created(tasks_dir, &entry.ticket_id);
+        entry.queued_on_done = ticket_done(tasks_dir, &entry.ticket_id).map(|done| done.since);
         let (ticket_id, agent, runner) = (entry.ticket_id.clone(), entry.agent.clone(), entry.runner.clone());
 
         let mut inserted = false;
@@ -518,6 +525,20 @@ impl AgentQueueService {
             // An entry left by a deleted ticket whose ID this one reuses
             // gives way to this one (DEV-843).
             state.pending.retain(|item| !(same(item) && is_other_ticket(item, entry.ticket_created.as_deref())));
+            // Asked again on a done ticket: the waiting entry is now that
+            // deliberate follow-up, which the done status doesn't stop (DEV-961).
+            // It runs the new request, not the one queued before (DEV-961).
+            if entry.queued_on_done.is_some() {
+                for item in state.pending.iter_mut().filter(|item| same(item)) {
+                    item.prompt.clone_from(&entry.prompt);
+                    item.model.clone_from(&entry.model);
+                    item.effort.clone_from(&entry.effort);
+                    item.provider.clone_from(&entry.provider);
+                    item.session = entry.session;
+                    item.thread_name.clone_from(&entry.thread_name);
+                    item.queued_on_done.clone_from(&entry.queued_on_done);
+                }
+            }
             if state.pending.iter().any(same)
                 || (entry.job_id.is_some()
                     && state.pending.iter().chain(&state.taken).any(|item| {
@@ -567,9 +588,10 @@ impl AgentQueueService {
             };
             let parked = &state.parked[index].entry;
             let (commit_retry, carried_outcome, ticket_created) = (parked.commit_retry.clone(), parked.carried_outcome.clone(), parked.ticket_created.clone());
+            let queued_on_done = parked.queued_on_done.clone();
             let priority = ticket_priority(tasks_dir, &parked.ticket_id);
             moved = queue_entry(&parked.request()).map(|entry| {
-                let entry = AgentQueueEntry { commit_retry, carried_outcome, priority, ticket_created, ..entry };
+                let entry = AgentQueueEntry { commit_retry, carried_outcome, priority, ticket_created, queued_on_done, ..entry };
                 state.parked.remove(index);
                 if !state.pending.iter().any(|item| {
                     crate::storage::identity::aliases_match(&item.ticket_id, &entry.ticket_id) && item.agent == entry.agent && item.runner == entry.runner
@@ -1307,7 +1329,7 @@ fn worker_slot_free(tasks_dir: &Path) -> LoTaRResult<bool> {
 }
 
 fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<()> {
-    if let Some(reason) = entry_ticket_gone(tasks_dir, &entry) {
+    if let Some(reason) = entry_ticket_gone(tasks_dir, &entry).or_else(|| entry_ticket_done(tasks_dir, &entry)) {
         drop_stale_entry(tasks_dir, &entry, &reason);
         return Ok(());
     }
@@ -1370,7 +1392,55 @@ fn entry_ticket_gone(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<String
     }
 }
 
-/// Drop an entry whose ticket is gone, without starting a job or spending
+/// A ticket in a done status, and since when.
+struct TicketDone {
+    status: String,
+    /// When its status last changed, else when it was created: one
+    /// completion, which a reopening and closing again replaces.
+    since: String,
+}
+
+/// The ticket's status when it is a done status of its project (Done,
+/// WontDo), else `None`, also when the ticket can't be read. A moved ticket
+/// counts with the project and tasks root it moved to.
+fn ticket_done(tasks_dir: &Path, ticket_id: &str) -> Option<TicketDone> {
+    let storage = crate::storage::manager::Storage::new(tasks_dir);
+    let task = crate::services::task_service::TaskService::get(&storage, ticket_id, None).ok()?;
+    let root = storage.resolve_task_location(&task.id).map_or_else(|_| tasks_dir.to_path_buf(), |location| location.root);
+    let prefix = task.id.rsplit_once('-').map(|(prefix, _)| prefix);
+    let config = crate::config::resolution::config_for_project(&root, prefix).ok()?;
+    let status = task.status.to_string();
+    if !crate::services::sprint_metrics::determine_done_statuses_from_config(&config).contains(&status.to_ascii_lowercase()) {
+        return None;
+    }
+    let since = task
+        .history
+        .iter()
+        .rev()
+        .find(|entry| entry.changes.iter().any(|change| change.field == "status"))
+        .map_or_else(|| task.created.clone(), |entry| entry.at.clone());
+    Some(TicketDone { status, since })
+}
+
+/// Why `entry` must not start: its ticket went to a done status after it was
+/// queued, as DEV-940 did while its @fix job waited for credits (DEV-961).
+/// A job queued on purpose on the completion the ticket still has, a merge,
+/// and a paused job's retry that only makes its commit in the worktree
+/// still there still start. A retry whose worktree is gone would run the
+/// agent again, so it stops like any job.
+fn entry_ticket_done(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<String> {
+    let commit_only = entry.commit_retry.as_ref().is_some_and(|retry| Path::new(&retry.worktree_path).is_dir());
+    if commit_only || entry.starts_as_merge_job(tasks_dir) {
+        return None;
+    }
+    let done = ticket_done(tasks_dir, &entry.ticket_id)?;
+    if entry.queued_on_done.as_deref() == Some(done.since.as_str()) {
+        return None;
+    }
+    Some(format!("{} went {} while it waited", entry.ticket_id, done.status))
+}
+
+/// Drop an entry whose ticket is gone or done, without starting a job or spending
 /// retries, and say so (DEV-843).
 fn drop_stale_entry(tasks_dir: &Path, entry: &AgentQueueEntry, reason: &str) {
     let text = format!("The queued {} job left the queue without starting: {reason}.", entry_label(entry));
@@ -3413,6 +3483,193 @@ mod tests {
         assert!(crate::services::agent_active_jobs::list(&tasks_dir).iter().all(|job| job.ticket_id != "RID-1"), "no job started");
         assert!(matches!(crate::services::task_service::TaskService::get(&storage, "RID-1", None), Err(LoTaRError::TaskNotFound(_))));
         assert_eq!(files_under(&tasks_dir), files_before, "no ticket or comment was written");
+    }
+
+    /// A DONE-1 ticket with a @fix job queued for it; `done_first` sets it Done before the job is queued.
+    fn queued_ticket_that_goes_done(dir: &Path, done_first: bool) -> (PathBuf, crate::storage::manager::Storage) {
+        let tasks_dir = dir.join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: DONE\n").unwrap();
+        let mut storage = crate::storage::manager::Storage::new(&tasks_dir);
+        let created = crate::services::task_service::TaskService::create(
+            &mut storage,
+            crate::api_types::TaskCreate { title: "Release v1".to_string(), project: Some("DONE".to_string()), ..Default::default() },
+        )
+        .unwrap();
+        assert_eq!(created.id, "DONE-1");
+        let set_done = |storage: &mut crate::storage::manager::Storage| {
+            let patch = crate::api_types::TaskUpdate { status: Some("Done".into()), ..Default::default() };
+            crate::services::task_service::TaskService::update(storage, "DONE-1", patch).unwrap();
+        };
+        if done_first {
+            set_done(&mut storage);
+        }
+        let req = AgentJobCreateRequest { ticket_id: "DONE-1".into(), prompt: "Ship the release".into(), agent: Some("fix".into()), ..Default::default() };
+        assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
+        if !done_first {
+            set_done(&mut storage);
+        }
+        (tasks_dir, storage)
+    }
+
+    /// DEV-961: DEV-940's @fix job, queued while it was open, waited for
+    /// credits, and started after the ticket was Done. The entry now leaves
+    /// the queue unstarted and the ticket stays Done.
+    #[test]
+    fn an_entry_whose_ticket_went_done_while_it_waited_leaves_the_queue_without_starting() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (tasks_dir, storage) = queued_ticket_that_goes_done(dir.path(), false);
+
+        let entry = dequeue_startable(&tasks_dir, false, false).unwrap().remove(0);
+        assert_eq!(entry_ticket_done(&tasks_dir, &entry).as_deref(), Some("DONE-1 went Done while it waited"));
+        start_entry(&tasks_dir, entry.clone()).unwrap();
+        settle_taken(&tasks_dir, &entry, None).unwrap();
+
+        assert!(AgentQueueService::list_pending(&tasks_dir).unwrap().is_empty());
+        assert!(!AgentJobService::active_jobs().iter().any(|(ticket, _)| ticket == "DONE-1"), "no job started");
+        let task = crate::services::task_service::TaskService::get(&storage, "DONE-1", None).unwrap();
+        assert_eq!(task.status.as_str(), "Done");
+        let said: Vec<_> = task.comments.iter().map(|comment| comment.text.as_str()).collect();
+        assert_eq!(said, ["The queued @fix job left the queue without starting: DONE-1 went Done while it waited."]);
+
+        // A paused job's retry of the same ticket (DEV-948's case) stops too;
+        // one that only makes its commit, in its worktree, still runs.
+        let retry = with_ticket_created(&tasks_dir, &entry);
+        assert_eq!(retry.queued_on_done, None);
+        assert!(entry_ticket_done(&tasks_dir, &retry).is_some());
+        let worktree = dir.path().join("worktree");
+        std::fs::create_dir_all(&worktree).unwrap();
+        let commit_retry = AgentQueueEntry { commit_retry: Some(commit_retry_in(&worktree)), ..retry };
+        assert_eq!(entry_ticket_done(&tasks_dir, &commit_retry), None);
+    }
+
+    fn commit_retry_in(worktree: &Path) -> CommitRetry {
+        CommitRetry {
+            job_id: "job-1".into(),
+            worktree_path: worktree.to_string_lossy().into_owned(),
+            worktree_branch: None,
+            checks_since: None,
+            main_head_at_start: None,
+        }
+    }
+
+    /// DEV-961: a signing retry whose worktree is gone would run the agent
+    /// again on the old prompt, so on a ticket that went Done it leaves the
+    /// queue at dispatch and the ticket stays Done.
+    #[test]
+    fn a_commit_retry_whose_worktree_is_gone_leaves_the_queue_of_a_done_ticket() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (tasks_dir, storage) = queued_ticket_that_goes_done(dir.path(), false);
+        let queued = dequeue_startable(&tasks_dir, false, false).unwrap().remove(0);
+        let entry = AgentQueueEntry { commit_retry: Some(commit_retry_in(&dir.path().join("removed-worktree"))), ..queued };
+
+        assert_eq!(entry_ticket_done(&tasks_dir, &entry).as_deref(), Some("DONE-1 went Done while it waited"));
+        start_entry(&tasks_dir, entry.clone()).unwrap();
+        settle_taken(&tasks_dir, &entry, None).unwrap();
+
+        assert!(AgentQueueService::list_pending(&tasks_dir).unwrap().is_empty());
+        assert!(!AgentJobService::active_jobs().iter().any(|(ticket, _)| ticket == "DONE-1"), "no job started");
+        let task = crate::services::task_service::TaskService::get(&storage, "DONE-1", None).unwrap();
+        assert_eq!(task.status.as_str(), "Done");
+    }
+
+    /// DEV-961: a follow-up queued on a Done ticket belongs to that
+    /// completion; reopened and closed again, the ticket stops it.
+    #[test]
+    fn a_follow_up_queued_on_done_stops_when_the_ticket_is_closed_again() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (tasks_dir, mut storage) = queued_ticket_that_goes_done(dir.path(), true);
+        assert_eq!(entry_ticket_done(&tasks_dir, &AgentQueueService::list_pending(&tasks_dir).unwrap()[0]), None);
+
+        for status in ["Todo", "Done"] {
+            let patch = crate::api_types::TaskUpdate { status: Some(status.into()), ..Default::default() };
+            crate::services::task_service::TaskService::update(&mut storage, "DONE-1", patch).unwrap();
+        }
+
+        let entry = &AgentQueueService::list_pending(&tasks_dir).unwrap()[0];
+        assert!(entry.queued_on_done.is_some());
+        assert_eq!(entry_ticket_done(&tasks_dir, entry).as_deref(), Some("DONE-1 went Done while it waited"));
+    }
+
+    /// DEV-961: a job queued on a ticket that was Done already is an explicit follow-up and still starts.
+    #[test]
+    fn an_entry_queued_on_a_done_ticket_still_starts() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (tasks_dir, _storage) = queued_ticket_that_goes_done(dir.path(), true);
+
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        assert!(pending[0].queued_on_done.is_some());
+        assert_eq!(entry_ticket_done(&tasks_dir, &pending[0]), None);
+    }
+
+    /// DEV-961: asking again for a job whose entry waits since before its
+    /// ticket went Done makes that entry the follow-up, which starts with
+    /// the new request, not the one queued before.
+    #[test]
+    fn asking_again_on_a_done_ticket_keeps_the_waiting_entry_with_the_new_request() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (tasks_dir, _storage) = queued_ticket_that_goes_done(dir.path(), false);
+        assert!(entry_ticket_done(&tasks_dir, &AgentQueueService::list_pending(&tasks_dir).unwrap()[0]).is_some());
+
+        let req = AgentJobCreateRequest {
+            ticket_id: "DONE-1".into(),
+            prompt: "New follow-up".into(),
+            agent: Some("fix".into()),
+            model: Some("new-model".into()),
+            thread_name: Some("follow-up".into()),
+            ..Default::default()
+        };
+        assert!(!AgentQueueService::enqueue(&tasks_dir, req).unwrap(), "one entry for the ticket");
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert!(pending[0].queued_on_done.is_some());
+        assert_eq!(entry_ticket_done(&tasks_dir, &pending[0]), None);
+        let request = pending[0].request();
+        assert_eq!(
+            (request.prompt.as_str(), request.model.as_deref(), request.thread_name.as_deref()),
+            ("New follow-up", Some("new-model"), Some("follow-up"))
+        );
+    }
+
+    /// DEV-961: a ticket moved to another project after its job was queued
+    /// is done by the completion rules of the project it moved to.
+    #[test]
+    fn an_entry_whose_ticket_moved_and_went_done_there_leaves_the_queue() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(tasks_dir.join("DEST")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: DONE\n").unwrap();
+        std::fs::write(tasks_dir.join("DEST").join("config.yml"), "issue:\n  states: [Todo, InProgress, Shipped]\n  done_states: [Shipped]\n").unwrap();
+        let mut storage = crate::storage::manager::Storage::new(&tasks_dir);
+        let created = crate::services::task_service::TaskService::create(
+            &mut storage,
+            crate::api_types::TaskCreate { title: "Release v1".to_string(), project: Some("DONE".to_string()), ..Default::default() },
+        )
+        .unwrap();
+        let req = AgentJobCreateRequest { ticket_id: created.id.clone(), prompt: "Ship the release".into(), agent: Some("fix".into()), ..Default::default() };
+        assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
+
+        // Moved by hand, as `task move` refuses a ticket with a queued job.
+        std::fs::rename(tasks_dir.join("DONE").join("1.yml"), tasks_dir.join("DEST").join("1.yml")).unwrap();
+        assert!(crate::services::task_service::TaskService::record_move(&mut storage, &created.id, "DEST-1").unwrap());
+        let patch = crate::api_types::TaskUpdate { status: Some("Shipped".into()), ..Default::default() };
+        crate::services::task_service::TaskService::update(&mut storage, "DEST-1", patch).unwrap();
+
+        let entry = &AgentQueueService::list_pending(&tasks_dir).unwrap()[0];
+        assert_eq!(entry.ticket_id, "DONE-1");
+        assert_eq!(entry_ticket_done(&tasks_dir, entry).as_deref(), Some("DONE-1 went Shipped while it waited"));
     }
 
     /// Every file below `root`, sorted.

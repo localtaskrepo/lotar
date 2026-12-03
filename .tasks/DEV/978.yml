@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-05T01:25:41.003238+00:00
+modified: 2026-12-05T02:02:33.439539+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -29,6 +29,9 @@ relationships:
   - DEV-998
   - DEV-969
   - DEV-962
+  - DEV-815
+  - DEV-1002
+  - DEV-1026
 comments:
 - date: 2026-12-01T20:08:43.722045+00:00
   author: claude
@@ -2211,6 +2214,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeef35ead962de5ead0704fdd46919dcb87a940f31bc07758c95021ba3ec65d27
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f220d201ff7c742813d001ccac7dab3cc8ff18760e31d5d6d87c7b6b2b11909
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A827ecfd50f74ceea40e00b7c452497a661e2764a2245d5db4092a6dd7a8e9f89
+releases:
+- 20
 description: |-
   Today a job goes to an agent host (DEV-901) only when this machine's slots (`max_parallel_jobs`) are full. The Mac's real limits are memory and CPU: on 2026-12-01 ~11:37 PST the load average was 85-105 on 14 cores with 7 jobs running, and the memory gate held every new job 19:35-19:41Z, including jobs dyson could have taken. CPU load doesn't count anywhere.
 
@@ -4399,3 +4404,26 @@ history:
   - field: relationships
     old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998","DEV-969"]}'
     new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998","DEV-969","DEV-962"]}'
+- at: 2026-12-05T01:36:20.067051+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998","DEV-969","DEV-962"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998","DEV-969","DEV-962","DEV-815"]}'
+- at: 2026-12-05T01:38:41.012709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998","DEV-969","DEV-962","DEV-815"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998","DEV-969","DEV-962","DEV-815","DEV-1002"]}'
+- at: 2026-12-05T01:59:41.044046+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998","DEV-969","DEV-962","DEV-815","DEV-1002"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008","DEV-1016","DEV-1036","DEV-963","DEV-998","DEV-969","DEV-962","DEV-815","DEV-1002","DEV-1026"]}'
+- at: 2026-12-05T02:02:33.439539+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#20'

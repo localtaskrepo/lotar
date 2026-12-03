@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-11-30T23:38:09.367336+00:00
-modified: 2026-12-05T01:10:56.415106+00:00
+modified: 2026-12-05T01:55:10.389624+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -23,6 +23,7 @@ relationships:
   - DEV-297
   - DEV-604
   - DEV-977
+  - DEV-969
 comments:
 - date: 2026-11-30T23:45:32.200935+00:00
   author: automation
@@ -1375,6 +1376,27 @@ comments:
     - Main since the base: agent-host dispatch still goes through `start_entry` (main `agent_queue_service.rs:1089`), so the guard covers hosted jobs too; `git merge-tree` main/HEAD is clean.
     - Reran: `npm ci` ok, `npm run lint` passed, `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service/)'` 35 passed, `cargo nextest run -p lotar-lib --test integration -E 'test(/dev604_queue_pauses_test/)'` 4 passed. Full suites and smoke not run (the merge runs them).
     - Not UI work: no screenshots needed. No instruction or rule changes, so no Predicts/Must-not-change lines expected.
+- date: 2026-12-05T01:55:09.786232+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s lint:agent` failed, and again when rerun on its own:
+    ```
+    crates/lotar-agent/src/services/agent_queue_service.rs:3525:21: error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+    crates/lotar-agent/src/services/agent_queue_service.rs:3567:22: error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+    error: could not compile `lotar-agent` (lib test) due to 2 previous errors
+    ```.
+
+    - Rebased `agent/DEV-961` onto `main` (`b7f805a4d6f3`): `6ef967566d3f`
+    - Waited 44 min for the machine's check lock, held by the merge agent of DEV-969 (job job-20261205T010838.594Z-11, pid 73997), since 01:08 UTC
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: first run
+    - command: npm run -s lint:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea49d8eae667eaabbbefb2100afe0c4b21d52915ee1d5914489505f7350cf9d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55c36460848c9da7511f1adb0ce93f66276987c8e51db976b158737f214ba680
@@ -2824,3 +2846,13 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
+- at: 2026-12-05T01:55:09.786232+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:55:10.389624+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-940","DEV-948","DEV-966","DEV-950","DEV-972","DEV-988","DEV-991","DEV-138","DEV-307","DEV-994","DEV-297","DEV-604","DEV-977"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-940","DEV-948","DEV-966","DEV-950","DEV-972","DEV-988","DEV-991","DEV-138","DEV-307","DEV-994","DEV-297","DEV-604","DEV-977","DEV-969"]}'

@@ -1,11 +1,11 @@
 title: lotar add in INBOX held standards' STD task lock for about 5 minutes
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-codex'
+assignee: '@merge'
 created: 2026-12-02T21:06:40.477007+00:00
-modified: 2026-12-04T22:36:17.749759+00:00
+modified: 2026-12-05T02:27:29.508150+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -19,6 +19,7 @@ relationships:
   - DEV-972
   - DEV-988
   - DEV-1003
+  - DEV-815
 comments:
 - date: 2026-12-02T22:21:34.472685+00:00
   author: automation
@@ -335,6 +336,25 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review 0042f8b0b again
+- date: 2026-12-05T02:27:13.172233+00:00
+  author: claude
+  text: |-
+    Review: passed. `0042f8b0b` fixes both findings from the last review: an INBOX add locks only the projects of mentioned tasks that exist, and follows a move to where the task is now.
+
+    - Read: ticket, comments #4–#26, the diff `main...HEAD` (5 files), `AGENTS.md`, testing-strategy, `moves::follow`, `task_move.rs`, and the last 5 main commits to each touched file.
+    - "Done when" met: `recurring_finding_does_not_lock_unrelated_projects` holds the STD lock (1 ms wait) and the INBOX-style recurring add succeeds without touching `STD/.task.lock`.
+    - The claim "moves take the coordinator too" holds: `task_move.rs:63` and `:167` use `MultiFileTransaction::begin`, which takes the `@sprints` lock first. `begin_related` selects projects while holding that lock, so a move chain can't change between selection and locking.
+    - Guards kept: a pending journal still locks every project (`transaction.rs` `begin_selecting_projects`). `stage` still refuses writes outside the locked projects. Other relationship kinds (`depends_on`, parent, cross-repo `extra`) still use `begin_all`.
+    - Failing first: I swapped in `relationships.rs` from `c03bf2617`, rebuilt `lotar`, and both new tests failed (`left: []`). With HEAD all 11 tests in both files pass. I put the file back; the worktree is clean.
+    - Reran: `npm ci` passed. `npm run -s lint:agent` passed. `git diff --check main...HEAD` is clean. The targeted nextest runs passed: `-p lotar-core transaction` 24/24, `-p lotar-tasks relationship` 65/65, and `dev16_dev7_relationship_automation_test` + `dev317_finding_report_test` 11/11. The full suites are left for the merge.
+    - Merge note: main has moved on. `2ecc540a8` (DEV-815) rewrote the same code. `git merge-tree main HEAD` conflicts in `relationships.rs` (`link_mentions`) and `task_service.rs` (the two `begin_all` create sites, now inside `with_cache`). Resolving them means calling `begin_related` / `begin_create` inside DEV-815's cache closure. The merge reruns the tests after that.
+    - No minor tickets filed.
+- date: 2026-12-05T02:27:29.508150+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-996` onto `main` conflicts in `crates/lotar-tasks/src/services/relationships.rs`, `crates/lotar-tasks/src/services/task_service.rs`; lotar aborted the rebase, `agent/DEV-996` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af993510d4c3b9af30e03d0b7e247e4544fcb7341720e0ecff8be442ff8f18fed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d410253b4078cb21d9413b58107198f741b4fb9ea5a4ef2392b38597b48069c
@@ -663,3 +683,26 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
+- at: 2026-12-05T02:27:13.172233+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T02:27:13.573881+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989","DEV-950","DEV-972","DEV-988","DEV-1003"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989","DEV-950","DEV-972","DEV-988","DEV-1003","DEV-815"]}'
+- at: 2026-12-05T02:27:20.298147+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-05T02:27:29.508150+00:00
+  actor: automation
+  changes:
+  - field: comment_added

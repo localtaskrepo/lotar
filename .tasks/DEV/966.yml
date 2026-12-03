@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-05T00:56:49.580686+00:00
+modified: 2026-12-05T01:49:37.383375+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -23,6 +23,7 @@ relationships:
   - DEV-994
   - DEV-1016
   - DEV-1042
+  - DEV-977
 comments:
 - date: 2026-12-01T16:21:55.480544+00:00
   author: claude
@@ -2467,6 +2468,26 @@ comments:
     - Fits the standards `fix-retry` profile (t3, `claudeAgent`, warm session). No owner decisions touched. No UI changes, no stray files. Docs (`agent.md`, `config-reference.md`) match the code. `git merge-tree` with main: no conflicts.
     - `npm ci` passed. `npm run lint:agent` passed. `cargo nextest run --workspace` on the DEV-966 tests, the whole `dev503_harness_jobs_test` module and the `lotar-agent` crate: 435/435 passed. Full test and smoke suites are left to the merge.
     - Minor, filed as [DEV-1042](https://lotar.pyxzl.net/task/DEV-1042): if T3's thread list can't be read for 30 s, the session keeps the refused provider. A later lookup that finds no thread then launches on it. This is rare and doesn't block the merge.
+- date: 2026-12-05T01:49:36.980293+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-966` onto `main` conflicts in `crates/lotar-agent/src/services/agent_runner.rs`; lotar aborted the rebase, `agent/DEV-966` is unchanged.
+
+    - Rebased `agent/DEV-966` onto `main` (`54d9aab1d89a`): `8303e8718311`
+    - Waited 41 min for the machine's check lock, held by the merge agent of DEV-977 (job job-20261205T003144.216Z-6, pid 73997), since 00:31 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
@@ -5189,3 +5210,13 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
+- at: 2026-12-05T01:49:36.980293+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T01:49:37.383375+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-815","DEV-963","DEV-961","DEV-955","DEV-972","DEV-820","DEV-949","DEV-950","DEV-969","DEV-970","DEV-994","DEV-1016","DEV-1042"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-815","DEV-963","DEV-961","DEV-955","DEV-972","DEV-820","DEV-949","DEV-950","DEV-969","DEV-970","DEV-994","DEV-1016","DEV-1042","DEV-977"]}'
