@@ -1,11 +1,11 @@
 title: Record each job's quota cost and sum it per ticket
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-02T21:39:32.788533+00:00
-modified: 2026-12-03T10:25:39.461385+00:00
+modified: 2026-12-03T12:48:14.265905+00:00
 comments:
 - date: 2026-12-02T22:49:04.953220+00:00
   author: codex
@@ -114,9 +114,94 @@ comments:
       result: not_run
       reason: reserved for merge under DEV-797
     next: Fix the input-token regression and both config cases, then rerun targeted checks
+- date: 2026-12-03T12:44:49.186713+00:00
+  author: claude
+  text: |-
+    Fixed all three review findings; amended signed commit `fe5872bdd`.
+
+    - **Copilot double count:** new `turn_usage` in `crates/lotar-agent/src/services/agent_job_service.rs` adds cache reads and writes to input only for `claude` and `codex`, whose buckets are separate. Copilot's input is kept as reported. Test `input_holds_the_whole_prompt_for_each_agent` uses the counts from harnessmux 0.5.0's `copilot-one-turn`, `claude-two-turns` and `codex-two-turns` recordings: Copilot now saves 16,148 input tokens, not 32,293.
+    - **Dotted names under `agent_model_prices`:** added `agent_model_prices` to the protected keys in `normalization.rs`. `agent_model_prices_merge_by_model_and_round_trip` now covers both forms; the flat-key case failed without the fix.
+    - **Missing rates:** `AgentModelPrice` rates are optional; `cost()` returns no price unless all four are set. The test checks that a nearer entry without `cache_write` replaces the older one and leaves that model unpriced. A scratch global config with such an entry passes `config validate`, and `config show` lists it.
+    - Docs (`docs/help/agent.md`, `docs/help/config-reference.md`) and `view/api/types.ts` now describe optional rates.
+  report:
+    commits:
+    - hash: fe5872bdd
+      what: Copilot input no longer double-counted; model prices accept missing rates; flat agent_model_prices keeps dotted names
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/agent_model_prices|config_validation|config_normalization|dev503|agent_cost|list_jobs/)'
+      result: passed
+      reason: 113 tests
+    - command: cargo nextest run -p lotar-agent -E 'test(/usage|cost|price/)'
+      result: passed
+      reason: 27 tests
+    - command: cargo nextest run -p lotar-core config
+      result: passed
+      reason: 56 tests
+    - command: scratch config validate --global with an incomplete gpt-6.2-sol entry under agent_model_prices
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+- date: 2026-12-03T12:48:01.848151+00:00
+  author: codex
+  text: |-
+    Review: blocking. One broken log folder can stop the finance export, and a recovered job can save a partial cost as its total.
+
+    - `crates/lotar-lib/src/cli/handlers/agent.rs:383` now scans every project's log folder and aborts on the first directory error. In scratch, one project pointed `agent.logs_dir` at a regular file and the default folder held a valid completed job. The installed CLI returned that job. `fe5872bdd` exited 1 with `Not a directory` and returned no jobs. Skip the bad folder while preserving the healthy rows, and test the mixed-folder case.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:2692` resets an orphaned job's usage and marks it eligible for pricing. Code inspection shows that takeover sends a new turn for the same job at `:2851` and prices its fresh counters at `:6922`. If the old process dies after a reported turn, a successful continuation can save only the new turn's cost and make the ticket count it as fully priced. Recover prior turn usage or leave a taken-over job unpriced when the complete counts cannot be recovered. Cover a job that reported usage before takeover.
+    - Reviewed `fe5872bdd` against `main`, the six ticket comments, touched-file history, the finance decision, `INBOX-622` and `DEV-797`. The previous Copilot, dotted-model and missing-rate fixes passed. The retained `DEV-950` logs still give six finished jobs and a null price. The flat rates match the provider tables linked in the config.
+    - `npm ci`, lint and 211 targeted Nextest tests passed. Frontend changes were limited to API types. No follow-up tickets filed.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E <targeted ACP, usage, config, logs, timeline and OpenAPI filters>
+      result: passed
+      reason: 211 tests
+    - command: lotar config validate
+      result: passed
+      reason: checkout config and scratch flat gpt-6.2-sol entry with missing cache_write
+    - command: scratch agent list-jobs --format json with one invalid project log path
+      result: failed
+      reason: branch exits 1, installed CLI returns the healthy job
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: reserved for merge under DEV-797
+    next: Keep healthy log folders readable and prevent partial prices after ACP job takeover. Add regressions and rerun the targeted checks.
+- date: 2026-12-03T12:48:14.265905+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e2722f2f5267debaf97799b0ea1946945522a47fa941be1dd3f25e9535a9c2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8738fb62c25d9df8cd6c57b02b461ed1dccfa0342d76f45124a428d1ddb0c2c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab23f0ea81aa9b1b97060d5e66dc7335e68aa6edda2fb61beef0788e5a1116e95
 description: |
   Owner decided (2026-12-02, finance talk in standards): "Measure actuals first": record what each ticket actually costs before deciding on estimates or a round cap.
 
@@ -287,3 +372,53 @@ history:
   - field: tags
     old: finance, review-returned, review-blocked
     new: finance, review-returned, review-returned-twice
+- at: 2026-12-03T12:39:29.523892+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T12:39:41.249182+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab23f0ea81aa9b1b97060d5e66dc7335e68aa6edda2fb61beef0788e5a1116e95
+- at: 2026-12-03T12:44:49.186713+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:45:01.745715+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T12:48:01.848151+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:48:01.901011+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: finance, review-returned, review-returned-twice
+    new: finance, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-03T12:48:13.774181+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: finance, review-returned, review-returned-twice, review-blocked
+    new: finance, review-returned, review-returned-twice
+- at: 2026-12-03T12:48:14.265905+00:00
+  actor: automation
+  changes:
+  - field: comment_added

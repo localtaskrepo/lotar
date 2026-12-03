@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:24:16.197748+00:00
-modified: 2026-12-03T12:27:19.988795+00:00
+modified: 2026-12-03T13:19:51.350033+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -25,6 +25,7 @@ relationships:
   - DEV-972
   - DEV-1014
   - DEV-820
+  - DEV-1015
 comments:
 - date: 2026-12-01T16:35:44.082669+00:00
   author: claude
@@ -559,6 +560,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2467e49ebc31cc38c2b6ed73e0eb887944fd9fbf84d04e981a775b19572cd4b4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82bf7cb08504d305683a25ac9294fb9d3fd63e959f6b361610dcd0889553ebba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68407cbaea595c9d9560e5f2c68c56e035d8878fb22dc8ba5c821f6e06aa10db
+releases:
+- 19
 description: |-
   The machine's check lock (DEV-784, DEV-797) stays held after the merge job that took it has ended. While that lasts, every full test run waits for it: `npm test` in lotar's main checkout waits up to 90 min and then fails. Found by the fresh-credits battle test (STD-404) on 2026-12-01.
 
@@ -1016,3 +1019,14 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014"]}'
     new: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014","DEV-820"]}'
+- at: 2026-12-03T12:50:54.731369+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014","DEV-820"]}'
+    new: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014","DEV-820","DEV-1015"]}'
+- at: 2026-12-03T13:19:51.350033+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#19'

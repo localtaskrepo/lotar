@@ -1,11 +1,10 @@
 title: agent.worktree.build_root does nothing in repos that ignore target/ (staff, harnessmux, autospec)
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-11-23T01:03:01.554607+00:00
-modified: 2026-12-03T12:27:19.981622+00:00
+modified: 2026-12-03T13:19:51.284348+00:00
 relationships:
   depends_on:
   - local:LOCA-601
@@ -3258,6 +3257,29 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-03T12:39:19.449206+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `5bd4a2fa6` on main and origin.
+
+    - Main had moved to `f41b5a447` (DEV-967), so I rebased again (no conflicts) and ran `npm ci`.
+    - I reran all three checks on the rebased commit because DEV-967 changed Rust code. `lint:agent`, `test:agent` and `smoke` all passed (119 files, 416 tests).
+    - Earlier, LoTaR's smoke run failed twice in `ui.relationships.smoke.spec.ts` ("preserves plot height ... delayed root reload", plotTop off by 262). This branch only changes `docs/help/agent.md`, so it can't cause that. The machine was under load at the time, and the next full run passed. The test is already in the `wall-clock` group. If it fails again under load, it needs a ticket.
+    - I added the pending `.tasks` changes to the merge commit. No rule or config files changed, so `lotar trust` was not needed. The main checkout is clean after the push.
+  report:
+    commits:
+    - hash: 5bd4a2fa6
+      what: docs/help/agent.md names both ignore lines that work (target, /target)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-03T12:40:31.483505+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4074206412d0a940bbf774cafc520b7b09482d159f7b58798430c0843151d68d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3ac78fa0e08d7edf939e73e763a07d8ec0476fe873d3f6af0376bc82c55a6c7
@@ -3276,6 +3298,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A653520d31132a2cbf20dfa79f5bd0b848cf8afc84be7ef2b4bc6c9998e37d1fc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f4255c56947b12ec104229e6a26d85497fb75da5e8eaf0a02f25625183c5b60
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a36d47b5ab213f3997c3d9e04e4f1133c3fc6cb0fab61054c1865d5e9dc29aa
+releases:
+- 19
 description: |-
   Found in the DEV-762 review, 2026-11-22.
 
@@ -3294,7 +3318,6 @@ description: |-
   - [x] If the repos change: each repo's `.gitignore` commit is on its main; lotar's docs/help/agent.md still says which line is needed
 tags:
 - small-diff
-- live-pending
 history:
 - at: 2026-11-23T01:03:32.918445+00:00
   actor: claude
@@ -6930,3 +6953,33 @@ history:
   - field: relationships
     old: '{"depends_on":["local:LOCA-601","DEV-972"],"blocks":["DEV-947"],"related":["DEV-762","DEV-830","DEV-947","DEV-940","DEV-950","DEV-964","DEV-972","DEV-966"]}'
     new: '{"depends_on":["local:LOCA-601","DEV-972"],"blocks":["DEV-947"],"related":["DEV-762","DEV-830","DEV-947","DEV-940","DEV-950","DEV-964","DEV-972","DEV-966","DEV-967"]}'
+- at: 2026-12-03T12:39:19.449206+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:40:31.483505+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:40:31.820724+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-03T12:41:14.754726+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-03T12:41:15.067903+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff
+- at: 2026-12-03T13:19:51.284348+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#19'

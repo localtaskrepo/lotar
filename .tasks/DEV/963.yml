@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:02:09.940484+00:00
-modified: 2026-12-03T11:45:50.544977+00:00
+modified: 2026-12-03T13:08:25.479345+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -27,6 +27,7 @@ relationships:
   - DEV-1020
   - DEV-1021
   - DEV-1015
+  - DEV-964
 comments:
 - date: 2026-12-01T16:02:24.255229+00:00
   author: claude
@@ -968,3 +969,9 @@ history:
   changes:
   - field: releases
     new: '#19'
+- at: 2026-12-03T13:08:25.479345+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020","DEV-1021","DEV-1015"]}'
+    new: '{"depends_on":["DEV-972","DEV-960"],"blocks":["DEV-986","DEV-1020"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018","DEV-1020","DEV-1021","DEV-1015","DEV-964"]}'

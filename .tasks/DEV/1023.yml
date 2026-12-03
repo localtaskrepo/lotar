@@ -1,0 +1,23 @@
+title: Document relationship history compaction in repair API schemas
+status: Todo
+priority: Low
+type: Feature
+reporter: codex
+assignee: '@fix'
+created: 2026-12-03T13:16:14.685306+00:00
+modified: 2026-12-03T13:16:17.449829+00:00
+relationships:
+  related:
+  - DEV-1001
+description: |-
+  Found in review of DEV-1001 at 6f94eaf6c. Batch relationship repair now includes history-only changes in the revision-guarded preview and apply, even when there are no relationship diagnostics. The REST operation description (docs/openapi.json:94) and MCP tool description (crates/lotar-lib/src/mcp/server/tools.rs:220) both still say repair only handles assertion repairs.
+
+  Done when both advertised contracts explain that omitted or empty issue_ids also compacts old history on writable active tasks, that these tasks can appear in changed_tasks without diagnostics, and that supplying issue IDs keeps the existing selected-repair behavior. Verify the descriptions against the batch and selected repair paths and run the relevant contract checks.
+custom_fields:
+  finding: contract:relationship-repair-history-compaction
+history:
+- at: 2026-12-03T13:16:17.449829+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'

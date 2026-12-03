@@ -1,0 +1,32 @@
+title: Jobs snapshots use takeover and stall notes as last_message
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-03T12:45:40.401441+00:00
+modified: 2026-12-03T12:45:42.477123+00:00
+relationships:
+  related:
+  - DEV-1013
+  - DEV-789
+  - DEV-1003
+description: |-
+  A saved job's REST snapshot can replace its progress line with a takeover or stall note. The live Jobs card preserves progress through both notes, so a reload can change its summary.
+
+  - `crates/lotar-agent/src/services/agent_job_service.rs`, `saved_job_dto`: `last_message` takes the latest message from any log entry.
+  - Reproduced in the DEV-1013 review with a scratch running job log. Appending progress, takeover and stall preserved progress on the live Jobs card. `GET /api/jobs` returned the stall note in `last_message`.
+
+  ## Done when
+
+  - [ ] Saved job snapshots use the previous progress line across takeover and stall notes, consistent with the in-memory job and the live UI. Both notes remain in the log.
+  - [ ] A backend regression test covers both event kinds.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-03T12:45:42.477123+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'

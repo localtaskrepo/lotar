@@ -1,16 +1,17 @@
 title: 'Jobs UI: show agent_job_orphaned and agent_job_stalled live, with their own label'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T01:52:38.688933+00:00
-modified: 2026-12-03T12:37:28.443052+00:00
+modified: 2026-12-03T12:46:12.768238+00:00
 relationships:
   related:
   - DEV-1003
   - DEV-789
   - DEV-797
+  - DEV-1022
 comments:
 - date: 2026-12-03T03:15:55.351324+00:00
   author: claude
@@ -70,6 +71,72 @@ comments:
       result: not_run
       reason: full suite at merge per DEV-797
     next: Rework the label, live activity feedback and summary handling, then attach before/after screenshots for the task panel and activity indicator.
+- date: 2026-12-03T12:41:05.659288+00:00
+  author: claude
+  text: |-
+    Fixed all four review findings: "Taken over" label, warning in agent activity, card line kept, screenshots of all three surfaces.
+
+    - **Label**: `view/utils/agentJobs.ts` now says **Taken over**. The label column in `view/components/AgentJobLog.vue` is `5.75rem` (was `4.5rem`) with `white-space: nowrap`, so the label fits on one line at 1920, 1440 and 390
+    - **Agent activity**: `view/composables/useAgentActivity.ts` keeps a separate `warning` per job, set by a takeover or a stall and cleared by the job's next event. The progress text stays as it was. The pill in `view/components/AgentActivityIndicator.vue` says **Taken over** / **Stalled** in the warning tone. The tooltip adds a line, e.g. `claude is working on this: Running the checks` + `Stalled: No output for 10 minutes`. Test: `view/__tests__/AgentActivityIndicator.spec.ts` checks the pill text, tone and tooltip, then back to "Working"
+    - **Jobs card line**: `view/pages/AgentJobs.vue` leaves takeovers and stalls out of `last_message` (`LOG_ONLY_KINDS`, next to thinking and plans), as the server does (DEV-789). New `AgentJobs.spec.ts` test: progress, then takeover and stall with the log closed. The card still shows the progress text
+    - **Screenshots** (attached): `DEV-1013-timeline-*`, `DEV-1013-activity-*` before (main) and after, plus `DEV-1013-jobs-after-*`, light and dark at 1920/1440/390. Browser check: before, the pill said "Working" and the tooltip had no warning. After, the pill says "Stalled" and the tooltip shows both lines
+    - Limit: a page reload or reconnect reloads the job list, which has no warning, so the pill shows "Working" until the next takeover or stall
+  report:
+    commits:
+    - hash: '264474709'
+      what: Taken over label, activity warning, card line kept
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent -- agentJobsUtils AgentActivityIndicator AgentJobs TaskPanelActivityFilter AgentJobLog
+      result: passed
+      reason: 79 tests; the new checks fail on the old source
+    - command: Playwright before/after on main vs branch with injected live events
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite at merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge (DEV-797)
+    next: Review again
+- date: 2026-12-03T12:46:06.717533+00:00
+  author: codex
+  text: |-
+    Review: blocking. Both warnings work live, but the light-theme warning text is hard to read.
+
+    - `view/components/AgentJobLog.vue:840`: “Taken over” and “Stalled” use the raw orange warning token for small labels and messages. Chromium measured about **2.05:1** against the Classic light log background on both Jobs and the task timeline. Use a foreground that reaches **4.5:1** on the actual surfaces, with the warning colour still visible in the treatment.
+    - `view/components/AgentActivityIndicator.vue:69`: the orange-on-tinted pill label measured **3.40:1** in Classic light. Use a stronger text colour against that tint. Recheck all three surfaces in both themes.
+    - Reviewed the full `264474709` diff and touched-file history on `main`, the previous review, DEV-1003, DEV-789, DEV-797 and the STD-97 UI review decision. Inspected the attached before/after images and captured 18 independent after views at 1920, 1440 and 390 px in both themes under `/tmp/dev1013-rereview.EB83vO`.
+    - A scratch job's appended log entries reached both logs and the activity pill through real SSE. The warning labels fit, the tooltip kept the progress text, and closing the Jobs log preserved the card's progress line. Install, lint and 79 targeted tests passed. The warning tests reproduced the original failures against the pre-fix UI source. Full suites stay at merge.
+    - Filed DEV-1022 for the existing saved-job REST discrepancy. `GET /api/jobs` uses the stall note as `last_message` even though the live card kept progress.
+  report:
+    commits:
+    - hash: '264474709'
+      what: reviewed live warnings, labels and Jobs summary
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- agentJobsUtils AgentActivityIndicator AgentJobs TaskPanelActivityFilter AgentJobLog
+      result: passed
+      reason: 79 tests
+    - command: Targeted regressions with pre-fix UI source
+      result: passed
+      reason: warning tests failed as expected before the fix
+    - command: Playwright live SSE and closed-log summary
+      result: passed
+    - command: Playwright visual review
+      result: failed
+      reason: light-theme warning text contrast
+    - command: npm run test:agent
+      result: not_run
+      reason: merge gate per DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate per DEV-797
+    next: Fix warning text contrast in the log and activity pill and refresh the affected screenshots.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8006ffc9f4d45d19bc1cec5792a9ae6fe930bfe044f8ec9dd293d18fe63e02bf
 - attachment: DEV-1013-after-dark-1440.a4bb67690e4ff5e980550e98f3780534.png
@@ -85,6 +152,36 @@ references:
 - attachment: DEV-1013-before-light-1920.7748ee6eb3d809e2313a724c25956b57.png
 - attachment: DEV-1013-before-light-390.5e7ae9b231f7582aae5267860f79c701.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73eed3d72e2c73fb0638d01165e8b3aefa0cc2ca596af801f6e0ef8b0c653c98
+- attachment: DEV-1013-timeline-after-dark-1440.b6760f538e97a276e1583c04f1335468.png
+- attachment: DEV-1013-timeline-after-dark-1920.cac91d18de2e9086e04fe1221b338684.png
+- attachment: DEV-1013-timeline-after-dark-390.0486a072d63af1dc406353101feebe43.png
+- attachment: DEV-1013-timeline-after-light-1440.0ce067cd4f57c0d91baa480f002ea8fd.png
+- attachment: DEV-1013-timeline-after-light-1920.a540282265176f57ade4f5238a45401e.png
+- attachment: DEV-1013-timeline-after-light-390.be1d912866ed160b129d4e3f1dc279ef.png
+- attachment: DEV-1013-timeline-before-dark-1440.e41fefe2f2966f97b3b73ba3cbe3492d.png
+- attachment: DEV-1013-timeline-before-dark-1920.513597fd30bed0aa2acc0f3691df9ab8.png
+- attachment: DEV-1013-timeline-before-dark-390.70d9d16cf5ce6d30ed707bc8b9e15b72.png
+- attachment: DEV-1013-timeline-before-light-1440.807632a26def29f4321d5f5aa8c1220e.png
+- attachment: DEV-1013-timeline-before-light-1920.8782f42191e4319fbce42f14c46a087a.png
+- attachment: DEV-1013-timeline-before-light-390.fa29fee240ce4f8a3dc4000c5ef9ec7c.png
+- attachment: DEV-1013-activity-after-dark-1440.bf62e349ccac4112e21a71f343974d43.png
+- attachment: DEV-1013-activity-after-dark-1920.f019fda3014f53e8bcc0f8bc18cbbf48.png
+- attachment: DEV-1013-activity-after-dark-390.1bd67540caa5de00103c8f84dc8c92f2.png
+- attachment: DEV-1013-activity-after-light-1440.c6a2ff586b4d5d43626a88d05d172958.png
+- attachment: DEV-1013-activity-after-light-1920.29b9e1e15dbb4059d80f33ee66127664.png
+- attachment: DEV-1013-activity-after-light-390.36d1c7a81d883dae7e15e811f24d4042.png
+- attachment: DEV-1013-activity-before-dark-1440.3bbfbe6f52a9551773da0f5f9f497a50.png
+- attachment: DEV-1013-activity-before-dark-1920.58b5ff78ff16be0a957cd0d928e0cf22.png
+- attachment: DEV-1013-activity-before-dark-390.df0840d56bd0b5a5435113f370b6f119.png
+- attachment: DEV-1013-activity-before-light-1440.92cddeea7e383d84e2b207fa4c410bdf.png
+- attachment: DEV-1013-activity-before-light-1920.929532ac93dc5ed4703f3aec31f185d6.png
+- attachment: DEV-1013-activity-before-light-390.c5810d6a3a37263a9769e5fe9dfb28fb.png
+- attachment: DEV-1013-jobs-after-dark-1440.80ee9ae7f6dff42262c7fc31721f02a7.png
+- attachment: DEV-1013-jobs-after-dark-1920.c02ff451398267828a3f3b8375c6c54c.png
+- attachment: DEV-1013-jobs-after-dark-390.5335f34a1bf3c40919a458e33fe5a364.png
+- attachment: DEV-1013-jobs-after-light-1440.f878d23bcede012cc8c0e2c504edb637.png
+- attachment: DEV-1013-jobs-after-light-1920.bc9864e1be3d1d11632d60f6eb3b637f.png
+- attachment: DEV-1013-jobs-after-light-390.905fbf5e4af8decd59bbaaeac09de7d2.png
 description: |-
   Found in the DEV-1003 review.
 
@@ -105,6 +202,7 @@ description: |-
 tags:
 - ui
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-03T01:52:40.710805+00:00
   actor: claude
@@ -237,3 +335,191 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73eed3d72e2c73fb0638d01165e8b3aefa0cc2ca596af801f6e0ef8b0c653c98
+- at: 2026-12-03T12:40:43.108269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-after-dark-1440.b6760f538e97a276e1583c04f1335468.png
+- at: 2026-12-03T12:40:43.270299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-after-dark-1920.cac91d18de2e9086e04fe1221b338684.png
+- at: 2026-12-03T12:40:43.411503+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-after-dark-390.0486a072d63af1dc406353101feebe43.png
+- at: 2026-12-03T12:40:43.552343+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-after-light-1440.0ce067cd4f57c0d91baa480f002ea8fd.png
+- at: 2026-12-03T12:40:43.719312+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-after-light-1920.a540282265176f57ade4f5238a45401e.png
+- at: 2026-12-03T12:40:43.894256+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-after-light-390.be1d912866ed160b129d4e3f1dc279ef.png
+- at: 2026-12-03T12:40:44.054927+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-before-dark-1440.e41fefe2f2966f97b3b73ba3cbe3492d.png
+- at: 2026-12-03T12:40:44.219192+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-before-dark-1920.513597fd30bed0aa2acc0f3691df9ab8.png
+- at: 2026-12-03T12:40:44.360338+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-before-dark-390.70d9d16cf5ce6d30ed707bc8b9e15b72.png
+- at: 2026-12-03T12:40:44.516461+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-before-light-1440.807632a26def29f4321d5f5aa8c1220e.png
+- at: 2026-12-03T12:40:44.620535+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-before-light-1920.8782f42191e4319fbce42f14c46a087a.png
+- at: 2026-12-03T12:40:44.748240+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-timeline-before-light-390.fa29fee240ce4f8a3dc4000c5ef9ec7c.png
+- at: 2026-12-03T12:40:44.875959+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-after-dark-1440.bf62e349ccac4112e21a71f343974d43.png
+- at: 2026-12-03T12:40:44.997167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-after-dark-1920.f019fda3014f53e8bcc0f8bc18cbbf48.png
+- at: 2026-12-03T12:40:45.135403+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-after-dark-390.1bd67540caa5de00103c8f84dc8c92f2.png
+- at: 2026-12-03T12:40:45.296836+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-after-light-1440.c6a2ff586b4d5d43626a88d05d172958.png
+- at: 2026-12-03T12:40:45.457205+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-after-light-1920.29b9e1e15dbb4059d80f33ee66127664.png
+- at: 2026-12-03T12:40:45.631566+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-after-light-390.36d1c7a81d883dae7e15e811f24d4042.png
+- at: 2026-12-03T12:40:45.782150+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-before-dark-1440.3bbfbe6f52a9551773da0f5f9f497a50.png
+- at: 2026-12-03T12:40:45.922572+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-before-dark-1920.58b5ff78ff16be0a957cd0d928e0cf22.png
+- at: 2026-12-03T12:40:46.062106+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-before-dark-390.df0840d56bd0b5a5435113f370b6f119.png
+- at: 2026-12-03T12:40:46.223059+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-before-light-1440.92cddeea7e383d84e2b207fa4c410bdf.png
+- at: 2026-12-03T12:40:46.399120+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-before-light-1920.929532ac93dc5ed4703f3aec31f185d6.png
+- at: 2026-12-03T12:40:46.572387+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-activity-before-light-390.c5810d6a3a37263a9769e5fe9dfb28fb.png
+- at: 2026-12-03T12:40:46.775264+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-jobs-after-dark-1440.80ee9ae7f6dff42262c7fc31721f02a7.png
+- at: 2026-12-03T12:40:46.964807+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-jobs-after-dark-1920.c02ff451398267828a3f3b8375c6c54c.png
+- at: 2026-12-03T12:40:47.135207+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-jobs-after-dark-390.5335f34a1bf3c40919a458e33fe5a364.png
+- at: 2026-12-03T12:40:47.276901+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-jobs-after-light-1440.f878d23bcede012cc8c0e2c504edb637.png
+- at: 2026-12-03T12:40:47.438156+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-jobs-after-light-1920.bc9864e1be3d1d11632d60f6eb3b637f.png
+- at: 2026-12-03T12:40:47.604980+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-jobs-after-light-390.905fbf5e4af8decd59bbaaeac09de7d2.png
+- at: 2026-12-03T12:41:05.659288+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:41:18.845485+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T12:45:41.675183+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1003","DEV-789","DEV-797"]}'
+    new: '{"related":["DEV-1003","DEV-789","DEV-797","DEV-1022"]}'
+- at: 2026-12-03T12:46:06.717533+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T12:46:07.206204+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, review-returned
+    new: ui, review-returned, review-blocked
+- at: 2026-12-03T12:46:12.768238+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, review-returned, review-blocked
+    new: ui, review-returned, review-returned-twice
