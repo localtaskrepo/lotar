@@ -1,11 +1,10 @@
 title: 'Agent queue on Linux: a wall-clock step after a worker starts makes its pid look reused'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T22:46:43.499952+00:00
-modified: 2026-12-07T01:42:58.159670+00:00
+modified: 2026-12-07T06:58:59.222426+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -79,6 +78,15 @@ comments:
 - date: 2026-12-07T00:39:37.194291+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:57:57.543735+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 3b1cc22f295adfc622d66e0da8d14531575c0a38
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0246d16b000ab674672da29aea0733b7ddc414d949f0a9ee769b6ecf35a2e304
 releases:
@@ -98,7 +106,6 @@ description: |-
   - [ ] A unit test in `agent_queue_service.rs` covers 2 s off (stays taken) and an hour off (queued again).
 tags:
 - small-diff
-- live-pending
 history:
 - at: 2026-12-06T22:46:46.549267+00:00
   actor: claude
@@ -204,3 +211,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:58:03.276178+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:58:57.181499+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:58:59.222426+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff

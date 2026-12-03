@@ -1,11 +1,11 @@
 title: Release v0.16.10
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-06T19:39:35.299177+00:00
-modified: 2026-12-07T02:27:28.008778+00:00
+modified: 2026-12-07T07:53:03.844514+00:00
 relationships:
   blocks:
   - DEV-1105
@@ -69,6 +69,9 @@ relationships:
   - DEV-1129
   related:
   - DEV-1130
+  - DEV-1096
+  - DEV-1132
+  - DEV-1135
 comments:
 - date: 2026-12-07T01:41:26.019805+00:00
   author: claude
@@ -87,6 +90,29 @@ comments:
     - `npm run lint` passed.
     - `npm test` and `npm run smoke` died right after taking the machine's check lock: unhandled `read ECONNRESET` in `scripts/check-lock.mjs` (the holder has no error handler; lotar's queue worker probes the port and drops the stream). Same crash as DEV-1059's test:ui:agent.
     - Fixed with a failing test first in DEV-1130 (`ec684b02a`, ships in 0.16.10); full `npm test` and `npm run smoke` rerunning now.
+- date: 2026-12-07T05:59:50.983482+00:00
+  author: claude
+  text: |-
+    Step 2 (version bump): committed and pushed `47637b3b4` (DEV-1107 Release v0.16.10, Cargo.toml/Cargo.lock 0.16.9 -> 0.16.10; also pushes DEV-1129 `170de216f` and DEV-1130 `ec684b02a`, both added to the 0.16.10 record, now 68 tickets).
+    - Local: `npm run lint` passed; Rust tests 2968/2968 passed; test:release 60, test:hooks 7, test:seed 4 passed.
+    - `test:ui` gave up after 90 min in line: the check lock is held since 03:06 UTC by 0.16.9's merge worker for DEV-1096 while its agent debugs (the hold DEV-1077 fixes). Pushed so QA runs meanwhile; `test:ui` and smoke rerun locally, and the tag waits for them and QA.
+- date: 2026-12-07T06:07:49.478640+00:00
+  author: claude
+  text: 'Step 3 (QA green): passed. Quality Assurance run https://github.com/localtaskrepo/lotar/actions/runs/47760283413 on `47637b3b4` succeeded; Rust Quality Checks (clippy, nextest ci profile, full-suite coverage), UI Unit Tests (Vitest, check-lock tests) and Smoke Tests (smoke suite) all ran, none skipped by the path filter (DEV-1105 works). Local test:ui and smoke still wait in line for the check lock (DEV-1096 holds it since 03:06 UTC); tagging on QA, the local runs continue.'
+- date: 2026-12-07T06:08:14.580235+00:00
+  author: claude
+  text: 'Step 4 (signed tag): `v0.16.10` signed (good ED25519 signature) on `47637b3b4`, pushed; `lotar release release 0.16.10` done. Release run: https://github.com/localtaskrepo/lotar/actions/runs/47761391377'
+- date: 2026-12-07T06:24:13.011193+00:00
+  author: claude
+  text: |-
+    Step 5 (Release workflow): passed. All 20 jobs of https://github.com/localtaskrepo/lotar/actions/runs/47761391377 succeeded on the first run (builds, macOS sign and notarize, assets, crates, npm, .deb/.rpm, release page, Docker, Homebrew, Scoop). GitHub shows v0.16.10 as latest, not a prerelease.
+    Step 6 (installed here): passed. `brew upgrade lotar`; `lotar --version` prints `lotar 0.16.10`; `codesign -dvv` shows `Authority=Developer ID Application: Ravi Gairola (3HKD37M482)`, `Identifier=net.pyxzl.lotar`, `TeamIdentifier=3HKD37M482`.
+- date: 2026-12-07T07:31:07.336033+00:00
+  author: claude
+  text: 'Step 8: opened the next release ticket DEV-1132 "Release v0.16.11" (Chore, assigned to mallox, based on v0.16.10) and its release record #25 0.16.11, which holds DEV-1132. origin/main has no commits since v0.16.10 yet.'
+- date: 2026-12-07T07:52:12.223836+00:00
+  author: claude
+  text: 'Step 7: DEV-1107 is Done. All 59 waiting tickets (Merging, @merge, live-pending) were handed on: standards'' live checks (release mode, installed lotar 0.16.10) set every one Done between 06:3x and 07:49 UTC. On four of them (DEV-997, DEV-1116, DEV-1125, DEV-1128) live.ts set Done but did not finish its closing steps; I cleared @merge and removed live-pending by hand, as live.ts would have. Count at 07:51 UTC: 59 Done, 0 waiting.'
 releases:
 - 24
 description: |-
@@ -416,3 +442,36 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-07T05:59:50.983482+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T05:59:51.498852+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1096"]}'
+- at: 2026-12-07T06:07:49.478640+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T06:08:14.580235+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T06:24:13.174138+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done
+- at: 2026-12-07T07:31:07.572715+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T07:53:03.844514+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1135"]}'

@@ -1,11 +1,11 @@
 title: 'SSE: an event when the agent queue or its holds change'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T21:39:05.864600+00:00
-modified: 2026-12-02T22:48:29.969390+00:00
+modified: 2026-12-07T07:50:15.501755+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -47,7 +47,6 @@ description: |-
 tags:
 - agent
 - backend
-- waits
 history:
 - at: 2026-12-02T21:39:06.411484+00:00
   actor: claude
@@ -117,3 +116,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-07T07:50:15.501755+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agent, backend, waits
+    new: agent, backend

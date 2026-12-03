@@ -1,16 +1,18 @@
 title: 'Agent queue: unblocking a dependency loses the fallback retry deadline'
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-03T10:40:41.769043+00:00
-modified: 2026-12-06T19:16:25.018355+00:00
+modified: 2026-12-07T06:50:50.241692+00:00
 relationships:
   depends_on:
   - DEV-963
   - DEV-983
   related:
   - DEV-963
+  - DEV-1092
 comments:
 - date: 2026-12-03T10:40:49.011371+00:00
   author: automation
@@ -83,11 +85,45 @@ comments:
 - date: 2026-12-06T19:15:45.048574+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1020 yet. DEV-1020 waits for DEV-983.'
+- date: 2026-12-07T06:43:05.244395+00:00
+  author: claude
+  text: |-
+    DEV-983 is done: the fix is unchanged and ready for review again. Nothing new to commit.
+
+    - Branch `agent/DEV-1020` is still `d2647dfe6` (the fix from 2026-12-03); the worktree is clean
+    - The last review (`job-20261206T185316.168Z-141`) passed it but couldn't record the verdict: that was DEV-983
+    - Reran the targeted tests: 7 passed, `dev1020_an_unparked_retry_keeps_off_the_fallback_until_its_reset` included
+    - Main has moved on 10 commits; the merge rebases onto it
+  report:
+    commits:
+    - hash: d2647dfe6
+      what: unpark keeps fallback_not_before, with test
+    checks:
+    - command: cargo nextest run -E 'test(dev1020_) | test(dev963_) | test(unpark_moves_the_parked_job_to_the_queue)'
+      result: passed
+      reason: 7 passed
+    - command: npm run lint
+      result: not_run
+      reason: no files changed since the passed review
+    next: Review d2647dfe6 again now that DEV-983 lets the verdict be recorded
+- date: 2026-12-07T06:50:02.509844+00:00
+  author: claude
+  text: |-
+    Review: blocking. The fix is right for its old base, but it conflicts with main and must also carry `fallback_limited` (DEV-1092), which landed after it.
+
+    - Reviewed `d2647dfe6` against main `47637b3b4`. Main is 137 commits ahead. `git merge-tree --write-tree main HEAD` reports a conflict in `crates/lotar-agent/src/services/agent_queue_service.rs`, in `unpark` (main ~line 750, where `queued_on_done` was added)
+    - Since the branch was cut, DEV-1092 (`b6742c3b2`) added `AgentQueueEntry.fallback_limited` (main ~line 410). Per its doc comment, an entry with `fallback_not_before` but no `fallback_limited` "keeps off every entry until then". If the conflict is resolved by carrying only `fallback_not_before`, an unparked retry skips every fallback entry, not just the one that hit its limit. That brings back the DEV-1092 bug for unparked retries
+    - Fix: rebase onto main. In `unpark`, carry `fallback_not_before`, `fallback_limited` and `queued_on_done` from the parked entry. Make `dev1020_an_unparked_retry_keeps_off_the_fallback_until_its_reset` (`crates/lotar-lib/tests/dev503_harness_jobs_test.rs`) also assert that `fallback_limited` survives the unpark, and add that field to the `unpark_moves_the_parked_job_to_the_queue` unit test, whose doc comment lists the fallback deadline but doesn't check it
+    - On the old base the fix does what the ticket asks: `fallback_not_before` is carried through `unpark`, which `automation_service.rs:3539` calls when a dependency closes. The new test reroutes, parks, unparks and checks that the queue still waits for the claude hold
+    - Reran on the branch: `RUSTC_WRAPPER= cargo nextest run -E 'test(dev1020) | test(unpark_moves_the_parked_job) | test(dev963)'` = 7 passed
+    - Not rerun: lint and the full suites (the merge runs them). Not UI work
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e82077e7bb1a4366a2a280b937882a1c3eecedc0af750bfcf60c98777e3b29
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed8c1b065d9010a42215d9378225947ba8e5761dba3967d5bcf0b52cdc37d32e
 description: A DEV-963 retry that reaches dispatch before the fallback provider resets can be parked if a dependency is open. `prerequisites_allow_start` parks the full entry, but `crates/lotar-agent/src/services/agent_queue_service.rs:572` rebuilds it from `request()` when the dependency closes, dropping `fallback_not_before`. If the usual provider is held again at that point, the retry can run on the fallback before its reset. Found by code review of `07e30bd8b`. Preserve the fallback deadline when unparking, and cover requeue through a dependency closing while the usual provider is held.
 tags:
 - health
+- review-returned
 custom_fields:
   finding: provider-hold:dependency-drops-fallback-deadline
 history:
@@ -190,3 +226,48 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-07T06:38:15.274171+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-07T06:38:18.711836+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-07T06:42:25.079676+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed8c1b065d9010a42215d9378225947ba8e5761dba3967d5bcf0b52cdc37d32e
+- at: 2026-12-07T06:43:44.714099+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T06:50:11.711261+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1092"]}'
+- at: 2026-12-07T06:50:31.527638+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-07T06:50:50.241692+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned

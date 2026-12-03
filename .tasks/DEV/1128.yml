@@ -1,11 +1,10 @@
 title: 'A t3 job that starts a new session with a handoff fails: ''Could not send the prompt to the session <name>: session <name> has ended'''
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T00:46:07.270340+00:00
-modified: 2026-12-07T01:42:58.540599+00:00
+modified: 2026-12-07T07:52:07.440539+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -80,6 +79,15 @@ comments:
 - date: 2026-12-07T01:27:32.672197+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:51:44.244179+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 48134fcd911fa5b5185a0e4eec3d93efaf3359a3
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A422c392d3a120b57b617c6b71361d534c73dcd8df3e6078cede5bfdb92a4e7c6
 releases:
@@ -87,7 +95,6 @@ releases:
 description: 'Found: standards job job-20261207T004059.141Z-98 (STD-634): the old session standards-04f015-STD-634-fix was idle 409 min, so the job ''starts a new one with a handoff'', but then sent the prompt to the same session name and failed with ''session standards-04f015-STD-634-fix has ended''. Check: lotar agent logs job-20261207T004059.141Z-98 (in ~/Development/standards). Done when: a job whose earlier session is too old starts a fresh session (new name or replaced ended one) and its prompt is delivered.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: agent:t3-handoff-session-ended
 history:
@@ -166,3 +173,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:51:50.925719+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:52:07.347652+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:52:07.440539+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

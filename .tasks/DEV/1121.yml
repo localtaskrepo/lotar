@@ -1,11 +1,14 @@
 title: Untracked test projects in lotar's own .tasks (LOTA, LTP, LTS, MCP, TEST, TP, TST)
-status: HelpNeeded
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
 created: 2026-12-06T22:47:37.499464+00:00
-modified: 2026-12-06T22:47:38.793907+00:00
+modified: 2026-12-07T02:51:53.986038+00:00
+relationships:
+  related:
+  - DEV-1049
+  - DEV-970
 comments:
 - date: 2026-12-06T22:47:38.535903+00:00
   author: claude
@@ -27,6 +30,30 @@ comments:
       set:
         status: WontDo
     recommended: delete
+- date: 2026-12-07T02:45:07.439213+00:00
+  author: claude
+  text: |-
+    Answer: delete (Delete them, and find what writes them)
+
+    Owner 2026-12-06 evening, his words: "We created them for testing. If we don't need them anymore we can remove them". So: first check nothing uses each project (tests, docs, fixtures, scripts, smoke runs); remove only the unused ones, and find what keeps writing them.
+  answer:
+    to: 2026-12-06T22:47:38.535903+00:00
+    choice:
+    - delete
+    note: 'Owner 2026-12-06 evening, his words: "We created them for testing. If we don''t need them anymore we can remove them". So: first check nothing uses each project (tests, docs, fixtures, scripts, smoke runs); remove only the unused ones, and find what keeps writing them.'
+- date: 2026-12-07T02:50:50.135595+00:00
+  author: claude
+  text: |-
+    Removed the 7 unused test projects; the causes are already fixed, so no code change.
+
+    - Nothing used them: tests and smoke specs build temp workspaces; `npm run seed:test-tasks` writes a temp dir (project DEMO).
+    - Moved, not deleted: `~/.Trash/lotar-DEV-1121-test-projects` (LOTA, LTP, LTS, MCP, TEST, TP, TST).
+    - Recent writes came from mention linking: DEV ticket text naming `TEST-1`/`TST-1` added `related` links on both sides (TEST-1 on 2026-12-02, TST-1 on 2026-12-05). Fixed by DEV-970 (`abc1b6ef0`, 2026-12-05).
+    - A failed `lotar comment TST-1` could create project config: fixed by DEV-1049 (`0ca9f32e4`).
+    - The rest is old manual runs (2025 to 2026-04).
+    - `lotar task relationships check` shows no errors after removal. Scenario sprints in `.tasks/@sprints` still list the removed tickets; they are gitignored local data, left as they are.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4c8b64551209d5d8433e5ea6c51f78f24a47c7c4bc15a81146b58c65d60d295
 description: 'Found by the fresh-credits session (STD-404, 2026-12-01): gitignored project folders in the main checkout''s .tasks that no one uses, TEST alone 130 files. Likely written by tests or manual runs against the real tasks dir. Done when: they are removed (on the owner''s yes) and the cause is found, so they don''t come back.'
 tags:
 - health
@@ -46,3 +73,44 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-07T02:45:07.439213+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T02:45:07.439229+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-07T02:49:01.476585+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T02:49:54.646432+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4c8b64551209d5d8433e5ea6c51f78f24a47c7c4bc15a81146b58c65d60d295
+- at: 2026-12-07T02:50:50.135595+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T02:50:50.719721+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1049","DEV-970"]}'
+- at: 2026-12-07T02:51:53.986038+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

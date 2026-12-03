@@ -1,11 +1,11 @@
 title: Record a command and its output on a ticket (lotar task exec)
-status: HelpNeeded
+status: WontDo
 priority: Low
 type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-11-03T21:12:55.085523+00:00
-modified: 2026-12-06T22:45:53.063948+00:00
+modified: 2026-12-07T03:11:07.159846+00:00
 comments:
 - date: 2026-12-06T22:45:52.185945+00:00
   author: claude
@@ -26,6 +26,17 @@ comments:
       set:
         status: Todo
     recommended: wontdo
+- date: 2026-12-07T03:11:07.159832+00:00
+  author: mallox
+  text: |-
+    Answer: wontdo (WontDo)
+
+    (answered in INBOX-2917)
+  answer:
+    to: 2026-12-06T22:45:52.185945+00:00
+    choice:
+    - wontdo
+    note: (answered in INBOX-2917)
 description: |-
   Use case: change tickets should show what was run during the change and what it returned (validation evidence), without agents pasting output by hand.
 
@@ -46,3 +57,13 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-07T03:11:07.159832+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-07T03:11:07.159846+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: WontDo

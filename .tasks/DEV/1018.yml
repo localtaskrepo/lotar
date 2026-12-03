@@ -1,15 +1,19 @@
 title: 'Agent queue: takeover drops a retry''s fallback reset deadline'
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2026-12-03T10:29:50.966834+00:00
-modified: 2026-12-06T19:03:54.372960+00:00
+modified: 2026-12-07T07:03:19.676977+00:00
 relationships:
   depends_on:
   - DEV-983
   related:
   - DEV-963
+  - DEV-1133
+  - DEV-1085
+  - DEV-1092
 comments:
 - date: 2026-12-03T16:16:36.520078+00:00
   author: claude
@@ -79,8 +83,47 @@ comments:
 - date: 2026-12-06T19:03:16.147360+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1018 yet. DEV-1018 waits for DEV-983.'
+- date: 2026-12-07T06:42:04.919187+00:00
+  author: claude
+  text: |-
+    DEV-983 is done, so the branch goes back to review. `4825fc7e8` needs nothing more.
+
+    - What it waited for: the dyson review passed `4825fc7e8` (job `job-20261206T184954.136Z-133`), but no verdict reached the ticket. DEV-983 fixed that
+    - The branch is unchanged since that review: newest commit `4825fc7e8` (2026-12-03), clean worktree, no new commit in this job
+    - Reran `cargo nextest run --workspace -E 'test(dev1018) | test(dev963)'`: 6/6 passed
+    - Minor follow-up from the review (`run_again_in_new_session`, `agent_job_service.rs:7393`) is not part of this ticket
+  report:
+    commits:
+    - hash: 4825fc7e8
+      what: keep fallback_not_before on takeover, with test
+    checks:
+    - command: cargo nextest run --workspace -E 'test(dev1018) | test(dev963)'
+      result: passed
+      reason: 6/6
+    - command: npm run lint
+      result: not_run
+      reason: branch unchanged since the passing review; merge runs the full suites
+    next: 'Review the branch again: with DEV-983 done, the verdict now reaches the ticket'
+- date: 2026-12-07T06:53:19.200814+00:00
+  author: claude
+  text: |-
+    Review: passed. `4825fc7e8` keeps `fallback_not_before` when another process takes over a job.
+
+    - Read: the ticket and its comments, DEV-963, the diff (12 files, +80/-1), the newer main commits to the touched files (DEV-1085, DEV-1092)
+    - `ActiveJob` gains `fallback_not_before` (`agent_active_jobs.rs:58`). `active_record_of` writes it (`agent_job_service.rs:7524`) and `adopt_orphaned_job` reads it back (`:2679`). Both the usage-limit pause and the disk, signing and authentication pause pass `state.fallback_not_before` on to the retry, so all four pauses are covered
+    - The test `dev1018_a_taken_over_retry_keeps_its_fallback_reset` fails without the fix: the restored deadline was `None`
+    - Reran `cargo nextest run --workspace -E 'test(dev1018) | test(dev963)'`: 6/6 passed. `npm ci` ran clean
+    - For the merge: main has moved on since this branch. `git merge-tree` finds conflicts at `agent_job_service.rs:3214` (main added `fallback_limited` and `fallback_note`; keep them and use `job.fallback_not_before.clone()`) and `dev881_status_feed_test.rs:129`. The struct literals for `ActiveJob` added on main since then also need `fallback_not_before: None`. Both are routine rebase fixes
+    - Minor, filed: [DEV-1133](https://lotar.pyxzl.net/task/DEV-1133). On main, a takeover also drops `fallback_limited` (DEV-1092). The retry then keeps off every fallback entry until the reset, not only the one that hit its limit. That is safe but stricter than it needs to be
+- date: 2026-12-07T07:03:19.676977+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1018` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-lib/tests/dev881_status_feed_test.rs`; lotar aborted the rebase, `agent/DEV-1018` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ccd3f83a8083ed4b16ae2409e28392219e5f896d890c98ee1e88e52d32754a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad73b19f596ed13e578a075ab55fd7558612115ee57bc58bbf27d64371616dc90
 description: |-
   A retry from DEV-963 can start on its usual provider while the fallback is still out of quota. If another LoTaR process takes over that run and it then pauses for disk, signing or authentication, its next queue entry loses the fallback reset deadline. A new hold on the usual provider can then send it back to the fallback before that provider resets.
 
@@ -185,3 +228,56 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-07T06:37:54.607333+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-07T06:37:57.083232+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-07T06:41:24.128813+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad73b19f596ed13e578a075ab55fd7558612115ee57bc58bbf27d64371616dc90
+- at: 2026-12-07T06:42:56.745070+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T06:51:31.652673+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1133"]}'
+- at: 2026-12-07T06:53:40.483543+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1085","DEV-1092"]}'
+- at: 2026-12-07T06:54:11.646187+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-07T06:54:53.457013+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

@@ -1,11 +1,11 @@
 title: DEV-1119's test took the DEV-1117 test's doc comment
-status: Blocked
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T00:27:15.476573+00:00
-modified: 2026-12-07T00:39:14.260776+00:00
+modified: 2026-12-07T07:00:42.174309+00:00
 relationships:
   depends_on:
   - DEV-1119
@@ -30,7 +30,6 @@ description: |-
   Done: lines 886-888 sit above `dependency_memo_reads_the_inventory_once_until_a_task_is_written`'s `#[test]`, and the new test has only its own doc comment.
 tags:
 - health
-- waits
 custom_fields:
   finding: review:dev15-relationship-cases-doc-comment
 history:
@@ -81,3 +80,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-07T07:00:42.174309+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health

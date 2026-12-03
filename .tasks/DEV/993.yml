@@ -1,11 +1,11 @@
 title: 'config validate: a misplaced or misspelled key on an automation rule or in a field condition is ignored without an error'
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T08:46:30.482092+00:00
-modified: 2026-12-02T10:01:35.939054+00:00
+modified: 2026-12-07T06:57:14.174720+00:00
 relationships:
   depends_on:
   - DEV-974
@@ -22,8 +22,42 @@ comments:
     - Both tickets also add tests to `crates/lotar-lib/tests/config_validate_integration_test.rs`, so doing this now would conflict with DEV-974.
     - DEV-974 itself waits for DEV-988 (main's red `dev892_release_merge_done_test`).
     - Next: once DEV-974 is on main, add `deny_unknown_fields` to the three types (the field-condition map is untagged too, so check its error names the key), then run the ticket's scratch check and the targeted test.
+- date: 2026-12-07T06:55:22.716327+00:00
+  author: claude
+  text: |-
+    Fixed: validate now fails on an unknown key on a rule, beside `rules:`, or in a field condition, with key, path and line.
+
+    - `crates/lotar-agent/src/automation/types.rs`: `deny_unknown_fields` on `AutomationRule`, `RulesForm` and `AutomationFieldConditionMap`; `AutomationFieldCondition` now picks its form by shape (string, list, map) like DEV-974's rule set, so a typo names the key instead of "did not match any variant".
+    - Scratch check messages: `automation.rules[0]: unknown field `current` ... at line 6 column 7`; `automation: unknown field `max_iteration`, expected `rules` or `max_iterations` at line 3`; `automation.rules[0].when: unknown field `equls`, expected one of `equals`, ... at line 5 column 9`.
+    - Field-condition path stops at `when` (not `when.status`): the condition sits in a flattened map, so serde loses the field name; the line points at it.
+    - Repo `.tasks/automation.yml` and `.tasks/DEV/automation.yml` still validate (the existing `unknown type 'Change'` warning is unchanged from v0.16.10).
+    - Test `test_config_validate_names_misplaced_automation_keys` in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers the three cases; failed on the old binary.
+    - `docs/help/automation.md`: one sentence on unknown keys under validation.
+  report:
+    commits:
+    - hash: 5101065f7
+      what: 'reject unknown keys on rules, beside rules: and in field conditions'
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration config_validate
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-lib automation
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: scratch lotar config validate --global, 3 cases
+      result: passed
+      reason: each fails with key, path, line
+    - command: lotar config validate on the repo's .tasks (global and --project DEV)
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge agent lands agent/DEV-993
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dcb484e33890702d77b7dc6fb10a8598a5beb973aa4fee78d94262f5d94aec9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5cc9aa0dc1017f01adc52833abfa9181330ea045a960a581b50bc1a01348a102
 description: |-
   Found reviewing DEV-974. Since DEV-974, validate reports unknown keys inside typed conditions (`when.comment`, `when.current.questions`) with path and line. These are still accepted as valid without a word:
 
@@ -40,7 +74,6 @@ description: |-
   - [ ] A test in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers the three cases.
 tags:
 - health
-- waits
 custom_fields:
   finding: config-validate:automation-unknown-keys
 history:
@@ -94,3 +127,26 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-07T06:43:03.131005+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-07T06:50:18.862712+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5cc9aa0dc1017f01adc52833abfa9181330ea045a960a581b50bc1a01348a102
+- at: 2026-12-07T06:57:14.174720+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

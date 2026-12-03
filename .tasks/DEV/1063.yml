@@ -1,11 +1,10 @@
 title: 'Epics: parent and children across repos (<repo>:<ID>)'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T12:48:22.327109+00:00
-modified: 2026-12-07T01:42:55.443151+00:00
+modified: 2026-12-07T07:30:28.563727+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -48,6 +47,15 @@ comments:
 - date: 2026-12-06T20:36:41.070929+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:29:35.877451+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 7e8946ff62b1ee1b551a742d266558424ecb0cb1
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A6f88594132256e708e6b7032598f996adcc35475b1a6a8d65a3e498f696e4281
 releases:
@@ -56,8 +64,6 @@ description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
   Today only depends_on and related may name another repo's ticket, one-sided (relationships.rs:1700-1713). Done when parent/children may name <repo>:<ID> through the repos setting, show its status and title like the external depends_on, count it in the epic's progress, and the epic closes when every child in every repo is done. First use: the design round's epic STD-521 over G-48, FND-53, LOCA-886, STAF-71 and DEV-1059.
-tags:
-- live-pending
 history:
 - at: 2026-12-05T12:48:22.971824+00:00
   actor: claude
@@ -132,3 +138,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:29:39.669312+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:30:24.824388+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:30:28.563727+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

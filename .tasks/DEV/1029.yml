@@ -1,10 +1,11 @@
 title: 'Single instance, step 2: writes, agent jobs, queue and automation for every served folder'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-03T19:53:08.961781+00:00
-modified: 2026-12-03T19:55:38.730721+00:00
+modified: 2026-12-07T07:56:59.107559+00:00
 effort: 80.00h
 relationships:
   depends_on:
@@ -16,6 +17,9 @@ comments:
 - date: 2026-12-03T19:55:38.730721+00:00
   author: claude
   text: 'Owner 2026-12-03: "I think this will be a new major release for lotar then as this is a big change." Asked which version, he picked "0.17.0" (offered: 1.0.0, 0.17.0, a 1.0.0-rc first). Release record 0.17.0 "Single instance" holds DEV-997, DEV-1029, DEV-1030 and DEV-1031; his pick is the OK for the minor bump. Until then 0.16.x patches ship as usual; the hub is off unless a server sets `server.serve`.'
+- date: 2026-12-07T07:56:59.107559+00:00
+  author: claude
+  text: 'Stalled since 2026-12-03T19:55Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 releases:
 - 21
 description: |-
@@ -76,3 +80,14 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-07T07:56:44.943189+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-07T07:56:47.305216+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

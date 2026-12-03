@@ -1,11 +1,10 @@
 title: Add unified read-only repository verification and pre-commit integration
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: mallox
-assignee: '@merge'
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-12-07T01:42:58.644061+00:00
+modified: 2026-12-07T06:51:24.166571+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1220,6 +1219,15 @@ comments:
 - date: 2026-12-06T20:37:13.681213+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:50:41.064530+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 49f206e8658a7ce364dd8969a43ed31256c55064
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72c74e3dfc56829617a64085b3f13422478c82eb66fcab63705def8a1f6a476d
@@ -2588,3 +2596,14 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:50:45.544393+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:51:24.166571+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

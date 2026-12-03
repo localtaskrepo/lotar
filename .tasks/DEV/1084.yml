@@ -1,11 +1,10 @@
 title: 'Web entry chunk is above the 520 kB size limit again: 706 kB on main after DEV-992'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T01:04:52.100932+00:00
-modified: 2026-12-07T01:42:56.219718+00:00
+modified: 2026-12-07T07:20:55.655399+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -91,6 +90,15 @@ comments:
 - date: 2026-12-06T21:21:30.147095+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:20:16.441797+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: e99bc0480c392a4bd3ae71409cacf78cc8e3a6ea
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaaec69befa5421259b2f981421e0ff1f7bdc792e3cc63eac56f54d061dccec60
 - attachment: DEV-1084-before.338330c25ac3e589380ab587cf86bce8.png
@@ -105,7 +113,6 @@ description: |-
 tags:
 - health
 - ui
-- live-pending
 custom_fields:
   finding: vite-build:chunk-size-entry
 history:
@@ -199,3 +206,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:20:20.299555+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:20:53.255699+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:20:55.655399+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, live-pending
+    new: health, ui

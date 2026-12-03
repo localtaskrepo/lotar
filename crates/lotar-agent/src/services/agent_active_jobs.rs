@@ -51,6 +51,11 @@ pub struct ActiveJob {
     /// (DEV-963).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unrouted_request: Option<crate::api_types::AgentJobCreateRequest>,
+    /// The job goes to its usage fallback no earlier than this, so a
+    /// takeover's pause doesn't send it there before the fallback provider
+    /// resets (DEV-963, DEV-1018).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_not_before: Option<String>,
     /// The agent host the job runs on (DEV-901): it holds a slot there, none
     /// on the Mac.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -694,6 +699,7 @@ mod tests {
             in_setup: false,
             request: None,
             unrouted_request: None,
+            fallback_not_before: None,
             host: Default::default(),
             provider: None,
             starting_since: None,

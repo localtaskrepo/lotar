@@ -21,6 +21,7 @@ fn job(id: &str, ticket: &str, runner: &str, owner_pid: u32) -> ActiveJob {
         in_setup: false,
         request: None,
         unrouted_request: None,
+        fallback_not_before: None,
         host: Default::default(),
         provider: None,
         starting_since: None,

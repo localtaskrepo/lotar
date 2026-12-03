@@ -1,11 +1,10 @@
 title: 't3 retry: when T3''s thread list can''t be read, a later lookup that finds no thread launches on the refused provider'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T00:56:29.348254+00:00
-modified: 2026-12-07T01:42:54.290666+00:00
+modified: 2026-12-07T07:39:49.553904+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -76,6 +75,15 @@ comments:
 - date: 2026-12-06T23:02:35.609034+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:38:31.259254+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 8b805708dae6b4081ef90189b95c8d272188ff34
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc8ce6a0efd7e4d806c2c5c860bdf838bff4b70f0c24ab960f9168ff849f5cc5
 releases:
@@ -89,8 +97,6 @@ description: |-
 
   ## Done when
   - [ ] A retry whose first lookup can't read the thread list, and whose later lookup finds no thread, launches on the retry's provider or fails with a clear message. Covered by a test with the fake T3 in `dev503_harness_jobs_test.rs`.
-tags:
-- live-pending
 history:
 - at: 2026-12-05T00:56:33.174952+00:00
   actor: claude
@@ -172,3 +178,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:38:38.600388+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:39:46.259828+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:39:49.553904+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

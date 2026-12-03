@@ -1,0 +1,41 @@
+title: Queue worker keeps running the old build after an upgrade
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-07T07:53:03.254196+00:00
+modified: 2026-12-07T07:53:07.005308+00:00
+relationships:
+  related:
+  - DEV-1077
+  - DEV-1107
+comments:
+- date: 2026-12-07T07:53:07.005308+00:00
+  author: claude
+  text: |-
+    The queue worker still runs 0.16.9 and holds the check lock, so the faster lock (DEV-1077) isn't live. Restart it?
+
+    Options:
+    - restart: Restart the worker once no merge runs in it (jobs finish first; nothing is cancelled), then @fix makes lotar do this itself after an upgrade (recommended) (recommended)
+    - fix-only: Don't touch the running worker; only make lotar restart it after upgrades
+    - wait: Leave it
+  question:
+    options:
+    - key: restart
+      label: Restart the worker once no merge runs in it (jobs finish first; nothing is cancelled), then @fix makes lotar do this itself after an upgrade (recommended)
+    - key: fix-only
+      label: Don't touch the running worker; only make lotar restart it after upgrades
+      set:
+        status: Todo
+        assignee: '@fix'
+    - key: wait
+      label: Leave it
+    recommended: restart
+description: 'Found 2026-12-07 after the v0.16.10 release (DEV-1107): brew upgrade installed 0.16.10 at 22:24 PST, but the queue worker (pid 21958, started 18:34 PST, /opt/homebrew/bin/lotar agent worker) still runs 0.16.9 from memory and holds the machine''s check lock (port 47586). So DEV-1077 (lock held only while a check runs) isn''t in effect until the worker restarts; merges in standards, local, gairola and QIS still wait their turn behind lotar''s merges. Nothing in the docs says the worker picks up a new build. Done when: the running worker is on 0.16.10 (his OK to restart it), and lotar restarts its worker by itself after an upgrade, between jobs.'
+history:
+- at: 2026-12-07T07:53:03.845039+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1077","DEV-1107"]}'

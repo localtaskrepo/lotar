@@ -1,11 +1,10 @@
 title: A review job on dyson without the lotar CLI loses its blocking verdict, and the ticket moves on to merge
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-07T01:42:59.519669+00:00
+modified: 2026-12-07T06:38:37.103361+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1756,6 +1755,15 @@ comments:
 - date: 2026-12-06T21:44:51.113456+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:37:12.894017+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 7fd0a134ff50a306ffb8205bb23e321997639e08
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c0a1b7f4c4f9d411bc945ed24b7def8cf6fe346bb6b227d7279718da68a32c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf46f7c64f7febdd52b34dd49ee5a991d4b6b94cb63c4c4f6ebdf5833b8bec0d
@@ -1772,7 +1780,6 @@ description: |-
   Done: a hosted review either gets a working lotar (CLI or MCP forward) or its final reply is posted to the ticket, and a blocking verdict blocks the merge.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: review-verdict:hosted-review-no-cli
 history:
@@ -3735,3 +3742,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:37:15.998417+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:38:34.726249+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:38:37.103361+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

@@ -126,6 +126,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
         in_setup: false,
         request: None,
         unrouted_request: None,
+        fallback_not_before: None,
         host: Some("remote".into()),
         provider: None,
         starting_since: None,

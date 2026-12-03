@@ -1,15 +1,20 @@
 title: Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
-status: Blocked
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-07T01:31:30.113916+00:00
+modified: 2026-12-07T08:13:05.076010+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
   - harnessmux:HARN-58
+  related:
+  - DEV-1103
+  - DEV-1107
+  - DEV-1130
+  - DEV-1131
 comments:
 - date: 2026-12-06T21:15:45.055837+00:00
   author: claude
@@ -29,8 +34,162 @@ comments:
 - date: 2026-12-07T01:31:18.463206+00:00
   author: claude
   text: 'Unblocked: HARN-55 is Done and harnessmux 0.6.1 is on crates.io (comment #2), but the ticket stayed Blocked. Back to Todo for @fix (chief of staff, 2026-12-06 17:40 PST).'
+- date: 2026-12-07T02:39:10.328911+00:00
+  author: claude
+  text: |-
+    harnessmux bumped to 0.6.1; Claude's weekly used % now parses from `unifiedWindows`.
+
+    - `Cargo.toml`: `harnessmux = "0.6.1"`; `Cargo.lock` via `cargo update -p harnessmux`
+    - New test `dev1096_claude_sends_the_used_share_under_unified_windows` in `crates/lotar-agent/src/services/provider_usage.rs`: feeds the raw payload through `harnessmux::failure::rate_limit`, expects `used_percent` 35.0. Fails on 0.6.0 (`None`), passes on 0.6.1
+    - `cargo nextest run -p lotar-agent`: 481/482 passed. The one failure, the queue test `while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue`, fails without this change too. DEV-1103 tracks it.
+    - Not checked yet: the third Done-when item (live `lotar --format json usage` after install)
+  report:
+    commits:
+    - hash: 4dbe4c907
+      what: harnessmux 0.6.0 -> 0.6.1, test for unifiedWindows.seven_day
+    checks:
+    - command: cargo nextest run -p lotar-agent provider_usage
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: failed
+      reason: 481/482; while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue also fails without this change, tracked in DEV-1103
+    - command: npm run lint
+      result: passed
+    - command: lotar --format json usage after install
+      result: not_run
+      reason: needs an installed build and a Claude job after the merge
+    next: 'After merge and install: run a Claude job, check lotar --format json usage shows a number for seven_day used_percent'
+- date: 2026-12-07T02:54:56.555469+00:00
+  author: claude
+  text: |-
+    Review: passed. The harnessmux 0.6.1 bump and its test do what the ticket asks.
+
+    - Change: `4dbe4c907` changes only `Cargo.toml` (`harnessmux = "0.6.1"`), `Cargo.lock` (just the harnessmux entry and its checksum) and one new test in `crates/lotar-agent/src/services/provider_usage.rs`. No stray files. It merges with `main` without conflicts (`git merge-tree`).
+    - Test before the fix: I pinned harnessmux back to 0.6.0. `dev1096_claude_sends_the_used_share_under_unified_windows` then fails with `(Some("seven_day"), None)` instead of `Some(35.0)`. After that I put `Cargo.toml` and `Cargo.lock` back, and the worktree is clean.
+    - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent provider_usage` passed 10 of 10 tests. `rustfmt --check` on the changed file passed, and `cargo clippy -p lotar-agent --all-targets -- -D warnings` showed no warnings.
+    - Not checked yet: the third Done-when item (after install, a Claude job's `lotar --format json usage` shows a number for seven_day `used_percent`). It can only be checked after the merge and install. That item is not a reason to block.
+    - No new tickets filed.
+- date: 2026-12-07T04:34:32.385357+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:\n```\n  stderr ───\n\n    thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (184536921) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2078:9:\n    its session resumed, the agent got no turn: \n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n  Cancelling due to test failure: 13 tests still running\n────────────\n     Summary [  60.127s] 107/2969 tests run: 106 passed, 1 failed, 0 skipped\n        FAIL [  24.484s] (  94/2969) lotar-agent services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host\n  stdout ───\n\n    running 1 test\n    test services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host ... FAILED\n\n    failures:\n\n    failures:\n        services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 462 filtered out; finished in 24.44s\n\n  stderr ───\n\n    thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (184536921) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2078:9:\n    its session resumed, the agent got no turn: \n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\nwarning: 2862/2969 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nerror: test run failed\n```.\n\n- Rebased `agent/DEV-1096` onto `main` (`ec684b02a8e6`): `fa7846629d13`\n- The install `npm ci` passed\n- Ran the checks here, under the machine's check lock: `git push` could not run: did not finish within 600s\n- Waited 4 min for the machine's check lock, held by lotar's merge checks of STD-653 in /Users/mallox/Development/.lotar-worktrees/standards/STD-653 (pid 85822), since 02:25 UTC\n- The check `npm run -s lint:agent` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-07T06:21:12.429850+00:00
+  author: claude
+  text: |-
+    Not merged: harnessmux 0.6.1 breaks lotar's T3 job tests on CI.
+
+    - Rebased branch `fa7846629` is on `main` `ec684b02a`; no conflicts
+    - CI run [47756021529](https://github.com/localtaskrepo/lotar/actions/runs/47756021529): clippy, fmt and smoke passed. Rust tests failed on both attempts, each time in a T3 job test:
+      - attempt 1: `dev626_resumed_t3_threads_test::a_cancelled_job_stops_its_thread_and_no_takeover_follows` failed with "the T3 Code server doesn't run (…/server-runtime.json: No such file)"
+      - attempt 2: `dev503_harness_jobs_test::a_t3_job_that_loses_the_server_completes_from_its_thread_and_runs_its_end_rules`
+    - `main`'s CI passed at `48134fcd9`
+    - Cause: 0.6.1 is more than the parser fix. `backend/t3.rs` now starts a thread's first turn through T3's MCP tool `t3_thread_launch`, not `t3 thread start`. That needs a running T3 server, and lotar's tests fake the CLI (`dev503`, `dev510`, `dev584`, `dev626`). 0.6.1 also adds output schemas and sealed sessions, from HARN-58. The change may affect real T3 jobs too, not just the tests
+    - Local runs can't compare the two versions: the hosted and dev626 tests fail here on 0.6.0 as well, which looks like a problem with this machine
+    - CI branch `merge/DEV-1096` deleted
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: lotar's merge, on fa7846629
+    - command: npm run -s test:agent
+      result: failed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47756021529 failed twice on T3 job tests (dev626 a_cancelled_job_stops_its_thread..., then dev503 a_t3_job_that_loses_the_server...)
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run, Smoke Tests job
+    next: Adapt lotar's T3 handling and test fakes to harnessmux 0.6.1's MCP thread launch, or pin 0.6.0 and take HARN-55 another way
+- date: 2026-12-07T06:22:00.816509+00:00
+  author: claude
+  text: |-
+    harnessmux 0.6.1 starts T3 threads over MCP, which breaks lotar's T3 tests on CI. How should DEV-1096 go on?
+
+    Options:
+    - adapt: fix agent adapts lotar's T3 handling and test fakes to 0.6.1 (recommended)
+    - pin: keep 0.6.0 and ask harnessmux for a 0.6.x with only HARN-55
+    - wait: park DEV-1096 until harnessmux's T3 change is settled
+  question:
+    options:
+    - key: adapt
+      label: fix agent adapts lotar's T3 handling and test fakes to 0.6.1
+    - key: pin
+      label: keep 0.6.0 and ask harnessmux for a 0.6.x with only HARN-55
+    - key: wait
+      label: park DEV-1096 until harnessmux's T3 change is settled
+    recommended: adapt
+- date: 2026-12-07T06:49:11.247156+00:00
+  author: mallox
+  text: |-
+    Answer: adapt (fix agent adapts lotar's T3 handling and test fakes to 0.6.1)
+
+    (answered in INBOX-2962)
+  answer:
+    to: 2026-12-07T06:22:00.816509+00:00
+    choice:
+    - adapt
+    note: (answered in INBOX-2962)
+- date: 2026-12-07T07:20:32.910559+00:00
+  author: claude
+  text: |-
+    Adapted to harnessmux 0.6.1: T3 threads now launch over MCP in the runtime mode of the profile's permissions (HARN-40).
+
+    - New shared fake T3 Code server (`tests/common/fake_t3_code.rs`), used by the dev510, dev584 and dev626 tests; dev503's own fake launches main-checkout threads too
+    - Behaviour: a default (workspace) t3 job's thread runs in `auto-accept-edits`, no longer `full-access`, so T3 Code asks before shell commands. Use `permissions: full` for unattended threads. Docs say so
+    - Fixed: settling job threads that no job log names only matched `full-access`; it now matches all three job modes
+    - Read-only t3 profiles now get the read-only prompt note and don't count as committing jobs
+    - `docs/help/agent.md` no longer mentions `t3 thread start`
+  report:
+    commits:
+    - hash: b966fc5e3
+      what: harnessmux 0.6.1, T3 handling and test fakes adapted
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/dev503_|dev510_|dev584_|dev626_|dev810|t3|T3/) | package(lotar-agent)'
+      result: passed
+      reason: 638 tests
+    - command: settle test on the old full-access check
+      result: failed
+      reason: expected, thread-0 not settled
+    - command: npm run lint
+      result: passed
+    - command: npm test, smoke
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+- date: 2026-12-07T08:01:01.847120+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code and tests are fine, but merging and installing this would leave every fix job waiting in T3 Code for someone to approve its shell commands.
+
+    - **The finding.** The fix comment says lotar's own jobs aren't affected because the DEV backlog config has no t3 profile. That is not right. The profiles live in the global config, which is `~/Development/standards/configs/lotar/agents.yml`. Its `fix`, `fix-light`, `fix-fable`, `research` and `fix-retry` profiles all use `runner: t3` and set no `permissions:` (lines 54-116).
+    - **Why that matters.** Without `permissions:`, lotar passes the default `workspace` to harnessmux (`crates/lotar-agent/src/services/agent_runner.rs:507`). harnessmux 0.6.0 always launched threads in `full-access`. 0.6.1 maps `workspace` to `auto-accept-edits` (`harnessmux-0.6.1/src/backend/t3.rs:1446`).
+    - **The effect.** By the fix agent's own doc line (`docs/help/agent.md:136`), T3 Code then asks in the thread before every shell command, and nobody answers. Every fix, research and retry job in every repo would hang until its 5400 s stall timeout. lotar is installed on release, so this starts with the next install.
+    - **This needs the owner.** His "adapt" answer covered the T3 handling and the test fakes, not the permissions fix threads run with. The comments in `agents.yml` (around line 104) say the T3 thread ran at full ("full, as the T3 thread had", owner 2026-11-14).
+    - **What would fix it, one of:**
+      - (a) Before lotar installs, add `permissions: full` to the five t3 profiles in the standards `agents.yml` (an STD ticket, the owner approves).
+      - (b) In lotar, default a t3 profile with no `permissions:` to `full`, update `agent.md:136` to match, and add a test.
+      - The fix agent should ask the owner which one; either must land before the install.
+    - **Checked and fine:**
+      - `npm ci` passed.
+      - `cargo nextest run -p lotar-agent provider_usage kept resumed`: 28/28 passed.
+      - The dev503, dev510, dev584 and dev626 integration tests: 137/137 passed.
+      - The `unifiedWindows` test covers the second Done-when item; review #5 showed it fails on 0.6.0.
+      - The `JOB_RUNTIME_MODES` change in `kept.rs:220`, and treating read-only t3 profiles as read-only, both match 0.6.1.
+      - No stray files, and the worktree is clean.
+    - Not run: lint (the fix agent ran it), and the full suites (the merge runs them).
+    - No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13be1e91929f772f1b82d261ebb08a026feac6b7d3c0579ab23f904232a0eae7
 description: |-
   For STD-615 (2026-12-06): `lotar --format json usage` has Claude's seven_day reading with `used_percent: null`, because harnessmux 0.6.0 reads only the top-level `utilization` of `_claude/rateLimit`, while Claude Code sends it under `unifiedWindows.<window>.utilization`. HARN-55 fixes the parser and publishes a patch release.
 
@@ -39,6 +198,8 @@ description: |-
   - [ ] `Cargo.toml` takes the harnessmux release with HARN-55 (0.6.1 or later); `Cargo.lock` updated; lotar's checks pass.
   - [ ] A test in `crates/lotar-agent` (next to `provider_usage.rs:671`) feeds a `_claude/rateLimit` with only `unifiedWindows.seven_day.utilization: 0.35` and gets `used_percent` 35.0.
   - [ ] After install, a Claude job's reading in `lotar --format json usage` has a number for `used_percent` (seven_day).
+tags:
+- review-returned
 history:
 - at: 2026-12-06T07:14:45.855977+00:00
   actor: claude
@@ -108,3 +269,149 @@ history:
   - field: status
     old: Todo
     new: Blocked
+- at: 2026-12-07T02:34:55.489094+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-07T02:35:54.322982+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T02:36:25.628465+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
+- at: 2026-12-07T02:39:10.328911+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T02:39:10.849129+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1103"]}'
+- at: 2026-12-07T02:39:53.296494+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T02:54:56.555469+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T02:54:57.481593+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-07T02:55:04.666479+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+- at: 2026-12-07T04:34:32.385357+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T05:59:51.498459+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1107"]}'
+- at: 2026-12-07T06:21:12.429850+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T06:22:00.816509+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T06:23:00.055199+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-07T06:23:04.433624+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-07T06:23:08.888454+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-07T06:34:12.262527+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1130"]}'
+- at: 2026-12-07T06:49:12.476675+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-07T07:00:19.235001+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-07T07:01:12.468007+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13be1e91929f772f1b82d261ebb08a026feac6b7d3c0579ab23f904232a0eae7
+- at: 2026-12-07T07:22:47.630349+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T08:01:20.448290+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-07T08:01:45.422455+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-07T08:13:05.076010+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1131"]}'

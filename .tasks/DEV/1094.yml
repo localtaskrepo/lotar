@@ -1,11 +1,10 @@
 title: 'Test: ${{agent.provider}} after a usage fallback, and a manual job''s empty profile, in job rules'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T04:57:22.410960+00:00
-modified: 2026-12-07T01:42:56.599562+00:00
+modified: 2026-12-07T07:16:47.153719+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -119,6 +118,15 @@ comments:
 - date: 2026-12-06T23:29:14.420994+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:16:01.126273+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: b9cbb93f8d4a861f89975b9ff24157f26fb6263d
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40377d9dfe581c10a785e1db35e394450201dd459738dfb69adac8693ee4f822
 releases:
@@ -134,8 +142,6 @@ description: |-
   - [ ] An integration test in crates/lotar-lib/tests (no fixed sleeps) runs a fix job held to its usage fallback and asserts the job_completed rule's templated assignee is `@review-after-codex`, and without the hold `@review-after-claude`.
   - [ ] A test asserts a job started without --agent expands `${{agent.profile}}` to an empty string in a run action and has no `agent` field in list-jobs json.
   - [ ] If either behaviour differs, the help (docs/help/automation.md placeholders) says what it is and standards STD-624 gets a comment.
-tags:
-- live-pending
 history:
 - at: 2026-12-06T04:57:24.622973+00:00
   actor: claude
@@ -255,3 +261,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:16:04.600965+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:16:44.132918+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:16:47.153719+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

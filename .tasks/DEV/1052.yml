@@ -1,11 +1,10 @@
 title: 'Agent queue: an entry taken by a process whose pid is reused stays ''starting'' for good'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T07:19:23.836642+00:00
-modified: 2026-12-07T01:42:54.866505+00:00
+modified: 2026-12-07T07:34:13.239110+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -100,6 +99,15 @@ comments:
 - date: 2026-12-06T23:30:49.980605+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:33:05.675658+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: b66640be4db2337d5bfb6525d245262ede0da894
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70912589510a9f233837e21c0f52c00a9d61abec49d5703aab173f02f98b75a0
 releases:
@@ -118,8 +126,6 @@ description: |-
   - [ ] A start time that can't be read (process list fails) counts as the same worker: a live job is never started twice.
   - [ ] An entry from a queue file written before this change (no start time) keeps the old check: alive pid = still taken.
   - [ ] A test covers the reused pid: a live process that isn't the taker gets its entry queued again.
-tags:
-- live-pending
 history:
 - at: 2026-12-05T07:19:25.451620+00:00
   actor: claude
@@ -234,3 +240,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:33:11.685207+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:34:10.821082+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:34:13.239110+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

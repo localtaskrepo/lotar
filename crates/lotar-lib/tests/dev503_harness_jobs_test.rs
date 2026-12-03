@@ -2061,6 +2061,7 @@ fn dev963_a_taken_over_fallback_job_keeps_its_usual_route() {
             in_setup: false,
             request: Some(request(Some("codex"), Some("gpt-6.2-sol"), Some(lotar::config::types::AgentSession::Fresh))),
             unrouted_request: Some(request(None, None, None)),
+            fallback_not_before: None,
             host: None,
             provider: None,
             starting_since: None,
@@ -2074,6 +2075,61 @@ fn dev963_a_taken_over_fallback_job_keeps_its_usual_route() {
     assert_eq!(retry.session, Some(lotar::config::types::AgentSession::Fresh), "{retry:?}");
     assert!(retry.not_before.is_none() && retry.fallback_not_before.is_some(), "{retry:?}");
     assert_eq!(retry.fallback_limited.iter().map(|limit| limit.provider.as_str()).collect::<Vec<_>>(), ["codex"], "{retry:?}");
+}
+
+/// DEV-1018: a retry from DEV-963 runs on the usual route while Codex, its fallback, is still out of quota. Its
+/// process exits, another one takes it over, and Claude's limit pauses it again: the next retry still keeps off Codex
+/// until Codex resets.
+#[test]
+fn dev1018_a_taken_over_retry_keeps_its_fallback_reset() {
+    let (fixtures, _env) = t3_harness_with(&[(
+        "fix",
+        "",
+        "    provider: claudeAgent\n    model: sonnet\n    session: continue\n    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n",
+    )]);
+    let root = fixtures.get_temp_path().to_path_buf();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let tasks_dir = fixtures.tasks_root.clone();
+    // A first job leaves the ticket's session, whose thread the taken-over job runs.
+    run_t3(&fixtures, "fix").success();
+    let sessions = root.join("harnessmux/state/sessions");
+    let session = std::fs::read_dir(&sessions)
+        .unwrap()
+        .filter_map(|entry| entry.unwrap().file_name().to_string_lossy().strip_suffix(".json").map(str::to_string))
+        .find(|name| name.contains("TEST-1"))
+        .unwrap_or_else(|| panic!("the first job's session"));
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
+    std::fs::write(root.join("limit-thread-0"), "Claude AI usage limit reached. Try again later.").unwrap();
+    let codex_resets = "2099-12-01T16:00:00Z";
+    lotar::services::agent_active_jobs::register(
+        &tasks_dir,
+        &lotar::services::agent_active_jobs::ActiveJob {
+            job_id: "job-dev1018-takeover".into(),
+            ticket_id: "TEST-1".into(),
+            runner: "t3".into(),
+            agent: Some("fix".into()),
+            owner_pid: 0,
+            child_pid: 0,
+            started_at: time::now_rfc3339(),
+            session_id: Some(session),
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: Some(AgentJobCreateRequest { ticket_id: "TEST-1".into(), prompt: "Work on it".into(), agent: Some("fix".into()), ..Default::default() }),
+            unrouted_request: None,
+            fallback_not_before: Some(codex_resets.into()),
+            host: None,
+            provider: None,
+            starting_since: None,
+        },
+    );
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+    wait_for("the taken-over job's end", || AgentJobService::job_settled("job-dev1018-takeover"));
+    wait_for_jobs_to_end(&tasks_dir);
+    let retry = dev963_retry(&fixtures);
+    assert!(retry.not_before.is_some(), "the retry waits for Claude's reset: {retry:?}");
+    assert_eq!(retry.fallback_not_before.as_deref(), Some(codex_resets), "the retry keeps off Codex until its reset: {retry:?}");
 }
 
 #[test]
@@ -3415,6 +3471,7 @@ fn a_taken_over_merge_job_resumes_its_session_without_the_check_lock() {
             in_setup: false,
             request: None,
             unrouted_request: None,
+            fallback_not_before: None,
             host: None,
             provider: None,
             starting_since: None,

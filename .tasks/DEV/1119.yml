@@ -1,11 +1,10 @@
 title: 'automation run --dry-run still takes 3x lotar list after DEV-1117: 2.0 s vs 0.6 s on the DEV backlog'
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T22:24:32.577422+00:00
-modified: 2026-12-07T01:42:58.068769+00:00
+modified: 2026-12-07T07:01:04.334358+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -103,6 +102,15 @@ comments:
 - date: 2026-12-07T00:57:09.780715+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:59:10.488930+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 0116caaa55f0f14b440eb014cc53a8980c02755e
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84c2dbe218c9401c2a4d80d52053910ce1341ab88b56dd625cd9a1d19f150b20
 releases:
@@ -110,7 +118,6 @@ releases:
 description: 'Found (review of DEV-1117): after the per-ticket inventory reread was fixed, `lotar automation run --dry-run` on the DEV backlog takes 2.0 s (release build of 7568be3a5) against 0.6 s for `lotar list`; DEV-1117''s Done asked for about as long as `lotar list`. Check: `time lotar automation run --dry-run` and `time lotar list` in the lotar checkout; sample the run to find the remaining hotspot. Done: the dry run takes about as long as `lotar list`, or the remaining cost is named as needed.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: perf:automation-run-dry-run-vs-list
 history:
@@ -218,3 +225,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:59:15.534345+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:01:03.459248+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:01:04.334358+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

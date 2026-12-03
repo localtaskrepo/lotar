@@ -1,11 +1,10 @@
 title: SSE filesystem-change test can pass on a startup snapshot
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@merge'
 created: 2026-12-02T22:15:23.890094+00:00
-modified: 2026-12-07T01:42:53.404755+00:00
+modified: 2026-12-07T07:48:49.872239+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -391,6 +390,15 @@ comments:
 - date: 2026-12-06T21:06:02.344408+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:47:42.880390+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: afa6bc7f0afb3d39cc1fc05e15ee94fb9d719669
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d7ec7e9391a0d5602bff2227513a8dec1b9cfedece59ed9c6766c7f73aa7ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a8816c63dcbaacc47ab700a09fa1adc9dd2bdb247db594a1a2710adb1f9897e
@@ -409,7 +417,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: test:sse-project-changed-startup-snapshot
 history:
@@ -794,3 +801,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:47:53.029523+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:48:47.360927+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:48:49.872239+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

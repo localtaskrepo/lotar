@@ -1,11 +1,10 @@
 title: 'Board Group by Parent: lanes miss children listed only on the parent, and show a bare ID when the parent isn''t loaded'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T13:29:53.178968+00:00
-modified: 2026-12-07T01:42:55.743543+00:00
+modified: 2026-12-07T07:28:17.414243+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -97,6 +96,15 @@ comments:
 - date: 2026-12-06T21:05:38.756459+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:27:15.174674+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: c18801501c1d6c944bc26617feef4614304eb93c
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4493631e5ad8fe8137752ceeea4c0f73fa0bafeddfafcee7e29617b32f2fd32a
 - attachment: DEV-1068-after-dark-1440.71527c08af97dfdaa609f14aaed3548c.png
@@ -124,7 +132,6 @@ description: |-
   - [ ] `view/__tests__/Board.spec.ts` covers both cases.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-05T13:29:54.758940+00:00
   actor: claude
@@ -291,3 +298,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:27:19.613008+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:28:14.371381+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:28:17.414243+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

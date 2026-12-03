@@ -1,0 +1,26 @@
+title: 'Agent queue: takeover drops a retry''s fallback_limited providers (DEV-1092), so it keeps off every fallback entry'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T06:51:05.461525+00:00
+modified: 2026-12-07T06:51:42.458876+00:00
+relationships:
+  related:
+  - DEV-1018
+  - DEV-1092
+description: 'Found reviewing DEV-1018: its branch persists only `fallback_not_before` in the active-job record. Main since DEV-1092 also keeps `fallback_limited` per job (`agent_job_service.rs:3215` restores it as an empty list on takeover). With the list lost, `FallbackKeptOff::of` (`agent_queue_service.rs:2441`) turns a future `fallback_not_before` into `All`: a taken-over retry keeps off every fallback entry, not only the one whose limit it hit. Done when `ActiveJob` persists and `adopt_orphaned_job` restores `fallback_limited` too, with a test of a taken-over retry that a second fallback entry still takes.'
+tags:
+- health
+history:
+- at: 2026-12-07T06:51:31.664708+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1018","DEV-1092"]}'
+- at: 2026-12-07T06:51:42.458876+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

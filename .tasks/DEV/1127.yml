@@ -1,11 +1,11 @@
 title: Epic progress shows a child whose number is stored twice in its project; lookups refuse it
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T00:37:09.232994+00:00
-modified: 2026-12-07T00:39:14.518162+00:00
+modified: 2026-12-07T07:12:16.034327+00:00
 relationships:
   depends_on:
   - DEV-1125
@@ -21,11 +21,12 @@ comments:
     - `scan`/`Listing` in `crates/lotar-tasks/src/services/epic.rs` come from `045ed6d47`, which is on no branch of main; DEV-1125 is in Merging.
     - On main, `child_status` still uses `Storage::get`, so the duplicate-number child is still left out: nothing to fix here yet.
     - Next: once DEV-1125 is merged, rebase `agent/DEV-1127` on main, decide listing vs lookup, add the test.
+- date: 2026-12-07T07:12:16.034327+00:00
+  author: claude
+  text: 'Stalled since 2026-12-07T00:39Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A273dda728ee9d57197a01f1223a43caafe2369c81d9b15b084992fa22d90c8bf
 description: 'Found reviewing DEV-1125 (commit 045ed6d47): `scan` in `crates/lotar-tasks/src/services/epic.rs` keys the listing from `search_located`, which runs `layout::unique_numbers`: a number stored twice in one project (two folders, or a folder and `@archive`) is listed once, first path wins. Before, `child_status` used `Storage::get`, which refuses such an ID (`layout::find` returns 2 files), so the child was left out. Now epic progress counts it from the first file. The `Listing` doc comment says an ID found in more than one place falls back to the old lookup; that holds only across workspace roots. Check: a project with `DEV/5.yml` and `DEV/web/5.yml` as children of an epic; `lotar show <epic>` lists DEV-5 before DEV-1125''s fix, not after. Done: decide whether child progress follows the listing (fix the doc comment) or the lookup (mark in-project duplicates as `None` in the scan), with a test.'
-tags:
-- waits
 history:
 - at: 2026-12-07T00:37:12.172792+00:00
   actor: claude
@@ -69,3 +70,15 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-07T07:11:58.507528+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-07T07:12:05.027956+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: waits
+    new: ''

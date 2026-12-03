@@ -1,11 +1,10 @@
 title: 'lotar verify: test a permission-unreadable task/config and a partially staged source file'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T10:40:55.888353+00:00
-modified: 2026-12-07T01:42:55.058708+00:00
+modified: 2026-12-07T07:31:40.914461+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -97,6 +96,15 @@ comments:
 - date: 2026-12-06T21:56:02.625963+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:30:53.257611+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: e13c886186c2cb9d0e2203195f39588fdc220397
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A50f84ad0f13036d15bfb171a93f03a67e6bbae298c9401f93729ab212dca64ff
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c9d4b12845588ebd2d36a452257701360e66ca4831873a5933b24002b06488d
@@ -122,8 +130,6 @@ description: |-
   - [ ] Partially staged source: TODO staged, removed in the working tree -> `--staged` reports `scan/untracked_todo` at `lib.rs:2`, working tree none
   - [ ] The reverse: TODO only in the working tree -> working tree reports it, `--staged` doesn't
   - [ ] Index, Git config, HEAD, stash and status unchanged by every `--staged` run
-tags:
-- live-pending
 history:
 - at: 2026-12-05T10:40:57.616570+00:00
   actor: claude
@@ -320,3 +326,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:31:01.072952+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:31:39.349587+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:31:40.914461+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

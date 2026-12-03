@@ -1,11 +1,10 @@
 title: child_progress docs still say children are only the parent's children list (DEV-1061)
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T13:46:26.516306+00:00
-modified: 2026-12-07T01:42:55.842647+00:00
+modified: 2026-12-07T07:26:59.791912+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -77,6 +76,15 @@ comments:
 - date: 2026-12-06T23:40:58.026741+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:25:56.996375+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 0e9466af874b95b2f0fc6b1fac39d4df9851e316
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A638403faf2cd97d9bb0e255eb8c40a4cfce824b4cd44f5e81aa254e6ced98279
 releases:
@@ -91,7 +99,6 @@ description: |-
   Done when the three say "its `children` list plus every task whose `parent` names it", as `docs/help/task.md` already does.
 tags:
 - small-diff
-- live-pending
 history:
 - at: 2026-12-05T13:46:28.845203+00:00
   actor: claude
@@ -174,3 +181,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:26:02.267990+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:26:57.829371+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:26:59.791912+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff

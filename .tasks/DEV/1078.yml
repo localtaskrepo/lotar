@@ -1,11 +1,11 @@
 title: 'Check lock sized by cost: light checks run side by side, each machine its own'
-status: Blocked
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T19:30:19.343399+00:00
-modified: 2026-12-05T19:49:43.043506+00:00
+modified: 2026-12-07T08:18:11.798731+00:00
 relationships:
   depends_on:
   - DEV-1077
@@ -14,10 +14,50 @@ relationships:
   - DEV-784
   - DEV-1076
   - DEV-1079
+  - standards:STD-696
 comments:
 - date: 2026-12-05T19:30:55.550250+00:00
   author: automation
   text: 'The @fix job waits for its open prerequisites: DEV-1077. It starts once they are done.'
+- date: 2026-12-07T08:16:53.054203+00:00
+  author: claude
+  text: |-
+    Check lock is now a budget of the machine's cores; light checks run side by side.
+
+    - Each core is a port after `47586` (`47587`+); a share run binds that many, a whole run binds all plus `47586`, so older lotar builds and scripts still wait for it (`check_lock.rs`, `scripts/check-lock.mjs`)
+    - Budget: core count, or `LOTAR_CHECK_LOCK_CORES`. Share: `agent.merge.check_cores`, default all, so nothing changes until a repo sets it
+    - Order stays strict FIFO (DEV-1053): only the first in line tries, so a large waiting run goes before smaller runs behind it, never passed
+    - Merge agent: `lotar agent check-lock --cores <n>`; its Check lock note adds `--cores` when the repo sets a share; queue gating (`merge_waits_for_check_lock`) checks whether the ticket's share fits
+    - Agent hosts: the ports are `127.0.0.1`, so checks on dyson take dyson's own lock; the host note says so
+    - Tests: `two_small_runs_run_side_by_side`, `a_large_run_waits_and_then_goes_first` (Rust), the same two in `check-lock.test.mjs`
+    - Docs: `docs/help/agent.md`, `config-reference.md`, `smoke/README.md`, testing-strategy skill; `view/api/types.ts` gets `check_cores`
+    - Setting the shares in the repos' configs waits for the release: [STD-696](https://standards.pyxzl.net/task/STD-696)
+
+    Predicts: light repos' merge checks stop waiting behind a full lotar run; logs show `Waiting for N of the 14 cores`.
+    Must not change: repos without `check_cores` still run one full check run at a time; the queue order.
+    Check on: after the release with STD-696 setting shares (tracked there).
+  report:
+    commits:
+    - hash: d115cb131
+      what: check lock is a budget of cores; agent.merge.check_cores share; side by side in FIFO order
+    checks:
+    - command: cargo nextest (check_lock, lock, merge, dev797, dev605, host, config filters; 611 tests)
+      result: passed
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: lotar agent check-lock end to end (two --cores 2 side by side, whole waits)
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; after the release STD-696 sets each repo's check_cores
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06f7d77701a1540ce8f0fac72c13a72bb533244d34164a397babdb54e01b7874
 description: |-
   Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
 
@@ -56,3 +96,34 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1079"]}'
+- at: 2026-12-07T07:24:58.007775+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-07T08:04:25.375040+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T08:04:45.060451+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06f7d77701a1540ce8f0fac72c13a72bb533244d34164a397babdb54e01b7874
+- at: 2026-12-07T08:16:52.785772+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-696"]}'
+- at: 2026-12-07T08:18:11.798731+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -1,11 +1,10 @@
 title: 'automation run rebuilds the whole relationship inventory once per ticket with prerequisites: 22 s dry run on the DEV backlog'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T21:35:17.409865+00:00
-modified: 2026-12-07T01:42:57.980174+00:00
+modified: 2026-12-07T07:02:45.919075+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -98,6 +97,15 @@ comments:
 - date: 2026-12-06T22:51:02.243020+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:01:26.277442+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 7008bbdb56d7e43221de42a81493a71a47602cfc
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43aa24202cbfc77d49a8cc7cbc2015ddb866b87323b68b5db421ae57842b87df
 releases:
@@ -105,7 +113,6 @@ releases:
 description: 'Found (DEV-1099): `lotar automation run --dry-run` in the main checkout takes 22.5 s (lotar 0.16.9, 1100 tickets). A sample shows `AutomationService::run_unblocked` -> `find_blocked_dependencies` -> `relationships::blocked_dependencies` -> `snapshot_inventory`, which parses every ticket again for each open ticket with `depends_on` (quadratic). It also runs when no rule has `on.unblocked`, since parked jobs resume from the same check. Check: `time lotar automation run --dry-run` in the lotar checkout. Done: one inventory per run, rebuilt only after the run wrote a ticket (`WriteLog`), and the dry run takes about as long as `lotar list`.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: perf:automation-run-unblocked-inventory
 history:
@@ -204,3 +211,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:01:32.676650+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:02:42.523274+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:02:45.919075+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

@@ -1,11 +1,10 @@
 title: 'Two integration tests commit with the developer''s git signing: they fail while opgate is down'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-11-26T16:00:51.765811+00:00
-modified: 2026-12-07T01:42:58.945782+00:00
+modified: 2026-12-07T06:46:54.915528+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1158,6 +1157,15 @@ comments:
 - date: 2026-12-07T00:29:14.812028+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:45:51.743271+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 2e5e8f039fc9e4bb38e754ae76f957454fcd0f1e
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73c872e23eadfb0ab99660c83be18f9728c4e10810f095e86449e990b2439c39
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72cd82de7670d40d75665f2cc370c578b5e0a26f8fea483927f4238d16605bcc
@@ -1173,7 +1181,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: test-signing:dev626_resumed_t3_threads_test
 history:
@@ -2435,3 +2442,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:45:57.209024+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:46:52.612643+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:46:54.915528+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

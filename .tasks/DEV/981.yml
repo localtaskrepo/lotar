@@ -1,11 +1,10 @@
 title: Classify merge check-lock tests for Git-less runs
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-01T20:44:10.160050+00:00
-modified: 2026-12-07T01:42:59.328202+00:00
+modified: 2026-12-07T06:41:30.779533+00:00
 relationships:
   depends_on:
   - DEV-967
@@ -217,6 +216,15 @@ comments:
 - date: 2026-12-06T23:39:57.276891+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:40:22.932560+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 9a1bf1e83b662546c7503ab5ee426b23d7e0beca
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ab39d0a96fb890ec580be245845e5beb84efba6dce175da9f427c1037c7c348a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bb29d5ba24cb4c5b72bde5f7046d2c506e8882231d06d7302a1e92de97ea740
@@ -230,7 +238,6 @@ description: |-
 tags:
 - health
 - agents
-- live-pending
 custom_fields:
   finding: tests:dev797-gitless-selection
 history:
@@ -492,3 +499,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:40:30.237683+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:41:27.542853+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:41:30.779533+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agents, live-pending
+    new: health, agents

@@ -1,11 +1,10 @@
 title: Refuse Done before a ticket’s commit is on main and its live step is complete
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@merge'
 created: 2026-11-30T01:11:39.931735+00:00
-modified: 2026-12-07T01:42:59.141130+00:00
+modified: 2026-12-07T06:44:32.115229+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -329,6 +328,15 @@ comments:
 - date: 2026-12-06T21:09:09.672656+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:43:30.825897+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 5a8d966ce644f84a4de6d937c352041e8d19bfe7
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A144e76a78b3f7c89be8109d14d4374caaa02086ca75de7ce038cdd65eea6bed0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9966e382fd94704c0ee9a8f3bed4dbe05d8eab89d66647ca953e1148094c9c0f
@@ -346,8 +354,6 @@ description: |-
   - [ ] An attempted Done transition refuses a ticket's work when it still exists only off main; accept valid integrated work, including a rebased merge, and preserve completion for tickets without code commits.
   - [ ] An attempted Done transition refuses integrated work when its applicable live step is incomplete. Agree the durable evidence format with standards:STD-416; apply the same rules to CLI, UI/API, and automation so they cannot disagree.
   - [ ] Tests cover each refusal and confirm completed and no-work tickets still close.
-tags:
-- live-pending
 history:
 - at: 2026-11-30T01:11:40.661930+00:00
   actor: codex
@@ -679,3 +685,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:43:33.732556+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:44:30.375260+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:44:32.115229+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

@@ -1,11 +1,11 @@
 title: 'Read-only hub: GET requests write config.yml and lock files into served folders'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T01:44:40.307373+00:00
-modified: 2026-12-03T14:18:40.223567+00:00
+modified: 2026-12-07T07:50:47.985404+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -44,7 +44,6 @@ description: |-
   - [ ] Hub reads of an external folder create no files there (config, locks, `@sprints`); a test serves a folder without `config.yml`, calls these GETs, and checks the folder is unchanged.
 tags:
 - backend
-- waits
 history:
 - at: 2026-12-03T01:44:42.487077+00:00
   actor: claude
@@ -94,3 +93,12 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-07T07:50:47.985404+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, waits
+    new: backend

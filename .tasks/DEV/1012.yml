@@ -1,11 +1,11 @@
 title: 'server.serve: lotar config set refuses it although the docs list it as global-only'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T01:44:42.912831+00:00
-modified: 2026-12-03T03:10:38.119533+00:00
+modified: 2026-12-07T07:59:50.579744+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -21,6 +21,9 @@ comments:
     - Still broken there: `git show agent/DEV-997:crates/lotar-core/src/config/fields.rs` line 83 is `field("server_serve").aliases(&["server.serve"])`, no `.global()`.
     - Fix once DEV-997 lands: add `.global()` on that line, plus tests for `config set server.serve all --global` (and refused at project scope), the server folder's `server.serve: []` overriding home, and an unknown repo name failing `lotar serve`.
     - No commit on `agent/DEV-1012`.
+- date: 2026-12-07T07:59:50.579744+00:00
+  author: claude
+  text: 'Stalled since 2026-12-03T03:10Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34c967ef54bd7751b422665e913ad69e95941f904ed2a2e2aec9f73b94c6a81
 description: |-
@@ -33,7 +36,6 @@ description: |-
   - [ ] Tests cover the server folder's `server.serve` overriding home (including `[]`) and an unknown repo name failing `lotar serve`.
 tags:
 - backend
-- waits
 history:
 - at: 2026-12-03T01:44:44.197614+00:00
   actor: claude
@@ -73,3 +75,15 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-07T07:59:13.054767+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-07T07:59:28.854782+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, waits
+    new: backend

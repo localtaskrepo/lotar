@@ -1,11 +1,11 @@
 title: Refused automation changes leave no note on the ticket
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T14:37:33.777288+00:00
-modified: 2026-12-06T20:30:03.224958+00:00
+modified: 2026-12-07T08:20:12.729112+00:00
 relationships:
   depends_on:
   - DEV-955
@@ -22,8 +22,52 @@ comments:
     - The required test, a refused job-end Done, needs that hook; building on the unmerged branch would drag DEV-955 into this merge.
     - Added "## Done when" with the cases (once per refusal, retries silent, comment failure, people's refusals unchanged).
     - Next: once DEV-955 is on main, add the comment in `rule_failure`/`finish_end_action` (`crates/lotar-agent/src/services/automation_service.rs`) for refusals, plus the test.
+- date: 2026-12-07T07:07:15.322871+00:00
+  author: claude
+  text: |-
+    A refused automation change now leaves one `automation` comment on the ticket with the change, the rule and its text.
+
+    - `crates/lotar-agent/src/services/automation_service.rs`: `RefusalCheck::check` records its refusal on the thread. `noting_refusal` wraps `apply_action` (a rule's `set`, the job's end rules) and `apply_job_outcome`. When the error is that refusal, it adds a comment like `Automation couldn't set status to Done: PX-1 waits for its live step (automation rule 'Not yet')`. stderr and `automation_failed` are unchanged.
+    - Once: a refusal isn't retryable, so `finish_end_action` drops the checkpoint and nothing replays. A repeat within 24 h is skipped by DEV-1025. Busy and disk-full errors set no refusal, so they add no comment.
+    - If the comment can't be written, that goes to stderr and an `automation_failed` event (`refusal comment`). The original error is returned unchanged. No test covers this path.
+    - People's refusals (CLI, UI, REST) still return the error and add no comment. `dev955_refuse_done_test` now checks both cases.
+    - The change text also names lotar's auto-assignment when the update carries it, e.g. `set status to Done, assignee to mallox`, because that's part of what was refused.
+    - New test `a_refused_job_end_done_leaves_one_comment` covers a refused end-rule Done, a replay, and a repeat job end. Each leaves exactly one comment. It also covers a refused recorded outcome.
+    - `docs/help/automation.md` explains this under "Refusing a change".
+  report:
+    commits:
+    - hash: e799aa028
+      what: refused automation changes comment on the ticket once
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: after npm ci (the worktree's node_modules lacked mermaid)
+    - command: cargo nextest run -p lotar-agent automation_service
+      result: passed
+      reason: 33 tests incl. new a_refused_job_end_done_leaves_one_comment
+    - command: cargo nextest run -p lotar-lib dev955|dev60_|dev1025|dev584|dev1061|dev406|dev543|dev320|automation
+      result: passed
+      reason: 172 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it; no UI change
+    next: 'Merge agent: rebase on main and run the merge checks'
+- date: 2026-12-07T08:19:48.049373+00:00
+  author: claude
+  text: |-
+    Review: passed. `e799aa028` does what "Done when" asks, and the targeted checks pass.
+
+    - Read: the diff (`automation_service.rs`, `dev955_refuse_done_test.rs`, `docs/help/automation.md`), the ticket, DEV-955 and DEV-1025. `CommentContext::automation()` sets `skip_repeat`, so the 24 h dedupe applies. `finish_end_action` drops the checkpoint because a `ValidationError` isn't retryable. Busy and disk-full errors never set `LAST_REFUSAL`, so they add no comment.
+    - `noting_refusal` clears the thread-local before each update and comments only when the error matches the recorded refusal. A person's refusal is never taken, so no comment. Nested rule dispatches can't add the comment twice.
+    - The test `a_refused_job_end_done_leaves_one_comment` covers the end-rules Done, a replay through `apply_pending_outcomes`, a repeat job end and a refused recorded outcome. Before the fix there was no comment, so it would have failed. `dev955_refuse_done_test` checks a person's refusal (no comment) and a rule's refusal (one comment).
+    - Reran `npm ci` (passed), `cargo nextest run --workspace -E 'test(/pending_outcome_tests/) | test(/done_waits_for_the_live_step/) | test(/refuse/)'` (67 passed) and `npm run lint` (passed). The worktree is clean.
+    - Not covered by a test: a failure writing the refusal comment. The fix comment says so, and "Done when" asks for no test there. No new tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4f2c453f73b5f4d1194ea08dfaf480901bf45991d71767ec5cc8e4552fad3c8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f7eaf7e5f49e7d90ae8b5031f7296b956360ebdea80f3f4d549f3735a3958d2
 description: |-
   Found in the DEV-955 review: when an `updating` rule refuses a change made by another rule's `set` or by a job's end rules/outcome, the error only goes to stderr and the `automation_failed` event (`rule_failure`, `crates/lotar-agent/src/services/automation_service.rs`; `finish_end_action` drops the rest of the steps). The ticket stays where it was with nothing on it saying why: the silent stuck ticket DEV-955 set out to prevent.
 
@@ -39,8 +83,6 @@ description: |-
   - [ ] Refusals by people (CLI, UI/API) keep returning the error to the caller, no comment.
   - [ ] `docs/help/automation.md` says so under `updating`/`refuse`.
   - [ ] A test: a job ending with Done refused by an `updating` rule leaves the ticket in its status with exactly one comment holding the refusal text, also when the end action is processed again.
-tags:
-- waits
 history:
 - at: 2026-12-05T14:37:36.024211+00:00
   actor: claude
@@ -107,3 +149,44 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-07T06:44:11.899040+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-07T06:54:36.678997+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f7eaf7e5f49e7d90ae8b5031f7296b956360ebdea80f3f4d549f3735a3958d2
+- at: 2026-12-07T07:08:35.636245+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T08:19:57.137531+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-07T08:20:12.729112+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

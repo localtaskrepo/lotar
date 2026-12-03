@@ -1,11 +1,10 @@
 title: config set creates a missing project named by default.project
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T17:02:54.919494+00:00
-modified: 2026-12-07T01:42:56.883630+00:00
+modified: 2026-12-07T07:13:30.433874+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -86,6 +85,15 @@ comments:
 - date: 2026-12-06T21:57:01.384097+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:12:41.894674+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 8a0e6cdd2119df9e0176ddb66bab155e7d2cbfae
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5442dd85fd5099b1d50cd9d6ab916c85d655371a1fccbef15f9f0617c0806703
 releases:
@@ -96,7 +104,6 @@ description: |-
   Done: config set fails on a missing default project the same way it fails on an unknown --project.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: project-autocreate:config-set-default-project
 history:
@@ -180,3 +187,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:12:45.685648+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:13:28.939586+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:13:30.433874+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

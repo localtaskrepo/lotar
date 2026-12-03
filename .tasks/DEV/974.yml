@@ -1,11 +1,10 @@
 title: 'config validate: a typo in an automation rule says only "data did not match any variant of untagged enum AutomationRuleSet"'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T19:02:46.412948+00:00
-modified: 2026-12-07T01:42:59.232097+00:00
+modified: 2026-12-07T06:43:21.226685+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2413,6 +2412,15 @@ comments:
 - date: 2026-12-07T00:13:52.822380+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:41:55.075870+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 9f075be2e759079f621c7b6bd8a45150b0285870
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aab4c4c435145b450d32de6c50cdfeae05530ac401ebe452890515fb693958f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A460778a5a4c83af5f3437e2ba25a5c27482007f84ea0d6a764b6bef401d6d3a4
@@ -2430,8 +2438,6 @@ description: |-
   - [ ] Both file forms do this: the `rules:` map and the bare rule list.
   - [ ] Valid files still load in both forms; saving still writes the `rules:` form.
   - [ ] A test in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers both forms.
-tags:
-- live-pending
 history:
 - at: 2026-12-01T19:02:47.546083+00:00
   actor: claude
@@ -5054,3 +5060,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:42:01.704682+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:43:18.592450+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:43:21.226685+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

@@ -1,11 +1,10 @@
 title: 'Design round: redesign lotar''s web UI with the design pilot'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T12:41:38.547389+00:00
-modified: 2026-12-07T02:25:38.092737+00:00
+modified: 2026-12-07T06:36:10.921638+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -188,6 +187,15 @@ comments:
 - date: 2026-12-06T23:28:18.079084+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:35:13.300230+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 7047ac38698dc3d1dce71cdc99720c64e47436ab
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A03b3d0693e0bf3b6d06338f5d1622bcda620f39af673ccfc4dcef2cc866e60d0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d14eef7690ef33f06e1f0007ad4faed91feb1affe48474ed564b6f5088e6da2
@@ -305,8 +313,6 @@ description: |-
   - [ ] Brief, three previews, critique, selection, refinement and prototype are attached here.
   - [ ] The redesign is built, the existing checks pass, and the before/after screenshots are attached.
   - [ ] The outcome is recorded on STD-521: visual quality, rework, elapsed effort and owner questions, facts separate from judgment.
-tags:
-- live-pending
 history:
 - at: 2026-12-05T12:41:41.583219+00:00
   actor: claude
@@ -856,3 +862,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1130"]}'
+- at: 2026-12-07T06:35:16.207707+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:36:09.787371+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:36:10.921638+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

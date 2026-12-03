@@ -1,0 +1,29 @@
+title: 'Web UI nav: the current item hides the keyboard focus ring'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T07:03:43.003179+00:00
+modified: 2026-12-07T07:04:24.532338+00:00
+relationships:
+  related:
+  - DEV-1122
+description: |-
+  Found in the DEV-1122 review (2026-12-06).
+
+  - In `view/styles.css`, `.nav__link.active` (sidebar, line ~668) comes after `.nav__link:focus-visible, .nav__more:focus-visible` (line ~660) with the same specificity, and its `box-shadow` (leading-edge bar) replaces the focus ring `box-shadow: var(--focus-ring)`. The phone rule `.nav__link.active, .nav__more.active` (DEV-1122) does the same in the bottom bar.
+  - Result: tabbing onto the current nav item (and on phones onto More when it marks the page) shows no focus ring.
+  - Fix idea: combine both shadows on `.active:focus-visible` (e.g. `box-shadow: inset 2px 0 0 var(--topbar-accent), var(--focus-ring)`), sidebar, bottom bar and sheet.
+
+  ## Done when
+
+  - [ ] A keyboard-focused current nav item shows the focus ring and its current-page bar, in the sidebar, the phone bar (links and More) and the More sheet, light and dark.
+tags:
+- ui
+history:
+- at: 2026-12-07T07:04:24.532338+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

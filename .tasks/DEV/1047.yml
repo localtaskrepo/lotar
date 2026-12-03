@@ -1,11 +1,10 @@
 title: Job worktree cleanup runs cargo clean in repos without Cargo.toml
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T03:15:57.139524+00:00
-modified: 2026-12-07T01:42:54.488781+00:00
+modified: 2026-12-07T07:38:10.214010+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -152,6 +151,15 @@ comments:
 - date: 2026-12-06T22:15:42.424286+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:37:18.866331+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: c9a06dfdcbd7e102598f19c7eb70e82d66fabcef
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A62d968c0d8079090cc8a8871ab1b31eda0f5f00054dfaf3467b3b651326b2f1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaae3242481556d53d55ddc58d56cdb3446688fdf1e5053a5afba855f37e59045
@@ -161,7 +169,6 @@ releases:
 description: 'Found 2026-12-04: setting standards STD-552 to HelpNeeded printed "cargo clean --workspace failed in ~/Development/.lotar-worktrees/standards/STD-552: could not find Cargo.toml" (standards has no Cargo.toml; the worktree is left from a failed job). Check: the cleanup runs cargo clean only where the worktree has a Cargo.toml. Done: no such error on a status change of a non-Rust repo''s ticket.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: cleanup:cargo-clean-non-rust
 history:
@@ -333,3 +340,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:37:22.508052+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:38:06.176621+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:38:10.214010+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

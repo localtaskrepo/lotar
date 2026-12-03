@@ -1,11 +1,10 @@
 title: Dependencies unit tests warn about a missing Vue Router route record
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-03T14:09:53.802626+00:00
-modified: 2026-12-07T01:42:53.895876+00:00
+modified: 2026-12-07T07:44:01.965106+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -143,6 +142,15 @@ comments:
 - date: 2026-12-07T00:15:12.909574+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:43:23.876629+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: cf17e4d83ae74fc0430f05f49fc4b381f0affacb
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae528af573d56d86174d387425d1689aba06bb97733852b4a78fe34d94a112f13
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342cbf594516ee76ff3b1ade82bb896198a0d98b5a192e2accafb5b5964c29b8
@@ -156,7 +164,6 @@ description: |-
   - `npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts` passes without missing-route warnings. Stub the leave hook in the shallow suite and keep the real-router navigation coverage.
 tags:
 - small-diff
-- live-pending
 history:
 - at: 2026-12-03T14:09:56.731059+00:00
   actor: codex
@@ -342,3 +349,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:43:26.886519+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:44:00.555822+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:44:01.965106+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff

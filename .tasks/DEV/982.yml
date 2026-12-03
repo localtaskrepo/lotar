@@ -1,11 +1,10 @@
 title: Merge check-lock tests can leave their scratch directory behind
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-01T20:48:26.928096+00:00
-modified: 2026-12-07T01:42:59.423441+00:00
+modified: 2026-12-07T06:39:59.671249+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1337,6 +1336,15 @@ comments:
 - date: 2026-12-07T00:28:32.919639+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:38:49.739949+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 2df603535b1bfdcdbc155133b9dacbb408ce90aa
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a485cb130ab121177a498a83097c380010847851f4a90bf9a90a93ae09b6658
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9d01f7072018101ce407089db0f5eeefe8c0ff80d29a90036fcc8de0156ced4
@@ -1352,7 +1360,6 @@ tags:
 - health
 - agents
 - small-diff
-- live-pending
 custom_fields:
   finding: tests:dev797-temp-cleanup
 history:
@@ -2822,3 +2829,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:38:52.078277+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:39:56.051676+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:39:59.671249+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agents, small-diff, live-pending
+    new: health, agents, small-diff

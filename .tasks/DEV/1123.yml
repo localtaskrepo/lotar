@@ -1,11 +1,10 @@
 title: Board Columns dialog opens empty when clicked before the board's statuses load
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T23:27:17.423822+00:00
-modified: 2026-12-07T01:42:58.251929+00:00
+modified: 2026-12-07T06:57:29.161749+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -82,6 +81,15 @@ comments:
 - date: 2026-12-07T00:57:48.665085+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:56:00.902671+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: f9e1d5cdd3fa40e3e4ea9cfb5fee2c411df955c4
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05c1a5904c4a652b938420f5b9fd1831dc717852583a7218b592848a36899e6a
 - attachment: DEV-1123-before.be950afd3054280f501a47d55c93ef2b.png
@@ -100,7 +108,6 @@ description: |-
   - [ ] Unit test in `view/__tests__/BoardColumnsDialog.spec.ts` fails before the fix, passes after
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-06T23:27:19.325686+00:00
   actor: claude
@@ -212,3 +219,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:56:07.820653+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:57:24.830963+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:57:29.161749+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

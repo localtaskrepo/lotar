@@ -1,11 +1,10 @@
 title: A t3 thread on an agent host taken over after a lotar restart runs without lotar's MCP connection and still counts as done
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T21:22:37.657386+00:00
-modified: 2026-12-07T01:42:57.791834+00:00
+modified: 2026-12-07T07:05:15.394839+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -84,6 +83,15 @@ comments:
 - date: 2026-12-06T22:29:42.236025+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:04:16.768254+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 3aad0387f1f0a18617e77d3c57909b4f6799713d
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f3e215dc9374574538506cf461c3334712449e895990fee36c899e1b68be3c4
 releases:
@@ -96,7 +104,6 @@ description: |-
   Done: such a job either gets a working MCP connection again or fails instead of completing, with a test next to `a_headless_job_whose_mcp_connection_broke_fails`.
 tags:
 - health
-- live-pending
 history:
 - at: 2026-12-06T21:22:38.841639+00:00
   actor: claude
@@ -178,3 +185,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:04:21.684696+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:05:13.249929+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:05:15.394839+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

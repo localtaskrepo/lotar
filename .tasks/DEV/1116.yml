@@ -1,11 +1,10 @@
 title: 'Config no-op test: empty REST config set no longer checked not to create config.yml'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T21:24:52.829154+00:00
-modified: 2026-12-07T01:42:57.885857+00:00
+modified: 2026-12-07T07:52:06.541665+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -81,6 +80,15 @@ comments:
 - date: 2026-12-07T00:25:51.754996+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:02:58.154823+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: f7545b0ce1c4a12d65decbeec00a9547f3f29336
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71c0bc1ae279e6c841615a388603d628d1232074d539df643535eb3b5adbd9fb
 releases:
@@ -93,7 +101,6 @@ description: |-
   - [ ] `cargo nextest run -p lotar-lib -E 'test(/dev102_config/)'` passes.
 tags:
 - small-diff
-- live-pending
 history:
 - at: 2026-12-06T21:24:53.536597+00:00
   actor: claude
@@ -181,3 +188,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:03:02.034035+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:52:06.444937+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:52:06.541665+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff

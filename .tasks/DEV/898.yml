@@ -1,11 +1,10 @@
 title: Disk-gate state is keyed by the tasks dir as given, not its canonical path (DEV-887 missed it)
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-11-26T13:56:07.744941+00:00
-modified: 2026-12-07T01:42:58.849017+00:00
+modified: 2026-12-07T06:48:25.907080+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -302,6 +301,15 @@ comments:
 - date: 2026-12-07T00:10:01.910724+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:47:13.505085+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 4787b5ae1c95e1f84823c978f5d834529e1a57e2
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b5e4f1925217a3d62ecd9cffe8cb8230f699509ad1be67a14453683ea74e5da
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb7225345e988ea049db748695c12c04996ee72af53357041bfd7646ef159ffb
@@ -321,7 +329,6 @@ description: |-
   - [ ] A test: a hold recorded with `.tasks` is read with the absolute path.
 tags:
 - health
-- live-pending
 history:
 - at: 2026-11-26T13:56:08.340148+00:00
   actor: claude
@@ -630,3 +637,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:47:21.188073+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:48:20.175613+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:48:25.907080+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

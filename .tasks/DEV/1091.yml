@@ -1,11 +1,10 @@
 title: 'Agent queue: the in-process wait reason doesn''t name skipped usage_fallback entries'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T04:15:52.788245+00:00
-modified: 2026-12-07T01:42:56.413185+00:00
+modified: 2026-12-07T07:18:41.954761+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -108,6 +107,15 @@ comments:
 - date: 2026-12-06T23:40:32.298247+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:17:59.048838+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: c8d0745641dc73a638bb8dacbdb8df9d902792af
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5a8527b4a95c74622b29b6fcd018a1a5661db9210924155f3bcecf29e898b60
 releases:
@@ -120,7 +128,6 @@ description: |-
   - [ ] A test covers it.
 tags:
 - agent-jobs
-- live-pending
 history:
 - at: 2026-12-06T04:15:55.067803+00:00
   actor: claude
@@ -201,3 +208,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:18:01.945890+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:18:40.482013+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:18:41.954761+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, live-pending
+    new: agent-jobs

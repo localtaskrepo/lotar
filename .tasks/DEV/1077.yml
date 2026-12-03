@@ -1,11 +1,10 @@
 title: Merge agent holds the check lock only while a check runs, not for its whole session
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T19:30:16.335765+00:00
-modified: 2026-12-07T01:42:55.936412+00:00
+modified: 2026-12-07T07:53:03.843941+00:00
 relationships:
   depends_on:
   - DEV-1076
@@ -19,6 +18,8 @@ relationships:
   - DEV-797
   - DEV-981
   - DEV-976
+  - DEV-1130
+  - DEV-1135
 comments:
 - date: 2026-12-05T19:30:53.830508+00:00
   author: automation
@@ -108,6 +109,15 @@ comments:
 - date: 2026-12-06T21:28:46.950368+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:23:51.222390+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 9aea17a6a8790c62911bf29314faa977687a0ae3
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92d01dd463325b3a40a3ea7a50ad62ee33bb651fecba7c442763c99bc6a805a9
 releases:
@@ -118,8 +128,6 @@ description: |-
   Today a merge agent takes the machine's check lock before it starts and holds it until the job ends (docs/help/agent.md, Merge checks once and one at a time; agent_job_service.rs merge_agent_check_lock), also while it reads, thinks and edits. 129 of 562 recorded lock waits were behind a merge agent.
 
   Done when: a merge agent takes the lock only around each check command it runs (a lotar command or the repo's check script that takes the lock, with LOTAR_CHECK_LOCK_HELD as today), and frees it in between; lotar's own merge checks still hold it across a round and the hand-off to the agent lets the next merge's checks go while the agent edits. The prompt's Check lock note and the docs say so. Tests cover a merge agent that edits without the lock and waits for it before its rerun.
-tags:
-- live-pending
 history:
 - at: 2026-12-05T19:30:20.032997+00:00
   actor: claude
@@ -248,3 +256,30 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:34:12.262045+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1130"]}'
+- at: 2026-12-07T07:23:55.115343+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:25:31.962018+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:25:35.859367+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-07T07:53:03.843941+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1135"]}'

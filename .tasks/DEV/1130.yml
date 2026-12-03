@@ -1,16 +1,25 @@
 title: 'Check lock holder crashes with ECONNRESET when a waiter drops its probe: npm test and smoke die after taking the lock'
-status: InProgress
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: claude
 created: 2026-12-07T02:25:36.245167+00:00
-modified: 2026-12-07T05:58:40.864867+00:00
+modified: 2026-12-07T06:34:13.229144+00:00
 relationships:
   related:
   - DEV-1059
   - DEV-1076
   - DEV-1107
+  - DEV-1077
+  - DEV-1096
+comments:
+- date: 2026-12-07T06:34:12.009840+00:00
+  author: claude
+  text: |-
+    Fixed in `ec684b02a`, shipped in v0.16.10 (installed).
+    - New test `a probe that resets its connection leaves the holder running` failed before the fix (uncaught `read ECONNRESET`), passes after; `node --test scripts/tests/check-lock.test.mjs` 9/9, three runs.
+    - With the fix, local `npm test`'s Rust part waited 41 min in line, took the lock and ran to the end (2968/2968), no crash. QA on `47637b3b4` ran the check-lock tests, Vitest and smoke green.
+    - Not run: a full local `test:ui`/smoke to the end; they still wait for the lock (DEV-1096's merge holds it since 03:06 UTC under 0.16.9, the hold DEV-1077 fixes).
 releases:
 - 24
 description: |-
@@ -35,3 +44,19 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:34:12.263053+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1077","DEV-1096"]}'
+- at: 2026-12-07T06:34:12.672411+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-07T06:34:13.229144+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude

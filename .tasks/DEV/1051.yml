@@ -1,11 +1,10 @@
 title: 'Agent queue: a job that is still starting counts as running and as queued'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T07:19:17.026138+00:00
-modified: 2026-12-07T01:42:54.769430+00:00
+modified: 2026-12-07T07:35:41.680151+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -81,6 +80,15 @@ comments:
 - date: 2026-12-06T23:13:10.015966+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:34:31.753488+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 9db590c46db9a02adfbd1cd3ad48d195a15e9f1c
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4d88eda181342f1c0911dbda56635fa43e0f8ba4aa1e2c10733a826f8c7f785
 releases:
@@ -95,8 +103,6 @@ description: |-
   - [ ] A taken entry no live job holds (its process is gone, or this process's job ended before its runner launched) still counts as queued: `restore_taken` queues it again, so it isn't lost from the counts. Both checks use the same test as `restore_taken`.
   - [ ] The queue list still shows the starting entry, marked `starting`; only the counts change.
   - [ ] A unit test in `agent_queue_service.rs` covers held by this process, held by another live process, and stranded (dead pid).
-tags:
-- live-pending
 history:
 - at: 2026-12-05T07:19:23.359973+00:00
   actor: claude
@@ -198,3 +204,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:34:42.981440+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:35:39.558633+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:35:41.680151+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

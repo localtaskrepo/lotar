@@ -1,11 +1,10 @@
 title: 'Automations Simulator at 390px: the Ticket ID field runs past the card''s right edge'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T20:37:01.645912+00:00
-modified: 2026-12-07T01:42:57.519569+00:00
+modified: 2026-12-07T07:07:57.158756+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -112,6 +111,15 @@ comments:
 - date: 2026-12-06T22:51:24.630047+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:06:45.222611+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 842e6569e3818a351203db80c9671f5bd0e86fe0
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e72a1ee8424cdc93b088d296f554c59c299468cd28394aa488935f322cd8a56
 - attachment: DEV-1111-before-light-390.7d63ddc5c0b34fce8dfad321defea777.png
@@ -133,7 +141,6 @@ description: |-
 tags:
 - health
 - ui
-- live-pending
 custom_fields:
   finding: ui-review:automation-simulator-390
 history:
@@ -310,3 +317,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:06:50.098860+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:07:53.527122+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:07:57.158756+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, live-pending
+    new: health, ui

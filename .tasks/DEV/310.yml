@@ -1,11 +1,11 @@
 title: Sign .rpm packages with a GPG key
-status: HelpNeeded
+status: WontDo
 priority: Low
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-11-06T03:29:40.884109+00:00
-modified: 2026-12-06T22:45:46.997208+00:00
+modified: 2026-12-07T03:09:39.149223+00:00
 relationships:
   related:
   - DEV-309
@@ -29,6 +29,17 @@ comments:
       set:
         status: Todo
     recommended: wontdo
+- date: 2026-12-07T03:09:39.149209+00:00
+  author: mallox
+  text: |-
+    Answer: wontdo (WontDo)
+
+    (answered in INBOX-2916)
+  answer:
+    to: 2026-12-06T22:45:46.092344+00:00
+    choice:
+    - wontdo
+    note: (answered in INBOX-2916)
 description: 'Found while verifying v0.12.1: RPM 6 (Fedora 45+) refuses ''rpm -i'' for packages without a GPG signature (''does not verify: no signature''). ''dnf install ./file.rpm'', as docs/help/install.md documents, still works with a warning, and ''rpm -i --nosignature'' works. Our .rpm files only carry detached Sigstore signatures. Proper fix: nfpm rpm signing with a GPG key stored as a GitHub secret (the owner creates the key and secret), plus publishing the public key so users can rpm --import it. Then install-verify could go back to rpm -i.'
 history:
 - at: 2026-11-06T03:29:52.068380+00:00
@@ -52,3 +63,13 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-07T03:09:39.149209+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-07T03:09:39.149223+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: WontDo

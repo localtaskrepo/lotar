@@ -1,11 +1,10 @@
 title: 'Hub: sprints/add by query adds a nested served folder''s tickets to the hub''s sprint, while the same tickets by ID are refused'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T22:22:54.978465+00:00
-modified: 2026-12-07T01:42:56.123861+00:00
+modified: 2026-12-07T07:22:26.621223+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -89,6 +88,15 @@ comments:
 - date: 2026-12-06T21:29:15.307140+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:21:23.316755+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: bc82f447ffbf1a465272e21d2ec55885263f9861
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2388ccb7af9440c30e6893df1c4a540e4913d76d71b449855f20ce1554b670d7
 releases:
@@ -110,7 +118,6 @@ description: |-
   - [ ] A two-repo test with the nested layout covers add and remove by query.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-05T22:22:56.601960+00:00
   actor: claude
@@ -225,3 +232,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:21:35.251492+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:22:23.528834+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:22:26.621223+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend

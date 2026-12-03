@@ -1,11 +1,10 @@
 title: A lotar test leaves an orphaned TEST-1 job in the machine's real running-jobs list
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T01:31:33.499535+00:00
-modified: 2026-12-07T05:58:40.758708+00:00
+modified: 2026-12-07T06:34:31.019210+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -153,6 +152,15 @@ comments:
 - date: 2026-12-07T02:25:41.148909+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:33:46.961276+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 170de216f85f2f164085888b6c6293e851d12aea
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa08592981fd758d5502ca62223631d7cdbbc043a2efb95174f6730cfe6841fa6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd85b97b441a57f6549e48139b75e2f3b2580c73cfeae0c861bfb993cf5555ce
@@ -170,8 +178,6 @@ description: |-
   - [ ] No unit test unsets `LOTAR_AGENT_QUEUE_DIR` when it ends (that re-exposed the real dir to later code in the process); a test that sets its own folder keeps it until the process ends.
   - [ ] A unit test fails when the test environment's queue dir is the machine's real one (outside the process scratch).
   - [ ] The stale TEST-1 entry and the other records in the real queue dir whose tasks_dir is a test scratch folder are removed; `lotar agent list-running --all` no longer lists TEST-1. Records of real tasks folders stay untouched.
-tags:
-- live-pending
 history:
 - at: 2026-12-07T01:31:35.514852+00:00
   actor: claude
@@ -342,3 +348,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:33:51.792880+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:34:30.251677+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:34:31.019210+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

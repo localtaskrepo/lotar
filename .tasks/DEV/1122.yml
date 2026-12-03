@@ -1,20 +1,89 @@
 title: 'Web UI phone bottom bar: no item marks the current page outside Tasks, Boards and Agents'
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T22:58:21.317146+00:00
-modified: 2026-12-06T22:58:24.861163+00:00
+modified: 2026-12-07T07:05:39.186209+00:00
 relationships:
   depends_on:
   - DEV-1059
+  related:
+  - DEV-1134
+comments:
+- date: 2026-12-07T06:45:12.178127+00:00
+  author: claude
+  text: |-
+    On phones, More now shows as current on pages the bottom bar hides (Insights, Sprints, Config, …). `2f15beb18`
+
+    - `view/App.vue`: `moreCurrent` is true when no visible primary link is active and the sheet is closed. More then gets `.active` and `aria-current="true"`. I used `true`, not `page`, because More isn't the page itself.
+    - `view/styles.css`: the phone `.nav__more.active` matches `.nav__link.active` (accent colour, tint, top inset bar, weight 600). The wide sidebar is unchanged.
+    - `view/__tests__/App.spec.ts`: on `/insights` More is current; with the sheet open, on `/boards` and on `/task/DEV-7` (Tasks) it is not.
+    - Screenshots attached at 390 px on Insights: `DEV-1122-before/after-390-light-insights`, `-390-dark-insights`, plus `-390-light-boards` (Boards stays marked, More doesn't) and `-1440-light-insights` (sidebar unchanged). The seeded data didn't load, so the pages show 0 tasks; the nav is unaffected.
+  report:
+    commits:
+    - hash: 2f15beb18
+      what: More marks the current page on the phone bar outside Tasks, Boards and Agents
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/App.spec.ts
+      result: passed
+      reason: 15/15, new test fails without the fix
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx oxlint -f agent
+      result: passed
+    - command: npx eslint .
+      result: passed
+    - command: npm run fmt:js:check
+      result: passed
+    - command: cargo clippy / cargo fmt
+      result: not_run
+      reason: no Rust changed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge
+- date: 2026-12-07T07:04:50.948380+00:00
+  author: claude
+  text: |-
+    Review: passed. On phones, More marks pages the bottom bar hides; Tasks, Boards, Agents and the open sheet stay as they were. Filed one minor finding.
+
+    - Reviewed `2f15beb18` (`view/App.vue`, `view/styles.css`, `view/__tests__/App.spec.ts`) against "Done when", DEV-1059's nav and `git log -5 main` on those files.
+    - `npm ci` passed. `vitest run --config view/vitest.config.ts view/__tests__/App.spec.ts`: 15/15 passed. With `view/App.vue` from main the new test fails, so the test catches the bug. `prettier --check` on the 3 files passed.
+    - Live check (`vite` at 390 px, no backend): `/insights` and `/config` (dark) show More with `active` and `aria-current="true"`; `/task/DEV-1`, `/agents` and the open sheet ("Close") don't. At 1920 px, More is `display: none` and the sidebar is unchanged.
+    - I read the fix agent's 390 px light/dark before/after screenshots and took my own in `/tmp/dev1122-review`. No visible problems. The pages show load errors because no backend ran; the nav is unaffected.
+    - Not run: Rust checks (no Rust changed), full `npm test` and smoke (the merge runs them).
+    - The test doesn't mount `/` itself: it covers Tasks through `/task/DEV-7` and Boards by clicking. Same code path, so it isn't blocking.
+    - Minor, filed: [DEV-1134](https://lotar.pyxzl.net/task/DEV-1134). `.active` replaces the `:focus-visible` box-shadow, so the current nav item, now including More, shows no keyboard focus ring.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a9bb377759b61b97dcc5b175fb437706d33a4eeb4790299a349de7d1830f009
+- attachment: DEV-1122-after-1440-light-insights.47d14256fbfb66262ef43c25dee92854.png
+- attachment: DEV-1122-after-390-dark-insights.baedfb12688bfdece7479c183ee3a5f7.png
+- attachment: DEV-1122-after-390-light-boards.38ae82d69524a245d4e300da568ecba4.png
+- attachment: DEV-1122-after-390-light-insights.e22c87c363fdee80fda3472b7e58b3e4.png
+- attachment: DEV-1122-before-1440-light-insights.8a6783023a9339c5a797afde632c810f.png
+- attachment: DEV-1122-before-390-dark-insights.9f7befdf70d7e2d5ea748a1c1b1ac946.png
+- attachment: DEV-1122-before-390-light-boards.f35781a12428b14873ed9fa0ecb9f339.png
+- attachment: DEV-1122-before-390-light-insights.7c860fc203bd30ef6591e2672db780d2.png
 description: |-
   Found in the DEV-1059 review (2026-12-06), at 390 px after the redesign.
 
   - The phone bottom bar (`view/styles.css`, `.nav` under `@media (max-width: 900px)`) shows Tasks, Boards, Agents and More. On Insights, Sprints, Config or any other page reached through More, none of the four is marked, so the bar no longer says where you are.
   - Fix: mark **More** as current (same inset bar and weight as `.nav__link.active`, plus `aria-current` semantics on the hidden link already exist) when the active route is not one of the primary paths (`PRIMARY_PATHS` in `view/App.vue`).
   - Check: a unit test in `view/__tests__/App.spec.ts` that mounts `/insights` and expects More to carry the current-page state; screenshot at 390 px light and dark.
+
+  ## Done when
+
+  - [ ] On a page whose link is not a visible primary link (Insights, Sprints, Config, Preferences, a primary page hidden in Preferences), the closed phone bar shows More as current: accent colour, tint, top inset bar and weight 600, like `.nav__link.active`.
+  - [ ] More then carries `aria-current="true"`, so screen readers hear it is current: the page's own link is hidden in the bar. It is not `page`, because More is not the page.
+  - [ ] On Tasks (also `/task/<ID>`), Boards and Agents, More is not marked and has no `aria-current`; the primary link stays marked.
+  - [ ] With the sheet open, the button reads Close and is not marked: the sheet marks the current link itself.
+  - [ ] The wide-screen sidebar is unchanged (More stays hidden there).
+  - [ ] `view/__tests__/App.spec.ts` mounts `/insights` and expects More to be current, and `/` to leave it unmarked.
+  - [ ] Screenshots at 390 px, light and dark, before and after, attached.
+tags:
+- ui
 history:
 - at: 2026-12-06T22:58:24.316706+00:00
   actor: claude
@@ -27,3 +96,103 @@ history:
   - field: status
     old: Todo
     new: Blocked
+- at: 2026-12-07T06:36:05.302600+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-07T06:38:49.363132+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T06:39:49.211760+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a9bb377759b61b97dcc5b175fb437706d33a4eeb4790299a349de7d1830f009
+- at: 2026-12-07T06:40:10.274327+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -0 lines
+- at: 2026-12-07T06:45:01.453508+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-07T06:45:01.726859+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1122-after-1440-light-insights.47d14256fbfb66262ef43c25dee92854.png
+- at: 2026-12-07T06:45:01.811903+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1122-after-390-dark-insights.baedfb12688bfdece7479c183ee3a5f7.png
+- at: 2026-12-07T06:45:01.895704+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1122-after-390-light-boards.38ae82d69524a245d4e300da568ecba4.png
+- at: 2026-12-07T06:45:01.972245+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1122-after-390-light-insights.e22c87c363fdee80fda3472b7e58b3e4.png
+- at: 2026-12-07T06:45:02.055773+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1122-before-1440-light-insights.8a6783023a9339c5a797afde632c810f.png
+- at: 2026-12-07T06:45:02.143223+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1122-before-390-dark-insights.9f7befdf70d7e2d5ea748a1c1b1ac946.png
+- at: 2026-12-07T06:45:02.226270+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1122-before-390-light-boards.f35781a12428b14873ed9fa0ecb9f339.png
+- at: 2026-12-07T06:45:02.332395+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1122-before-390-light-insights.7c860fc203bd30ef6591e2672db780d2.png
+- at: 2026-12-07T06:45:53.232191+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T07:04:02.627693+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1134"]}'
+- at: 2026-12-07T07:05:03.882143+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-07T07:05:39.186209+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui

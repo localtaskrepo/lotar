@@ -1,0 +1,242 @@
+title: 'Disk gate finds nothing to clean when every job built in the last 6 hours: disk:mac recurs on busy days'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-07T04:16:45.776800+00:00
+modified: 2026-12-07T08:13:05.109311+00:00
+relationships:
+  related:
+  - DEV-1096
+comments:
+- date: 2026-12-07T04:31:56.170916+00:00
+  author: claude
+  text: |-
+    Disk gate now frees space on busy days: after the idle profiles, it removes `incremental` caches of recent builds with no running job, oldest first.
+
+    - `clean_idle_builds` in `crates/lotar-agent/src/services/disk_gate.rs`: second pass over worktrees built within `idle_hours`, removes only `<profile>/incremental`, stops once over the threshold; running jobs stay untouched
+    - Logs `removed the incremental caches of <profiles> from <target>`
+    - Test extended first (failed: 1 removal instead of 2), now passes
+    - Documented in `docs/help/agent.md` (Disk gate)
+  report:
+    commits:
+    - hash: 1c6c35a53
+      what: disk gate removes incremental caches of recent builds with no running job when idle builds don't free enough
+    checks:
+    - command: cargo nextest run -p lotar-agent disk_gate
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: repos.ts --live on a busy day
+      result: not_run
+      reason: needs the merged build and a day with many parallel jobs
+    next: Review, merge; then watch repos.ts --live for disk:mac on the next busy day
+- date: 2026-12-07T04:46:32.050317+00:00
+  author: claude
+  text: |-
+    Review: blocking. Removing an `incremental` cache makes its worktree look freshly built, so the regular idle cleanup skips it for another 6 h.
+
+    - Reviewed `1c6c35a53` (only commit on `main..HEAD`). Read the ticket, the fix comment, `docs/help/agent.md` (Disk gate) and the recent commits to `disk_gate.rs` on main.
+    - Reran: `npm ci` passed, `cargo nextest run -p lotar-agent disk_gate` passed (10 tests), `rustfmt --edition 2024 --check` on `disk_gate.rs` passed, `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed. The ticket's live check (`repos.ts --live` on a busy day) can only run after the merge.
+    - **Bug:** `crates/lotar-agent/src/services/disk_gate.rs:372` calls `remove_dir_all(<profile>/incremental)`. That changes the modified time of the `<profile>` folder to now (checked on APFS: `rm -rf debug/incremental` moved the time of `debug` from 2026-01-01 to the current time). `last_work` (`disk_gate.rs:421`, `paths.push(dir)`) counts that folder's time. So every worktree whose cache was removed counts as built just now and can't qualify for full-profile removal for another `idle_hours`. Example: a build from 5 h ago would have qualified within the hour; now it waits 6 more. On a busy day the next 10-minute pass finds no idle builds and no caches left to remove, so the `deps` (the bulk) stay longer than before this change.
+    - **Fix:** read the profile folder's modified time before removing its `incremental` and set it back afterwards (`File::open(dir)?.set_modified(before)`). Alternatively, stop `last_work` from counting the profile folder itself. Add a test: after the cache is removed, `last_work` is unchanged, or a later pass with `now` past `idle` removes that worktree's profiles.
+    - Everything else is fine: it covers what the ticket asks for, worktrees with a running job are left alone, the docs match the code, the test failed before the fix, and there are no stray files.
+- date: 2026-12-07T04:52:39.250468+00:00
+  author: claude
+  text: |-
+    Review finding fixed: removing a cache no longer makes the build look new, so it still goes once idle.
+
+    - New `remove_incremental` in `crates/lotar-agent/src/services/disk_gate.rs` reads the profile folder's modified time and sets it back after removing `incremental`
+    - Test first: `last_work` of the cleaned worktree must stay the same; it failed (moved to now), now passes
+    - Amended to `cfca9a7e2`; diff is 71 lines, no small-diff tag
+  report:
+    commits:
+    - hash: cfca9a7e2
+      what: disk gate removes incremental caches of recent builds with no running job, keeping the profile folder's modified time
+    checks:
+    - command: cargo nextest run -p lotar-agent disk_gate
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: repos.ts --live on a busy day
+      result: not_run
+      reason: needs the merged build and a day with many parallel jobs
+    next: Review again, then merge
+- date: 2026-12-07T05:03:15.581580+00:00
+  author: claude
+  text: |-
+    Review: passed. On busy days the gate now removes the `incremental` caches of recent builds with no running job, after the idle profiles. The earlier blocking finding is fixed.
+
+    - Reviewed `cfca9a7e2`, the only commit on `main..HEAD`. Read the diff, the ticket, all 3 comments, `docs/help/agent.md` (Disk gate) and the recent commits to `disk_gate.rs` on main.
+    - Done when is met: under `clean_below_gb`, when no profile has been idle long enough, it removes `<profile>/incremental` of worktrees with no running job, oldest first, and stops once there is enough room. It is documented, including the new log line.
+    - Review finding fixed: `remove_incremental` (`disk_gate.rs:384`) sets the profile folder's modified time back. `last_work` also reads `incremental`, and that folder is gone afterwards, so a cleaned build still goes in full once it has been idle. The test asserts that `last_work` doesn't change.
+    - Reran: `npm ci` passed, `cargo nextest run -p lotar-agent disk_gate` passed (10 tests), `rustfmt --edition 2024 --check` passed, `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed, `npx prettier --check docs/help/agent.md` passed.
+    - Not run: the ticket's live check (`repos.ts --live` on a busy day). It needs the merged build.
+    - No new findings; no tickets filed.
+- date: 2026-12-07T08:12:50.783948+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (186813949) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  33.963s] 105/2968 tests run: 104 passed, 1 failed, 0 skipped
+            FAIL [  18.387s] (  92/2968) lotar-agent services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+      stdout ───
+
+        running 1 test
+        test services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host ... FAILED
+
+        failures:
+
+        failures:
+            services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 461 filtered out; finished in 18.29s
+
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (186813949) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 2863/2968 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```.
+
+    - Rebase onto `main` changed nothing (`cfca9a7e2be8`)
+    - Ran the checks here, under the machine's check lock: `git push` could not run: did not finish within 600s
+    - Waited 111 min for the machine's check lock, held by lotar's merge checks of DEV-1096 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1096 (pid 21958), since 03:06 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ce153e64956fec0ee10ab24a01e8df6d0097ede346aa23bae4a6f224577dc9d
+description: |-
+  Found (local LOCA-943, after LOCA-931 and STD-677): with `clean_below_gb: 55` set, /Volumes/Builds still fell to 48 GB free on 2026-12-06. Every large job build (`/Volumes/Builds/jobs/lotar/DEV-11xx`, 6-11 GB each, STAF-55 29 GB) had been built within `agent.disk_gate.idle_hours` (6), so no profile qualified and nothing was cleaned. Their `debug/incremental` caches alone held 62 GB in 19 jobs with no cargo/rustc running; removing them by hand took Data and Builds 48 -> 76 GB.
+
+  Check: under `clean_below_gb` with no job idle for `idle_hours`, the gate still frees space; `repos.ts --live` shows no `disk:mac` on a day with 12 parallel jobs.
+
+  Done: e.g. under `clean_below_gb`, when no profile is idle long enough, remove `debug/incremental` (and other cheap caches) of worktrees with no running job first, oldest first; documented in docs/help/agent.md (disk gate). Alternative without code: a lower `idle_hours` in standards configs/lotar/agents.yml.
+tags:
+- health
+- review-returned
+custom_fields:
+  finding: disk-gate:busy-day
+history:
+- at: 2026-12-07T04:16:47.881428+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-07T04:21:22.158591+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T04:22:18.638329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ce153e64956fec0ee10ab24a01e8df6d0097ede346aa23bae4a6f224577dc9d
+- at: 2026-12-07T04:31:56.170916+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T04:32:47.217121+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T04:46:32.050317+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T04:47:12.846643+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-07T04:48:26.911176+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-07T04:50:32.700729+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-07T04:52:39.250468+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T04:54:11.835021+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T05:03:15.581580+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T05:03:20.240094+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-passed
+- at: 2026-12-07T05:03:53.898280+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-passed
+    new: health, review-returned
+- at: 2026-12-07T08:12:50.783948+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T08:13:05.109311+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1096"]}'

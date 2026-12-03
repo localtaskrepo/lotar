@@ -1,11 +1,10 @@
 title: 'Agent queue: after a usage_fallback entry hits its usage limit, the retry skips every entry until that one resets'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T04:15:55.660880+00:00
-modified: 2026-12-07T01:42:56.506678+00:00
+modified: 2026-12-07T07:17:43.736872+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -14,6 +13,9 @@ relationships:
   - DEV-963
   - DEV-1103
   - DEV-1094
+  - DEV-1020
+  - DEV-1133
+  - DEV-1018
 comments:
 - date: 2026-12-06T21:11:18.910797+00:00
   author: claude
@@ -141,6 +143,15 @@ comments:
 - date: 2026-12-06T22:29:55.698030+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:16:59.769399+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: b6742c3b25374068da09a0c5fca4ac1fa2783230
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f2e595b035fffd34f35685b72819927a1fc8c36cb6464efe1fc30dff87b17ba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56ba679c92b7c8758f5d10210c8c824894d039a1f60b16b9c080b3e9b48de7b1
@@ -154,7 +165,6 @@ description: |-
   - [ ] A test covers a two-entry list where the first entry hit its limit.
 tags:
 - agent-jobs
-- live-pending
 history:
 - at: 2026-12-06T04:15:57.418739+00:00
   actor: claude
@@ -289,3 +299,35 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:50:11.712704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1020"]}'
+- at: 2026-12-07T06:51:31.654240+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1133"]}'
+- at: 2026-12-07T06:53:40.629125+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1018"]}'
+- at: 2026-12-07T07:17:03.903822+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:17:41.605570+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:17:43.736872+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, live-pending
+    new: agent-jobs

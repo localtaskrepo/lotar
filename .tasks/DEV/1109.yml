@@ -1,11 +1,10 @@
 title: 'Board Group by Parent: no test for a parent-less card listed in two parents'' children'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T20:32:14.059209+00:00
-modified: 2026-12-07T01:42:57.429328+00:00
+modified: 2026-12-07T07:09:01.030593+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -83,6 +82,15 @@ comments:
 - date: 2026-12-06T22:15:27.084870+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:08:13.001228+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: eb8c5415dcb9a436b3953d526e697d8491396b85
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68a07503ce7f88f49c4e3bd4b69cf6394b68b5272dce6b85ec491fc4843bd973
 releases:
@@ -94,7 +102,6 @@ description: |-
   - [ ] `view/__tests__/Board.spec.ts` has a test where two loaded tasks list the same parent-less card in `children`, and the card shows in both lanes once each.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-06T20:32:18.796959+00:00
   actor: claude
@@ -171,3 +178,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:08:20.064157+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:08:59.410955+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:09:01.030593+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

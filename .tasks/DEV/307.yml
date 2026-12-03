@@ -1,11 +1,10 @@
 title: Board view columns overflow not handled well
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: mallox
-assignee: '@merge'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-07T01:42:58.740340+00:00
+modified: 2026-12-07T06:50:21.937896+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1535,6 +1534,15 @@ comments:
 - date: 2026-12-07T00:11:57.666882+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:48:55.112496+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 284bfee060861486137646334a65154aa109f11e
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaefe3355e4ac1d973bed286fd611593efe8c1af8e0acdcf92900ae885806bde4
 - attachment: DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
@@ -1558,7 +1566,6 @@ releases:
 description: 'When you try to configure the board view and have a lot of columns, there is no easy way to scroll to the right with a normal mouse to manage the states at the right of the board. '
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-01T16:15:49.462879+00:00
   actor: claude
@@ -3248,3 +3255,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T06:49:01.596653+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:50:17.130320+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:50:21.937896+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

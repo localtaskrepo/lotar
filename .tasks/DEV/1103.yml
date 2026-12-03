@@ -1,11 +1,10 @@
 title: Queue test while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue fails while the machine's check lock is held
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T19:02:44.658591+00:00
-modified: 2026-12-07T02:39:10.849505+00:00
+modified: 2026-12-07T06:35:03.175943+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -92,6 +91,15 @@ comments:
 - date: 2026-12-06T21:56:41.605109+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T06:34:38.691028+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 9e43f15b8357c1b5b07757303641bfceb42fc1a1
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bc6d42421803fea6d54e2091f29701ee33fcd8feecb9a16a948761bd62ec568
 releases:
@@ -103,7 +111,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: test-isolation:agent_queue_service-check-lock
 history:
@@ -222,3 +229,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1096"]}'
+- at: 2026-12-07T06:34:40.597921+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T06:35:02.603169+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T06:35:03.175943+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

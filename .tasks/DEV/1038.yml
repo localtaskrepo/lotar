@@ -1,11 +1,10 @@
 title: 'Automation events: archived, deleted, restored, moved, sprint started and closed, released'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-04T21:28:28.499232+00:00
-modified: 2026-12-07T01:42:54.189925+00:00
+modified: 2026-12-07T07:41:08.319404+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -158,6 +157,15 @@ comments:
 - date: 2026-12-06T21:13:42.884521+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:40:16.130003+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 53e61f169fa511b2efebc868ce2d2a65dec06683
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4cb63b9599cf8c70b3b55045b9249fd0df7e90dced80a90da60448446e55c8e
 - attachment: DEV-1038-before-light-1440.1dff4c67e297de140d744df226090a74.png
@@ -234,7 +242,6 @@ description: |-
   - [x] Tests: per event, a rule on it fires once, and a rule on each of the other new events doesn't fire.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-04T21:28:30.258838+00:00
   actor: claude
@@ -704,3 +711,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:40:26.541579+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:41:06.455445+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:41:08.319404+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

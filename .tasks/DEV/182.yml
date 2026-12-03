@@ -1,11 +1,11 @@
 title: Sync tickets with GitHub
-status: HelpNeeded
+status: Todo
 priority: Low
 type: Chore
 reporter: mallox
 assignee: mallox
 created: 2026-10-25T02:35:38.565868+00:00
-modified: 2026-12-06T22:45:58.636922+00:00
+modified: 2026-12-07T03:16:25.688426+00:00
 relationships:
   related:
   - DEV-268
@@ -50,6 +50,26 @@ comments:
       set:
         status: Todo
     recommended: done
+- date: 2026-12-07T03:09:10.099478+00:00
+  author: mallox
+  text: |-
+    Answer: keep (Keep it open)
+
+    (answered in INBOX-2918)
+  answer:
+    to: 2026-12-06T22:45:57.800994+00:00
+    choice:
+    - keep
+    note: (answered in INBOX-2918)
+- date: 2026-12-07T03:15:19.967842+00:00
+  author: claude
+  text: |-
+    Kept open as you answered (INBOX-2918): no change made.
+
+    - Back to `Todo`, assigned to mallox; no work or merge follows from this answer.
+    - The design notes in comment #1 still hold for when it gets picked up.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d3518fbd12a0a0a4667f05df918e2fcfd8973c8df8061d013bfe0ea37afb640
 description: We should sync back and forth between github and dev tickets
 history:
 - at: 2026-10-25T18:40:49.423860+00:00
@@ -83,3 +103,43 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-07T03:09:10.099478+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-07T03:09:10.099493+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+- at: 2026-12-07T03:09:14.989135+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-07T03:13:52.388795+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T03:15:15.721182+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d3518fbd12a0a0a4667f05df918e2fcfd8973c8df8061d013bfe0ea37afb640
+- at: 2026-12-07T03:15:19.967842+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T03:16:25.688426+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox

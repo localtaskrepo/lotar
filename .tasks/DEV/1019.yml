@@ -1,15 +1,20 @@
 title: Hub file viewer opens repository references from the server folder
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-03T10:32:32.216580+00:00
-modified: 2026-12-03T10:33:10.698171+00:00
+modified: 2026-12-07T07:58:19.509796+00:00
 relationships:
   depends_on:
   - DEV-997
   related:
   - DEV-997
+comments:
+- date: 2026-12-07T07:58:19.509796+00:00
+  author: claude
+  text: 'Stalled since 2026-12-03T10:33Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 description: |-
   An external ticket can show the wrong repository file in the hub. The ticket file resolver and viewer send no project with their requests (`view/api/client.ts:366-371`). The server then resolves paths against its own repo.
 
@@ -35,3 +40,14 @@ history:
   - field: relationships
     old: '{"related":["DEV-997"]}'
     new: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'
+- at: 2026-12-07T07:57:49.704973+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-07T07:57:55.558782+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,11 +1,10 @@
 title: 'Provider gate: a job back from its agent host claims its Mac slot without a ledger reservation'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T20:04:42.326983+00:00
-modified: 2026-12-07T01:42:57.335228+00:00
+modified: 2026-12-07T07:10:13.421313+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -87,6 +86,15 @@ comments:
 - date: 2026-12-07T00:10:58.756571+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:09:13.096342+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 96279b24428db432897a2bbfa8b152bc00f93e43
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A114423a3a2d9fcbfb5e9487c2781075d2ec99f343b79e98691fe8f769c798530
 releases:
@@ -97,8 +105,6 @@ description: |-
   ## Done when
   - [ ] A job back from its host reserves its provider slot in the ledger when it claims its Mac slot, and gives it back if it doesn't start.
   - [ ] Test: two claimers in separate tasks folders at a gate with one free slot start one job.
-tags:
-- live-pending
 history:
 - at: 2026-12-06T20:04:44.160412+00:00
   actor: claude
@@ -180,3 +186,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:09:17.495383+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:10:11.043190+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:10:13.421313+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

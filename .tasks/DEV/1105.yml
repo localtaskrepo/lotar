@@ -1,11 +1,10 @@
 title: 'QA on main skips jobs for changes whose own run was cancelled: a green run can leave commits unchecked'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T19:13:02.535442+00:00
-modified: 2026-12-07T01:42:57.244723+00:00
+modified: 2026-12-07T07:11:13.394017+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -181,6 +180,15 @@ comments:
 - date: 2026-12-06T20:21:24.604650+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:10:29.219366+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 177f981a8a7fbda9537da99dcc51b7f7f80afe8d
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d573e5b3841a908253c13e900325d718205b0ba8e10a7e86e923dbbda37132
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7ce11dc5903ac8340adc83bfa6b158d07b8ebbd4eebf139a21ad4b4eb45f1ab
@@ -194,7 +202,6 @@ description: |-
   Done when: a push that cancels an earlier run still runs the jobs the earlier push needed, with a workflow contract test.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: ci:qa-path-filter-cancelled-runs
 history:
@@ -338,3 +345,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:10:33.347427+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:11:10.829280+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:11:13.394017+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

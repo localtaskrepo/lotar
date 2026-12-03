@@ -1,11 +1,10 @@
 title: Document relationship history compaction in repair API schemas
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: codex
-assignee: '@merge'
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-07T01:42:53.796757+00:00
+modified: 2026-12-07T07:44:53.672460+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -110,6 +109,15 @@ comments:
 - date: 2026-12-07T00:26:26.907743+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T07:44:11.526512+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 9b5b016a52df6b8b7db12693204b74b429f52109
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcba06d79b4d7de4a5aad279b62701fe10a3edd3b4ff5e5c36d23f1164e21c4c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac134ba8cec810d3008e7d3d11521e21c9d179c08a2f1c6f1c29b4293701c285e
@@ -127,7 +135,6 @@ description: |-
   - [ ] Wording matches `selected_repair_plan` / `compact_history` in crates/lotar-tasks/src/services/relationships.rs; openapi contract tests and MCP tool tests pass.
 tags:
 - small-diff
-- live-pending
 custom_fields:
   finding: contract:relationship-repair-history-compaction
 history:
@@ -315,3 +322,20 @@ history:
   changes:
   - field: releases
     new: '#24'
+- at: 2026-12-07T07:44:14.340504+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T07:44:51.820802+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T07:44:53.672460+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff
