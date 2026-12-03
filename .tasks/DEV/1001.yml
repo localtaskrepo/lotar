@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:29:49.539351+00:00
-modified: 2026-12-03T15:14:14.228439+00:00
+modified: 2026-12-03T15:30:33.039589+00:00
 relationships:
+  depends_on:
+  - DEV-960
   related:
   - DEV-989
   - DEV-1014
@@ -18,6 +20,7 @@ relationships:
   - DEV-797
   - DEV-1013
   - DEV-960
+  - DEV-1025
 comments:
 - date: 2026-12-02T22:32:20.383147+00:00
   author: codex
@@ -261,6 +264,30 @@ comments:
 - date: 2026-12-03T15:14:14.228439+00:00
   author: automation
   text: Waited 13 min for the machine's check lock, held by lotar's merge checks of QIS-278 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-278 (pid 1284), since 14:41 UTC; the merge agent starts now.
+- date: 2026-12-03T15:26:26.110168+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `f2cdb832b` is on `main` and `origin/main`.
+
+    - `main` moved on (`5190e2d9b`, DEV-1013, UI only) after lotar's last checks, so I rebased again: `70274225a`, no conflicts.
+    - `npm ci`, then all three checks on the rebased commit with `LOTAR_CHECK_LOCK_HELD=1`: lint, `test:agent` and smoke (119 files, 417 tests) passed.
+    - `git merge --ff-only` worked. I amended the open `.tasks` changes into the commit (`70274225a` → `f2cdb832b`) and pushed `5190e2d9b..f2cdb832b`.
+    - No rules or config changed, so `lotar trust` wasn't needed.
+    - The health check (link 500 tickets, file under 200 KB) has no command to rerun. The review measured 71,452 bytes on this change.
+  report:
+    commits:
+    - hash: f2cdb832b
+      what: relationship history records only added/removed links; repair compacts old histories
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-03T15:30:33.039589+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5bbe58478e2d87fcfe5862764513cd8a9d46edfdef28cf8c3e51b657032f707
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a399344a2f053e67a7141b954895213ea80ce0a9dcf810014a97a4bba75d77b
@@ -448,6 +475,26 @@ history:
     old: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013"]}'
     new: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960"]}'
 - at: 2026-12-03T15:14:14.228439+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:26:26.110168+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:29:45.245657+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960"]}'
+    new: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025"]}'
+- at: 2026-12-03T15:30:30.054123+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002","DEV-1023","DEV-797","DEV-1013","DEV-960","DEV-1025"]}'
+- at: 2026-12-03T15:30:33.039589+00:00
   actor: automation
   changes:
   - field: comment_added

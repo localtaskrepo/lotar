@@ -4466,7 +4466,7 @@ mod pending_outcome_tests {
             "title: t1\nstatus: Todo\npriority: medium\ntype: task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\ntags: []\n",
         )
         .unwrap();
-        std::fs::write(tasks_dir.join("automation.yml"), "automation:\n  rules:\n    - name: Finish\n      on:\n        job_completed:\n          set:\n            status: Done\n          comment: finished\n").unwrap();
+        std::fs::write(tasks_dir.join("automation.yml"), "automation:\n  rules:\n    - name: Finish\n      on:\n        job_completed:\n          set:\n            status: Done\n          comment: finished ${{agent.job_id}}\n").unwrap();
         let job = AutomationJobContext {
             job_id: "no-outcome".into(),
             runner: "t3".into(),
@@ -4489,7 +4489,7 @@ mod pending_outcome_tests {
         AutomationService::apply_pending_outcomes(&tasks_dir);
         let task = TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap();
         assert_eq!(task.status.as_str(), "Done");
-        assert_eq!(task.comments.iter().filter(|comment| comment.text == "finished").count(), 1);
+        assert_eq!(task.comments.iter().filter(|comment| comment.text == "finished no-outcome").count(), 1);
         // The patch completes, but the following comment cannot acquire the
         // lock. Recovery must not replay that patch over a subsequent edit.
         let held = std::rc::Rc::new(std::cell::RefCell::new(None));
@@ -4524,7 +4524,7 @@ mod pending_outcome_tests {
         AutomationService::apply_pending_outcomes(&tasks_dir);
         let task = TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap();
         assert_eq!(task.status.as_str(), "Todo", "completed patch must not replay");
-        assert_eq!(task.comments.iter().filter(|comment| comment.text == "finished").count(), 2);
+        assert_eq!(task.comments.iter().filter(|comment| comment.text == "finished partial").count(), 1);
         unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 

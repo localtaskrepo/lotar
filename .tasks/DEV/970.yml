@@ -1,11 +1,11 @@
 title: Mention linking links tracked tickets to local untracked scenario projects (TEST-1)
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:37:58.761934+00:00
-modified: 2026-12-03T13:21:20.630768+00:00
+modified: 2026-12-03T15:30:50.112274+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -18,6 +18,7 @@ relationships:
   - DEV-988
   - DEV-962
   - DEV-994
+  - DEV-1015
 comments:
 - date: 2026-12-01T16:47:51.081137+00:00
   author: claude
@@ -989,12 +990,65 @@ comments:
 - date: 2026-12-03T06:30:32.397897+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-970 yet. DEV-970 waits for DEV-988.'
+- date: 2026-12-03T15:26:59.616237+00:00
+  author: claude
+  text: |-
+    The prerequisite is resolved: main has the `dev892` test fix, so the merge can rerun.
+
+    - DEV-988 closed as a duplicate (owner answer "972", 2026-12-03); the fix is on main in `bf17ac289` (DEV-950 merge lifecycle test)
+    - `agent/DEV-970` needs no change: `d9b5a10ec` stays as is; the merge rebases it onto main
+    - Removed the stale `live-pending` tag: it came from the handed-back merge on 2026-12-02, before DEV-1015 (`121d8934e`) made a hand-back drop it, and it would keep the unmerged ticket out of the merge
+  report:
+    commits:
+    - hash: d9b5a10ec
+      what: mention linking skips untracked projects (unchanged)
+    checks:
+    - command: npm run -s test:agent
+      result: not_run
+      reason: no code change in this turn; the merge runs the full suites
+    next: 'Merge reruns: rebase agent/DEV-970 onto main and land it'
+- date: 2026-12-03T15:30:37.893197+00:00
+  author: codex
+  text: |-
+    Review: blocking. The ignored-project case passes, but an untracked project can still leave a dangling link and the new test breaks Gitless runs.
+
+    - `crates/lotar-tasks/src/services/relationships.rs:1804` and `:1842` equate “Git does not ignore this path” with “a clone has this project.” In scratch, a staged `RL-1` skipped ignored `TST-1` but linked untracked, unignored `LOC-1`. Exporting the staged files with `git checkout-index` left `relationships check` reporting `missing` and `missing_mirror`. Check project membership in Git and add a regression with a tracked source project and an untracked, unignored target project.
+    - `crates/lotar-lib/tests/dev16_dev7_relationship_automation_test.rs:106` unconditionally runs `git init` outside a `git_required` module. The `gitless` profile selected this test and it failed at that assertion under simulated Git denial. Follow the existing `git_required` module and `require_git()` pattern so the profile excludes it.
+    - Reviewed `d9b5a10ec` against `main`, the ticket and related work, owner decisions, help docs and touched-file history. The fix log records the ignored-project test failing before the fix. `bf17ac289` is on `main`. `npm ci`, web build, lint and both targeted runs passed. No UI files changed.
+  report:
+    commits:
+    - hash: d9b5a10ec
+      what: reviewed mention-link fix
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev16_dev7|dev286|mention|relationship/)' --retries 0
+      result: passed
+      reason: 129 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-tasks -E 'test(/relationship/)'
+      result: passed
+      reason: 65 tests
+    - command: CLI scratch Git index snapshot
+      result: failed
+      reason: unignored local project produced missing and missing_mirror
+    - command: cargo nextest run --cargo-profile dev --profile gitless --retries 0 -E test(mentions_skip_git_ignored_projects)
+      result: failed
+      reason: simulated Git denial
+    - command: test:agent and smoke
+      result: not_run
+      reason: full suites run at merge per DEV-797
+    next: Rework both findings and rerun the targeted checks before review.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e6f2b74f2057c907752b266a682f72f407814318ba7a5576d0bfa79f7a121ed
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A441f9e892841dcdceb397e0a6fb83716c2365d209423da7c81363bc4b6b5e2a2
 description: 'Found in DEV-968: a DEV comment or description that writes `TEST-1` gets a `related` link to TEST-1, because `link_mentions` (`crates/lotar-tasks/src/services/relationships.rs`) links any existing ticket, and the main checkout holds the git-ignored scenario project TEST (`npm run seed:test-tasks`). Clones and worktrees lack TEST, so `lotar task relationships check` reports `missing` errors there. DEV-968 removed 26 such links, and filing DEV-968 itself linked it and DEV-138 again. Check: mention `TEST-1` in a DEV comment in the main checkout; `grep -c "  - TEST-" .tasks/DEV/*.yml` stays 0. Done: mention linking skips targets a clone would not have (git-ignored project dirs, or projects outside the source project''s tracked set), or the owner decides otherwise.'
 tags:
 - health
-- live-pending
+- review-returned
 custom_fields:
   finding: relationships:mention-links-untracked-projects
 history:
@@ -2093,3 +2147,58 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-03T15:26:37.624216+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T15:26:39.337483+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A441f9e892841dcdceb397e0a6fb83716c2365d209423da7c81363bc4b6b5e2a2
+- at: 2026-12-03T15:26:59.547340+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-03T15:26:59.616237+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:27:00.022043+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-988"],"related":["DEV-968","DEV-138","DEV-966","DEV-950","DEV-972","DEV-988","DEV-962","DEV-994"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-968","DEV-138","DEV-966","DEV-950","DEV-972","DEV-988","DEV-962","DEV-994","DEV-1015"]}'
+- at: 2026-12-03T15:27:09.055845+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T15:30:37.893197+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T15:30:44.059397+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-03T15:30:50.112274+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned

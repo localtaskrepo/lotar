@@ -545,8 +545,10 @@ fn upload_and_attachment_add_run_hooks_after_store_lock_release() {
     let api = server();
     let id = rest_create(&api, "D6C5", "Upload hooks target");
     // The rule effect must be countable per firing, so it appends a
-    // comment instead of adding a deduping tag.
-    set_automation(&fx.tasks_dir, "D6C5", "    - name: touch\n      on: {updated: {comment: \"hook-fired\"}}\n");
+    // comment instead of adding a deduping tag. The comment names the
+    // references, which each firing here changes: automation writes a
+    // repeated text once a day (DEV-1025).
+    set_automation(&fx.tasks_dir, "D6C5", "    - name: touch\n      on: {updated: {comment: \"hook-fired ${{ticket.references[*]}}\"}}\n");
 
     // Real REST upload: if hooks ran under the store lock, the in-process
     // dispatch guard would panic and fail this test; the rule firing proves
@@ -558,7 +560,7 @@ fn upload_and_attachment_add_run_hooks_after_store_lock_release() {
     ));
     assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
     let task = read_task(&fx.tasks_dir, &id);
-    assert_eq!(task.comments.iter().filter(|c| c.text == "hook-fired").count(), 1, "{:?}", task.comments);
+    assert_eq!(task.comments.iter().filter(|c| c.text.starts_with("hook-fired")).count(), 1, "{:?}", task.comments);
     assert_eq!(history_entries(&task, "reference_added").len(), 1);
 
     // MCP attachment add goes through the same ordering.
@@ -582,7 +584,7 @@ fn upload_and_attachment_add_run_hooks_after_store_lock_release() {
     let task = read_task(&fx.tasks_dir, &second);
     assert!(task.references.iter().all(|r| r.attachment.is_none()), "{:?}", task.references);
     assert_eq!(
-        task.comments.iter().filter(|c| c.text == "hook-fired").count(),
+        task.comments.iter().filter(|c| c.text.starts_with("hook-fired")).count(),
         2,
         "the changed MCP mutation fired the rule again after the lock dropped: {:?}",
         task.comments

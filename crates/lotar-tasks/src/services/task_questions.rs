@@ -141,7 +141,7 @@ impl TaskService {
             .ok_or_else(|| LoTaRError::ValidationError("the answer was not stored".into()))?;
         let project = crate::storage::TaskId::parse(&dto.id).map_err(|err| LoTaRError::InvalidTaskId(err.to_string()))?.project;
         let config = Self::resolve_config_for_project(&storage.root_path, &project);
-        Ok(Self::finish_comment(storage, super::task_service::PushedComment { dto, comment, config, project }, true))
+        Ok(Self::finish_comment(storage, super::task_service::PushedComment { dto, comment, config, project, stored: true }, true))
     }
 }
 

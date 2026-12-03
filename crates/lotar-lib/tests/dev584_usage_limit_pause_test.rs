@@ -278,7 +278,11 @@ fn claudes_rate_limit_waits_the_default_and_pauses_again_until_a_retry_completes
     assert!(jobs(&ws, "failed").is_empty(), "no job failed");
     assert_eq!(starts(&ws.t3), 3);
     let comments = comments(&ws);
-    assert_eq!(comments.iter().filter(|text| *text == "paused: t3").count(), 2, "{comments:?}");
+    assert_eq!(
+        comments.iter().filter(|text| *text == "paused: t3").count(),
+        1,
+        "the second pause repeats the rule's comment, which is written once a day (DEV-1025): {comments:?}"
+    );
     assert!(!comments.iter().any(|text| text == "failed"), "{comments:?}");
     wait_for("the completed job's rule", || json(&ws, &["show", "TEST-1"])["status"] == "Done");
 }
@@ -388,7 +392,11 @@ fn an_expired_login_pauses_the_job_with_one_notice_until_a_retry_completes() {
     assert_eq!(starts(&ws.t3), 3);
     wait_for("the completed job's rule", || json(&ws, &["show", "TEST-1"])["status"] == "Done");
     let comments = comments(&ws);
-    assert_eq!(comments.iter().filter(|text| *text == "paused: t3").count(), 2, "{comments:?}");
+    assert_eq!(
+        comments.iter().filter(|text| *text == "paused: t3").count(),
+        1,
+        "the second pause repeats the rule's comment, which is written once a day (DEV-1025): {comments:?}"
+    );
     assert_eq!(comments.iter().filter(|text| *text == "sign in to claude").count(), 1, "one notice, from the job that opened the pause: {comments:?}");
     assert!(!comments.iter().any(|text| text == "failed"), "no failure rule ran: {comments:?}");
     let queue = json(&ws, &["agent", "queue"]);

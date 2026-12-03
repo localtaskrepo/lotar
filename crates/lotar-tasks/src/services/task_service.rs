@@ -119,6 +119,8 @@ pub(crate) struct PushedComment {
     pub comment: crate::types::TaskComment,
     pub config: ResolvedConfig,
     pub project: String,
+    /// `false` when the comment repeated a recent one and was left out.
+    pub stored: bool,
 }
 
 /// Extras for [`TaskService::create_with`].
@@ -145,20 +147,45 @@ pub struct CommentContext {
     pub fire_commented: bool,
     /// The hand-off report stored with the comment (DEV-490).
     pub report: Option<crate::types::CommentReport>,
+    /// Write nothing when the same author left the same plain comment
+    /// within [`REPEAT_WINDOW`] (DEV-1025).
+    pub skip_repeat: bool,
 }
+
+/// How long a repeat of lotar's own automation comment is left out: a
+/// loop that runs every few minutes adds each text at most once a day
+/// (DEV-1025: QIS-254 reached 365 KB).
+pub const REPEAT_WINDOW: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 
 impl Default for CommentContext {
     fn default() -> Self {
-        Self { actor_override: None, fire_commented: true, report: None }
+        Self { actor_override: None, fire_commented: true, report: None, skip_repeat: false }
     }
 }
 
 impl CommentContext {
     /// Context for comments written by automation: recorded under the
-    /// `automation` actor, never re-dispatching `on.commented` rules.
+    /// `automation` actor, never re-dispatching `on.commented` rules, and
+    /// left out when it repeats one from the last [`REPEAT_WINDOW`].
     pub fn automation() -> Self {
-        Self { actor_override: Some("automation".to_string()), fire_commented: false, report: None }
+        Self { actor_override: Some("automation".to_string()), fire_commented: false, report: None, skip_repeat: true }
     }
+}
+
+/// Whether `comment` repeats a plain comment by its author with its text
+/// from within [`REPEAT_WINDOW`] before `now`. Deleted comments, comments
+/// dated in the future or with an unreadable date, and comments with a
+/// question, answer, review or report never count.
+fn repeats(comments: &[crate::types::TaskComment], comment: &crate::types::TaskComment, now: Timestamp) -> bool {
+    let plain = |c: &crate::types::TaskComment| c.question.is_none() && c.answer.is_none() && c.review.is_none() && c.report.is_none();
+    plain(comment)
+        && comments.iter().rev().any(|earlier| {
+            plain(earlier)
+                && !earlier.is_deleted()
+                && earlier.author == comment.author
+                && earlier.text == comment.text
+                && time::parse_rfc3339(&earlier.date).is_ok_and(|at| (jiff::SignedDuration::ZERO..REPEAT_WINDOW).contains(&now.duration_since(at)))
+        })
 }
 
 /// A report with trimmed text, or `None` when nothing is left. Refuses a
@@ -238,6 +265,10 @@ mod dev55_transaction_cases;
 #[cfg(test)]
 #[path = "../../tests/common/dev89_prepared_create_cases.rs"]
 mod dev89_prepared_create_cases;
+
+#[cfg(test)]
+#[path = "../../tests/common/dev1025_repeated_comment_cases.rs"]
+mod dev1025_repeated_comment_cases;
 
 /// A CLI-validated task creation ready for transactional commit (DEV-89).
 ///
@@ -796,12 +827,19 @@ impl TaskService {
         let canonical_guard = canonical.clone();
         let identity_project = parsed.project.clone();
         let actor_override = context.actor_override;
-        let outcome = storage.mutate_task(&canonical, move |task| {
+        let skip_repeat = context.skip_repeat;
+        let mut repeated = None;
+        let outcome = storage.mutate_task(&canonical, |task| {
             // Lifecycle guard (DEV-92): no comments on a tombstone.
             Self::ensure_not_deleted(task, &canonical_guard)?;
-            let now = time::now_rfc3339();
+            let stamp = Timestamp::now();
+            let now = time::Rfc3339::to_rfc3339(&stamp);
             let actor = actor_override.or_else(|| resolve_current_user_for_project(Some(root_path.as_path()), Some(&identity_project)));
             let comment = build(task, now.clone(), actor.clone())?;
+            if skip_repeat && repeats(&task.comments, &comment, stamp) {
+                repeated = Some(comment);
+                return Ok(false);
+            }
             task.comments.push(comment);
             // Record that a comment was added without copying the body into
             // the changelog (the comment itself is the audit trail).
@@ -815,17 +853,24 @@ impl TaskService {
             Ok(true)
         })?;
 
-        let comment = outcome.after.comments.last().cloned().ok_or_else(|| LoTaRError::ValidationError("the comment was not stored".to_string()))?;
+        let stored = || outcome.after.comments.last().cloned().ok_or_else(|| LoTaRError::ValidationError("the comment was not stored".to_string()));
+        let (comment, stored) = match repeated {
+            Some(comment) => (comment, false),
+            None => (stored()?, true),
+        };
         let config = Self::resolve_config_for_project(storage.root_path.as_path(), &parsed.project);
         let sprint_lookup = Self::load_sprint_lookup(storage);
         let dto = Self::to_dto(&canonical, outcome.after, Some(&sprint_lookup), &config, Timestamp::now());
-        Ok(PushedComment { dto, comment, config, project: parsed.project })
+        Ok(PushedComment { dto, comment, config, project: parsed.project, stored })
     }
 
     /// Link the ticket IDs the new comment mentions and fire `on.commented`;
     /// the task as it is after both.
     pub(crate) fn finish_comment(storage: &mut Storage, pushed: PushedComment, fire_commented: bool) -> TaskDTO {
-        let PushedComment { mut dto, comment, config, project } = pushed;
+        let PushedComment { mut dto, comment, config, project, stored } = pushed;
+        if !stored {
+            return dto;
+        }
         if Self::link_mentions(storage, &dto.id, Some(&comment.text), None) {
             dto = Self::get(storage, &dto.id, Some(&project)).unwrap_or(dto);
         }

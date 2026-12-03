@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-03T06:31:33.950898+00:00
-modified: 2026-12-03T15:20:57.011961+00:00
+modified: 2026-12-03T15:27:00.021515+00:00
 relationships:
   blocks:
   - DEV-1016
@@ -17,6 +17,7 @@ relationships:
   - DEV-967
   - DEV-820
   - DEV-960
+  - DEV-970
 comments:
 - date: 2026-12-03T06:34:28.634473+00:00
   author: claude
@@ -238,3 +239,9 @@ history:
   changes:
   - field: releases
     new: '#19'
+- at: 2026-12-03T15:27:00.021515+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967","DEV-820","DEV-960"]}'
+    new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967","DEV-820","DEV-960","DEV-970"]}'
