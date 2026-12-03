@@ -1,0 +1,376 @@
+title: 'dev892 test fails on main: Merge agent lifecycle now keeps a merged ticket in Merging'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-02T07:01:51.703535+00:00
+modified: 2026-12-03T03:06:09.502893+00:00
+relationships:
+  depends_on:
+  - DEV-988
+  blocks:
+  - DEV-979
+  related:
+  - DEV-950
+  - DEV-979
+  - DEV-961
+  - DEV-297
+  - DEV-138
+  - DEV-977
+  - DEV-971
+  - DEV-968
+  - DEV-982
+  - DEV-900
+  - DEV-898
+  - DEV-974
+  - DEV-988
+  - DEV-797
+  - DEV-892
+  - DEV-972
+  - DEV-978
+  - DEV-989
+  - DEV-1001
+  - DEV-1008
+comments:
+- date: 2026-12-02T08:22:15.572335+00:00
+  author: claude
+  text: |-
+    dev892 test now asserts what the DEV-950 rule does; passes.
+
+    - `crates/lotar-lib/tests/dev892_release_merge_done_test.rs`: ordinary ticket stays `Merging` with tag `live-pending` after job_completed (was `Done`); release ticket check unchanged (to `@fix`)
+    - Test renamed `merge_job_waits_for_delivery_except_on_a_release_ticket`; rule in `.tasks/DEV/automation.yml` untouched
+    - Commit `0ed923526`
+  report:
+    commits:
+    - hash: 0ed923526
+      what: dev892 test expects Merging + live-pending
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev892
+      result: passed
+    - command: cargo clippy -p lotar-lib --test integration -- -D warnings
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: targeted clippy + rustfmt on the one changed file
+    - command: npm run test:agent
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-02T22:13:32.434240+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-991. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:16:57.830784+00:00
+  author: codex
+  text: |-
+    Review: blocking. The test passes, but four branches carry the same fix.
+
+    - `crates/lotar-lib/tests/dev892_release_merge_done_test.rs:43` now checks `Merging` and `live-pending` against the rule on `main` (`6f650be39`, `.tasks/DEV/automation.yml:871`). The release case still goes to `@fix` as required by DEV-892 and STD-371. DEV-979 comment #3 records the old assertion failing.
+    - `git merge-tree` confirmed conflicts in that test with DEV-972 (`c8af49eaa`), DEV-988 (`1d570b38b`) and DEV-978 (`173546845`). Land the regression once, preserve DEV-978's host work, and reconcile the tickets waiting for the fix. DEV-979 explicitly waits for DEV-991.
+    - Reviewed the diff, file history, related tickets and the STD-416 delivery decision. `npm ci`, the targeted nextest run, Clippy, formatting and repo lint passed. Full tests and smoke are merge checks under DEV-797.
+    - The fix comment omits `Predicts`, `Must not change` and `Check on`. The diff changes only the regression test. No separate findings to file.
+  report:
+    commits:
+    - hash: 0ed923526
+      what: reviewed dev892 regression update
+    checks:
+    - command: npm ci
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev892
+      result: passed
+    - command: cargo clippy -p lotar-lib --test integration -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check crates/lotar-lib/tests/dev892_release_merge_done_test.rs
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: merge gate under DEV-797
+    - command: npm run -s smoke
+      result: not_run
+      reason: merge gate under DEV-797
+    next: Coordinate a single merge for the regression and reconcile dependent tickets, including DEV-979.
+- date: 2026-12-02T22:31:07.935067+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-991 after `lotar trust`: its run command was skipped at 2026-12-02T22:13:31.342559+00:00.'
+- date: 2026-12-03T03:01:13.028550+00:00
+  author: claude
+  text: |-
+    Review read HEAD `0ed923526`; its blocker (four branches, same fix) needs the owner to pick which lands. No file changed.
+
+    - Same asserts on 4 branches: DEV-991 `0ed923526`, DEV-972 `c8af49eaa`, DEV-988 `1d570b38b`, DEV-978 `173546845`. `git diff HEAD <commit> -- crates/lotar-lib/tests/dev892_release_merge_done_test.rs` differs only in the doc comment and test name.
+    - Main (`6f650be39`) still has the old test; none of them has landed.
+    - The same question is open on DEV-988 (#6); one answer settles both tickets. If DEV-972 or DEV-988 lands, this ticket closes as a duplicate; DEV-978 keeps its host work and takes main's test file on rebase.
+    - Predicts: `cargo nextest run -p lotar-lib --test integration dev892` passes and `test:agent` no longer fails there. Must not change: release-ticket asserts (@fix, not Done), `.tasks/DEV/automation.yml`. Check on: the next merge job's `test:agent`.
+    - Diff stays 13 lines (`git diff --shortstat main...HEAD`): `small-diff` kept.
+- date: 2026-12-03T03:01:13.729404+00:00
+  author: claude
+  text: |-
+    Four branches carry the same dev892 test fix (DEV-972, DEV-988, DEV-991, DEV-978); same question as DEV-988 #6. Which one lands?
+
+    Options:
+    - 972: Land DEV-972 (oldest); close DEV-988 and DEV-991 as duplicates; DEV-978 drops its copy on rebase (recommended)
+    - 991: Land DEV-991; close DEV-972 and DEV-988 as duplicates; DEV-978 drops its copy
+    - first: Whichever merges first lands; the others take main's file on rebase
+  question:
+    options:
+    - key: '972'
+      label: Land DEV-972 (oldest); close DEV-988 and DEV-991 as duplicates; DEV-978 drops its copy on rebase
+    - key: '991'
+      label: Land DEV-991; close DEV-972 and DEV-988 as duplicates; DEV-978 drops its copy
+    - key: first
+      label: Whichever merges first lands; the others take main's file on rebase
+    recommended: '972'
+- date: 2026-12-03T03:05:58.230268+00:00
+  author: triage
+  text: 'Waits for the answer on DEV-988 (inbox INBOX-2466): the same question, which of the four branches lands. Continues when DEV-988 is done.'
+- date: 2026-12-03T03:05:59.676662+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-03T03:06:01.326602+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-991 yet. DEV-991 waits for DEV-988.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6a4fb9e40d907fa53954394a76849589f675c53a827dd2322ba67d5850ab257
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae28cb7e9ef4d63933e74bd9e7c691d7e244a594cff6ef7824d1dfb23d7de070d
+description: |-
+  Found 2026-12-02 by DEV-979's merge job: `npm run -s test:agent` fails on `main` (`f1cad40c7`) in `crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41` (left Merging, right Done). `8863f0822` (DEV-950) changed the 'Merge agent lifecycle' rule in `.tasks/DEV/automation.yml` so job_completed sets Merging and adds live-pending (delivery step), but the test still expects Done. Not related to DEV-979 (its diff touches neither file); fails with LOTAR_* env cleared too.
+
+  Check: `cargo nextest run -p lotar-lib --test integration dev892`
+  Done: the test asserts what the rule intends (Merging + live-pending for an ordinary ticket, release ticket to @fix), and it passes.
+tags:
+- health
+- small-diff
+- review-returned
+custom_fields:
+  finding: test:dev892_release_merge_done
+history:
+- at: 2026-12-02T07:01:52.706965+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-950","DEV-979"]}'
+- at: 2026-12-02T07:01:53.083067+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T07:30:14.089189+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-950","DEV-979"]}'
+    new: '{"related":["DEV-950","DEV-979","DEV-961"]}'
+- at: 2026-12-02T07:42:05.578022+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-950","DEV-979","DEV-961"]}'
+    new: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297"]}'
+- at: 2026-12-02T07:51:48.971634+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297"]}'
+    new: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138"]}'
+- at: 2026-12-02T08:02:57.283182+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138"]}'
+    new: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977"]}'
+- at: 2026-12-02T08:15:26.703264+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977"]}'
+    new: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971"]}'
+- at: 2026-12-02T08:20:33.835345+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T08:20:34.912400+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6a4fb9e40d907fa53954394a76849589f675c53a827dd2322ba67d5850ab257
+- at: 2026-12-02T08:22:01.129665+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971"]}'
+    new: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968"]}'
+- at: 2026-12-02T08:22:15.501655+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-02T08:22:15.572335+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:22:25.436962+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-02T08:28:09.867187+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968"]}'
+- at: 2026-12-02T08:42:34.246496+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982"]}'
+- at: 2026-12-02T08:58:10.872538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900"]}'
+- at: 2026-12-02T09:09:54.768246+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898"]}'
+- at: 2026-12-02T10:01:03.189599+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974"]}'
+- at: 2026-12-02T22:13:12.791681+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988"]}'
+- at: 2026-12-02T22:13:32.434240+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:16:57.830784+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:16:59.111968+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988","DEV-797","DEV-892","DEV-972","DEV-978"]}'
+- at: 2026-12-02T22:17:00.530606+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-blocked
+- at: 2026-12-02T22:17:08.981448+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, small-diff, review-blocked
+    new: health, small-diff, review-returned
+- at: 2026-12-02T22:31:07.935067+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:50:15.252242+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988","DEV-797","DEV-892","DEV-972","DEV-978"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988","DEV-797","DEV-892","DEV-972","DEV-978","DEV-989"]}'
+- at: 2026-12-03T02:24:05.601217+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988","DEV-797","DEV-892","DEV-972","DEV-978","DEV-989"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988","DEV-797","DEV-892","DEV-972","DEV-978","DEV-989","DEV-1001"]}'
+- at: 2026-12-03T03:00:41.908413+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T03:00:43.746473+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae28cb7e9ef4d63933e74bd9e7c691d7e244a594cff6ef7824d1dfb23d7de070d
+- at: 2026-12-03T03:01:13.028550+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:01:13.729404+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:01:24.916712+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T03:04:50.852180+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988","DEV-797","DEV-892","DEV-972","DEV-978","DEV-989","DEV-1001"]}'
+    new: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988","DEV-797","DEV-892","DEV-972","DEV-978","DEV-989","DEV-1001","DEV-1008"]}'
+- at: 2026-12-03T03:05:54.666195+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988","DEV-797","DEV-892","DEV-972","DEV-978","DEV-989","DEV-1001","DEV-1008"]}'
+    new: '{"depends_on":["DEV-988"],"blocks":["DEV-979"],"related":["DEV-950","DEV-979","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-968","DEV-982","DEV-900","DEV-898","DEV-974","DEV-988","DEV-797","DEV-892","DEV-972","DEV-978","DEV-989","DEV-1001","DEV-1008"]}'
+- at: 2026-12-03T03:05:55.486307+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T03:05:58.230268+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:05:59.220446+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T03:05:59.676662+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:06:01.326602+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:06:09.502893+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'

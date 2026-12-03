@@ -1,0 +1,96 @@
+title: 'Agent queue: listing can wake a host when local slots are full'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@review-after-codex'
+created: 2026-12-02T22:07:43.765576+00:00
+modified: 2026-12-02T22:56:57.236921+00:00
+relationships:
+  related:
+  - DEV-978
+comments:
+- date: 2026-12-02T22:53:20.389117+00:00
+  author: codex
+  text: |-
+    Reproducing the wake call with a fake unreachable host.
+
+    - Full-slot listing already shares a wake-capable placement call with dispatch on `main`.
+    - The gate-held host placement is on `agent/DEV-978`; its listing already passes `false`. The regression will cover both listing conditions and check that dispatch still wakes.
+- date: 2026-12-02T22:56:45.994076+00:00
+  author: codex
+  text: |-
+    Queue listings no longer wake an unreachable host. Dispatch still can.
+
+    - `agent_queue_service.rs` disables waking when it calculates why a queued job is waiting. Worker and direct dispatch still permit waking through `agent_hosts.rs`.
+    - The fake-host regression reproduced the full-slot wake before the fix. Afterward, 42 focused tests and `npm run lint:agent` passed. The regression also passed on a scratch snapshot of DEV-978 (`e18893bb9`) with the fix, where the gate-held listing reported the unreachable host without waking it.
+    - Signed commit `cb0fdd481` is ready for review on `agent/DEV-1007`. Full suites are reserved for the merge job.
+  report:
+    commits:
+    - hash: cb0fdd481
+      what: restrict host wakes to dispatch
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent only_dispatch_wakes_an_unreachable_agent_host (before fix)
+      result: failed
+      reason: reproduced a wake during full-slot listing
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(agent_queue_service::tests::) | test(agent_hosts::tests::)'
+      result: passed
+      reason: 42 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent only_dispatch_wakes_an_unreachable_agent_host (DEV-978 snapshot with fix)
+      result: passed
+      reason: gate-held listing reported the unreachable host without waking it
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite reserved for merge
+    - command: npm run test:smoke:agent
+      result: not_run
+      reason: full suite reserved for merge
+    next: Review cb0fdd481. When integrating DEV-978, keep may_wake=false for both listing paths.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb0c8076d868c7ec2d44215edbf26a09946721b628d2edc27f8bb01978861660
+description: |-
+  Found reviewing 668acb56f. In crates/lotar-agent/src/services/agent_queue_service.rs:1239, the queue listing passes may_wake=true when all local slots are occupied. With an eligible queued job and a cached unreachable host within its hours, reading the queue can run the wake hook. The gate-held listing already passes false.
+
+  Done when a fake host test shows listing never calls the wake hook on either path, and dispatch can still wake the host when appropriate.
+tags:
+- health
+custom_fields:
+  finding: agent-hosts:wake-from-listing
+history:
+- at: 2026-12-02T22:07:49.065393+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T22:52:26.994419+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:52:28.919331+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb0c8076d868c7ec2d44215edbf26a09946721b628d2edc27f8bb01978861660
+- at: 2026-12-02T22:53:20.389117+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:56:45.994076+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:56:57.236921+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-codex'

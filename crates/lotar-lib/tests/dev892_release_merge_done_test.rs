@@ -1,7 +1,8 @@
 //! DEV-892: with lotar's own `.tasks/DEV/automation.yml`, a merge job that
-//! completes sets an ordinary ticket Done, but hands a "Release vX.Y.Z" ticket
-//! to @fix to tag and finish the release (STD-371): Done comes with step 7,
-//! once the tag is on origin.
+//! completes leaves an ordinary ticket Merging and tagged `live-pending` for the
+//! delivery check, which sets Done (DEV-950), but hands a "Release vX.Y.Z"
+//! ticket to @fix to tag and finish the release (STD-371): Done comes with
+//! step 7, once the tag is on origin.
 
 use lotar::services::automation_service::{AutomationEvent, AutomationService};
 
@@ -9,7 +10,7 @@ use crate::common;
 use common::env_mutex::EnvVarGuard;
 
 #[test]
-fn merge_job_sets_done_except_on_a_release_ticket() {
+fn merge_job_waits_for_delivery_except_on_a_release_ticket() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks = tmp.path().join(".tasks");
     std::fs::create_dir_all(tasks.join("DEV")).unwrap();
@@ -38,5 +39,7 @@ fn merge_job_sets_done_except_on_a_release_ticket() {
     let other = AutomationService::simulate(&tasks, "DEV-2", AutomationEvent::JobCompleted).unwrap();
     let names: Vec<&str> = other.rules.iter().map(|rule| rule.name.as_str()).collect();
     assert!(names.contains(&"Merge agent lifecycle"), "{names:?}");
-    assert_eq!(other.task_after.unwrap().status.to_string(), "Done", "{names:?}");
+    let after = other.task_after.unwrap();
+    assert_eq!(after.status.to_string(), "Merging", "{names:?}");
+    assert!(after.tags.iter().any(|tag| tag == "live-pending"), "{:?}", after.tags);
 }

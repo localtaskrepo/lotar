@@ -1,0 +1,168 @@
+title: 'Jobs UI: show agent_job_orphaned and agent_job_stalled live, with their own label'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-03T01:52:38.688933+00:00
+modified: 2026-12-03T03:16:06.327414+00:00
+relationships:
+  related:
+  - DEV-1003
+  - DEV-789
+comments:
+- date: 2026-12-03T03:15:55.351324+00:00
+  author: claude
+  text: |-
+    Takeovers and stalls now show live on the jobs page, in agent activity and in the task panel timeline, labelled with a warning tone.
+
+    - Subscribed both kinds in `view/pages/AgentJobs.vue` (also dropped a duplicate `agent_job_plan`), `view/composables/useAgentActivity.ts` and `view/components/task-panel/TaskPanelTimelineTab.vue`
+    - `describeLogEntry` in `view/utils/agentJobs.ts`: **Takeover** and **Stalled**, tone `warning`
+    - Changed from the ticket: the label is "Takeover", not "Taken over". "Taken over" wraps onto two lines in the 4.5rem label column (see `before`/`after` at 1440). "Takeover" has eight letters, like "Thinking", and fits on one line
+    - The activity indicator doesn't use either note as its status text. This matches the server, which doesn't set `last_message` for these kinds (DEV-789)
+    - Tests: `agentJobsUtils`, `AgentActivityIndicator`, `AgentJobs` and `TaskPanelActivityFilter` specs. Each new check failed without the source change
+    - Screenshots (attached): `DEV-1013-before-*` / `DEV-1013-after-*`, light and dark at 1920/1440/390. Taken with a scratch job log: a takeover, then a stall, then a failure
+    - An unknown kind in `kinds=` is ignored by `/api/events` (`web_server.rs:812`), so this works before DEV-1003 merges
+  report:
+    commits:
+    - hash: 4a0c4db79
+      what: subscribe to and label agent_job_orphaned / agent_job_stalled
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent -- agentJobsUtils AgentActivityIndicator AgentJobs TaskPanelActivityFilter AgentJobLog
+      result: passed
+      reason: 75 tests; the 5 new checks fail without the fix
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it; unit tests cover both kinds
+    next: Review, then merge after DEV-1003 (the UI only adds kind names, so it is harmless before that lands)
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8006ffc9f4d45d19bc1cec5792a9ae6fe930bfe044f8ec9dd293d18fe63e02bf
+- attachment: DEV-1013-after-dark-1440.a4bb67690e4ff5e980550e98f3780534.png
+- attachment: DEV-1013-after-dark-1920.1e4690bef63805a6cb653c2fd655fc7c.png
+- attachment: DEV-1013-after-dark-390.8929f40b5f83b4a52cea32857e3f6b9b.png
+- attachment: DEV-1013-after-light-1440.fcc41222ed769a0c5d9cf194f09a5044.png
+- attachment: DEV-1013-after-light-1920.cc6b9f933c2c3edfa946fe51e1d50f3f.png
+- attachment: DEV-1013-after-light-390.be5f1b318a3f72c7cf1e96775e1f6907.png
+- attachment: DEV-1013-before-dark-1440.f24c0bf6743288bb09d4cfeb21529beb.png
+- attachment: DEV-1013-before-dark-1920.17dbeffae88e0fd3d43e8afeae425f4d.png
+- attachment: DEV-1013-before-dark-390.913f67e6a0b85c817d28c815f7768c9a.png
+- attachment: DEV-1013-before-light-1440.82c43469283c35d1094d46c217089d99.png
+- attachment: DEV-1013-before-light-1920.7748ee6eb3d809e2313a724c25956b57.png
+- attachment: DEV-1013-before-light-390.5e7ae9b231f7582aae5267860f79c701.png
+description: |-
+  Found in the DEV-1003 review.
+
+  ## Gap
+
+  DEV-1003 changed the takeover note from `agent_job_progress` to `agent_job_orphaned` and added `agent_job_stalled`. The UI's SSE subscriptions don't list either kind, so the takeover note no longer shows live (it used to show as a "Note"), and neither event shows until the page reloads the log. In the log view both fall into the generic `default` branch and show a bare "orphaned" / "stalled" label.
+
+  - `view/pages/AgentJobs.vue:1020-1060` (kinds filter and handlers)
+  - `view/composables/useAgentActivity.ts:21` (`EVENTS`)
+  - `view/components/task-panel/TaskPanelTimelineTab.vue:340-355`
+  - `view/utils/agentJobs.ts:80-111` (`describe` switch)
+
+  ## Done when
+
+  - [ ] The jobs page, agent activity and the task panel timeline subscribe to `agent_job_orphaned` and `agent_job_stalled` and show them live.
+  - [ ] The log view labels them ("Taken over", "Stalled") with a warning tone, not the generic fallback.
+  - [ ] A smoke or unit test covers both kinds.
+tags:
+- ui
+history:
+- at: 2026-12-03T01:52:40.710805+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T03:10:51.941736+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T03:10:54.373781+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8006ffc9f4d45d19bc1cec5792a9ae6fe930bfe044f8ec9dd293d18fe63e02bf
+- at: 2026-12-03T03:15:44.188294+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-after-dark-1440.a4bb67690e4ff5e980550e98f3780534.png
+- at: 2026-12-03T03:15:44.255359+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-after-dark-1920.1e4690bef63805a6cb653c2fd655fc7c.png
+- at: 2026-12-03T03:15:44.323554+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-after-dark-390.8929f40b5f83b4a52cea32857e3f6b9b.png
+- at: 2026-12-03T03:15:44.385896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-after-light-1440.fcc41222ed769a0c5d9cf194f09a5044.png
+- at: 2026-12-03T03:15:44.452710+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-after-light-1920.cc6b9f933c2c3edfa946fe51e1d50f3f.png
+- at: 2026-12-03T03:15:44.512746+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-after-light-390.be5f1b318a3f72c7cf1e96775e1f6907.png
+- at: 2026-12-03T03:15:44.576646+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-before-dark-1440.f24c0bf6743288bb09d4cfeb21529beb.png
+- at: 2026-12-03T03:15:44.648169+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-before-dark-1920.17dbeffae88e0fd3d43e8afeae425f4d.png
+- at: 2026-12-03T03:15:44.713013+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-before-dark-390.913f67e6a0b85c817d28c815f7768c9a.png
+- at: 2026-12-03T03:15:44.783872+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-before-light-1440.82c43469283c35d1094d46c217089d99.png
+- at: 2026-12-03T03:15:44.855166+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-before-light-1920.7748ee6eb3d809e2313a724c25956b57.png
+- at: 2026-12-03T03:15:44.929189+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-before-light-390.5e7ae9b231f7582aae5267860f79c701.png
+- at: 2026-12-03T03:15:55.351324+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:15:55.756834+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1003"]}'
+    new: '{"related":["DEV-1003","DEV-789"]}'
+- at: 2026-12-03T03:16:06.327414+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

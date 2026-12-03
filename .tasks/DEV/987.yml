@@ -1,0 +1,648 @@
+title: 'Agent queue: a provider''s reset is used up by a burst of jobs starting at once'
+status: HelpNeeded
+priority: High
+type: Bug
+reporter: claude
+assignee: mallox
+created: 2026-12-02T03:50:40.507697+00:00
+modified: 2026-12-02T23:13:32.756909+00:00
+relationships:
+  blocks:
+  - DEV-1010
+  related:
+  - DEV-972
+  - DEV-771
+  - DEV-1010
+comments:
+- date: 2026-12-02T04:30:44.871863+00:00
+  author: claude
+  text: "Each provider now runs at most 3 jobs at once across the machine, and a fresh usage reading at 90% or more holds the provider until the reset; the change is committed on `agent/DEV-987`.\n\n- Config: `agent.provider_gate.max_parallel_jobs` (default 3) and `max_used_percent` (default 90), global only; `0` turns each part off. Documented in `docs/help/agent.md` (Provider gate) and `docs/help/config-reference.md`; `AgentProviderGateConfig` was added to `view/api/types.ts`.\n- New `crates/lotar-agent/src/services/provider_gate.rs`:\n  - The count covers every tasks folder's job records and the agent hosts' jobs. Job records now save their `provider`.\n  - The queue worker (`dequeue_startable`), `lotar serve`'s in-process queue and direct starts all check it.\n- A reading over the threshold becomes an unsaved usage hold. Jobs with a `usage_fallback` move to the other provider and reviews wait; an operator's `lotar agent queue hold` on the same provider wins.\n- These hold nothing:\n  - `rejected` readings without a percent\n  - readings older than 6h\n  - an unreadable usage file\n  \n  Today Codex reports only `rejected` readings with no percent, so the threshold acts only on Claude's percent readings for now.\n- `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket` also fails on main; DEV-972 covers it."
+  report:
+    commits:
+    - hash: ae2586ccd
+      what: provider gate (per-provider job limit, usage threshold hold), docs, tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 361 tests
+    - command: cargo nextest run -p lotar-core
+      result: passed
+      reason: 198 tests
+    - command: cargo nextest run -E 'package(lotar-lib) & test(/queue|agent|usage|job|worker|config|hold/)'
+      result: failed
+      reason: 627 of 628 passed; dev892_release_merge_done_test also fails on main (DEV-972)
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: Merge agent/DEV-987 with the full suites; afterwards watch lotar agent queue for 'waiting for a free <provider> slot' while a hold lifts
+- date: 2026-12-02T05:59:30.658637+00:00
+  author: claude
+  text: 'Also found 2026-12-01 ~21:58 PST. The owner said: "we have a few tasks waiting for codex credits. We right now have 100% available so they shouldn''t be stuck". lotar''s codex hold still ran until 12-08 in every tasks directory, and `lotar usage` still showed the 21:15Z `rejected` reading. Nothing checks again whether credit has come back. The chief of staff released the hold by hand in 8 tasks directories (`lotar agent queue hold codex --until <now>`), and 6 codex reviews started and ran. Done here also means: a hold of more than a few hours is checked against the provider''s current usage (a cheap probe or reading), and the hold lifts once usage is available again. STD-467 covers the manual reset in credit.ts.'
+- date: 2026-12-02T21:08:46.156915+00:00
+  author: codex
+  text: |-
+    Review: blocking at `ae2586ccd`. A hold can still release a burst across repos, and a fresh Codex reset can still leave jobs waiting.
+
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1564` counts a snapshot under the individual queue’s lock. Two repo workers can each take three Codex jobs before either writes an active record. `agent_job_service.rs:551` then starts the taken entries without checking the cap again. Reserve slots under a machine-wide lock shared by workers and serve. Add a regression that releases two repos at once.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:7554` resolves a T3 project’s default only during a usage hold. With open queues, T3 jobs defaulting to Codex count as `t3` beside explicitly routed `codex` jobs. Older T3 records also fall back to the runner at `provider_gate.rs:89`. Count the actual provider at admission and recover it from existing records where available.
+    - `crates/lotar-agent/src/services/provider_gate.rs:48` needs a used percent. Codex still writes only a percent-less rejection at `agent_job_service.rs:7028`, so the injected 92% test passes while real Codex jobs can start until the provider rejects one. Feed the gate a real Codex window reading and cover that input path.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:945` adds reading-derived holds beside saved holds. Saved usage holds survive even a newer allowed reading (`agent_queue_service.rs:1000`). Six-hour expiry only affects derived holds. Add the bounded recheck requested in comment #2 and release the affected managed holds across repos when current usage confirms recovery. STD-467 supplies a manual release.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1232` consumes a provider slot in the queue preview before checking worktree capacity or a ticket’s running job. A job that cannot start can make the next job falsely report a full provider. Match dispatch’s slot accounting and test the CLI/API wait reason.
+    - The fix session first ran the new regressions after implementing the gate. Capture a failing-before run for the rework. The integration failure reproduces DEV-972’s existing `Merging` versus `Done` assertion, whose test and automation are identical to `main`.
+  report:
+    commits:
+    - hash: ae2586ccd
+      what: reviewed provider gate
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -p lotar-core -E 'test(/dev987|provider_gate|provider_usage|declared_alias|usage_hold|t3_default/)'
+      result: passed
+      reason: 10 passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev771|dev763|dev892_release_merge_done|config_validation_test/)'
+      result: failed
+      reason: 28 passed, known DEV-972 assertion failed (Merging vs Done)
+    - command: npm test
+      result: not_run
+      reason: full suite reserved for merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suite reserved for merge (DEV-797)
+    next: Rework machine-wide admission and long-hold rechecks, then return for review with failing-before regressions for the affected dispatch paths.
+- date: 2026-12-02T21:21:24.059469+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:21:26.620579+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:21:29.228781+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:45:39.328103+00:00
+  author: claude
+  text: |-
+    I reworked the change for every finding in review #3 and comment #2. The fixes are amended into the branch commit.
+
+    1. **Burst across repos.** Provider slots now live in one machine-wide ledger, `provider-slots.json` next to the queue, under a file lock. The queue worker (`dequeue_startable`), serve's in-process queue and direct starts all take their slot in the ledger before a job starts. A slot is freed when its job ends, when the job doesn't start, when its process is gone, or 30 minutes after it was taken if no running job claimed it. Regression: `dev987_two_repositories_released_at_once_share_the_limit`, where two repos' workers are released at once and take 3 jobs together.
+    2. **Real provider.** The T3 default provider is now resolved whenever the gate is on, not only during a hold. A record that lacks `provider` gets it back in this order: request, then profile, then model maker (gpt/codex → codex; claude/opus/sonnet/haiku/fable → claude), then runner. The T3 project-default cache now lasts 30 s instead of 2 s, since every worker tick reads it. Tests: `dev987_a_t3_default_job_counts_on_the_default_provider` (integration), plus a unit test for an older record.
+    3. **Codex readings.** lotar now reads Codex's own windows: the last `token_count` event in the newest `$CODEX_HOME/sessions/.../rollout-*.jsonl`, at most once a minute. These readings carry a used percent and a reset, so the 90% threshold applies to Codex too. Test: `codex_session_windows_become_readings`.
+    4. **Bounded recheck and release.** A saved usage hold now lifts in every tasks folder once a reading with room is more than 2 minutes newer than both the hold's start and the provider's last at-limit reading. This only applies to a hold that an at-limit reading backs. An operator's `lotar agent queue hold` set for low credit while no reading shows the limit stays until its deadline. If no such reading comes, one held job tries the provider every 3 hours (`recheck_at`) and the others wait for its result. Tests: `a_newer_reading_with_room_lifts_a_hold_the_limit_backs`, `an_operators_hold_without_a_limit_reading_stays`, plus queue tests for the long hold and for a newer reading.
+    5. **Preview.** The preview now takes a provider slot only after the ticket's running job, the hold and the job-slot or host checks, the same order dispatch uses. Taken entries count as starting. The DEV-771 preview test was updated to match.
+    6. **Failing before.** The new regressions were run against `ae2586ccd` before the fix, and 7 of them failed. The DEV-972 failure (`dev892_release_merge_done_test`) also happens on main and is not covered here.
+
+    `docs/help/agent.md` (Provider gate) and `docs/help/usage.md` (Codex session readings) describe the new behaviour. The REST shape is unchanged: `recheck_at` is only in the queue's state file. I found nothing in the guidance that needed correcting.
+  report:
+    commits:
+    - hash: 0d61a8e93
+      what: machine-wide provider slots, real provider counted, Codex session readings, usage holds lift on recovery, preview order fixed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 370 of 370
+    - command: cargo nextest run -p lotar-lib -E 'test(/dev987|dev503|t3_|usage|queue|provider|hold|worker|dev604|dev835|dev956/)'
+      result: passed
+      reason: 199 of 199, after cargo build
+    - command: npm test
+      result: not_run
+      reason: the full suites are left for the merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: left for the merge (DEV-797)
+    next: 'Merge job: run the full suites and fast-forward agent/DEV-987'
+- date: 2026-12-02T21:45:58.144563+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:46:18.837814+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:49:40.211884+00:00
+  author: codex
+  text: |-
+    Review: blocking at `0d61a8e93`. A saved hold can survive fresh reset evidence, and starting jobs can still lose their provider reservations.
+
+    - `crates/lotar-agent/src/services/provider_gate.rs:69` requires the earlier at-limit reading to still exist. `provider_usage.rs:309` replaces it when the same account and window reports room. In an isolated CLI run, a saved Codex hold backed by `seven_day` at 92% stayed visible in `lotar agent queue` after a newer 4% reading replaced it. Save the triggering account, window and reading time on the hold and use those to confirm recovery. A reading for another window or account can currently clear a hold even when its triggering window has no evidence of recovery.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1632` drops a fresh threshold hold when a saved hold exists for the same provider. At the three-hour recheck, the worker can start a job despite a current over-threshold reading. The recheck allowance is also per tasks folder, so multiple repos can probe the same provider before any result comes back. Keep the threshold in force at dispatch and coordinate rechecks per provider across repos.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:6411` unregisters a finishing job before releasing its slot. A worker in another process can admit a replacement for the ticket in that gap. `provider_gate.rs:193` then deletes the replacement's reservation by ticket key before its active record exists, letting another repo exceed the cap. Release only the reservation held by the finishing job, and test the handoff between processes.
+    - Read the branch diff and touched-file history, the ticket and prior reviews, DEV-972 and DEV-771, and the provider-limit and check decisions. Verified the fix log recorded seven failing-before regressions. The 124 targeted checks passed on the rework. No minor tickets filed.
+  report:
+    commits:
+    - hash: 0d61a8e93
+      what: reviewed provider gate rework
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -p lotar-lib -p lotar-core -E 'test(/dev987|dev503|provider_gate|provider_usage|dev771|dev763|config_validation_test|usage_hold/)'
+      result: passed
+      reason: 124 passed
+    - command: isolated lotar agent queue saved-hold reset scenario
+      result: failed
+      reason: the saved hold outlived a newer reading for the same window
+    - command: npm test
+      result: not_run
+      reason: full suite reserved for merge under DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: full suite reserved for merge under DEV-797
+    next: Keep the merge blocked. Fix saved-hold recovery and probe admission, and bind slot release to the reservation owner. Add regressions for those paths.
+- date: 2026-12-02T21:56:30.025484+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:56:32.093473+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:56:35.670549+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:03:55.361351+00:00
+  author: claude
+  text: |-
+    Fixed all three findings of review #10 (which read HEAD `0d61a8e93`); amended into `86d362b7a`.
+
+    - **Saved hold survives a reset.** A saved hold now stores the reading it waits for in `limit` (account, window, read time), taken from the provider's newest at-limit reading when `lotar agent queue hold` sets it. It lifts when a reading for that account and window has room, more than 2 min after the hold and the account's last at-limit reading. A replaced at-limit reading no longer matters. A reading for another window or account doesn't lift it, and a hold with no limit reading stays until its deadline. Regressions:
+      - `dev987_a_saved_hold_lifts_when_its_window_recovers` (your 92% → 4% `seven_day` case; a `five_hour` reading with room doesn't lift)
+      - `a_newer_reading_for_the_held_window_lifts_the_hold`
+      - `a_limit_without_a_window_lifts_on_any_window_with_room`
+    - **Recheck vs. threshold, recheck per repo.** The gate's threshold hold now stays in force at dispatch beside a saved hold on the same provider. Covered both in `dequeue_startable` and in serve's `take_held_try`. The 3-hour check is claimed per provider in the machine-wide ledger (`provider-slots.json`, `rechecks`). The ledger is locked before the queue, as before. A tasks folder whose check another folder took moves its `recheck_at` to the ledger's next time. Regression: `dev987_a_recheck_keeps_the_threshold_and_is_one_per_provider`. It covers both cases: no start at 92%, and the second repo waits for the first repo's check.
+    - **Release deletes a replacement's slot.** `provider_gate::release` now removes only this process's reservation for the ticket. A finishing job also passes its start time, so a slot the ticket's next job took after that stays. Regression: `dev987_an_ending_job_releases_only_its_own_slot`. Cases covered: the next job's slot stays, another process's slot stays, its own slot goes.
+    - Docs: `docs/help/agent.md` (Provider gate, and the `limit`/`recheck_at` fields in CLI JSON `pauses`). The REST shape is unchanged.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 86d362b7a
+      what: saved holds remember their limit reading, rechecks keep the threshold and are one per provider, an ending job releases only its own slot
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 374 of 374
+    - command: cargo nextest run -p lotar-lib -E 'test(/dev987|dev503|t3_|usage|queue|provider|hold|worker|dev604|dev835|dev956/)'
+      result: passed
+      reason: 199 of 199, after cargo build
+    - command: npm test
+      result: not_run
+      reason: the full suites are left for the merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: left for the merge (DEV-797)
+    next: Review again, then the merge job runs the full suites
+- date: 2026-12-02T22:04:11.731281+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:04:31.785388+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:09:33.480153+00:00
+  author: codex
+  text: |-
+    Review: blocking at `86d362b7a`. Existing holds can outlive a reset, fresh Codex readings can be missed or hidden, and a new test breaks Windows CI.
+
+    - `crates/lotar-agent/src/services/provider_gate.rs:74`: A saved hold from before this upgrade has no `limit`. Recovery ignores it forever, including after a recheck publishes a reading with room. In scratch state, a hold written by the installed CLI stayed open under the branch CLI after a newer 4% weekly reading. Recover provenance for old holds where the saved deadline and prior rejection identify the provider/window, and let a confirmed recovery release them. Cover a hold written in the old format.
+    - `crates/lotar-agent/src/services/provider_usage.rs:179`: A newer session containing only `session_meta` hides a fresh rate-limit event in another session. In an empty usage store, `lotar usage` gave zero readings with that file present and showed `seven_day` at 92% after it was removed. The queue can admit Codex jobs over the threshold. Use the newest valid events across recent session files, with a bounded search.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1855`: The shared queue view hides a threshold hold when a saved hold names the same provider, even when the threshold still blocks dispatch after the saved hold ends. With a one-hour saved hold and a 92% weekly reading resetting in two days, `waits_for` reported only the one-hour deadline. Report the effective deadline and the threshold reason in the CLI and API.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:2927`: The slot-release test uses `std::os::unix::process::parent_id()` in an unconditional test module. Windows CI compiles it via `cargo check --all-targets --all-features`. Keep the portable assertions and gate the Unix PID fixture, or use a portable live-process fixture.
+    - Reviewed the branch diff, touched-file history, prior reviews, DEV-972, DEV-771 and the owner decisions. The fix log records failing-before regressions for the earlier rework. Lint and all 197 targeted tests passed on this revision. No minor tickets filed.
+  report:
+    commits:
+    - hash: 86d362b7a
+      what: reviewed provider gate rework
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -p lotar-lib -p lotar-core -E 'test(/dev987|dev503|t3_|provider_gate|provider_usage|dev771|dev763|config_validation_test|usage_hold|dev604|dev835|dev956/)'
+      result: passed
+      reason: 197 passed
+    - command: isolated lotar agent queue legacy-hold reset
+      result: failed
+      reason: same-window 4% reading left the pre-upgrade hold visible
+    - command: isolated lotar agent queue overlapping holds
+      result: failed
+      reason: reported the earlier saved deadline and omitted 92% seven_day
+    - command: isolated lotar usage with a newer session lacking token_count
+      result: failed
+      reason: hid the fresh 92% reading
+    - command: Windows cargo check --profile ci --all-targets --all-features
+      result: not_run
+      reason: macOS review host, Unix-only reference confirmed in source
+    - command: npm test
+      result: not_run
+      reason: full suite reserved for merge under DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: full suite reserved for merge under DEV-797
+    next: Fix the four findings and return for review with regressions for the three CLI scenarios.
+- date: 2026-12-02T22:09:42.605887+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' skipped on DEV-987. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:30:06.668567+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T21:21:23.049446+00:00.'
+- date: 2026-12-02T22:30:10.411140+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T21:21:25.658204+00:00.'
+- date: 2026-12-02T22:30:10.965162+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T21:21:28.325370+00:00.'
+- date: 2026-12-02T22:30:30.891001+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T21:45:57.310011+00:00.'
+- date: 2026-12-02T22:30:31.417053+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T21:46:18.078308+00:00.'
+- date: 2026-12-02T22:30:51.843780+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T21:56:29.356358+00:00.'
+- date: 2026-12-02T22:30:52.587715+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T21:56:31.539416+00:00.'
+- date: 2026-12-02T22:30:53.167856+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T21:56:34.182661+00:00.'
+- date: 2026-12-02T22:30:59.490032+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T22:04:10.322423+00:00.'
+- date: 2026-12-02T22:31:00.199767+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T22:04:30.685749+00:00.'
+- date: 2026-12-02T22:31:04.805939+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-02T22:31:05.542721+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' ran on DEV-987 after `lotar trust`: its run command was skipped at 2026-12-02T22:09:42.298880+00:00.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeffa743185c73bd3a45f2ecbac129b9676ea91af3558dddd74989be5d1e28255
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30476ffcbb289b7b7f99ab11f179ef04e8713420e44f388e1726d649ab05cfa6
+description: |-
+  Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
+
+  Found: he reset the Codex limit by hand ~11:00 PST 2026-12-01 (one reset left in 24 days). When the hold lifted ~12:42 PST, ~10 Codex jobs started at once across the repos (Mac load ~470), and Codex's weekly limit was gone again by 13:15 PST (21:15Z, reset 12-08 11:23 PST). Nothing paces starts per provider or watches the weekly window before it runs out.
+
+  Done: lotar limits how many jobs run at once per provider across all tasks directories (a setting, default small) and, from the provider's usage readings (lotar usage, seven_day and five_hour), stops starting new jobs on a provider near its limit (a threshold in config) and routes work with a fallback to the other provider. lotar agent queue says why a job waits. A test: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude.
+
+  ## Done when
+
+  - [x] Config `agent.provider_gate` (global config): `max_parallel_jobs` (default 3) and `max_used_percent` (default 90); `0` turns each off. Documented in `docs/help/agent.md`.
+  - [x] Per-provider limit: the queue worker and `lotar serve`'s in-process queue start no job on a provider while `max_parallel_jobs` jobs run on it, counted on this machine across every tasks directory (job records of all repos, also jobs on agent hosts: they spend the same limit), plus the jobs this pass already took. Both this limit and `agent.worktree.max_parallel_jobs` apply; the lower one wins.
+  - [x] Usage threshold: a `lotar usage` reading with a used percent at or over `max_used_percent` and a reset time in the future holds new jobs on that provider until the reset, like a usage hold: jobs whose profile has `usage_fallback` (not reviews) start on the fallback provider; the others wait. Running jobs go on.
+  - [x] A `rejected` reading without a percent (a paused job's) does not hold: a hand reset would otherwise keep the provider waiting a week (owner's words above). A reading older than 6 hours does not hold either, so a hand reset is picked up by the next job's reading.
+  - [x] `lotar agent queue` (and the API's `waits_for`) says why: "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)" or "waiting for the codex usage hold until <reset>: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)".
+  - [x] A usage file that can't be read holds nothing.
+  - [x] Tests: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude; a rejected or stale reading holds nothing.
+tags:
+- review-returned
+- review-returned-twice
+history:
+- at: 2026-12-02T03:50:40.973604+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T04:13:14.872103+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T04:13:15.922403+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeffa743185c73bd3a45f2ecbac129b9676ea91af3558dddd74989be5d1e28255
+- at: 2026-12-02T04:15:42.925173+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
+
+      Found: he reset the Codex limit by hand ~11:00 PST 2026-12-01 (one reset left in 24 days). When the hold lifted ~12:42 PST, ~10 Codex jobs started at once across the repos (Mac load ~470), and Codex's weekly limit was gone again by 13:15 PST (21:15Z, reset 12-08 11:23 PST). Nothing paces starts per provider or watches the weekly window before it runs out.
+
+      Done: lotar limits how many jobs run at once per provider across all tasks directories (a setting, default small) and, from the provider's usage readings (lotar usage, seven_day and five_hour), stops starting new jobs on a provider near its limit (a threshold in config) and routes work with a fallback to the other provider. lotar agent queue says why a job waits. A test: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude.
+    new: |-
+      Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
+
+      Found: he reset the Codex limit by hand ~11:00 PST 2026-12-01 (one reset left in 24 days). When the hold lifted ~12:42 PST, ~10 Codex jobs started at once across the repos (Mac load ~470), and Codex's weekly limit was gone again by 13:15 PST (21:15Z, reset 12-08 11:23 PST). Nothing paces starts per provider or watches the weekly window before it runs out.
+
+      Done: lotar limits how many jobs run at once per provider across all tasks directories (a setting, default small) and, from the provider's usage readings (lotar usage, seven_day and five_hour), stops starting new jobs on a provider near its limit (a threshold in config) and routes work with a fallback to the other provider. lotar agent queue says why a job waits. A test: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude.
+
+      ## Done when
+
+      - [ ] Config `agent.provider_gate` (global config): `max_parallel_jobs` (default 3) and `max_used_percent` (default 90); `0` turns each off. Documented in `docs/help/agent.md`.
+      - [ ] Per-provider limit: the queue worker and `lotar serve`'s in-process queue start no job on a provider while `max_parallel_jobs` jobs run on it, counted on this machine across every tasks directory (job records of all repos, also jobs on agent hosts: they spend the same limit), plus the jobs this pass already took. Both this limit and `agent.worktree.max_parallel_jobs` apply; the lower one wins.
+      - [ ] Usage threshold: a `lotar usage` reading with a used percent at or over `max_used_percent` and a reset time in the future holds new jobs on that provider until the reset, like a usage hold: jobs whose profile has `usage_fallback` (not reviews) start on the fallback provider; the others wait. Running jobs go on.
+      - [ ] A `rejected` reading without a percent (a paused job's) does not hold: a hand reset would otherwise keep the provider waiting a week (owner's words above). A reading older than 6 hours does not hold either, so a hand reset is picked up by the next job's reading.
+      - [ ] `lotar agent queue` (and the API's `waits_for`) says why: "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)" or "waiting for the codex usage hold until <reset>: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)".
+      - [ ] A usage file that can't be read holds nothing.
+      - [ ] Tests: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude; a rejected or stale reading holds nothing.
+- at: 2026-12-02T04:30:33.938641+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
+
+      Found: he reset the Codex limit by hand ~11:00 PST 2026-12-01 (one reset left in 24 days). When the hold lifted ~12:42 PST, ~10 Codex jobs started at once across the repos (Mac load ~470), and Codex's weekly limit was gone again by 13:15 PST (21:15Z, reset 12-08 11:23 PST). Nothing paces starts per provider or watches the weekly window before it runs out.
+
+      Done: lotar limits how many jobs run at once per provider across all tasks directories (a setting, default small) and, from the provider's usage readings (lotar usage, seven_day and five_hour), stops starting new jobs on a provider near its limit (a threshold in config) and routes work with a fallback to the other provider. lotar agent queue says why a job waits. A test: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude.
+
+      ## Done when
+
+      - [ ] Config `agent.provider_gate` (global config): `max_parallel_jobs` (default 3) and `max_used_percent` (default 90); `0` turns each off. Documented in `docs/help/agent.md`.
+      - [ ] Per-provider limit: the queue worker and `lotar serve`'s in-process queue start no job on a provider while `max_parallel_jobs` jobs run on it, counted on this machine across every tasks directory (job records of all repos, also jobs on agent hosts: they spend the same limit), plus the jobs this pass already took. Both this limit and `agent.worktree.max_parallel_jobs` apply; the lower one wins.
+      - [ ] Usage threshold: a `lotar usage` reading with a used percent at or over `max_used_percent` and a reset time in the future holds new jobs on that provider until the reset, like a usage hold: jobs whose profile has `usage_fallback` (not reviews) start on the fallback provider; the others wait. Running jobs go on.
+      - [ ] A `rejected` reading without a percent (a paused job's) does not hold: a hand reset would otherwise keep the provider waiting a week (owner's words above). A reading older than 6 hours does not hold either, so a hand reset is picked up by the next job's reading.
+      - [ ] `lotar agent queue` (and the API's `waits_for`) says why: "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)" or "waiting for the codex usage hold until <reset>: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)".
+      - [ ] A usage file that can't be read holds nothing.
+      - [ ] Tests: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude; a rejected or stale reading holds nothing.
+    new: |-
+      Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
+
+      Found: he reset the Codex limit by hand ~11:00 PST 2026-12-01 (one reset left in 24 days). When the hold lifted ~12:42 PST, ~10 Codex jobs started at once across the repos (Mac load ~470), and Codex's weekly limit was gone again by 13:15 PST (21:15Z, reset 12-08 11:23 PST). Nothing paces starts per provider or watches the weekly window before it runs out.
+
+      Done: lotar limits how many jobs run at once per provider across all tasks directories (a setting, default small) and, from the provider's usage readings (lotar usage, seven_day and five_hour), stops starting new jobs on a provider near its limit (a threshold in config) and routes work with a fallback to the other provider. lotar agent queue says why a job waits. A test: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude.
+
+      ## Done when
+
+      - [x] Config `agent.provider_gate` (global config): `max_parallel_jobs` (default 3) and `max_used_percent` (default 90); `0` turns each off. Documented in `docs/help/agent.md`.
+      - [x] Per-provider limit: the queue worker and `lotar serve`'s in-process queue start no job on a provider while `max_parallel_jobs` jobs run on it, counted on this machine across every tasks directory (job records of all repos, also jobs on agent hosts: they spend the same limit), plus the jobs this pass already took. Both this limit and `agent.worktree.max_parallel_jobs` apply; the lower one wins.
+      - [x] Usage threshold: a `lotar usage` reading with a used percent at or over `max_used_percent` and a reset time in the future holds new jobs on that provider until the reset, like a usage hold: jobs whose profile has `usage_fallback` (not reviews) start on the fallback provider; the others wait. Running jobs go on.
+      - [x] A `rejected` reading without a percent (a paused job's) does not hold: a hand reset would otherwise keep the provider waiting a week (owner's words above). A reading older than 6 hours does not hold either, so a hand reset is picked up by the next job's reading.
+      - [x] `lotar agent queue` (and the API's `waits_for`) says why: "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)" or "waiting for the codex usage hold until <reset>: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)".
+      - [x] A usage file that can't be read holds nothing.
+      - [x] Tests: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude; a rejected or stale reading holds nothing.
+- at: 2026-12-02T04:30:44.871863+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T04:30:45.515078+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-972"]}'
+- at: 2026-12-02T04:30:59.172142+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T05:59:30.658637+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:08:46.156915+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:08:53.821380+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-02T21:09:04.266806+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-02T21:21:24.059469+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:21:25.306250+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T21:21:26.620579+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:21:29.228781+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:21:42.199173+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30476ffcbb289b7b7f99ab11f179ef04e8713420e44f388e1726d649ab05cfa6
+- at: 2026-12-02T21:45:39.328103+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:45:39.842538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-972"]}'
+    new: '{"related":["DEV-972","DEV-771"]}'
+- at: 2026-12-02T21:45:58.144563+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:45:59.555733+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:46:18.837814+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:49:40.211884+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:49:45.014490+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-blocked
+- at: 2026-12-02T21:49:53.221345+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-returned, review-blocked
+    new: review-returned, review-returned-twice
+- at: 2026-12-02T21:56:30.025484+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:56:31.348605+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T21:56:32.093473+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:56:35.670549+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:03:55.361351+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:04:11.731281+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:04:13.674942+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T22:04:31.785388+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:09:33.480153+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:09:36.757088+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: review-returned, review-returned-twice, review-blocked
+- at: 2026-12-02T22:09:42.135477+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: review-returned, review-returned-twice, review-blocked
+    new: review-returned, review-returned-twice
+- at: 2026-12-02T22:09:42.605887+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:06.668567+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:10.411140+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:10.965162+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:30.891001+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:31.417053+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:51.843780+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:52.587715+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:53.167856+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:59.490032+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:00.199767+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:04.805939+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:05.542721+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T23:13:24.706959+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-972","DEV-771"]}'
+    new: '{"related":["DEV-972","DEV-771","DEV-1010"]}'
+- at: 2026-12-02T23:13:32.756909+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-972","DEV-771","DEV-1010"]}'
+    new: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010"]}'

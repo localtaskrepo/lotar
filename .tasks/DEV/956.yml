@@ -5,12 +5,13 @@ type: Feature
 reporter: claude
 assignee: codex
 created: 2026-11-30T01:38:22.138922+00:00
-modified: 2026-12-01T16:02:10.973898+00:00
+modified: 2026-12-03T02:26:31.841430+00:00
 relationships:
   related:
   - standards:STD-418
   - DEV-957
   - DEV-963
+  - DEV-1004
 comments:
 - date: 2026-11-30T09:03:46.561050+00:00
   author: claude
@@ -303,3 +304,9 @@ history:
   - field: relationships
     old: '{"related":["standards:STD-418","DEV-957"]}'
     new: '{"related":["standards:STD-418","DEV-957","DEV-963"]}'
+- at: 2026-12-03T02:26:31.841430+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-418","DEV-957","DEV-963"]}'
+    new: '{"related":["standards:STD-418","DEV-957","DEV-963","DEV-1004"]}'

@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-27T23:01:50.414518+00:00
-modified: 2026-11-29T22:18:45.688060+00:00
+modified: 2026-12-02T21:39:03.416849+00:00
 relationships:
   related:
   - DEV-778
   - DEV-841
   - DEV-901
   - DEV-940
+  - DEV-1003
 comments:
 - date: 2026-11-27T23:09:06.311916+00:00
   author: claude
@@ -218,3 +219,9 @@ history:
   - field: relationships
     old: '{"related":["DEV-778","DEV-841","DEV-901"]}'
     new: '{"related":["DEV-778","DEV-841","DEV-901","DEV-940"]}'
+- at: 2026-12-02T21:39:03.416849+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-778","DEV-841","DEV-901","DEV-940"]}'
+    new: '{"related":["DEV-778","DEV-841","DEV-901","DEV-940","DEV-1003"]}'

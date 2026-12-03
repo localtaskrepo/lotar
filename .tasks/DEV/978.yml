@@ -1,0 +1,3986 @@
+title: 'Agent hosts: send jobs to the host when the memory gate holds or CPU load is high'
+status: HelpNeeded
+priority: High
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-01T19:57:12.620125+00:00
+modified: 2026-12-03T03:04:50.842353+00:00
+relationships:
+  depends_on:
+  - standards:STD-493
+  blocks:
+  - DEV-999
+  related:
+  - DEV-901
+  - DEV-977
+  - DEV-950
+  - DEV-983
+  - DEV-999
+  - DEV-1000
+  - DEV-797
+  - DEV-1007
+  - DEV-988
+  - DEV-991
+  - DEV-1008
+comments:
+- date: 2026-12-01T20:08:43.722045+00:00
+  author: claude
+  text: 'Owner 2026-12-01 ~12:05 PST: dyson is switched on for lotar now (standards 162764ed). The Mac''s memory gate has held all new jobs since 19:35Z (26 queued), and none of them can go to dyson until this ticket lands: it is the one that matters now; DEV-977 is no longer blocking.'
+- date: 2026-12-01T20:27:36.129688+00:00
+  author: claude
+  text: |-
+    Held Mac now sends host-eligible jobs to the agent host; CPU load holds new local jobs.
+
+    - Memory gate also holds while the 5-minute load average is over `agent.memory_gate.max_load_per_core` × cores (default 4: 56 on 14 cores; now 68-70 on this Mac, 85-105 on 2026-12-01 with 7 jobs). 0 turns it off. Same settle time, hold log and `lotar agent queue holds` as memory holds.
+    - While the memory or disk gate holds, the queue worker (`dequeue_startable`), a direct start and `lotar serve`'s own queue place a job whose profile has `host` on it (hours, `max_jobs`, wake as for full slots); others wait. Merge jobs still pass the disk gate here.
+    - Wait reasons now read `waiting for memory or CPU: …` (queue, list-jobs, status feed).
+    - Docs: `docs/help/agent.md` (Agent hosts, Memory gate, Disk gate), `config-reference.md`, `serve.md`; `view/api/types.ts`.
+    - Not tested end to end: a positive host placement under a hold (needs a fake ssh host in the queue tests); the placement call is the one full slots already use.
+  report:
+    commits:
+    - hash: ff4cc5cd6
+      what: host placement while gates hold, CPU load in the memory gate, docs, tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 359/359
+    - command: cargo nextest run -p lotar-lib -p lotar-core (dev623, dev837, dev881, config, queue, memory)
+      result: failed
+      reason: 386/387; watcher_reports_config_edits_and_ignores_internal_files fails alone too, a file-watcher/SSE test this change doesn't touch (same failure noted on DEV-311, DEV-585)
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, merge, then a patch release (the ticket's last item)
+- date: 2026-12-01T20:51:40.392524+00:00
+  author: codex
+  text: |-
+    Review: blocking. A failed remote setup can start a job on the Mac while its CPU, memory or disk gate still holds.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4366` falls back through `wait_for_mac_slot` at line 4705. With a free local slot, a job sent to Dyson because of a hold runs locally as soon as remote setup fails, for example if the branch push fails. Keep it queued or waiting until both the applicable gate and slot allow local work, and show the gate reason while it waits.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1206` returns the local gate reason before checking the host. A job waiting through Dyson's quiet hours or a full host reports only the Mac hold, despite the wait-reason behavior described in `docs/help/agent.md:613`. Include the host reason for eligible jobs using a status check that cannot wake the host.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:2147` tests only profiles without a host. Add a fake-host regression that shows an eligible job dispatching while local slots are free and the gate holds, a Mac-only job staying queued, and remote setup failure keeping the runner off the Mac until the gate opens.
+    - Reviewed `main...ff4cc5cd6`, touched-file history, DEV-978 comments, DEV-901 and DEV-977, and the Dyson hours in standards `162764ed`. DEV-978 comment #1 supersedes the rollout dependency on DEV-977. The patch release is pending merge.
+    - `npm ci`, lint and targeted nextest checks passed. The watcher test that failed in the fix run passed in both review selections. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: ff4cc5cd6
+      what: reviewed gate-based host placement and CPU holds
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (gates, host placement helpers, queue)
+      result: passed
+      reason: 32/32
+    - command: cargo nextest run --cargo-profile dev --workspace (DEV-623, DEV-837, DEV-881, watcher)
+      result: passed
+      reason: 6/6
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -p lotar-core (dev623, dev837, dev881, config, queue, memory)
+      result: passed
+      reason: 387/387
+    - command: Full suites and smoke
+      result: not_run
+      reason: merge gates
+    - command: Gate-held host dispatch end to end
+      result: not_run
+      reason: no existing integration test and no live Dyson job started in review
+    next: Keep remote setup failures behind the local gates, show the host wait reason, and add fake-host regression coverage. Patch release follows merge.
+- date: 2026-12-01T21:12:04.878517+00:00
+  author: claude
+  text: |-
+    Fixed the three review findings; amended as `7b7e08056`.
+
+    - **Failed host setup ran on a held Mac:** `wait_for_mac_slot` now waits for the memory/CPU gate and (non-merge) disk gate, not only a slot, via `mac_wait_reason` in `agent_job_service.rs`. Job log: `Waits for memory or CPU on this Mac: …`, noted once per kind.
+    - **Host reason missing under a hold:** `entries_wait_for` now appends the host's reason for host-eligible entries (`…; dyson: quiet hours until 09:00`, `…; dyson: 1 of max_jobs 1 running`) or says `starting on dyson…`. It uses `place(…, may_wake: false)`, so a listing never wakes the host; the queue worker and starts still wake as before.
+    - **Fake-host regression:** test-only `agent_hosts::fake_host` / `fake_probe` (hosts come only from the home config, which tests ignore). New tests: `while_the_mac_is_held_entries_with_a_host_go_there_and_others_wait` (host entry dispatches with free local slots under a hold, Mac-only entry stays, host full and asleep reasons) and `a_job_whose_host_setup_failed_waits_for_the_gate_not_only_a_slot`.
+    - Docs: `docs/help/agent.md` Agent hosts (placement reasons, failed setup waits for the gates).
+  report:
+    commits:
+    - hash: 7b7e08056
+      what: host placement under holds; gate check after a failed host setup; host wait reasons; fake-host tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 361 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(dev623) | test(dev881)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again; then the patch release
+- date: 2026-12-01T21:13:12.094547+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261201T211218.460Z-98 (review-after-claude) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261201T211218.460Z-98 why.'
+- date: 2026-12-02T03:57:00.749201+00:00
+  author: claude
+  text: |-
+    Review: passes. All three findings from codex's review (#3) are fixed in `7b7e08056`; nothing blocks the merge.
+
+    - **Failed host setup:** `wait_for_mac_slot` → `mac_wait_reason` (`agent_job_service.rs:4705`) now waits for the memory/CPU gate and the disk gate (merge jobs skip the disk gate), not only for a slot. Covered by `a_job_whose_host_setup_failed_waits_for_the_gate_not_only_a_slot`.
+    - **Host reason under a hold:** `entries_wait_for` adds the host's reason with `place(…, may_wake: false)`, so listing the queue never wakes the host. The worker, `start_job` and `process_pending_queue` still wake it. Covered by `while_the_mac_is_held_entries_with_a_host_go_there_and_others_wait`: with free local slots, the host entry dispatches, the Mac-only entry stays, and the listing shows both the "host full" and "host asleep" reasons.
+    - **Every start path:** I checked all three (queue worker `dequeue_startable`, `start_job`, `process_pending_queue`). Each sends a host-eligible job to the host under a hold and keeps other jobs queued. When a placement doesn't start, it is released (`release` in `start_job` and in `process_pending_queue`, `take_reserved` in the worker).
+    - **CPU default:** the limit is 4 × cores, which is 56 on this Mac. At review the 5-minute load average was 47.9 (1-minute 59.4) on 14 cores, so the 1-minute spike didn't hold the queue, as intended. A load of 85-105 holds. `0` turns the load reading off.
+    - **Docs agree:** `agent.md` (Agent hosts, Memory gate, Disk gate), `config-reference.md`, `serve.md` and `view/api/types.ts` match the code. `.tasks/config.yml` sets only `max_swap_percent`, so the default of 4 applies here.
+    - No guidance correction; no durable finding.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 361/361
+    - command: cargo nextest run -p lotar-lib -p lotar-core -E 'test(/dev623|dev881|dev837|memory|queue|config/)'
+      result: passed
+      reason: '387/387, the watcher test that failed in #2 included'
+    - command: npm test
+      result: not_run
+      reason: the merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge, then the patch release (the ticket's last item)
+- date: 2026-12-02T05:39:23.829045+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  65.696s] 2006/2743 tests run: 2005 passed, 1 failed, 0 skipped
+            FAIL [   0.123s] (1993/2743) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1734 filtered out; finished in 0.10s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (508396431) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 737/2743 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-978` onto `main` (`f1cad40c71c7`): `6d2eeeede8a8`
+    - Waited 84 min for the machine's check lock, held by lotar's merge checks of FND-49 in /Users/mallox/Development/.lotar-worktrees/foundera/FND-49 (pid 13768), since 03:56 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-02T06:06:22.744042+00:00
+  author: claude
+  text: |-
+    Not merged: smoke fails because macOS `fseventsd` is stuck at 100% CPU, not because of the DEV-978 code.
+
+    - **LoTaR's test failure was on main:** `8863f0822` (DEV-950) changed the "Merge agent lifecycle" rule so a merged ticket stays `Merging` + `live-pending`, but `dev892_release_merge_done_test` still expected `Done`. Fixed the test in `2379be474`.
+    - `npm run -s test:agent`: 2743/2743 passed after `watcher_reports_config_edits_and_ignores_internal_files` joined the serial `wall-clock` group (`390798faf`; it failed under load and passed alone 3×). The first run's `sse_project_changed_emitted_on_fs_change`, already in that group, passed alone 3×.
+    - `npm run -s lint:agent`: passed on `390798faf`.
+    - `npm run -s smoke`: 3 runs, a different spec each time, every one waiting for file-change events: `ui.panel-outside-edits`, then `ui.sse-reactivity` + `ui.agent-jobs`, then `ui.releases`. `ui.sse-reactivity` and `ui.agent-jobs` fail even alone now.
+    - `fseventsd` (pid 539) stayed at 100-120% CPU through 8 minutes of sampling (`top -l … | grep fseventsd`) while load was only 5-10. File-watcher events are late, so watcher tests time out. DEV-978 changes no watcher or serve code, only a queue-reason string in `status_feed.rs`.
+    - Restarting `fseventsd` takes sudo, so I left it.
+  report:
+    commits:
+    - hash: 2379be474
+      what: DEV-892 merge test expects Merging + live-pending (DEV-950's rule)
+    - hash: 390798faf
+      what: config watcher test joins the nextest wall-clock group
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: a different file-watcher spec each run while macOS fseventsd sits at 100% CPU
+    next: Restart fseventsd (or reboot), then the merge reruns smoke and fast-forwards
+- date: 2026-12-02T06:06:23.867663+00:00
+  author: claude
+  text: |-
+    Smoke fails only because macOS fseventsd is stuck at 100% CPU. How should DEV-978's merge go on?
+
+    Options:
+    - retry: I restarted fseventsd (sudo killall fseventsd) or rebooted; rerun smoke and merge (recommended)
+    - land: merge without smoke (lint and test:agent passed)
+    - wait: leave it for now
+  question:
+    options:
+    - key: retry
+      label: I restarted fseventsd (sudo killall fseventsd) or rebooted; rerun smoke and merge
+    - key: land
+      label: merge without smoke (lint and test:agent passed)
+    - key: wait
+      label: leave it for now
+    recommended: retry
+- date: 2026-12-02T06:08:59.412785+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure, not the work: it continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Smoke fails only because macOS `fseventsd` (pid 539) sits at 100% CPU and delivers no file events (still true at triage: `top -l 2 | grep fseventsd`).
+    - The owner's fix (`sudo killall fseventsd` or a restart) is tracked in standards STD-493; its "Done when" check is the Node `fs.watch` test.
+    - Answers to #9: option `retry` applies once STD-493 is done; no decision is needed from the owner here. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T06:09:00.663657+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T06:09:01.715676+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T06:10:18.712976+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:10:18.845643+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:11:53.768476+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), see #10. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md). Retry the live step after the merge, once STD-493 is done.
+  answer:
+    to: 2026-12-02T06:10:18.845643+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), see #10. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md). Retry the live step after the merge, once STD-493 is done.'
+- date: 2026-12-02T06:15:50.791792+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure, not the work: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Smoke fails only because macOS `fseventsd` is stuck; the owner's restart is tracked in STD-493 (its check passed only some runs, so still open).
+    - Answers to #9 (`retry`) apply once STD-493 is done; no decision needed from the owner here. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T06:15:52.063939+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T06:15:53.004255+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T06:21:57.296899+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:21:57.402185+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:22:16.635198+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:21:57.402185+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T06:26:10.091082+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure, not the work: it continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Code, lint and `test:agent` are green; only smoke fails, because macOS `fseventsd` delivers no file events (STD-493, owner-only restart).
+    - Nothing else is asked of the owner here; option `retry` of #9 applies after STD-493. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T06:26:11.259765+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T06:26:12.189041+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T06:31:03.197013+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:31:03.295307+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:31:30.844308+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15 and #21; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:31:03.295307+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15 and #21; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T06:36:11.678058+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:36:11.917523+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:36:47.908760+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15, #21 and #27; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:36:11.917523+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15, #21 and #27; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T06:40:52.768382+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:40:52.899578+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:41:24.007530+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage (its check gave 1, 1, 0). Same answer as #15, #21, #27 and #30; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:40:52.899578+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage (its check gave 1, 1, 0). Same answer as #15, #21, #27 and #30; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T06:46:30.246071+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure again: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - The live step's question (#32) only repeats the merge wait; answers #15, #21, #27, #30, #33 were all `live-wait`, so it needs no owner decision.
+    - Merge waits for smoke, which needs `fseventsd`; STD-493's check gave 2, 1, 1 at triage (all above 0), so the live run can close it and the merge carries on.
+    - Option `retry` of #9 applies then. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T06:46:31.333799+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T06:46:32.247987+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T06:50:49.955629+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:50:50.537087+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:51:37.099274+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15, #21, #27, #30 and #33; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:50:50.537087+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15, #21, #27, #30 and #33; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T07:01:28.239594+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure again: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke is open: macOS `fseventsd` (pid 539) still sits at 100% CPU at triage and delivers no file events; the owner's restart is tracked in STD-493.
+    - Option `retry` of #9 applies then; no owner decision is needed here. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T07:01:29.430954+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T07:01:30.400983+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T07:06:49.578759+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:06:49.736830+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:11:47.369031+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15 to #39; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T07:06:49.736830+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15 to #39; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T07:16:05.868788+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure again: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke fails: macOS `fseventsd` delivers no file events; the owner's restart is tracked in STD-493 (still open at triage).
+    - Live-step question #44 answered `live-wait` in #45; option `retry` of #9 applies after STD-493. No owner decision needed. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T07:16:07.176560+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T07:16:08.151120+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T07:20:59.801279+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:21:00.175630+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:21:37.260914+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd pid 539 at 100% CPU, smoke fails), still open at triage. Same answer as #15 to #45; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T07:21:00.175630+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd pid 539 at 100% CPU, smoke fails), still open at triage. Same answer as #15 to #45; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T07:21:39.910763+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke fails: macOS `fseventsd` (pid 539) still at 100% CPU, no file events; the owner's restart is in STD-493.
+    - Live-step question #50 answered `live-wait`; option `retry` of #9 applies after STD-493. No owner decision needed.
+- date: 2026-12-02T07:21:41.115845+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T07:21:42.139322+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T07:26:05.852319+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:26:06.012461+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:27:04.936136+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15 to #51; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T07:26:06.012461+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #15 to #51; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T07:27:07.546564+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke fails: macOS `fseventsd` delivers no file events; the owner's restart is in STD-493 (still open at triage).
+    - Live-step question #56 answered `live-wait`; option `retry` of #9 applies after STD-493. No owner decision needed.
+- date: 2026-12-02T07:27:09.334860+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T07:27:10.399911+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T07:31:53.072997+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:31:53.616272+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:32:30.003376+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd pid 539 at 130% CPU, 3 fs.watch probes just printed 0, 0, 0), still open at triage. Same answer as #15 to #57; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T07:31:53.616272+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd pid 539 at 130% CPU, 3 fs.watch probes just printed 0, 0, 0), still open at triage. Same answer as #15 to #57; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T07:37:06.819256+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke fails: macOS `fseventsd` delivers no file events; the owner's restart is in STD-493 (still open).
+    - Live-step question #62 answered `live-wait` in #63; option `retry` of #9 applies after STD-493. No owner decision needed.
+- date: 2026-12-02T07:37:08.047857+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T07:37:09.074387+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T07:41:03.892160+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:41:04.205023+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:41:25.271242+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, needs the owner's restart), still open at triage. Same answer as #63; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T07:41:04.205023+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, needs the owner''s restart), still open at triage. Same answer as #63; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T07:45:59.305406+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:45:59.501648+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:48:13.316838+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, owner's restart), still open at triage. Same answer as #68; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T07:45:59.501648+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, owner''s restart), still open at triage. Same answer as #68; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T07:48:18.283469+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke fails: macOS `fseventsd` delivers no file events; the owner's restart is in STD-493 (still open).
+    - Live-step question #70 answered `live-wait`; option `live-retry` applies after STD-493. No owner decision needed.
+- date: 2026-12-02T07:48:20.905802+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T07:48:21.971557+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T07:51:05.222332+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:51:05.353949+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:52:32.443748+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd pid 539 still at 101% CPU after 14 days; fs.watch probes pass only some runs), still open at triage. Same answer as #15 to #72; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T07:51:05.353949+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd pid 539 still at 101% CPU after 14 days; fs.watch probes pass only some runs), still open at triage. Same answer as #15 to #72; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T07:52:35.488871+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke fails: macOS `fseventsd` (pid 539) still at 100% CPU; the owner's restart is in STD-493 (still open).
+    - Live-step question #77 answered `live-wait`; option `retry` of #9 applies after STD-493. No owner decision needed.
+- date: 2026-12-02T07:52:36.660760+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T07:52:37.862246+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T07:55:20.268600+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:55:20.435631+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:56:02.819187+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #78; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T07:55:20.435631+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #78; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T08:11:42.552177+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke fails: macOS `fseventsd` delivers no file events; 3 `fs.watch` probes just printed 0, 0, 1 (STD-493 still open).
+    - Answer to #9 is `retry` after STD-493; no owner decision needed here. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T08:11:44.012076+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T08:11:45.409477+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T08:15:17.366360+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:15:17.586852+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:20:50.880378+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck; fs.watch probes passed 1, 2, 2 just now but the ticket is still open and they failed in earlier runs). Same answer as #84; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T08:15:17.586852+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck; fs.watch probes passed 1, 2, 2 just now but the ticket is still open and they failed in earlier runs). Same answer as #84; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T08:28:08.042631+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke fails: macOS `fseventsd` delivers no file events; the owner's restart is tracked in STD-493 (still open).
+    - Answer to #9 is `retry` once STD-493 is done; no owner decision needed here. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T08:28:13.346836+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T08:28:15.647607+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T08:30:20.760077+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:30:20.915243+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:32:19.861873+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #90; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T08:30:20.915243+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #90; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T08:32:23.178363+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Only smoke fails: macOS `fseventsd` delivers no file events; the owner's restart is tracked in STD-493 (still open).
+    - Live-step question #95 answered `live-wait`; option `retry` of #9 applies after STD-493. No owner decision needed.
+- date: 2026-12-02T08:32:24.716921+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T08:32:25.747575+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T08:37:07.699948+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:37:07.836265+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:39:52.179474+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #96; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T08:37:07.836265+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #96; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T08:44:08.743217+00:00
+  author: triage
+  text: |-
+    Waits for standards:STD-493 (fseventsd stuck); no owner decision needed here.
+
+    - The open question #9 (retry, land, wait) is the same case as live-wait #102: smoke fails only while `fseventsd` is stuck.
+    - STD-493 is the owner's ticket for it (restart the Mac or `sudo killall fseventsd`); its check printed `0 0 2` just now, so it is still broken.
+    - This ticket is Blocked on it and continues when it is done ("Prerequisites done"), then the merge reruns smoke. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T08:44:09.995463+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T08:44:11.051005+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T08:45:58.507331+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:45:58.636045+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:47:38.128159+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #102; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T08:45:58.636045+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #102; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T10:00:55.400037+00:00
+  author: triage
+  text: |-
+    Waits for standards:STD-493 (fseventsd stuck); no owner decision needed here.
+
+    - Smoke fails only while macOS `fseventsd` delivers no file events; STD-493 is the owner's restart ticket (still open, its check passed only some runs).
+    - Blocked again: it continues when STD-493 is done ("Prerequisites done"), then `retry` of #9 applies. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T10:00:58.486043+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T10:01:00.576990+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T10:07:45.842055+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:07:45.949573+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:08:08.127145+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #108; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T10:07:45.949573+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #108; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T10:08:10.492767+00:00
+  author: triage
+  text: |-
+    Waits for standards:STD-493 (fseventsd stuck); no owner decision needed here.
+
+    - Smoke fails only while macOS `fseventsd` delivers no file events; STD-493 is the owner's restart ticket (still open).
+    - Blocked again: it continues when STD-493 is done ("Prerequisites done"), then `retry` of #9 applies. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T10:08:11.563303+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T10:08:12.363306+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T10:10:34.051008+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:10:34.159640+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:11:14.252586+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #114; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T10:10:34.159640+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #114; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T10:11:16.800410+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure, not the work: it continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Smoke fails only while macOS `fseventsd` delivers no file events; STD-493 is the owner's restart ticket (still open). Then `retry` of #9 applies.
+- date: 2026-12-02T10:11:18.406476+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T10:11:19.442287+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T10:16:51.037255+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:16:51.161329+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:21:29.322808+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd pid 539 still at 99% CPU, smoke fails). Same answer as #120; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T10:16:51.161329+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd pid 539 still at 99% CPU, smoke fails). Same answer as #120; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T10:42:02.623310+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure: continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Smoke fails only while macOS `fseventsd` delivers no file events; the restart is the owner's step in STD-493 (still open). Then `retry` of #9 applies.
+    - Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T10:42:03.890464+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T10:42:04.824965+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T10:45:14.909081+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:45:15.094075+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:45:50.757645+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #126; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T10:45:15.094075+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #126; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T10:52:06.008628+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:52:06.111270+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:52:27.108235+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #132; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T10:52:06.111270+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #132; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T10:55:25.291936+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:55:25.610849+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:55:58.310431+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #135; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T10:55:25.610849+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #135; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T11:02:07.471085+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (owner restarts the Mac so `fseventsd` delivers file events); continues when it is done ("Prerequisites done").
+
+    - Question #9 option `retry` applies then. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T11:02:08.768546+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T11:02:09.914222+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T11:06:56.957877+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:06:57.078349+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:07:18.129614+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #138; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T11:06:57.078349+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open. Same answer as #138; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T11:11:21.218363+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (owner restarts the Mac so `fseventsd` delivers file events); continues when it is done ("Prerequisites done").
+
+    - Code, lint and `test:agent` are green; only smoke fails. Option `retry` of #9 applies then. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T11:11:22.413072+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T11:11:23.260506+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T11:18:08.051275+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:18:08.189172+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:18:32.022123+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #144; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T11:18:08.189172+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails), still open at triage. Same answer as #144; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T11:27:42.163975+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:27:42.294245+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:28:07.777086+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails), still open at triage. Same answer as #150; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T11:27:42.294245+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails), still open at triage. Same answer as #150; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T11:30:36.933889+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:30:37.073479+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:36:41.223301+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails), still open at triage. Same answer as #153; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T11:30:37.073479+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails), still open at triage. Same answer as #153; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T11:41:38.740791+00:00
+  author: triage
+  text: 'Blocked on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails); its Done-when check still fails at triage (0 events, 3 runs). Option retry of #9 applies once it is done. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T11:41:40.180216+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T11:41:41.353798+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T11:46:47.289503+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:46:47.406931+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:47:09.872465+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails), still open at triage. Same answer as #156; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T11:46:47.406931+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails), still open at triage. Same answer as #156; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T11:56:57.871341+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (owner restarts the Mac); continues when it is done ("Prerequisites done").
+
+    - Its check still fails at triage: 0 events on 3 runs, `fseventsd` at 139% CPU, 18 GB.
+    - Code, lint and `test:agent` are green; only smoke fails. Option `retry` of #9 applies then. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T11:56:59.188770+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T11:57:00.126676+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T12:02:05.880048+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T12:02:06.048004+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T15:00:56.694014+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: still blocked on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails). Same answer as before; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T12:02:06.048004+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: still blocked on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails). Same answer as before; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T15:07:03.355424+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (owner restarts the Mac); continues when it is done ("Prerequisites done").
+
+    - Smoke fails only because macOS `fseventsd` delivers no file events; STD-493 is still open at triage.
+    - Option `retry` of #9 applies after it. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T15:07:04.836375+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T15:07:05.763226+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T15:12:30.162682+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T15:12:30.329227+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T15:50:37.252128+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: still blocked on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails). Same answer as #168; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T15:12:30.329227+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: still blocked on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails). Same answer as #168; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T15:56:56.157460+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (owner restarts the Mac); continues when it is done ("Prerequisites done").
+
+    - Code, lint and `test:agent` are green; only smoke fails because `fseventsd` (pid 539, 99.5% CPU) delivers no file events.
+    - STD-493's check printed `0`, `0`, `0` at triage. Option `retry` of #9 applies after it. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T15:56:57.527406+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T15:56:58.403226+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T16:01:10.627330+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:01:10.744665+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:01:43.929684+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Infra, not a decision: the merge still waits on standards:STD-493 (owner restarts the Mac). The check there fails: fs.watch probe printed 0 at 2026-12-02 16:0x UTC while fseventsd sits stuck. Owner 2026-11-15 infra rule (docs/decisions/2026-11-15-inbox-triage.md); same answer as #174.
+  answer:
+    to: 2026-12-02T16:01:10.744665+00:00
+    choice:
+    - live-wait
+    note: 'Infra, not a decision: the merge still waits on standards:STD-493 (owner restarts the Mac). The check there fails: fs.watch probe printed 0 at 2026-12-02 16:0x UTC while fseventsd sits stuck. Owner 2026-11-15 infra rule (docs/decisions/2026-11-15-inbox-triage.md); same answer as #174.'
+- date: 2026-12-02T16:06:41.293251+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:06:41.418737+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:07:06.742411+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: still blocked on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails), open at triage. Same answer as #180; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T16:06:41.418737+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: still blocked on standards:STD-493 (owner restarts the Mac; fseventsd delivers no file events, smoke fails), open at triage. Same answer as #180; retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T16:18:42.044731+00:00
+  author: triage
+  text: |-
+    Blocked on the infrastructure, not the work: it continues when standards:STD-493 is done ("Prerequisites done").
+
+    - Code, lint and `test:agent` are green; only smoke fails because macOS `fseventsd` (pid 539, 99.6% CPU) delivers no file events.
+    - The owner's restart is tracked in STD-493; option `retry` of #9 applies after it. Infra rule, owner 2026-11-15 (`docs/decisions/2026-11-15-inbox-triage.md`).
+- date: 2026-12-02T16:18:44.363422+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T16:18:45.556832+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-978 yet. DEV-978 waits for standards:STD-493.'
+- date: 2026-12-02T16:22:01.678223+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:22:01.799739+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:22:39.623635+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails); its check still prints 0 at triage (3 of 3 runs). Same answer as #15, #21, #180, #183. Retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T16:22:01.799739+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet: the merge waits on standards:STD-493 (fseventsd stuck, smoke fails); its check still prints 0 at triage (3 of 3 runs). Same answer as #15, #21, #180, #183. Retry the live step after the merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T20:39:25.919598+00:00
+  author: triage
+  text: |-
+    Answer: retry (I restarted fseventsd (sudo killall fseventsd) or rebooted; rerun smoke and merge)
+
+    STD-493 is Done (2026-12-02): fseventsd restarted, the fs.watch check prints above 0 (2 at triage). Rerun smoke and merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:06:23.867663+00:00
+    choice:
+    - retry
+    note: 'STD-493 is Done (2026-12-02): fseventsd restarted, the fs.watch check prints above 0 (2 at triage). Rerun smoke and merge. Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T20:41:54.206897+00:00
+  author: claude
+  text: |-
+    Smoke passes now that fseventsd is fixed; the branch is ready for the merge.
+
+    - `fseventsd` at 0.6% CPU (was pegged at 100%); load average 50-54 on 14 cores
+    - `npm run smoke` on `390798faf`: 119 files, 416 tests passed, 96.7s
+    - No code changes and no new commit: the branch head is still `390798faf`
+  report:
+    checks:
+    - command: npm run smoke
+      result: passed
+      reason: 119 files, 416 tests, 96.7s
+    next: 'Merge agent: rerun the merge checks and land agent/DEV-978'
+- date: 2026-12-02T21:19:15.716614+00:00
+  author: codex
+  text: |-
+    Review: blocking. Hosted jobs can bypass a Mac hold or get stuck after the hold clears.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:7471` places a queued serve job using current host config, but line 7514 passes the job's saved config to `run_job`. If a host was added while the job waited, line 4153 can't find it in the saved config and silently discards the placement. The job runs on the held Mac without reaching the gate check at line 4366. Carry the resolved host into launch, or send a missing host through gated fallback. Test a host added while a serve job waits under a CPU hold.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4350` releases the host assignment and line 4364 registers the job as local before waiting. `crates/lotar-agent/src/services/agent_queue_service.rs:1690` excludes only the job asking for a slot. With a one-slot local limit and two host setups that fail during the same hold, each waiter counts the other as occupying the sole slot. Neither can run after the gate opens. Keep fallback jobs queued until they can claim a real local slot, and test that both jobs finish in sequence.
+    - Reviewed `main` (`f1cad40c7`) to `390798faf`, touched-file history, DEV-978 comments, DEV-901, DEV-977, DEV-950, DEV-983, STD-493 and the owner config in standards `162764ed`. Dyson's 09:00–21:00 Pacific window is preserved. The patch release follows integration, and DEV-978 comment #1 records that DEV-977 no longer blocks rollout.
+    - `2379be474` matches the DEV-950 merge lifecycle rule. `.config/nextest.toml:46` serializes the watcher test identified in comment #8, consistent with DEV-797. That check change's handoff lacks the `Predicts`, `Must not change` and `Check on` lines (STD-390).
+    - `npm ci`, lint, diff whitespace check and all 41 targeted tests passed. The current fallback test checks one wait reason and misses both cases above.
+    - Minor follow-ups filed and linked: DEV-999 skips the disabled load sample, and DEV-1000 avoids waking the host for a paused job that cannot start.
+  report:
+    commits:
+    - hash: 390798faf
+      what: reviewed host placement, CPU gate, and merge verification changes
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run -s test:rust:agent -- -E targeted filter
+      result: passed
+      reason: 41 tests across memory, hosts, both regressions, disk, status, merge lifecycle and config watcher
+    - command: Full suites and smoke
+      result: not_run
+      reason: merge checks; comment 191 records 416 smoke passes on this head
+    - command: Live Dyson and the two fallback scenarios
+      result: not_run
+      reason: findings traced in code, no live dispatch during review
+    next: Fix hosted fallback admission and add regressions for host config changes and two failed setups at a one-slot local limit. Patch release follows integration.
+- date: 2026-12-02T21:42:53.507692+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:42:56.610506+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:42:58.814575+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:47:43.927208+00:00
+  author: claude
+  text: |-
+    Fixed both review findings (#192); amended into `3786b6743`, branch still on `f1cad40c7`.
+
+    - **Host added while a job waited:** `run_job` now reads the placed host through `placed_host` (`agent_job_service.rs`): the job's saved config, else the current one. A host gone from both is a failed setup, so the job takes the gated fallback (`wait_for_mac_slot`) instead of running on the held Mac. Test: `a_host_added_while_the_job_waited_is_read_from_the_current_config`.
+    - **Two failed host setups at one slot:** fallback jobs go into `MAC_WAITERS` and hold no Mac slot until `claim_mac_slot` takes one under that lock; `mac_slot_wait_reason` excludes every waiter, not only the asking job (`agent_queue_service.rs`). Test: `two_jobs_back_from_their_host_take_the_one_slot_in_turn` (both held, gate opens, first claims, second waits for a slot, then runs).
+    - Other processes still count a waiting job's record (host none) as a Mac slot: conservative; jobs run in one `lotar serve` process.
+    - Docs: `docs/help/agent.md` Agent hosts → Worktree says waiting jobs start in turn and what a removed host does.
+  report:
+    commits:
+    - hash: 3786b6743
+      what: amended feature commit, both review findings fixed
+    - hash: 1412cca3f
+      what: merge lifecycle test, unchanged (rebased onto the amend)
+    - hash: 9ce6848ad
+      what: nextest wall-clock group, unchanged (rebased onto the amend)
+    checks:
+    - command: npm run -s test:rust:agent -- -E 'test(host) | test(mac_slot) | test(held) | test(memory_gate) | test(slot)'
+      result: passed
+      reason: 105 tests, both new regressions included
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check
+      result: passed
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: Live dyson fallback
+      result: not_run
+      reason: no live dispatch in a fix job
+    next: Review again; the patch release follows integration
+- date: 2026-12-02T21:47:58.643253+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:48:21.521829+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:51:34.622958+00:00
+  author: codex
+  text: |-
+    Review: blocking. Host fallback can still deadlock across processes, and launch can use a different host from the one that passed admission.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4358` stores fallback waiters only in this process, then line 4366 writes an ordinary local active record. `crates/lotar-agent/src/services/agent_queue_service.rs:823` and line 1702 count records from every process and exclude only the waiters known to the caller. With one Mac slot, if `lotar serve` and its detached queue worker each have a failed hosted job, each sees the other as occupying that slot. Both still wait after the gate opens. Persist the waiting state so every process excludes it, and claim the local slot under a shared lock. Test one fallback in each process.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4716` gives the saved host definition priority. Placement uses the current definition (`crates/lotar-agent/src/services/agent_hosts.rs:664`), but `crates/lotar-agent/src/services/agent_job_service/hosted.rs:190` uses the resolved SSH destination to set up the job. If a host keeps its name but its SSH target or T3 environment changes while a serve job waits, the new target passes admission and the job goes to the old one. Carry the admitted host definition into launch and cover an edited definition as well as a newly added host.
+    - Reviewed branch head `9ce6848ad` against `main` at `6f650be39`, including the full feature diff, touched-file history, ticket comments, related tickets, and the owner’s Dyson configuration. The intended window remains 09:00–21:00 Pacific. `STD-493` is Done. `DEV-983` still tracks delivery of hosted review verdicts.
+    - The merge lifecycle test matches the current main rule. The watcher change at `.config/nextest.toml:46` adds the named test to the serial group without removing coverage. Its handoff still lacks `Predicts`, `Must not change` and `Check on` (STD-390).
+    - Lint, formatting and all 108 targeted tests passed, including the two rework regressions. Those regressions exercise one process and a host absent from the saved config. Full suites and smoke remain merge checks. Existing minor follow-ups are DEV-999 and DEV-1000.
+  report:
+    commits:
+    - hash: 9ce6848ad
+      what: reviewed branch head, including feature rework 3786b6743 and merge test 1412cca3f
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npx --no-install prettier --check docs/help/agent.md
+      result: passed
+    - command: npm run -s test:rust:agent -- -E targeted filter
+      result: passed
+      reason: 108 tests
+    - command: Full suites and smoke
+      result: not_run
+      reason: merge checks
+    - command: Live Dyson and cross-process fallback
+      result: not_run
+      reason: review traced these paths without dispatching live jobs
+    next: Share fallback admission state across processes and launch with the host config used for placement. Add regressions for both scenarios. Patch release follows integration.
+- date: 2026-12-02T21:59:27.369850+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:59:28.368557+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:59:29.452564+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:02:55.062234+00:00
+  author: claude
+  text: |-
+    Fixed both review findings (#199); amended into `e18893bb9`, branch still on `f1cad40c7`.
+
+    - **Waiters across processes:** the waiting state is now a `<job>.macwait` marker next to the active-job records (`mark_mac_waiting`, `mac_waiting`, `clear_mac_waiting` in `agent_active_jobs.rs`; `unregister` removes it, dead owners' markers vanish). Every process leaves those jobs out of the Mac's slots, and `claim_mac_slot` claims under the shared file lock `lock_mac_slots`. The in-process `MAC_WAITERS` set is gone. Test `two_jobs_back_from_their_host_take_the_one_slot_in_turn` now has one waiting job owned by this process and one by another live process.
+    - **Host edited while a job waited:** `agent_hosts::place` records the definition it admitted each host with (`admitted`); `placed_host` launches with that, then the current config's, then the saved one's. Test `a_job_launches_with_the_host_definition_that_admitted_it` covers a host added meanwhile, one whose `ssh`/`t3_environment` changed, and one removed (gated fallback).
+    - Docs: `docs/help/agent.md` Agent hosts → Worktree updated to match.
+  report:
+    commits:
+    - hash: e18893bb9
+      what: 'amended feature commit, both findings of #199 fixed'
+    - hash: '173546845'
+      what: merge lifecycle test, unchanged (rebased onto the amend)
+    - hash: 668acb56f
+      what: nextest wall-clock group, unchanged (rebased onto the amend)
+    checks:
+    - command: npm run -s test:rust:agent -- -E 'test(host) | test(mac_slot) | test(held) | test(memory_gate) | test(slot) | test(queued_records) | test(active_jobs)'
+      result: passed
+      reason: 109 tests
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check
+      result: passed
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: Live dyson fallback
+      result: not_run
+      reason: no live dispatch in a fix job
+    next: Review again; the patch release follows integration
+- date: 2026-12-02T22:03:18.515696+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:04:07.447356+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:09:48.560480+00:00
+  author: codex
+  text: |-
+    Review: blocking. A job can launch on an unchecked host, and fallback can race a normal Mac start. Disk-held jobs still need local checkout space before they can reach the host.
+
+    - `crates/lotar-agent/src/services/agent_hosts.rs:674` overwrites the host definition by name before checking whether placement succeeds. Job A can be admitted on the old SSH target, then a later check for job B can store an edited target even when B is refused for quiet hours. A reads the overwritten entry at `agent_job_service.rs:4715` and uses it for setup. Carry the definition returned by successful placement in that job's reservation and assignment. Test an intervening refused placement under the same host name.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4745` locks only fallback claims. The durable worker selects a normal local start at `agent_queue_service.rs:1598` and dispatches it later at line 1072, outside that lock. If the worker takes the last slot while A is still setting up on its host, A can fail setup and claim that same slot before the worker publishes the local job. Admission and reservation need one shared lock across local starts. The normal counters at lines 808 and 1686 also still count fallback waiters. Test a normal start racing a fallback at a one-slot limit.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1597` dispatches under a disk hold, but `agent_job_service.rs:4203` first creates a local worktree and may clone its build output (lines 1917–1922). If the checkout hits `ENOSPC`, the job fails at line 4223 before contacting the host. Keep disk-held entries queued unless hosted setup can avoid the held volume. Test the dispatch path under a disk hold.
+    - Reviewed `668acb56f` against `main` (`6f650be39`), the three feature-branch commits, touched-file history, ticket comments and related decisions. Dyson's 09:00–21:00 Pacific window remains configured, STD-493 is Done, and the patch release follows integration. DEV-950's merge test matches the current main rule. The nextest watcher change preserves coverage. Its handoff lacks `Predicts`, `Must not change` and `Check on` (STD-390).
+    - Filed and linked DEV-1007 for the queue listing's wake call when slots are full. DEV-999 and DEV-1000 already track the other minor findings.
+  report:
+    commits:
+    - hash: 668acb56f
+      what: reviewed branch head
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npx --no-install prettier --check docs/help/agent.md docs/help/config-reference.md docs/help/serve.md view/api/types.ts
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run -s test:rust:agent -- -E targeted host, slots, holds, active jobs, status and merge filter
+      result: passed
+      reason: 110 tests
+    - command: node scripts/rust-test-runner.mjs --agent -E exact watcher and disk gate module (separate runs)
+      result: passed
+      reason: 2 tests
+    - command: node scripts/rust-test-runner.mjs --agent --test-threads 1 -E dev623_memory_gate_test module
+      result: failed
+      reason: all 3 assertions passed, but the runner found .lotar-test-scratch in both the normal and serialized grouped runs
+    - command: node scripts/rust-test-runner.mjs --agent -E exact dev623_memory_gate_test test (three separate runs)
+      result: passed
+      reason: all three individual runs cleared the temp guard
+    - command: Full suites and smoke
+      result: not_run
+      reason: merge checks under DEV-797
+    - command: Live Dyson and admission races
+      result: not_run
+      reason: findings traced in code without dispatching live jobs
+    next: Bind successful placements to jobs, share local slot reservation across the start paths, and keep the disk gate until hosted setup can avoid the held volume.
+- date: 2026-12-02T22:09:58.586165+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' skipped on DEV-978. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:30:25.387646+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T21:42:52.572202+00:00.'
+- date: 2026-12-02T22:30:29.765838+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T21:42:55.835904+00:00.'
+- date: 2026-12-02T22:30:30.339999+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T21:42:58.026764+00:00.'
+- date: 2026-12-02T22:30:31.967075+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T21:47:57.907387+00:00.'
+- date: 2026-12-02T22:30:32.482882+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T21:48:19.818142+00:00.'
+- date: 2026-12-02T22:30:54.499779+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T21:59:27.047767+00:00.'
+- date: 2026-12-02T22:30:55.232671+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T21:59:28.055081+00:00.'
+- date: 2026-12-02T22:30:56.347780+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T21:59:28.933625+00:00.'
+- date: 2026-12-02T22:30:58.264219+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T22:03:16.081911+00:00.'
+- date: 2026-12-02T22:30:58.830574+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T22:04:06.175155+00:00.'
+- date: 2026-12-02T22:31:06.505983+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-02T22:31:06.866353+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' ran on DEV-978 after `lotar trust`: its run command was skipped at 2026-12-02T22:09:58.275722+00:00.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8910c636587631dffeaaeed5b6fe5405da19560e64a28b00f4988897ac35f3b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29290a7fa513f58a33b8e98b3694774257dbd2f1519314311732db6bf30ca702
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17c93e88cb18817cc2eb81d514f0759f487689523f3e1b1e2377e2086b1a06c5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeef35ead962de5ead0704fdd46919dcb87a940f31bc07758c95021ba3ec65d27
+description: |-
+  Today a job goes to an agent host (DEV-901) only when this machine's slots (`max_parallel_jobs`) are full. The Mac's real limits are memory and CPU: on 2026-12-01 ~11:37 PST the load average was 85-105 on 14 cores with 7 jobs running, and the memory gate held every new job 19:35-19:41Z, including jobs dyson could have taken. CPU load doesn't count anywhere.
+
+  ## Owner's decisions
+  - 2026-11-26 (comment #5 on DEV-901): "I would prefer if the agents on the mac can decide if they want to turn on the extra machine for work or not based on the work load." Quiet hours: no wakes or new dyson jobs "after 9 pm and before 9am" Pacific.
+  - 2026-12-01 ~11:35 PST, chief of staff thread: "We should also look into when that can be an automatic trigger". Options picker: "lotar ticket": when memory is held or CPU load stays high, jobs that can run on dyson go there (waking it) instead of waiting; Mac-only jobs still wait.
+
+  ## Do
+  - [ ] While the memory gate holds (or the disk gate, if it fits), a job whose profile has a host goes to that host (within its hours, free `max_jobs`, waking it as for full slots) instead of waiting; other jobs wait as today.
+  - [ ] A CPU load gate for this machine: no new local job while the load average stays above a configurable multiple of the core count (pick a sensible default and measure it against this Mac's history, e.g. 1-minute vs 5-minute average, a settle time like the memory gate's); host-eligible jobs go to the host meanwhile. Queue and list-jobs say why, holds are logged like memory holds.
+  - [ ] Docs (agent.md: Agent hosts, Memory gate) and tests.
+  - [ ] Patch release.
+
+  Only the rollout waits on DEV-977 (a host limited to named repositories); the code does not.
+tags:
+- live-pending
+- review-returned
+- review-returned-twice
+history:
+- at: 2026-12-01T19:57:13.303810+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-901"]}'
+- at: 2026-12-01T20:08:43.722045+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T20:08:44.070208+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901"]}'
+    new: '{"related":["DEV-901","DEV-977"]}'
+- at: 2026-12-01T20:11:40.155413+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T20:11:43.011973+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8910c636587631dffeaaeed5b6fe5405da19560e64a28b00f4988897ac35f3b
+- at: 2026-12-01T20:27:36.129688+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T20:28:26.218484+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-01T20:51:40.392524+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-01T20:51:46.184420+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-01T20:51:50.668999+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-01T20:53:04.079091+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-01T21:05:40.744292+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29290a7fa513f58a33b8e98b3694774257dbd2f1519314311732db6bf30ca702
+- at: 2026-12-01T21:12:04.878517+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T21:12:17.278769+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-01T21:13:12.045976+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, job-paused
+- at: 2026-12-01T21:13:12.094547+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T03:48:08.590639+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-claude'
+- at: 2026-12-02T03:57:00.749201+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T03:57:10.234255+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-12-02T05:39:23.829045+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:06:22.744042+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:06:23.258732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-977"]}'
+    new: '{"related":["DEV-901","DEV-977","DEV-950"]}'
+- at: 2026-12-02T06:06:23.867663+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:06:39.224815+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, job-paused
+    new: live-pending
+- at: 2026-12-02T06:06:39.279711+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-02T06:08:55.897185+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-977","DEV-950"]}'
+    new: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950"]}'
+- at: 2026-12-02T06:08:56.686727+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:08:59.412785+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:09:00.227495+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T06:09:00.663657+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:09:01.715676+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:09:07.971763+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T06:10:18.712976+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:10:18.845643+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:10:19.011422+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T06:10:19.158416+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:11:53.768476+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:15:48.723135+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:15:50.791792+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:15:51.616691+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T06:15:52.063939+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:15:53.004255+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:21:57.296899+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:21:57.402185+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:21:57.534283+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T06:21:57.689148+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:22:16.635198+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:26:08.020637+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:26:10.091082+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:26:10.894359+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T06:26:11.259765+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:26:12.189041+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:31:03.197013+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:31:03.295307+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:31:03.417375+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T06:31:03.561635+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:31:30.844308+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:31:34.201642+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:31:37.697009+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T06:36:11.678058+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:36:11.917523+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:36:12.401628+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T06:36:12.815621+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:36:47.908760+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:36:48.413005+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:36:55.578817+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T06:40:52.768382+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:40:52.899578+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:40:53.261316+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T06:40:53.460471+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:41:24.007530+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:46:27.948081+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:46:29.815251+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: none
+- at: 2026-12-02T06:46:30.246071+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:46:30.969800+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: none
+    new: '@fix'
+- at: 2026-12-02T06:46:31.333799+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:46:32.247987+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:50:49.955629+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:50:50.537087+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:50:50.922781+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T06:50:51.452135+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:51:37.099274+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:01:26.154161+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:01:28.239594+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:01:29.042988+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T07:01:29.430954+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:01:30.400983+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:06:49.578759+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:06:49.736830+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:06:49.919718+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T07:06:50.088070+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:11:47.369031+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:16:03.012645+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:16:05.868788+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:16:06.784204+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T07:16:07.176560+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:16:08.151120+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:20:59.801279+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:21:00.175630+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:21:00.607455+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T07:21:01.382327+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:21:37.260914+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:21:37.671029+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:21:39.910763+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:21:40.715588+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T07:21:41.115845+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:21:42.139322+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:21:47.577331+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T07:26:05.852319+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:26:06.012461+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:26:06.388232+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T07:26:06.697964+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:27:04.936136+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:27:05.430386+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:27:07.546564+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:27:08.397299+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T07:27:09.334860+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:27:10.399911+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:31:53.072997+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:31:53.616272+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:31:53.994765+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T07:31:54.153898+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:32:30.003376+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:37:03.757174+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:37:05.998648+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: none
+- at: 2026-12-02T07:37:06.819256+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:37:07.634999+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: none
+    new: '@fix'
+- at: 2026-12-02T07:37:08.047857+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:37:09.074387+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:41:03.892160+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:41:04.205023+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:41:04.323367+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T07:41:04.869727+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:41:25.271242+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:41:25.688801+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:41:30.700196+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T07:45:59.305406+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:45:59.501648+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:45:59.640937+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T07:45:59.773086+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:48:13.316838+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:48:14.469651+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:48:18.283469+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:48:19.912444+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T07:48:20.905802+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:48:21.971557+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:48:26.756919+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T07:51:05.222332+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:51:05.353949+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:51:05.487485+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T07:51:05.628474+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:52:32.443748+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:52:33.220868+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:52:35.488871+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:52:36.263639+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T07:52:36.660760+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:52:37.862246+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:55:20.268600+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:55:20.435631+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:55:20.729515+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T07:55:20.867568+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:56:02.819187+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:38.503775+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:11:42.552177+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:43.515200+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:11:44.012076+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:45.409477+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:50.980020+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T08:15:17.366360+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:15:17.586852+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:15:17.915477+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T08:15:18.171188+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:17:12.231723+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950"]}'
+    new: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983"]}'
+- at: 2026-12-02T08:20:50.880378+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:04.868909+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:28:08.042631+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:10.875068+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:28:13.346836+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:15.647607+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:25.349374+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: none
+- at: 2026-12-02T08:28:27.864256+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: none
+- at: 2026-12-02T08:30:20.760077+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:30:20.915243+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:30:21.187688+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T08:30:21.316632+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:32:19.861873+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:32:20.681142+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:32:23.178363+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:32:24.285234+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:32:24.716921+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:32:25.747575+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:37:07.699948+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:37:07.836265+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:37:07.982582+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T08:37:08.133642+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:39:52.179474+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:44:06.471243+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:44:08.743217+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:44:09.567248+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:44:09.995463+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:44:11.051005+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:45:58.507331+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:45:58.636045+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:45:58.798276+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T08:45:58.965240+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:47:38.128159+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:00:50.429090+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:00:55.400037+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:00:57.899177+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:00:58.486043+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:01:00.576990+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:07:45.842055+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:07:45.949573+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:07:46.082412+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T10:07:46.221099+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:08:08.127145+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:08:08.656703+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:08:10.492767+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:08:11.198107+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:08:11.563303+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:08:12.363306+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:08:15.861253+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T10:10:34.051008+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:10:34.159640+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:10:34.337867+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T10:10:34.495061+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:11:14.252586+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:11:14.791852+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:11:16.800410+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:11:17.968015+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:11:18.406476+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:11:19.442287+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:16:51.037255+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:16:51.161329+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:16:51.375943+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T10:16:51.544377+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:21:29.322808+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:42:00.306551+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:42:02.623310+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:42:03.508944+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:42:03.890464+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:42:04.824965+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:45:14.909081+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:45:15.094075+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:45:15.241967+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T10:45:15.486948+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:45:50.757645+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:45:51.305332+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:45:58.371965+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T10:52:06.008628+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:52:06.111270+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:52:06.241767+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T10:52:06.374041+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:52:27.108235+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:52:31.206672+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:52:35.854076+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T10:55:25.291936+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:55:25.610849+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:55:25.987693+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T10:55:26.401160+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:55:58.310431+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:01:56.177252+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:02:06.971866+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T11:02:07.471085+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:02:08.365404+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T11:02:08.768546+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:02:09.914222+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:06:56.957877+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:06:57.078349+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:06:57.226128+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:06:57.359495+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:07:18.129614+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:11:19.230428+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:11:21.218363+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:11:22.009902+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T11:11:22.413072+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:11:23.260506+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:18:08.051275+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:18:08.189172+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:18:08.334654+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:18:08.487681+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:18:32.022123+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:21:16.619476+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:21:21.155505+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T11:27:42.163975+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:27:42.294245+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:27:42.440765+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T11:27:42.570538+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:28:07.777086+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:28:08.189418+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:30:36.933889+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:30:37.073479+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:30:37.284918+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:36:41.223301+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:41:38.740791+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:41:39.690570+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T11:41:40.127993+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:41:40.180216+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:41:41.353798+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:46:47.289503+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:46:47.406931+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:46:47.558045+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:46:47.709809+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:47:09.872465+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:56:55.303914+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:56:57.399041+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T11:56:57.871341+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:56:58.773528+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T11:56:59.188770+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:57:00.126676+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T12:02:05.880048+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T12:02:06.048004+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T12:02:06.235470+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T12:02:06.446733+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T15:00:56.694014+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:06:59.988946+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T15:07:03.355424+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:07:04.357078+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T15:07:04.836375+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:07:05.763226+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:07:13.473330+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T15:12:30.162682+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:12:30.329227+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:12:30.473669+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T15:12:30.637939+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T15:50:37.252128+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:56:54.118314+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T15:56:56.157460+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:56:57.096350+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T15:56:57.527406+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:56:58.403226+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:57:03.763206+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: none
+- at: 2026-12-02T15:57:06.746661+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: none
+- at: 2026-12-02T16:01:10.627330+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:01:10.744665+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:01:10.898725+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T16:01:11.027956+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:01:43.929684+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:01:44.375894+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:06:41.293251+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:06:41.418737+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:06:41.674376+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:07:06.742411+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:39.282416+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:18:42.044731+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:43.810825+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T16:18:44.363422+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:45.556832+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:50.603606+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T16:22:01.678223+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:22:01.799739+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:22:01.933236+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T16:22:02.227239+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:22:39.623635+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:39:25.919598+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:39:26.756103+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T20:39:30.758115+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-02T20:39:32.528214+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17c93e88cb18817cc2eb81d514f0759f487689523f3e1b1e2377e2086b1a06c5
+- at: 2026-12-02T20:41:54.206897+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:42:03.136782+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:16:09.979488+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983"]}'
+    new: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999"]}'
+- at: 2026-12-02T21:18:30.794100+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999"]}'
+    new: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000"]}'
+- at: 2026-12-02T21:19:15.716614+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:19:19.116854+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000"]}'
+    new: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797"]}'
+- at: 2026-12-02T21:19:27.309397+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, review-blocked
+- at: 2026-12-02T21:20:51.063294+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: live-pending, review-blocked
+    new: live-pending, review-returned
+- at: 2026-12-02T21:42:53.507692+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:42:55.557875+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T21:42:56.610506+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:42:58.814575+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:43:01.351405+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeef35ead962de5ead0704fdd46919dcb87a940f31bc07758c95021ba3ec65d27
+- at: 2026-12-02T21:47:43.927208+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:47:58.643253+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:48:00.087131+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:48:21.521829+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:51:34.622958+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:51:39.245509+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: live-pending, review-returned
+    new: live-pending, review-returned, review-blocked
+- at: 2026-12-02T21:51:44.607527+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: live-pending, review-returned, review-blocked
+    new: live-pending, review-returned, review-returned-twice
+- at: 2026-12-02T21:59:27.369850+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:59:27.909864+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T21:59:28.368557+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:59:29.452564+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:02:55.062234+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:03:18.515696+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:03:26.897119+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T22:04:07.447356+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:07:48.245108+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797"]}'
+    new: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007"]}'
+- at: 2026-12-02T22:09:48.560480+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:09:52.503311+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: live-pending, review-returned, review-returned-twice
+    new: live-pending, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-02T22:09:58.115451+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: live-pending, review-returned, review-returned-twice, review-blocked
+    new: live-pending, review-returned, review-returned-twice
+- at: 2026-12-02T22:09:58.586165+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:13:12.786341+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007"]}'
+    new: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988"]}'
+- at: 2026-12-02T22:16:59.101667+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988"]}'
+    new: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991"]}'
+- at: 2026-12-02T22:30:25.387646+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:29.765838+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:30.339999+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:31.967075+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:32.482882+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:54.499779+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:55.232671+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:56.347780+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:58.264219+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:58.830574+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:06.505983+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:06.866353+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:52:00.736579+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991"]}'
+- at: 2026-12-03T03:04:50.842353+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-999"],"related":["DEV-901","DEV-977","DEV-950","DEV-983","DEV-999","DEV-1000","DEV-797","DEV-1007","DEV-988","DEV-991","DEV-1008"]}'

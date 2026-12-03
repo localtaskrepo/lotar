@@ -1,15 +1,20 @@
 title: Disk-gate state is keyed by the tasks dir as given, not its canonical path (DEV-887 missed it)
-status: Reviewing
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-11-26T13:56:07.744941+00:00
-modified: 2026-12-01T16:50:54.657415+00:00
+modified: 2026-12-02T09:10:01.395832+00:00
 relationships:
   related:
   - DEV-837
   - DEV-887
+  - DEV-982
+  - DEV-950
+  - DEV-977
+  - DEV-988
+  - DEV-991
 comments:
 - date: 2026-11-28T21:16:54.355870+00:00
   author: claude
@@ -45,6 +50,94 @@ comments:
       result: not_run
       reason: merge runs them (DEV-797)
     next: Review, then merge
+- date: 2026-12-02T09:09:20.882502+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  61.603s] 2002/2739 tests run: 2001 passed, 1 failed, 0 skipped
+            FAIL [   0.122s] (1989/2739) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1734 filtered out; finished in 0.10s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (515648762) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 737/2739 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-898` onto `main` (`f1cad40c71c7`): `f75569cb84c8`
+    - The install `npm ci` passed
+    - Waited 26 min for the machine's check lock, held by lotar's merge checks of DEV-982 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-982 (pid 93819), since 08:32 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-02T09:09:54.434697+00:00
+  author: claude
+  text: |-
+    Not merged: `test:agent` fails on main itself, not on this branch's work.
+
+    - Failing test: `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket` expects `Done`, gets `Merging`
+    - Cause: `8863f0822` (DEV-950, on main) changed the "Merge agent lifecycle" rule in `.tasks/DEV/automation.yml`: a finished merge job now sets `Merging` + `live-pending`; the test copies that file and still expects `Done`
+    - This branch (`f75569cb8`) changes only `disk_gate.rs` and `memory_gate.rs`, so the same failure hits every merge (DEV-977, 978, 979, 982, 983)
+    - Fix is in review twice: DEV-988 and DEV-991 (duplicates); once one lands, this merge only needs a rerun
+    - The `.lotar-test-scratch` leftover is DEV-982
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: lotar's merge run
+    - command: npm run -s test:agent
+      result: failed
+      reason: dev892_release_merge_done_test, fails on main too (DEV-988)
+    - command: npm run -s smoke
+      result: not_run
+      reason: test:agent failed first
+- date: 2026-12-02T09:09:55.377355+00:00
+  author: claude
+  text: |-
+    Main's dev892 test fails (DEV-950 rule change); DEV-988/DEV-991 fix it. Retry this merge after one lands?
+
+    Options:
+    - wait: Retry the merge once DEV-988 lands
+    - drop991: Same, and close DEV-991 as a duplicate of DEV-988 (recommended)
+  question:
+    options:
+    - key: wait
+      label: Retry the merge once DEV-988 lands
+    - key: drop991
+      label: Same, and close DEV-991 as a duplicate of DEV-988
+    recommended: drop991
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b5e4f1925217a3d62ecd9cffe8cb8230f699509ad1be67a14453683ea74e5da
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb7225345e988ea049db748695c12c04996ee72af53357041bfd7646ef159ffb
@@ -60,7 +153,7 @@ description: |-
   - [ ] A test: a hold recorded with `.tasks` is read with the absolute path.
 tags:
 - health
-- job-paused
+- live-pending
 history:
 - at: 2026-11-26T13:56:08.340148+00:00
   actor: claude
@@ -120,3 +213,57 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-02T03:48:12.425939+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-claude'
+- at: 2026-12-02T04:55:25.428382+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-12-02T09:09:20.882502+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T09:09:21.461225+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-837","DEV-887"]}'
+    new: '{"related":["DEV-837","DEV-887","DEV-982"]}'
+- at: 2026-12-02T09:09:54.434697+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T09:09:54.765957+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-837","DEV-887","DEV-982"]}'
+    new: '{"related":["DEV-837","DEV-887","DEV-982","DEV-950","DEV-977","DEV-988","DEV-991"]}'
+- at: 2026-12-02T09:09:55.377355+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T09:10:01.346235+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, job-paused
+    new: health, live-pending
+- at: 2026-12-02T09:10:01.395832+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox

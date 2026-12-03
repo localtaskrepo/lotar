@@ -5,11 +5,12 @@ type: Chore
 reporter: mallox
 assignee: mallox
 created: 2026-09-06T11:10:31.848688+00:00
-modified: 2026-10-01T20:23:22.050976+00:00
+modified: 2026-12-01T20:44:48.646097+00:00
 relationships:
   related:
   - DEV-46
   - DEV-47
+  - DEV-981
   parent: DEV-53
 comments:
 - date: 2026-09-11T14:20:59.905749+00:00
@@ -177,3 +178,9 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-01T20:44:48.646097+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-46","DEV-47"],"parent":"DEV-53"}'
+    new: '{"related":["DEV-46","DEV-47","DEV-981"],"parent":"DEV-53"}'

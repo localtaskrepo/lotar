@@ -1,0 +1,75 @@
+title: 'server.serve: lotar config set refuses it although the docs list it as global-only'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T01:44:42.912831+00:00
+modified: 2026-12-03T03:10:38.119533+00:00
+relationships:
+  depends_on:
+  - DEV-997
+  related:
+  - DEV-997
+comments:
+- date: 2026-12-03T03:10:27.560407+00:00
+  author: claude
+  text: |-
+    Waits for DEV-997: `server.serve` exists only on its unmerged branch, so there is nothing on main to fix yet.
+
+    - `server_serve` is not on `main` (`6f650be39`); `28719ed34` is on no branch, `agent/DEV-997` is now `495867c00`, ticket HelpNeeded.
+    - Still broken there: `git show agent/DEV-997:crates/lotar-core/src/config/fields.rs` line 83 is `field("server_serve").aliases(&["server.serve"])`, no `.global()`.
+    - Fix once DEV-997 lands: add `.global()` on that line, plus tests for `config set server.serve all --global` (and refused at project scope), the server folder's `server.serve: []` overriding home, and an unknown repo name failing `lotar serve`.
+    - No commit on `agent/DEV-1012`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34c967ef54bd7751b422665e913ad69e95941f904ed2a2e2aec9f73b94c6a81
+description: |-
+  Found reviewing DEV-997 (`28719ed34`). `crates/lotar-core/src/config/fields.rs:83` registers `field("server_serve")` without `.global()`, so `lotar config set server.serve all --global` fails with "Canonical field 'server.serve' maps to 'server_serve' which is not settable for global configurations". `docs/help/config-reference.md` lists `server.serve` with `server.port` and `server.public_url` as global-only keys, which `config set --global` accepts.
+
+  Also untested from DEV-997's Done when (checked by hand in review, behaves as documented): the server folder's `server.serve: []` turning off a home value, and an unregistered name failing startup.
+
+  Done when:
+  - [ ] `lotar config set server.serve <list|all> --global` writes the server folder's config; a project-scope set is refused.
+  - [ ] Tests cover the server folder's `server.serve` overriding home (including `[]`) and an unknown repo name failing `lotar serve`.
+tags:
+- backend
+- waits
+history:
+- at: 2026-12-03T01:44:44.197614+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T03:09:57.753976+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T03:09:58.959379+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34c967ef54bd7751b422665e913ad69e95941f904ed2a2e2aec9f73b94c6a81
+- at: 2026-12-03T03:10:26.661209+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997"]}'
+    new: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'
+- at: 2026-12-03T03:10:27.507360+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, waits
+- at: 2026-12-03T03:10:27.560407+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:10:38.119533+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

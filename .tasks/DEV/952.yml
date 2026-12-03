@@ -1,16 +1,20 @@
 title: Comments render Mermaid diagrams
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-01T17:34:34.945946+00:00
+modified: 2026-12-03T03:09:04.742392+00:00
 relationships:
   depends_on:
   - standards:STD-451
   related:
   - DEV-951
+  - DEV-274
+  - DEV-969
+  - DEV-297
+  - DEV-992
 comments:
 - date: 2026-11-30T23:45:19.720755+00:00
   author: automation
@@ -95,6 +99,206 @@ comments:
       result: not_run
       reason: the merge runs the full suites (DEV-797)
     next: review on another model, then merge; merges cleanly with agent/DEV-951
+- date: 2026-12-01T21:13:36.069605+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261201T211327.223Z-106 (review-after-claude) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261201T211327.223Z-106 why.'
+- date: 2026-12-02T03:50:28.307532+00:00
+  author: claude
+  text: |-
+    Review blocked at 646e089b2.
+
+    Mermaid works as the ticket asks, but the build now warns on every run, which turns off the bundle-size guard.
+
+    - Checked: Mermaid `12.4.1` is npm `latest`, `securityLevel: 'strict'`, Mermaid loads only on a dynamic import (`view/utils/mermaid.ts`), and the entry chunk has no Mermaid code.
+    - The docs section and the decision to keep both ```chart and ```mermaid match the 2026-11-29 pick.
+    - Passed: `npm run lint`; `vitest view/__tests__/mermaid.spec.ts` + MarkdownContent specs (10/10); `ui.mermaid.smoke.spec.ts` + task-panel smoke (3/3) against a fresh `vite build` + `cargo build`.
+
+    Findings:
+    - [blocking] vite.config.mts:32: `vite build` now prints "Some chunks are larger than 520 kB" for Mermaid's lazy chunks (`elk-*.js` 1.5 MB, `chunk-NGNAAXSQ-*.js` 629 kB). DEV-274 set that limit to make entry-chunk growth visible. If the warning shows on every build, nobody will notice when the entry chunk grows. Keep the guard on lotar's own chunks and exempt Mermaid's lazy chunks.
+    - package-lock.json: the branch conflicts with main (`git merge-tree --write-tree main HEAD`; main changed it in `e59077bb5` STD-423). Rebase onto main and regenerate the lock file.
+    - Embedded web assets grow from 2.2 to 7.7 MB. Most of the growth is Mermaid's ELK layout chunk (1.5 MB), which lotar never asks for. Fine as is. Note it for the owner.
+  review:
+    verdict: block
+    commit: 646e089b2
+    findings:
+    - summary: the branch conflicts with main (`git merge-tree --write-tree main HEAD`; main changed it in `e59077bb5` STD-423). Rebase onto main and regenerate the lock file.
+      file: package-lock.json
+    - summary: Embedded web assets grow from 2.2 to 7.7 MB. Most of the growth is Mermaid's ELK layout chunk (1.5 MB), which lotar never asks for. Fine as is. Note it for the owner.
+    - summary: '`vite build` now prints "Some chunks are larger than 520 kB" for Mermaid''s lazy chunks (`elk-*.js` 1.5 MB, `chunk-NGNAAXSQ-*.js` 629 kB). DEV-274 set that limit to make entry-chunk growth visible. If the warning shows on every build, nobody will notice when the entry chunk grows. Keep the guard on lotar''s own chunks and exempt Mermaid''s lazy chunks.'
+      file: vite.config.mts
+      line: 32
+      blocking: true
+- date: 2026-12-02T05:26:15.424925+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-952` onto `main` conflicts in `package-lock.json`; lotar aborted the rebase, `agent/DEV-952` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-02T07:36:14.821231+00:00
+  author: automation
+  text: Waited 130 min for the machine's check lock, held by lotar's merge checks of DEV-969 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-969 (pid 93819), since 04:40 UTC; the merge agent starts now.
+- date: 2026-12-02T07:36:40.121799+00:00
+  author: claude
+  text: |-
+    Not merged: the review blocked `646e089b2`, but the ticket still moved to Merging.
+
+    - Review #9 has a blocking finding: `vite build` now warns "chunks larger than 520 kB" on every build because of Mermaid's lazy chunks (`elk-*.js` 1.5 MB, `chunk-NGNAAXSQ-*.js` 629 kB). That hides growth in the entry chunk, which the DEV-274 guard in `vite.config.mts:32` is there to catch.
+    - The branch has no commit after the review. `646e089b2` is still HEAD, so nothing addressed the finding.
+    - `package-lock.json` also conflicts with main (`e59077bb5`, STD-423). The fix agent can regenerate it during the rebase.
+    - Nothing changed: no rebase, no checks run, main untouched.
+- date: 2026-12-02T07:36:40.694482+00:00
+  author: claude
+  text: |-
+    The review blocked DEV-952 (the Mermaid chunks set off the chunk-size warning on every build), but it moved to Merging anyway. Send it back to the fix agent, or merge it with the warning?
+
+    Options:
+    - fix: Back to the fix agent: exempt Mermaid's chunks from the warning, rebase, regenerate the lock (recommended)
+    - merge: Merge as is, accept the warning
+  question:
+    options:
+    - key: fix
+      label: 'Back to the fix agent: exempt Mermaid''s chunks from the warning, rebase, regenerate the lock'
+    - key: merge
+      label: Merge as is, accept the warning
+    recommended: fix
+- date: 2026-12-02T07:41:03.993051+00:00
+  author: triage
+  text: |-
+    Answer: fix (Back to the fix agent: exempt Mermaid's chunks from the warning, rebase, regenerate the lock)
+
+    Owner rule: a blocking review gets two automatic reworks before he is asked (docs/decisions/2026-11-15-inbox-triage.md). This is the first block, so back to the fix agent.
+  answer:
+    to: 2026-12-02T07:36:40.694482+00:00
+    choice:
+    - fix
+    note: 'Owner rule: a blocking review gets two automatic reworks before he is asked (docs/decisions/2026-11-15-inbox-triage.md). This is the first block, so back to the fix agent.'
+- date: 2026-12-02T08:31:35.344424+00:00
+  author: claude
+  text: |-
+    Review finding fixed: Mermaid's chunks no longer set off the size warning, and the branch is rebased on main.
+
+    - `vite.config.mts`: a small build plugin (`chunkSizeGuard`) now does the 520 kB check (DEV-274). It starts at the entry and follows imports, but stops at Mermaid's chunks, so it measures only chunks lotar's own code loads. Vite's built-in warning is off (`chunkSizeWarningLimit: Infinity`). The plugin checks every chunk Vite's warning checked, except Mermaid's.
+    - Checked with the limit at 120 kB for one test build: it warned for `index`, `ConfigView` and `SprintsList`, but for none of Mermaid's chunks (`elk`, `mermaid.core`, `grid`, `swimlanes`…).
+    - Rebased onto main `f1cad40c7`. `package-lock.json` was regenerated with `npm install` from main's lock file: every version from main is unchanged, and the only change is Mermaid's 115 new packages.
+    - One warning is left, and it was already there: on main itself the entry chunk `index-*.js` is 748.63 kB (this branch adds 2.4 kB), so main's own build already warns. Filed as [DEV-992](https://lotar.pyxzl.net/task/DEV-992). I didn't raise the limit, because that is the owner's call.
+  report:
+    commits:
+    - hash: d74d59da8
+      what: Mermaid diagrams, rebased on main, chunk-size guard exempts Mermaid's chunks
+    checks:
+    - command: npm run -s lint
+      result: passed
+    - command: npm run -s test:ui:agent -- view/__tests__/mermaid.spec.ts view/__tests__/MarkdownContent
+      result: passed
+      reason: 10/10
+    - command: npm run -s test:smoke:quick:agent -- smoke/tests/ui.mermaid.smoke.spec.ts
+      result: passed
+      reason: 2/2, after npm run build:smoke
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run -s smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Merge: full suites, then fast-forward main'
+- date: 2026-12-02T22:17:54.056671+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-952. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:21:12.305998+00:00
+  author: codex
+  text: |-
+    Review: blocking. The Mermaid warning exemption works. The theme race, initial bundle growth and incomplete screenshots still block merge.
+
+    - `view/utils/mermaid.ts:42–67` / `view/components/MarkdownContent.vue:184–189`: switched to dark while Playwright held the first Mermaid request. The page became dark, but the resulting diagram kept the light theme. The watcher skips in-flight blocks and completion publishes the old mode. Track the latest requested mode and redraw after in-flight work. Add a delayed-load regression.
+    - `view/components/MarkdownContent.vue:54,182–190,263–279`: the initial route requested only its entry JS, but the no-growth criterion is unmet. Fresh builds from current `main` and the branch put entry JS at 748.63 → 750.95 kB (238.54 → 239.45 kB gzip) and entry CSS at 31.55 → 31.61 kB gzip. Defer the renderer and its styles after detecting a Mermaid block, then remeasure. Ask the owner for an explicit size allowance if some overhead is required.
+    - `smoke/tests/ui.mermaid.smoke.spec.ts:31–53`: I inspected all seven attachments in comment #7 and captured and inspected both views in light and dark at 1920, 1440 and 390 px. The branch renders the flowchart and invalid-block error in those normal loads. The fix evidence only has light-wide before shots and partial after coverage. Attach and link the full before/after sets for both views at all three widths in both themes.
+    - Read the ticket history, related tickets, owner decisions, full diff and touched-file history on `main`. The rework merges cleanly with current `main` and DEV-951. The lock adds 115 entries and preserves existing versions. Mermaid `12.4.1` is npm latest, the docs example and CLI code fallback agree, and charts remain separate per the owner decision.
+    - `vite.config.mts:33–69`: build warns for the existing oversized entry (DEV-992) and exempts the lazy Mermaid chunks. Comment #15 is missing the requested `Predicts` / `Must not change` / `Check on` lines for the changed build check (STD-390).
+    - `npm ci`, lint, fresh web and binary builds, 27 targeted UI tests and 6 targeted smoke tests passed. Full suites are for merge. No new follow-up tickets.
+  report:
+    commits:
+    - hash: d74d59da8
+      what: reviewed Mermaid rework
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s build:web && cargo build --bin lotar
+      result: passed
+      reason: existing entry-size warning only
+    - command: npm run -s test:ui:agent -- view/__tests__/mermaid.spec.ts view/__tests__/MarkdownContent view/__tests__/TaskPanel.integration
+      result: passed
+      reason: 27 tests
+    - command: npm run -s test:smoke:quick:agent -- smoke/tests/ui.mermaid.smoke.spec.ts smoke/tests/ui.comments.smoke.spec.ts smoke/tests/ui.task-panel-values.smoke.spec.ts
+      result: passed
+      reason: 6 tests
+    - command: Playwright theme change during lazy load
+      result: failed
+      reason: page dark, diagram light
+    - command: Fix screenshots
+      result: failed
+      reason: incomplete before and after coverage
+    - command: Main versus branch entry assets
+      result: failed
+      reason: 0.97 kB gzip growth across JS and CSS
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate
+    next: Fix stale theme rendering, meet or obtain owner approval for the initial-size criterion, and attach the full before/after screenshot set.
+- date: 2026-12-02T22:31:16.635678+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-952 after `lotar trust`: its run command was skipped at 2026-12-02T22:17:52.862760+00:00.'
+- date: 2026-12-03T03:08:44.659765+00:00
+  author: claude
+  text: |-
+    Two review findings fixed and screenshots attached. A small entry-size growth is left, and only the owner can allow it.
+
+    - **Theme race** (`view/utils/mermaid.ts`): the renderer now watches the light/dark mode itself. A draw that starts while another runs on the same text queues one more pass, in the mode the page has then. So switching to dark while Mermaid loads now ends with a dark diagram. Regressions: the unit test `drawDiagrams › draws in the mode the page switched to while Mermaid loaded` and the smoke test `ui.mermaid.smoke.spec.ts › draws in the theme the page switched to while Mermaid loaded`. The smoke test holds `mermaid.core-*.js` and switches the system theme. Both fail on the old code (`expected 'light' to be 'dark'`) and pass now.
+    - **Bundle growth** (`view/components/MarkdownContent.vue`): the component now only checks for a ```mermaid block and then imports `utils/mermaid.ts`. The renderer and its styles (now `view/utils/mermaid.css`) load with Mermaid. Entry CSS: 31.55 kB gzip, the same as main. Entry JS: 748.63 → 749.53 kB (238.54 → 238.93 kB gzip, **+0.39 kB**), measured on fresh builds with main's `MarkdownContent.vue` and with this branch's.
+      - About 0.3 kB of that is the block check. About 0.6 kB is Rolldown's CommonJS helper, which Rolldown moves into the entry because Mermaid's chunks need it. I tried a `codeSplitting` group to move the helper into its own chunk, but it reorganized the whole app's chunks (the entry fell from 748 to 448 kB and Vue moved into a chunk of its own), so I took it out. Question below.
+    - **Screenshots:** main's UI (before) and this branch's UI (after), served from fresh builds through the same `lotar serve`. Both views, 1920/1440/390 px, light and dark. In the after shots, the flowchart renders in every one, and the invalid block shows as code with its parse error:
+    - Ticket view, light: before [1920](attachment:DEV-952-before-light-1920-ticket.a72ea1f4f38daf22dc6c8b85c9c94897.png) [1440](attachment:DEV-952-before-light-1440-ticket.f7111e166d2de6389c5c5c512617f499.png) [390](attachment:DEV-952-before-light-390-ticket.cebe5cab5980b2f61598fcf368c606c6.png) · after [1920](attachment:DEV-952-after-light-1920-ticket.3f007f4a65c397a85e023fbfa52759c3.png) [1440](attachment:DEV-952-after-light-1440-ticket.1c18e09f40ea155d3df9bcaa5b8a0e20.png) [390](attachment:DEV-952-after-light-390-ticket.d345b362d93bd9fbacd1abdd4090acad.png)
+    - Ticket view, dark: before [1920](attachment:DEV-952-before-dark-1920-ticket.9de3beb7fd5f729403f031ba3516ed93.png) [1440](attachment:DEV-952-before-dark-1440-ticket.422438858170eb29c8eaf1fc2b4b1082.png) [390](attachment:DEV-952-before-dark-390-ticket.c8d61f3d86303487a2cee566dbb945e3.png) · after [1920](attachment:DEV-952-after-dark-1920-ticket.6249caf55f74e17c49bacda0a6f1cd5d.png) [1440](attachment:DEV-952-after-dark-1440-ticket.7853cbd2c232d8808fc522f37ef4cd46.png) [390](attachment:DEV-952-after-dark-390-ticket.29f969f9b10ed0d6c7f974014fa2eb15.png)
+    - Comments tab, light: before [1920](attachment:DEV-952-before-light-1920-comments.822564291e552facf8a1d50e4fb390e6.png) [1440](attachment:DEV-952-before-light-1440-comments.15b8ca053d2db5dba20ec17d660e87fc.png) [390](attachment:DEV-952-before-light-390-comments.5ef7bfe50dd3242a1e7c9dcff0f20c62.png) · after [1920](attachment:DEV-952-after-light-1920-comments.9ff01997f2b64c4d0c4055f723bc6b1c.png) [1440](attachment:DEV-952-after-light-1440-comments.e11a8ae4ceb1a3954c27045774359033.png) [390](attachment:DEV-952-after-light-390-comments.0fe656d6f3226888c4e74864630ed70f.png)
+    - Comments tab, dark: before [1920](attachment:DEV-952-before-dark-1920-comments.5019df23af1aa12bdddb200c90b1e41f.png) [1440](attachment:DEV-952-before-dark-1440-comments.5b9a9a6f0622a775367ebb8407d23f47.png) [390](attachment:DEV-952-before-dark-390-comments.1a1af6dfa4c099a93e29bfd5bb799940.png) · after [1920](attachment:DEV-952-after-dark-1920-comments.f5230c91af86fa43425f68f3c9b3da79.png) [1440](attachment:DEV-952-after-dark-1440-comments.62b282a8c71afcd0e20375ceae9d2102.png) [390](attachment:DEV-952-after-dark-390-comments.df231180207e9c11e7293742dc9e176f.png)
+    - Build check (`vite.config.mts` `chunkSizeGuard`, STD-390), unchanged in this round. Predicts: it warns for lotar's chunks above 520 kB, never for Mermaid's chunks. Must not change: Vite's limit stays 520 kB for every chunk lotar's own code loads. Check on: `npm run build:web` warns only `index-*.js is 749.55 kB` (DEV-992, already on main).
+    - Commit `d6b5ac52d` (amended, signed).
+  report:
+    commits:
+    - hash: d6b5ac52d
+      what: Mermaid renderer and styles load on demand; theme change during load redraws
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:ui:agent -- view/__tests__/mermaid.spec.ts view/__tests__/MarkdownContent view/__tests__/TaskPanel.integration
+      result: passed
+      reason: 28 tests
+    - command: npm run -s build:web && cargo build --bin lotar
+      result: passed
+      reason: only the DEV-992 entry warning
+    - command: npm run -s test:smoke:quick:agent -- smoke/tests/ui.mermaid.smoke.spec.ts smoke/tests/ui.comments.smoke.spec.ts smoke/tests/ui.task-panel-values.smoke.spec.ts
+      result: passed
+      reason: 7 tests
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate
+    next: Owner answers the size question; then review again
+- date: 2026-12-03T03:08:48.997571+00:00
+  author: claude
+  text: |-
+    Diagrams still add 0.39 kB gzip (0.9 kB raw) to the start bundle of every page, mostly a Rolldown helper Mermaid needs. 'Done when' says no growth. Allow it, or keep working toward zero?
+
+    Options:
+    - allow: Allow the 0.39 kB and review again (recommended)
+    - zero: Back to the fix agent: get the growth to zero, even by changing the app's chunk setup
+  question:
+    options:
+    - key: allow
+      label: Allow the 0.39 kB and review again
+    - key: zero
+      label: 'Back to the fix agent: get the growth to zero, even by changing the app''s chunk setup'
+    recommended: allow
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
@@ -105,6 +309,32 @@ references:
 - attachment: DEV-952-before-light-wide-ticket.f313f60fed0e6373c68854903c6c40e8.png
 - attachment: DEV-952-after-light-wide-ticket.9befd315f75064384dbba93eb573cf1b.png
 - attachment: DEV-952-after-dark-phone-ticket.d94c00825cf8f962f33a8181d457e682.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b5f859090c6e7d5d4bcea3ec051ac466ce253213329876edf7549abbacd2d6e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A840367fd82e832c21a487cd0668e6c0e3e1b4271837ddadbc948041d5602509f
+- attachment: DEV-952-before-light-1920-ticket.a72ea1f4f38daf22dc6c8b85c9c94897.png
+- attachment: DEV-952-before-light-1920-comments.822564291e552facf8a1d50e4fb390e6.png
+- attachment: DEV-952-before-light-1440-ticket.f7111e166d2de6389c5c5c512617f499.png
+- attachment: DEV-952-before-light-1440-comments.15b8ca053d2db5dba20ec17d660e87fc.png
+- attachment: DEV-952-before-light-390-ticket.cebe5cab5980b2f61598fcf368c606c6.png
+- attachment: DEV-952-before-light-390-comments.5ef7bfe50dd3242a1e7c9dcff0f20c62.png
+- attachment: DEV-952-before-dark-1920-ticket.9de3beb7fd5f729403f031ba3516ed93.png
+- attachment: DEV-952-before-dark-1920-comments.5019df23af1aa12bdddb200c90b1e41f.png
+- attachment: DEV-952-before-dark-1440-ticket.422438858170eb29c8eaf1fc2b4b1082.png
+- attachment: DEV-952-before-dark-1440-comments.5b9a9a6f0622a775367ebb8407d23f47.png
+- attachment: DEV-952-before-dark-390-ticket.c8d61f3d86303487a2cee566dbb945e3.png
+- attachment: DEV-952-before-dark-390-comments.1a1af6dfa4c099a93e29bfd5bb799940.png
+- attachment: DEV-952-after-light-1920-ticket.3f007f4a65c397a85e023fbfa52759c3.png
+- attachment: DEV-952-after-light-1920-comments.9ff01997f2b64c4d0c4055f723bc6b1c.png
+- attachment: DEV-952-after-light-1440-ticket.1c18e09f40ea155d3df9bcaa5b8a0e20.png
+- attachment: DEV-952-after-light-1440-comments.e11a8ae4ceb1a3954c27045774359033.png
+- attachment: DEV-952-after-light-390-ticket.d345b362d93bd9fbacd1abdd4090acad.png
+- attachment: DEV-952-after-light-390-comments.0fe656d6f3226888c4e74864630ed70f.png
+- attachment: DEV-952-after-dark-1920-ticket.6249caf55f74e17c49bacda0a6f1cd5d.png
+- attachment: DEV-952-after-dark-1920-comments.f5230c91af86fa43425f68f3c9b3da79.png
+- attachment: DEV-952-after-dark-1440-ticket.7853cbd2c232d8808fc522f37ef4cd46.png
+- attachment: DEV-952-after-dark-1440-comments.62b282a8c71afcd0e20375ceae9d2102.png
+- attachment: DEV-952-after-dark-390-ticket.29f969f9b10ed0d6c7f974014fa2eb15.png
+- attachment: DEV-952-after-dark-390-comments.df231180207e9c11e7293742dc9e176f.png
 description: |-
   Agents describe flows, architectures and alternatives to the owner in prose and lists; lotar comments render Markdown and images, no diagrams. Owner 2026-11-29 picked Mermaid diagrams in comments next to lotar's own chart blocks (DEV-951 for ```chart; standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -120,8 +350,9 @@ description: |-
   - [ ] The web bundle loads Mermaid only on demand; the build size of a page without diagrams doesn't grow.
   - [ ] docs/help/comment.md describes it with an example.
 tags:
-- fix-retried
 - ui
+- live-pending
+- review-returned
 history:
 - at: 2026-11-29T21:12:29.526944+00:00
   actor: claude
@@ -290,3 +521,296 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-01T21:13:36.019918+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: fix-retried, ui
+    new: fix-retried, ui, job-paused
+- at: 2026-12-01T21:13:36.069605+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T03:48:05.631133+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-claude'
+- at: 2026-12-02T03:50:28.307532+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T03:50:29.026881+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"related":["DEV-951"]}'
+    new: '{"depends_on":["standards:STD-451"],"related":["DEV-951","DEV-274"]}'
+- at: 2026-12-02T03:50:37.031194+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-12-02T05:26:15.424925+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:36:14.821231+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:36:15.261683+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"related":["DEV-951","DEV-274"]}'
+    new: '{"depends_on":["standards:STD-451"],"related":["DEV-951","DEV-274","DEV-969"]}'
+- at: 2026-12-02T07:36:40.121799+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:36:40.694482+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:36:45.778359+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: fix-retried, ui, job-paused
+    new: ui, live-pending
+- at: 2026-12-02T07:36:45.837451+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-02T07:40:55.863572+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"related":["DEV-951","DEV-274","DEV-969"]}'
+    new: '{"depends_on":["standards:STD-451"],"related":["DEV-951","DEV-274","DEV-969","DEV-297"]}'
+- at: 2026-12-02T07:41:03.993051+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:41:04.437200+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:27:40.880338+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-02T08:27:52.120849+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b5f859090c6e7d5d4bcea3ec051ac466ce253213329876edf7549abbacd2d6e
+- at: 2026-12-02T08:31:26.593285+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"related":["DEV-951","DEV-274","DEV-969","DEV-297"]}'
+    new: '{"depends_on":["standards:STD-451"],"related":["DEV-951","DEV-274","DEV-969","DEV-297","DEV-992"]}'
+- at: 2026-12-02T08:31:35.344424+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:31:47.833430+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T22:17:54.056671+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:21:12.305998+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:21:17.546424+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui, live-pending, review-blocked
+- at: 2026-12-02T22:21:23.305929+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, live-pending, review-blocked
+    new: ui, live-pending, review-returned
+- at: 2026-12-02T22:31:16.635678+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:01:28.686205+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T03:01:41.439449+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A840367fd82e832c21a487cd0668e6c0e3e1b4271837ddadbc948041d5602509f
+- at: 2026-12-03T03:08:20.667822+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-light-1920-ticket.a72ea1f4f38daf22dc6c8b85c9c94897.png
+- at: 2026-12-03T03:08:20.733632+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-light-1920-comments.822564291e552facf8a1d50e4fb390e6.png
+- at: 2026-12-03T03:08:20.790231+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-light-1440-ticket.f7111e166d2de6389c5c5c512617f499.png
+- at: 2026-12-03T03:08:20.847657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-light-1440-comments.15b8ca053d2db5dba20ec17d660e87fc.png
+- at: 2026-12-03T03:08:20.902878+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-light-390-ticket.cebe5cab5980b2f61598fcf368c606c6.png
+- at: 2026-12-03T03:08:20.960527+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-light-390-comments.5ef7bfe50dd3242a1e7c9dcff0f20c62.png
+- at: 2026-12-03T03:08:21.024762+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-dark-1920-ticket.9de3beb7fd5f729403f031ba3516ed93.png
+- at: 2026-12-03T03:08:21.088439+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-dark-1920-comments.5019df23af1aa12bdddb200c90b1e41f.png
+- at: 2026-12-03T03:08:21.147509+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-dark-1440-ticket.422438858170eb29c8eaf1fc2b4b1082.png
+- at: 2026-12-03T03:08:21.204773+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-dark-1440-comments.5b9a9a6f0622a775367ebb8407d23f47.png
+- at: 2026-12-03T03:08:21.258573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-dark-390-ticket.c8d61f3d86303487a2cee566dbb945e3.png
+- at: 2026-12-03T03:08:21.312307+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-before-dark-390-comments.1a1af6dfa4c099a93e29bfd5bb799940.png
+- at: 2026-12-03T03:08:21.366717+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-light-1920-ticket.3f007f4a65c397a85e023fbfa52759c3.png
+- at: 2026-12-03T03:08:21.429150+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-light-1920-comments.9ff01997f2b64c4d0c4055f723bc6b1c.png
+- at: 2026-12-03T03:08:21.490060+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-light-1440-ticket.1c18e09f40ea155d3df9bcaa5b8a0e20.png
+- at: 2026-12-03T03:08:21.549526+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-light-1440-comments.e11a8ae4ceb1a3954c27045774359033.png
+- at: 2026-12-03T03:08:21.607466+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-light-390-ticket.d345b362d93bd9fbacd1abdd4090acad.png
+- at: 2026-12-03T03:08:21.663407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-light-390-comments.0fe656d6f3226888c4e74864630ed70f.png
+- at: 2026-12-03T03:08:21.719167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-dark-1920-ticket.6249caf55f74e17c49bacda0a6f1cd5d.png
+- at: 2026-12-03T03:08:21.773779+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-dark-1920-comments.f5230c91af86fa43425f68f3c9b3da79.png
+- at: 2026-12-03T03:08:21.826442+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-dark-1440-ticket.7853cbd2c232d8808fc522f37ef4cd46.png
+- at: 2026-12-03T03:08:21.887911+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-dark-1440-comments.62b282a8c71afcd0e20375ceae9d2102.png
+- at: 2026-12-03T03:08:21.948631+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-dark-390-ticket.29f969f9b10ed0d6c7f974014fa2eb15.png
+- at: 2026-12-03T03:08:22.005236+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-after-dark-390-comments.df231180207e9c11e7293742dc9e176f.png
+- at: 2026-12-03T03:08:44.659765+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:08:48.997571+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:09:04.742392+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

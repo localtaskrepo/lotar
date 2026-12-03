@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-27T22:24:41.944938+00:00
-modified: 2026-11-29T22:18:45.686816+00:00
+modified: 2026-12-02T21:11:58.565883+00:00
 relationships:
   blocks:
   - DEV-942
@@ -23,6 +23,8 @@ relationships:
   - DEV-945
   - DEV-946
   - DEV-940
+  - DEV-994
+  - DEV-990
 comments:
 - date: 2026-11-27T22:26:42.443797+00:00
   author: claude
@@ -96,6 +98,12 @@ comments:
 - date: 2026-11-28T02:37:39.990059+00:00
   author: claude
   text: 'Upstream, 2026-11-28: the auth_sessions growth is T3 Code issue #27117 (our numbers added: https://github.com/pingdotgg/t3code/issues/27117#issuecomment-7232486671). The missing `t3 thread list` filters are Discussion https://github.com/pingdotgg/t3code/discussions/44632; a maintainer closed the issue version, #41719, as a feature request. In the meantime, standards STD-393 archives threads settled for more than 7 days every day, so looks get smaller without a lotar change.'
+- date: 2026-12-02T20:35:23.049186+00:00
+  author: claude
+  text: |-
+    The step named above is done.
+
+    - The measurement after release ran in DEV-946 (Done 2026-12-01, lotar 0.16.5): about 12 T3 sessions an hour; the remaining gap is HARN-39.
 references:
 - file: crates/lotar-agent/src/services/agent_job_service/resumed.rs
 - file: crates/lotar-agent/src/services/agent_job_service/kept.rs
@@ -335,3 +343,19 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946"]}'
     new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940"]}'
+- at: 2026-12-02T18:07:00.087084+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940"]}'
+    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940","DEV-994"]}'
+- at: 2026-12-02T20:35:23.049186+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:11:58.565883+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940","DEV-994"]}'
+    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940","DEV-994","DEV-990"]}'

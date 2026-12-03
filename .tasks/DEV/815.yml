@@ -1,11 +1,11 @@
 title: 'Web UI and CLI writes fail with ''sprints lock still busy'': the standards agent worker holds @sprints/.sprints.lock for up to 13.5 s at a time'
-status: InProgress
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-12-01T19:28:28.180349+00:00
+modified: 2026-12-02T23:17:33.712327+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -19,6 +19,8 @@ relationships:
   - DEV-947
   - DEV-940
   - DEV-966
+  - DEV-797
+  - DEV-994
 comments:
 - date: 2026-11-23T05:18:17.237664+00:00
   author: claude
@@ -175,11 +177,318 @@ comments:
       result: not_run
       reason: installed 0.16.5 predates the reviewed fix
     next: Rework the remaining lock-held parse and lookup paths, move debug checks to child starts, and add the lock-contention regressions.
+- date: 2026-12-01T19:54:56.528212+00:00
+  author: claude
+  text: |-
+    All four review findings fixed; commit amended as `8280692e0`.
+    - **Parsing under the locks** (`relationships.rs`): the locked step only reads and hashes task files. Reads parse after they drop the locks. Writes use `with_cache`: a file missing from the cache ends the attempt, gets parsed with no locks held, and the write retries (up to 4 attempts).
+    - **Cross-repo reads under the locks** (`stage_task_change`, `selected_repair_plan`): under the locks they read only the cache (`Resolver::Cached`), with the same retry. Error messages are unchanged.
+    - **Guard placement**: `check_no_storage_lock` moved from building a git command to starting it (`output_within`, `spawn_in_process_group`, `command_mut`, `into_command`). Also added at ssh/t3 host probes, the ssh bridge, and the `waiting_run` worktree loop.
+    - **Tests** (`dev15_relationship_cases.rs`): at each parse and each cross-repo read, a probe on another thread tries to take every task and sprints lock. Covers reads (blocked deps, check, graph, repair preview), writes (mutate, link_mentions, update, relationship delta, create, repair apply), a file changed between attempts (2 attempts), and an empty cache. One assertion confirms the probe sees locks that are held.
+    - `update_composed` moves its arguments into the retry closure, which satisfies clippy without changing the public API.
+  report:
+    commits:
+    - hash: '8280692e0'
+      what: 'review fixes: no parsing or cross-repo reads under the storage locks, guards at process launch, lock-probe tests'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace
+      result: passed
+      reason: 2740 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Merge; after release, probe @sprints/.sprints.lock hold times on the standards worker
+- date: 2026-12-01T20:47:21.096655+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-tasks/src/services/relationships.rs:1823` and `:996`: selected repair still walks every cross-repo diagnostic during apply. Each cache miss aborts at the first reference, so four distinct references exhaust all four attempts even in a quiet workspace. Reproduced with one missing reciprocal `blocks` link and four unrelated `related` references: `repair --dry-run --issue-id` previews the fix, then `repair --apply` rejects the same revision with “kept changing.” Installed `0.16.5` applies the same fixture. Keep cross-repo diagnostics out of the locked repair planner and add a regression that applies a safe selected repair with at least four unrelated references. Batch any misses where validation still needs a lookup, including relationship deltas (`:1568`).
+    - `crates/lotar-tasks/src/services/task_service.rs:1142` and `:1158`: the relationship update still parses the primary task under both locks. The automation delta also reads and parses move stubs under those locks (`crates/lotar-agent/src/services/automation_service.rs:2669`, `:3006`, `crates/lotar-core/src/storage/moves.rs:48`). Reuse task data and move identities parsed outside the locks, with hashes revalidated for the write. Extend the independent lock probes to cover these reads. The existing probes observe the inventory parser and external resolver only.
+    - Reviewed `8280692e0`, the full diff, ticket and related work, owner check decision, repo guidance, and touched-file history on `main`. Install and lint passed. All 912 targeted Rust tests passed. The diff changes Rust only, with no `ui` tag or visual changes. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: '8280692e0'
+      what: rework reviewed against main 8863f0822
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks -p lotar-agent -p lotar-lib --lib
+      result: passed
+      reason: 912 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: selected relationship repair CLI reproduction
+      result: failed
+      reason: valid preview applies on installed 0.16.5 and fails on the rework
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    - command: standards flock probe
+      result: not_run
+      reason: needs a release containing the fix
+    next: Fix selected repair and move-stub reads, then rerun focused regressions with independent probes for both locks.
+- date: 2026-12-01T21:05:12.952874+00:00
+  author: claude
+  text: |-
+    Both review findings fixed; commit amended as `3f8ab7c93`. The review had read HEAD `8280692e0`.
+
+    - **Repair apply with 4+ references to other repos** (`relationships.rs`): repair apply no longer looks up other repos' tickets under the locks (`selected_repair_plan(..., None)`); issues about them are never safe to repair anyway. Other-repo lookups the cache misses are recorded in one pass (`validate_cross_repo`), so a relationship change costs at most one extra attempt. Only task files that changed count toward the 4-attempt limit, since each missing lookup is done once. Regressions:
+      - `a_selected_repair_applies_beside_many_references_to_other_repos`: preview then apply, 1 attempt.
+      - `new_references_to_other_repos_are_looked_up_in_one_attempt`: 5 new references, 2 attempts.
+    - **The updated task parsed under the locks** (`task_service.rs`): the task is parsed before the locks (`preload_task`). Under them it comes from the shared parse cache, checked against the file's current content (`Storage::get_parsed`, `StorageSearch::cached_task_file`); if the file changed, the update retries. Test: `the_task_an_update_changes_is_parsed_without_the_locks`.
+    - **Move stubs read under the locks** (`automation_service.rs`): the relationship delta now gets a lookup for the current ID of a moved task. The update fills it before the locks by running the delta once on the task as it is now (`RelationshipCache::current_id`). `apply_relationship_action` no longer opens move stubs. Test: `a_relationship_delta_follows_moves_without_the_locks` (1 attempt, locks free).
+    - The lock probe now also runs at these two new reads: the task file parsed before the locks and the move lookup.
+  report:
+    commits:
+    - hash: 3f8ab7c93
+      what: repair apply and moves without the locks, batched lookups, primary task parsed before the locks
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace
+      result: passed
+      reason: 2744 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review again; after release, probe @sprints/.sprints.lock hold times on standards
+- date: 2026-12-01T21:12:30.617052+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-tasks/src/services/task_service.rs:1536` calls `prepare_task_edit` before commit. That helper rereads and parses the primary task at `crates/lotar-core/src/storage/operations.rs:350`, even though the earlier lookup reused a pre-lock parse. Every changed relationship update still parses task YAML with both locks held. Stage from the validated parse while preserving archive/stub checks and YAML extensions. Drive the full update in the regression and probe the staging path. The current test at `crates/lotar-tasks/tests/common/dev15_relationship_cases.rs:1767` exercises only the cache lookup.
+    - `crates/lotar-tasks/src/services/task_service.rs:1496` projects sprint membership before releasing the locks on a no-op relationship update. `load_sprint_lookup` walks sprint members and follows their move chains, parsing stubs at `crates/lotar-core/src/storage/moves.rs:48`. Drop the transaction and relationship snapshot before projecting the no-op DTO. A patch that sets relationships and sprints also follows moves under both locks at `task_service.rs:1455` and `:1512`. Reuse pre-parsed move data and verify it before applying membership changes. Add a lock probe with a moved sprint member.
+    - Reviewed the full Rust diff, ticket comments and related work, DEV-797's check decision, repo guidance, and touched-file history on `main`. The selected-repair and batched-lookup regressions passed in the 77 targeted tests. No UI files changed or follow-up tickets filed.
+  report:
+    commits:
+    - hash: 3f8ab7c93
+      what: reviewed against main 8863f0822
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks -p lotar-agent -E targeted-filter
+      result: passed
+      reason: 77 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree --name-only main HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge
+    - command: Standards flock probe
+      result: not_run
+      reason: requires release and install
+    next: Remove the remaining lock-held task and move-stub parses from relationship updates and test the full update path.
+- date: 2026-12-01T21:12:39.940116+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+  deleted_at: 2026-12-02T20:35:28.777565+00:00
+- date: 2026-12-02T20:35:28.815733+00:00
+  author: claude
+  text: |-
+    The review blocked a third time (comment 16); the question is asked again with a recommendation.
+
+    - Left: relationship updates still parse task YAML and follow sprint move stubs with both locks held (`task_service.rs:1536`, `:1496`, `:1455`, `:1512`).
+    - Each review narrowed the findings; the rest is concrete and testable, so one more rework is likely to land it.
+- date: 2026-12-02T20:35:29.066344+00:00
+  author: claude
+  text: |-
+    Third blocking review on the sprints lock fix: rework once more, decide the findings yourself, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+    recommended: fix
+- date: 2026-12-02T20:58:02.316233+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    (answered in INBOX-939)
+  answer:
+    to: 2026-12-02T20:35:29.066344+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-939)
+- date: 2026-12-02T21:06:16.661596+00:00
+  author: claude
+  text: |-
+    All three findings from review 3 (comment 16) fixed; commit amended as `a0a7fa538` (was `3f8ab7c93`).
+
+    - **Reparse when staging** (`task_service.rs`): the update stages from the task it already read under the same locks (new `StorageOperations::prepare_task_edit_from` in `operations.rs`; archive and stub refusals and YAML extensions kept). No second parse under the locks.
+    - **No-op update**: the transaction and relationship snapshot are dropped before the sprint orders are projected, so move stubs are followed without the locks.
+    - **Relationships + sprints**: sprint membership matching takes the current IDs of sprint members from the `RelationshipCache`. They are looked up before the locks (`warm_sprint_moves`, in the same attempt); a miss makes the update try again. Task creation with sprints does the same.
+    - **Probe**: `slow_steps_with_free_locks` now also checks every task YAML parse in lotar-core (`storage::task::set_parse_probe`, move stubs included), so the existing lock tests cover the core parses too.
+    - New tests, all 3 failing before the fix: `a_relationship_update_stages_the_task_without_parsing_it_under_the_locks` (whole update), `a_no_op_relationship_update_follows_sprint_moves_without_the_locks` and `an_update_with_sprints_follows_moves_without_the_locks` (moved sprint member, 1 attempt).
+  report:
+    commits:
+    - hash: a0a7fa538
+      what: relationship updates stage and project sprints without parsing under the locks
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks
+      result: passed
+      reason: 357 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -p lotar -E sprint|move|update|archiv|edit|relationship
+      result: passed
+      reason: 354 tests
+    - command: new tests fail on the pre-fix task_service.rs
+      result: passed
+      reason: all 3 failed at the parse probe
+    - command: npm test
+      result: not_run
+      reason: full suite at merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge (DEV-797)
+    - command: standards flock probe
+      result: not_run
+      reason: needs release and install
+    next: Review, then merge
+- date: 2026-12-02T21:20:44.124901+00:00
+  author: codex
+  text: |-
+    Review: blocking. A sprint removal can save a partial change and return 409, or return 200 while leaving the task in the sprint.
+
+    - `crates/lotar-tasks/src/services/task_service.rs:1535` and `crates/lotar-tasks/src/services/relationships.rs:196`. If a sprint gains a moved alias after cache warm-up, the membership check can stop at the current ID and the removal can discover the cache miss later. In a scratch `POST /api/tasks/update` with `expected_modified`, I added the alias while holding the sprint lock. The update removed the current ID, left the alias, bumped `modified`, then retried and returned 409 because of its own write. Check for misses after applying memberships and before staging or committing. A regression should assert one successful update removes both spellings without changing the task on a discarded attempt.
+    - `crates/lotar-tasks/src/services/relationships.rs:155` and `crates/lotar-tasks/src/services/task_service.rs:1472`. Cache hits never verify that the move chain is still current. I added a stub for an existing sprint entry while the update waited on the sprint lock. The update returned 200 with the sprint still assigned despite requesting `sprints: []`. Under the locks, verify the files or missing paths that determined each cached move, then release the locks and refresh stale entries before deciding no-op or writing. Regress the case where the sprint entry stays the same and its stub appears.
+    - Both scratch cases removed the membership on installed `0.16.5`. Reviewed the Rust diff, ticket history and related tickets, DEV-797, repo guidance and touched-file history on `main`. Install, lint and 678 targeted tests passed. No UI files changed and no follow-up tickets were filed.
+  report:
+    commits:
+    - hash: a0a7fa538
+      what: signed rework reviewed against main f1cad40c7
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks
+      result: passed
+      reason: 357 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -p lotar -E test(/sprint|move|update|archiv|edit|relationship/)
+      result: passed
+      reason: 321 selected tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree --name-only main HEAD
+      result: passed
+    - command: Scratch REST sprint removal with concurrent alias addition
+      result: failed
+      reason: 409 after partial commit
+    - command: Scratch REST sprint removal with concurrent move-stub creation
+      result: failed
+      reason: 200 with requested removal missing
+    - command: npm test
+      result: not_run
+      reason: full suite at merge under DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge under DEV-797
+    - command: Standards flock probe
+      result: not_run
+      reason: requires release and install
+    next: Verify sprint move lookups before commit or no-op. Add both lock-interleaving regressions.
+- date: 2026-12-02T21:21:10.406313+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' skipped on DEV-815. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:30:02.140421+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-02T22:30:06.119069+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' ran on DEV-815 after `lotar trust`: its run command was skipped at 2026-12-02T21:21:08.144322+00:00.'
+- date: 2026-12-02T23:17:10.982695+00:00
+  author: codex
+  text: |-
+    The standards sprint lock also delayed inbox triage in LOCA-808.
+
+    - The live check's `lotar task edit INBOX-2138 --tag triage-rerun` hit the 2-second `@sprints/.sprints.lock` timeout.
+    - The same edit succeeded at 23:16 UTC on retry, and `lotar agent queue` confirmed triage was queued. The lock holder was unverified.
+- date: 2026-12-02T23:17:33.712327+00:00
+  author: codex
+  text: |-
+    The same sprint-lock timeout delayed the STD-405 merge restart.
+
+    - LOCA-806 captured a 2-second timeout from `lotar assignee STD-405 --clear` on `standards/.tasks/@sprints/.sprints.lock`.
+    - Clearing and restoring `@merge` succeeded on retry at 23:17 UTC, and `lotar agent queue` confirmed the job. The lock holder was unverified.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac511ed2234431868156fac482dcb0d600259367e18be7e2edbe853f3ad1d1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa211dea8e956ef6b630e1b75252f3a1357f578af567d42555661049c94a11c3e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c9b5241b8b12b5c073895ab2364e476d3e961de2046027ce5c25e3cf3ac146
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41d4b83462b9888736471afeeeb1b2fc1b718d46684acdc46b0d16e8f1217160
 description: |-
   The owner keeps getting sprint lock errors in the web UI (2026-11-22). Writes wait 2 s for `@sprints/.sprints.lock` (`acquire_storage_lock`, `DEFAULT_STORAGE_LOCK_WAIT`) and then fail with "Storage lock .../@sprints/.sprints.lock is still busy after 2 seconds".
 
@@ -206,6 +515,7 @@ tags:
 - job-paused
 - fix-retried
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-11-22T22:13:05.495443+00:00
   actor: claude
@@ -531,3 +841,181 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c9b5241b8b12b5c073895ab2364e476d3e961de2046027ce5c25e3cf3ac146
+- at: 2026-12-01T19:54:56.528212+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:55:08.777677+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-01T20:47:21.096655+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-01T20:47:24.914959+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: job-paused, fix-retried, review-returned
+    new: job-paused, fix-retried, review-returned, review-blocked
+- at: 2026-12-01T20:47:31.460061+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: job-paused, fix-retried, review-returned, review-blocked
+    new: job-paused, fix-retried, review-returned, review-returned-twice
+- at: 2026-12-01T20:49:21.013200+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-01T21:05:12.952874+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T21:05:28.006954+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-01T21:12:30.617052+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-01T21:12:31.087012+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966"]}'
+    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797"]}'
+- at: 2026-12-01T21:12:34.624506+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: job-paused, fix-retried, review-returned, review-returned-twice
+    new: job-paused, fix-retried, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-01T21:12:39.761701+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: job-paused, fix-retried, review-returned, review-returned-twice, review-blocked
+    new: job-paused, fix-retried, review-returned, review-returned-twice
+- at: 2026-12-01T21:12:39.940116+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T18:07:00.084447+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797"]}'
+    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994"]}'
+- at: 2026-12-02T20:35:28.777565+00:00
+  actor: claude
+  changes:
+  - field: comment#17.deleted_at
+    new: 2026-12-02T20:35:28.777565+00:00
+- at: 2026-12-02T20:35:28.815733+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:35:29.066344+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:58:02.316233+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:58:03.238676+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T20:58:08.999642+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-02T20:58:11.885316+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41d4b83462b9888736471afeeeb1b2fc1b718d46684acdc46b0d16e8f1217160
+- at: 2026-12-02T21:06:16.661596+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:06:51.882577+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:20:44.124901+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:20:52.876477+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: job-paused, fix-retried, review-returned, review-returned-twice
+    new: job-paused, fix-retried, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-02T21:21:07.573015+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: job-paused, fix-retried, review-returned, review-returned-twice, review-blocked
+    new: job-paused, fix-retried, review-returned, review-returned-twice
+- at: 2026-12-02T21:21:10.406313+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:02.140421+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:06.119069+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T23:17:10.982695+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T23:17:33.712327+00:00
+  actor: codex
+  changes:
+  - field: comment_added

@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-23T02:40:59.050764+00:00
-modified: 2026-11-26T17:48:48.804240+00:00
+modified: 2026-12-03T01:39:39.242743+00:00
 relationships:
   related:
   - DEV-808
   - DEV-769
+  - DEV-996
 comments:
 - date: 2026-11-23T06:53:44.758425+00:00
   author: claude
@@ -172,3 +173,9 @@ history:
   changes:
   - field: releases
     new: '#12'
+- at: 2026-12-03T01:39:39.242743+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-808","DEV-769"]}'
+    new: '{"related":["DEV-808","DEV-769","DEV-996"]}'

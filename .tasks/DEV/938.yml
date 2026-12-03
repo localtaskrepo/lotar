@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-27T17:43:12.460828+00:00
-modified: 2026-11-27T18:14:07.510606+00:00
+modified: 2026-12-02T20:36:17.140514+00:00
 relationships:
   blocks:
   - DEV-924
@@ -17,6 +17,7 @@ relationships:
   - DEV-812
   - DEV-911
   - DEV-939
+  - DEV-994
 comments:
 - date: 2026-11-27T17:50:57.185843+00:00
   author: claude
@@ -275,3 +276,9 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-924"],"related":["DEV-416","DEV-901","DEV-902","DEV-924","DEV-812","DEV-911"]}'
     new: '{"blocks":["DEV-924"],"related":["DEV-416","DEV-901","DEV-902","DEV-924","DEV-812","DEV-911","DEV-939"]}'
+- at: 2026-12-02T20:36:17.140514+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-924"],"related":["DEV-416","DEV-901","DEV-902","DEV-924","DEV-812","DEV-911","DEV-939"]}'
+    new: '{"blocks":["DEV-924"],"related":["DEV-416","DEV-901","DEV-902","DEV-924","DEV-812","DEV-911","DEV-939","DEV-994"]}'

@@ -1,0 +1,85 @@
+title: 'Read-only hub: GET requests write config.yml and lock files into served folders'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-03T01:44:40.307373+00:00
+modified: 2026-12-03T03:09:53.177352+00:00
+relationships:
+  depends_on:
+  - DEV-997
+  related:
+  - DEV-997
+  - DEV-972
+comments:
+- date: 2026-12-03T03:09:42.378418+00:00
+  author: claude
+  text: |-
+    Waits for DEV-997: the hub code this bug is in isn't on `main` yet.
+
+    - `routes/hub.rs` and `server.serve` exist only on `agent/DEV-997` (`495867c00`, unmerged); `main` (`6f650be39`) has no served folders, so there is nothing to fix here yet.
+    - DEV-997 itself waits for DEV-972 (stale `dev892` test), per the owner's "wait" answer.
+    - Building on the unmerged branch would drag DEV-997's commit into this one; fix it on `main` once DEV-997 lands.
+    - Next: after DEV-997 merges, make the timeline, config show and relationship GETs open served folders read-only (no config bootstrap, no lock files) and add the unchanged-folder test.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fbdd2ddd30593ff067e6e22cfe3e8b4349ed142a9b60f4dbd5e7f7bd2dc76a1
+description: |-
+  Found reviewing DEV-997 (`28719ed34`). The hub is meant to read other repos' `.tasks` folders without writing to them, but some GET handlers still open the external folder with write-capable storage or config bootstrap.
+
+  Reproduce (two temp repos, `server.serve: [second]`, `second/.tasks` without `config.yml`):
+  - `GET /api/tasks/timeline?id=SECOND-1` and `GET /api/config/show?project=SECOND` create `second/.tasks/config.yml` (`default: project: SECOND`).
+  - `GET /api/relationships/graph?project=SECOND` and `/api/relationships/check?project=SECOND` create `second/.tasks/SECOND/.task.lock` and `second/.tasks/@sprints/.sprints.lock`.
+
+  Impact today is small: the owner's repos all have `.tasks/config.yml`, and `.*.lock` is gitignored. Still, a repo without a config gets an untracked config file just from someone opening its ticket in the hub.
+
+  Done when:
+  - [ ] Hub reads of an external folder create no files there (config, locks, `@sprints`); a test serves a folder without `config.yml`, calls these GETs, and checks the folder is unchanged.
+tags:
+- backend
+- waits
+history:
+- at: 2026-12-03T01:44:42.487077+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T03:09:17.441589+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T03:09:18.870410+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fbdd2ddd30593ff067e6e22cfe3e8b4349ed142a9b60f4dbd5e7f7bd2dc76a1
+- at: 2026-12-03T03:09:41.508580+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997"]}'
+    new: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'
+- at: 2026-12-03T03:09:42.326692+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, waits
+- at: 2026-12-03T03:09:42.378418+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:09:42.776758+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'
+    new: '{"depends_on":["DEV-997"],"related":["DEV-997","DEV-972"]}'
+- at: 2026-12-03T03:09:53.177352+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

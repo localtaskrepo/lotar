@@ -1,11 +1,16 @@
 title: 'Agent queue: a job already starting when a provider hold is set still launches on that provider'
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-01T16:02:11.779875+00:00
-modified: 2026-12-01T16:08:31.852750+00:00
+modified: 2026-12-02T00:32:23.704222+00:00
+relationships:
+  related:
+  - DEV-983
+  - DEV-972
+  - DEV-820
 comments:
 - date: 2026-12-01T16:08:18.472536+00:00
   author: claude
@@ -38,6 +43,95 @@ comments:
       result: not_run
       reason: merge runs them
     next: Review, then merge
+- date: 2026-12-02T00:25:50.480134+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  66.919s] 2001/2739 tests run: 2000 passed, 1 failed, 0 skipped
+            FAIL [   0.125s] (1988/2739) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1734 filtered out; finished in 0.10s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (500565499) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 738/2739 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-964` onto `main` (`8863f082206d`): `9f90d17a0fdc`
+    - The install `npm ci` passed
+    - Waited 22 min for the machine's check lock, held by lotar's merge checks of STAF-31 in /Users/mallox/Development/.lotar-worktrees/staff/STAF-31 (pid 14474), since 00:00 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-02T00:27:17.828605+00:00
+  author: claude
+  text: |-
+    Not merged: the review blocked this fix, and `test:agent` fails on main itself.
+
+    - Rebased `agent/DEV-964` onto main `f1cad40c7`: now `4a1e3734d` (no conflicts)
+    - `test:agent` fails in `dev892_release_merge_done_test`. The test still expects `Done`, but main's copied merge rule (`8863f0822`, `.tasks/DEV/automation.yml`) now keeps `Merging` + `live-pending`. DEV-964 doesn't touch that file. Tracked in [DEV-972](https://lotar.pyxzl.net/task/DEV-972), now in review
+    - The review on dyson found two blocking issues, but its comment never reached this ticket because dyson had no lotar CLI. I filed that as [DEV-983](https://lotar.pyxzl.net/task/DEV-983). Its findings:
+      - `agent_job_service.rs`: the hold is checked before `wait_for_cleanup` and worktree/host setup. A hold set after that still launches. The ticket asks for the check right before the runner launches
+      - `agent_queue_service.rs`: putting back two adjacent pinned entries from one batch gives both the same `taken_from`, so `place` can swap their order. The regression test should cover two pinned entries
+    - The main checkout and history are unchanged; nothing pushed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: dev892_release_merge_done_test fails on main too (DEV-972)
+    - command: npm run -s smoke
+      result: not_run
+      reason: test:agent failed first
+    next: Send back to @fix with the review's two findings, then merge after DEV-972
+- date: 2026-12-02T00:27:18.705662+00:00
+  author: claude
+  text: |-
+    Review blocked DEV-964 (hold checked too early; pinned entries may swap order) and main's dev892 test fails (DEV-972). Send back to the fix agent?
+
+    Options:
+    - fix: Back to @fix with the review findings (recommended)
+    - merge: Merge as is once DEV-972 lands
+  question:
+    options:
+    - key: fix
+      label: Back to @fix with the review findings
+    - key: merge
+      label: Merge as is once DEV-972 lands
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f067423b1a040fbfdcdaddb173419cdc6dae54c049e61b2a43f18e3ba8d7dc5
 description: |-
@@ -48,6 +142,7 @@ description: |-
   Done: dispatch rechecks provider holds right before the runner launches (after the slow T3 lookups), and reroutes or re-queues the job without losing its place, prompt or settings.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: provider-hold:starting-ignores-hold
 history:
@@ -80,3 +175,57 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-01T21:00:57.465154+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+- at: 2026-12-02T00:25:50.480134+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:27:09.012154+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-983"]}'
+- at: 2026-12-02T00:27:17.828605+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:27:18.136582+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-983"]}'
+    new: '{"related":["DEV-983","DEV-972"]}'
+- at: 2026-12-02T00:27:18.705662+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:27:26.777931+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-02T00:27:26.826721+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-02T00:32:23.704222+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-983","DEV-972"]}'
+    new: '{"related":["DEV-983","DEV-972","DEV-820"]}'

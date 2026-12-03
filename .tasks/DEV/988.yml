@@ -1,0 +1,436 @@
+title: 'dev892_release_merge_done_test fails on main: a finished merge job now keeps Merging + live-pending'
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: triage
+assignee: mallox
+created: 2026-12-02T05:09:28.984344+00:00
+modified: 2026-12-03T03:12:35.758049+00:00
+relationships:
+  blocks:
+  - DEV-973
+  - DEV-970
+  - DEV-971
+  - DEV-968
+  - DEV-983
+  - DEV-307
+  - DEV-900
+  - DEV-974
+  - DEV-982
+  - DEV-1008
+  - DEV-991
+  - DEV-996
+  related:
+  - DEV-950
+  - DEV-969
+  - DEV-970
+  - DEV-961
+  - DEV-297
+  - DEV-962
+  - DEV-138
+  - DEV-977
+  - DEV-983
+  - DEV-968
+  - DEV-982
+  - DEV-900
+  - DEV-307
+  - DEV-898
+  - DEV-993
+  - DEV-994
+  - DEV-797
+  - DEV-892
+  - DEV-972
+  - DEV-978
+  - DEV-991
+  - DEV-989
+  - DEV-996
+  - DEV-1001
+  - DEV-979
+comments:
+- date: 2026-12-02T08:17:00.168791+00:00
+  author: claude
+  text: |-
+    Test now matches the automation rule: a finished merge job keeps Merging and adds `live-pending`.
+
+    - `crates/lotar-lib/tests/dev892_release_merge_done_test.rs`: ordinary-ticket half expects `Merging` + tag `live-pending` (was `Done`); release-ticket half unchanged; test renamed `merge_job_sets_live_pending_except_on_a_release_ticket`
+    - Rule source: "Merge agent lifecycle" `job_completed` in `.tasks/DEV/automation.yml` (from `8863f0822`, DEV-950)
+    - Commit `1d570b38b`; `cargo nextest run -p lotar-lib --test integration dev892` passes
+  report:
+    commits:
+    - hash: 1d570b38b
+      what: test expects Merging + live-pending for a finished merge job
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev892
+      result: passed
+    - command: cargo clippy -p lotar-lib --tests -D warnings
+      result: passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge reruns npm run -s test:agent
+- date: 2026-12-02T22:10:04.328981+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-988. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:13:12.236153+00:00
+  author: codex
+  text: |-
+    Review: blocking. The test is correct, but four branches carry the same fix.
+
+    - `crates/lotar-lib/tests/dev892_release_merge_done_test.rs:42` checks `Merging` and `live-pending` as required by `.tasks/DEV/automation.yml:871` on `main` (`6f650be39`). Release assertions are unchanged and agree with DEV-892. DEV-978 comment #7 records the old assertion failing (`Merging` vs `Done`).
+    - DEV-972 (`c8af49eaa`), DEV-991 (`0ed923526`) and DEV-978 (`173546845`) each carry the same regression fix. `git merge-tree` confirmed a conflict in this test with each branch. Coordinate a single merge, preserve the other branches' separate work, and reconcile the tickets that wait on the fix.
+    - Reviewed the ticket, related work, file history and the STD-416 and DEV-797 decisions. `npm ci`, the targeted test, Clippy, formatting and repository lint passed. The full suites remain the merge gate.
+    - The fix comment omits the STD-390 `Predicts`, `Must not change` and `Check on` lines. The existing worktree setup warning is confirmed by `lotar trust --status`. No new findings needed separate tickets.
+  report:
+    commits:
+    - hash: 1d570b38b
+      what: reviewed merge lifecycle regression test
+    checks:
+    - command: npm ci
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev892
+      result: passed
+    - command: cargo clippy -p lotar-lib --tests -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check crates/lotar-lib/tests/dev892_release_merge_done_test.rs
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: merge gate under DEV-797
+    - command: npm run -s smoke
+      result: not_run
+      reason: merge gate under DEV-797
+    next: Coordinate one merge for the regression, then run the full merge checks.
+- date: 2026-12-02T22:31:07.395485+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-988 after `lotar trust`: its run command was skipped at 2026-12-02T22:10:03.327312+00:00.'
+- date: 2026-12-03T03:00:14.887908+00:00
+  author: claude
+  text: |-
+    Review read HEAD `1d570b38b`; its one blocker (four branches, same fix) needs the owner to pick which branch lands.
+
+    - Same test, same assertions on 4 branches: DEV-988 `1d570b38b`, DEV-972 `c8af49eaa`, DEV-991 `0ed923526`, DEV-978 `173546845`. `git diff HEAD <c>` shows only the doc comment and test name differ; the asserts are identical.
+    - DEV-972 is the oldest (2026-12-01) and triage sent it back to the merge (#123, #126). DEV-991 is a parallel duplicate of this ticket. DEV-978 carries the fix next to its own work (`668acb56f`, `e18893bb9`).
+    - Proposal: land DEV-972; close DEV-988 and DEV-991 as duplicates; DEV-978 takes main's version of the test file on rebase (its other commits stay).
+    - STD-390 lines for this fix: Predicts: `cargo nextest run -p lotar-lib --test integration dev892` passes and `test:agent` no longer fails there. Must not change: release-ticket assertions (@fix, not Done). Check on: next merge job's `test:agent`.
+    - No file changed this round; diff stays 13 lines, `small-diff` kept.
+- date: 2026-12-03T03:00:15.514200+00:00
+  author: claude
+  text: |-
+    Four branches carry the same dev892 test fix (DEV-972, DEV-988, DEV-991, DEV-978). Which one lands?
+
+    Options:
+    - 972: Land DEV-972 (oldest); close DEV-988 and DEV-991 as duplicates; DEV-978 drops its copy on rebase (recommended)
+    - 988: Land DEV-988; close DEV-972 and DEV-991 as duplicates; DEV-978 drops its copy
+    - first: Whichever merges first lands; the others take main's file on rebase
+  question:
+    options:
+    - key: '972'
+      label: Land DEV-972 (oldest); close DEV-988 and DEV-991 as duplicates; DEV-978 drops its copy on rebase
+    - key: '988'
+      label: Land DEV-988; close DEV-972 and DEV-991 as duplicates; DEV-978 drops its copy
+    - key: first
+      label: Whichever merges first lands; the others take main's file on rebase
+    recommended: '972'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14e7f71f4caf72303a37d2622565b1b9aa47994b849203763edd4081dbf61e66
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cde63ec01b91738321830b822a1328baccdac44e8a4af5768ab69a85fa06da5
+description: 'Found: `npm run -s test:agent` fails on plain main (`f1cad40c7`): `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket` expects Done, gets Merging. Cause: `8863f0822` (DEV-950) copied standards `automation.yml`, where ''Merge agent lifecycle'' job_completed keeps Merging and adds live-pending. Check: `npm run -s test:agent`. Done when: the test expects Merging plus the live-pending tag (release-ticket half unchanged), test:agent passes on main.'
+tags:
+- health
+- small-diff
+- review-returned
+custom_fields:
+  finding: infra:red-main:dev892-merge-done-test
+history:
+- at: 2026-12-02T05:09:30.008235+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-950"]}'
+- at: 2026-12-02T05:09:30.391588+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T05:09:35.024382+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-950"]}'
+    new: '{"blocks":["DEV-973"],"related":["DEV-950"]}'
+- at: 2026-12-02T05:26:04.379480+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973"],"related":["DEV-950"]}'
+    new: '{"blocks":["DEV-973"],"related":["DEV-950","DEV-969"]}'
+- at: 2026-12-02T06:44:05.766182+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973"],"related":["DEV-950","DEV-969"]}'
+    new: '{"blocks":["DEV-973"],"related":["DEV-950","DEV-969","DEV-970"]}'
+- at: 2026-12-02T06:44:28.283608+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973"],"related":["DEV-950","DEV-969","DEV-970"]}'
+    new: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970"]}'
+- at: 2026-12-02T07:30:14.088994+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970"]}'
+    new: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961"]}'
+- at: 2026-12-02T07:42:05.577814+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961"]}'
+    new: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297"]}'
+- at: 2026-12-02T07:46:40.380681+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297"]}'
+    new: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962"]}'
+- at: 2026-12-02T07:51:48.971379+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962"]}'
+    new: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138"]}'
+- at: 2026-12-02T08:02:57.282943+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138"]}'
+    new: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977"]}'
+- at: 2026-12-02T08:15:14.841254+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T08:15:16.077743+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14e7f71f4caf72303a37d2622565b1b9aa47994b849203763edd4081dbf61e66
+- at: 2026-12-02T08:15:22.056964+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977"]}'
+- at: 2026-12-02T08:17:00.111052+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-02T08:17:00.168791+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:17:10.841899+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-02T08:17:12.234096+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983"]}'
+- at: 2026-12-02T08:22:01.129205+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968"]}'
+- at: 2026-12-02T08:28:00.426244+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968"]}'
+- at: 2026-12-02T08:32:19.003675+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968"]}'
+- at: 2026-12-02T08:42:34.246163+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982"]}'
+- at: 2026-12-02T08:58:10.872177+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900"]}'
+- at: 2026-12-02T09:05:31.430102+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307"]}'
+- at: 2026-12-02T09:09:54.767879+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+- at: 2026-12-02T10:00:35.296987+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+- at: 2026-12-02T10:00:48.082605+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+- at: 2026-12-02T10:00:57.052536+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+- at: 2026-12-02T10:01:24.971259+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993"]}'
+- at: 2026-12-02T10:04:12.101372+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993"]}'
+- at: 2026-12-02T18:07:00.119726+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994"]}'
+- at: 2026-12-02T22:10:04.328981+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:13:12.236153+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:13:12.790992+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991"]}'
+- at: 2026-12-02T22:13:17.029177+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-blocked
+- at: 2026-12-02T22:13:23.355500+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, small-diff, review-blocked
+    new: health, small-diff, review-returned
+- at: 2026-12-02T22:31:07.395485+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:50:15.251335+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989"]}'
+- at: 2026-12-03T02:07:38.581239+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996"]}'
+- at: 2026-12-03T02:24:05.600640+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001"]}'
+- at: 2026-12-03T02:59:41.210542+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T02:59:42.690490+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cde63ec01b91738321830b822a1328baccdac44e8a4af5768ab69a85fa06da5
+- at: 2026-12-03T03:00:14.887908+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:00:15.514200+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:00:28.972220+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T03:04:43.806858+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982","DEV-1008"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001"]}'
+- at: 2026-12-03T03:05:54.665296+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982","DEV-1008"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982","DEV-1008","DEV-991"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001"]}'
+- at: 2026-12-03T03:12:21.139698+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982","DEV-1008","DEV-991"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982","DEV-1008","DEV-991"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001","DEV-979"]}'
+- at: 2026-12-03T03:12:35.758049+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982","DEV-1008","DEV-991"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001","DEV-979"]}'
+    new: '{"blocks":["DEV-973","DEV-970","DEV-971","DEV-968","DEV-983","DEV-307","DEV-900","DEV-974","DEV-982","DEV-1008","DEV-991","DEV-996"],"related":["DEV-950","DEV-969","DEV-970","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-993","DEV-994","DEV-797","DEV-892","DEV-972","DEV-978","DEV-991","DEV-989","DEV-996","DEV-1001","DEV-979"]}'

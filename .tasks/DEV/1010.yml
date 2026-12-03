@@ -1,0 +1,45 @@
+title: 'Agent queue: hold Claude jobs by quota function'
+status: Blocked
+priority: High
+type: Feature
+reporter: codex
+created: 2026-12-02T23:13:23.225261+00:00
+modified: 2026-12-02T23:13:33.564156+00:00
+relationships:
+  depends_on:
+  - DEV-987
+  related:
+  - DEV-987
+references:
+- link: https://standards.pyxzl.net/task/STD-502
+description: |-
+  Standards STD-502 implements the owner’s “Shares and alarm” decision. The installed queue can hold only a whole provider, and DEV-987 paces whole providers. STD-502 needs a function-scoped dispatch hold so it can control one group while the other groups and owner-facing work keep their access. Extend the DEV-987 dispatch gate after it lands.
+
+  ## Done when
+
+  - [ ] A profile can declare a quota function. Queue entries preserve that classification across restarts, retries and provider selection, including a documented default for old entries and profiles without the field.
+  - [ ] A documented command can set, replace or clear an expiring hold for a Claude quota function without changing other functions or provider-wide holds. Active holds and matching queued jobs show the function, reason and deadline.
+  - [ ] Worker and API dispatch apply the same gate to the effective provider. A Claude function hold waits in the queue until expiry or release. The provider’s independent limits still apply and a provider fallback must pass the gate for its destination.
+  - [ ] Tests cover isolation between functions, owner-facing work, durable queued jobs, combined holds, expiry and early release, and a failed update preserving the previous hold.
+  - [ ] Record the first released CLI version supporting the command for standards consumers.
+tags:
+- waits
+- finance
+history:
+- at: 2026-12-02T23:13:24.706588+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-987"]}'
+- at: 2026-12-02T23:13:32.756428+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-987"]}'
+    new: '{"depends_on":["DEV-987"],"related":["DEV-987"]}'
+- at: 2026-12-02T23:13:33.564156+00:00
+  actor: codex
+  changes:
+  - field: reference_added
+    new: link:https://standards.pyxzl.net/task/STD-502

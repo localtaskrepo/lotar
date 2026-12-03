@@ -1,0 +1,176 @@
+title: 'Repo health 2026-12-02: CI failing on the default branch: .github/workflows/ci.yml and 8 more'
+status: Blocked
+priority: High
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-02T18:06:58.196768+00:00
+modified: 2026-12-02T20:36:32.884082+00:00
+relationships:
+  depends_on:
+  - DEV-972
+  related:
+  - DEV-138
+  - DEV-297
+  - DEV-815
+  - DEV-939
+  - DEV-941
+  - DEV-945
+  - DEV-949
+  - DEV-961
+  - DEV-970
+  - DEV-972
+  - DEV-988
+  - TEST-1
+  - DEV-900
+  - DEV-938
+  - DEV-946
+comments:
+- date: 2026-12-02T20:36:16.742814+00:00
+  author: claude
+  text: |-
+    8 of 9 findings cleared; CI on main waits for DEV-972's merge.
+
+    - **ci-red:** run `46808921463` fails only `dev892_release_merge_done_test` (expects Done, the copied STD-416 rule keeps Merging). The fix is `agent/DEV-972` (`c8af49eaa`), reviewed; its merge waited for STD-493 (Mac restart, done 2026-12-02). DEV-939 held because DEV-938's fix landed; this is a new cause. No second fix here.
+    - **question:** DEV-138, DEV-961, DEV-970, DEV-972 were moved on by triage at 20:34; DEV-297 set Blocked on DEV-972, assignee `@fix`.
+    - **ask:DEV-949:** gone (Blocked on DEV-972). **ask:DEV-815:** old question #17 withdrawn, asked again with `--recommend fix`; INBOX-939 tagged `triage-rerun` and triage rerun.
+    - **untracked:DEV-941:** step done in DEV-946; said so on DEV-941.
+    - Filed [STD-498](https://standards.pyxzl.net/task/STD-498): the ask: done text omits tag `triage-rerun`, so "Inbox: triage again" matches nothing.
+    - Check rerun: `repos.ts localtaskrepo/lotar` lists only `ci-red` of this ticket's findings (newer question: findings for DEV-900/966/979/982/983 are not in this bundle).
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4abed3cdb42bcfd547fed23d8e3ebd4637507686d5b87a94602e873781bc9b62
+description: |-
+  9 findings of the daily repo-health run on 2026-12-02 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  ## CI failing on the default branch: .github/workflows/ci.yml
+
+  Quality Assurance failing on main (gh run list -R localtaskrepo/lotar -b main -w ci.yml)
+
+  Recurs after DEV-939 (closed 2026-11-27, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[ci-red:.github/workflows/ci.yml]` while the problem is there.
+
+  Done when: The workflow's latest run on the default branch is green.
+
+  ## Waiting for the owner without a question: DEV-138
+
+  DEV-138 (Add unified read-only repository verification and pre-commit integration) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) Owner's 'wait' (comment #8): the branch cannot merge until DEV-972 is done (it waits …" (lotar show DEV-138)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-138]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-297
+
+  DEV-297 (Commit references: link commits that mention a ticket ID) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) Same answer as #15 to #91: branch agent/DEV-297 (aee4a18e7) merges once DEV-972 is do…" (lotar show DEV-297)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-297]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-972
+
+  DEV-972 (Test dev892_release_merge_done_test expects Done, but the copied merge rule now keeps Merging until the live step (STD-416)) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) Same answer as #98, #104, #110, #116 (infra rule, owner 2026-11-15, docs/decisions/20…" (lotar show DEV-972)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-972]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-961
+
+  DEV-961 (Fix job started for an already completed release ticket) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) Leave it open: agent/DEV-961 waits for DEV-972, which waits for STD-493 (Mac restart)…" (lotar show DEV-961)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-961]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-970
+
+  DEV-970 (Mention linking links tracked tickets to local untracked scenario projects (TEST-1)) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) Not merged yet: `agent/DEV-970` waits for DEV-988 (Reviewing, fixes red `test:agent` …" (lotar show DEV-970)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-970]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Asked the owner without one short question with options: DEV-949
+
+  DEV-949 (A question identical to an open one on the same ticket posts nothing) waits for the owner, but its question recommends no option (lotar show DEV-949)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[ask:DEV-949]` while the problem is there.
+
+  Done when: The ticket's open question is one question with options he answers in a click: lotar comment <id> --question "<under 300 characters>" --option "<key>: <label>" per choice --recommend <key>, the background in a comment before it. A prose question is asked again that way; an older question comment is withdrawn first (lotar comment <id> --delete <date>). Then the triage asks him from it: in ~/Development/standards, lotar automation run "Inbox: triage again" --select 'id:<its open INBOX ticket>'. Ask the session or agent named on the ticket before you change it.
+
+  ## Asked the owner without one short question with options: DEV-815
+
+  DEV-815 (Web UI and CLI writes fail with 'sprints lock still busy': the standards agent worker holds @sprints/.sprints.lock for up to 13.5 s at a time) waits for the owner, but its question recommends no option (lotar show DEV-815)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[ask:DEV-815]` while the problem is there.
+
+  Done when: The ticket's open question is one question with options he answers in a click: lotar comment <id> --question "<under 300 characters>" --option "<key>: <label>" per choice --recommend <key>, the background in a comment before it. A prose question is asked again that way; an older question comment is withdrawn first (lotar comment <id> --delete <date>). Then the triage asks him from it: in ~/Development/standards, lotar automation run "Inbox: triage again" --select 'id:<its open INBOX ticket>'. Ask the session or agent named on the ticket before you change it.
+
+  ## Done with an open step no ticket tracks: DEV-941
+
+  DEV-941 (lotar's T3 thread look lists every settled thread every 30 s: about 14 Electron starts a minute, growing with each job) is Done, but a comment names a step still open and no open ticket is linked: "- **Still open, after release:** measure `t3_thread_list` calls and new `auth_sessions` rows per hour." (lotar show DEV-941)
+
+  Recurs after DEV-945 (closed 2026-11-28, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[untracked:DEV-941]` while the problem is there.
+
+  Done when: The open step is a ticket of its own, linked to the Done ticket (lotar task relationships add <new> <ID> --kind related), or the Done ticket is reopened when its own work is not finished. When the step needs nothing more, say so in a comment on the Done ticket ("The step named above is done.", or dropped, or not needed): that comment clears it, and the finding is not filed again.
+tags:
+- health
+- recurring-fix
+- waits
+custom_fields:
+  finding: health:2026-12-02
+history:
+- at: 2026-12-02T18:07:00.120677+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-138","DEV-297","DEV-815","DEV-939","DEV-941","DEV-945","DEV-949","DEV-961","DEV-970","DEV-972","DEV-988","TEST-1"]}'
+- at: 2026-12-02T18:07:01.144716+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T20:33:47.779732+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T20:33:50.425573+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4abed3cdb42bcfd547fed23d8e3ebd4637507686d5b87a94602e873781bc9b62
+- at: 2026-12-02T20:36:16.742814+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:36:17.141651+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-297","DEV-815","DEV-939","DEV-941","DEV-945","DEV-949","DEV-961","DEV-970","DEV-972","DEV-988","TEST-1"]}'
+    new: '{"related":["DEV-138","DEV-297","DEV-815","DEV-939","DEV-941","DEV-945","DEV-949","DEV-961","DEV-970","DEV-972","DEV-988","TEST-1","DEV-900","DEV-938","DEV-946"]}'
+- at: 2026-12-02T20:36:18.008597+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-297","DEV-815","DEV-939","DEV-941","DEV-945","DEV-949","DEV-961","DEV-970","DEV-972","DEV-988","TEST-1","DEV-900","DEV-938","DEV-946"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-138","DEV-297","DEV-815","DEV-939","DEV-941","DEV-945","DEV-949","DEV-961","DEV-970","DEV-972","DEV-988","TEST-1","DEV-900","DEV-938","DEV-946"]}'
+- at: 2026-12-02T20:36:18.829900+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, waits
+- at: 2026-12-02T20:36:32.884082+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

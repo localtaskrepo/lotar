@@ -1,0 +1,681 @@
+title: 'One server serves every repo''s .tasks folder (step 1: read-only hub)'
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-02T21:07:20.424491+00:00
+modified: 2026-12-03T03:10:26.661624+00:00
+relationships:
+  blocks:
+  - DEV-1005
+  - DEV-1011
+  - DEV-1012
+  related:
+  - standards:STD-425
+  - DEV-765
+  - DEV-962
+  - DEV-1003
+  - DEV-1004
+  - DEV-1005
+  - DEV-1002
+  - DEV-986
+  - DEV-1011
+  - DEV-1012
+  - DEV-989
+  - DEV-972
+comments:
+- date: 2026-12-02T21:39:13.402365+00:00
+  author: claude
+  text: 'Scope widened by the owner on 2026-12-02: step 1 now also shows every served folder''s jobs and queues read-only (see the description''s design and done list), for his staff overview (staff STAF-37). The gaps that overview found in the API are filed as DEV-1003 (stalled or orphaned jobs), DEV-1004 (memory-gate holds) and DEV-1005 (an SSE event for queue changes).'
+- date: 2026-12-02T21:39:48.072597+00:00
+  author: claude
+  text: |-
+    Owner 2026-12-02 ~13:15 PST, to the chief of staff:
+    > let's separate what's lotar functionality and what's sepcific to the swarm and and make sure that one can support the other. In the end we want to allow users to switch out components as needed. And don't forget, Daniela will soon start testing some of this stuff too and then we will have to see how well it works for her.
+
+    What this means for DEV-997:
+    - Build it generic. The setting, the routing and the job and queue view take any folders. They name no repo, role, agent name or host of the owner's.
+    - Everything a status page needs goes through the documented REST API (`GET /api/jobs`, `/api/tasks`) and `/api/events`, never through lotar's files (queue files, `@agent-logs`, worker locks).
+    - It must work on Windows as well. The watcher and folder paths can't assume macOS.
+- date: 2026-12-02T22:22:37.105141+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-997. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:22:38.011951+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-997. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:22:38.861347+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-997. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:24:31.029918+00:00
+  author: codex
+  text: |-
+    Starting the read-only hub in the assigned worktree.
+
+    - Reuse `repos` and the existing task queries, queue overview and log follower. Resolve reads by project and keep the server's write path on its own folder.
+    - Keep queue snapshots per repo as well as aggregate counts. Verify startup errors, routed reads and writes, and live events in isolated workspaces.
+- date: 2026-12-02T22:31:23.290848+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-997 after `lotar trust`: its run command was skipped at 2026-12-02T22:22:36.793997+00:00.'
+- date: 2026-12-02T22:31:24.018401+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-997 after `lotar trust`: its run command was skipped at 2026-12-02T22:22:37.707086+00:00.'
+- date: 2026-12-02T22:31:24.590231+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-997 after `lotar trust`: its run command was skipped at 2026-12-02T22:22:38.561229+00:00.'
+- date: 2026-12-02T22:45:54.079312+00:00
+  author: codex
+  text: |-
+    The read-only hub is ready for review in `28719ed34`.
+
+    - `server.serve` selects registered folders. Ticket reads use their project config, links use the hub URL, and external writes return 403. Duplicate prefixes name both folders and stop startup.
+    - `GET /api/jobs` exposes combined and per-repo queues, counts and holds. `GET /api/events` streams task and job changes across folders.
+    - 80 targeted Rust tests and a two-repo browser smoke passed. The smoke opened an external ticket from the combined list.
+    - `GET /api/jobs` took a 72 ms repeat median with 15 temporary folders, 375 jobs and 80 events per log. Production-scale histories are unverified and remain covered by `DEV-962`.
+  report:
+    commits:
+    - hash: 28719ed343f27877ddfb71b04a4a9529d20cc30b
+      what: read-only multi-folder serve hub
+    checks:
+    - command: npm run build:web
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --workspace --cargo-profile dev --retries 0 --no-fail-fast -E 'test(/cli_serve_features_test/) | test(/dev771_jobs_route_shows_the_queue_test/) | test(/openapi_contract_test/) | test(/config::fields::/) | test(/sse_streams_job_log_lines_another_process_appends/) | test(/config_validation_test/) | test(/dev230/) | test(/dev57/) | test(/suggest/)'
+      result: passed
+      reason: 80 targeted tests
+    - command: npm run -s test:smoke:quick:agent -- smoke/tests/ui.hub.smoke.spec.ts
+      result: passed
+    - command: git diff --cached --check
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite is the merge gate
+    - command: npm run test:smoke:agent
+      result: not_run
+      reason: full suite is the merge gate
+    - command: Windows runtime verification
+      result: not_run
+      reason: this job ran on macOS
+    next: Review the signed commit, then run the merge checks.
+- date: 2026-12-02T22:48:05.590820+00:00
+  author: codex
+  text: |-
+    DEV-1004 is adding `memory_hold` to the shared queue DTO.
+
+    - Per-folder snapshots already use `QueueOverview::to_api` and will include their own holds.
+    - Whichever branch lands second needs `memory_hold: None` in the combined queue initializer in `routes/jobs.rs`. The combined queue spans several folders, so clients read each hold from its folder’s queue.
+- date: 2026-12-03T01:44:56.488467+00:00
+  author: claude
+  text: |-
+    Review: passed. `28719ed34` does what the Done when list asks. I found two minor problems and filed them as tickets: [DEV-1011](https://lotar.pyxzl.net/task/DEV-1011) and [DEV-1012](https://lotar.pyxzl.net/task/DEV-1012).
+
+    - Read: the ticket and its comments, the full diff (28 files), `AGENTS.md`, and the recent commits on main to `jobs.rs`, `web_server.rs`, `agent_queue_service.rs` and `tasks.rs`. The branch sits on main's head and merges cleanly.
+    - Reran: `npm ci` passed. `npm run lint:agent` passed. `cargo nextest run -p lotar-lib --test integration -E 'test(/hub_/) | …'` passed 29 of 29, including the 3 hub tests. `npm run test:smoke:agent -- smoke/tests/ui.hub.smoke.spec.ts` passed.
+    - Checked by hand on two temp repos:
+      - The server folder's `serve: []` turns off a home `serve`, and a home-only `serve` turns the hub on.
+      - `serve: [nope]` stops startup with "repo 'nope' is not registered".
+      - GETs across tasks, config, activity, relationships, sync and jobs route to the folder that holds the project.
+      - Cross-folder writes are refused through `id`, `project`, `source`/`target` and `tasks`.
+    - Minor, [DEV-1011](https://lotar.pyxzl.net/task/DEV-1011): some hub GETs write files into an external folder:
+      - `/api/tasks/timeline` and `/api/config/show` create `.tasks/config.yml` when the folder has none.
+      - `/api/relationships/graph` and `/api/relationships/check` create `.lock` files.
+      - The owner's repos all have a `config.yml` and gitignore the lock files, so this has no effect on them today.
+    - Minor, [DEV-1012](https://lotar.pyxzl.net/task/DEV-1012): `fields.rs:83` lacks `.global()`, so `lotar config set server.serve … --global` is refused, although the docs list the key as global-only. The tests also don't cover home vs server-folder precedence or the unknown-repo startup failure (both checked by hand above).
+    - UI: no page, component or style changed, and the ticket has no `ui` tag, so I took no screenshots. The smoke opens an external ticket from the combined list.
+    - Still open: whichever of this branch and DEV-1004 lands second needs `memory_hold: None` in the combined queue in `routes/jobs.rs` (comment #11). DEV-1004 is not on main yet.
+    - Not checked: Windows, and job histories at production scale (DEV-962).
+- date: 2026-12-03T02:25:24.827852+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+        thread 'cli_serve_port_resolution_test::unparseable_global_config_fails_before_bind' (9900108) panicked at crates/lotar-lib/tests/cli_serve_port_resolution_test.rs:612:5:
+        error must name the config layer: ❌ Cannot load config at /private/var/folders/sd/8vwyr5jx7p9_0mknmb7rrsbw0000gn/T/lotar-rust-temp-ZAFqdL/.lotar-test-scratch/36319-1796264721575583000/.tmpEK85VT/.tasks: Parse Error: Invalid type for config field 'server.port'
+
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  28.740s] 1062/2741 tests run: 1061 passed, 1 failed, 0 skipped
+            FAIL [   0.034s] (1049/2741) lotar-lib::integration cli_serve_port_resolution_test::unparseable_global_config_fails_before_bind
+      stdout ───
+
+        running 1 test
+        test cli_serve_port_resolution_test::unparseable_global_config_fails_before_bind ... FAILED
+
+        failures:
+
+        failures:
+            cli_serve_port_resolution_test::unparseable_global_config_fails_before_bind
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1737 filtered out; finished in 0.02s
+
+      stderr ───
+
+        thread 'cli_serve_port_resolution_test::unparseable_global_config_fails_before_bind' (9900108) panicked at crates/lotar-lib/tests/cli_serve_port_resolution_test.rs:612:5:
+        error must name the config layer: ❌ Cannot load config at /private/var/folders/sd/8vwyr5jx7p9_0mknmb7rrsbw0000gn/T/lotar-rust-temp-ZAFqdL/.lotar-test-scratch/36319-1796264721575583000/.tmpEK85VT/.tasks: Parse Error: Invalid type for config field 'server.port'
+
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 1679/2741 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```.
+
+    - Rebase onto `main` changed nothing (`28719ed343f2`)
+    - Waited 40 min for the machine's check lock, held by lotar's merge checks of DEV-989 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-989 (pid 1307), since 01:30 UTC
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: 'skipped: passed on `28719ed343f2`, which the rebase left unchanged'
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-03T02:41:30.898988+00:00
+  author: claude
+  text: |-
+    Not merged: DEV-997's own failure is fixed, but `test:agent` still fails on a test that fails on `main` too.
+
+    - The failure LoTaR reported came from DEV-997. `Hub::load` ran before the port check, so an unparseable `server.port` failed without naming the config layer. Now the port check runs first (`serve_handler.rs`). I amended this into the unpushed commit, now `495867c00`. `cli_serve_port_resolution_test` and the hub tests pass (39 of 39).
+    - Still failing: `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket`. It also fails on main's `f1cad40c7`. Since `8863f0822` the copied merge rule keeps a finished merge in `Merging` with `live-pending`, but the test still expects `Done`. The fix is [DEV-972](https://lotar.pyxzl.net/task/DEV-972) (Reviewing). DEV-989 is waiting on the same failure.
+    - Without that test: the Rust suite passed 2740 of 2740 (`node scripts/rust-test-runner.mjs --agent -E 'not test(merge_job_sets_done_except_on_a_release_ticket)'`). `test:ui:agent`, `test:release`, `test:hooks`, `test:seed`, `lint:agent` and `smoke` (417 tests) passed.
+    - Main checkout untouched; nothing pushed.
+  report:
+    commits:
+    - hash: 495867c00
+      what: 'DEV-997 read-only hub, amended: serve checks the port before loading the hub'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: only dev892_release_merge_done_test, which fails on main too (DEV-972)
+    - command: npm run -s smoke
+      result: passed
+    next: Land after DEV-972 fixes the stale dev892 test, or on the owner's OK
+- date: 2026-12-03T02:41:31.971563+00:00
+  author: claude
+  text: |-
+    test:agent fails only on the stale dev892 test, which fails on main too (DEV-972). Wait for DEV-972 to land and merge again, or land DEV-997 now?
+
+    Options:
+    - wait: Merge again after DEV-972 lands (recommended)
+    - land: Land DEV-997 now
+  question:
+    options:
+    - key: wait
+      label: Merge again after DEV-972 lands
+    - key: land
+      label: Land DEV-997 now
+    recommended: wait
+- date: 2026-12-03T02:41:57.674903+00:00
+  author: triage
+  text: |-
+    Answer: wait (Merge again after DEV-972 lands)
+
+    Owner rule 'never skip tests' (~/.claude/CLAUDE.md): don't land with a red suite. DEV-972 (Reviewing, High) fixes the stale dev892 test and is close; merge again after it lands.
+  answer:
+    to: 2026-12-03T02:41:31.971563+00:00
+    choice:
+    - wait
+    note: 'Owner rule ''never skip tests'' (~/.claude/CLAUDE.md): don''t land with a red suite. DEV-972 (Reviewing, High) fixes the stale dev892 test and is close; merge again after it lands.'
+references:
+- code: crates/lotar-core/src/storage/locator.rs#14-39
+- file: crates/lotar-lib/src/web_server.rs
+- file: crates/lotar-lib/src/cli/handlers/serve_handler.rs
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5475bdb65344af8b304c68871118ca36b10c4d3b65e2687a3dc6232dc71dfc01
+description: |
+  One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
+
+  Owner 2026-12-02, to the chief of staff:
+  > The central lotar repo and instance. The thing I don't like about while I'm thinking about it is that we move tickets out of the individual repos where they belong. On the other hand we're creating a management issue that is already solved when using multiple project, so I'm thinking what if we allowed projects to specify folders outside of the .tasks directory that they are rooted in? One instance could read tickets from multiple paths for different projects. I think we should investigate how much effort this would be and how easy to implement. If it works, we can reduce to one server instance, but still have the task folders in each repo, and the global ~/.lotar becomes to overall config, which is already built in.
+
+  Owner 2026-12-02, after the design below: picked "Design ticket, step 1 (Recommended)": a DEV ticket with this design, build the read-only hub first, then decide on step 2.
+
+  Owner 2026-12-02, asked whether step 1 should also show every repo's jobs and queues read-only for his staff overview (staff STAF-37): picked "Add to DEV-997 (Recommended)".
+
+  Background: standards STD-425 (one lotar for all projects).
+
+  ## How it works today
+
+  - One tasks folder per process: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then `tasks_folder` from `~/.lotar`, then the upward search. `lotar serve` pins that folder as `LOTAR_TASKS_DIR` (`serve_handler.rs`, `pin_process_tasks_dir`).
+  - About 90 REST handlers in `crates/lotar-lib/src/routes` and the watcher (`web_server.rs`, `start_tasks_watcher`) read that one folder.
+  - Already there: `StorageLocator::candidate_task_roots` (`crates/lotar-core/src/storage/locator.rs`) also reads sibling `.tasks` folders (the monorepo layout). Lookups and lists already span several roots, an ID stored twice fails closed, and writes to another root are refused.
+  - `repos` (home config or the repo's config) names other repos' tasks folders. `lotar:DEV-374` is read-only and one-sided (`crates/lotar-tasks/src/services/external_tasks.rs`).
+
+  ## Design
+
+  - **Serve whole tasks folders, not single projects.** A repo's `.tasks` also holds `config.yml`, `automation.yml`, `@sprints`, trust state and job logs. When the folder is served as a whole, the repo still works on its own with the CLI.
+  - **Setting:** a global-only list of the folders a server serves. It reuses the names of the `repos` map (`~/.lotar` or the server folder's `config.yml`), e.g. `server.serve: [standards, qis]` or `all`. The server's own folder supplies the port, `public_url` and UI settings. Nothing changes when the setting is unset.
+  - **Routing:** a prefix-to-folder table, built at start and kept current by the watcher. Lists combine all folders. A request for one ticket or project goes to the folder that holds it, which also supplies that project's config (statuses, fields, done states). If two folders hold the same prefix, the server refuses to start (today TST is in standards and also in lotar's local test data). Bare numbers fail closed, as they do now.
+  - **Watching:** one watcher per served folder, emitting the same SSE events.
+  - **Writes stay out of step 1:** a write to a task in a served folder other than the server's own is refused with a clear message (use that repo's CLI or server). Writes to the server's own folder work as before.
+  - **Jobs and queues, read-only:** the hub follows every served folder's job logs (the `LogFollower` of DEV-765, one per folder) and reads each folder's queue file. `GET /api/jobs` and the `agent_job_*` SSE events then cover all projects' jobs and queues, while the workers keep running where they run now. The staff overview reads that one snapshot plus `GET /api/events` instead of polling six servers. Watch the cost of `GET /api/jobs` over many folders (DEV-962: 15 s on the standards server alone).
+  - **No changes to** MCP, how agent jobs run, automation, sprints or the CLI run inside a repo.
+
+  ## Step 2, not in this ticket
+
+  The task's folder is passed to job and automation code (so the worktree, branch, merge commit and ticket amend come from the project's own repo through the existing `resolve_repo_root`). One process holds every folder's worker lock. The handlers move to "the task's folder" for writes. Standards then changes `repos.ts` (the public_url check, the one-worker-per-repo check, the server setup), the SessionStart prefix-to-server map, and configs/lotar/README. Risks to weigh then: one process stops every queue on a crash or upgrade, and the rule for which folder's settings win.
+
+  ## Done when
+
+  - [ ] A served-folders setting (global-only), documented in `docs/help/config-reference.md`, `serve.md` and `precedence.md`
+  - [ ] Lists, ticket view, project list and SSE cover every served folder; each ticket uses its own folder's config
+  - [ ] `GET /api/jobs` (jobs, queue, `queue_stats`, provider holds) and the `agent_job_*` SSE events cover every served folder, each job and queue entry naming its project
+  - [ ] A prefix held by two folders stops the server with a message naming both folders
+  - [ ] A write to another folder's ticket is refused with a clear message; the server's own folder still writes
+  - [ ] REST types agree across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` if the shape changes (e.g. a folder or repo name on a project)
+  - [ ] Tests in isolated temp workspaces with two repos; a smoke test of the web view over two folders
+  - [ ] Before and after screenshots if the UI changes (tag ui)
+  - [ ] The server folder's `server.serve` overrides the home value, including an empty list to turn the hub off. The server folder is always included. For repo name collisions the server folder's `repos` entry wins. Unknown or unavailable selected folders fail startup. Repeated names or aliases of the same canonical folder count once.
+  - [ ] A new project becomes routable while the server runs. If a later filesystem change introduces a collision, hub requests fail closed until it is resolved. A fully qualified ticket ID identifies its project. A bare number alone cannot select a folder.
+  - [ ] Task pagination and sorting operate on the combined result. A project-scoped read uses that project's folder and settings. Cross-folder writes fail before they can touch a ticket, even when the request identifies several tickets or a move destination.
+  - [ ] The jobs snapshot preserves each repository's queue and hold information as well as combined totals. Changes in a served repo's logs reach project-filtered SSE without replaying old logs. The implementation uses cross-platform paths and watchers.
+tags:
+- backend
+- web-ui
+- live-pending
+history:
+- at: 2026-12-02T21:07:21.039506+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T21:07:31.697537+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["standards:STD-425"]}'
+- at: 2026-12-02T21:07:32.490639+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-core/src/storage/locator.rs#14-39
+- at: 2026-12-02T21:07:32.554358+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/src/web_server.rs
+- at: 2026-12-02T21:07:32.615750+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/src/cli/handlers/serve_handler.rs
+- at: 2026-12-02T21:38:50.405969+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
+
+      Owner 2026-12-02, to the chief of staff:
+      > The central lotar repo and instance. The thing I don't like about while I'm thinking about it is that we move tickets out of the individual repos where they belong. On the other hand we're creating a management issue that is already solved when using multiple project, so I'm thinking what if we allowed projects to specify folders outside of the .tasks directory that they are rooted in? One instance could read tickets from multiple paths for different projects. I think we should investigate how much effort this would be and how easy to implement. If it works, we can reduce to one server instance, but still have the task folders in each repo, and the global ~/.lotar becomes to overall config, which is already built in.
+
+      Owner 2026-12-02, after the design below: picked "Design ticket, step 1 (Recommended)": a DEV ticket with this design, build the read-only hub first, then decide on step 2.
+
+      Background: standards STD-425 (one lotar for all projects).
+
+      ## How it works today
+
+      - One tasks folder per process: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then `tasks_folder` from `~/.lotar`, then the upward search. `lotar serve` pins that folder as `LOTAR_TASKS_DIR` (`serve_handler.rs`, `pin_process_tasks_dir`).
+      - About 90 REST handlers in `crates/lotar-lib/src/routes` and the watcher (`web_server.rs`, `start_tasks_watcher`) read that one folder.
+      - Already there: `StorageLocator::candidate_task_roots` (`crates/lotar-core/src/storage/locator.rs`) also reads sibling `.tasks` folders (the monorepo layout). Lookups and lists already span several roots, an ID stored twice fails closed, and writes to another root are refused.
+      - `repos` (home config or the repo's config) names other repos' tasks folders. `lotar:DEV-374` is read-only and one-sided (`crates/lotar-tasks/src/services/external_tasks.rs`).
+
+      ## Design
+
+      - **Serve whole tasks folders, not single projects.** A repo's `.tasks` also holds `config.yml`, `automation.yml`, `@sprints`, trust state and job logs. When the folder is served as a whole, the repo still works on its own with the CLI.
+      - **Setting:** a global-only list of the folders a server serves. It reuses the names of the `repos` map (`~/.lotar` or the server folder's `config.yml`), e.g. `server.serve: [standards, qis]` or `all`. The server's own folder supplies the port, `public_url` and UI settings. Nothing changes when the setting is unset.
+      - **Routing:** a prefix-to-folder table, built at start and kept current by the watcher. Lists combine all folders. A request for one ticket or project goes to the folder that holds it, which also supplies that project's config (statuses, fields, done states). If two folders hold the same prefix, the server refuses to start (today TST is in standards and also in lotar's local test data). Bare numbers fail closed, as they do now.
+      - **Watching:** one watcher per served folder, emitting the same SSE events.
+      - **Writes stay out of step 1:** a write to a task in a served folder other than the server's own is refused with a clear message (use that repo's CLI or server). Writes to the server's own folder work as before.
+      - **No changes to** MCP, agent jobs, automation, sprints or the CLI run inside a repo.
+
+      ## Step 2, not in this ticket
+
+      The task's folder is passed to job and automation code (so the worktree, branch, merge commit and ticket amend come from the project's own repo through the existing `resolve_repo_root`). One process holds every folder's worker lock. The handlers move to "the task's folder" for writes. Standards then changes `repos.ts` (the public_url check, the one-worker-per-repo check, the server setup), the SessionStart prefix-to-server map, and configs/lotar/README. Risks to weigh then: one process stops every queue on a crash or upgrade, and the rule for which folder's settings win.
+
+      ## Done when
+
+      - [ ] A served-folders setting (global-only), documented in `docs/help/config-reference.md`, `serve.md` and `precedence.md`
+      - [ ] Lists, ticket view, project list and SSE cover every served folder; each ticket uses its own folder's config
+      - [ ] A prefix held by two folders stops the server with a message naming both folders
+      - [ ] A write to another folder's ticket is refused with a clear message; the server's own folder still writes
+      - [ ] REST types agree across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` if the shape changes (e.g. a folder or repo name on a project)
+      - [ ] Tests in isolated temp workspaces with two repos; a smoke test of the web view over two folders
+      - [ ] Before and after screenshots if the UI changes (tag ui)
+    new: |-
+      One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
+
+      Owner 2026-12-02, to the chief of staff:
+      > The central lotar repo and instance. The thing I don't like about while I'm thinking about it is that we move tickets out of the individual repos where they belong. On the other hand we're creating a management issue that is already solved when using multiple project, so I'm thinking what if we allowed projects to specify folders outside of the .tasks directory that they are rooted in? One instance could read tickets from multiple paths for different projects. I think we should investigate how much effort this would be and how easy to implement. If it works, we can reduce to one server instance, but still have the task folders in each repo, and the global ~/.lotar becomes to overall config, which is already built in.
+
+      Owner 2026-12-02, after the design below: picked "Design ticket, step 1 (Recommended)": a DEV ticket with this design, build the read-only hub first, then decide on step 2.
+
+      Owner 2026-12-02, asked whether step 1 should also show every repo's jobs and queues read-only for his staff overview (staff STAF-37): picked "Add to DEV-997 (Recommended)".
+
+      Background: standards STD-425 (one lotar for all projects).
+
+      ## How it works today
+
+      - One tasks folder per process: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then `tasks_folder` from `~/.lotar`, then the upward search. `lotar serve` pins that folder as `LOTAR_TASKS_DIR` (`serve_handler.rs`, `pin_process_tasks_dir`).
+      - About 90 REST handlers in `crates/lotar-lib/src/routes` and the watcher (`web_server.rs`, `start_tasks_watcher`) read that one folder.
+      - Already there: `StorageLocator::candidate_task_roots` (`crates/lotar-core/src/storage/locator.rs`) also reads sibling `.tasks` folders (the monorepo layout). Lookups and lists already span several roots, an ID stored twice fails closed, and writes to another root are refused.
+      - `repos` (home config or the repo's config) names other repos' tasks folders. `lotar:DEV-374` is read-only and one-sided (`crates/lotar-tasks/src/services/external_tasks.rs`).
+
+      ## Design
+
+      - **Serve whole tasks folders, not single projects.** A repo's `.tasks` also holds `config.yml`, `automation.yml`, `@sprints`, trust state and job logs. When the folder is served as a whole, the repo still works on its own with the CLI.
+      - **Setting:** a global-only list of the folders a server serves. It reuses the names of the `repos` map (`~/.lotar` or the server folder's `config.yml`), e.g. `server.serve: [standards, qis]` or `all`. The server's own folder supplies the port, `public_url` and UI settings. Nothing changes when the setting is unset.
+      - **Routing:** a prefix-to-folder table, built at start and kept current by the watcher. Lists combine all folders. A request for one ticket or project goes to the folder that holds it, which also supplies that project's config (statuses, fields, done states). If two folders hold the same prefix, the server refuses to start (today TST is in standards and also in lotar's local test data). Bare numbers fail closed, as they do now.
+      - **Watching:** one watcher per served folder, emitting the same SSE events.
+      - **Writes stay out of step 1:** a write to a task in a served folder other than the server's own is refused with a clear message (use that repo's CLI or server). Writes to the server's own folder work as before.
+      - **Jobs and queues, read-only:** the hub follows every served folder's job logs (the `LogFollower` of DEV-765, one per folder) and reads each folder's queue file. `GET /api/jobs` and the `agent_job_*` SSE events then cover all projects' jobs and queues, while the workers keep running where they run now. The staff overview reads that one snapshot plus `GET /api/events` instead of polling six servers. Watch the cost of `GET /api/jobs` over many folders (DEV-962: 15 s on the standards server alone).
+      - **No changes to** MCP, how agent jobs run, automation, sprints or the CLI run inside a repo.
+
+      ## Step 2, not in this ticket
+
+      The task's folder is passed to job and automation code (so the worktree, branch, merge commit and ticket amend come from the project's own repo through the existing `resolve_repo_root`). One process holds every folder's worker lock. The handlers move to "the task's folder" for writes. Standards then changes `repos.ts` (the public_url check, the one-worker-per-repo check, the server setup), the SessionStart prefix-to-server map, and configs/lotar/README. Risks to weigh then: one process stops every queue on a crash or upgrade, and the rule for which folder's settings win.
+
+      ## Done when
+
+      - [ ] A served-folders setting (global-only), documented in `docs/help/config-reference.md`, `serve.md` and `precedence.md`
+      - [ ] Lists, ticket view, project list and SSE cover every served folder; each ticket uses its own folder's config
+      - [ ] `GET /api/jobs` (jobs, queue, `queue_stats`, provider holds) and the `agent_job_*` SSE events cover every served folder, each job and queue entry naming its project
+      - [ ] A prefix held by two folders stops the server with a message naming both folders
+      - [ ] A write to another folder's ticket is refused with a clear message; the server's own folder still writes
+      - [ ] REST types agree across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` if the shape changes (e.g. a folder or repo name on a project)
+      - [ ] Tests in isolated temp workspaces with two repos; a smoke test of the web view over two folders
+      - [ ] Before and after screenshots if the UI changes (tag ui)
+- at: 2026-12-02T21:38:50.804935+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-425"]}'
+    new: '{"related":["standards:STD-425","DEV-765","DEV-962"]}'
+- at: 2026-12-02T21:39:03.417268+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-425","DEV-765","DEV-962"]}'
+    new: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003"]}'
+- at: 2026-12-02T21:39:04.852213+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003"]}'
+    new: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004"]}'
+- at: 2026-12-02T21:39:06.411875+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004"]}'
+    new: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005"]}'
+- at: 2026-12-02T21:39:13.402365+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:39:48.072597+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:22:37.105141+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:22:37.575635+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:22:38.011951+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:22:38.861347+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:22:39.723829+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5475bdb65344af8b304c68871118ca36b10c4d3b65e2687a3dc6232dc71dfc01
+- at: 2026-12-02T22:24:30.967854+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
+
+      Owner 2026-12-02, to the chief of staff:
+      > The central lotar repo and instance. The thing I don't like about while I'm thinking about it is that we move tickets out of the individual repos where they belong. On the other hand we're creating a management issue that is already solved when using multiple project, so I'm thinking what if we allowed projects to specify folders outside of the .tasks directory that they are rooted in? One instance could read tickets from multiple paths for different projects. I think we should investigate how much effort this would be and how easy to implement. If it works, we can reduce to one server instance, but still have the task folders in each repo, and the global ~/.lotar becomes to overall config, which is already built in.
+
+      Owner 2026-12-02, after the design below: picked "Design ticket, step 1 (Recommended)": a DEV ticket with this design, build the read-only hub first, then decide on step 2.
+
+      Owner 2026-12-02, asked whether step 1 should also show every repo's jobs and queues read-only for his staff overview (staff STAF-37): picked "Add to DEV-997 (Recommended)".
+
+      Background: standards STD-425 (one lotar for all projects).
+
+      ## How it works today
+
+      - One tasks folder per process: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then `tasks_folder` from `~/.lotar`, then the upward search. `lotar serve` pins that folder as `LOTAR_TASKS_DIR` (`serve_handler.rs`, `pin_process_tasks_dir`).
+      - About 90 REST handlers in `crates/lotar-lib/src/routes` and the watcher (`web_server.rs`, `start_tasks_watcher`) read that one folder.
+      - Already there: `StorageLocator::candidate_task_roots` (`crates/lotar-core/src/storage/locator.rs`) also reads sibling `.tasks` folders (the monorepo layout). Lookups and lists already span several roots, an ID stored twice fails closed, and writes to another root are refused.
+      - `repos` (home config or the repo's config) names other repos' tasks folders. `lotar:DEV-374` is read-only and one-sided (`crates/lotar-tasks/src/services/external_tasks.rs`).
+
+      ## Design
+
+      - **Serve whole tasks folders, not single projects.** A repo's `.tasks` also holds `config.yml`, `automation.yml`, `@sprints`, trust state and job logs. When the folder is served as a whole, the repo still works on its own with the CLI.
+      - **Setting:** a global-only list of the folders a server serves. It reuses the names of the `repos` map (`~/.lotar` or the server folder's `config.yml`), e.g. `server.serve: [standards, qis]` or `all`. The server's own folder supplies the port, `public_url` and UI settings. Nothing changes when the setting is unset.
+      - **Routing:** a prefix-to-folder table, built at start and kept current by the watcher. Lists combine all folders. A request for one ticket or project goes to the folder that holds it, which also supplies that project's config (statuses, fields, done states). If two folders hold the same prefix, the server refuses to start (today TST is in standards and also in lotar's local test data). Bare numbers fail closed, as they do now.
+      - **Watching:** one watcher per served folder, emitting the same SSE events.
+      - **Writes stay out of step 1:** a write to a task in a served folder other than the server's own is refused with a clear message (use that repo's CLI or server). Writes to the server's own folder work as before.
+      - **Jobs and queues, read-only:** the hub follows every served folder's job logs (the `LogFollower` of DEV-765, one per folder) and reads each folder's queue file. `GET /api/jobs` and the `agent_job_*` SSE events then cover all projects' jobs and queues, while the workers keep running where they run now. The staff overview reads that one snapshot plus `GET /api/events` instead of polling six servers. Watch the cost of `GET /api/jobs` over many folders (DEV-962: 15 s on the standards server alone).
+      - **No changes to** MCP, how agent jobs run, automation, sprints or the CLI run inside a repo.
+
+      ## Step 2, not in this ticket
+
+      The task's folder is passed to job and automation code (so the worktree, branch, merge commit and ticket amend come from the project's own repo through the existing `resolve_repo_root`). One process holds every folder's worker lock. The handlers move to "the task's folder" for writes. Standards then changes `repos.ts` (the public_url check, the one-worker-per-repo check, the server setup), the SessionStart prefix-to-server map, and configs/lotar/README. Risks to weigh then: one process stops every queue on a crash or upgrade, and the rule for which folder's settings win.
+
+      ## Done when
+
+      - [ ] A served-folders setting (global-only), documented in `docs/help/config-reference.md`, `serve.md` and `precedence.md`
+      - [ ] Lists, ticket view, project list and SSE cover every served folder; each ticket uses its own folder's config
+      - [ ] `GET /api/jobs` (jobs, queue, `queue_stats`, provider holds) and the `agent_job_*` SSE events cover every served folder, each job and queue entry naming its project
+      - [ ] A prefix held by two folders stops the server with a message naming both folders
+      - [ ] A write to another folder's ticket is refused with a clear message; the server's own folder still writes
+      - [ ] REST types agree across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` if the shape changes (e.g. a folder or repo name on a project)
+      - [ ] Tests in isolated temp workspaces with two repos; a smoke test of the web view over two folders
+      - [ ] Before and after screenshots if the UI changes (tag ui)
+    new: |
+      One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
+
+      Owner 2026-12-02, to the chief of staff:
+      > The central lotar repo and instance. The thing I don't like about while I'm thinking about it is that we move tickets out of the individual repos where they belong. On the other hand we're creating a management issue that is already solved when using multiple project, so I'm thinking what if we allowed projects to specify folders outside of the .tasks directory that they are rooted in? One instance could read tickets from multiple paths for different projects. I think we should investigate how much effort this would be and how easy to implement. If it works, we can reduce to one server instance, but still have the task folders in each repo, and the global ~/.lotar becomes to overall config, which is already built in.
+
+      Owner 2026-12-02, after the design below: picked "Design ticket, step 1 (Recommended)": a DEV ticket with this design, build the read-only hub first, then decide on step 2.
+
+      Owner 2026-12-02, asked whether step 1 should also show every repo's jobs and queues read-only for his staff overview (staff STAF-37): picked "Add to DEV-997 (Recommended)".
+
+      Background: standards STD-425 (one lotar for all projects).
+
+      ## How it works today
+
+      - One tasks folder per process: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then `tasks_folder` from `~/.lotar`, then the upward search. `lotar serve` pins that folder as `LOTAR_TASKS_DIR` (`serve_handler.rs`, `pin_process_tasks_dir`).
+      - About 90 REST handlers in `crates/lotar-lib/src/routes` and the watcher (`web_server.rs`, `start_tasks_watcher`) read that one folder.
+      - Already there: `StorageLocator::candidate_task_roots` (`crates/lotar-core/src/storage/locator.rs`) also reads sibling `.tasks` folders (the monorepo layout). Lookups and lists already span several roots, an ID stored twice fails closed, and writes to another root are refused.
+      - `repos` (home config or the repo's config) names other repos' tasks folders. `lotar:DEV-374` is read-only and one-sided (`crates/lotar-tasks/src/services/external_tasks.rs`).
+
+      ## Design
+
+      - **Serve whole tasks folders, not single projects.** A repo's `.tasks` also holds `config.yml`, `automation.yml`, `@sprints`, trust state and job logs. When the folder is served as a whole, the repo still works on its own with the CLI.
+      - **Setting:** a global-only list of the folders a server serves. It reuses the names of the `repos` map (`~/.lotar` or the server folder's `config.yml`), e.g. `server.serve: [standards, qis]` or `all`. The server's own folder supplies the port, `public_url` and UI settings. Nothing changes when the setting is unset.
+      - **Routing:** a prefix-to-folder table, built at start and kept current by the watcher. Lists combine all folders. A request for one ticket or project goes to the folder that holds it, which also supplies that project's config (statuses, fields, done states). If two folders hold the same prefix, the server refuses to start (today TST is in standards and also in lotar's local test data). Bare numbers fail closed, as they do now.
+      - **Watching:** one watcher per served folder, emitting the same SSE events.
+      - **Writes stay out of step 1:** a write to a task in a served folder other than the server's own is refused with a clear message (use that repo's CLI or server). Writes to the server's own folder work as before.
+      - **Jobs and queues, read-only:** the hub follows every served folder's job logs (the `LogFollower` of DEV-765, one per folder) and reads each folder's queue file. `GET /api/jobs` and the `agent_job_*` SSE events then cover all projects' jobs and queues, while the workers keep running where they run now. The staff overview reads that one snapshot plus `GET /api/events` instead of polling six servers. Watch the cost of `GET /api/jobs` over many folders (DEV-962: 15 s on the standards server alone).
+      - **No changes to** MCP, how agent jobs run, automation, sprints or the CLI run inside a repo.
+
+      ## Step 2, not in this ticket
+
+      The task's folder is passed to job and automation code (so the worktree, branch, merge commit and ticket amend come from the project's own repo through the existing `resolve_repo_root`). One process holds every folder's worker lock. The handlers move to "the task's folder" for writes. Standards then changes `repos.ts` (the public_url check, the one-worker-per-repo check, the server setup), the SessionStart prefix-to-server map, and configs/lotar/README. Risks to weigh then: one process stops every queue on a crash or upgrade, and the rule for which folder's settings win.
+
+      ## Done when
+
+      - [ ] A served-folders setting (global-only), documented in `docs/help/config-reference.md`, `serve.md` and `precedence.md`
+      - [ ] Lists, ticket view, project list and SSE cover every served folder; each ticket uses its own folder's config
+      - [ ] `GET /api/jobs` (jobs, queue, `queue_stats`, provider holds) and the `agent_job_*` SSE events cover every served folder, each job and queue entry naming its project
+      - [ ] A prefix held by two folders stops the server with a message naming both folders
+      - [ ] A write to another folder's ticket is refused with a clear message; the server's own folder still writes
+      - [ ] REST types agree across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` if the shape changes (e.g. a folder or repo name on a project)
+      - [ ] Tests in isolated temp workspaces with two repos; a smoke test of the web view over two folders
+      - [ ] Before and after screenshots if the UI changes (tag ui)
+      - [ ] The server folder's `server.serve` overrides the home value, including an empty list to turn the hub off. The server folder is always included. For repo name collisions the server folder's `repos` entry wins. Unknown or unavailable selected folders fail startup. Repeated names or aliases of the same canonical folder count once.
+      - [ ] A new project becomes routable while the server runs. If a later filesystem change introduces a collision, hub requests fail closed until it is resolved. A fully qualified ticket ID identifies its project. A bare number alone cannot select a folder.
+      - [ ] Task pagination and sorting operate on the combined result. A project-scoped read uses that project's folder and settings. Cross-folder writes fail before they can touch a ticket, even when the request identifies several tickets or a move destination.
+      - [ ] The jobs snapshot preserves each repository's queue and hold information as well as combined totals. Changes in a served repo's logs reach project-filtered SSE without replaying old logs. The implementation uses cross-platform paths and watchers.
+- at: 2026-12-02T22:24:31.029918+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:23.290848+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:24.018401+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:24.590231+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:35:47.019233+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005"]}'
+    new: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002"]}'
+- at: 2026-12-02T22:45:54.079312+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:46:07.659446+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-codex'
+- at: 2026-12-02T22:47:54.157347+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002"]}'
+    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002"]}'
+- at: 2026-12-02T22:48:05.590820+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:34:17.455966+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002"]}'
+    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986"]}'
+- at: 2026-12-03T01:44:41.722240+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986"]}'
+    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011"]}'
+- at: 2026-12-03T01:44:43.426135+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011"]}'
+    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012"]}'
+- at: 2026-12-03T01:44:56.488467+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:45:03.539236+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-03T02:25:24.827852+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:25:25.185357+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012"]}'
+    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989"]}'
+- at: 2026-12-03T02:41:30.898988+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:41:31.286952+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989"]}'
+    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
+- at: 2026-12-03T02:41:31.971563+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:41:38.599345+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, web-ui
+    new: backend, web-ui, live-pending
+- at: 2026-12-03T02:41:38.658985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-03T02:41:57.674903+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:41:58.877652+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T03:09:41.508972+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
+    new: '{"blocks":["DEV-1005","DEV-1011"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
+- at: 2026-12-03T03:10:26.661624+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005","DEV-1011"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
+    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'

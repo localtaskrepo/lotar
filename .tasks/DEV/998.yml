@@ -1,0 +1,516 @@
+title: 'Agent hosts: a job cut off when its host powers off at the end of its hours pauses and continues when the hours start, instead of failing into retries'
+status: Reviewing
+priority: High
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-02T21:07:23.112172+00:00
+modified: 2026-12-03T01:37:05.293739+00:00
+relationships:
+  related:
+  - DEV-901
+  - DEV-738
+  - DEV-797
+  - DEV-1002
+comments:
+- date: 2026-12-02T21:20:58.048443+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:21:00.927289+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:21:05.336545+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:28:02.439802+00:00
+  author: claude
+  text: |-
+    A hosted job cut off by its host's poweroff after its hours now pauses and resumes there when the hours start; no failure, no retry.
+
+    - `cut_off_by_hours` (`crates/lotar-agent/src/services/agent_job_service.rs`): a run that didn't end well, within 60 min after the end of `hours`, while ssh to the host fails, is not finished: its worktree stays on the host and the job keeps running and its host slot
+    - `wait_for_host_hours`: sleeps until the hours start, then runs `wake` until the host answers (at most an hour), then `resume_session_to_end` resumes the session there as after a lotar restart; a headless session that can't resume brings commits back and runs again. Also used when lotar takes over a host job after a restart, so a restart at night doesn't fail it
+    - `hours_just_ended`, `host_wait` in `agent_hosts.rs`, with a test clock (`CLOCK_AHEAD`)
+    - Test `a_job_cut_off_at_the_end_of_its_hosts_hours_resumes_there_the_next_day`: fake agent powers the fake host off mid-turn; job stays running, no queue retry, then next day's hours: resumes, commits come back, job completed
+    - `docs/help/agent.md`: new bullet "Cut off by its hours"
+  report:
+    commits:
+    - hash: 02589bbb6
+      what: a host job cut off after its hours waits for the next hours and resumes there
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(hosted::) | test(agent_hosts::) | test(orphan) | test(resum)'
+      result: passed
+      reason: 40 tests
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm run lint:frontend
+      result: not_run
+      reason: no node_modules in the worktree (vue-tsc missing); no frontend files changed
+    - command: real dyson poweroff at 21:30
+      result: not_run
+      reason: needs the host; a t3 thread's resume after the host reboots is the same follow as after a lotar restart
+    next: Review, then merge
+- date: 2026-12-02T21:28:21.951681+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:28:43.824048+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:32:39.238734+00:00
+  author: codex
+  text: |-
+    Review: blocking. Dyson's scheduled shutdown can still send a T3 fix job into the failure retry.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4425` checks the clock after the runner returns. Dyson's fix profiles use T3, and pinned `harnessmux 0.5.0` waits 60 minutes when its linked environment becomes unreachable (`src/backend/t3.rs:376`). A 21:30 loss can surface at 22:30, past the 22:00 cutoff, and fall through to `job_failed`. Capture the first host-loss time independently of the runner's terminal result.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4448` reserves a slot before reopening the session. If T3 session open fails at `:2721` or publish is cancelled at `:2733`, its host checkout has yet to be attached, so neither branch releases the slot. `agent_hosts.rs:608` counts those entries even after a job ends. Tie reservation cleanup to the whole resume path and test failed and cancelled opens.
+    - `crates/lotar-agent/src/services/agent_hosts.rs:366` sends an offline host with no configured hours through the one-hour wake loop on restart takeover. Return to the existing takeover behavior for unscheduled hosts and scope the new wait to scheduled cutoffs.
+    - `crates/lotar-agent/src/services/agent_job_service/hosted.rs:1516` starts in headless restart takeover, then powers the fake host back on manually at `:1535`. Add a regression through a normally started T3 job with delayed loss reporting, keep the host off until the configured wake runs at opening, and verify continuation or commit recovery and rerun. Put the new bounded wait in the `wall-clock` group per repo guidance. The fix log does not show a pre-fix behavioral failure.
+    - Reviewed `main...HEAD`, the touched-file history, DEV-998 comments and relationships, LOCA-799, INBOX-1849, DEV-901 and the retry rules. 40 targeted tests, lint and the docs format check passed. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 02589bbb6
+      what: reviewed host cutoff and resume
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent --lib -E 'test(hosted::) | test(agent_hosts::) | test(orphan) | test(resum)'
+      result: passed
+      reason: 40 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: live Dyson shutdown
+      result: not_run
+      reason: reviewed runner and shutdown source, no live power cycle
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: merge gate per DEV-797
+    next: Rework cutoff detection, resume cleanup and the shutdown regression before review
+- date: 2026-12-02T21:51:12.537755+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:51:13.438328+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:51:14.300764+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:55:56.383729+00:00
+  author: claude
+  text: |-
+    All four review findings fixed; amended as `e118153f5`.
+    - **Late loss (T3 reports at 22:30):** a `HostWatch` (`agent_hosts.rs`) asks the host every minute in the hour after its hours while a hosted run goes on; `cut_off_by_hours` judges by the time it first didn't answer, not by when the runner ended. Note: `dyson doesn't answer since HH:MM, after its hours ended.`
+    - **Slot leak on failed t3 open / cancelled publish:** a `HostSlot` drop guard in `resume_session_to_end` frees the slot on every exit. New test `a_taken_over_t3_job_whose_session_cant_be_resumed_frees_its_host`.
+    - **Hosts without hours:** `host_wait` resumes at once without `hours`; a takeover waits only when `outside_hours`.
+    - **Test:** the fake agent now powers dyson off, then exits only after the clock moves 90 min past the hours; dyson's `wake` command powers it back on the next day. A real T3 runner can't run in tests; the decision doesn't depend on the runner. Both tests fail with the fixes reverted, pass with them. Cut-off test joins the `wall-clock` group.
+    - `docs/help/agent.md` bullet updated.
+  report:
+    commits:
+    - hash: e118153f5
+      what: 'DEV-998 rework: watch for host loss after hours, free slot on every resume exit, wait only for scheduled hosts'
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(hosted::) | test(agent_hosts::) | test(orphan) | test(resum) | test(agent_job_service::)'
+      result: passed
+      reason: 171 tests
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no node_modules in the worktree (vue-tsc missing); no frontend change
+    next: Re-review e118153f5, then merge
+- date: 2026-12-02T21:56:11.685635+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:56:23.911218+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:59:17.295068+00:00
+  author: codex
+  text: |-
+    Review: blocking. A scheduled cutoff can still send a Dyson T3 job into failure retries or leave its commits on Dyson.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:2695` attaches the remote checkout for T3 only after opening and publishing the session. When reopening fails after the scheduled wake, `:2709-2727` skips commit recovery and calls `update_job_failure`. The new slot test at `crates/lotar-agent/src/services/agent_job_service/hosted.rs:1569` confirms the failure frees the slot, but DEV-998 requires continuation or commit recovery and a rerun. Attach the checkout for recovery and use the existing T3 duplicate-thread safeguard (DEV-738) to establish whether the old run is still active before starting another. The failure exception in `docs/help/agent.md:619` describes the gap.
+    - `crates/lotar-agent/src/services/agent_hosts.rs:402-411` skips every probe starting at or after 22:00. A successful probe at 21:59:40 followed by loss at 21:59:50 produces no recorded loss. When T3 reports the loss later, `agent_job_service.rs:4453-4454` rejects it by the current clock and the job can fail. Cover the closing edge of the probe window and test a delayed runner failure after a loss between probes.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:2676-2679` skips the wake loop whenever the host's hours are already open. The pause is held in memory. If LoTaR exits overnight and takes over the job at 09:01 while Dyson is still off, it goes straight into session open without waking Dyson. Preserve the pending host resume across takeover and wait for reachability when reopening after hours have started.
+    - The delayed-loss regression at `crates/lotar-agent/src/services/agent_job_service/hosted.rs:1510-1523` still starts in headless restart takeover. It proves the shared watcher and configured wake command work in that path. Cover the normal hosted T3 start and next-day continuation or commit recovery through a simulated runner boundary.
+    - Reviewed `main...HEAD`, touched-file history, DEV-998 comments, DEV-901, DEV-797, LOCA-799, INBOX-1849, the Dyson profiles and retry rules, and pinned `harnessmux 0.5.0`. All 171 targeted tests, lint, and the docs format check passed. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: e118153f5
+      what: reviewed scheduled host cutoff and resume
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(hosted::) | test(agent_hosts::) | test(orphan) | test(resum) | test(agent_job_service::)'
+      result: passed
+      reason: 171 tests
+    - command: npm run lint
+      result: passed
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: live Dyson shutdown
+      result: not_run
+      reason: reviewed source and fake-host tests
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: DEV-797 merge gate
+    next: Fix T3 recovery and the cutoff/wake gaps, and cover a normally started hosted T3 job
+- date: 2026-12-02T22:09:11.972309+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:09:12.871398+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:09:13.727180+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-998. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:30:00.469275+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:20:57.014638+00:00.'
+- date: 2026-12-02T22:30:01.181776+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:21:00.167243+00:00.'
+- date: 2026-12-02T22:30:01.739590+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:21:03.972421+00:00.'
+- date: 2026-12-02T22:30:16.822515+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:28:21.094890+00:00.'
+- date: 2026-12-02T22:30:17.332356+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:28:42.865363+00:00.'
+- date: 2026-12-02T22:30:44.942883+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:51:12.232268+00:00.'
+- date: 2026-12-02T22:30:45.658398+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:51:13.136605+00:00.'
+- date: 2026-12-02T22:30:46.233309+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:51:13.998012+00:00.'
+- date: 2026-12-02T22:30:50.739046+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:56:10.770405+00:00.'
+- date: 2026-12-02T22:30:51.288623+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T21:56:22.832909+00:00.'
+- date: 2026-12-02T22:31:02.874435+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T22:09:11.673145+00:00.'
+- date: 2026-12-02T22:31:03.750097+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T22:09:12.574652+00:00.'
+- date: 2026-12-02T22:31:04.357081+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-998 after `lotar trust`: its run command was skipped at 2026-12-02T22:09:13.422036+00:00.'
+- date: 2026-12-02T23:14:02.265903+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261202T220908.461Z-34 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261202T220908.461Z-34 why.'
+- date: 2026-12-03T01:30:23.738138+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A247c90db20fef140af9e8815fcd2764cbb2ae40ef449b07cdf1d2f8527910d36 of the job job-20261202T220908.461Z-34 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261203T013023.721Z-55: DEV-998 goes back to @fix, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-03T01:36:45.194621+00:00
+  author: claude
+  text: |-
+    All four review findings fixed; amended as `18e1c166a`.
+
+    - **T3 after the wake:** a t3 takeover now attaches the host's worktree before it opens the session. After a cut-off, a thread whose session can't reopen, or whose run doesn't go on, is stopped on dyson (`stop_host_thread`, the DEV-738 guard: no second thread). Its commits come back and the job runs again in a new session. A thread that doesn't stop still fails the job. Outside a cut-off, t3 takeovers behave as before.
+    - **Probe window edge:** `watch_ask` (`agent_hosts.rs`) asks once more after the hour when the last answer came within it. A loss between those two asks counts from the last answer. Unit-tested.
+    - **Takeover at 09:01 with dyson off:** a takeover on a host with `hours` always goes through the wait, which wakes the host within its hours. A cut-off mark in the queue folder (`cut-off-<job>`) survives a lotar restart; the resume clears it.
+    - **T3 test:** `a_t3_job_cut_off_at_the_end_of_its_hosts_hours_brings_its_work_back_the_next_day_and_runs_again` starts from a normal hosted T3 setup (`Hosted::set_up`, `Check::T3`) and goes through `end_on_host`, now shared with `run_job`:
+      - dyson goes away between the watch's last two asks, and the runner fails 90 min after the hours;
+      - the job pauses and waits; the next day `wake` turns dyson on;
+      - the thread is stopped on dyson's fake T3 Code, the commits come back, and a fresh retry is queued.
+    - **Before/after:** reverting the edge ask or the cut-off mark makes that test fail; both restored. It joins the `wall-clock` group.
+    - `docs/help/agent.md` updated.
+  report:
+    commits:
+    - hash: 18e1c166a
+      what: 'DEV-998 rework 2: t3 recovery after a cut-off, watch edge, takeover wake, t3 hosted test'
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(hosted::) | test(agent_hosts::) | test(orphan) | test(resum) | test(agent_job_service::)'
+      result: passed
+      reason: 172 tests
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no node_modules in this worktree; no frontend change
+    - command: live dyson shutdown
+      result: not_run
+      reason: fake host only
+    next: Re-review 18e1c166a, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A247c90db20fef140af9e8815fcd2764cbb2ae40ef449b07cdf1d2f8527910d36
+description: |-
+  Found (local LOCA-799, 2026-12-02): the owner chose for dyson (agent.hosts.dyson, hours 09:00-21:00): "Off at 21:00, wait up to 30 min. dyson stops accepting work at 21:00, powers off once no lotar job or build runs, at 21:30 at the latest. A job still running pauses and continues after 09:00 next day." By voice: "Yes wait up to 30 minutes then shut down" (INBOX-1849).
+  dyson now runs `systemctl poweroff` at 21:30 whatever runs (local scripts/dyson/root/usr/local/sbin/dyson-power). On lotar's side a lost host (`hosted.lost()`, crates/lotar-agent/src/services/agent_job_service.rs ~4504) stops the thread and tries to bring commits back, which fails while the host is off; the job ends as failed and standards automation.yml's failure rules can retry it at once (on the Mac or a host outside its hours). Nothing pauses it until the host's hours start.
+  Check: a hosted job whose host goes away within 60 min after the end of its hours is not failed or retried; it waits, and after the hours start (lotar wakes the host) it resumes on the host (session resume, as after a lotar restart) or brings its commits back and runs again.
+  Done: that behaviour, with a test that drives a host cut off at the end of its hours and the next day's resume; docs/help/agent.md says it.
+tags:
+- health
+- review-returned
+- review-returned-twice
+- job-paused
+custom_fields:
+  finding: host-hours:cutoff-resume
+history:
+- at: 2026-12-02T21:07:23.736731+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T21:20:58.048443+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:20:59.854082+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T21:21:00.927289+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:21:05.336545+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:21:12.872427+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A247c90db20fef140af9e8815fcd2764cbb2ae40ef449b07cdf1d2f8527910d36
+- at: 2026-12-02T21:28:02.439802+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:28:21.951681+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:28:24.506105+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:28:43.824048+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:32:39.238734+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:32:40.319899+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-901"]}'
+- at: 2026-12-02T21:32:45.660214+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-02T21:32:53.240127+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-02T21:51:12.537755+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:51:13.007785+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T21:51:13.438328+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:51:14.300764+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:55:56.383729+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:56:11.685635+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:56:12.913737+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:56:23.911218+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:59:17.295068+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:59:17.662676+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901"]}'
+    new: '{"related":["DEV-901","DEV-738","DEV-797"]}'
+- at: 2026-12-02T21:59:18.123684+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-blocked
+- at: 2026-12-02T21:59:25.552006+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-returned, review-blocked
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-02T22:09:11.972309+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:09:12.444772+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T22:09:12.871398+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:09:13.727180+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:00.469275+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:01.181776+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:01.739590+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:16.822515+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:17.332356+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:44.942883+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:45.658398+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:46.233309+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:50.739046+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:51.288623+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:02.874435+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:03.750097+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:04.357081+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:35:47.020013+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-738","DEV-797"]}'
+    new: '{"related":["DEV-901","DEV-738","DEV-797","DEV-1002"]}'
+- at: 2026-12-02T23:14:02.218375+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice, job-paused
+- at: 2026-12-02T23:14:02.265903+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:30:23.738138+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:36:45.194621+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:37:05.293739+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

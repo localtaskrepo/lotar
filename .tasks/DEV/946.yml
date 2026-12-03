@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-11-28T18:08:49.965621+00:00
-modified: 2026-12-01T19:09:04.058921+00:00
+modified: 2026-12-02T20:36:17.141081+00:00
 relationships:
   depends_on:
   - DEV-940
@@ -12,6 +12,7 @@ relationships:
   related:
   - DEV-941
   - DEV-945
+  - DEV-994
 comments:
 - date: 2026-11-28T18:09:18.044995+00:00
   author: automation
@@ -333,3 +334,9 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-02T20:36:17.141081+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-940","standards:STD-451"],"related":["DEV-941","DEV-945"]}'
+    new: '{"depends_on":["DEV-940","standards:STD-451"],"related":["DEV-941","DEV-945","DEV-994"]}'

@@ -1,0 +1,2655 @@
+title: 'Agent hosts: limit a host to named repositories'
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-01T19:57:08.021195+00:00
+modified: 2026-12-03T02:55:51.898549+00:00
+relationships:
+  depends_on:
+  - DEV-972
+  related:
+  - DEV-901
+  - DEV-911
+  - DEV-978
+  - DEV-297
+  - DEV-950
+  - DEV-988
+  - DEV-991
+  - DEV-972
+  - DEV-307
+  - DEV-898
+comments:
+- date: 2026-12-01T20:08:43.025663+00:00
+  author: claude
+  text: 'Owner 2026-12-01 ~12:05 PST, chief of staff thread: "I''m actually okay with testing to run there. I think the worst we find out is that it fails and then we look at how/if we can fix it. All data is backed up and duplicated so we''re safe to experiment here and there." Options picker: "On, switch lotar now". dyson now takes jobs of every repo (standards 162764ed, installed in ~/.lotar). This ticket is no longer blocking: it stays useful to keep a repo off a host once a test there fails. Priority lowered to Medium.'
+- date: 2026-12-01T20:18:21.685078+00:00
+  author: claude
+  text: |-
+    A host can be limited to repositories: `agent.hosts.<name>.repos: [lotar, standards, ~/path]`.
+
+    - Names come from the home config's `repos` map and resolve to paths when `~/.lotar` loads (`resolve_host_repos` in `crates/lotar-core/src/config/types.rs`, called from `load_home_config`); an unknown name fails the load: `agent.hosts.dyson: repos: 'local' is not in repos`.
+    - A job of an unlisted repo stays here; `lotar agent queue` / `list-jobs` add `dyson: not for repository local` only then (`refused_repo` in `crates/lotar-agent/src/services/agent_hosts.rs`, checked first in `place`).
+    - No list: any repository, as before.
+    - Tests: `a_host_limited_to_repos_refuses_the_others`, `host_repos_resolve_by_name_and_unknown_names_are_refused`.
+    - Docs: `docs/help/agent.md` (Agent hosts → Repositories), `docs/help/config-reference.md`; `view/api/types.ts` gets `repos?`.
+    - Patch release isn't part of this job: it follows the merge.
+  report:
+    commits:
+    - hash: 9157cf81f
+      what: agent.hosts.<name>.repos limits a host to listed repositories
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-agent (agent hosts tests)
+      result: passed
+      reason: 41 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, merge, then the patch release; then the chief of staff sets repos on dyson in standards configs/lotar/agents.yml
+- date: 2026-12-02T07:55:23.356304+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  61.284s] 2003/2740 tests run: 2002 passed, 1 failed, 0 skipped
+            FAIL [   0.088s] (1990/2740) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1734 filtered out; finished in 0.06s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (512989084) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 737/2740 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-977` onto `main` (`f1cad40c71c7`): `2f0b84821906`
+    - Waited 12 min for the machine's check lock, held by lotar's merge checks of DEV-297 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-297 (pid 93819), since 07:36 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-02T08:02:56.835397+00:00
+  author: claude
+  text: |-
+    DEV-977's own work is clean. The only failing test is the one already failing on main, so it's not landed yet.
+
+    - `dev892_release_merge_done_test` fails the same way on plain main (`f1cad40c7`). `8863f0822` (DEV-950) changed the merge rule to keep Merging + live-pending. The fix is on `agent/DEV-972`, which waits for STD-493 (Mac restart). Duplicates: DEV-988, DEV-991.
+    - DEV-977 doesn't touch the automation file or that test.
+    - `cargo nextest run --workspace --no-fail-fast`: 2739/2740 passed. The only failure is dev892.
+    - `test:ui:agent`, `test:release`, `test:hooks`, `test:seed`: passed.
+    - `smoke`: 414/416 passed. `ui.sse-reactivity` and `ui.panel-outside-edits` failed while `fseventsd` was at 100% CPU (up 14 days). Rerun alone: 6/6 passed.
+    - The branch is rebased on main (`2f0b84821`), and the main checkout is unchanged.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: only dev892_release_merge_done_test, red on main too (DEV-972); 2739/2740 Rust, ui, release, hooks, seed passed
+    - command: npm run -s smoke
+      result: failed
+      reason: 2 watcher specs under stuck fseventsd (STD-493); both pass alone
+    next: 'Owner: land now or wait for DEV-972'
+- date: 2026-12-02T08:02:57.893074+00:00
+  author: claude
+  text: |-
+    Land DEV-977 now, with main's known dev892 failure (DEV-972) as the only failing test, or wait until DEV-972 lands and rerun the checks?
+
+    Options:
+    - land: Land now (recommended)
+    - wait: Wait for DEV-972
+  question:
+    options:
+    - key: land
+      label: Land now
+    - key: wait
+      label: Wait for DEV-972
+    recommended: land
+- date: 2026-12-02T08:11:36.852536+00:00
+  author: triage
+  text: |-
+    Waits for DEV-972: a merge doesn't land a branch whose checks fail (infra rule, owner 2026-11-15).
+
+    - The only red test is `dev892_release_merge_done_test`, red on main too; its fix is `agent/DEV-972`, which waits for STD-493 (Mac restart).
+    - Same answer as INBOX-1241 on DEV-972. DEV-977 continues when DEV-972 is done; nothing for the owner.
+- date: 2026-12-02T08:11:40.047615+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T08:11:42.116545+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T08:15:50.946117+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:15:51.138038+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:20:37.899974+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed yet, so no live check can pass: `agent/DEV-977` isn't on main. It waits for DEV-972 (red `dev892_release_merge_done_test`, which waits for STD-493, the Mac restart) and continues when that is done. Same as comment #6; nothing for the owner.
+  answer:
+    to: 2026-12-02T08:15:51.138038+00:00
+    choice:
+    - live-wait
+    note: 'Not landed yet, so no live check can pass: `agent/DEV-977` isn''t on main. It waits for DEV-972 (red `dev892_release_merge_done_test`, which waits for STD-493, the Mac restart) and continues when that is done. Same as comment #6; nothing for the owner.'
+- date: 2026-12-02T08:28:04.902801+00:00
+  author: triage
+  text: 'Blocked on prerequisite DEV-972 (owner''s earlier answer, comments #6 and #11): it continues when DEV-972 is done; nothing for the owner.'
+- date: 2026-12-02T08:28:10.852603+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T08:28:13.407160+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T08:34:09.671437+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:34:09.793485+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:35:57.142208+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Answer: live-wait (Leave it open). Not landed yet: it waits for DEV-972 (red dev892 test, waits for STD-493 Mac restart), as in comments #6, #11 and #12. Nothing for the owner.
+  answer:
+    to: 2026-12-02T08:34:09.793485+00:00
+    choice:
+    - live-wait
+    note: 'Answer: live-wait (Leave it open). Not landed yet: it waits for DEV-972 (red dev892 test, waits for STD-493 Mac restart), as in comments #6, #11 and #12. Nothing for the owner.'
+- date: 2026-12-02T08:48:21.141793+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:48:21.224324+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:50:07.955152+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed yet: waits for DEV-972 (red dev892 test, waits for STD-493 Mac restart), as in comments #6, #11, #17. Nothing for the owner.
+  answer:
+    to: 2026-12-02T08:48:21.224324+00:00
+    choice:
+    - live-wait
+    note: 'Not landed yet: waits for DEV-972 (red dev892 test, waits for STD-493 Mac restart), as in comments #6, #11, #17. Nothing for the owner.'
+- date: 2026-12-02T10:00:54.156496+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972 again; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`, waits for STD-493, the Mac restart). Same answer as comments #6, #11, #17, #20.
+    - The live-step question repeats while it isn't on main; DEV-972's own question is INBOX-1357. It continues when DEV-972 is done.
+- date: 2026-12-02T10:00:58.434296+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T10:01:00.592826+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T10:07:35.679696+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:07:35.789412+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:07:50.798202+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #11, #17, #20. Nothing for the owner.
+  answer:
+    to: 2026-12-02T10:07:35.789412+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #11, #17, #20. Nothing for the owner.'
+- date: 2026-12-02T10:17:10.396878+00:00
+  author: triage
+  text: 'Blocked on DEV-972 again; nothing for the owner. Not landed: waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart); same as comments #6, #11, #21. The live-step question (#25) was answered live-wait in #26.'
+- date: 2026-12-02T10:17:11.626207+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T10:17:12.577998+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T10:20:32.118958+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:20:32.226901+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:20:56.366692+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #11, #26. Nothing for the owner.
+  answer:
+    to: 2026-12-02T10:20:32.226901+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #11, #26. Nothing for the owner.'
+- date: 2026-12-02T10:31:57.442232+00:00
+  author: triage
+  text: 'Live step: leave it open (live-wait). Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #32. Nothing for the owner.'
+- date: 2026-12-02T10:31:58.681472+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T10:31:59.773267+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T10:35:43.268064+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:35:43.374926+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:36:02.827899+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #33. Nothing for the owner.
+  answer:
+    to: 2026-12-02T10:35:43.374926+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #33. Nothing for the owner.'
+- date: 2026-12-02T10:41:43.588182+00:00
+  author: triage
+  text: 'Blocked on DEV-972; nothing for the owner. The last live-step question (#37) was already answered live-wait in #38. Not landed: waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart).'
+- date: 2026-12-02T10:41:45.059575+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T10:41:46.416858+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T10:45:47.254400+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:45:47.357522+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:46:24.136937+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #32, #38. Nothing for the owner.
+  answer:
+    to: 2026-12-02T10:45:47.357522+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #32, #38. Nothing for the owner.'
+- date: 2026-12-02T10:46:30.377188+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T10:51:41.748097+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:51:41.851482+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:52:01.779576+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #32, #44. Nothing for the owner.
+  answer:
+    to: 2026-12-02T10:51:41.851482+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #32, #44. Nothing for the owner.'
+- date: 2026-12-02T10:56:25.803551+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`, waits for STD-493, the Mac restart); same as comments #6, #21, #39. The live-step question (#47) was answered live-wait in #48.
+- date: 2026-12-02T10:56:27.218904+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T10:56:28.221682+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T11:01:00.254786+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:01:00.355270+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:01:19.256575+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #48. Nothing for the owner.
+  answer:
+    to: 2026-12-02T11:01:00.355270+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #48. Nothing for the owner.'
+- date: 2026-12-02T11:14:11.788134+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972 again; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`, waits for STD-493, the Mac restart); same as comments #6, #21, #49. The live-step question (#53) was answered live-wait in #54.
+- date: 2026-12-02T11:14:12.976194+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T11:14:14.447948+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T11:15:56.683820+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:15:56.855094+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:21:56.253905+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #54. Nothing for the owner.
+  answer:
+    to: 2026-12-02T11:15:56.855094+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #54. Nothing for the owner.'
+- date: 2026-12-02T11:26:52.773668+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:26:52.900973+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:31:16.482500+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #54, #60. Nothing for the owner.
+  answer:
+    to: 2026-12-02T11:26:52.900973+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #54, #60. Nothing for the owner.'
+- date: 2026-12-02T11:36:26.338840+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`, waits for STD-493, the Mac restart). Same as comments #6, #55. The live-step question (#62) was answered live-wait in #63.
+- date: 2026-12-02T11:36:27.561729+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T11:36:28.623635+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T11:42:08.302792+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:42:08.398122+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:42:27.988379+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #54, #63. Nothing for the owner.
+  answer:
+    to: 2026-12-02T11:42:08.398122+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #54, #63. Nothing for the owner.'
+- date: 2026-12-02T11:45:28.651360+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:45:28.747415+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:46:02.639597+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #60, #69. Nothing for the owner.
+  answer:
+    to: 2026-12-02T11:45:28.747415+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #60, #69. Nothing for the owner.'
+- date: 2026-12-02T11:51:33.369780+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`, waits for STD-493, the Mac restart). Same as comments #6, #55, #64. The live-step question (#71) was answered live-wait in #72.
+- date: 2026-12-02T11:51:34.575434+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T11:51:35.609799+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T11:58:50.414599+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:58:50.558888+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:59:17.720298+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main; it waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart). Same as #72. Nothing for the owner.
+  answer:
+    to: 2026-12-02T11:58:50.558888+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main; it waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart). Same as #72. Nothing for the owner.'
+- date: 2026-12-02T15:07:30.986060+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`, waits for STD-493, the Mac restart). Same as comments #6, #64, #73. The live-step question (#77) was answered live-wait in #78.
+- date: 2026-12-02T15:07:32.570920+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T15:07:33.646800+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T15:11:22.243986+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T15:11:22.372315+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T15:18:23.134786+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #11, #26. Nothing for the owner.
+  answer:
+    to: 2026-12-02T15:11:22.372315+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #11, #26. Nothing for the owner.'
+- date: 2026-12-02T15:31:50.479645+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`), which waits for STD-493 (Mac restart, its own owner ticket). The live-step question (#83) was answered live-wait (#84). Continues when DEV-972 is done.
+- date: 2026-12-02T15:31:51.699610+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T15:31:52.703487+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T15:37:04.841723+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T15:37:04.933435+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T15:37:27.094605+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #84. Nothing for the owner.
+  answer:
+    to: 2026-12-02T15:37:04.933435+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #84. Nothing for the owner.'
+- date: 2026-12-02T15:41:39.862484+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`), which waits for STD-493 (Mac restart). Live-step question #89 was answered live-wait in #90. Continues when DEV-972 is done.
+- date: 2026-12-02T15:41:41.867237+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T15:41:43.326290+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T15:46:30.618241+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T15:46:30.711842+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T15:51:48.608102+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #90. Nothing for the owner.
+  answer:
+    to: 2026-12-02T15:46:30.711842+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #90. Nothing for the owner.'
+- date: 2026-12-02T16:06:59.258943+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`), which waits for STD-493 (Mac restart). Live-step question #95 was answered live-wait in #96. Continues when DEV-972 is done.
+- date: 2026-12-02T16:07:00.573446+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T16:07:01.585676+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T16:10:59.790926+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:10:59.893251+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:11:23.735791+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #96. Nothing for the owner.
+  answer:
+    to: 2026-12-02T16:10:59.893251+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #96. Nothing for the owner.'
+- date: 2026-12-02T16:18:39.264891+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`), which waits for STD-493 (Mac restart). Live-step question #101 was answered live-wait in #102. Continues when DEV-972 is done.
+- date: 2026-12-02T16:18:40.784281+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T16:18:42.070838+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T16:22:53.626791+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:22:53.725773+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:23:14.481484+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #102. Nothing for the owner.
+  answer:
+    to: 2026-12-02T16:22:53.725773+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #26, #102. Nothing for the owner.'
+- date: 2026-12-02T16:26:48.139829+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (red `dev892_release_merge_done_test`), which waits for STD-493 (Mac restart). Live-step question #107 was answered live-wait in #108. Continues when DEV-972 is done.
+- date: 2026-12-02T16:26:49.471696+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T16:26:50.463442+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T16:31:48.773176+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:31:48.884071+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T20:34:17.400737+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #102. Nothing for the owner.
+  answer:
+    to: 2026-12-02T16:31:48.884071+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, waits for STD-493, the Mac restart), as in comments #6, #102. Nothing for the owner.'
+- date: 2026-12-02T20:38:46.224243+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - `agent/DEV-977` isn't on main yet. It continues when prerequisite DEV-972 is done (red `dev892_release_merge_done_test`, waits for STD-493, the Mac restart).
+    - Live-step question answered `live-wait`; status set to Blocked and the owner's assignment cleared.
+- date: 2026-12-02T20:38:47.677124+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T20:38:48.970339+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T20:47:16.745868+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T20:47:17.025951+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T20:47:43.566034+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, Todo @fix), as in comments #6, #108. Nothing for the owner.
+  answer:
+    to: 2026-12-02T20:47:17.025951+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, Todo @fix), as in comments #6, #108. Nothing for the owner.'
+- date: 2026-12-02T20:50:42.938704+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T20:50:43.121118+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T20:51:12.963832+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (red dev892 test, Todo @fix; STD-493 is done), as in comments #6, #120. Nothing for the owner.
+  answer:
+    to: 2026-12-02T20:50:43.121118+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (red dev892 test, Todo @fix; STD-493 is done), as in comments #6, #120. Nothing for the owner.'
+- date: 2026-12-02T20:57:05.741543+00:00
+  author: triage
+  text: |-
+    Answer: wait (Wait for DEV-972)
+
+    A merge doesn't land a branch whose checks fail (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). agent/DEV-977 isn't on main; DEV-972 (red dev892 test, Todo @fix) is its prerequisite. Same as comments #6, #120, #123.
+  answer:
+    to: 2026-12-02T08:02:57.893074+00:00
+    choice:
+    - wait
+    note: 'A merge doesn''t land a branch whose checks fail (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). agent/DEV-977 isn''t on main; DEV-972 (red dev892 test, Todo @fix) is its prerequisite. Same as comments #6, #120, #123.'
+- date: 2026-12-02T20:57:07.057642+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-02T20:57:08.130162+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-02T21:14:45.845404+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T21:15:19.539953+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T21:17:19.658891+00:00
+  author: automation
+  text: 'Automation rule ''Waiting: drop the workspace build output'' skipped on DEV-977. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:29:53.577745+00:00
+  author: automation
+  text: 'Automation rule ''Waiting: drop the workspace build output'' ran on DEV-977 after `lotar trust`: its run command was skipped at 2026-12-02T21:17:07.097065+00:00.'
+- date: 2026-12-03T01:32:06.620040+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    A merge doesn't land a branch whose checks fail (owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). agent/DEV-977 isn't on main; prerequisite DEV-972 (red dev892 test) is InProgress @fix, STD-493 is done. Nothing for the owner.
+  answer:
+    to: 2026-12-02T21:15:19.539953+00:00
+    choice:
+    - live-wait
+    note: A merge doesn't land a branch whose checks fail (owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). agent/DEV-977 isn't on main; prerequisite DEV-972 (red dev892 test) is InProgress @fix, STD-493 is done. Nothing for the owner.
+- date: 2026-12-03T01:41:36.159903+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T01:41:36.326548+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T01:42:05.145333+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    A merge doesn't land a branch whose checks fail (owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). agent/DEV-977 isn't on main; prerequisite DEV-972 (red dev892 test) is Reviewing now. Leave open; it lands after DEV-972. Nothing for the owner.
+  answer:
+    to: 2026-12-03T01:41:36.326548+00:00
+    choice:
+    - live-wait
+    note: A merge doesn't land a branch whose checks fail (owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). agent/DEV-977 isn't on main; prerequisite DEV-972 (red dev892 test) is Reviewing now. Leave open; it lands after DEV-972. Nothing for the owner.
+- date: 2026-12-03T01:52:16.337576+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - `agent/DEV-977` isn't on main; a merge doesn't land a branch whose checks fail (docs/decisions/2026-11-15-inbox-triage.md).
+    - Prerequisite DEV-972 (red dev892 test) is Reviewing; this continues when it is done. Same as comments #6, #131, #134.
+- date: 2026-12-03T01:52:17.741732+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T01:52:19.025918+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-03T01:56:09.960497+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T01:56:10.128211+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T01:56:38.738997+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Answered earlier (comment on this ticket 01:42): agent/DEV-977 isn't on main and a merge doesn't land a branch whose checks fail (docs/decisions/2026-11-15-inbox-triage.md). Prerequisite DEV-972 is still Reviewing. Leave open; nothing for the owner.
+  answer:
+    to: 2026-12-03T01:56:10.128211+00:00
+    choice:
+    - live-wait
+    note: 'Answered earlier (comment on this ticket 01:42): agent/DEV-977 isn''t on main and a merge doesn''t land a branch whose checks fail (docs/decisions/2026-11-15-inbox-triage.md). Prerequisite DEV-972 is still Reviewing. Leave open; nothing for the owner.'
+- date: 2026-12-03T02:17:14.332501+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - `agent/DEV-977` isn't on main; a merge doesn't land a branch whose checks fail (`docs/decisions/2026-11-15-inbox-triage.md`).
+    - Prerequisite DEV-972 (red `dev892_release_merge_done_test`) is Reviewing. The live-step question (#139) was answered `live-wait` in #140. Continues when DEV-972 is done.
+- date: 2026-12-03T02:17:15.707861+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T02:17:16.966952+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-03T02:21:38.743155+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T02:21:39.123414+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T02:22:13.777514+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main; a merge doesn't land a branch whose checks fail (docs/decisions/2026-11-15-inbox-triage.md). Prerequisite DEV-972 (red dev892 test) is Reviewing. Leave open; nothing for the owner, as in #140.
+  answer:
+    to: 2026-12-03T02:21:39.123414+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main; a merge doesn''t land a branch whose checks fail (docs/decisions/2026-11-15-inbox-triage.md). Prerequisite DEV-972 (red dev892 test) is Reviewing. Leave open; nothing for the owner, as in #140.'
+- date: 2026-12-03T02:52:47.397490+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-972; nothing for the owner.
+
+    - Not landed: `agent/DEV-977` waits for DEV-972 (Reviewing; red `dev892_release_merge_done_test`). The live-step question #145 was answered live-wait in #146.
+- date: 2026-12-03T02:52:48.603401+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-972. It starts once they are done.'
+- date: 2026-12-03T02:52:49.731119+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-977 yet. DEV-977 waits for DEV-972.'
+- date: 2026-12-03T02:55:26.055888+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T02:55:26.242454+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T02:55:51.898454+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not landed: agent/DEV-977 isn't on main. It waits for DEV-972 (in Reviewing; STD-493 is Done), as in comments #6, #134, #146. Nothing for the owner.
+  answer:
+    to: 2026-12-03T02:55:26.242454+00:00
+    choice:
+    - live-wait
+    note: 'Not landed: agent/DEV-977 isn''t on main. It waits for DEV-972 (in Reviewing; STD-493 is Done), as in comments #6, #134, #146. Nothing for the owner.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad20f78565e3d6d6cfc3d566f72b86580568ee4bd5b4621425b97939acf060fdd
+description: |-
+  Agent hosts (DEV-901, DEV-911) take a job from any repository whose profile names the host. The owner wants dyson used now, but some repositories must never run there: a host needs a way to name the repositories it may take.
+
+  ## Owner's decisions
+  - 2026-11-26 (local LOCA-631): "I'm not sure I want to move any nas jobs over until the thing is running stable and reliable. Until then we use it for optional extra capacity when need but don't count on it as always available."
+  - 2026-12-01 ~11:35 PST, chief of staff thread: "Also, looks like the Mac is under heavy load. Wouldn't this be the time to add the desktop Dyson as a resource?" Options picker: "Yes, set it up" (dyson as lotar capacity, Claude and Codex profiles).
+
+  ## Why it blocks
+  The agent profiles live in the home config (standards configs/lotar/agents.yml, installed into ~/.lotar), so `host: dyson` on @fix would send jobs of every repository there: local and quarter-inch-studio (NAS stacks and the NAS portal), apple-mail-pgp/mailgpg (builds only on macOS), staff (launchd). Repositories fine on dyson (Linux): standards, gairola, foundera, wsp_docker/curator, @localtaskrepo/lotar, @localtaskrepo/harnessmux.
+
+  ## Do
+  - [ ] A host can be limited to repositories, e.g. `agent.hosts.<name>.repos: [standards, lotar, ...]` (names as in the home config's `repos` map, or paths): a job of another repository never goes there and waits for a slot here. Pick the shape that fits the config (an exclude list is fine too if it reads better); unknown names are refused at load.
+  - [ ] `lotar agent queue` / `list-jobs` say why a job stays here (`dyson: not for repository local`) only when that is the reason it waits.
+  - [ ] docs/help/agent.md (Agent hosts) and config-reference.md updated; tests for placement with and without the list.
+  - [ ] Patch release, so the chief of staff can switch dyson on (standards configs/lotar/agents.yml: the hosts block and `host: dyson` on the t3, claude and codex profiles but merge).
+
+  dyson is ready meanwhile: same t3 (0.1.13), claude and codex signed in, /Users/mallox/Development and /Volumes/Builds/jobs exist there owned by agent, git identity set.
+tags:
+- live-pending
+history:
+- at: 2026-12-01T19:57:10.618903+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-901","DEV-911"]}'
+- at: 2026-12-01T20:08:43.025663+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T20:08:43.646446+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: High
+    new: Medium
+- at: 2026-12-01T20:08:44.069710+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-911"]}'
+    new: '{"related":["DEV-901","DEV-911","DEV-978"]}'
+- at: 2026-12-01T20:11:40.012171+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-01T20:11:43.133557+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad20f78565e3d6d6cfc3d566f72b86580568ee4bd5b4621425b97939acf060fdd
+- at: 2026-12-01T20:18:21.685078+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T20:18:33.998965+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T03:48:09.958205+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-claude'
+- at: 2026-12-02T04:46:21.285162+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-12-02T07:55:23.356304+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:55:23.824243+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-911","DEV-978"]}'
+    new: '{"related":["DEV-901","DEV-911","DEV-978","DEV-297"]}'
+- at: 2026-12-02T08:02:56.835397+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:02:57.282592+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-911","DEV-978","DEV-297"]}'
+    new: '{"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991"]}'
+- at: 2026-12-02T08:02:57.893074+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:02:58.211668+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991"]}'
+    new: '{"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972"]}'
+- at: 2026-12-02T08:03:05.165237+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-02T08:03:05.213166+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-02T08:11:31.157419+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972"]}'
+- at: 2026-12-02T08:11:32.202762+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:11:36.852536+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:38.445812+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:11:40.047615+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:42.116545+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:49.812552+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T08:15:50.946117+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:15:51.138038+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:15:51.423235+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T08:15:51.779781+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:20:37.899974+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:02.308388+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:28:04.902801+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:07.171115+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:28:10.852603+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:13.407160+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:34:09.671437+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:34:09.793485+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:34:09.967072+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T08:34:10.119371+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:35:57.142208+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:43:54.376291+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:44:01.773196+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T08:48:21.141793+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:48:21.224324+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:48:21.327345+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T08:48:21.442867+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:50:07.955152+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T09:05:31.429447+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307"]}'
+- at: 2026-12-02T09:09:54.767227+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898"]}'
+- at: 2026-12-02T10:00:50.392172+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:00:54.156496+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:00:55.817197+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:00:58.434296+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:01:00.592826+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:07:35.679696+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:07:35.789412+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:07:35.920870+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T10:07:36.068311+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:07:50.798202+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:17:08.696410+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:17:10.396878+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:17:11.264870+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:17:11.626207+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:17:12.577998+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:20:32.118958+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:20:32.226901+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:20:32.344213+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T10:20:32.457335+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:20:56.366692+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:31:57.442232+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:31:58.284906+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:31:58.646459+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:31:58.681472+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:31:59.773267+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:35:43.268064+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:35:43.374926+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:35:43.499105+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T10:35:43.615885+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:36:02.827899+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:41:32.937264+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:41:42.694650+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T10:41:43.588182+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:41:44.363150+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T10:41:45.059575+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:41:46.416858+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:45:47.254400+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:45:47.357522+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:45:47.482697+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T10:45:47.612277+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:46:24.136937+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:46:27.679215+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:46:29.967818+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:46:30.377188+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:51:41.748097+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:51:41.851482+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:51:41.980489+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T10:51:42.137409+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:52:01.779576+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:56:22.956858+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:56:25.803551+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:56:26.836457+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:56:27.218904+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:56:28.221682+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:01:00.254786+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:01:00.355270+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:01:00.473504+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:01:00.586437+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:01:19.256575+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:14:09.732692+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:14:11.788134+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:14:12.601663+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T11:14:12.976194+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:14:14.447948+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:15:56.683820+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:15:56.855094+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:15:57.039317+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:15:57.210592+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:21:56.253905+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:21:56.807568+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:26:52.773668+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:26:52.900973+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:26:53.104389+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:31:16.482500+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:36:26.338840+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:36:27.110178+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T11:36:27.488937+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:36:27.561729+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:36:28.623635+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:42:08.302792+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:42:08.398122+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:42:08.524187+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:42:08.653517+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:42:27.988379+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:42:36.808151+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:42:42.139718+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T11:45:28.651360+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:45:28.747415+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:45:28.872159+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T11:45:28.980544+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:46:02.639597+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:51:30.675469+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:51:32.874615+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: none
+- at: 2026-12-02T11:51:33.369780+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:51:34.173981+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: none
+    new: '@fix'
+- at: 2026-12-02T11:51:34.575434+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:51:35.609799+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:58:50.414599+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:58:50.558888+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:58:50.718694+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:58:50.875976+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:59:17.720298+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:07:29.073836+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T15:07:30.986060+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:07:31.801691+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T15:07:32.570920+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:07:33.646800+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:11:22.243986+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:11:22.372315+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:11:22.526158+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T15:11:22.729497+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T15:18:23.134786+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:31:44.550320+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T15:31:50.006342+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T15:31:50.479645+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:31:51.290436+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T15:31:51.699610+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:31:52.703487+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:37:04.841723+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:37:04.933435+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:37:05.080239+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T15:37:06.056854+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T15:37:27.094605+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:41:37.754079+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T15:41:39.862484+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:41:41.043925+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T15:41:41.867237+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:41:43.326290+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:41:46.749008+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T15:46:30.618241+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:46:30.711842+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:46:30.836560+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T15:46:30.986700+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T15:51:48.608102+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:06:57.444962+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:06:59.258943+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:07:00.168770+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T16:07:00.573446+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:07:01.585676+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:10:59.790926+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:10:59.893251+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:11:00.019971+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T16:11:00.142394+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:11:23.735791+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:37.077366+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:18:39.264891+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:40.301196+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T16:18:40.784281+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:42.070838+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:22:53.626791+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:22:53.725773+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:22:53.838813+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T16:22:53.957455+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:23:14.481484+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:26:46.368035+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:26:48.139829+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:26:49.061838+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T16:26:49.471696+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:26:50.463442+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:26:55.638899+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T16:31:48.773176+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:31:48.884071+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:31:49.025145+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T16:31:49.159833+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T20:34:17.400737+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:38:43.348602+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T20:38:45.598017+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: none
+- at: 2026-12-02T20:38:46.224243+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:38:47.262109+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: none
+    new: '@fix'
+- at: 2026-12-02T20:38:47.677124+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:38:48.970339+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:47:16.745868+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:47:17.025951+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:47:17.157048+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T20:47:17.303941+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T20:47:43.566034+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:47:44.003814+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T20:47:49.908265+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T20:50:42.938704+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:50:43.121118+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:50:43.353514+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T20:50:43.501534+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T20:51:12.963832+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:57:05.741543+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:57:06.611449+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T20:57:07.006927+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T20:57:07.057642+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:57:08.130162+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:14:45.845404+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:15:19.539953+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:15:38.190183+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T21:15:54.045517+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T21:17:19.658891+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:29:53.577745+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:32:06.620040+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:32:08.974707+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T01:41:36.159903+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:41:36.326548+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:41:36.600653+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T01:42:05.145333+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:52:12.942515+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T01:52:16.337576+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:52:17.282166+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T01:52:17.741732+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:52:19.025918+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:56:09.960497+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:56:10.128211+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:56:10.320085+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T01:56:10.538664+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T01:56:38.738997+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:17:14.332501+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:17:15.264721+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T02:17:15.660431+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T02:17:15.707861+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:17:16.966952+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:21:38.743155+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:21:39.123414+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:21:39.347940+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T02:21:39.708352+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T02:22:13.777514+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:52:45.148177+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T02:52:47.397490+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:52:48.212593+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T02:52:48.603401+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:52:49.731119+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:52:53.236561+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: none
+- at: 2026-12-03T02:55:26.055888+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:55:26.242454+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:55:26.486249+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: none
+    new: mallox
+- at: 2026-12-03T02:55:26.837787+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T02:55:51.898454+00:00
+  actor: triage
+  changes:
+  - field: comment_added

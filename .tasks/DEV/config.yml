@@ -8,6 +8,7 @@ members:
 - mallox
 - none
 - triage
+- unassigned
 issue:
   states:
   - Todo

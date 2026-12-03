@@ -1,0 +1,91 @@
+title: 'Check DEV-979: agent jobs file findings in the repo they run lotar add in'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-01T20:35:59.313382+00:00
+modified: 2026-12-01T20:36:39.847404+00:00
+due_date: 2026-12-15
+relationships:
+  depends_on:
+  - DEV-979
+  related:
+  - DEV-979
+comments:
+- date: 2026-12-01T20:36:32.111336+00:00
+  author: claude
+  text: |-
+    Parked as a dated check for DEV-979; nothing to fix yet.
+
+    - Filed with tag `health`, which started fix job `job-20261201T203605.064Z-80` within seconds; I cancelled it, removed the tag, cleared the assignee and set Blocked.
+- date: 2026-12-01T20:36:39.847404+00:00
+  author: claude
+  text: |-
+    Waits for DEV-979: its fix isn't on main or released yet, so there is nothing to check.
+
+    - DEV-979 fix is commit `ceff28cc5` on its own branch only (`git log main` has no DEV-979)
+    - Installed lotar is `0.16.5`, released before DEV-979
+    - Check after DEV-979 is merged, released and installed: no other repo's finding lands in the job's repo until 2026-12-15; a job's worktree still updates the main checkout's tickets
+    - No file changes in this job
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4fc9a8ffb771be809eec6c2f770bcd32b8b645069b0c97673d67750c4e2308e1
+description: 'DEV-979 made a job''s `lotar add` in another repo''s checkout file into that repo''s `.tasks` (once released and installed). Check: no ticket of another repo''s finding lands in the job''s repo (as STD-479 did) between the release and 2026-12-15; a job''s own worktree still updates the main checkout''s tickets. Done: seen working, or a new finding filed.'
+tags:
+- waits
+history:
+- at: 2026-12-01T20:36:01.413702+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-979"]}'
+- at: 2026-12-01T20:36:02.654471+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T20:36:15.560467+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-01T20:36:18.072002+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4fc9a8ffb771be809eec6c2f770bcd32b8b645069b0c97673d67750c4e2308e1
+- at: 2026-12-01T20:36:21.386580+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: ''
+- at: 2026-12-01T20:36:27.072044+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-01T20:36:32.111336+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T20:36:37.539540+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-979"]}'
+    new: '{"depends_on":["DEV-979"],"related":["DEV-979"]}'
+- at: 2026-12-01T20:36:39.791513+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-01T20:36:39.847404+00:00
+  actor: claude
+  changes:
+  - field: comment_added

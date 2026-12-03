@@ -1,16 +1,26 @@
 title: 'Agent queue: a usage-limit pause re-queues a fallback job pinned to the held provider, so it waits for that provider''s reset after the original provider is back'
-status: Reviewing
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-01T16:02:09.940484+00:00
-modified: 2026-12-01T17:20:32.796966+00:00
+modified: 2026-12-03T01:34:04.944731+00:00
 relationships:
+  depends_on:
+  - DEV-972
+  blocks:
+  - DEV-986
   related:
   - DEV-956
   - DEV-948
   - DEV-966
+  - DEV-833
+  - DEV-836
+  - DEV-972
+  - DEV-989
+  - DEV-969
+  - DEV-962
 comments:
 - date: 2026-12-01T16:02:24.255229+00:00
   author: claude
@@ -63,8 +73,210 @@ comments:
       result: not_run
       reason: needs the released build; entries still waiting
     next: 'After merge and release: release QIS-215, QIS-217, QIS-233, QIS-234 (queued with provider codex) to Claude by hand, keeping prompt and priority'
+- date: 2026-12-01T20:47:47.826858+00:00
+  author: codex
+  text: |-
+    Review: blocking. The Claude-first regression passes, but the old T3 thread can still resume and the fix changes when unrelated jobs are held.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:7037` leaves the old Codex turn armed to resume. If Codex resets first, `crates/lotar-agent/src/services/agent_job_service/resumed.rs:253` treats the retry with no `not_before` as ordinary queued work. It lets the Codex turn finish and leaves the retry queued to do the work again. If Claude starts first, T3 can still resume Codex beside it before LoTaR sees the overlap (DEV-833, DEV-836). Settle the original turn before replacing it, or coordinate its takeover with the retry. Test both reset orders.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:2611` loses the original route on process takeover. The active-job record at line 7407 saves the already-routed Codex request. If the worker dies and the adopted turn then hits a limit, it requeues pinned to Codex again. Persist and restore the pre-fallback request, and cover a takeover before the limit event.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:7032` preserves the original session setting. With an implicit T3 provider and `session: continue`, if both holds have cleared before dispatch, line 7574 skips default-provider resolution and line 4108 skips the cross-provider guard. The retry can continue Codex. Require a fresh thread on this retry path and test it with the T3 project default.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:7031` turns one fallback failure, even one with no named reset, into a hold on every job using that provider in the workspace, including reviews. DEV-956 authorizes timed holds and opt-in fallback. DEV-963 asks for the paused job to recover its route. Keep the exclusion on the affected retry unless the owner approves the wider policy. If approved, make the deadline comparison and update atomic at line 7068 so concurrent pauses cannot shorten an existing hold, and reconcile `docs/help/agent.md:329`.
+    - Reviewed `295190999` against `main`, the ticket comments, related tickets, provider decisions, and touched-file history. The fix log shows the regression failed on the original Codex pin. Lint and all 140 targeted tests passed. The QIS queue showed only QIS-215 of the four, with no provider override or delay. `npm ci` flagged a dependency already updated on `main` in `e59077bb5`. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: '295190999'
+      what: reviewed fallback usage-limit retry
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo build --bin lotar
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent --no-fail-fast -E 'test(fallback) | test(usage) | test(pause) | test(hold)'
+      result: passed
+      reason: 51 tests
+    - command: cargo nextest run --cargo-profile dev --test integration --no-fail-fast -E 'test(/^dev503_harness_jobs_test::|^dev592_/)'
+      result: passed
+      reason: 89 tests, including DEV-963
+    - command: lotar --tasks-dir ~/Development/quarter-inch-studio/.tasks agent queue --format json
+      result: passed
+      reason: live queue read; original pinned entries absent
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate under DEV-797
+    next: Rework fallback retry routing and T3 thread ownership, then rerun targeted checks.
+- date: 2026-12-01T22:01:56.358320+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261201T205253.896Z-89 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261201T205253.896Z-89 why.'
+- date: 2026-12-02T00:00:06.678318+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab774a867461efd49ca7cb282e3858b3388eaaee465b1ab19192f404d258fb2c7 of the job job-20261201T205253.896Z-89 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261202T000006.668Z-1: DEV-963 goes back to @fix, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-02T00:03:57.738892+00:00
+  author: claude
+  text: |-
+    Rework done: all four review findings fixed in `e35f050b5` (amended, signed).
+
+    - **Old Codex turn resumes**: the pause now settles the fallback's T3 thread (`thread.settle`, which turns off T3's auto-resume) before it queues the rerouted retry. If settling fails, the job keeps the old behavior: same thread, `not_before`. Tests cover both reset orders: Claude first (retry launches on `claudeAgent`) and Codex first (retry launches on Codex in a fresh thread). Neither calls `t3_thread_send`, and both assert `thread-0` is settled.
+    - **Takeover loses the route**: `ActiveJob` now stores `unrouted_request`, and `adopt_orphaned_job` restores it. New test `dev963_a_taken_over_fallback_job_keeps_its_usual_route` fails without the restore with `provider: codex` and passes with it.
+    - **Session continue on the T3 default**: the rerouted retry, and a `pause_queue` retry that uses the unrouted request, now set `session: fresh`. Test `dev963_a_project_default_retry_does_not_continue_the_fallbacks_thread` covers a profile on T3's project default with both holds cleared.
+    - **Provider-wide hold**: removed. The retry now carries `fallback_not_before` (queue entry and job state), and only that retry keeps off the fallback until the reset. `hold_until` is gone, the tests assert no `codex` hold, and `docs/help/agent.md` is updated.
+    - Diff is now 285+/13−, so I removed `small-diff`.
+  report:
+    commits:
+    - hash: e35f050b5
+      what: fallback retry settles the T3 thread, keeps its route across takeover, bars only its own fallback
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(fallback) | test(usage) | test(pause) | test(hold) | test(orphan) | test(active)'
+      result: passed
+      reason: 55 tests
+    - command: cargo nextest run --cargo-profile dev --test integration (dev503, dev584, dev592, dev626, dev510, agent_safety and the ActiveJob fixture tests)
+      result: passed
+      reason: 191 tests, incl. 4 new dev963_
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate (DEV-797)
+    next: Review the rework
+- date: 2026-12-02T00:04:11.971699+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-963. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T00:05:32.240338+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-963 after `lotar trust`: its run command was skipped at 2026-12-02T00:04:11.554496+00:00.'
+- date: 2026-12-02T00:40:20.593113+00:00
+  author: claude
+  text: 'Stalled since 2026-12-02T00:05Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-02T03:57:52.344563+00:00
+  author: claude
+  text: |-
+    Review: approved. All four findings from review #6 are fixed in `e35f050b5`.
+
+    - **Old Codex turn**: `usage_limit_pause` settles the fallback's T3 thread before it queues the rerouted retry. If settling fails, the job waits in the same thread at `not_before` as before. Tests cover both reset orders, check that the thread is settled, and check that no `t3_thread_send` runs.
+    - **Takeover**: `ActiveJob.unrouted_request` is saved in `active_record_of` and restored in `adopt_orphaned_job`. `dev963_a_taken_over_fallback_job_keeps_its_usual_route` covers this.
+    - **Session**: rerouted retries from `usage_limit_pause` and `pause_queue` use `session: fresh`. The project-default test covers the case with both holds cleared.
+    - **No provider-wide hold**: only the retry's `fallback_not_before` keeps it off Codex, through `entry_route` and `process_pending_queue`. The tests check that no `codex` pause opens. `docs/help/agent.md` matches.
+    - I traced `pause_queue` for an auth pause after a fallback. The retry takes the usual route and doesn't end a Codex pause, because `end_pause` matches the job's own scope.
+    - Minor, not blocking: `adopt_orphaned_job` sets `fallback_not_before: None`. If a taken-over job then pauses for a reason other than usage, its retry can try Codex before Codex resets. That run fails fast and reroutes again. I filed no ticket.
+  report:
+    commits:
+    - hash: e35f050b5
+      what: reviewed fallback usage-limit retry rework
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(fallback) | test(usage) | test(pause) | test(hold) | test(active_jobs)'
+      result: passed
+      reason: 55 tests
+    - command: cargo nextest run --cargo-profile dev --test integration (dev503 harness jobs, dev592, and the touched dev320/528/763/771/800/881/944 and agent_safety tests)
+      result: passed
+      reason: 158 tests, including the four DEV-963 tests
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate (DEV-797)
+    next: 'Merge: run the agent.merge checks and land e35f050b5'
+- date: 2026-12-02T04:31:30.922350+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  86.146s] 2006/2742 tests run: 2005 passed, 1 failed, 0 skipped
+            FAIL [   0.178s] (1993/2742) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1738 filtered out; finished in 0.15s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (505484010) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 736/2742 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-963` onto `main` (`f1cad40c71c7`): `ca9d16f09ae2`
+    - The install `npm ci` passed
+    - Waited 14 min for the machine's check lock, held by lotar's merge checks of FND-49 in /Users/mallox/Development/.lotar-worktrees/foundera/FND-49 (pid 13768), since 03:56 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-02T04:36:46.754843+00:00
+  author: claude
+  text: |-
+    Merge stopped: `test:agent` fails on a test that is already red on `main`, not on this work.
+
+    - Failing: `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket` expects Done, but `.tasks/DEV/automation.yml` "Merge agent lifecycle" keeps Merging + `live-pending` since `8863f0822` (on `main`). Same failure with the pre-`f1cad40c7` automation.yml.
+    - DEV-972 fixes exactly this test (`agent/DEV-972` `c8af49eaa`, review passed) and waits in Merging.
+    - Full Rust suite with `--no-fail-fast` on `ca9d16f09`: 2742 run, 2741 passed, only this test failed; `sse_project_changed_emitted_on_fs_change` flaky (passed on retry 2/3).
+    - Not run: `test:ui:agent`, `test:release`, `test:hooks`, `test:seed`, `npm run -s smoke`. Passed: `npm ci`, `npm run -s lint:agent`.
+    - Branch stays rebased on `main` `f1cad40c7`, unmerged.
+- date: 2026-12-02T04:36:47.642646+00:00
+  author: claude
+  text: |-
+    main is red on the dev892 test that DEV-972 fixes. Land DEV-963 now, or wait until DEV-972 is merged and rerun this merge?
+
+    Options:
+    - wait: Merge DEV-972 first, then rerun this merge (recommended)
+    - land: Land DEV-963 now despite the known red test
+  question:
+    options:
+    - key: wait
+      label: Merge DEV-972 first, then rerun this merge
+    - key: land
+      label: Land DEV-963 now despite the known red test
+    recommended: wait
+- date: 2026-12-02T04:37:11.922299+00:00
+  author: triage
+  text: |-
+    Answer: wait (Merge DEV-972 first, then rerun this merge)
+
+    Triage: the standing merge rule is that a merge job doesn't land a branch whose checks fail. DEV-972 (fixes the red dev892 test) is already in Merging on @merge, so it lands by itself. Rerun this merge after it.
+  answer:
+    to: 2026-12-02T04:36:47.642646+00:00
+    choice:
+    - wait
+    note: 'Triage: the standing merge rule is that a merge job doesn''t land a branch whose checks fail. DEV-972 (fixes the red dev892 test) is already in Merging on @merge, so it lands by itself. Rerun this merge after it.'
+- date: 2026-12-02T04:38:12.468432+00:00
+  author: claude
+  text: |-
+    Waiting for DEV-972 before the merge reruns, as triage answered.
+
+    - `depends-on DEV-972` added, tag `waits`: when DEV-972 is Done, "Prerequisites done" continues this ticket and the merge follows.
+    - Removed `live-pending`: this branch isn't on `main` yet, and the tag would keep the unblock rule from firing.
+    - No code change: `agent/DEV-963` stays at `ca9d16f09`, rebased on `main` `f1cad40c7`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adae2d831d9eeb491ea2d5ada43bfea547e595fa876a3d879d10c261fc2a82359
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab774a867461efd49ca7cb282e3858b3388eaaee465b1ab19192f404d258fb2c7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29b015221963f1443ac57ac35657370f176a4860ffa21574173893ccaa7f2823
 description: |-
   Found (STD-441, 2026-12-01): QIS-215, QIS-217, QIS-233, QIS-234 are fix jobs on profile `fix` (t3 on Claude). DEV-956 moved them to Codex gpt-6.2-sol while Claude was held. Each Codex run failed in seconds at Codex's usage limit; the pause re-queued them with `provider: codex`, `model: gpt-6.2-sol`, `session: continue`, `not_before: 2026-12-07T01:09Z` (QIS queue file under ~/Library/Caches/lotar/agent-queue). After Claude's hold ended at 2026-12-01T16:00Z they still wait 6 days for Codex: the pause turned the fallback route into an explicit provider.
 
@@ -73,6 +285,7 @@ description: |-
   Done: a pause of a job that ran on a fallback route keeps the profile's usual routing (fallback again only while its provider is held), and a run that did no work doesn't pin `session: continue` to the other provider's thread. Test: Claude held, job moved to Codex, Codex usage limit, Claude released -> job starts on Claude.
 tags:
 - health
+- waits
 custom_fields:
   finding: provider-hold:usage-pause-pins-provider
 history:
@@ -139,3 +352,203 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-01T20:47:47.826858+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-01T20:47:48.410184+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-956","DEV-948","DEV-966"]}'
+    new: '{"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836"]}'
+- at: 2026-12-01T20:47:53.446993+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-01T20:48:00.867469+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-01T20:52:56.870735+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-01T20:53:01.288218+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab774a867461efd49ca7cb282e3858b3388eaaee465b1ab19192f404d258fb2c7
+- at: 2026-12-01T22:01:56.329064+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, job-paused
+- at: 2026-12-01T22:01:56.358320+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:00:06.678318+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:03:57.738892+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:04:11.971699+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:04:13.771028+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T00:05:32.240338+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:40:20.593113+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T03:48:09.527946+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-claude'
+- at: 2026-12-02T03:50:39.754142+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836"]}'
+    new: '{"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986"]}'
+- at: 2026-12-02T03:57:52.344563+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T03:57:59.242021+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-12-02T04:31:30.922350+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T04:36:46.754843+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T04:36:47.065087+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986"]}'
+    new: '{"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972"]}'
+- at: 2026-12-02T04:36:47.642646+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T04:36:54.577559+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned, job-paused
+    new: health, live-pending
+- at: 2026-12-02T04:36:54.631800+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-02T04:37:11.922299+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T04:37:12.678848+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T04:37:42.140319+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-02T04:37:45.251711+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29b015221963f1443ac57ac35657370f176a4860ffa21574173893ccaa7f2823
+- at: 2026-12-02T04:38:11.743609+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972"]}'
+- at: 2026-12-02T04:38:12.411796+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, waits
+- at: 2026-12-02T04:38:12.468432+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T04:38:24.707475+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-02T05:25:54.922277+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972","DEV-989"]}'
+- at: 2026-12-02T05:26:04.377625+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972","DEV-989"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972","DEV-989","DEV-969"]}'
+- at: 2026-12-02T07:46:40.379462+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972","DEV-989","DEV-969"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972","DEV-989","DEV-969","DEV-962"]}'
+- at: 2026-12-03T01:34:04.944731+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972","DEV-989","DEV-969","DEV-962"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-986"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962"]}'

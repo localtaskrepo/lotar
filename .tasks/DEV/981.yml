@@ -1,0 +1,124 @@
+title: Classify merge check-lock tests for Git-less runs
+status: Blocked
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@merge'
+created: 2026-12-01T20:44:10.160050+00:00
+modified: 2026-12-02T10:01:06.126906+00:00
+relationships:
+  depends_on:
+  - DEV-967
+  related:
+  - DEV-967
+  - DEV-79
+  - DEV-972
+comments:
+- date: 2026-12-02T10:00:55.795912+00:00
+  author: claude
+  text: |-
+    Blocked: waits for DEV-967 to reach main; no change, no commit.
+
+    - DEV-967's test `a_merge_agent_frees_the_lock_before_its_end_rules_run` and its wall-clock selector are only on `agent/DEV-967` (`518751245`), not on main (`8863f0822`)
+    - DEV-967 itself waits for DEV-972 (its comment #10)
+    - Moving the four `require_git()` tests now would re-indent the lines DEV-967 touches, so its rebase would conflict
+    - Added `depends-on DEV-967`; rerun this ticket once DEV-967 lands
+  report:
+    checks:
+    - command: cargo nextest (gitless profile)
+      result: not_run
+      reason: blocked before the change
+    next: 'After DEV-967 merges: move the four require_git tests and a_merge_agent_frees_the_lock_before_its_end_rules_run into mod git_required, point the wall-clock selector in .config/nextest.toml at ::git_required::, keep the_tests_never_wait_for_the_machines_check_lock outside'
+- date: 2026-12-02T10:01:06.126906+00:00
+  author: automation
+  text: 'The @merge job waits for its open prerequisites: DEV-967. It starts once they are done.'
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ab39d0a96fb890ec580be245845e5beb84efba6dce175da9f427c1037c7c348a2
+description: |-
+  The Git-dependent cases in `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`, including the regression reviewed in DEV-967, call `require_git()` outside a `git_required` module. The nextest `gitless` profile therefore selects cases that are guaranteed to fail when its Git probe cannot initialize a repo.
+
+  Move the Git-dependent cases under a source-local `git_required` module and update the exact wall-clock selector for the DEV-967 case. Keep the Git-independent environment assertion selected. Verify nextest reports the Git-dependent cases excluded in the gitless profile and that the normal targeted run still passes.
+tags:
+- health
+- agents
+custom_fields:
+  finding: tests:dev797-gitless-selection
+history:
+- at: 2026-12-01T20:44:15.782775+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-967"]}'
+- at: 2026-12-01T20:44:22.305244+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-01T20:44:48.650767+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-967"]}'
+    new: '{"related":["DEV-967","DEV-79"]}'
+- at: 2026-12-02T00:01:16.512704+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T00:01:37.874028+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ab39d0a96fb890ec580be245845e5beb84efba6dce175da9f427c1037c7c348a2
+- at: 2026-12-02T00:02:33.538436+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T03:48:13.623152+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-claude'
+- at: 2026-12-02T10:00:54.998717+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-967","DEV-79"]}'
+    new: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79"]}'
+- at: 2026-12-02T10:00:55.795912+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:00:56.610920+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79"]}'
+    new: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79","DEV-972"]}'
+- at: 2026-12-02T10:01:05.281156+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-12-02T10:01:05.719500+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Blocked
+- at: 2026-12-02T10:01:06.126906+00:00
+  actor: automation
+  changes:
+  - field: comment_added

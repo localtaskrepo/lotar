@@ -1,17 +1,40 @@
 title: 'Automation: a condition on open questions, so a rule fires when the last open question is answered'
-status: Merging
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: none
 created: 2026-11-29T21:12:23.066224+00:00
-modified: 2026-12-01T19:27:08.006825+00:00
+modified: 2026-12-03T03:14:53.203772+00:00
 relationships:
+  depends_on:
+  - DEV-960
   related:
   - DEV-949
   - DEV-973
   - DEV-974
   - DEV-967
+  - DEV-820
+  - DEV-988
+  - DEV-969
+  - DEV-978
+  - DEV-966
+  - DEV-970
+  - DEV-991
+  - DEV-979
+  - DEV-961
+  - DEV-297
+  - DEV-962
+  - DEV-138
+  - DEV-977
+  - DEV-971
+  - DEV-983
+  - DEV-968
+  - DEV-982
+  - DEV-900
+  - DEV-307
+  - DEV-898
+  - DEV-996
 comments:
 - date: 2026-11-30T23:45:04.487674+00:00
   author: automation
@@ -139,9 +162,87 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-01T19:41:42.350994+00:00
+  author: claude
+  text: |-
+    Merged, pushed and trusted: `8863f0822` is on main and origin.
+
+    - The smoke failures didn't come from DEV-950: they were outside file changes that reached the SSE watcher late, while load was 100–280 (`fseventsd` at 107% CPU, other sessions compiling). The same four specs passed both with DEV-950 reverted and on the rebuilt branch (43/43).
+    - `test:agent`: `web_api_integration_test::sse_streams_job_log_lines_another_process_appends` waited only 500 ms for `ready`, so under load `ready` arrived among the job's events. The fix: it now waits up to 5 s and still returns as soon as `ready` arrives.
+    - `test:agent`: `utils::git::timeout_tests::child_holding_the_output_open_is_killed_at_the_timeout` took 2.34 s against a 2 s budget, and 0.35 s alone. Its module joins the `wall-clock` group in `.config/nextest.toml`, as AGENTS.md says.
+    - Both test fixes are amended into the DEV-950 commit. Then, on the final commit: `lint:agent` passed, `test:agent` passed 2738/2738, `smoke` passed 416/416.
+    - Fast-forwarded main from `e59077bb5`, amended the pending `.tasks` changes into it, ran `lotar trust` (`.tasks/DEV/automation.yml` changed; status: Trusted), then pushed.
+  report:
+    commits:
+    - hash: 8863f0822
+      what: DEV-950 open-questions condition, plus two load-proof test fixes
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-01T19:53:19.107004+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-02T21:25:43.016714+00:00
+  author: automation
+  text: 'Live step incomplete. git: spawnSync git ETIMEDOUT'
+- date: 2026-12-02T21:25:48.906291+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T21:27:05.457245+00:00
+  author: automation
+  text: 'Automation rule ''Inbox: file what waits for the owner'' skipped on DEV-950. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:30:16.287919+00:00
+  author: automation
+  text: 'Automation rule ''Inbox: file what waits for the owner'' ran on DEV-950 after `lotar trust`: its run command was skipped at 2026-12-02T21:26:08.642129+00:00.'
+- date: 2026-12-03T01:31:22.024711+00:00
+  author: triage
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    Retry rule (owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md): the live step failed on 'git: spawnSync git ETIMEDOUT', a timeout under load, not on the work. Note: the installed lotar is 0.16.5 and DEV-960 (v0.16.6) is still Todo, so the check may wait for that release.
+  answer:
+    to: 2026-12-02T21:25:48.906291+00:00
+    choice:
+    - live-retry
+    note: 'Retry rule (owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md): the live step failed on ''git: spawnSync git ETIMEDOUT'', a timeout under load, not on the work. Note: the installed lotar is 0.16.5 and DEV-960 (v0.16.6) is still Todo, so the check may wait for that release.'
+- date: 2026-12-03T02:26:08.093616+00:00
+  author: triage
+  text: |-
+    Nothing needs the owner: the live step waits for the `v0.16.6` release (DEV-960), which an agent does.
+
+    - The retry (comment #17) is answered; the check can't pass until `brew upgrade lotar` installs `v0.16.6` (installed: `0.16.5`).
+    - Patch releases need no OK (owner 2026-11-22, `docs/decisions/2026-11-22-releases.md`), so DEV-960 now goes to @fix.
+    - This ticket continues when DEV-960 is done.
+- date: 2026-12-03T02:26:10.306905+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-960. It starts once they are done.'
+- date: 2026-12-03T02:26:15.421338+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-950 yet. DEV-950 waits for DEV-960.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c11d25231f35136ec35922d385a8eb8b7be8bda80d37e15ad7bbb265624a199
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f9bbde4aceb9aed674f33cd3ab9381f2416475df2c9b42789ea3e90710f696f
+releases:
+- 19
 description: |-
   A ticket that asks the owner several questions restarts its agent on his first answer: the rules that hand his comments to the ticket's agent fire on every answer, and lotar has no condition for "no question left open". Agents therefore pack several decisions into one prose comment (FND-27 four, STD-122 two); 34 tickets from 2026-11-15 to 2026-11-29 had two or more open questions at once (up to 6). Owner 2026-11-29: "encourage multiple questions instead of landing everything into one question. Instead maybe a new trigger that only fires when all questions are answered might be better" (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -158,7 +259,7 @@ description: |-
   - [ ] `lotar automation simulate` and `lotar config validate` know the condition.
   - [ ] docs/help/automation.md (Comment conditions) and comment.md describe it.
 tags:
-- fix-retried
+- live-pending
 history:
 - at: 2026-11-29T21:12:30.429318+00:00
   actor: claude
@@ -338,3 +439,216 @@ history:
   - field: relationships
     old: '{"related":["DEV-949","DEV-973","DEV-974"]}'
     new: '{"related":["DEV-949","DEV-973","DEV-974","DEV-967"]}'
+- at: 2026-12-01T19:41:42.350994+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T19:41:49.328495+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: fix-retried
+    new: live-pending
+- at: 2026-12-01T19:52:28.249024+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-949","DEV-973","DEV-974","DEV-967"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967"]}'
+- at: 2026-12-01T19:53:19.107004+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:32:23.703471+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820"]}'
+- at: 2026-12-02T05:09:30.007346+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988"]}'
+- at: 2026-12-02T05:26:04.376909+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969"]}'
+- at: 2026-12-02T06:06:23.257924+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978"]}'
+- at: 2026-12-02T06:15:40.285143+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966"]}'
+- at: 2026-12-02T06:44:05.763535+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970"]}'
+- at: 2026-12-02T07:01:52.705563+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991"]}'
+- at: 2026-12-02T07:02:00.079044+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979"]}'
+- at: 2026-12-02T07:30:14.086002+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961"]}'
+- at: 2026-12-02T07:42:05.575309+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297"]}'
+- at: 2026-12-02T07:46:40.378145+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962"]}'
+- at: 2026-12-02T07:51:48.968668+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138"]}'
+- at: 2026-12-02T08:02:57.281782+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977"]}'
+- at: 2026-12-02T08:12:54.886049+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971"]}'
+- at: 2026-12-02T08:17:12.228621+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983"]}'
+- at: 2026-12-02T08:22:01.127248+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968"]}'
+- at: 2026-12-02T08:42:34.242869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982"]}'
+- at: 2026-12-02T08:58:10.869160+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982","DEV-900"]}'
+- at: 2026-12-02T09:05:31.427019+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982","DEV-900"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307"]}'
+- at: 2026-12-02T09:09:54.766351+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+- at: 2026-12-02T21:25:43.016714+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:25:48.906291+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:25:53.168826+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-02T21:25:54.830040+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-02T21:27:05.457245+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:16.287919+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:31:22.024711+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:07:38.576949+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-949","DEV-973","DEV-974","DEV-967","DEV-820","DEV-988","DEV-969","DEV-978","DEV-966","DEV-970","DEV-991","DEV-979","DEV-961","DEV-297","DEV-962","DEV-138","DEV-977","DEV-971","DEV-983","DEV-968","DEV-982","DEV-900","DEV-307","DEV-898","DEV-996"]}'
+- at: 2026-12-03T02:26:08.093616+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:26:09.618792+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T02:26:10.252787+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T02:26:10.306905+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:26:15.421338+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:26:15.975826+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: none
+- at: 2026-12-03T03:14:53.203772+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#19'

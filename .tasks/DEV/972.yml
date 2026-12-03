@@ -5,14 +5,59 @@ type: Bug
 reporter: claude
 assignee: '@review-light-after-claude'
 created: 2026-12-01T17:11:22.778092+00:00
-modified: 2026-12-01T19:30:27.036644+00:00
+modified: 2026-12-03T03:09:42.777011+00:00
 relationships:
+  depends_on:
+  - standards:STD-493
+  blocks:
+  - DEV-949
+  - DEV-820
+  - DEV-963
+  - DEV-969
+  - DEV-966
+  - DEV-961
+  - DEV-977
+  - DEV-138
+  - DEV-297
+  - DEV-994
+  - DEV-967
   related:
   - DEV-370
   - DEV-797
   - DEV-892
   - DEV-926
   - DEV-530
+  - DEV-949
+  - DEV-964
+  - DEV-820
+  - DEV-967
+  - DEV-987
+  - DEV-963
+  - DEV-969
+  - DEV-966
+  - DEV-970
+  - DEV-961
+  - DEV-297
+  - DEV-138
+  - DEV-977
+  - DEV-971
+  - DEV-985
+  - DEV-983
+  - DEV-982
+  - DEV-900
+  - DEV-981
+  - DEV-974
+  - DEV-994
+  - DEV-988
+  - DEV-991
+  - DEV-986
+  - DEV-989
+  - DEV-996
+  - DEV-1001
+  - DEV-997
+  - DEV-1002
+  - DEV-1008
+  - DEV-1011
 comments:
 - date: 2026-12-01T17:13:20.074268+00:00
   author: claude
@@ -100,9 +145,1018 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review again, then merge with the full checks
+- date: 2026-12-01T20:48:12.713564+00:00
+  author: codex
+  text: |-
+    Review: passed. The rework in `9e5fa39c8` resolves the earlier blocker.
+
+    - `.tasks/DEV/automation.yml:1103` preserves the owner's DEV-926 decision and the STD-412 guard. Scratch simulation moved an eligible ticket to `InProgress`, removed `waits` and told its agent. Future-due, `proposal`, `owner` and `live-pending` cases stayed Blocked. The rework comment supplies all three STD-390 lines.
+    - Both targeted regressions passed with the runner's temp guard. Ordinary merges stay `Merging` with `live-pending` and release merges still go to `@fix`. STD-404 recorded the old assertion failing. The other tests that expect Done use their own rules.
+    - Compared the branch against current main, the standards source, related tickets and owner decisions. The single rebase conflict with `8863f0822` is at the prerequisite guard. Keeping the branch's due-date guard yields the reviewed YAML exactly, including main's existing tag exclusions and the restored transition.
+    - Full suites and full runner temp-folder verification remain at merge under DEV-797. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 9e5fa39c8
+      what: reviewed the reworked regression test and automation rules
+    checks:
+    - command: npm ci
+      result: passed
+      reason: branch-baseline cross-spawn advisory already fixed on main in e59077bb5
+    - command: npm run test:rust:agent -- dev892_release_merge_done_test dev370_release_waiting_checks_test
+      result: passed
+      reason: two tests and targeted temp-folder guard
+    - command: npm run lint:agent
+      result: passed
+    - command: lotar config validate --project DEV
+      result: passed
+      reason: existing unknown Change type warning
+    - command: lotar automation simulate --event unblocked
+      result: passed
+      reason: eligible ticket advances and four exclusions hold
+    - command: git merge-tree --write-tree main HEAD
+      result: failed
+      reason: one due-date guard conflict with 8863f0822; keeping the branch guard yields identical reviewed YAML
+    - command: npm test
+      result: not_run
+      reason: DEV-797 reserves full suites and full runner temp-folder verification for merge
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Rebase, keep the reviewed prerequisite rule including the STD-412 guard and DEV-926 transition, then run the merge gates.
+- date: 2026-12-01T20:48:46.077655+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-972` onto `main` conflicts in `.tasks/DEV/automation.yml`; lotar aborted the rebase, `agent/DEV-972` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-01T21:20:16.869963+00:00
+  author: automation
+  text: Waited 32 min for the machine's check lock, held by the merge agent of STD-467 (job job-20261201T201827.302Z-225, pid 93796), since 20:18 UTC; the merge agent starts now.
+- date: 2026-12-01T21:29:42.058364+00:00
+  author: claude
+  text: |-
+    Merge stopped: smoke fails because macOS file watching is dead on this machine, not because of the work.
+
+    - Rebased onto main `8863f0822` → `d50be1c5e`. Conflict in `.tasks/DEV/automation.yml` resolved: result = main + only the branch's additions (due-date guard, `tag waits` lines), as the review predicted.
+    - `npm ci`, `lint:agent`, `test:agent` passed (2738/2738 Rust tests, runner temp check clean).
+    - `npm run -s smoke`: 3 fail (`ui.agent-jobs` live log, `ui.panel-outside-edits`, `ui.sse-reactivity`), all waiting for the server to see a file change on disk. Rerun alone: 2 still fail.
+    - Cause: `fseventsd` (pid 539) at ~100% CPU, 5.6 GB RSS, up 14 days. A plain `node fs.watch` on `/tmp` got no event in 4 s.
+    - The diff touches only a `.tasks` rule and one Rust test, so the binary is the same as main's.
+    - Main not changed; branch `agent/DEV-972` stays rebased, unmerged.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2738 Rust tests incl. dev892, plus node suites
+    - command: npm run -s smoke
+      result: failed
+      reason: 3 UI file-watch tests; 2 still fail alone; fseventsd delivers no events
+    next: Restart fseventsd (sudo killall fseventsd, or reboot), then rerun the merge
+- date: 2026-12-01T21:29:42.308579+00:00
+  author: claude
+  text: |-
+    Smoke fails since fseventsd is stuck (no file events). The merge waits for working file watching. How to continue?
+
+    Options:
+    - restart: I restart fseventsd/reboot, then rerun the merge (recommended)
+    - land: Land it now despite smoke (env failure, diff is YAML + one test)
+    - wait: Leave it for later
+  question:
+    options:
+    - key: restart
+      label: I restart fseventsd/reboot, then rerun the merge
+    - key: land
+      label: Land it now despite smoke (env failure, diff is YAML + one test)
+    - key: wait
+      label: Leave it for later
+    recommended: restart
+- date: 2026-12-02T00:01:36.152456+00:00
+  author: triage
+  text: |-
+    Answer: restart (I restart fseventsd/reboot, then rerun the merge)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): fseventsd delivers events again (3 of 3 `fs.watch` probes on a temp folder got one at 21:3x UTC), so no restart needed. Rerun the merge and its smoke.
+  answer:
+    to: 2026-12-01T21:29:42.308579+00:00
+    choice:
+    - restart
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): fseventsd delivers events again (3 of 3 `fs.watch` probes on a temp folder got one at 21:3x UTC), so no restart needed. Rerun the merge and its smoke.'
+- date: 2026-12-02T00:04:55.171244+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-972. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T00:04:56.034150+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-972. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T00:04:56.844046+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-972. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T00:05:52.034863+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-972 after `lotar trust`: its run command was skipped at 2026-12-02T00:04:54.861998+00:00.'
+- date: 2026-12-02T00:05:54.697722+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-972 after `lotar trust`: its run command was skipped at 2026-12-02T00:04:55.742813+00:00.'
+- date: 2026-12-02T00:05:56.469269+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-972 after `lotar trust`: its run command was skipped at 2026-12-02T00:04:56.550426+00:00.'
+- date: 2026-12-02T00:21:18.575472+00:00
+  author: claude
+  text: |-
+    No change needed: file watching works again, so the merge and its smoke can rerun.
+
+    - Branch `agent/DEV-972` unchanged at `d50be1c5e`, worktree clean.
+    - Main has moved 2 commits since (`9bc0a210f`, `f1cad40c7`), both touching `.tasks/DEV/automation.yml`: the merge rebase may conflict there again; keep the branch's due-date guard and DEV-926 `InProgress` line, take main's other changes.
+    - Merge reruns lint, `test:agent` and smoke as before.
+- date: 2026-12-02T05:35:42.507345+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the check `npm run -s smoke` failed, and again when rerun on its own:\n```\n\e[90m \e[2m❯\e[22m helpers/ui.ts:\e[2m112:20\e[22m\e[39m\n\e[90m \e[2m❯\e[22m withBrowser helpers/ui.ts:\e[2m92:20\e[22m\e[39m\n\e[90m \e[2m❯\e[22m tests/ui.sse-reactivity.smoke.spec.ts:\e[2m62:17\e[22m\e[39m\n\n\e[31m\e[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯\e[22m\e[39m\n\n\e[41m\e[1m FAIL \e[22m\e[49m \e[30m\e[42m wall-clock \e[49m\e[39m tests/ui.agent-jobs.smoke.spec.ts\e[2m > \e[22mUI Agent Jobs page smoke tests\e[2m > \e[22mshows a job another process runs live from its log, without reload\n\e[31m\e[1mTimeoutError\e[22m: locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator('button.chip').filter({ hasText: 'UIAG-1' }).first() to be visible\n\e[39m\n\e[36m \e[2m❯\e[22m waitForTicketChip tests/ui.agent-jobs.smoke.spec.ts:\e[2m116:22\e[22m\e[39m\n    \e[90m114|\e[39m async function waitForTicketChip(page: import('@playwright/test').Page…\n    \e[90m115|\e[39m     const ticketChip = page.locator('button.chip', { hasText: taskId }…\n    \e[90m116|\e[39m     \e[35mawait\e[39m ticketChip\e[33m.\e[39m\e[34mwaitFor\e[39m({ state\e[33m:\e[39m \e[32m'visible'\e[39m\e[33m,\e[39m timeout\e[33m:\e[39m \e[34m20_000\e[39m })\e[33m;\e[39m\n    \e[90m   |\e[39m                      \e[31m^\e[39m\n    \e[90m117|\e[39m     \e[35mreturn\e[39m ticketChip\e[33m;\e[39m\n    \e[90m118|\e[39m }\n\e[90m \e[2m❯\e[22m tests/ui.agent-jobs.smoke.spec.ts:\e[2m1066:27\e[22m\e[39m\n\e[90m \e[2m❯\e[22m helpers/ui.ts:\e[2m112:20\e[22m\e[39m\n\e[90m \e[2m❯\e[22m withBrowser helpers/ui.ts:\e[2m92:20\e[22m\e[39m\n\e[90m \e[2m❯\e[22m tests/ui.agent-jobs.smoke.spec.ts:\e[2m1051:17\e[22m\e[39m\n\n\e[31m\e[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯\e[22m\e[39m\n\n\n\e[2m Test Files \e[22m \e[1m\e[31m3 failed\e[39m\e[22m\e[2m | \e[22m\e[1m\e[32m116 passed\e[39m\e[22m\e[90m (119)\e[39m\n\e[2m      Tests \e[22m \e[1m\e[31m3 failed\e[39m\e[22m\e[2m | \e[22m\e[1m\e[32m413 passed\e[39m\e[22m\e[90m (416)\e[39m\n\e[2m   Start at \e[22m 21:33:47\n\e[2m   Duration \e[22m 114.51s\e[2m (tests 92%, import 7%, setup 1%)\e[22m\n```.\n\n- Rebased `agent/DEV-972` onto `main` (`f1cad40c71c7`): `c8af49eaa532`\n- Waited 74 min for the machine's check lock, held by lotar's merge checks of FND-49 in /Users/mallox/Development/.lotar-worktrees/foundera/FND-49 (pid 13768), since 03:56 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: first run
+    - command: npm run -s smoke
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-02T05:36:15.841998+00:00
+  author: claude
+  text: |-
+    Not merged: smoke fails again because file watching is stuck. The failure is not in this change.
+
+    - The failing smoke tests are the live-update ones: `ui.sse-reactivity.smoke.spec.ts` and `ui.agent-jobs.smoke.spec.ts` ("shows a job another process runs live"). They also fail when rerun on their own.
+    - `fs.watch` probes on a temp folder at 21:36 local got 0 events in 4 of 4 tries, one of them outside the sandbox. `fseventsd` (pid 539) is running, uptime 14 days.
+    - The branch is rebased: `c8af49eaa` on main `f1cad40c7`. `lint:agent` and `test:agent` passed in lotar's merge run.
+    - The diff is `.tasks/DEV/automation.yml` plus one Rust test. Nothing in it touches the UI or SSE.
+- date: 2026-12-02T05:36:16.090331+00:00
+  author: claude
+  text: |-
+    Smoke fails again: fseventsd delivers no file events (0/4 fs.watch probes). How should the merge continue?
+
+    Options:
+    - restart: I restart fseventsd/reboot, then rerun the merge (recommended)
+    - land: Land it now despite smoke (env failure; diff is YAML + one test)
+    - wait: Leave it for later
+  question:
+    options:
+    - key: restart
+      label: I restart fseventsd/reboot, then rerun the merge
+    - key: land
+      label: Land it now despite smoke (env failure; diff is YAML + one test)
+    - key: wait
+      label: Leave it for later
+    recommended: restart
+- date: 2026-12-02T05:37:15.302220+00:00
+  author: triage
+  text: |-
+    Blocked on STD-493: the Mac's `fseventsd` is stuck, so smoke can't pass.
+
+    - `fs.watch` probes at 05:37 UTC: 0 events in 3 of 3 runs. `fseventsd` pid 539 has run 14 days at 100% CPU.
+    - Branch `agent/DEV-972` is rebased (`c8af49eaa`); `lint:agent` and `test:agent` passed. Only smoke fails, in the live-update UI tests.
+    - Needs a Mac restart (owner action, STD-493). The merge continues when it is done ("Prerequisites done").
+- date: 2026-12-02T05:37:16.517505+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T05:37:17.732333+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T05:40:16.557307+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T05:40:16.716580+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T05:40:43.039957+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    The branch isn't on main yet: the merge waits for standards:STD-493 (Mac restart, fseventsd stuck; owner action, check in its Done when). Nothing to retry now; the merge continues when it is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T05:40:16.716580+00:00
+    choice:
+    - live-wait
+    note: 'The branch isn''t on main yet: the merge waits for standards:STD-493 (Mac restart, fseventsd stuck; owner action, check in its Done when). Nothing to retry now; the merge continues when it is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T05:45:54.120007+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd` stuck): the merge reruns when it is done.
+
+    - Same question as INBOX-1060, answered `live-wait` in comment #25; nothing new for the owner.
+- date: 2026-12-02T05:45:55.382919+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T05:45:56.667058+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T05:50:45.756895+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T05:50:45.871440+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T05:51:08.379514+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet on purpose: the fix (9e5fa39c8) waits for the Mac restart, STD-493 (fseventsd delivers no file events). Leave open; it continues when STD-493 is done (owner decision INBOX-1060/1066, triage 2026-12-02).
+  answer:
+    to: 2026-12-02T05:50:45.871440+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet on purpose: the fix (9e5fa39c8) waits for the Mac restart, STD-493 (fseventsd delivers no file events). Leave open; it continues when STD-493 is done (owner decision INBOX-1060/1066, triage 2026-12-02).'
+- date: 2026-12-02T05:55:31.564761+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T05:55:31.691025+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T05:55:51.365262+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet on purpose: the fix waits for the Mac restart, STD-493 (fseventsd delivers no file events; DEV-972 depends on it). Leave open; it continues when STD-493 is done (owner decision INBOX-1060/1066, triage 2026-12-02).
+  answer:
+    to: 2026-12-02T05:55:31.691025+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet on purpose: the fix waits for the Mac restart, STD-493 (fseventsd delivers no file events; DEV-972 depends on it). Leave open; it continues when STD-493 is done (owner decision INBOX-1060/1066, triage 2026-12-02).'
+- date: 2026-12-02T06:04:46.801895+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd` stuck); nothing open for the owner here.
+
+    - `fs.watch` probes at 05:5x UTC: 0 events in 3 of 3 runs, so smoke still can't pass.
+    - Branch `agent/DEV-972` (`c8af49eaa`) passed `lint:agent` and `test:agent`; the merge reruns when STD-493 is done ("Prerequisites done").
+    - The live-step question is answered `live-wait` (#34).
+- date: 2026-12-02T06:04:48.925159+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T06:04:50.183027+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T06:05:25.274370+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:05:25.489410+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:09:00.619335+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet, nothing to verify. STD-493's check now passes (3 of 3 `fs.watch` probes got events), so the merge reruns once the live run closes STD-493 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:05:25.489410+00:00
+    choice:
+    - live-wait
+    note: Not merged yet, nothing to verify. STD-493's check now passes (3 of 3 `fs.watch` probes got events), so the merge reruns once the live run closes STD-493 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+- date: 2026-12-02T06:12:01.027221+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd` stuck); nothing open for the owner.
+
+    - The live-step question was answered `live-wait` (#40); the merge reruns when STD-493 is done ("Prerequisites done").
+- date: 2026-12-02T06:12:02.234996+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T06:12:03.415543+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T06:15:18.870086+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:15:19.186158+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:15:44.762849+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet, nothing to verify. The merge waits for standards:STD-493 (Mac restart, fseventsd delivers events only some of the time: 0, 2, 0 on its last check). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:15:19.186158+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet, nothing to verify. The merge waits for standards:STD-493 (Mac restart, fseventsd delivers events only some of the time: 0, 2, 0 on its last check). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T06:15:52.921401+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T06:21:44.690452+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:21:44.781497+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:22:02.886993+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Branch agent/DEV-972 isn't on main; its smoke failed only on file watching (fseventsd stuck, STD-493). Waiting for the restart; the same answer as INBOX-1097.
+  answer:
+    to: 2026-12-02T06:21:44.781497+00:00
+    choice:
+    - live-wait
+    note: Branch agent/DEV-972 isn't on main; its smoke failed only on file watching (fseventsd stuck, STD-493). Waiting for the restart; the same answer as INBOX-1097.
+- date: 2026-12-02T06:25:38.196267+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:25:38.346305+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:25:59.896564+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Branch agent/DEV-972 isn't on main; its smoke failed only on file watching (fseventsd stuck, STD-493). Waiting for the Mac restart; same answer as comment 50 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:25:38.346305+00:00
+    choice:
+    - live-wait
+    note: Branch agent/DEV-972 isn't on main; its smoke failed only on file watching (fseventsd stuck, STD-493). Waiting for the Mac restart; same answer as comment 50 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+- date: 2026-12-02T06:36:07.799893+00:00
+  author: triage
+  text: |-
+    Answer: wait (Leave it for later)
+
+    Leave it: branch agent/DEV-972 waits for standards:STD-493 (Mac restart, fseventsd); the merge reruns when it is done. Same as comments 40, 46, 50, 53 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T05:36:16.090331+00:00
+    choice:
+    - wait
+    note: 'Leave it: branch agent/DEV-972 waits for standards:STD-493 (Mac restart, fseventsd); the merge reruns when it is done. Same as comments 40, 46, 50, 53 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T06:36:08.923635+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T06:36:10.095135+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T06:41:07.259916+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T06:41:07.441741+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T06:41:36.438870+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd delivers events only some of the time). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T06:41:07.441741+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd delivers events only some of the time). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T07:11:48.930484+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd` stuck); the merge of `agent/DEV-972` reruns when it is done.
+
+    - Branch rebased at `c8af49eaa`; `lint:agent` and `test:agent` passed, only the live-update smoke tests fail on file watching.
+    - Same wait as comments 54 and 59; nothing new for the owner here.
+- date: 2026-12-02T07:11:49.790678+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T07:11:50.964027+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T07:15:21.125367+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:15:21.510923+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:15:51.566981+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd delivers events only some of the time). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 54 and 59.
+  answer:
+    to: 2026-12-02T07:15:21.510923+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd delivers events only some of the time). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 54 and 59.'
+- date: 2026-12-02T07:52:34.817755+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd` stuck); nothing open for the owner here.
+
+    - `fs.watch` probes at 07:52 UTC gave 2, 2, 2, but STD-493 #4 shows 0, 2, 0 half an hour later: the fault comes and goes, smoke still can't pass reliably.
+    - Branch `agent/DEV-972` (`c8af49eaa`) passed `lint:agent` and `test:agent`; the merge reruns when STD-493 is done ("Prerequisites done").
+- date: 2026-12-02T07:52:36.231707+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T07:52:37.508973+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T07:55:36.824002+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T07:55:36.931625+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T07:56:04.234222+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 54, 59 and 65.
+  answer:
+    to: 2026-12-02T07:55:36.931625+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 54, 59 and 65.'
+- date: 2026-12-02T08:11:29.541265+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd`); nothing open for the owner.
+
+    - The merge of `agent/DEV-972` (`c8af49eaa`) reruns when STD-493 is done ("Prerequisites done").
+    - `lint:agent` and `test:agent` passed; only the live-update smoke tests fail on file watching.
+- date: 2026-12-02T08:11:32.243007+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T08:11:36.331561+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T08:17:32.540624+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:17:32.658913+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:20:53.145521+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 65 and 71.
+  answer:
+    to: 2026-12-02T08:17:32.658913+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 65 and 71.'
+- date: 2026-12-02T08:37:26.003985+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:37:26.137786+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:39:53.607050+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 65, 71 and 77.
+  answer:
+    to: 2026-12-02T08:37:26.137786+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 65, 71 and 77.'
+- date: 2026-12-02T10:22:21.888359+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd` stuck); the merge of `agent/DEV-972` continues when it is done.
+
+    - Probe from STD-493's "Done when" at 2026-12-02 ~10:25 UTC: `0`, `0`, `0`. File watching is still dead, so the 3 live-update smoke tests still fail.
+    - Nothing else is open for the owner here: the branch is rebased and `lint:agent` and `test:agent` passed.
+- date: 2026-12-02T10:22:23.014681+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T10:22:24.129270+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T10:25:52.856136+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T10:25:53.646477+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:26:14.508951+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd; probe still 0 at 10:25 UTC). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 71, 77 and 80.
+  answer:
+    to: 2026-12-02T10:25:53.646477+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd; probe still 0 at 10:25 UTC). It continues when STD-493 is done (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Same answer as comments 71, 77 and 80.'
+- date: 2026-12-02T11:02:41.092650+00:00
+  author: triage
+  text: 'Blocked on standards:STD-493 (Mac restart, fseventsd delivers no file events): `agent/DEV-972` (rebased, lint and test passed) merges when it is done. Nothing new for the owner (INBOX-1588).'
+- date: 2026-12-02T11:02:42.594295+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T11:02:43.730659+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T11:05:36.066252+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:05:36.179146+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:06:06.014346+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Live step waits for the Mac restart: DEV-972 depends on STD-493 (fseventsd stuck, smoke fails) and continues when it is done. Same answer as INBOX-1588.
+  answer:
+    to: 2026-12-02T11:05:36.179146+00:00
+    choice:
+    - live-wait
+    note: 'Live step waits for the Mac restart: DEV-972 depends on STD-493 (fseventsd stuck, smoke fails) and continues when it is done. Same answer as INBOX-1588.'
+- date: 2026-12-02T11:14:04.492632+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, fseventsd). Continues when it is done; nothing for the owner here (infra rule, owner 2026-11-15, `docs/decisions/2026-11-15-inbox-triage.md`).
+
+    - Live step answers 86 and 92 were `live-wait`; the branch merges once file events work again.
+- date: 2026-12-02T11:14:05.692628+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T11:14:07.306797+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T11:16:32.252384+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:16:32.364474+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:17:04.213520+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd). Same answer as comments 86 and 92 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-02T11:16:32.364474+00:00
+    choice:
+    - live-wait
+    note: 'Not merged yet, nothing to verify: the merge waits for standards:STD-493 (Mac restart, fseventsd). Same answer as comments 86 and 92 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md).'
+- date: 2026-12-02T11:26:58.890479+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd`); nothing open for the owner.
+
+    - Live-step question #97 was answered `live-wait` in #98; the branch `agent/DEV-972` merges once file events work again ("Prerequisites done").
+- date: 2026-12-02T11:26:59.781520+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T11:27:01.011557+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T11:31:22.103993+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:31:22.216479+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:36:18.206333+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the merge waits for standards:STD-493 (Mac restart, fseventsd delivers no file events). Nothing else open for the owner here.
+  answer:
+    to: 2026-12-02T11:31:22.216479+00:00
+    choice:
+    - live-wait
+    note: 'Infra rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the merge waits for standards:STD-493 (Mac restart, fseventsd delivers no file events). Nothing else open for the owner here.'
+- date: 2026-12-02T15:15:31.508646+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd`); nothing open for the owner.
+
+    - The live-step question was answered `live-wait` already; the branch `agent/DEV-972` merges once file events work again ("Prerequisites done").
+- date: 2026-12-02T15:15:33.269441+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T15:15:34.883657+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T15:22:00.687468+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T15:22:00.812348+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T15:22:21.340575+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Blocked on standards:STD-493 (Mac restart, fseventsd): a live retry can't pass smoke until it is done. Same answer as #98 and #104.
+  answer:
+    to: 2026-12-02T15:22:00.812348+00:00
+    choice:
+    - live-wait
+    note: 'Blocked on standards:STD-493 (Mac restart, fseventsd): a live retry can''t pass smoke until it is done. Same answer as #98 and #104.'
+- date: 2026-12-02T15:42:04.595026+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart, `fseventsd`); nothing open for the owner.
+
+    - The live-step question #109 was answered `live-wait` in #110. The branch `agent/DEV-972` merges when STD-493 is done ("Prerequisites done").
+- date: 2026-12-02T15:42:05.800634+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T15:42:07.146547+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T15:45:35.161077+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T15:45:35.276287+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T15:46:12.829345+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Same answer as before (#110): DEV-972 waits on standards:STD-493 (Mac restart, fseventsd); the live retry can't pass smoke until it is done.
+  answer:
+    to: 2026-12-02T15:45:35.276287+00:00
+    choice:
+    - live-wait
+    note: 'Same answer as before (#110): DEV-972 waits on standards:STD-493 (Mac restart, fseventsd); the live retry can''t pass smoke until it is done.'
+- date: 2026-12-02T16:18:51.987546+00:00
+  author: triage
+  text: |-
+    Blocked on standards:STD-493 (Mac restart); nothing open for the owner.
+
+    - The live-step question was answered `live-wait` twice; status was left HelpNeeded on mallox, now Blocked with no assignee. It continues when STD-493 is done ("Prerequisites done").
+- date: 2026-12-02T16:18:53.643672+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T16:18:54.972244+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-02T16:20:18.588471+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:20:18.733901+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:20:50.746924+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Same answer as #98, #104, #110, #116 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md): the merge waits for standards:STD-493 (Mac restart, fseventsd); a live retry can't pass smoke until then.
+  answer:
+    to: 2026-12-02T16:20:18.733901+00:00
+    choice:
+    - live-wait
+    note: 'Same answer as #98, #104, #110, #116 (infra rule, owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md): the merge waits for standards:STD-493 (Mac restart, fseventsd); a live retry can''t pass smoke until then.'
+- date: 2026-12-02T20:34:46.233326+00:00
+  author: triage
+  text: |-
+    Nothing open for the owner: the blocker is gone, rerun the merge.
+
+    - STD-493 (restart the Mac) is done in fact: the owner answered restart (STD-493 #5), `fseventsd` is a new process and the file-watch check printed 1, 2, 1 (STD-493 #6). Its live run closes the ticket.
+    - Branch `agent/DEV-972` (`c8af49eaa`) merges next: rebase, lint, `test:agent`, smoke.
+- date: 2026-12-02T20:34:50.899427+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-493. It starts once they are done.'
+- date: 2026-12-02T20:34:53.570706+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-972 yet. DEV-972 waits for standards:STD-493.'
+- date: 2026-12-03T01:35:40.761295+00:00
+  author: claude
+  text: |-
+    The branch needs no change: it goes back to the merge, as triage said.
+
+    - standards:STD-493 is Done: the Mac was restarted, so file watching works again for smoke.
+    - `agent/DEV-972` (`c8af49eaa`) rebases clean onto main `6f650be39` (`git merge-tree`).
+    - Main's newer copy of `.tasks/DEV/automation.yml` (STD-496) adds `--recommend` options and a `live-carry` rule. "Merge agent lifecycle" is unchanged, so the test still matches.
+  report:
+    commits:
+    - hash: c8af49eaa
+      what: test expects Merging + live-pending for ordinary merges, @fix for release merges
+    checks:
+    - command: git merge-tree main HEAD
+      result: passed
+      reason: rebases clean onto main 6f650be39
+    - command: npm run lint
+      result: not_run
+      reason: no change since the reviewed commit; the merge runs it
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: rebase onto main, lint, test:agent, smoke, fast-forward'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1009e5b3c2f014ed1710c82182197aabe5204db6f0ffc661089cb039f5947883
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1c59b7d713b5c16bfc3817b121a7752a23498a95f4c683d2b6dab8950961adf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf6cb8048aa8d6891b7d3c57d16bf589d2e7f18377fa74461a41012bf18f85d0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A99f475584740fbbb189f33e0ce2e7e8d280b5243d9e4bfdba6dfda2fa504f393
 description: |-
   `npm test` in lotar's main checkout fails on one test: `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket`. It also fails when run alone. Found by the fresh-credits battle test (STD-404) on 2026-12-01.
 
@@ -127,7 +1181,7 @@ tags:
 - health
 - agents
 - small-diff
-- review-returned
+- live-pending
 custom_fields:
   finding: fresh-credits:dev892-test-stale
 history:
@@ -221,3 +1275,1351 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
+- at: 2026-12-01T20:48:12.713564+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-01T20:48:19.465854+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+- at: 2026-12-01T20:48:46.077655+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T21:20:16.869963+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-01T21:29:42.058364+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T21:29:42.308579+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-01T21:29:49.683153+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents, small-diff, review-returned
+    new: health, agents, small-diff, live-pending
+- at: 2026-12-01T21:29:49.732768+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-02T00:01:36.152456+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:01:37.896039+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T00:01:38.675241+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, agents, small-diff, live-pending
+    new: health, agents, small-diff, live-pending, retry-fix
+- at: 2026-12-02T00:04:55.171244+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:04:55.613955+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-02T00:04:56.034150+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:04:56.844046+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:05:52.034863+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:05:54.697722+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:05:56.469269+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:20:49.030893+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530"]}'
+    new: '{"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949"]}'
+- at: 2026-12-02T00:21:05.777267+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf6cb8048aa8d6891b7d3c57d16bf589d2e7f18377fa74461a41012bf18f85d0
+- at: 2026-12-02T00:21:18.575472+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:21:29.329191+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-02T00:22:17.352440+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949"]}'
+    new: '{"blocks":["DEV-949"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949"]}'
+- at: 2026-12-02T00:27:18.136954+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949"]}'
+    new: '{"blocks":["DEV-949"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964"]}'
+- at: 2026-12-02T00:32:23.704652+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964"]}'
+    new: '{"blocks":["DEV-949"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820"]}'
+- at: 2026-12-02T00:33:30.790729+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820"]}'
+    new: '{"blocks":["DEV-949","DEV-820"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820"]}'
+- at: 2026-12-02T03:48:14.453006+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@review-light'
+- at: 2026-12-02T03:53:27.978336+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+- at: 2026-12-02T03:59:07.067980+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949","DEV-820"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820"]}'
+    new: '{"blocks":["DEV-949","DEV-820"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967"]}'
+- at: 2026-12-02T04:30:45.514211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949","DEV-820"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967"]}'
+    new: '{"blocks":["DEV-949","DEV-820"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987"]}'
+- at: 2026-12-02T04:36:47.065777+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949","DEV-820"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987"]}'
+    new: '{"blocks":["DEV-949","DEV-820"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963"]}'
+- at: 2026-12-02T04:38:11.744548+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949","DEV-820"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963"]}'
+    new: '{"blocks":["DEV-949","DEV-820","DEV-963"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963"]}'
+- at: 2026-12-02T05:26:04.378752+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949","DEV-820","DEV-963"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963"]}'
+    new: '{"blocks":["DEV-949","DEV-820","DEV-963"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969"]}'
+- at: 2026-12-02T05:26:29.975570+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949","DEV-820","DEV-963"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969"]}'
+    new: '{"blocks":["DEV-949","DEV-820","DEV-963","DEV-969"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969"]}'
+- at: 2026-12-02T05:35:42.507345+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:36:15.841998+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:36:16.090331+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:36:21.082101+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents, small-diff, live-pending, retry-fix
+    new: health, agents, small-diff, live-pending
+- at: 2026-12-02T05:36:21.132097+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-02T05:37:10.637809+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-949","DEV-820","DEV-963","DEV-969"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969"]}'
+- at: 2026-12-02T05:37:11.420948+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T05:37:15.302220+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:37:16.074574+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T05:37:16.517505+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:37:17.732333+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:37:22.560289+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: none
+- at: 2026-12-02T05:37:22.735128+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: none
+- at: 2026-12-02T05:40:16.557307+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:40:16.716580+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:40:16.850789+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T05:40:16.976811+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T05:40:43.039957+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:45:51.262127+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T05:45:54.120007+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:45:54.938630+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T05:45:55.382919+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:45:56.667058+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:50:45.756895+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:50:45.871440+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:50:46.056289+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T05:50:46.236998+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T05:51:08.379514+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:51:08.931478+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T05:51:16.264208+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T05:55:31.564761+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:55:31.691025+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T05:55:31.832388+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T05:55:32.036012+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T05:55:51.365262+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:04:34.065676+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:04:46.801895+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:04:48.540545+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T06:04:48.925159+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:04:50.183027+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:04:54.122913+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T06:05:25.274370+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:05:25.489410+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:05:25.635477+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T06:05:25.800586+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:09:00.619335+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:11:56.596858+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:12:01.027221+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:12:01.815760+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T06:12:02.234996+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:12:03.415543+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:14:30.952962+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966"]}'
+- at: 2026-12-02T06:15:18.870086+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:15:19.186158+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:15:19.329566+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T06:15:19.488884+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:15:44.762849+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:15:45.191578+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:15:52.013373+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T06:15:52.515124+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T06:15:52.921401+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:15:55.872139+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T06:16:02.951580+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966"]}'
+- at: 2026-12-02T06:21:44.690452+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:21:44.781497+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:21:44.894806+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T06:21:45.018883+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:22:02.886993+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:22:03.575342+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:22:09.782661+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T06:25:38.196267+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:25:38.346305+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:25:38.508694+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T06:25:38.635086+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:25:59.896564+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:36:07.799893+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:36:08.521194+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T06:36:08.884232+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T06:36:08.923635+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:36:10.095135+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:41:07.259916+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:41:07.441741+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:41:07.628240+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T06:41:07.869509+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T06:41:36.438870+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T06:44:05.764625+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970"]}'
+- at: 2026-12-02T07:11:46.412635+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:11:48.930484+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:11:49.393429+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T07:11:49.790678+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:11:50.964027+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:15:21.125367+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:15:21.510923+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:15:21.859233+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T07:15:22.086735+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:15:51.566981+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:30:14.087289+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961"]}'
+- at: 2026-12-02T07:30:44.435079+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961"]}'
+- at: 2026-12-02T07:42:05.576076+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297"]}'
+- at: 2026-12-02T07:51:48.969530+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138"]}'
+- at: 2026-12-02T07:52:32.270017+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T07:52:34.817755+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:52:35.838327+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T07:52:36.231707+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:52:37.508973+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:55:36.824002+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:55:36.931625+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:55:37.064633+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T07:55:37.206036+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T07:56:04.234222+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:02:58.209854+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977"]}'
+- at: 2026-12-02T08:11:25.736459+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:11:29.541265+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:31.155022+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977"]}'
+- at: 2026-12-02T08:11:31.643050+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:11:32.243007+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:36.331561+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:11:45.301086+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T08:15:26.701200+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971"]}'
+- at: 2026-12-02T08:15:43.031163+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985"]}'
+- at: 2026-12-02T08:17:12.229555+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983"]}'
+- at: 2026-12-02T08:17:32.540624+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:17:32.658913+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:17:32.798757+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T08:17:32.935990+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:20:53.145521+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:32:09.309788+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983"]}'
+- at: 2026-12-02T08:32:10.806496+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983"]}'
+- at: 2026-12-02T08:32:25.690225+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:37:26.003985+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:37:26.137786+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:37:26.491724+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:39:53.607050+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:42:34.243763+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982"]}'
+- at: 2026-12-02T08:58:10.870042+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900"]}'
+- at: 2026-12-02T10:00:56.607834+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981"]}'
+- at: 2026-12-02T10:01:03.186732+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974"]}'
+- at: 2026-12-02T10:22:19.785332+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:22:21.888359+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:22:22.627236+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:22:23.014681+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:22:24.129270+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:25:52.856136+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:25:53.646477+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:25:53.777458+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T10:25:53.915862+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:26:14.508951+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:02:38.811287+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:02:41.092650+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:02:41.859739+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T11:02:42.594295+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:02:43.730659+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:05:36.066252+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:05:36.179146+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:05:36.318641+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:05:36.442429+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:06:06.014346+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:14:02.046810+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:14:04.492632+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:14:05.274396+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T11:14:05.692628+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:14:07.306797+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:14:12.997798+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T11:16:32.252384+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:16:32.364474+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:16:32.491556+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T11:16:32.619770+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:17:04.213520+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:26:56.690845+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T11:26:58.890479+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:26:59.340397+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T11:26:59.781520+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:27:01.011557+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:31:22.103993+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:31:22.216479+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:31:22.359155+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:31:22.503742+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:36:18.206333+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:15:28.490201+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T15:15:31.508646+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:15:32.407129+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T15:15:33.269441+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:15:34.883657+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:22:00.687468+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:22:00.812348+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:22:00.953676+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T15:22:01.095829+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T15:22:21.340575+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:42:02.340586+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T15:42:04.595026+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:42:05.374990+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T15:42:05.800634+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:42:07.146547+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:45:35.161077+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:45:35.276287+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:45:35.413384+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T15:45:35.552764+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T15:46:12.829345+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:48.959728+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:18:51.987546+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:53.153509+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T16:18:53.643672+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:54.972244+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:19:01.751333+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T16:20:18.588471+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:20:18.733901+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:20:18.958529+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T16:20:19.209682+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:20:50.746924+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T18:07:00.114003+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994"]}'
+- at: 2026-12-02T20:34:46.233326+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:34:48.384026+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T20:34:49.157675+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T20:34:50.899427+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:34:53.570706+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:34:54.146666+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-02T20:36:18.005342+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994"]}'
+- at: 2026-12-02T22:13:12.783153+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988"]}'
+- at: 2026-12-02T22:16:59.094083+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991"]}'
+- at: 2026-12-03T01:31:52.954546+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T01:34:17.452136+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986"]}'
+- at: 2026-12-03T01:35:23.359273+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A99f475584740fbbb189f33e0ce2e7e8d280b5243d9e4bfdba6dfda2fa504f393
+- at: 2026-12-03T01:35:40.761295+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:36:23.212963+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-03T01:37:41.577789+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986"]}'
+- at: 2026-12-03T01:50:15.246515+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989"]}'
+- at: 2026-12-03T02:07:38.578052+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996"]}'
+- at: 2026-12-03T02:24:05.597713+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996","DEV-1001"]}'
+- at: 2026-12-03T02:41:31.283854+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996","DEV-1001"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996","DEV-1001","DEV-997"]}'
+- at: 2026-12-03T02:54:27.730376+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996","DEV-1001","DEV-997"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996","DEV-1001","DEV-997","DEV-1002"]}'
+- at: 2026-12-03T03:04:11.761343+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996","DEV-1001","DEV-997","DEV-1002"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996","DEV-1001","DEV-997","DEV-1002","DEV-1008"]}'
+- at: 2026-12-03T03:09:42.777011+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996","DEV-1001","DEV-997","DEV-1002","DEV-1008"]}'
+    new: '{"depends_on":["standards:STD-493"],"blocks":["DEV-949","DEV-820","DEV-963","DEV-969","DEV-966","DEV-961","DEV-977","DEV-138","DEV-297","DEV-994","DEV-967"],"related":["DEV-370","DEV-797","DEV-892","DEV-926","DEV-530","DEV-949","DEV-964","DEV-820","DEV-967","DEV-987","DEV-963","DEV-969","DEV-966","DEV-970","DEV-961","DEV-297","DEV-138","DEV-977","DEV-971","DEV-985","DEV-983","DEV-982","DEV-900","DEV-981","DEV-974","DEV-994","DEV-988","DEV-991","DEV-986","DEV-989","DEV-996","DEV-1001","DEV-997","DEV-1002","DEV-1008","DEV-1011"]}'

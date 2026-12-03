@@ -1,0 +1,85 @@
+title: end_work long-step test waits on wall-clock timing outside the wall-clock group
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-02T03:50:00.096158+00:00
+modified: 2026-12-02T08:15:54.257635+00:00
+relationships:
+  depends_on:
+  - DEV-969
+  related:
+  - DEV-969
+  - DEV-972
+comments:
+- date: 2026-12-02T08:15:42.603028+00:00
+  author: claude
+  text: |-
+    Waits for DEV-969: the test isn't on main yet, so there is nothing to fix here.
+
+    - `a_long_step_is_named_while_it_runs_and_when_the_end_work_ends` exists only on `agent/DEV-969` (`2a4b1a435`, unmerged; DEV-969 is Blocked on DEV-972). `git grep` on main finds no match, and `crates/lotar-agent/src/services/agent_job_service/end_work.rs` doesn't exist on main.
+    - Fix once it lands: add `test(=services::agent_job_service::end_work::tests::a_long_step_is_named_while_it_runs_and_when_the_end_work_ends)` to the `wall-clock` filter in `.config/nextest.toml`. Better: fix it on DEV-969's branch before that merge, which is the change that adds the test (AGENTS.md).
+    - Made DEV-985 depend on DEV-969 and tagged it `waits`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A595aed53201f58ddcde7eeb670079df5e772411e514ed1c402d446545ca6f909
+description: |-
+  Found in the DEV-969 review: `a_long_step_is_named_while_it_runs_and_when_the_end_work_ends` (`crates/lotar-agent/src/services/agent_job_service/end_work.rs`) needs a watcher thread polling every 20 ms to see a step older than 80 ms before a 300 ms sleep ends. It passed 6 of 6 alone (`cargo nextest run -p lotar-agent end_work`), but it waits on a wall-clock budget, and `.config/nextest.toml` says a new timing test joins the `wall-clock` group in the change that adds it (AGENTS.md).
+
+  ## Check
+
+  - `.config/nextest.toml` `wall-clock` filter lists the test (or the test no longer depends on scheduling, for example a longer sleep with a wait for the line instead of a fixed window).
+
+  ## Done when
+
+  - [ ] The test runs in the `wall-clock` group or no longer depends on thread scheduling.
+tags:
+- health
+- waits
+custom_fields:
+  finding: nextest:wall-clock-group
+history:
+- at: 2026-12-02T03:50:01.333527+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T08:15:14.888667+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T08:15:16.114326+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A595aed53201f58ddcde7eeb670079df5e772411e514ed1c402d446545ca6f909
+- at: 2026-12-02T08:15:41.381963+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-969"]}'
+    new: '{"depends_on":["DEV-969"],"related":["DEV-969"]}'
+- at: 2026-12-02T08:15:42.410576+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-02T08:15:42.603028+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:15:43.033645+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-969"],"related":["DEV-969"]}'
+    new: '{"depends_on":["DEV-969"],"related":["DEV-969","DEV-972"]}'
+- at: 2026-12-02T08:15:54.257635+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

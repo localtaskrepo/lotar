@@ -1,0 +1,119 @@
+title: 'SSE: an event when the agent queue or its holds change'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-02T21:39:05.864600+00:00
+modified: 2026-12-02T22:48:29.969390+00:00
+relationships:
+  depends_on:
+  - DEV-997
+  related:
+  - DEV-997
+comments:
+- date: 2026-12-02T22:48:15.761061+00:00
+  author: codex
+  text: |-
+    Waiting for DEV-997 to land the multi-folder hub.
+
+    - The hub commit `28719ed34` is in review. The assigned branch still starts one watcher in `crates/lotar-lib/src/web_server.rs`, so it cannot verify an event from a second served folder.
+    - Added the dependency and `waits` tag. Resume with the hub's per-folder watcher and verify changes from a separate process in both folders.
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: implementation waits for DEV-997
+    - command: targeted SSE tests
+      result: not_run
+      reason: hub not in the assigned branch
+    next: After DEV-997 lands, implement and test queue events with its per-folder watcher
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab377f4063bcbaeded2b1f377c03cb84fe423871c4b8c951c542c769c549df465
+description: |-
+  Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner picked "Add to DEV-997 (Recommended)", including tickets for gaps the overview found in the API.
+
+  ## Gap
+
+  `/api/events` has no queue event. Fetching `GET /api/jobs` on job events misses queue-only changes.
+
+  ## Done when
+
+  - [ ] `/api/events` emits `agent_queue_changed` (or an equivalent named event) for queue entry creation, reordering, starting and removal, including a writer in a separate process.
+  - [ ] The event covers provider holds and memory holds opening, updating or lifting, including a provider hold clearing by expiry without a job event. A hold change is observable even when another hold takes precedence in the queue summary.
+  - [ ] A standalone server covers its own queue. The hub covers each queue exposed by `GET /api/jobs`, including a change isolated to a secondary folder. The event lets clients refresh that jobs snapshot without exposing local paths.
+  - [ ] A failed read preserves the last observed state and can recover on the next successful observation. Existing state is available from the initial jobs snapshot. A later SSE event signals that the snapshot is stale.
+  - [ ] The wire event, `api_events.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/sse.md` agree on the event name, payload and filters. Targeted SSE tests cover a standalone server and a two-folder hub.
+tags:
+- agent
+- backend
+- waits
+history:
+- at: 2026-12-02T21:39:06.411484+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-997"]}'
+- at: 2026-12-02T21:39:06.848458+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T22:46:48.508392+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:46:49.851577+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab377f4063bcbaeded2b1f377c03cb84fe423871c4b8c951c542c769c549df465
+- at: 2026-12-02T22:47:54.156963+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997"]}'
+    new: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'
+- at: 2026-12-02T22:48:15.709379+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      Asked for the owner's staff overview (staff STAF-37), which shows lotar's workers across all projects live from one server (DEV-997). Owner 2026-12-02 picked "Add to DEV-997 (Recommended)", which included small tickets for the gaps the overview found in the API.
+
+      ## Gap
+      `/api/events` has no event for the queue: an entry added, moved or started, or a provider or memory hold opened or lifted. A live page has to fetch `GET /api/jobs` again after every job event and still misses changes to the queue alone.
+
+      ## Done when
+      - [ ] An `agent_queue_changed` event (or similar) whenever the queue or a hold changes, for the queues the server shows, including jobs queued by other processes
+      - [ ] `docs/help/sse.md`, `api_events.rs`, `view/api/types.ts` and `docs/openapi.json` agree
+    new: |-
+      Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner picked "Add to DEV-997 (Recommended)", including tickets for gaps the overview found in the API.
+
+      ## Gap
+
+      `/api/events` has no queue event. Fetching `GET /api/jobs` on job events misses queue-only changes.
+
+      ## Done when
+
+      - [ ] `/api/events` emits `agent_queue_changed` (or an equivalent named event) for queue entry creation, reordering, starting and removal, including a writer in a separate process.
+      - [ ] The event covers provider holds and memory holds opening, updating or lifting, including a provider hold clearing by expiry without a job event. A hold change is observable even when another hold takes precedence in the queue summary.
+      - [ ] A standalone server covers its own queue. The hub covers each queue exposed by `GET /api/jobs`, including a change isolated to a secondary folder. The event lets clients refresh that jobs snapshot without exposing local paths.
+      - [ ] A failed read preserves the last observed state and can recover on the next successful observation. Existing state is available from the initial jobs snapshot. A later SSE event signals that the snapshot is stale.
+      - [ ] The wire event, `api_events.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/sse.md` agree on the event name, payload and filters. Targeted SSE tests cover a standalone server and a two-folder hub.
+  - field: tags
+    old: agent, backend
+    new: agent, backend, waits
+- at: 2026-12-02T22:48:15.761061+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:48:29.969390+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

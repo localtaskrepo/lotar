@@ -1,0 +1,691 @@
+title: Task panel jumps back to the previous ticket when a slow comment or answer request finishes after switching tickets
+status: HelpNeeded
+priority: High
+type: Bug
+reporter: claude
+assignee: mallox
+created: 2026-12-02T21:00:33.503893+00:00
+modified: 2026-12-02T22:31:02.329905+00:00
+relationships:
+  related:
+  - DEV-797
+comments:
+- date: 2026-12-02T21:21:57.145132+00:00
+  author: claude
+  text: |-
+    Fixed: a late comment, answer or reference response no longer puts the old ticket back in the panel.
+
+    - `useTaskPanelState.ts`: `requestScope(id)` captured when a request starts; it is true only while the panel still shows that ticket in the same panel generation (the `stillCurrent()` rule). A late response then goes to the store only (`taskStore.upsert`), so lists stay right; no panel, form or `updated` callbacks.
+    - `useTaskComments.ts`: add, edit, delete/restore and answer use it. `newComment`, `submitting`, `answeringQuestion` and `editingCommentSubmitting` are only touched by a current response; `resetComments` also clears `answeringQuestion`, so B can answer while A's answer is in flight.
+    - `useTaskPanelReferenceMutations.ts`: same guard for link add/remove, attachment remove and upload; the upload keeps sending to the ticket it started on. In-flight removals reset on a ticket switch.
+    - `TaskPanelReferencesTab.vue`: takes a `referenceResponse` prop instead of emitting `updated` (Vue drops emits from the tab once it unmounts on the switch, so the store missed those responses). Attachment reorder and pasted-image links in `TaskPanel.vue` are guarded too: before, a late paste upload could write A's image link into B's description.
+    - Browser check: `ui.question-comments.smoke.spec.ts` holds the answer route, closes A, opens B from the list, then releases it. On main the panel snaps back to A: [before](DEV-995-before.png); with the fix it stays on B and B's answer saves: [after](DEV-995-after.png).
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 46f4ec9ea
+      what: guard late comment, answer and reference responses after a ticket switch
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel*
+      result: passed
+      reason: 24 files, 157 tests, incl. new TaskPanel.switchRace.spec.ts (5 cases, all failed before the fix)
+    - command: npm run lint
+      result: passed
+    - command: npm run test:smoke:quick:agent -- tests/ui.question-comments.smoke.spec.ts
+      result: passed
+      reason: new DEV-995 case also fails against main's UI build
+    - command: npm test / full smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review, then merge
+- date: 2026-12-02T21:22:15.336352+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:22:30.447378+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:28:14.034290+00:00
+  author: codex
+  text: |-
+    Review: blocking. The delayed answer stays on the right ticket. Reference changes still have three switch cases to fix.
+
+    - `view/composables/task-panel/useTaskPanelReferenceMutations.ts:278` — Chromium reproduced a write to the wrong ticket. Drop two links on A, hold the first request, and open B. The second POST targets B and succeeds. Capture the destination and panel generation once for the whole batch, as uploads do. Add a delayed two-link regression.
+    - `view/components/TaskPanel.vue:1509` and `view/composables/task-panel/useDeferredAttachmentRemoval.ts:46` — The Attachments area's Undo removal path still compares only the task ID. It drops the response when B is open and can call the panel callback after A → B → A. Capture the guarded response callback when the removal is queued, carry it through timer and flush, and route stale responses to the store.
+    - `view/components/TaskPanel.vue:1604` — Chromium reproduced a stale rollback. Hold A's reorder, switch A → B → A, save a different order, then fail the original request. The displayed order reverted to the old order after the newer one saved. Use the captured generation check for the rollback and test that sequence.
+    - `smoke/tests/ui.question-comments.smoke.spec.ts:120` — Read the two attached light-mode crops. Independently captured and inspected the after panel in both themes at 1920, 1440 and 390 px. The ticket still needs the fix agent's full before/after matrix at those widths and themes per STD-97.
+    - Reviewed `main...HEAD`, recent main history for the touched files, the ticket and comments, repo guidance and the owner decisions in DEV-797 and STD-97. DEV-995 has no recorded relationships. The fix job log shows all five new cases failing before implementation. Install, lint, 157 unit tests and three smoke tests passed. No separate tickets filed.
+  report:
+    commits:
+    - hash: 46f4ec9ea
+      what: reviewed comment, answer and reference race fix
+    checks:
+    - command: npm ci
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel*
+      result: passed
+      reason: 157 tests in 24 files
+    - command: npm run test:smoke:quick:agent -- tests/ui.question-comments.smoke.spec.ts
+      result: passed
+      reason: 3 tests
+    - command: Playwright delayed answer and six after views
+      result: passed
+    - command: Playwright multi-link drop across ticket switch
+      result: failed
+      reason: second link written to B
+    - command: Playwright late reorder failure after A to B to A
+      result: failed
+      reason: older failure replaces newer visible order
+    - command: npm test and full smoke
+      result: not_run
+      reason: merge gate per DEV-797
+    next: Scope link batches, deferred removals and failed reorder rollbacks to the initiating panel, add regressions, and attach the full before/after screenshot matrix.
+- date: 2026-12-02T21:50:00.992711+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:50:04.010199+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:50:06.795403+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:52:32.787774+00:00
+  author: claude
+  text: |-
+    Review findings fixed: link batches, deferred removals and reorder rollbacks now stay on the ticket they started on.
+
+    - Two-link drop (`useTaskPanelReferenceMutations.ts`): `addLinks` captures the ticket and panel generation once per batch; every link goes to that ticket, and the duplicate check reads the panel only while it still shows it. Spec: second link POSTs to A after switching to B.
+    - Undo removal (`useDeferredAttachmentRemoval.ts`, `TaskPanel.vue`): `onRemoved` is replaced by `responseFor(taskId)`, captured when the removal is queued and carried through timer and flush; a late response goes to the store only. Spec: A → B → A leaves the panel and `updated` alone, store gets the response.
+    - Reorder rollback (`TaskPanel.vue` `saveAttachmentOrder`): the rollback runs only while the captured `requestScope` is still current. Spec: an older reorder failing after A → B → A keeps the newer order.
+    - Screenshots: the smoke case now captures the panel after the late answer in light and dark at 1920, 1440 and 390 px. Before (main build) shows QST-1 "Answered slowly" back in the panel; after shows QST-2 "Opened next". 12 files attached: [before light 1920](attachment:DEV-995-before-light-1920.dabaad355ac5f1094d894df0bc864745.png), [after light 1920](attachment:DEV-995-after-light-1920.685f652f99a705e798b4384d33272871.png), [before dark 390](attachment:DEV-995-before-dark-390.5a857df046d26e6c76c9d75205f64d08.png), [after dark 390](attachment:DEV-995-after-dark-390.3f86c22a87dbf179e46007f58f2e4347.png); the rest are on the ticket as `DEV-995-{before,after}-{light,dark}-{1920,1440,390}`.
+    - `small-diff` removed (535+/51-, ui tag). No guidance correction.
+  report:
+    commits:
+    - hash: 267124fe7
+      what: guard late comment, answer and reference responses after a ticket switch (amended with the review fixes)
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel*
+      result: passed
+      reason: 24 files, 160 tests; the 3 new switchRace cases fail on 46f4ec9ea's code
+    - command: npm run lint
+      result: passed
+    - command: npm run test:smoke:quick:agent -- tests/ui.question-comments.smoke.spec.ts
+      result: passed
+      reason: 3 tests; the DEV-995 case fails against main's UI build
+    - command: npm test / full smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review again, then merge
+- date: 2026-12-02T21:52:45.149564+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:52:52.590672+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:56:06.843226+00:00
+  author: codex
+  text: |-
+    Review: blocking. The original switch to B works. Three additional race cases fail on `267124fe7`.
+
+    - `view/composables/useTaskPanelState.ts:138` — A's older comment response overwrites A's newer cached title after switching to B. The scratch test received “Older title” after seeding “Newer title” with a later `modified`. Use a version-aware store response write instead of unconditional `upsert`.
+    - `view/composables/task-panel/useTaskPanelExternalSync.ts:250` — After A → B → A, a late answer from the first A changes the reopened form from Open to Done through the store watcher. The supplied removal test omits `modified`, so it misses this path. Keep old-generation response writes out of the current form while preserving ordinary live sync. Test with real version timestamps.
+    - `view/components/TaskPanel.vue:1313` and `view/composables/useTaskComments.ts:178` — A delete/restore reload advances the generation without releasing the pending answer lock. The old request's cleanup skips it, and answers stay blocked after restore. Reset in-flight controls when invalidating this generation, or release them by request ownership.
+    - Read the ticket, prior reviews, rework evidence, main history and DEV-797/STD-97 decisions. Inspected all 12 attached crops and six fresh Chromium crops (light and dark, 1920/1440/390 px). The delayed answer leaves QST-2 open in every after crop. The tracked tests passed. The three added probes ran in a scratch copy only.
+  report:
+    commits:
+    - hash: 267124fe7
+      what: reviewed rework
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel
+      result: passed
+      reason: 160 tests
+    - command: npm run test:smoke:quick:agent -- tests/ui.question-comments.smoke.spec.ts
+      result: passed
+      reason: 3 tests with freshly built worktree UI
+    - command: Scratch TaskPanel race probes
+      result: failed
+      reason: 3 assertions described below
+    - command: Full test and smoke suites
+      result: not_run
+      reason: reserved for merge by DEV-797
+    next: Resolve the store response and lifecycle races before merging
+- date: 2026-12-02T21:59:29.061671+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:59:30.270695+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:59:31.138826+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:05:09.189111+00:00
+  author: claude
+  text: |-
+    Review 2 fixed: late responses now respect the store's version, stay out of a reopened form, and no longer hold locks after a delete/restore reload.
+
+    - Version-aware store write (`useTaskPanelState.ts`, `useTaskStore.ts`): `requestScope` now captures the store's write clock with the panel generation and returns a `RequestScope` whose `store` uses the new `taskStore.applyResponse(task, clock)` (the existing `applyResponseEntity` check + membership refresh) instead of `upsert`. `storeTask` is gone. Spec: an older answer response (T1) after switching to B leaves the store's newer A (T2).
+    - Reopened form (`useTaskPanelState.ts` external sync `entity`): entities written by an old-generation response are remembered in a WeakSet and ignored by the panel's store watcher; the next live write (SSE writes a new object) syncs as usual. Spec with real timestamps: A → B → A, late Done answer keeps the form Open; the live write of the same change then sets Done.
+    - Delete/restore reload (`invalidateTaskRequests`, `TaskPanel.vue` lifecycle watcher): releases `submitting`, `answeringQuestion`, `editingCommentSubmitting` (new `releaseRequests`) and the reference removal locks, like the other generation bumps. Spec: answer and edit pending, reload, both unlocked, a second answer goes out.
+    - The 3 new specs fail on 267124fe7 with the reviewer's symptoms. No guidance correction.
+  report:
+    commits:
+    - hash: 0187dae1b
+      what: guard late comment, answer and reference responses after a ticket switch (amended with review 2 fixes)
+    checks:
+    - command: NO_COLOR=1 npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel view/__tests__/useTaskStore view/__tests__/useTaskComments
+      result: passed
+      reason: 25 files, 250 tests; the 3 new switchRace cases fail on 267124fe7
+    - command: npm run lint
+      result: passed
+    - command: npm run build:smoke && npm run test:smoke:quick:agent -- tests/ui.question-comments.smoke.spec.ts
+      result: passed
+      reason: 3 tests
+    - command: npm test / full smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review again, then merge
+- date: 2026-12-02T22:05:25.282547+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:05:43.990516+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:08:57.089930+00:00
+  author: codex
+  text: |-
+    Review: blocking. The delayed answer stays off B, but its own list refresh still changes a reopened A.
+
+    - `view/composables/useTaskPanelState.ts:662` and `view/composables/useTaskStore.ts:549`, `:1161` — The panel ignores the late response by object identity. That write also refreshes the retained list query. The equal-version list row replaces the tagged object, so `useTaskPanelExternalSync.ts:257` fetches the full task and merges it into the reopened form. With A → B → A and no SSE, the scratch spec saw Open before the `ids=A-1` refresh and Done after it. Carry the exclusion through equal-version list rewrites and their follow-up fetch while preserving ordinary live sync. Repro: `/private/tmp/dev995-final.hLDk2q/probe/view/__tests__/TaskPanel.switchRace.spec.ts`, test `own retained-query refresh`.
+    - Read the full diff, recent main history, ticket and prior reviews, fix-agent regression output, repo guidance and the DEV-797 and STD-97 decisions. No separate follow-ups filed.
+    - Read all 12 attached before/after crops and six fresh Chromium crops in light and dark at 1920, 1440 and 390 px. With the delayed answer, QST-2 stayed open at all sizes and accepted its own answer.
+  report:
+    commits:
+    - hash: 0187dae1b
+      what: reviewed rework against main
+    checks:
+    - command: npm ci
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel view/__tests__/useTaskStore view/__tests__/useTaskComments
+      result: passed
+      reason: 250 tests in 25 files
+    - command: npm run build:smoke
+      result: passed
+    - command: npm run test:smoke:quick:agent -- tests/ui.question-comments.smoke.spec.ts
+      result: passed
+      reason: 3 tests using this worktree build
+    - command: Scratch Vitest retained-query regression
+      result: failed
+      reason: reopened A changed from Open to Done after its list refresh
+    - command: Full test and smoke suites
+      result: not_run
+      reason: reserved for merge by DEV-797
+    next: Preserve the panel generation guard through the response-triggered list refresh and add the retained-query regression.
+- date: 2026-12-02T22:09:07.277522+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' skipped on DEV-995. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:30:11.522245+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:22:14.390396+00:00.'
+- date: 2026-12-02T22:30:12.058520+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:22:29.575573+00:00.'
+- date: 2026-12-02T22:30:32.998141+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:50:00.050405+00:00.'
+- date: 2026-12-02T22:30:36.285366+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:50:03.198932+00:00.'
+- date: 2026-12-02T22:30:36.836580+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:50:05.769307+00:00.'
+- date: 2026-12-02T22:30:48.576582+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:52:44.842333+00:00.'
+- date: 2026-12-02T22:30:49.108385+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:52:51.993071+00:00.'
+- date: 2026-12-02T22:30:55.763699+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:59:28.754718+00:00.'
+- date: 2026-12-02T22:30:57.059593+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:59:29.961656+00:00.'
+- date: 2026-12-02T22:30:57.689492+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T21:59:30.832451+00:00.'
+- date: 2026-12-02T22:31:00.797699+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T22:05:24.311877+00:00.'
+- date: 2026-12-02T22:31:01.417348+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T22:05:42.367941+00:00.'
+- date: 2026-12-02T22:31:01.912376+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-02T22:31:02.329905+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' ran on DEV-995 after `lotar trust`: its run command was skipped at 2026-12-02T22:09:06.972319+00:00.'
+references:
+- file: view/composables/useTaskComments.ts
+- file: view/composables/task-panel/useTaskPanelReferenceMutations.ts
+- file: view/composables/task-panel/useTaskPanelPersistence.ts
+- file: view/components/task-panel/TaskPanelReferencesTab.vue
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15c0175072e53f6dd4938dc87fa3482e6454dae1ec3fdf5b1456462016ce23e5
+- attachment: DEV-995-before.9126aa8ef4974fb5252c0124e63f6065.png
+- attachment: DEV-995-after.fea3e1913b6e5c2f89c804e87cd003cc.png
+- attachment: DEV-995-after-dark-1440.5a99e2a49c384ce0288d990c71c72b84.png
+- attachment: DEV-995-after-dark-1920.db8eba20dc05497424adee03c7a8f362.png
+- attachment: DEV-995-after-dark-390.3f86c22a87dbf179e46007f58f2e4347.png
+- attachment: DEV-995-after-light-1440.3649c39b358bb66c8add63f97e3b6cae.png
+- attachment: DEV-995-after-light-1920.685f652f99a705e798b4384d33272871.png
+- attachment: DEV-995-after-light-390.6c731c83f79e080b798447388476ed36.png
+- attachment: DEV-995-before-dark-1440.bf703a73ac4ded9846aad06932ebb477.png
+- attachment: DEV-995-before-dark-1920.b6ea55fa97e2b9251361a0949c2856dd.png
+- attachment: DEV-995-before-dark-390.5a857df046d26e6c76c9d75205f64d08.png
+- attachment: DEV-995-before-light-1440.80a19d0fe5b30f7da643dcea78e5a73e.png
+- attachment: DEV-995-before-light-1920.dabaad355ac5f1094d894df0bc864745.png
+- attachment: DEV-995-before-light-390.e34cdb1ac1f0110fdee3403577ceba5e.png
+description: |-
+  When the server is slow, the task panel can jump back to a ticket you already closed. The owner reported it on 2026-12-02: "when the server is under load and I answer a ticket, after closing it and opening another tickets, sometimes the UI snaps back and shows the previous ticket again. This is particularly dangerous when it takes a little longer and I try to answer a comment question. The state can be unclear when this happens."
+
+  ## Cause
+
+  The panel component stays mounted when you switch tickets. Only `props.taskId` changes and the panel loads the new ticket into the same `task` and `form`. Field saves check that the panel still shows the same ticket before they apply a response (`stillCurrent()` in `flushSaveQueue`, `useTaskPanelPersistence.ts`). Archive and restore check too (`TaskPanel.vue`). The comment handlers in `view/composables/useTaskComments.ts` do not: `addComment`, `saveCommentEdit`, `setCommentDeleted` and `answerQuestion` all run `Object.assign(options.task, updated)` and `applyTask(updated)` when the request finishes, whatever ticket is open by then.
+
+  Here is what happens: you answer a question on A, close A and open B. B loads. Then A's slow response arrives and overwrites the panel with A. The URL and `props.taskId` still say B.
+
+  Why the state is unclear afterwards:
+
+  - You see A, but field edits save to B. `getTaskId` is `props.taskId`, so A's values can be written into B.
+  - Comments and answers go to A, because they use `task.id`.
+  - While A's answer is in flight, `answeringQuestion` is still set, so an answer on B is silently dropped (`if (!id || answeringQuestion.value) return`).
+  - When A's `addComment` returns, it clears `newComment`, which deletes the draft you were typing on B. `submitting` is also shared between the two tickets.
+  - `emitUpdated` runs B's panel callbacks with A's task.
+
+  The reference mutations have the same problem: `applyResponseTask` in `useTaskPanelReferenceMutations.ts` and the `emit('updated', response.task)` calls in `TaskPanelReferencesTab.vue`, which reach `onReferencesUpdated` → `mergeServerTask` in `TaskPanel.vue`.
+
+  ## Fix
+
+  - [ ] Start with failing Vitest specs: hold the `api.answerQuestion` / `api.addComment` promise, switch the panel from A to B, then resolve it. The panel must still show B, B's comment draft must stay, and an answer on B must not be blocked.
+  - [ ] Before a comment or reference response is applied, check that the panel still shows the same ticket in the same panel generation (the same rule as `stillCurrent()`). If it doesn't, still update the store with the response so lists stay correct, but leave the panel and form alone and don't call the current panel's callbacks.
+  - [ ] Scope the in-flight state (`answeringQuestion`, `submitting`, clearing `newComment`) to the ticket that sent the request, or reset it when the ticket changes.
+  - [ ] Apply the same guard to the reference add/remove paths.
+
+  ## Done when
+
+  - [ ] The specs above pass, and `npm run lint` and the touched specs are green.
+  - [ ] Checked in a browser with a slowed `answerQuestion` route (Playwright `route` delay): answer on A, switch to B, the panel stays on B.
+tags:
+- web-ui
+- ui
+- review-returned
+- review-returned-twice
+history:
+- at: 2026-12-02T21:00:35.215709+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T21:00:38.439589+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/composables/useTaskComments.ts
+- at: 2026-12-02T21:00:38.504213+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/composables/task-panel/useTaskPanelReferenceMutations.ts
+- at: 2026-12-02T21:00:38.571424+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/composables/task-panel/useTaskPanelPersistence.ts
+- at: 2026-12-02T21:00:38.633281+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/components/task-panel/TaskPanelReferencesTab.vue
+- at: 2026-12-02T21:13:53.387153+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T21:14:04.858875+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15c0175072e53f6dd4938dc87fa3482e6454dae1ec3fdf5b1456462016ce23e5
+- at: 2026-12-02T21:21:37.148342+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-02T21:21:37.234759+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-before.9126aa8ef4974fb5252c0124e63f6065.png
+- at: 2026-12-02T21:21:37.278367+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-after.fea3e1913b6e5c2f89c804e87cd003cc.png
+- at: 2026-12-02T21:21:57.145132+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:22:15.336352+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:22:17.722571+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:22:30.447378+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:28:14.034290+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:28:18.277289+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-797"]}'
+- at: 2026-12-02T21:28:24.449505+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-blocked
+- at: 2026-12-02T21:28:33.448073+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-blocked
+    new: web-ui, ui, review-returned
+- at: 2026-12-02T21:50:00.992711+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:50:02.567244+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T21:50:04.010199+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:50:06.795403+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:52:22.056695+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-after-dark-1440.5a99e2a49c384ce0288d990c71c72b84.png
+- at: 2026-12-02T21:52:22.113809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-after-dark-1920.db8eba20dc05497424adee03c7a8f362.png
+- at: 2026-12-02T21:52:22.170476+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-after-dark-390.3f86c22a87dbf179e46007f58f2e4347.png
+- at: 2026-12-02T21:52:22.223866+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-after-light-1440.3649c39b358bb66c8add63f97e3b6cae.png
+- at: 2026-12-02T21:52:22.275954+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-after-light-1920.685f652f99a705e798b4384d33272871.png
+- at: 2026-12-02T21:52:22.326917+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-after-light-390.6c731c83f79e080b798447388476ed36.png
+- at: 2026-12-02T21:52:22.379470+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-before-dark-1440.bf703a73ac4ded9846aad06932ebb477.png
+- at: 2026-12-02T21:52:22.432486+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-before-dark-1920.b6ea55fa97e2b9251361a0949c2856dd.png
+- at: 2026-12-02T21:52:22.480949+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-before-dark-390.5a857df046d26e6c76c9d75205f64d08.png
+- at: 2026-12-02T21:52:22.531658+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-before-light-1440.80a19d0fe5b30f7da643dcea78e5a73e.png
+- at: 2026-12-02T21:52:22.581126+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-before-light-1920.dabaad355ac5f1094d894df0bc864745.png
+- at: 2026-12-02T21:52:22.627676+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-995-before-light-390.e34cdb1ac1f0110fdee3403577ceba5e.png
+- at: 2026-12-02T21:52:32.787774+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:52:45.149564+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:52:45.671430+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:52:52.590672+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:56:06.843226+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:56:09.132865+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui, review-returned, review-blocked
+- at: 2026-12-02T21:56:14.827075+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-returned, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice
+- at: 2026-12-02T21:59:29.061671+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:59:29.830795+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T21:59:30.270695+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:59:31.138826+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:05:09.189111+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:05:25.282547+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:05:27.683187+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T22:05:43.990516+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:08:57.089930+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:09:01.400012+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice
+    new: web-ui, ui, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-02T22:09:06.816959+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice
+- at: 2026-12-02T22:09:07.277522+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:11.522245+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:12.058520+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:32.998141+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:36.285366+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:36.836580+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:48.576582+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:49.108385+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:55.763699+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:57.059593+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:57.689492+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:00.797699+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:01.417348+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:01.912376+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:02.329905+00:00
+  actor: automation
+  changes:
+  - field: comment_added

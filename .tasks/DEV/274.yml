@@ -5,11 +5,13 @@ type: Bug
 reporter: mallox
 assignee: claude
 created: 2026-10-31T22:06:36.406625+00:00
-modified: 2026-11-03T22:28:03.298699+00:00
+modified: 2026-12-02T08:31:26.592796+00:00
 relationships:
   related:
   - DEV-253
   - DEV-255
+  - DEV-952
+  - DEV-992
 comments:
 - date: 2026-11-03T22:28:03.137350+00:00
   text: |-
@@ -62,3 +64,15 @@ history:
     new: Done
   - field: assignee
     new: claude
+- at: 2026-12-02T03:50:29.026547+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-253","DEV-255"]}'
+    new: '{"related":["DEV-253","DEV-255","DEV-952"]}'
+- at: 2026-12-02T08:31:26.592796+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-253","DEV-255","DEV-952"]}'
+    new: '{"related":["DEV-253","DEV-255","DEV-952","DEV-992"]}'

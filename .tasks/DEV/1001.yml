@@ -1,0 +1,286 @@
+title: 'Relationship history stores the full list on every change: ticket files grow quadratically'
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-02T21:29:49.539351+00:00
+modified: 2026-12-03T02:45:03.184057+00:00
+relationships:
+  related:
+  - DEV-989
+  - DEV-1014
+  - DEV-972
+  - DEV-988
+  - DEV-991
+  - DEV-1002
+comments:
+- date: 2026-12-02T22:32:20.383147+00:00
+  author: codex
+  text: |-
+    Reproducing the file growth and checking how existing histories can be compacted.
+
+    - Add a 500-link regression and verify both relationship writes and the repair path.
+- date: 2026-12-02T22:35:15.858435+00:00
+  author: codex
+  text: |-
+    Confirmed the growth and the missing repair path.
+
+    - The 500-link regression produced a `2,229,712`-byte ticket before the fix.
+    - The legacy fixture also failed because repair preview omitted a task with snapshot history.
+- date: 2026-12-02T22:38:14.759556+00:00
+  author: codex
+  text: |-
+    Relationship history now stores additions and removals, and batch repair compacts older history.
+
+    - Signed commit `6f94eaf6c`. The 500-link regression went from `2,229,712` to `71,452` bytes.
+    - In a scratch workspace, `lotar task relationships repair` compacted 500 legacy entries from `3,236,205` to `67,439` bytes. Preview left the file intact and the next preview found nothing to compact.
+    - Lint, all 68 relationship tests, and the audit-feed regression passed. Review and merge gates are next.
+  report:
+    commits:
+    - hash: 6f94eaf6c
+      what: store relationship deltas and compact legacy snapshots in batch repair
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-tasks -E 'test(dev15_relationship_cases::)'
+      result: passed
+      reason: 68 tests; 500 links used 71452 bytes
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --lib -E 'test(history_compaction_does_not_replay_old_activity)'
+      result: passed
+    - command: cargo build --bin lotar
+      result: passed
+    - command: lotar task relationships repair --dry-run and --apply --expected-revision on isolated legacy fixture
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: merge gate
+    - command: npm run test:smoke:agent
+      result: not_run
+      reason: merge gate
+    next: Review signed commit 6f94eaf6c, then run the merge gates
+- date: 2026-12-03T01:41:53.500469+00:00
+  author: claude
+  text: |-
+    Review: passed. `6f94eaf6c` meets both "Done" points; no blocking or minor findings, no tickets filed.
+
+    - Read: the diff (8 files), the ticket and codex's comments, AGENTS.md. Branch sits on current `main` (`6f650be39`), so nothing on main moved under it.
+    - New writes store only the delta: `relationship_history::change` replaces the full-list JSON in both `relationships.rs` `stage_tasks` and the `task_service.rs` patch path. The 500-link test asserts under 200 KB.
+    - Existing histories: batch `task relationships repair` compacts legacy entries, keeping `at`, actor and `modified`. Order-only and unparseable entries stay as written. `audit_service.rs` `history_signature` compares compacted forms, so a repair commit doesn't replay old activity in the feed (test included).
+    - Other readers of history (`ticket_agent`, status feed, timeline, `TaskPanelTimelineTab.vue`, `ActivityDrawer.vue`) don't parse relationship values; the UI shows them as plain text.
+    - Scratch workspace with the built binary: add/add/remove wrote `added: …` / `removed: …` entries. A hand-made legacy entry was previewed, applied with `--expected-revision` and compacted; `modified` was unchanged and the next preview showed `changed_tasks: 0`.
+    - No UI files changed, so no screenshots were needed. Worktree left clean.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-tasks -E 'test(relationship)'
+      result: passed
+      reason: 68 tests
+    - command: cargo nextest run -p lotar-lib -E 'test(history_compaction_does_not_replay_old_activity) | test(audit)'
+      result: passed
+      reason: 5 tests
+    - command: scratch CLI add/remove + legacy repair
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge gate runs them
+- date: 2026-12-03T02:11:18.156699+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  81.089s] 2000/2742 tests run: 1999 passed, 1 failed, 0 skipped
+            FAIL [   0.100s] (1987/2742) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1734 filtered out; finished in 0.08s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (9544796) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 742/2742 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebase onto `main` changed nothing (`6f94eaf6c876`)
+    - Waited 26 min for the machine's check lock, held by lotar's merge checks of DEV-989 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-989 (pid 1307), since 01:30 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-03T02:24:05.230392+00:00
+  author: claude
+  text: |-
+    Merge stopped: two checks fail, but neither failure comes from DEV-1001. Not landed.
+
+    - Rebase changed nothing: `6f94eaf6c` is already on `main` (`6f650be39`).
+    - `test:agent`: the only failure is `dev892_release_merge_done_test`, which expects `Done`. It reads the repo's `.tasks/DEV/automation.yml`, and the standards copy `6f650be39` (STD-496) makes "Merge agent lifecycle" keep `Merging` + `live-pending`. So it fails on `main` too. DEV-972, DEV-988 and DEV-991 track it, all Reviewing.
+    - The rest of `test:agent`, with only that test filtered out: 2741/2741 Rust tests passed, and the UI, release, hooks and seed tests passed.
+    - `smoke`: 416/416 passed but the run exited 1. One unhandled `route.fetch: Request context disposed` came from `smoke/tests/ui.panel-safety.smoke.spec.ts:41` at teardown. That spec passed alone 3/3 and DEV-1001 changes no UI. Filed DEV-1014.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: lotar's merge run
+    - command: npm run -s test:agent
+      result: failed
+      reason: only dev892_release_merge_done_test, which fails on main too (DEV-972/988/991)
+    - command: npm run -s smoke
+      result: failed
+      reason: 416/416 passed, 1 unhandled teardown rejection in ui.panel-safety (DEV-1014), spec passes alone 3/3
+    next: 'Owner decides: land despite the two failures unrelated to DEV-1001, or wait for DEV-988 and DEV-1014'
+- date: 2026-12-03T02:24:06.257021+00:00
+  author: claude
+  text: |-
+    Land DEV-1001 although test:agent (dev892 test, red on main) and smoke (flaky panel-safety teardown, DEV-1014) fail for reasons outside its change?
+
+    Options:
+    - land: Land it now, the failures aren't from this change (recommended)
+    - wait: Wait until DEV-988 and DEV-1014 are fixed, then merge again
+  question:
+    options:
+    - key: land
+      label: Land it now, the failures aren't from this change
+    - key: wait
+      label: Wait until DEV-988 and DEV-1014 are fixed, then merge again
+    recommended: land
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5bbe58478e2d87fcfe5862764513cd8a9d46edfdef28cf8c3e51b657032f707
+description: 'Found (standards STD-512, 2026-12-02): standards/.tasks/STD/493.yml reached 3.1 MB with ~495 related INBOX tickets; every link adds a history entry whose old and new hold the whole related list as JSON (crates/lotar-tasks/src/services/relationships.rs stage_tasks). Check: link 500 tickets to one; its file stays under 200 KB. Done: relationship history records only what was added or removed; existing histories compacted the same way (lotar repair or a migration).'
+tags:
+- health
+- live-pending
+custom_fields:
+  finding: history:relationships
+history:
+- at: 2026-12-02T21:29:50.874869+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T22:31:50.490880+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:31:52.450370+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5bbe58478e2d87fcfe5862764513cd8a9d46edfdef28cf8c3e51b657032f707
+- at: 2026-12-02T22:32:20.383147+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:35:15.858435+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:38:14.759556+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:38:26.396531+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-codex'
+- at: 2026-12-03T01:41:53.500469+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:42:00.609736+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-03T02:11:18.156699+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:11:18.529358+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-989"]}'
+- at: 2026-12-03T02:23:56.468625+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-989"]}'
+    new: '{"related":["DEV-989","DEV-1014"]}'
+- at: 2026-12-03T02:24:05.230392+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:24:05.597257+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-989","DEV-1014"]}'
+    new: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991"]}'
+- at: 2026-12-03T02:24:06.257021+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:24:15.046030+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-03T02:24:15.098539+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-03T02:45:03.184057+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991"]}'
+    new: '{"related":["DEV-989","DEV-1014","DEV-972","DEV-988","DEV-991","DEV-1002"]}'

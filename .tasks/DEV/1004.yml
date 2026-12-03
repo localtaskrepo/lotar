@@ -1,0 +1,259 @@
+title: 'Queue API: show memory-gate holds next to provider holds'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-02T21:39:04.299965+00:00
+modified: 2026-12-03T03:14:26.628501+00:00
+relationships:
+  related:
+  - DEV-997
+  - DEV-956
+comments:
+- date: 2026-12-02T22:47:31.128942+00:00
+  author: codex
+  text: |-
+    I’ll expose the same memory hold the queue already reads.
+
+    - `GET /api/jobs` will include `queue.memory_hold` independently of provider holds and the queue’s existing wait messages.
+    - I’ll test the route with an idle queue and both holds active, and check the Rust, TypeScript, OpenAPI, and help contracts.
+    - DEV-997 builds each folder’s snapshot through `QueueOverview::to_api`. When both branches land, its combined `AgentQueueOverview` initializer needs `memory_hold: None` so each hold stays attributed to its folder.
+- date: 2026-12-02T22:51:08.344962+00:00
+  author: codex
+  text: |-
+    `GET /api/jobs` now reports active memory holds in signed commit `8dac44d54`.
+
+    - `queue.memory_hold` gives the current wait reason and the RFC 3339 start, alongside provider holds even when the queue is empty.
+    - Rust, TypeScript, OpenAPI and agent help agree. The route regression failed on the missing field before the change. All 22 targeted tests and `npm run lint:agent` passed.
+    - DEV-997’s shared conversion carries the hold per folder. Its combined queue initializer needs `memory_hold: None` when the branches integrate.
+  report:
+    commits:
+    - hash: 8dac44d54
+      what: Expose the active memory-gate hold in queue responses
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev771_jobs_route_shows_the_queue_test::) | test(dev959_) | test(memory_gate::tests::) | test(dev881_status_feed_test::)'
+      result: passed
+      reason: 22 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: OpenAPI, TypeScript and agent help contract check
+      result: passed
+    - command: git diff --check
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: merge gate
+    - command: npm run test:smoke:agent
+      result: not_run
+      reason: merge gate
+    next: Review the signed commit. When DEV-997 integrates, set memory_hold to None in its combined queue initializer and verify the per-folder response.
+- date: 2026-12-03T02:26:31.313791+00:00
+  author: claude
+  text: |-
+    Review: passed. `8dac44d54` does what "Done when" asks; no blocking or minor findings.
+
+    - Read: the diff, the ticket and fix comment, DEV-997, `AGENTS.md`, the last commits on main to the touched files (DEV-956/959, nothing the fix conflicts with).
+    - `GET /api/jobs` (`crates/lotar-lib/src/routes/jobs.rs:38`) and `lotar agent queue` both build from `AgentQueueService::overview`, which reads `memory_gate::status`. So the API uses the same 60 s staleness rule and re-reading as the CLI. When the gate is disabled or a reading fails, `hold` is `None` and the field is left out. With no queue snapshot, the route falls back to output with no `queue` at all.
+    - `memory_hold` is set in `QueueOverview::to_api` (`agent_queue_service.rs:1152`) whatever the queue reason or ticket waits, so the precedence of reasons stays as it was. It now also shows up, additively, in `agent queue hold --format json` and the move response.
+    - Rust DTO (`api_types.rs:1083`), `view/api/types.ts`, `docs/openapi.json` and `docs/help/agent.md` describe the same optional field. The only struct literal is in `to_api`. DEV-997's combined-queue initializer needs `memory_hold: None` when the branches integrate, as the fix comment says.
+    - Feature, not a bug fix: the test-first rule doesn't apply. The new route test covers omission (none recorded, gate disabled) and coexistence with a provider hold on an empty queue.
+    - `npm ci`: passed.
+    - Reran: `cargo nextest run --cargo-profile dev -p lotar-lib -p lotar-agent -E 'test(dev771_jobs_route_shows_the_queue_test::) | test(dev959_) | test(memory_gate::tests::) | test(dev623_) | test(dev837_)'`: 25/25 passed. `npm run lint:agent`: exit 0.
+    - No UI change (tags `agent,backend`), so no screenshots needed. No stray files; worktree clean.
+- date: 2026-12-03T03:14:26.628501+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  93.431s] 2001/2739 tests run: 2000 passed, 1 failed, 0 skipped
+            FAIL [   0.085s] (1988/2739) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1735 filtered out; finished in 0.07s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (12427457) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 738/2739 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebase onto `main` changed nothing (`8dac44d54a85`)
+    - Waited 44 min for the machine's check lock, held by lotar's merge checks of DEV-997 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-997 (pid 1307), since 01:45 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb8f834474b3b28fe82c234c4a0aeb488862175d3258fca80c0dc6dd686a7ae8
+description: |-
+  Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner chose "Add to DEV-997 (Recommended)", which included tickets for gaps the overview found in the API.
+
+  ## Gap
+
+  The jobs API reports provider usage holds in `queue.provider_holds`. Its queue summary can mention a memory-gate hold, but clients have no structured field for it.
+
+  ## Done when
+
+  - [x] `GET /api/jobs` reports an active hold as `data.queue.memory_hold` with `reason` (the gate's current wait, including recovery settling) and `since` (the original hold start in RFC 3339).
+  - [x] The hold appears even with no pending jobs or when `queue.reason` or a ticket's `waits_for` names another condition. Both hold fields appear when both apply. Existing queue and ticket wait precedence stays the same.
+  - [x] The field is omitted when the gate is open or disabled, the reading fails, or no queue snapshot is available. The API uses the same freshness and fallback rules as `lotar agent queue`.
+  - [x] Rust and TypeScript DTOs, OpenAPI, and `docs/help/agent.md` describe the same optional field. A targeted jobs-route test covers omission and coexistence with a provider hold.
+
+  DEV-997's per-folder queues can carry this field through the shared queue DTO. Its combined queue has no single folder whose memory hold represents all folders.
+tags:
+- agent
+- backend
+history:
+- at: 2026-12-02T21:39:04.851797+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-997"]}'
+- at: 2026-12-02T21:39:05.301271+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T22:46:12.684268+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:46:13.895122+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb8f834474b3b28fe82c234c4a0aeb488862175d3258fca80c0dc6dd686a7ae8
+- at: 2026-12-02T22:47:31.078851+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      Asked for the owner's staff overview (staff STAF-37), which shows lotar's workers across all projects live from one server (DEV-997). Owner 2026-12-02 picked "Add to DEV-997 (Recommended)", which included small tickets for the gaps the overview found in the API.
+
+      ## Gap
+      The queue overview (`AgentQueueOverview`: `provider_holds`, `reason`) shows provider usage holds, but when the memory gate holds jobs back it appears only in the server's log (`serve_handler.rs`, `memory_gate::HoldLog`).
+
+      ## Done when
+      - [ ] `GET /api/jobs` shows an open memory-gate hold (since when, what it waits for), like `provider_holds`
+      - [ ] `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/agent.md` agree
+    new: |-
+      Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner chose "Add to DEV-997 (Recommended)", which included tickets for gaps the overview found in the API.
+
+      ## Gap
+
+      The jobs API reports provider usage holds in `queue.provider_holds`. Its queue summary can mention a memory-gate hold, but clients have no structured field for it.
+
+      ## Done when
+
+      - [ ] `GET /api/jobs` reports an active hold as `data.queue.memory_hold` with `reason` (the gate's current wait, including recovery settling) and `since` (the original hold start in RFC 3339).
+      - [ ] The hold appears even with no pending jobs or when `queue.reason` or a ticket's `waits_for` names another condition. Both hold fields appear when both apply. Existing queue and ticket wait precedence stays the same.
+      - [ ] The field is omitted when the gate is open or disabled, the reading fails, or no queue snapshot is available. The API uses the same freshness and fallback rules as `lotar agent queue`.
+      - [ ] Rust and TypeScript DTOs, OpenAPI, and `docs/help/agent.md` describe the same optional field. A targeted jobs-route test covers omission and coexistence with a provider hold.
+
+      DEV-997's per-folder queues can carry this field through the shared queue DTO. Its combined queue has no single folder whose memory hold represents all folders.
+- at: 2026-12-02T22:47:31.128942+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:51:08.293127+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner chose "Add to DEV-997 (Recommended)", which included tickets for gaps the overview found in the API.
+
+      ## Gap
+
+      The jobs API reports provider usage holds in `queue.provider_holds`. Its queue summary can mention a memory-gate hold, but clients have no structured field for it.
+
+      ## Done when
+
+      - [ ] `GET /api/jobs` reports an active hold as `data.queue.memory_hold` with `reason` (the gate's current wait, including recovery settling) and `since` (the original hold start in RFC 3339).
+      - [ ] The hold appears even with no pending jobs or when `queue.reason` or a ticket's `waits_for` names another condition. Both hold fields appear when both apply. Existing queue and ticket wait precedence stays the same.
+      - [ ] The field is omitted when the gate is open or disabled, the reading fails, or no queue snapshot is available. The API uses the same freshness and fallback rules as `lotar agent queue`.
+      - [ ] Rust and TypeScript DTOs, OpenAPI, and `docs/help/agent.md` describe the same optional field. A targeted jobs-route test covers omission and coexistence with a provider hold.
+
+      DEV-997's per-folder queues can carry this field through the shared queue DTO. Its combined queue has no single folder whose memory hold represents all folders.
+    new: |-
+      Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner chose "Add to DEV-997 (Recommended)", which included tickets for gaps the overview found in the API.
+
+      ## Gap
+
+      The jobs API reports provider usage holds in `queue.provider_holds`. Its queue summary can mention a memory-gate hold, but clients have no structured field for it.
+
+      ## Done when
+
+      - [x] `GET /api/jobs` reports an active hold as `data.queue.memory_hold` with `reason` (the gate's current wait, including recovery settling) and `since` (the original hold start in RFC 3339).
+      - [x] The hold appears even with no pending jobs or when `queue.reason` or a ticket's `waits_for` names another condition. Both hold fields appear when both apply. Existing queue and ticket wait precedence stays the same.
+      - [x] The field is omitted when the gate is open or disabled, the reading fails, or no queue snapshot is available. The API uses the same freshness and fallback rules as `lotar agent queue`.
+      - [x] Rust and TypeScript DTOs, OpenAPI, and `docs/help/agent.md` describe the same optional field. A targeted jobs-route test covers omission and coexistence with a provider hold.
+
+      DEV-997's per-folder queues can carry this field through the shared queue DTO. Its combined queue has no single folder whose memory hold represents all folders.
+- at: 2026-12-02T22:51:08.344962+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:51:19.667720+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-codex'
+- at: 2026-12-03T02:26:31.313791+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:26:31.840939+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997"]}'
+    new: '{"related":["DEV-997","DEV-956"]}'
+- at: 2026-12-03T02:26:38.072101+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-03T03:14:26.628501+00:00
+  actor: automation
+  changes:
+  - field: comment_added

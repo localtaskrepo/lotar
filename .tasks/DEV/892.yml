@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T05:03:35.190384+00:00
-modified: 2026-12-01T19:27:39.747239+00:00
+modified: 2026-12-03T01:51:12.150271+00:00
 relationships:
   depends_on:
   - standards:STD-371
@@ -17,6 +17,11 @@ relationships:
   - DEV-914
   - DEV-897
   - DEV-972
+  - DEV-979
+  - DEV-974
+  - DEV-988
+  - DEV-991
+  - DEV-982
 comments:
 - date: 2026-11-26T14:01:26.766753+00:00
   author: claude
@@ -248,3 +253,33 @@ history:
   - field: relationships
     old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897"]}'
     new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972"]}'
+- at: 2026-12-02T07:02:00.078340+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972"]}'
+    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979"]}'
+- at: 2026-12-02T09:13:57.209705+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979"]}'
+    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974"]}'
+- at: 2026-12-02T22:13:12.782677+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974"]}'
+    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988"]}'
+- at: 2026-12-02T22:16:59.093040+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988"]}'
+    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988","DEV-991"]}'
+- at: 2026-12-03T01:51:12.150271+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988","DEV-991"]}'
+    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988","DEV-991","DEV-982"]}'

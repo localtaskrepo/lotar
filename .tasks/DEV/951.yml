@@ -1,11 +1,11 @@
 title: 'Comments draw charts: a chart code block rendered with lotar''s own chart components'
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-11-29T21:12:23.803808+00:00
-modified: 2026-12-01T17:30:17.426816+00:00
+modified: 2026-12-02T22:31:12.356822+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -91,11 +91,195 @@ comments:
       result: not_run
       reason: no Rust or backend change; the merge runs the full suites
     next: merge agent runs the full suites and lands agent/DEV-951
+- date: 2026-12-01T21:08:50.848924+00:00
+  author: codex
+  text: |-
+    Review: blocking — a chart can hang the ticket view, small decimal bars show incorrect numbers, and the required screenshot set is incomplete.
+
+    - `view/utils/chartSpec.ts:87` accepts finite positive subnormal values. `view/components/insights/chartFrame.ts:10` can then derive a zero step for a fractional bar and loop forever at line 16. Confirmed with a bounded probe of the actual tick generator. Bound tick generation and validate that ranges and totals are drawable before rendering. Use the existing code fallback with a reason when they are outside that range, and add a regression.
+    - `view/components/MarkdownChart.vue:4` uses the bar chart's one-decimal formatter for both ticks and tooltips (`view/components/insights/ColumnChart.vue:121`). In the browser, values `0.04, 0.049, 0.041` produce ticks `0, 0, 0, 0.1` and show `0` on hover for `0.041`. Format ticks to the scale's precision and preserve meaningful digits in tooltips and accessible summaries.
+    - `view/components/MarkdownContent.vue:13` changes both the ticket view and Comments tab. I inspected both attached after crops. Attach and link the full before/after set for both views in light and dark at `1920`, `1440`, and `390` px.
+    - Read the full diff, ticket and fix report, `DEV-952`, `STD-451`, the Nov 29 chart decision, repo guidance, and recent main history. The chart and Mermaid branches combine cleanly in `git merge-tree`. The help example ran in a scratch project, and `lotar show` kept its chart fences as code.
+    - Install, 13 targeted tests, frontend typechecks, JS lint, and changed-file formatting passed. Captured and inspected my own after screenshots in both themes at all three widths. The bar, line and pie rendered in Comments, the description chart rendered on the ticket, and the question chart appeared above its options. An invalid spec showed code and a reason. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 7e6ac445e
+      what: reviewed chart blocks
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run test:ui -- view/__tests__/chartSpec.spec.ts view/__tests__/MarkdownContent.spec.ts
+      result: passed
+      reason: 13 tests
+    - command: npm run lint:frontend; npx oxlint view; npx eslint view; Prettier on changed view files; git diff --check
+      result: passed
+    - command: Playwright scratch app
+      result: failed
+      reason: fractional bar labels show incorrect numbers
+    - command: Bounded niceTicks probe
+      result: failed
+      reason: positive subnormal value causes a nonterminating tick loop
+    - command: Rust lint, full suites and smoke
+      result: not_run
+      reason: targeted review; merge runs full gates
+    next: Fix the chart scale and number formatting, add regressions, and attach the complete screenshot set before rereview.
+- date: 2026-12-02T00:10:18.286274+00:00
+  author: claude
+  text: |-
+    Review findings fixed: the chart scale can't hang, small decimals show their digits, and the full before/after screenshot set is attached.
+
+    - **Hang**: `niceTicks` in `view/components/insights/chartFrame.ts` returns `[0, 1]` for a maximum that is not finite or a step that rounds to 0 (subnormal), and stops after 10 ticks. Ticks are computed as `index * step`, rounded to the step's decimals, so 0.1 steps read `0.3`, not `0.30000000000000004`. Regressions in `view/__tests__/chartFrame.spec.ts` (`Number.MIN_VALUE`, `Infinity`, `NaN`).
+    - **Range check**: `parseChartSpec` now draws only values of 0 or 0.000001 to 1 trillion; others show the code with `series 1 has a value outside 0.000001 to 1 trillion; scale it, such as to thousands`. Each value is bounded and there are at most 4 series, so stacked totals and pie sums stay drawable too. Tested with `5e-324`, `1e-7` and `1e13`. `docs/help/comment.md` states the range.
+    - **Decimals**: `MarkdownChart` passes `formatChartNumber` (the value as written, without float noise) to the bar and line charts for ticks, tooltips and the end label. The screen-reader summary uses it too. `TrendChart` got optional `integer` and `format` props, with defaults that keep Insights unchanged. Values `0.04, 0.049, 0.041` now have ticks `0, 0.02, 0.04, 0.06`; hovering `c` shows `0.041` (component test and browser).
+    - **Screenshots**: `dev-951-{before,after}-{ticket,comments}-{light,dark}-{1920,1440,390}.png`, cropped to the description (ticket view) and the comment. Before is lotar v0.16.5 and shows the code blocks; after shows a stacked bar in the description, and bar, line, pie and small-decimal bar in the comment. The task panel is the same width at 1920 and 1440, so lotar stored the identical before crops once (the 1440 names).
+  report:
+    commits:
+    - hash: b87771efd
+      what: chart scale ends for any value, ticks and tooltips keep small decimals, value range check, full screenshot set
+    checks:
+    - command: npm run test:ui -- view/__tests__/chartSpec.spec.ts view/__tests__/chartFrame.spec.ts view/__tests__/MarkdownContent.spec.ts
+      result: passed
+      reason: 20 tests
+    - command: npm run test:ui -- view/__tests__/App.spec.ts view/__tests__/ProjectInsights.spec.ts view/__tests__/useActivity.feed.spec.ts
+      result: passed
+      reason: 34 tests, other ColumnChart/TrendChart users
+    - command: npm run lint:frontend; npx oxlint view; npx eslint view; prettier on changed files; git diff --check
+      result: passed
+    - command: Playwright on a scratch lotar serve (before, v0.16.5) and vite (after)
+      result: passed
+      reason: 24 crops, no page errors, hover on 0.041 shows 0.041
+    - command: Rust lint, npm test, smoke
+      result: not_run
+      reason: targeted fix round; the merge runs the full suites
+    next: Review again
+- date: 2026-12-02T04:40:36.570592+00:00
+  author: claude
+  text: |-
+    Review: blocking — at both ends of the documented value range, the y axis labels are cut off, so the chart can't be read.
+
+    Read HEAD `b87771efd` (`git diff main...HEAD`: 10 files under `view/` and `docs/help/comment.md`), the ticket, comments #7–#9, and the attached `after-comments-light-390` and `after-ticket-dark-1920`.
+
+    - **Large values clip**: `view/components/insights/TrendChart.vue:22` now prints ticks with `formatChartNumber`, which shows every digit, but the plot keeps a fixed 40 px left margin (`TrendChart.vue:116`). A line chart of `1200000, 2500000, 1800000` (token counts, a likely agent use) shows ticks `1000000…3000000` as `000000`. Bar charts shorten ticks to `K` only (`ColumnChart.vue:207`), so `1e12`, which the docs allow, reads `00000K`. Fix: compact ticks for both charts (K, M, B, T, e.g. `2.5M`) via the `format`/tick path, or size the left margin to the longest tick. Add a component test for a million-scale line chart.
+    - **Small values clip too**: a bar chart of `0.00002, 0.000035` shows ticks `0.00001…0.00004` as `00004`. The docs allow values down to `0.000001` (`docs/help/comment.md:155`, `view/utils/chartSpec.ts:32`). Either the margin fits the tick, or the docs and parser set a lower bound that fits it.
+    - Checked, OK: the hang fix (`niceTicks` stops at 10 ticks and has the subnormal guard; `5e-324` shows as code with the reason), and small decimals (`0.04, 0.049, 0.041`: ticks `0, 0.02, 0.04, 0.06`, tooltip `0.041`). Bar, line and pie in the description and the Comments tab look right in light and dark at 1920/1440/390 with no horizontal overflow, and a chart in a question shows above its options. No console errors.
+    - Reran: `npm ci`; `vitest --config view/vitest.config.ts` on chartSpec, chartFrame, MarkdownContent, OpenQuestion, ProjectInsights, insightsMetrics (55 passed); `vue-tsc` on view, `oxlint view/`, ESLint and Prettier on the changed files: all clean.
+    - Own screenshots: lotar v0.16.5 server plus Vite on this branch, in a scratch workspace (`/tmp/rev951/shots`, not attached).
+- date: 2026-12-02T07:37:17.821246+00:00
+  author: claude
+  text: |-
+    Review findings fixed: y ticks fit at both ends of the value range, on bar and line charts.
+
+    - **Large values**: both charts print ticks of 1000 and up as `1.5K`, `2.5M`, `500B`, `1T` (`formatTick` in `view/components/insights/chartFrame.ts`). Tooltips and the end label keep the exact value. A line of `1200000, 2500000, 1800000` now reads `0, 1M, 2M, 3M`; a bar up to `1e12` reads `0, 500B, 1T`.
+    - **Small values**: the left margin now fits the longest tick (`tickMargin`: 7 px per character, at least the old 40 px) in `ColumnChart.vue` and `TrendChart.vue`. A bar of `0.00002, 0.000035` shows `0.00001…0.00004` in full. The docs range stays as it is.
+    - **Exponents**: `formatChartNumber` no longer prints `5e-7` for ticks below 0.000001; it shows `0.0000005`.
+    - Insights: ticks of 1M and up now read `1M` instead of `1000K`; below that nothing changes.
+    - **Tests**: `view/__tests__/chartFrame.spec.ts` covers the tick formatting and the margin; `MarkdownContent.spec.ts` covers a million-scale line, a trillion-scale bar and a 0.00004 bar, with tick text and position; `chartSpec.spec.ts` covers the exponent case.
+    - **Browser**: checked in light at 1440 px and dark at 390 px. Every tick starts at x ≥ 6 px, so none is cut off.
+  report:
+    commits:
+    - hash: 01c4480e1
+      what: compact y ticks (K/M/B/T) and a left margin that fits the longest tick
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts
+      result: passed
+      reason: 147 files, 1648 tests
+    - command: npm run lint
+      result: passed
+    - command: browser check of 1.2M-2.5M line, 1T bar, 0.00002 bar in light 1440 and dark 390
+      result: passed
+    - command: npm test (Rust), npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+- date: 2026-12-02T22:09:56.612441+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-951. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:13:31.639533+00:00
+  author: codex
+  text: |-
+    Review: blocking — line chart labels are cut off, and grouped bars can cover bars from the next category.
+
+    - `view/components/insights/TrendChart.vue:54` and `:122`: a line with `Development, Staging, Production` cuts off `Production` in both themes at all three widths. At 390 px the label reaches x=333 in a 316 px SVG. The label is centered only 12 px from the right edge. Anchor the end labels inward or reserve space for them, and test the rendered bounds.
+    - `view/components/insights/ColumnChart.vue:159` and `:197`: 30 labels and four series are within the documented limits. On a 390 px phone the 14 px groups share 8.93 px bands. The third bar of day one and first bar of day two overlap by 1.07 px and the colors interleave across days. Fit bars and gaps within each category band, or give dense charts a scrollable plot with enough room per category. Add a phone-width regression with multiple series.
+    - Reviewed `01c4480e1` against `main`, the ticket history, DEV-952, STD-451, the owner decision, and the recent history of the touched files. Inspected the attached before/after set from #9 and captured the current ticket and Comments views in all six theme/width combinations. #11 has no attached current after set. Local crops include `line-dark-390.png` and `Four-daily-counts.png` under `/tmp/lotar-dev951-review-01c448/`.
+    - The previous y-axis issues are fixed in the cases tested, including million-scale lines, a trillion-scale bar, and ticks down to `0.00001`. The question chart appears above its options, the invalid tiny value shows as code with a reason, and the CLI retains the fenced block. No follow-up tickets filed.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: Targeted Vitest tests
+      result: passed
+      reason: 81 tests across 8 files
+    - command: Prettier on all changed files and git diff --check
+      result: passed
+    - command: Playwright ticket and Comments tab, light and dark at 390/1440/1920
+      result: failed
+      reason: clipped line labels and overlapping grouped bars
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate under DEV-797
+    next: Fix the two axis and bar layout defects, add browser regressions, and attach current after screenshots for rereview.
+- date: 2026-12-02T22:13:44.871190+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' skipped on DEV-951. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:31:06.091424+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-951 after `lotar trust`: its run command was skipped at 2026-12-02T22:09:56.305450+00:00.'
+- date: 2026-12-02T22:31:08.347642+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-02T22:31:12.356822+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' ran on DEV-951 after `lotar trust`: its run command was skipped at 2026-12-02T22:13:44.169791+00:00.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac94730361fe45a8af2316ab03e5bdd724d737d8d1321db57629e5b39ef041e63
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c9924ae607082d275e534dcaba818598f32732507f181f9a9de39a3abd17455
 - attachment: dev-951-charts-dark.5048d71f6918ad0c66fdcbb8183808cc.png
 - attachment: dev-951-charts-phone-light.6c169ec13eee21c5c2504e3c1abf78f5.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91b41462ebb00d48f5b7fe6bbbf92dd79c4a5e6651ddd07e58088d90a276ae1d
+- attachment: dev-951-after-comments-dark-1440.87ecb744ab047b8cf41d8d3a93e41833.png
+- attachment: dev-951-after-comments-dark-1920.0fca7491442d881ebff5abcef28bade8.png
+- attachment: dev-951-after-comments-dark-390.70405f98851227136fa18c94faac3629.png
+- attachment: dev-951-after-comments-light-1440.5909661621becd0bb56097adc0617069.png
+- attachment: dev-951-after-comments-light-1920.230fa69896fad7fdbb1f12b27ccd5c49.png
+- attachment: dev-951-after-comments-light-390.ddb2fbfb569ce876e08b4d9abfb83026.png
+- attachment: dev-951-after-ticket-dark-1440.67fd0dacc0d3efb34f33a3ddadfdf903.png
+- attachment: dev-951-after-ticket-dark-1920.eb49db6aa4adb0d1f18605aca53f9590.png
+- attachment: dev-951-after-ticket-dark-390.3d18bd724e54cde6c0ecf8bee3251a29.png
+- attachment: dev-951-after-ticket-light-1440.ec090b26cd76254bfcff286fa280ca30.png
+- attachment: dev-951-after-ticket-light-1920.714271b66b597d110b1bdf7487cab148.png
+- attachment: dev-951-after-ticket-light-390.fea448c8f5557469dc6d731ff0a7362e.png
+- attachment: dev-951-before-comments-dark-1440.34e546296b56c58e0c6eb05171165aed.png
+- attachment: dev-951-before-comments-dark-390.394a204a76d5badd981ad49b193027c9.png
+- attachment: dev-951-before-comments-light-1440.ac2c1f81c96650c5cd3d150aba35093d.png
+- attachment: dev-951-before-comments-light-390.7947bd347e0da887b38959c2831ce7da.png
+- attachment: dev-951-before-ticket-dark-1440.a1cb324b65344be7b633393a1e647a21.png
+- attachment: dev-951-before-ticket-dark-390.cfe2839718d12b5850299273e555fac8.png
+- attachment: dev-951-before-ticket-light-1440.1717cf3e57b46b873677dd24cde0170a.png
+- attachment: dev-951-before-ticket-light-390.7b3d6a73ecd1c80f2976173d86544da4.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5a5c0b21a5c106b8b1eb14e529d8930ba55c210f20a550b76541fe871f089ff
 description: |-
   Agents report numbers to the owner in comments (costs, quota, reliability trends, the daily communication tally, measurements behind a question) as text and tables only: comments render Markdown (micromark, GFM) and images, no charts. lotar's web view already draws bar, pie and burndown charts (view/components/BarChart.vue, PieChart.vue, analytics/BurndownChart.vue). Owner 2026-11-29: "I'm wondering if graphing is something we should support better" (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -112,6 +296,8 @@ description: |-
   - [ ] docs/help/comment.md (or a new charts page) gives the spec with an example agents can copy.
 tags:
 - job-paused
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-11-29T21:12:29.526598+00:00
   actor: claude
@@ -236,3 +422,237 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-01T21:08:50.848924+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-01T21:08:50.905219+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: job-paused
+    new: job-paused, review-blocked
+- at: 2026-12-01T21:09:00.895572+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: job-paused, review-blocked
+    new: job-paused, review-returned
+- at: 2026-12-02T00:01:08.044979+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T00:04:18.903751+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91b41462ebb00d48f5b7fe6bbbf92dd79c4a5e6651ddd07e58088d90a276ae1d
+- at: 2026-12-02T00:09:49.534875+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-comments-dark-1440.87ecb744ab047b8cf41d8d3a93e41833.png
+- at: 2026-12-02T00:09:49.622691+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-comments-dark-1920.0fca7491442d881ebff5abcef28bade8.png
+- at: 2026-12-02T00:09:49.741402+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-comments-dark-390.70405f98851227136fa18c94faac3629.png
+- at: 2026-12-02T00:09:49.842421+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-comments-light-1440.5909661621becd0bb56097adc0617069.png
+- at: 2026-12-02T00:09:49.945064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-comments-light-1920.230fa69896fad7fdbb1f12b27ccd5c49.png
+- at: 2026-12-02T00:09:50.034943+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-comments-light-390.ddb2fbfb569ce876e08b4d9abfb83026.png
+- at: 2026-12-02T00:09:50.126842+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-ticket-dark-1440.67fd0dacc0d3efb34f33a3ddadfdf903.png
+- at: 2026-12-02T00:09:50.204914+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-ticket-dark-1920.eb49db6aa4adb0d1f18605aca53f9590.png
+- at: 2026-12-02T00:09:50.276299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-ticket-dark-390.3d18bd724e54cde6c0ecf8bee3251a29.png
+- at: 2026-12-02T00:09:50.360062+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-ticket-light-1440.ec090b26cd76254bfcff286fa280ca30.png
+- at: 2026-12-02T00:09:50.454990+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-ticket-light-1920.714271b66b597d110b1bdf7487cab148.png
+- at: 2026-12-02T00:09:50.551039+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-after-ticket-light-390.fea448c8f5557469dc6d731ff0a7362e.png
+- at: 2026-12-02T00:09:50.647595+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-before-comments-dark-1440.34e546296b56c58e0c6eb05171165aed.png
+- at: 2026-12-02T00:09:50.784748+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-before-comments-dark-390.394a204a76d5badd981ad49b193027c9.png
+- at: 2026-12-02T00:09:50.868234+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-before-comments-light-1440.ac2c1f81c96650c5cd3d150aba35093d.png
+- at: 2026-12-02T00:09:50.976439+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-before-comments-light-390.7947bd347e0da887b38959c2831ce7da.png
+- at: 2026-12-02T00:09:51.058205+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-before-ticket-dark-1440.a1cb324b65344be7b633393a1e647a21.png
+- at: 2026-12-02T00:09:51.190898+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-before-ticket-dark-390.cfe2839718d12b5850299273e555fac8.png
+- at: 2026-12-02T00:09:51.268607+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-before-ticket-light-1440.1717cf3e57b46b873677dd24cde0170a.png
+- at: 2026-12-02T00:09:51.371601+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev-951-before-ticket-light-390.7b3d6a73ecd1c80f2976173d86544da4.png
+- at: 2026-12-02T00:10:18.286274+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T00:10:33.190121+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T03:48:11.584668+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@review-claude'
+- at: 2026-12-02T04:40:36.570592+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T04:40:36.616297+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: job-paused, review-returned
+    new: job-paused, review-returned, review-blocked
+- at: 2026-12-02T04:40:48.972328+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-claude'
+    new: '@fix-retry'
+  - field: tags
+    old: job-paused, review-returned, review-blocked
+    new: job-paused, review-returned, review-returned-twice
+- at: 2026-12-02T04:52:52.781298+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T05:09:14.453456+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5a5c0b21a5c106b8b1eb14e529d8930ba55c210f20a550b76541fe871f089ff
+- at: 2026-12-02T07:37:17.821246+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T07:37:37.381935+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry-after-claude'
+- at: 2026-12-02T22:09:56.612441+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:13:31.639533+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:13:36.488987+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: job-paused, review-returned, review-returned-twice
+    new: job-paused, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-02T22:13:43.589590+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-retry-after-claude'
+    new: mallox
+  - field: tags
+    old: job-paused, review-returned, review-returned-twice, review-blocked
+    new: job-paused, review-returned, review-returned-twice
+- at: 2026-12-02T22:13:44.871190+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:06.091424+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:08.347642+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:12.356822+00:00
+  actor: automation
+  changes:
+  - field: comment_added

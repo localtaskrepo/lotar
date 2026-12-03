@@ -1,0 +1,299 @@
+title: 'Status feed: a light 24 h job summary, agent hosts with their hours, repeated questions per ticket'
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-02T21:37:05.021879+00:00
+modified: 2026-12-03T03:03:45.632804+00:00
+relationships:
+  related:
+  - DEV-997
+  - DEV-998
+  - DEV-797
+  - DEV-1001
+  - DEV-972
+  - DEV-1008
+comments:
+- date: 2026-12-02T22:35:46.444005+00:00
+  author: codex
+  text: |-
+    Traced the feed and the staff adapter and recorded the response contract.
+
+    - `GET /api/status` will supply the existing staff poll with hourly job activity, costs and failures, host scheduling, and question counts.
+    - Coordinated the shared API files with DEV-997 and the host-hours code with DEV-998.
+- date: 2026-12-02T22:46:51.940624+00:00
+  author: codex
+  text: |-
+    Status feed v2 is implemented in signed commit `e5f7fd06d`.
+
+    - `/api/status` adds `jobs_24h` with outcomes, USD cost, hourly activity, per-ticket runs and failure links, plus `hosts` and `questions_24h`.
+    - Host schedules and running job IDs come from LoTaR. Reachability is unknown when the server has no recent placement check. The poll sends no SSH probe or wake request.
+    - The 1,400-job synthetic HTTP check returned 27 KB from `/api/status` with a 21 ms repeat-poll median. `/api/jobs` returned 3.2 MB for the same fixture.
+    - `npm run lint:agent` and 29 targeted tests passed. `docs/help/serve.md#status-feed` has the contract for STAF-37.
+  report:
+    commits:
+    - hash: e5f7fd06d
+      what: Status feed v2
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev881_status_feed_test::/) | test(/^openapi_contract_test::/) | test(/^dev82_contract_semantics_test::/) | test(each_waiting_entry_says_what_it_waits_for) | test(/agent_hosts::tests/)'
+      result: passed
+      reason: 29 tests
+    - command: GET /api/status on a 1,400-job synthetic HTTP fixture
+      result: passed
+    - command: git diff --check and status feed help example
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: merge gate under DEV-797
+    - command: npm run test:smoke:agent
+      result: not_run
+      reason: merge gate under DEV-797
+    next: Review e5f7fd06d, then merge. STAF-37 can consume jobs_24h, hosts and questions_24h once the v2 feed is installed.
+- date: 2026-12-03T02:11:35.650900+00:00
+  author: claude
+  text: |-
+    Review: passed. `e5f7fd06d` meets every "Done when" item, and lint plus the 29 targeted tests pass again.
+
+    - Read: the full `main..HEAD` diff (12 files), the ticket and both fix comments, DEV-997, DEV-998 and the last 3 main commits to `agent_hosts.rs`, `status_feed.rs` and `agent_queue_service.rs`. Main has no commits that HEAD lacks.
+    - `jobs_24h` (`activity.rs`): the in-process registry is read first and its IDs win over saved logs. A malformed log or line is skipped. Only `completed`/`failed`/`cancelled` with a parseable `at` count toward outcomes and cost, so `paused` and unrecorded finishes add nothing. The hour bucket index is always 0–23 because it requires `created > since`. The log fields it parses (`header.agent_profile`, `status.at`, `status.usage.cost_usd`) match real standards logs in `.tasks/@agent-logs`.
+    - Load: standards has 1,471 logs (77 MB, largest 339 KB) changed in the last 24 h. Only the first poll reads them all. Later polls reread only files whose mtime or size changed.
+    - `hosts`: hours and timezone come from config. `within_hours` uses the same placement window, and `hours: null` means always open. `reachable` reads only the `PROBES` cache. `status_overview` skips `slots.place`, so a poll contacts no host. Other callers still pass `check_hosts=true` and behave as before.
+    - `questions_24h`: the full read now covers all tickets, archived included, and `search` drops deleted ones. Only comments with `question` set and no `deleted_at` count. Old dates are pruned on every call, so the window rolls without edits. The test covers answers, plain comments and a deleted question.
+    - Dropping `project_changed` from the full-read trigger is sound. The watcher emits per-ticket events first, and the SSE handshake also emits `project_changed`, which would otherwise force a full backlog read on every client connect.
+    - Contract: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` (3.1, `runs_per_hour` min/max 24) and `docs/help/serve.md` agree. The test validates the feed against the published schema. The feed returns no summaries, logs or question text and doesn't use the `/api/jobs` path.
+    - Reran: `npm ci` ok. `npm run lint:agent` passed. `cargo nextest run --cargo-profile dev -E 'test(/^dev881_status_feed_test::/) | test(/^openapi_contract_test::/) | test(/^dev82_contract_semantics_test::/) | test(each_waiting_entry_says_what_it_waits_for) | test(/agent_hosts::tests/)'` passed 29/29.
+    - Not run: full `test:agent` and smoke (merge gate, DEV-797). No UI, instruction or skill changes, so no screenshots or STD-390 lines needed. No tickets filed.
+- date: 2026-12-03T02:45:02.819369+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  69.843s] 2000/2738 tests run: 1999 passed, 1 failed, 0 skipped
+            FAIL [   0.120s] (1987/2738) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1734 filtered out; finished in 0.10s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (10607761) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 738/2738 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebase onto `main` changed nothing (`e5f7fd06d93b`)
+    - Waited 31 min for the machine's check lock, held by lotar's merge checks of DEV-1001 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1001 (pid 1307), since 01:42 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-03T02:54:27.373025+00:00
+  author: claude
+  text: |-
+    Merge stopped: one test fails, but the failure comes from main, not from DEV-1002. Not landed.
+
+    - Failing test: `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket`. It also fails when run alone with `cargo nextest run -p lotar-lib --test integration dev892`.
+    - Cause: the merge rule in `.tasks/DEV/automation.yml` (copied from standards in `8863f0822`, `6f650be39`) now keeps a ticket in `Merging` with the `live-pending` tag. The test still expects `Done`. DEV-1002 doesn't touch that file or the test.
+    - Fix already in progress: [DEV-972](https://lotar.pyxzl.net/task/DEV-972) updates the test and is in review. [DEV-1001](https://lotar.pyxzl.net/task/DEV-1001) is waiting on the same question.
+    - Rest of the Rust suite: `cargo nextest run --workspace --no-fail-fast` ran 2738 tests: 2737 passed, only dev892 failed.
+    - Not run: the UI, release, hooks and seed parts of `test:agent`, and `npm run -s smoke`.
+    - The rebase changed nothing: HEAD is still `e5f7fd06d` on main `6f650be39`.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: lotar's merge run
+    - command: npm run -s test:agent
+      result: failed
+      reason: dev892 test, red on main too
+    - command: npm run -s smoke
+      result: not_run
+      reason: stopped at the test failure
+    next: Merge again once DEV-972 lands, or land now on the owner's answer
+- date: 2026-12-03T02:54:28.386283+00:00
+  author: claude
+  text: |-
+    Land DEV-1002 now, even though the dev892 test fails on main too (DEV-972 fixes it), or merge again after DEV-972 lands?
+
+    Options:
+    - wait: Merge again after DEV-972 lands (recommended)
+    - land: Land now; the failure isn't from this change
+  question:
+    options:
+    - key: wait
+      label: Merge again after DEV-972 lands
+    - key: land
+      label: Land now; the failure isn't from this change
+    recommended: wait
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
+description: |-
+  For the staff status page (STAF-37, owner 2026-12-02: "separate what's lotar functionality and what's specific to the swarm and make sure that one can support the other"). The staff connector polls each LoTaR instance every 15 s. The current fallback reads `GET /api/jobs` (about 3 MB on standards), including job summaries.
+
+  ## Done when
+
+  - [ ] `GET /api/status` keeps the existing fields and adds `jobs_24h`: per-profile completed (`finished`), failed and cancelled counts and the sum of recorded USD cost for jobs that ended in the last 24 h. Failed jobs include ticket ID, profile, recorded finish time and absolute job link, newest first.
+  - [ ] Per-profile `runs_per_hour` has 24 buckets, most recent hour first, measured from `generated_at` using each run's creation time. `runs_by_ticket` gives the corresponding total per ticket for the staff loop indicator. A live in-process record wins over a saved log for the same job ID. An unreadable or malformed record is skipped. An unrecorded finish contributes no finished count or cost. Saved history still counts after a process restarts.
+  - [ ] `hosts` lists each configured `agent.hosts` name, hours, effective timezone, whether its schedule is open now, and its running job IDs from actual placement. Recent observed reachability is separate from the schedule and unknown when no usable check exists. Polling does not contact or wake hosts.
+  - [ ] `questions_24h` counts structured, non-deleted question comments by ticket, including answered questions and tickets that no longer wait. Plain comments and answers do not add to the count. The window rolls even when nothing is edited.
+  - [ ] `docs/help/serve.md`, the Rust and TypeScript types, and OpenAPI document the additions so STAF-37 can replace its `/api/jobs` polling once the feed is installed. Existing clients can ignore new fields. The feed does not call the full job-list path or return job logs, summaries or question text.
+tags:
+- live-pending
+history:
+- at: 2026-12-02T21:37:06.279317+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T22:34:06.799009+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:34:09.143562+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
+- at: 2026-12-02T22:35:46.225896+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      For the staff status page (staff STAF-37, owner 2026-12-02: "separate what's lotar functionality and what's specific to the swarm and make sure that one can support the other").
+
+      The staff connector polls each lotar instance every 15 s. It needs, per instance, without reading `GET /api/jobs` (about 3 MB on standards, every job since the server started, with summaries):
+
+      ## Done when
+      - [ ] `GET /api/status` (or a new light endpoint) gives the last 24 h of jobs per profile: finished, failed, cancelled, cost in USD, and runs per hour; and the failed jobs (ticket, profile, finished_at, job_url).
+      - [ ] The agent hosts (`agent.hosts`): name, `hours`, timezone, on or off now, and jobs running there, in `lotar --format json agent queue` or the status feed.
+      - [ ] Per ticket, how often the same question was asked in 24 h (a loop signal, the STD-494 kind), or the count of questions per ticket in 24 h.
+      - [ ] Docs (docs/help/serve.md status feed) say the new fields; STAF-37 can switch from `/api/jobs` to them.
+    new: |-
+      For the staff status page (STAF-37, owner 2026-12-02: "separate what's lotar functionality and what's specific to the swarm and make sure that one can support the other"). The staff connector polls each LoTaR instance every 15 s. The current fallback reads `GET /api/jobs` (about 3 MB on standards), including job summaries.
+
+      ## Done when
+
+      - [ ] `GET /api/status` keeps the existing fields and adds `jobs_24h`: per-profile completed (`finished`), failed and cancelled counts and the sum of recorded USD cost for jobs that ended in the last 24 h. Failed jobs include ticket ID, profile, recorded finish time and absolute job link, newest first.
+      - [ ] Per-profile `runs_per_hour` has 24 buckets, most recent hour first, measured from `generated_at` using each run's creation time. `runs_by_ticket` gives the corresponding total per ticket for the staff loop indicator. A live in-process record wins over a saved log for the same job ID. An unreadable or malformed record is skipped. An unrecorded finish contributes no finished count or cost. Saved history still counts after a process restarts.
+      - [ ] `hosts` lists each configured `agent.hosts` name, hours, effective timezone, whether its schedule is open now, and its running job IDs from actual placement. Recent observed reachability is separate from the schedule and unknown when no usable check exists. Polling does not contact or wake hosts.
+      - [ ] `questions_24h` counts structured, non-deleted question comments by ticket, including answered questions and tickets that no longer wait. Plain comments and answers do not add to the count. The window rolls even when nothing is edited.
+      - [ ] `docs/help/serve.md`, the Rust and TypeScript types, and OpenAPI document the additions so STAF-37 can replace its `/api/jobs` polling once the feed is installed. Existing clients can ignore new fields. The feed does not call the full job-list path or return job logs, summaries or question text.
+- at: 2026-12-02T22:35:46.444005+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:35:47.018874+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-997","DEV-998"]}'
+- at: 2026-12-02T22:46:51.940624+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:47:18.792006+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-codex'
+- at: 2026-12-03T02:11:35.650900+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:11:36.024910+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997","DEV-998"]}'
+    new: '{"related":["DEV-997","DEV-998","DEV-797"]}'
+- at: 2026-12-03T02:11:42.418737+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-03T02:45:02.819369+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:45:03.184530+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997","DEV-998","DEV-797"]}'
+    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001"]}'
+- at: 2026-12-03T02:54:27.373025+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:54:27.729889+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001"]}'
+    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972"]}'
+- at: 2026-12-03T02:54:28.386283+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:54:36.001894+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-03T02:54:36.047832+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-03T03:03:45.632804+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972"]}'
+    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008"]}'

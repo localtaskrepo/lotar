@@ -1,0 +1,546 @@
+title: lotar polls dyson's T3 threads every ~20 s with no job there, keeping dyson on
+status: HelpNeeded
+priority: High
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-02T05:46:05.824441+00:00
+modified: 2026-12-02T22:30:53.950381+00:00
+relationships:
+  related:
+  - DEV-797
+  - DEV-901
+  - DEV-941
+comments:
+- date: 2026-12-02T08:26:40.169239+00:00
+  author: claude
+  text: |-
+    Fixed: lotar asks dyson for its threads only while something of lotar's lives there.
+
+    - `resumed::list_threads` now asks only the hosts from `hosts_to_ask`: a host where a job of lotar runs or waits for an answer (`running_per_host`, `WAITING_ON_HOST`), or, within its `hours`, one whose last list showed an unsettled thread of a lotar job (or not asked yet by this process). Before, every host any past job had used was asked every 30 s.
+    - Outside the host's hours, with no job there, it's never asked; once its lotar threads are settled, it isn't asked either, so the ssh ControlMaster can expire and dyson idle off.
+    - `Forward` and the MCP `Bridge` (`ssh -N`) now pass `-o ControlMaster=no -o ControlPath=none` (`Ssh::own_connection`), like `agent_over_ssh`, so no detached master is left behind.
+    - Docs: `docs/help/agent.md` (Agent hosts → T3 Code).
+    - Note: a kept (unsettled) thread of an open ticket on dyson still keeps it polled within its hours, as the ticket's done-when allows.
+  report:
+    commits:
+    - hash: c5bae7f6a
+      what: ask a host for threads only while lotar has a job or kept thread there, within its hours; forwards use their own ssh connection
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_hosts|hosted|resumed/)'
+      result: passed
+      reason: 37 tests, incl. new a_host_is_asked_for_threads_only_while_a_job_or_kept_thread_lives_there
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 75 tests
+    - command: npm run lint
+      result: passed
+    - command: ticket check on dyson (sshd children, dyson-idle-shutdown journal)
+      result: not_run
+      reason: needs the merged build running in the worker and serve; the merge agent reruns it
+    next: Review, then merge; after the installed lotar restarts, confirm no 't3 thread list' ssh to dyson without a job there
+- date: 2026-12-02T21:11:57.448069+00:00
+  author: codex
+  text: |-
+    Review: blocking. The new polling gate can still contact idle Dyson and can miss kept threads.
+
+    - `crates/lotar-agent/src/services/agent_job_service/resumed.rs:242`: active jobs and answer waits bypass configured hours. The new test at line 643 expects SSH to a closed host. Apply the hours gate before any periodic-list eligibility, and cover both active and waiting jobs after hours.
+    - `crates/lotar-agent/src/services/agent_job_service/resumed.rs:245`: an old route alone triggers SSH on process startup. If SSH connects but T3 returns an error or invalid JSON, line 193 leaves the cache unknown and both processes can keep polling every 30 s. In the other direction, a cached empty result survives new routes. A second process that sees a short hosted job only after it ends can keep skipping its new kept thread. Base eligibility on current workspace/job evidence and invalidate an empty result when new hosted thread evidence arrives. Cover historical routes, failed lists and jobs that start and end between looks.
+    - `crates/lotar-agent/src/services/agent_job_service/kept.rs:145`: a host omitted by the new gate looks like a successful list with all its threads settled. A newer, still-unsettled Dyson thread skipped after hours can cause an older completed Mac thread on the same open ticket to be settled early. Carry listing coverage into cleanup and treat a skipped host's thread as unknown. Add a mixed Mac/Dyson regression.
+    - Reviewed `c5bae7f6a` against `main`, touched-file history, repo guidance, ticket comments and the decisions in DEV-901, DEV-797, LOCA-707, LOCA-708, LOCA-792 and LOCA-799. DEV-941 documents the listing assumption behind the cleanup regression. The SSH forward options match the existing hosted agent connection. The fix log shows the new unit test passing after implementation, with no recorded pre-fix behavioral failure.
+    - Install, build, lint and both targeted nextest runs passed (37 + 75 tests). The live Dyson check needs the installed candidate. No minor tickets filed.
+  report:
+    commits:
+    - hash: c5bae7f6a
+      what: reviewed polling and SSH forward changes
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo build --locked
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_hosts|hosted|resumed/)'
+      result: passed
+      reason: 37 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 75 tests
+    - command: Dyson 90 s SSH and idle shutdown check
+      result: not_run
+      reason: candidate is not installed in worker and serve
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate per DEV-797
+    next: Rework host eligibility and skipped-host handling with failing regressions, then review again.
+- date: 2026-12-02T21:33:00.285329+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:33:01.943186+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:33:03.240002+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:37:31.776159+00:00
+  author: claude
+  text: |-
+    Reworked: review findings fixed. The review read HEAD `c5bae7f6a`; amended to `6c4979093`.
+
+    - **Hours first** (`resumed.rs` `pick_hosts`): a host outside its `hours` is never asked, also with a running or waiting job there. Test covers both after hours (`busy` = running per host + `hosts_waited_on`).
+    - **Evidence, not routes**: eligibility now comes from the job logs (`kept::hosted_threads`: host + thread of ended `t3` jobs), not the in-memory `THREAD_ROUTES` (`routed_hosts` removed). A host is asked while one of those threads isn't known settled (`KNOWN_SETTLED`, per thread id). A new hosted job seen only after it ended brings a new thread id, so it's asked again. That replaces the old per-host "empty" cache. Each process still asks once at start to learn the threads' state. That's one call per host, not a poll.
+    - **Failed lists** (`LIST_FAILED`): an ssh or JSON failure waits 30 min before the next ask (longer than dyson's 20 min idle), unless a job runs or waits there.
+    - **Cleanup coverage** (`kept.rs` `due`): `list_threads` returns a `Listing` with `unlisted` hosts. A thread on a host it didn't ask counts as unknown, not settled, so it can't settle an older Mac thread early. Mixed Mac/dyson regression `a_thread_on_an_unlisted_host_does_not_settle_earlier_threads`: it fails without the fix.
+    - Docs: `docs/help/agent.md` (Agent hosts → T3 Code).
+  report:
+    commits:
+    - hash: 6c4979093
+      what: host thread listing gated by hours and per-thread evidence; skipped hosts count as unknown in cleanup
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_hosts|hosted|resumed|kept/)'
+      result: passed
+      reason: 45 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 75 tests
+    - command: Dyson 90 s ssh and idle-shutdown check
+      result: not_run
+      reason: needs the candidate installed in worker and serve
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge gate (DEV-797)
+    next: Review again
+- date: 2026-12-02T21:37:49.152415+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:38:09.463124+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:42:05.567614+00:00
+  author: codex
+  text: |-
+    Review: blocking. A skipped poll can forget confirmed settlement, and the retry policy can still keep an idle Dyson on or miss new work.
+
+    - `crates/lotar-agent/src/services/agent_job_service/resumed.rs:214` and `kept.rs:163` (same directory): after a successful list confirms the newer Dyson thread is settled, the next look skips Dyson and treats that thread as unknown. If the older Mac thread completes after that first look, it stays kept on the open ticket instead of being settled under the DEV-941 rule. Carry confirmed per-thread settlement into cleanup and keep genuinely unknown threads distinct. Cover two successive looks with the Mac thread completing between them.
+    - `crates/lotar-agent/src/services/agent_job_service/resumed.rs:301`: a failed list against old job evidence suppresses even a newly logged kept thread for 30 minutes if that job starts and ends between looks. Invalidate the failure when newer hosted job evidence arrives. Cover a new ended job during backoff.
+    - `crates/lotar-agent/src/services/agent_job_service/resumed.rs:258`: the 30-minute retry is per process. With persistent T3 list failures over working SSH, worker and serve can retry 15 minutes apart against the same old job logs. Each SSH can reset Dyson's 20-minute idle clock. Coordinate retry state across processes for the workspace and host, and cover staggered worker/serve retries.
+    - Reviewed `6c4979093` against `main`, touched-file history, repo guidance, DEV-797/901/941 and the Dyson idle and hours decisions. The hours gate now covers busy hosts. The fix log records the original mixed-host regression failing with the fix removed. An isolated run of the candidate's selection and cleanup functions reproduced the first two findings.
+    - Install, lint, build, diff check and both targeted suites passed (45 + 75 tests). No minor tickets filed.
+  report:
+    commits:
+    - hash: 6c4979093
+      what: reviewed the amended host polling and cleanup
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo build --locked
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_hosts|hosted|resumed|kept/)'
+      result: passed
+      reason: 45 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 75 tests
+    - command: Live Dyson 90 s SSH and idle-shutdown check
+      result: not_run
+      reason: candidate not installed in worker and serve
+    - command: Full tests and smoke
+      result: not_run
+      reason: DEV-797 merge gate
+    next: Preserve confirmed settlement across skipped looks and make failed-list retry shared and sensitive to new job evidence.
+- date: 2026-12-02T21:51:49.501608+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:51:50.886627+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:51:51.882876+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:54:25.140428+00:00
+  author: claude
+  text: |-
+    Reworked: the 3 findings of the review of `6c4979093` are fixed; amended to `93b1ebff0`.
+
+    - **Settlement across looks** (`resumed.rs` `unknown_threads`, `kept.rs` `due`): `Listing.unknown` now names threads, not hosts. It holds only job threads on a host this look skipped that no earlier list showed settled. A dyson thread confirmed settled stays settled when the next look skips dyson, so a Mac thread that completes later is still settled under DEV-941. Tests: `a_skipped_host_keeps_the_settled_threads_it_showed`, `a_thread_on_an_unlisted_host_does_not_settle_earlier_threads`.
+    - **New work during backoff** (`failed_lately`): the failure note records the host's job threads at failure time. A thread that ended there since lifts the backoff at once.
+    - **Worker and serve share the backoff**: the note is a file per host in `<queue dir>/host-lists-<tasks hash>/<host>.failed`, the same hashing as the active-jobs records. Its mtime is the failure time, so neither process retries within 30 min. A working list deletes it. Test: `a_failed_list_holds_every_process_off_until_new_work`.
+    - Both new resumed tests fail with the old logic (checked by mutation); all pass now.
+    - Docs: `docs/help/agent.md` (T3 Code).
+  report:
+    commits:
+    - hash: 93b1ebff0
+      what: settled host threads carried into cleanup; failed-list backoff shared across processes and lifted by new job threads
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_hosts|hosted|resumed|kept/)'
+      result: passed
+      reason: 47 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 75 tests
+    - command: Dyson 90 s ssh and idle-shutdown check
+      result: not_run
+      reason: needs the candidate installed in worker and serve
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge gate (DEV-797)
+    next: Review again
+- date: 2026-12-02T21:54:39.170421+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:54:55.519665+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T21:59:15.519352+00:00
+  author: codex
+  text: |-
+    Review: blocking. The polling gate can miss another job on the same thread and strand a kept thread after its log is pruned.
+
+    - `crates/lotar-agent/src/services/agent_job_service/resumed.rs:321` and `:340`, with `kept.rs:71` in the same directory. A failed list remembers thread IDs. If a short `session: continue` job ends on Dyson between looks, its new log still produces the same host and thread pair. The next look can suppress that work for 30 minutes. A prior settled observation is also keyed by thread ID alone. Key both decisions to the latest job ID or end time for that thread. Cover a second job on the same thread with a fixture that ends it between looks.
+    - `crates/lotar-agent/src/services/agent_job_service/resumed.rs:214` and `:321`. If an old kept thread's ticket closes while Dyson is outside its hours, another job can prune that ticket's final hosted log before Dyson reopens (`agent_job_service.rs:3925`). Once that log is gone and the host is idle, the gate never lists Dyson, so `kept.rs:181` cannot find the still-unsettled thread. Main could do so while the running process retained its route. Preserve pending hosted-thread evidence until cleanup confirms settlement, then drop it so idle hosts stop getting polled. Cover closure after hours, pruning, and the next eligible look.
+    - Compared `93b1ebff0` with `main`, read the touched-file history, repo guidance, ticket comments, DEV-797/901/941 and the Dyson idle and hours decisions. Scratch fixtures using the candidate's backoff and host-selection functions reproduced both skips. Install, lint, diff check and both targeted suites passed. No minor tickets filed.
+  report:
+    commits:
+    - hash: 93b1ebff0
+      what: reviewed host polling, backoff and kept-thread cleanup
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_hosts|hosted|resumed|kept/)'
+      result: passed
+      reason: 47 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 75 tests
+    - command: Live Dyson SSH and idle shutdown
+      result: not_run
+      reason: requires candidate running in worker and serve
+    - command: Full tests and smoke
+      result: not_run
+      reason: DEV-797 merge gate
+    next: Use the latest hosted job identity for invalidation and preserve unsettled thread eligibility through log pruning. Add both regressions.
+- date: 2026-12-02T21:59:23.031253+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' skipped on DEV-990. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:30:19.915607+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:32:59.809446+00:00.'
+- date: 2026-12-02T22:30:23.232479+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:33:01.559098+00:00.'
+- date: 2026-12-02T22:30:23.785776+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:33:02.836691+00:00.'
+- date: 2026-12-02T22:30:24.323233+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:37:48.253762+00:00.'
+- date: 2026-12-02T22:30:24.846687+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:38:08.579104+00:00.'
+- date: 2026-12-02T22:30:46.756653+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:51:49.040089+00:00.'
+- date: 2026-12-02T22:30:47.462006+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:51:50.495617+00:00.'
+- date: 2026-12-02T22:30:48.007326+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:51:51.539461+00:00.'
+- date: 2026-12-02T22:30:49.661518+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:54:38.254179+00:00.'
+- date: 2026-12-02T22:30:50.188402+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:54:54.204426+00:00.'
+- date: 2026-12-02T22:30:53.590017+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-02T22:30:53.950381+00:00
+  author: automation
+  text: 'Automation rule ''Review blocked a third time: hand to mallox'' ran on DEV-990 after `lotar trust`: its run command was skipped at 2026-12-02T21:59:22.715445+00:00.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A854e76ed93496387f3f860318c3260da8a3165270252cc9d74c08e0873fc2cf2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e2352fcc7dc64535a562c85d7a2989e56bdaae48313157247f8b2b36dfb131
+description: |-
+  Found 2026-12-01 21:45 PST (LOCA-792, home-network repo): the lotar project's `agent worker` (pid 93819) and `lotar serve` (pid 93791) each run `ssh dyson sh -lc 't3 thread list --project …/lotar --json'` every 15-30 s, with no job on dyson and after its hours. `resumed::list_threads` (`crates/lotar-agent/src/services/agent_job_service/resumed.rs:188`) asks every `routed_hosts()` host on each pass. Each call reuses the Mac's ssh ControlMaster, so that master never reaches ControlPersist 1m, and dyson's idle poweroff (dyson-power) sees an ssh session or a running `t3` and stays on past 21:00.
+  Check: on dyson, watch the children of the Mac's sshd-session for 90 s (or `journalctl -u dyson-idle-shutdown` saying busy all evening); on the Mac, `ps` shows `ssh … dyson sh -lc 't3 thread list …'` with a lotar parent.
+  Done: lotar asks a host for threads only while a job it sent there, or its kept thread, lives on that host (and not outside the host's hours), so dyson idles 20 min after its last job and powers off. Related: Forward/Bridge `ssh -N` also go through ControlMaster auto, where a first `-N` forks a detached master that lotar can't stop; consider `ControlMaster=no`/`ControlPath=none` there as `agent_over_ssh` does.
+tags:
+- health
+- review-returned
+- review-returned-twice
+custom_fields:
+  finding: dyson-idle:thread-list-poll
+history:
+- at: 2026-12-02T05:46:09.375369+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T06:22:01.710302+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: Medium
+    new: High
+- at: 2026-12-02T08:20:30.652867+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T08:20:31.849377+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A854e76ed93496387f3f860318c3260da8a3165270252cc9d74c08e0873fc2cf2
+- at: 2026-12-02T08:26:40.169239+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:26:52.071507+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:11:57.448069+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:11:58.567712+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-797","DEV-901","DEV-941"]}'
+- at: 2026-12-02T21:12:03.670893+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-02T21:12:13.348809+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-02T21:33:00.285329+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:33:01.349845+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T21:33:01.943186+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:33:03.240002+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:33:04.558850+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e2352fcc7dc64535a562c85d7a2989e56bdaae48313157247f8b2b36dfb131
+- at: 2026-12-02T21:37:31.776159+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:37:49.152415+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:37:50.581132+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:38:09.463124+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:42:05.567614+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:42:13.678893+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-blocked
+- at: 2026-12-02T21:42:21.890028+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-returned, review-blocked
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-02T21:51:49.501608+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:51:50.275532+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-02T21:51:50.886627+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:51:51.882876+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:54:25.140428+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:54:39.170421+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:54:40.846414+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-02T21:54:55.519665+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:59:15.519352+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:59:16.123491+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-02T21:59:22.570627+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: health, review-returned, review-returned-twice, review-blocked
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-02T21:59:23.031253+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:19.915607+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:23.232479+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:23.785776+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:24.323233+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:24.846687+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:46.756653+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:47.462006+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:48.007326+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:49.661518+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:50.188402+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:53.590017+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:53.950381+00:00
+  actor: automation
+  changes:
+  - field: comment_added

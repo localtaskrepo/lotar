@@ -1,12 +1,14 @@
 title: DEV backlog links to deleted tickets and to local TEST scenario tasks
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-light-after-claude'
+assignee: mallox
 created: 2026-12-01T16:34:22.516822+00:00
-modified: 2026-12-01T16:38:35.602554+00:00
+modified: 2026-12-03T02:55:45.538725+00:00
 relationships:
+  depends_on:
+  - DEV-988
   related:
   - DEV-138
   - DEV-277
@@ -29,6 +31,9 @@ relationships:
   - DEV-971
   - TEST-1
   - TEST-2
+  - DEV-950
+  - DEV-988
+  - DEV-991
 comments:
 - date: 2026-12-01T16:38:21.454440+00:00
   author: claude
@@ -54,6 +59,911 @@ comments:
       result: not_run
       reason: no code changed
     next: Review, then merge; the merge agent reruns the check
+- date: 2026-12-01T21:13:18.579214+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261201T211313.892Z-101 (review-light-after-claude) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261201T211313.892Z-101 why.'
+- date: 2026-12-02T07:47:48.140078+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-968` onto `main` conflicts in `.tasks/DEV/277.yml`, `.tasks/DEV/581.yml`, `.tasks/DEV/618.yml`; lotar aborted the rebase, `agent/DEV-968` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-02T08:17:24.742403+00:00
+  author: automation
+  text: Waited 30 min for the machine's check lock, held by lotar's merge checks of DEV-138 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-138 (pid 93819), since 07:30 UTC; the merge agent starts now.
+- date: 2026-12-02T08:22:00.549198+00:00
+  author: claude
+  text: |-
+    Not merged: `test:agent` fails on main's own test, not on this branch.
+
+    - Rebased onto main as `abe16eb5d`. In `.tasks/DEV/277.yml`, `581.yml` and `618.yml`, main had added a back-link to DEV-968 and the branch had removed a dangling link. I kept main's link and dropped the dangling one.
+    - `npm ci` and `lint:agent` passed.
+    - `test:agent` failed on `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket` (expected `Done`, got `Merging`). Running it alone fails the same way. `8863f0822` (DEV-950) changed "Merge agent lifecycle" to keep `Merging` plus `live-pending`, and the test still expects `Done`. This is already tracked in DEV-988 (Reviewing) and DEV-991.
+    - The branch only deletes lines in ticket YAML (42 files) and touches no code or `automation.yml`.
+    - `task relationships check` on the rebased branch still shows 2 `missing` errors. They come from `.tasks/DEV/968.yml` on main: filing and editing this ticket linked the two scenario tickets again through mention linking (DEV-970). After landing, remove those 2 links from DEV-968 with `task relationships remove`.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: dev892_release_merge_done_test fails on main too (DEV-988)
+    - command: npm run -s smoke
+      result: not_run
+      reason: test:agent failed first
+    next: Land after DEV-988 makes main's test:agent pass, or on the owner's OK
+- date: 2026-12-02T08:22:01.792749+00:00
+  author: claude
+  text: |-
+    test:agent fails on main's stale dev892 test (DEV-988), not on this ticket-data-only branch. Land it now or wait for DEV-988?
+
+    Options:
+    - wait: Wait for DEV-988, then rerun the merge (recommended)
+    - land: Land now; the failure isn't from this branch
+  question:
+    options:
+    - key: wait
+      label: Wait for DEV-988, then rerun the merge
+    - key: land
+      label: Land now; the failure isn't from this branch
+    recommended: wait
+- date: 2026-12-02T08:28:04.991037+00:00
+  author: triage
+  text: |-
+    Waits for DEV-988 (red main: stale dev892 test); it continues when that is done.
+
+    - Infrastructure rule, owner 2026-11-15 (`docs/decisions/2026-11-12-inbox-triage.md` family): main's checks red is not this branch's fault, so no question for him.
+    - A merge job doesn't land a branch whose checks fail: the answer is `wait`.
+- date: 2026-12-02T08:28:09.458958+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-02T08:28:13.455480+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-02T08:31:26.860588+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:31:26.989571+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:39:49.992993+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 is not on main and waits for DEV-988 (red main, in Reviewing). Retrying now would fail the same way; the merge runs again once DEV-988 is done (earlier answer: wait, comment 7).
+  answer:
+    to: 2026-12-02T08:31:26.989571+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 is not on main and waits for DEV-988 (red main, in Reviewing). Retrying now would fail the same way; the merge runs again once DEV-988 is done (earlier answer: wait, comment 7).'
+- date: 2026-12-02T08:40:55.654215+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:40:56.166872+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T08:43:42.968763+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, stale dev892 test); same answer as comment 12 and the earlier answer wait (comment 7). The merge runs again once DEV-988 is done.
+  answer:
+    to: 2026-12-02T08:40:56.166872+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, stale dev892 test); same answer as comment 12 and the earlier answer wait (comment 7). The merge runs again once DEV-988 is done.'
+- date: 2026-12-02T08:47:35.920039+00:00
+  author: triage
+  text: |-
+    Answer: wait (Wait for DEV-988, then rerun the merge)
+
+    Wait for DEV-988 (red main, stale dev892 test); same as comment 7. The merge runs again once it is done.
+  answer:
+    to: 2026-12-02T08:22:01.792749+00:00
+    choice:
+    - wait
+    note: Wait for DEV-988 (red main, stale dev892 test); same as comment 7. The merge runs again once it is done.
+- date: 2026-12-02T08:47:37.645705+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-02T08:47:39.747068+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-02T08:53:42.449065+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T08:53:42.543253+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T10:00:45.340370+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, in Reviewing); same answer as comments 12 and 15. The merge runs again once DEV-988 is done.
+  answer:
+    to: 2026-12-02T08:53:42.543253+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, in Reviewing); same answer as comments 12 and 15. The merge runs again once DEV-988 is done.'
+- date: 2026-12-02T10:12:19.672802+00:00
+  author: triage
+  text: Waits for DEV-988 (red main, Reviewing); the live-wait answer (comment 21) already stands and the merge reruns once DEV-988 is done. Nothing needs the owner.
+- date: 2026-12-02T10:12:20.927183+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-02T10:12:21.892668+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-02T11:22:35.628159+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T11:22:35.736125+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T11:22:56.275953+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, in Reviewing); same answer as comments 12, 15 and 21. The merge runs again once DEV-988 is done.
+  answer:
+    to: 2026-12-02T11:22:35.736125+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, in Reviewing); same answer as comments 12, 15 and 21. The merge runs again once DEV-988 is done.'
+- date: 2026-12-02T15:27:26.970781+00:00
+  author: triage
+  text: |-
+    Waits for DEV-988 (red main, Reviewing); nothing needs the owner.
+
+    - The last open question (live step, comment 26) was already answered `live-wait` in comment 27; `agent/DEV-968` is not on main yet.
+    - It is data-only (ticket YAML) and the merge reruns once DEV-988 is done (earlier answer `wait`, comment 7).
+    - After landing: remove the 2 TEST links from DEV-968 with `task relationships remove` (comment 5).
+- date: 2026-12-02T15:27:28.256931+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-02T15:27:29.334972+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-02T15:30:46.853605+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T15:30:46.998864+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T15:31:03.891368+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, stale dev892 test); same answer as comments 12, 15, 21 and 27. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T15:30:46.998864+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, stale dev892 test); same answer as comments 12, 15, 21 and 27. The merge reruns once DEV-988 is done.'
+- date: 2026-12-02T16:02:56.013098+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-988 (red main); nothing needs the owner.
+
+    - The branch `agent/DEV-968` only waits for DEV-988 (Reviewing); the merge reruns when it is done.
+    - Cleared the owner as assignee. After landing: remove the 2 TEST links from DEV-968 with `task relationships remove` (comment 5).
+- date: 2026-12-02T16:02:57.409290+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-02T16:02:58.402876+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-02T16:05:18.162134+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:05:18.273865+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:06:17.996682+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, stale dev892 test); same answer as comments 12, 15, 21, 27 and 33. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T16:05:18.273865+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, stale dev892 test); same answer as comments 12, 15, 21, 27 and 33. The merge reruns once DEV-988 is done.'
+- date: 2026-12-02T16:14:31.034315+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-988 (red main); nothing needs the owner.
+
+    - The live-step question (comment 38) is answered `live-wait` (comment 39); `agent/DEV-968` is not on main and merges once DEV-988 is done.
+    - Set Blocked and cleared the owner as assignee again; after landing, remove the 2 TEST links from DEV-968 (comment 5).
+- date: 2026-12-02T16:14:32.364225+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-02T16:14:33.308635+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-02T16:15:52.980929+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:15:53.140176+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:18:18.161740+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as comments 12, 15, 21, 27, 33 and 39. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T16:15:53.140176+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as comments 12, 15, 21, 27, 33 and 39. The merge reruns once DEV-988 is done.'
+- date: 2026-12-02T16:23:19.230984+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:23:19.318874+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:23:35.292650+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as comments 12, 15, 21, 27, 33, 39 and 45. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T16:23:19.318874+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as comments 12, 15, 21, 27, 33, 39 and 45. The merge reruns once DEV-988 is done.'
+- date: 2026-12-02T16:25:18.676816+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:25:18.802986+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T16:25:39.291181+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as comments 12, 15, 21, 27, 33, 39, 45 and 48. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T16:25:18.802986+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as comments 12, 15, 21, 27, 33, 39, 45 and 48. The merge reruns once DEV-988 is done.'
+- date: 2026-12-02T16:32:39.488113+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T16:32:39.608630+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T20:35:21.458617+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-988 (red main); continues when it is done.
+
+    - Work is finished (comment 1); only the merge waits: `agent/DEV-968` can't integrate while `npm run -s test:agent` fails on main.
+    - DEV-988 (the fix) is in Reviewing; it already blocks this ticket.
+    - The live-step question came back 9 times with the same answer (live-wait); setting Blocked stops the loop.
+- date: 2026-12-02T20:35:23.470980+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-02T20:35:24.594122+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-02T20:36:24.174413+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T20:36:24.353291+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T20:37:01.630444+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 12, 15, 21, 27, 33, 39, 45, 48 and 51. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T20:36:24.353291+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 12, 15, 21, 27, 33, 39, 45, 48 and 51. The merge reruns once DEV-988 is done.'
+- date: 2026-12-02T20:47:54.623368+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 12, 15, 21, 27, 33, 39, 45, 48, 51 and 59. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T16:32:39.608630+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 12, 15, 21, 27, 33, 39, 45, 48, 51 and 59. The merge reruns once DEV-988 is done.'
+- date: 2026-12-02T20:50:25.309137+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T20:50:25.464419+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T20:51:20.155903+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as comments 12, 15, 21, 27, 33, 39, 45, 48, 51, 59 and 60. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T20:50:25.464419+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as comments 12, 15, 21, 27, 33, 39, 45, 48, 51, 59 and 60. The merge reruns once DEV-988 is done.'
+- date: 2026-12-02T20:56:55.719571+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T20:56:55.841514+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-02T20:57:25.517307+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 12, 15, 21 and later. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T20:56:55.841514+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 12, 15, 21 and later. The merge reruns once DEV-988 is done.'
+- date: 2026-12-02T21:04:09.772310+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-02T21:04:23.906621+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T01:32:05.632519+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-02T21:04:23.906621+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T01:40:21.573815+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T01:40:21.804750+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T01:41:11.460792+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T01:40:21.804750+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T01:46:37.314812+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T01:46:37.413126+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T01:47:08.969741+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T01:46:37.413126+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T01:52:20.557366+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T01:52:20.724477+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T01:52:50.502242+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T01:52:20.724477+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T02:02:38.905048+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-988 (red main); nothing needs the owner.
+
+    - Live-step question (comment 77) is answered `live-wait` (comment 78); `agent/DEV-968` merges once DEV-988 (Reviewing) is done.
+    - Same as INBOX-2299 (done): nothing new to decide.
+- date: 2026-12-03T02:02:40.313235+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-03T02:02:41.416940+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-03T02:06:35.245857+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T02:06:35.403119+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T02:07:06.462179+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 66 to 78. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T02:06:35.403119+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 66 to 78. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T02:22:05.584509+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T02:22:05.682339+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T02:22:42.334194+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 66 to 83. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T02:22:05.682339+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 66 to 83. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T02:37:38.780306+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-988 (red main, Reviewing); nothing needs the owner.
+
+    - The live-step question (comment 86) is answered `live-wait` (comment 87); `agent/DEV-968` merges once DEV-988 is done.
+    - Set Blocked and cleared the owner as assignee again (same as comments 34, 40, 54).
+- date: 2026-12-03T02:37:40.188459+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-03T02:37:41.353384+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-03T02:41:20.414831+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T02:41:20.580157+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T02:41:51.245177+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 87 and earlier. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T02:41:20.580157+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as comments 87 and earlier. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T02:41:54.210398+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-988 (red main, Reviewing); nothing needs the owner.
+
+    - Live-step question answered `live-wait`; `agent/DEV-968` merges once DEV-988 is done.
+    - Set Blocked and cleared the owner as assignee again.
+- date: 2026-12-03T02:41:55.930763+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-03T02:41:57.245739+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-968 yet. DEV-968 waits for DEV-988.'
+- date: 2026-12-03T02:46:37.674083+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T02:46:37.823273+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T02:46:58.588451+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T02:46:37.823273+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main, Reviewing); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T02:51:42.609960+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T02:51:43.876600+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-03T02:52:13.777813+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.
+  answer:
+    to: 2026-12-03T02:51:43.876600+00:00
+    choice:
+    - live-wait
+    note: 'Not integrated yet: agent/DEV-968 waits for DEV-988 (red main); same answer as the earlier live-wait comments. The merge reruns once DEV-988 is done.'
+- date: 2026-12-03T02:55:45.008469+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main
+- date: 2026-12-03T02:55:45.177104+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A965b8c219beeac72fcddfff62d3b2b09e86a195e30b59b50d808375cbddbf0cb
 description: |-
@@ -67,6 +977,8 @@ description: |-
 tags:
 - health
 - small-diff
+- live-pending
+- waits
 custom_fields:
   finding: relationships:dev-backlog
 history:
@@ -141,3 +1053,995 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
+- at: 2026-12-01T21:13:18.221913+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, job-paused
+- at: 2026-12-01T21:13:18.579214+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T03:48:14.032964+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@review-light'
+- at: 2026-12-02T04:52:04.104747+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+- at: 2026-12-02T07:47:48.140078+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:17:24.742403+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:22:00.549198+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:22:01.128604+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2"]}'
+    new: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2","DEV-950","DEV-988","DEV-991"]}'
+- at: 2026-12-02T08:22:01.792749+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:22:08.546072+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff, job-paused
+    new: health, small-diff, live-pending
+- at: 2026-12-02T08:22:08.606568+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-02T08:28:00.425543+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2","DEV-950","DEV-988","DEV-991"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","TEST-1","TEST-2","DEV-950","DEV-988","DEV-991"]}'
+- at: 2026-12-02T08:28:01.476844+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:28:04.991037+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:07.135282+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:28:09.458958+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:13.455480+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:28:21.862571+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T08:31:26.860588+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:31:26.989571+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:31:27.545214+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T08:31:27.718798+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:39:49.992993+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:39:54.579205+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:40:03.550539+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T08:40:55.654215+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:40:56.166872+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:40:56.653615+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T08:40:56.957803+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T08:43:42.968763+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:47:35.920039+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:47:36.758984+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T08:47:37.592635+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T08:47:37.645705+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:47:39.747068+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:53:42.449065+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:53:42.543253+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:53:42.648562+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T08:53:42.768955+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T10:00:45.340370+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:12:19.672802+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:12:20.529657+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T10:12:20.893023+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T10:12:20.927183+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:12:21.892668+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:12:22.255056+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-02T11:16:57.590393+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-02T11:16:59.307230+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff, live-pending, waits
+- at: 2026-12-02T11:22:35.628159+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:22:35.736125+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T11:22:35.856510+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T11:22:35.984272+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T11:22:56.275953+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:27:26.970781+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:27:27.806403+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T15:27:28.212681+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T15:27:28.256931+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:27:29.334972+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:30:46.853605+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:30:46.998864+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T15:30:47.216841+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-02T15:30:47.352298+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T15:31:03.891368+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:02:53.865632+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:02:56.013098+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:02:57.017309+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T16:02:57.409290+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:02:58.402876+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:03:02.848458+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T16:05:18.162134+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:05:18.273865+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:05:18.507060+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T16:05:18.862671+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:06:17.996682+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:14:29.120143+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:14:31.034315+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:14:31.994008+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T16:14:32.364225+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:14:33.308635+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:14:38.009999+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T16:15:52.980929+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:15:53.140176+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:15:53.320570+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T16:15:53.513802+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:18:18.161740+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:18:18.716512+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:18:20.653893+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: none
+- at: 2026-12-02T16:23:19.230984+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:23:19.318874+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:23:19.433805+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: none
+    new: mallox
+- at: 2026-12-02T16:23:19.552829+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:23:35.292650+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:23:35.686285+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:25:18.676816+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:25:18.802986+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:25:19.082269+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T16:25:39.291181+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:25:43.249515+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T16:25:49.593529+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T16:32:39.488113+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:32:39.608630+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T16:32:40.158547+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T16:32:40.378781+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T20:35:18.578924+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T20:35:21.458617+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:35:22.490743+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-02T20:35:23.470980+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:35:24.594122+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:35:29.010040+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T20:36:24.174413+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:36:24.353291+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:36:24.994282+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T20:36:25.311904+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T20:37:01.630444+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:47:54.623368+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:47:55.062187+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T20:48:00.277585+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T20:50:25.309137+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:50:25.464419+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:50:25.773970+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T20:50:25.953526+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T20:51:20.155903+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:51:20.567615+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T20:56:55.719571+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:56:55.841514+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:56:56.085186+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-02T20:57:25.517307+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-02T20:57:25.969349+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-02T20:57:37.916259+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-02T21:04:09.772310+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:04:23.906621+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T21:05:05.919711+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-02T21:07:08.598600+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T01:32:05.632519+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:32:06.725632+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T01:33:32.922874+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-03T01:40:21.573815+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:40:21.804750+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:40:22.056108+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-03T01:40:22.433494+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T01:41:11.460792+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:41:12.158757+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T01:41:21.883047+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-03T01:46:37.314812+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:46:37.413126+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:46:37.528617+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-03T01:46:37.663691+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T01:47:08.969741+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:47:16.742727+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T01:52:20.557366+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:52:20.724477+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:52:20.906110+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T01:52:50.502242+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:02:36.618829+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T02:02:38.905048+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:02:39.901694+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T02:02:40.313235+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:02:41.416940+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:06:35.245857+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:06:35.403119+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:06:35.617406+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T02:06:35.806538+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T02:07:06.462179+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:16:52.369399+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T02:17:01.495125+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-03T02:22:05.584509+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:22:05.682339+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:22:05.853435+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-03T02:22:06.038397+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T02:22:42.334194+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:37:36.584219+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T02:37:38.780306+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:37:39.788460+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T02:37:40.188459+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:37:41.353384+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:41:20.414831+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:41:20.580157+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:41:20.731959+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T02:41:20.875562+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T02:41:51.245177+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:41:51.704380+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T02:41:54.210398+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:41:55.491654+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T02:41:55.930763+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:41:57.245739+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:46:37.674083+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:46:37.823273+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:46:38.021691+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T02:46:38.320819+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T02:46:58.588451+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:46:59.312032+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T02:47:13.600359+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-03T02:51:42.609960+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:51:43.876600+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:51:44.726855+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-03T02:51:46.096781+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T02:52:13.777813+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:52:14.219791+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T02:52:22.812912+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-03T02:55:45.008469+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:55:45.177104+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:55:45.353384+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-03T02:55:45.538725+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded

@@ -1,16 +1,54 @@
 title: Release v0.16.6
-status: Todo
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: codex
-assignee: mallox
+assignee: '@review-after-claude'
 created: 2026-11-30T22:19:22.462510+00:00
-modified: 2026-12-01T19:08:58.549425+00:00
+modified: 2026-12-03T03:17:13.675995+00:00
 relationships:
   blocks:
   - DEV-975
+  - DEV-950
   related:
   - DEV-958
+comments:
+- date: 2026-12-03T02:26:06.276615+00:00
+  author: triage
+  text: |-
+    Handed to @fix: a patch release needs no OK from the owner.
+
+    - "Patch level updates can always be done" (owner 2026-11-22, `docs/decisions/2026-11-22-releases.md` in standards).
+    - DEV-950 (merged, `8863f0822`) waits on `v0.16.6` installed; the installed lotar is `0.16.5`.
+- date: 2026-12-03T03:17:02.293395+00:00
+  author: claude
+  text: |-
+    Version bump to 0.16.6 committed on `agent/DEV-960`; ready for the merge.
+
+    - Waiting tickets: DEV-950 is on main (`8863f0822`); DEV-975 needs only the installed release.
+    - Added DEV-950 to release record 0.16.6 (`lotar release add 0.16.6 DEV-950`, in `.tasks/@releases` of the main checkout).
+    - Only other commits since `v0.16.5` are STD-423, STD-474 and standards config copies: no DEV tickets.
+    - `Cargo.toml` workspace version and the five `=0.16.6` pins changed, `Cargo.lock` by `cargo update -w`.
+    - Tag, release workflow, install and closing come after the merge: no push from this job.
+  report:
+    commits:
+    - hash: 42b4a02ac
+      what: bump workspace crates and Cargo.lock to 0.16.6
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo run -- --version
+      result: passed
+      reason: prints lotar 0.16.6
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'After the merge lands on main: wait for QA green on that commit, then git tag -s v0.16.6 -m v0.16.6, push the tag, lotar release release 0.16.6, check the Release workflow, brew upgrade lotar, close this ticket, open Release v0.16.7'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4891389de1a57fe23b04815b94efea2c2ec2b9474b18656eaf1b00a4b8e34d38
 releases:
 - 19
 description: |-
@@ -40,3 +78,43 @@ history:
   - field: relationships
     old: '{"related":["DEV-958"]}'
     new: '{"blocks":["DEV-975"],"related":["DEV-958"]}'
+- at: 2026-12-01T19:52:28.484231+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975"],"related":["DEV-958"]}'
+    new: '{"blocks":["DEV-975","DEV-950"],"related":["DEV-958"]}'
+- at: 2026-12-03T02:26:06.276615+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:26:07.512734+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T03:14:33.726204+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T03:14:35.327046+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4891389de1a57fe23b04815b94efea2c2ec2b9474b18656eaf1b00a4b8e34d38
+- at: 2026-12-03T03:17:02.293395+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:17:13.675995+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

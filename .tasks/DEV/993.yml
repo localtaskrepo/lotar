@@ -1,0 +1,96 @@
+title: 'config validate: a misplaced or misspelled key on an automation rule or in a field condition is ignored without an error'
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-02T08:46:30.482092+00:00
+modified: 2026-12-02T10:01:35.939054+00:00
+relationships:
+  depends_on:
+  - DEV-974
+  related:
+  - DEV-974
+  - DEV-988
+comments:
+- date: 2026-12-02T10:01:24.638998+00:00
+  author: claude
+  text: |-
+    Waits for DEV-974: this fix builds on its change, which isn't on main yet.
+
+    - DEV-974's commit `8eab2f76c` (branch `agent/DEV-974`) replaces the untagged `AutomationRuleSet` parse in `crates/lotar-agent/src/automation/types.rs` so serde's real error (key, path, line) gets through. On main, any new `deny_unknown_fields` on `AutomationRule`, the `rules:` form or `AutomationFieldConditionMap` would still print only "did not match any variant of untagged enum".
+    - Both tickets also add tests to `crates/lotar-lib/tests/config_validate_integration_test.rs`, so doing this now would conflict with DEV-974.
+    - DEV-974 itself waits for DEV-988 (main's red `dev892_release_merge_done_test`).
+    - Next: once DEV-974 is on main, add `deny_unknown_fields` to the three types (the field-condition map is untagged too, so check its error names the key), then run the ticket's scratch check and the targeted test.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dcb484e33890702d77b7dc6fb10a8598a5beb973aa4fee78d94262f5d94aec9
+description: |-
+  Found reviewing DEV-974. Since DEV-974, validate reports unknown keys inside typed conditions (`when.comment`, `when.current.questions`) with path and line. These are still accepted as valid without a word:
+
+  - a key on the rule itself, e.g. `current:` next to `when:` instead of under it (`AutomationRule` has no `deny_unknown_fields`)
+  - a stray key beside `rules:` (`RulesForm` in `crates/lotar-agent/src/automation/types.rs`)
+  - a typo inside a field condition, e.g. `status: { equls: x }` (`AutomationFieldConditionMap`, untagged)
+
+  Check: a scratch workspace with each case in `.tasks/automation.yml`, `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT lotar config validate --global`.
+
+  ## Done when
+
+  - [ ] Each case above fails validate with the key, its path and the file line.
+  - [ ] Existing files written by lotar (`to_canonical_yaml`) and the repo's `.tasks/automation.yml` still load.
+  - [ ] A test in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers the three cases.
+tags:
+- health
+- waits
+custom_fields:
+  finding: config-validate:automation-unknown-keys
+history:
+- at: 2026-12-02T08:46:31.640583+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-974"]}'
+- at: 2026-12-02T08:46:32.026717+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T10:00:08.656748+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T10:00:09.739383+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dcb484e33890702d77b7dc6fb10a8598a5beb973aa4fee78d94262f5d94aec9
+- at: 2026-12-02T10:01:23.904340+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-974"]}'
+    new: '{"depends_on":["DEV-974"],"related":["DEV-974"]}'
+- at: 2026-12-02T10:01:24.592672+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-02T10:01:24.638998+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T10:01:24.971747+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-974"],"related":["DEV-974"]}'
+    new: '{"depends_on":["DEV-974"],"related":["DEV-974","DEV-988"]}'
+- at: 2026-12-02T10:01:35.939054+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

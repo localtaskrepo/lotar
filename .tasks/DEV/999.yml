@@ -1,0 +1,80 @@
+title: 'CPU gate: skip the load sample when max_load_per_core is zero'
+status: Blocked
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-02T21:16:06.519638+00:00
+modified: 2026-12-02T22:52:20.079979+00:00
+relationships:
+  depends_on:
+  - DEV-978
+  related:
+  - DEV-978
+comments:
+- date: 2026-12-02T22:52:09.698977+00:00
+  author: codex
+  text: |-
+    Waiting for DEV-978 to land the CPU gate.
+
+    - Confirmed `agent/DEV-978` calls `read_load()` unconditionally in `crates/lotar-agent/src/services/memory_gate.rs`. The assigned branch and `main` have no CPU load probe or `max_load_per_core` setting.
+    - Added DEV-978 as a prerequisite and tagged this ticket `waits`. No code changes or tests ran.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent memory_gate
+      result: not_run
+      reason: CPU probe is on agent/DEV-978
+    - command: npm run lint:agent
+      result: not_run
+      reason: no source changes
+    next: After DEV-978 lands, add a regression that observes the load probe being skipped at zero while memory pressure still holds jobs.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab210809044e6852c403de003426c18e7cf0e003308291d2ac23a77f8a913c780
+description: |-
+  Found in review of `390798faf`: `docs/help/config-reference.md` says `agent.memory_gate.max_load_per_core: 0` turns the load reading off, but `crates/lotar-agent/src/services/memory_gate.rs:400` still samples load, including a new sysctl subprocess on macOS. The decision ignores the sample afterward.
+
+  Done when zero skips the load probe while keeping the memory gate active, with a focused test. The disabled threshold already suppresses CPU holds.
+tags:
+- health
+- waits
+custom_fields:
+  finding: cpu-gate:disabled-load-sample
+history:
+- at: 2026-12-02T21:16:11.416249+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T22:51:27.006665+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:51:29.166347+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab210809044e6852c403de003426c18e7cf0e003308291d2ac23a77f8a913c780
+- at: 2026-12-02T22:52:00.741248+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-978"]}'
+    new: '{"depends_on":["DEV-978"],"related":["DEV-978"]}'
+- at: 2026-12-02T22:52:09.650399+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-02T22:52:09.698977+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:52:20.079979+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

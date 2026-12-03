@@ -1,0 +1,449 @@
+title: lotar add in INBOX held standards' STD task lock for about 5 minutes
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-02T21:06:40.477007+00:00
+modified: 2026-12-03T03:15:26.342806+00:00
+relationships:
+  depends_on:
+  - DEV-988
+  related:
+  - DEV-1009
+  - DEV-643
+  - DEV-727
+  - DEV-823
+  - DEV-989
+  - DEV-950
+  - DEV-972
+  - DEV-988
+comments:
+- date: 2026-12-02T22:21:34.472685+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' skipped on DEV-996. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:21:36.056881+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' skipped on DEV-996. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:21:37.679038+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' skipped on DEV-996. Skipped its run command: this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI). The rule''s other actions applied. `lotar trust` runs it then, unless the rule''s run command changes before.'
+- date: 2026-12-02T22:23:50.026654+00:00
+  author: codex
+  text: |-
+    Reproduced the cross-project lock on a recurring INBOX finding.
+
+    - Replayed `lotar add --finding inbox:QIS-230 --project INBOX` in a temporary copy of the standards backlog and confirmed with `lsof` that it opened `STD/.task.lock`.
+    - The command returned `recurred`. I’ll add coverage for recurrence and the external ticket ID in the description.
+- date: 2026-12-02T22:30:19.488393+00:00
+  author: codex
+  text: |-
+    Recurring INBOX findings now leave the STD task lock available.
+
+    - `c03bf2617` scopes creation and mention links to the projects they can write. Pending recovery and move aliases retain the full lock set.
+    - The regression reproduced the busy-lock error. Replaying `lotar add --finding inbox:QIS-230 --project INBOX` in a copy of the standards backlog returned `recurred` with the prior INBOX ticket linked. `lsof` and 73 lock probes found no STD lock held by the patched command.
+    - `npm run lint:agent` and 159 targeted Rust tests passed. Merge runs the full suites.
+    - Filed DEV-1009 for the Rust test runner’s separate `--no-fail-fast` error.
+  report:
+    commits:
+    - hash: c03bf2617
+      what: Scope related-link transactions to the projects they can write
+    checks:
+    - command: Recurring finding lock regression on base
+      result: failed
+      reason: reproduced the STD lock contention before the fix
+    - command: Targeted Rust nextest checks
+      result: passed
+      reason: 159 tests across CLI, storage transactions and relationship services
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check
+      result: passed
+    - command: Standards INBOX finding replay with lsof and flock
+      result: passed
+      reason: isolated backlog copy, no STD lock on the patched build
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite reserved for merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite reserved for merge
+    next: Review c03bf2617, then run the merge checks and replay the finding from main
+- date: 2026-12-02T22:31:19.537085+00:00
+  author: automation
+  text: 'Automation rule ''Jobs: set up the worktree'' ran on DEV-996 after `lotar trust`: its run command was skipped at 2026-12-02T22:21:33.935504+00:00.'
+- date: 2026-12-02T22:31:20.273355+00:00
+  author: automation
+  text: 'Automation rule ''Health: fix agent lifecycle'' ran on DEV-996 after `lotar trust`: its run command was skipped at 2026-12-02T22:21:35.582817+00:00.'
+- date: 2026-12-02T22:31:20.842291+00:00
+  author: automation
+  text: 'Automation rule ''Record the review author'' ran on DEV-996 after `lotar trust`: its run command was skipped at 2026-12-02T22:21:37.118079+00:00.'
+- date: 2026-12-03T01:39:36.981082+00:00
+  author: claude
+  text: |-
+    Review: passed. `c03bf2617` meets "Done when": a recurring INBOX finding no longer takes the STD lock, and both new tests fail on main.
+
+    - Read: the diff, the ticket and comments #4–#5, DEV-1009, AGENTS.md, and recent main commits to the touched files (DEV-823 journal, DEV-727, DEV-643). The branch is on top of main.
+    - Lock safety: projects are chosen after the sprints coordinator lock is taken, and moves take that lock too, so a move stub can't appear between choosing and locking. A pending journal or a moved ID still locks every project. A write outside the locked projects is refused (`transaction.rs` `stage`), so it can't happen silently. Links other than `related` still use `begin_all`.
+    - Failing first: the two new tests on a detached `main` with only the test files copied in both failed (`STD/.task.lock is still busy`). On the branch they pass.
+    - Reran `npm run test:rust:agent -- -E 'test(/dev317_finding_report_test::/) | test(/dev16_dev7_relationship_automation_test::/) | test(/transaction/) | test(/relationship/)'`: 167 passed. `npm run lint:agent`: passed. `npm ci` (from repos.json): not run, `node_modules` was already present.
+    - Replay in a copy of the standards `.tasks` with STD locked and `INBOX-2226` set to Done: the brew build failed after 2.3 s on `STD/.task.lock is still busy`. The branch build returned `recurred` (INBOX-2242) after 7.3 s.
+    - Not explained: the original run took 5 minutes, and my replay took 7 s. The add still holds the sprints coordinator lock for its whole run. If the slowness comes back, moves and mention links in standards would wait on that lock, not on STD's. Not blocking, and no ticket filed.
+    - No stray files. Scratch worktree and copies removed. No tickets filed.
+- date: 2026-12-03T01:55:11.005120+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  73.635s] 2002/2740 tests run: 2001 passed, 1 failed, 0 skipped
+            FAIL [   0.123s] (1989/2740) lotar-lib::integration dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+      stdout ───
+
+        running 1 test
+        test dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket ... FAILED
+
+        failures:
+
+        failures:
+            dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1736 filtered out; finished in 0.10s
+
+      stderr ───
+
+        thread 'dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket' (8898393) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:41:5:
+        assertion `left == right` failed: ["Merge agent lifecycle"]
+          left: "Merging"
+         right: "Done"
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 738/2740 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebase onto `main` changed nothing (`c03bf26177ed`)
+    - Waited 13 min for the machine's check lock, held by lotar's merge checks of DEV-989 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-989 (pid 1307), since 01:30 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-03T02:07:38.208290+00:00
+  author: claude
+  text: |-
+    Not merged: one test fails, and it fails on main too, not because of this branch.
+
+    - Failing: `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket`. It expects a finished merge job to set Done, but main's `.tasks/DEV/automation.yml` keeps the ticket in Merging with tag `live-pending` (added in `8863f0822`, DEV-950). The branch `c03bf2617` changes nothing in automation.
+    - This is already tracked in [DEV-972](https://lotar.pyxzl.net/task/DEV-972) and [DEV-988](https://lotar.pyxzl.net/task/DEV-988), both Reviewing.
+    - Everything else passed on `c03bf2617`, which the rebase left unchanged: `npm run -s test:rust:agent -- -E 'not test(/dev892_release_merge_done_test::/)'` (2739 passed), `test:ui:agent`, `test:release`, `test:hooks`, `test:seed`, and `npm run -s smoke` (416 passed). lotar's merge had already passed `lint:agent`.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: lotar's merge, on c03bf2617
+    - command: npm run -s test:agent
+      result: failed
+      reason: only dev892_release_merge_done_test, which fails on main too (DEV-972, DEV-988); the rest passed
+    - command: npm run -s smoke
+      result: passed
+    next: Land after DEV-972/DEV-988 fix the test on main, or merge now on the owner's word
+- date: 2026-12-03T02:07:39.252470+00:00
+  author: claude
+  text: |-
+    DEV-996 passes every check except dev892_release_merge_done_test, which fails on main too (DEV-972/988 fix it). Wait for that fix, or merge now?
+
+    Options:
+    - wait: Merge after DEV-972/988 land (recommended)
+    - merge: Merge now despite the known failure
+  question:
+    options:
+    - key: wait
+      label: Merge after DEV-972/988 land
+    - key: merge
+      label: Merge now despite the known failure
+    recommended: wait
+- date: 2026-12-03T02:08:01.792932+00:00
+  author: triage
+  text: |-
+    Answer: wait (Merge after DEV-972/988 land)
+
+    Owner rule 'never skip tests' (~/.claude/CLAUDE.md) and the merge rule that a branch with failing checks doesn't land: wait for DEV-972/DEV-988 (both Reviewing) to fix the test on main, then merge.
+  answer:
+    to: 2026-12-03T02:07:39.252470+00:00
+    choice:
+    - wait
+    note: 'Owner rule ''never skip tests'' (~/.claude/CLAUDE.md) and the merge rule that a branch with failing checks doesn''t land: wait for DEV-972/DEV-988 (both Reviewing) to fix the test on main, then merge.'
+- date: 2026-12-03T03:11:55.841134+00:00
+  author: claude
+  text: |-
+    Waiting as answered: no change to the branch, merge after main's `dev892_release_merge_done_test` is fixed.
+
+    - Branch `agent/DEV-996` stays at `c03bf2617`; nothing to change or rerun now.
+    - [DEV-972](https://lotar.pyxzl.net/task/DEV-972) is Reviewing; [DEV-988](https://lotar.pyxzl.net/task/DEV-988) is HelpNeeded with you. One of them landing on main unblocks this merge.
+    - Back to HelpNeeded so no merge starts before then.
+- date: 2026-12-03T03:12:40.224512+00:00
+  author: triage
+  text: |-
+    Waits for DEV-988: the merge is held by `dev892_release_merge_done_test`, which fails on main.
+
+    - The owner already answered "wait" (comment #13); DEV-988 is the same question, open as INBOX-2466.
+    - DEV-996 is now Blocked on DEV-988 and continues when it is done.
+- date: 2026-12-03T03:12:41.677447+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-988. It starts once they are done.'
+- date: 2026-12-03T03:12:43.228403+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-996 yet. DEV-996 waits for DEV-988.'
+- date: 2026-12-03T03:15:25.706860+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-996` at `c03bf2617`)
+- date: 2026-12-03T03:15:25.892735+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af993510d4c3b9af30e03d0b7e247e4544fcb7341720e0ecff8be442ff8f18fed
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d410253b4078cb21d9413b58107198f741b4fb9ea5a4ef2392b38597b48069c
+description: 'Found 2026-12-02 (standards STD-448 job): pid 82103 ''lotar add QIS-230 ... --finding inbox:QIS-230 --project INBOX'', started by the scheduled ''node scripts/repos.ts --live --report'', held /Users/mallox/Development/standards/.tasks/STD/.task.lock for about 5 minutes in state R. Every ''lotar comment STD-...'' failed meanwhile with ''Storage lock ... still busy after 2 seconds''. Check: time ''lotar add --finding ... --project INBOX'' in standards and lsof the STD .task.lock while it runs. Done when: an add to one project holds no other project''s lock, or holds it only briefly, with a test.'
+tags:
+- health
+- live-pending
+custom_fields:
+  finding: lock:std-task-lock
+history:
+- at: 2026-12-02T21:06:42.025764+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T22:21:34.472685+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:21:35.367027+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:21:36.056881+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:21:37.679038+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:21:39.247398+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af993510d4c3b9af30e03d0b7e247e4544fcb7341720e0ecff8be442ff8f18fed
+- at: 2026-12-02T22:23:50.026654+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:19.488393+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:30:19.866292+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-1009"]}'
+- at: 2026-12-02T22:31:19.537085+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:20.273355+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:20.842291+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:31:39.501325+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-codex'
+- at: 2026-12-03T01:39:36.981082+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:39:39.243816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1009"]}'
+    new: '{"related":["DEV-1009","DEV-643","DEV-727","DEV-823"]}'
+- at: 2026-12-03T01:39:47.190737+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-03T01:55:11.005120+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:55:11.362709+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1009","DEV-643","DEV-727","DEV-823"]}'
+    new: '{"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989"]}'
+- at: 2026-12-03T02:07:38.208290+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:07:38.581886+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989"]}'
+    new: '{"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989","DEV-950","DEV-972","DEV-988"]}'
+- at: 2026-12-03T02:07:39.252470+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:07:46.327316+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-03T02:07:46.383336+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-03T02:08:01.792932+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:08:02.734759+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T03:11:29.258314+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T03:11:41.154197+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d410253b4078cb21d9413b58107198f741b4fb9ea5a4ef2392b38597b48069c
+- at: 2026-12-03T03:11:55.841134+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:12:04.883536+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-03T03:12:35.762663+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989","DEV-950","DEV-972","DEV-988"]}'
+    new: '{"depends_on":["DEV-988"],"related":["DEV-1009","DEV-643","DEV-727","DEV-823","DEV-989","DEV-950","DEV-972","DEV-988"]}'
+- at: 2026-12-03T03:12:37.113628+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-03T03:12:40.224512+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:12:41.234218+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-03T03:12:41.677447+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:12:43.228403+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:12:52.371198+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-03T03:15:25.706860+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:15:25.892735+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T03:15:26.087542+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-03T03:15:26.342806+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded

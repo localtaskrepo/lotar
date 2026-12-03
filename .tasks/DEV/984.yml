@@ -1,0 +1,74 @@
+title: Name the step a slow job end work waits on, from the first 'end work took' line
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-02T03:49:58.447130+00:00
+modified: 2026-12-02T08:12:00.871546+00:00
+relationships:
+  depends_on:
+  - DEV-969
+  related:
+  - DEV-969
+comments:
+- date: 2026-12-02T08:11:49.870606+00:00
+  author: claude
+  text: |-
+    Waits: DEV-969's slow end-work log lines aren't on main or released yet, so there is no line to read.
+
+    - DEV-969 is Blocked (its merge failed on `npm run -s test:agent`); `grep -rl "The job's end work" crates/` finds nothing on `main` (`f1cad40c7`), the installed build is `lotar 0.16.5`.
+    - Added depends-on DEV-969 and tag `waits`. Next: once DEV-969 is released and a merge job's end work runs slow again, `grep -l "The job's end work" <logs dir>/*.jsonl` on the merge workers names the step.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc8ec4776679fbe65806a37290ddca2f22a00a7e7f6917cf339df20075aa70b2
+description: |-
+  Found in the DEV-969 review: DEV-969 adds log lines for slow end work (`crates/lotar-agent/src/services/agent_job_service/end_work.rs`) but couldn't name what job `job-20261201T160035.450Z-50`'s end work waited on for about 13 min. Its first "Done when" item stays open until a slow end work happens again.
+
+  ## Check
+
+  - After DEV-969 is released: `grep -l "The job's end work" <logs dir>/*.jsonl` (or `lotar agent logs <job>`) on the workers that run merge jobs.
+  - A line `The job's end work still runs <step> after 5m00s.` or `The job's end work took <d>: <step> <d>, ...` names the step.
+
+  ## Done when
+
+  - [ ] The step is named from such a line, and it ends or times out instead of holding the job's thread for minutes.
+tags:
+- agents
+- waits
+history:
+- at: 2026-12-02T03:49:59.682333+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T03:50:05.555685+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-02T08:11:34.923202+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc8ec4776679fbe65806a37290ddca2f22a00a7e7f6917cf339df20075aa70b2
+- at: 2026-12-02T08:11:48.994438+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-969"]}'
+    new: '{"depends_on":["DEV-969"],"related":["DEV-969"]}'
+- at: 2026-12-02T08:11:49.756538+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents
+    new: agents, waits
+- at: 2026-12-02T08:11:49.870606+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-02T08:12:00.871546+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked

@@ -1,0 +1,167 @@
+title: 'Jobs API: mark a job stalled or orphaned (its process died), so a status page needn''t work it out'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-02T21:39:02.300975+00:00
+modified: 2026-12-03T01:52:56.644680+00:00
+relationships:
+  related:
+  - DEV-944
+  - DEV-997
+  - DEV-1013
+comments:
+- date: 2026-12-02T22:43:24.495144+00:00
+  author: codex
+  text: |-
+    The regression reproduced the missing orphan marker, and the API now reports both signals.
+
+    - `orphaned_since` uses the last logged activity or registry start. The watch records `stalled_since` at timeout. Both are optional alongside `status`.
+    - The takeover and stall events travel through the existing log follower. DEV-997 has the shared snapshot integration point.
+    - Running targeted route, watcher and event checks plus lint.
+- date: 2026-12-02T22:46:31.719438+00:00
+  author: codex
+  text: |-
+    Jobs now report orphan and stall timestamps, ready for review.
+
+    - `orphaned_since` uses the last logged activity or registry start. It clears on takeover or a final status. `agent_job_orphaned` records the takeover time.
+    - `stalled_since` comes from `agent_job_stalled` at the profile timeout and survives log reload after failure.
+    - Signed commit `ca4d22bf8`. Fourteen targeted tests, `npm run lint:agent` and contract checks passed. Full suites wait for the merge job.
+    - For DEV-997 integration, use the same snapshot helpers for each served folder.
+  report:
+    commits:
+    - hash: ca4d22bf8
+      what: report orphan and stall times in the Jobs API and emit job events
+    checks:
+    - command: cargo nextest run --cargo-profile dev (jobs routes, watch, takeover, SSE, log follower, timeline)
+      result: passed
+      reason: 14 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check
+      result: passed
+    - command: AgentJob contract consistency check
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: reserved for merge
+    - command: npm run test:smoke:agent
+      result: not_run
+      reason: reserved for merge
+    next: Review ca4d22bf8, then run the merge gates
+- date: 2026-12-03T01:52:49.428724+00:00
+  author: claude
+  text: |-
+    Review: passed. `ca4d22bf8` does what "Done when" asks; one minor UI follow-up filed as DEV-1013.
+
+    - Read: the ticket and its comments, DEV-944/DEV-997, AGENTS.md, the full diff, and the recent main commits to `agent_job_service.rs`, `watch.rs` and `api_types.rs`. Nothing on main conflicts with it.
+    - Checked: `orphaned_since` needs a record whose owner is dead (`process_alive`, pid 0 counts as dead) and an unfinished log. A final status wins. Takeover clears it because `claim` sets the new `owner_pid`. A missing record never marks an orphan. `stalled_since` is recorded once, at the watch timeout, and read back from the log for failed jobs. Orphaning wins over the stall.
+    - `list_jobs_in` is called only by `routes/jobs.rs` and `task_timeline.rs`, so the new no-log orphan entries reach only the API and the timeline.
+    - Rust, TypeScript, OpenAPI, `agent.md` and `sse.md` agree. The `Box` in `TaskTimelineEntry` doesn't change the JSON.
+    - Reran: `npm ci` passed; `npm run -s lint:agent` passed; `cargo nextest` for the new jobs-route test, the SSE log-follow test, `watch::tests`, the orphan, timeline and contract tests passed (29 + 74 tests). The worktree is clean afterwards.
+    - Minor, filed as [DEV-1013](https://lotar.pyxzl.net/task/DEV-1013): the UI's SSE kind lists (`view/pages/AgentJobs.vue:1020`, `useAgentActivity.ts:21`, `TaskPanelTimelineTab.vue:340`) leave out both new kinds. The takeover note used to arrive live as `agent_job_progress` and now appears only when the log reloads, under the generic label in `view/utils/agentJobs.ts:110`.
+    - No UI change in the diff, so no screenshots were needed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7c28c0e23e162c7434eba2cf5f7b1e4a57cedcc78d5c7bdfedc5eb53311afe5
+description: |-
+  Asked for the owner’s staff overview (STAF-37), which reads jobs across repos through DEV-997. Owner 2026-12-02 picked "Add to DEV-997 (Recommended)".
+
+  ## Gap
+
+  The jobs snapshot and events do not distinguish a dead LoTaR owner from a stalled agent. DEV-944 already checks whether LoTaR still owns the job. The job watch already enforces the profile’s stall timeout.
+
+  ## Done when
+
+  - [ ] `GET /api/jobs`, `/api/jobs/get` and `/api/jobs/logs` mark a job with a confirmed dead owner and no final status using `orphaned_since`. The latest log event, or registry start when there is no log event, gives the last known activity because the exit time is unavailable. The marker clears on takeover or a final status. A missing or unreadable registry record does not establish an orphan.
+  - [ ] When the stall watch fires, the job reports `stalled_since` from the timeout event, including in a failed job read from its log. A waiting question or disabled timeout does not trigger a stall. If an unfinished stalled job loses its owner, orphaning takes precedence until takeover or a final status.
+  - [ ] `agent_job_stalled` reports the timeout when the watch fires. `agent_job_orphaned` reports a confirmed orphan at takeover, when a worker can write the event. It is historical; the snapshot is the source for current orphaning. Unavailable logs prevent event replay but leave in-memory stall reporting and registry-based orphan reporting available.
+  - [ ] Rust, TypeScript, OpenAPI and `docs/help/agent.md` agree. Tests cover healthy, orphaned, completed and stalled records and event delivery.
+tags:
+- agent
+- backend
+history:
+- at: 2026-12-02T21:39:03.416481+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-944","DEV-997"]}'
+- at: 2026-12-02T21:39:03.860609+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T22:38:36.002842+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:38:38.069384+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7c28c0e23e162c7434eba2cf5f7b1e4a57cedcc78d5c7bdfedc5eb53311afe5
+- at: 2026-12-02T22:40:17.612097+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      Asked for the owner's staff overview (staff STAF-37), which shows lotar's workers across all projects live from one server (DEV-997). Owner 2026-12-02 picked "Add to DEV-997 (Recommended)", which included small tickets for the gaps the overview found in the API.
+
+      ## Gap
+      `GET /api/jobs` and the job events don't say when a running job's process has died or the job has stopped making progress. standards `scripts/repos.ts` works out orphaned jobs itself today (the DEV-944 stall check knows them inside lotar).
+
+      ## Done when
+      - [ ] A job in `GET /api/jobs` says when it is orphaned or stalled, with since when
+      - [ ] `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/agent.md` agree
+    new: |-
+      Asked for the owner’s staff overview (STAF-37), which reads jobs across repos through DEV-997. Owner 2026-12-02 picked "Add to DEV-997 (Recommended)".
+
+      ## Gap
+
+      The jobs snapshot and events do not distinguish a dead LoTaR owner from a stalled agent. DEV-944 already checks whether LoTaR still owns the job. The job watch already enforces the profile’s stall timeout.
+
+      ## Done when
+
+      - [ ] `GET /api/jobs`, `/api/jobs/get` and `/api/jobs/logs` mark a job with a confirmed dead owner and no final status using `orphaned_since`. The latest log event, or registry start when there is no log event, gives the last known activity because the exit time is unavailable. The marker clears on takeover or a final status. A missing or unreadable registry record does not establish an orphan.
+      - [ ] When the stall watch fires, the job reports `stalled_since` from the timeout event, including in a failed job read from its log. A waiting question or disabled timeout does not trigger a stall. If an unfinished stalled job loses its owner, orphaning takes precedence until takeover or a final status.
+      - [ ] `agent_job_stalled` reports the timeout when the watch fires. `agent_job_orphaned` reports a confirmed orphan at takeover, when a worker can write the event. It is historical; the snapshot is the source for current orphaning. Unavailable logs prevent event replay but leave in-memory stall reporting and registry-based orphan reporting available.
+      - [ ] Rust, TypeScript, OpenAPI and `docs/help/agent.md` agree. Tests cover healthy, orphaned, completed and stalled records and event delivery.
+- at: 2026-12-02T22:43:24.495144+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:46:31.719438+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:46:44.139637+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-codex'
+- at: 2026-12-03T01:52:39.368102+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-944","DEV-997"]}'
+    new: '{"related":["DEV-944","DEV-997","DEV-1013"]}'
+- at: 2026-12-03T01:52:49.428724+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T01:52:56.644680+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'

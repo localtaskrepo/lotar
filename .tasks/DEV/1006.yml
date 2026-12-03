@@ -1,0 +1,193 @@
+title: Record each job's quota cost and sum it per ticket
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-02T21:39:32.788533+00:00
+modified: 2026-12-03T02:59:38.218284+00:00
+comments:
+- date: 2026-12-02T22:49:04.953220+00:00
+  author: codex
+  text: |-
+    The headless runners report the token counts needed for pricing.
+
+    - Both ACP recordings include `cachedWriteTokens`. T3 Code 0.1.13 still exposes no token counts, consistent with `HARN-17`.
+    - I’ll preserve the runner’s cost and save the configured list-price estimate separately. Ticket totals will show the number of finished jobs priced.
+- date: 2026-12-02T22:59:26.026025+00:00
+  author: codex
+  text: |-
+    LoTaR now saves ACP job usage and sums list-price cost by ticket and round.
+
+    - `agent status` and `agent list-jobs --format json` read saved usage and cost. The CLI test completes Claude and Codex jobs with simulated ACP reports.
+    - `--format json show` counts all retained finished jobs and reports the priced subset. T3 jobs have no token report and count as unpriced.
+    - Rates live in `.tasks/config.yml`. The existing runner cost still drives budget checks.
+    - Signed commit `3bb9dd649`. `npm run lint:agent` and 21 targeted tests passed.
+  report:
+    commits:
+    - hash: 3bb9dd649
+      what: Save ACP usage and list-price totals
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(finished_acp_jobs_report_list_price_and_ticket_totals) | test(agent_model_prices_merge_by_model_and_round_trip) | test(a_job_records_what_it_cost_and_stops_at_the_profiles_budget) | test(timeline) | test(openapi) | test(agent_log_service::tests)'
+      result: passed
+      reason: 21 targeted tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite reserved for merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite reserved for merge
+    next: Review signed commit 3bb9dd649
+- date: 2026-12-03T02:59:29.587848+00:00
+  author: claude
+  text: |-
+    Review: blocking. The committed `.tasks/config.yml` no longer parses, so lotar loses this repo's whole config.
+
+    - **Bug:** `crates/lotar-core/src/config/normalization.rs:15-29` `expand_dotted_keys` splits dotted keys everywhere except a list of user-named maps, and `model_prices` is not on that list. So `gpt-6.1-sol` / `gpt-6.2-sol` in `.tasks/config.yml:17-18` get expanded into `gpt-6` → `1-sol`, and parsing fails: `config validate` says "Invalid type for config field 'agent.model_prices'".
+    - **Effect:** I ran this branch's binary on a copy of the committed config with a clean HOME. `config show` came back with `default_project` and `server_public_url` empty and no agent profiles or merge checks. Once merged, every lotar process reading the backlog would run without its config, the next merge job included. With the two `gpt-6` lines removed, the config loads with all four Claude prices.
+    - **Fix:** add `"model_prices"` to that list in `normalization.rs`. Extend `agent_model_prices_merge_by_model_and_round_trip` (`crates/lotar-lib/tests/config_normalization_safety_test.rs:213`) with a dotted model name such as `gpt-6.2-sol`, so the test fails before the fix. Then check that the repo's own config loads: `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT target/debug/lotar --tasks-dir "$PWD/.tasks" config validate`.
+    - **Everything else holds against "Done when":**
+      - Claude and Codex usage, `provider` and `model` are saved at completion. I checked the real Codex ACP recording (`harnessmux-0.5.0/tests/recordings/codex-two-turns.jsonl`): `inputTokens` does not include cache reads, so adding the counts does not count anything twice.
+      - Runner `cost_usd` and budget behavior are unchanged.
+      - Pricing needs complete counts and a matching rate, and the nearer global layer replaces a model's rate (`extend`).
+      - `show` counts jobs by fix, review, merge, triage and other, with priced and total counts, and skips unreadable logs.
+      - Saved prices stay the same after a config change; the test covers this.
+    - **Reran:**
+      - `npm ci` passed.
+      - `cargo nextest run -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test|config_normalization_safety_test|config_validation_test/)'`: 112 passed.
+      - lotar-core and lotar-agent tests for fields, usage, round, price and status: 50 passed.
+      - `npm run lint:agent` exited 0.
+      - `--format json show DEV-950` on the real logs takes about 0.1 s and returns 6 jobs (4 fix, 1 review, 1 merge), all unpriced as expected.
+    - No UI review needed: the only frontend change is the types in `view/api/types.ts`. No minor tickets filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e2722f2f5267debaf97799b0ea1946945522a47fa941be1dd3f25e9535a9c2
+description: |
+  Owner decided (2026-12-02, finance talk in standards): "Measure actuals first": record what each ticket actually costs before deciding on estimates or a round cap.
+
+  ## Found (standards finance, 2026-12-02)
+
+  - Claude jobs since the 12-01 reset, 234 tickets, list-price estimate: median $0.80 a ticket, 90% under $3.60, max $8.
+  - Cost follows runs per ticket: 1 run $0.65 on average, 2 runs $1.90, 4 runs $3.30, 5 runs $5.00. Review and rework rounds drive it, not the size at filing.
+  - Today this needs a scan of ~/.claude/projects logs, deduplicated by message.id, matched to tickets by prompt text. Codex reviews aren't counted at all.
+
+  ## Change
+
+  - Each job records its usage when it ends (from the runner's ACP usage reports): input, cache read, cache write, output, model, provider.
+  - lotar turns it into a list-price cost from a price table in config (per model; Opus 5.5 $0.20 read, $8 one-hour write, $20 output per million, Sonnet half), and shows it per job and summed per ticket, also per round kind (fix, review, merge, triage).
+  - `lotar agent list-jobs --format json` and the ticket's JSON carry the numbers, so the weekly finance review reads them without the log scan.
+
+  ## Done when
+
+  - [ ] Finished Claude and Codex ACP jobs preserve input, cache-read, cache-write, and output tokens, plus provider and configured model when known. A test exercises each runner through job completion and verifies `agent status` and `agent list-jobs --format json` read the saved values.
+  - [ ] A configured model price and reported token counts determine the saved list-price USD cost. The runner-reported cost keeps its existing field and budget behavior. Missing rates or required counts leave list-price cost absent. A nearer global config layer replaces the rates for the same model.
+  - [ ] `lotar --format json show <ticket>` sums saved list-price costs and counts finished jobs by fix, review, merge, triage, or other. It shows the number priced alongside the total job count. Jobs with missing usage (including T3), earlier logs, or no rates still count when their terminal record is available. No known prices means no sum.
+  - [ ] Retained job logs are the source for both CLI surfaces. A missing or unreadable log does not fail ticket display. Changing rates affects future completions only.
+
+  Owner, 2026-11-21 (HARN-17): "Don't file. For sources we don't have we just don't show the data (answered in INBOX-622)". Verified on T3 Code 0.1.13 that thread activity and run metadata still omit token usage.
+tags:
+- finance
+- review-returned
+history:
+- at: 2026-12-02T21:39:33.426522+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-02T22:47:23.252581+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-02T22:47:24.398770+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e2722f2f5267debaf97799b0ea1946945522a47fa941be1dd3f25e9535a9c2
+- at: 2026-12-02T22:49:04.535797+00:00
+  actor: codex
+  changes:
+  - field: description
+    old: |-
+      Owner decided (2026-12-02, finance talk in standards): "Measure actuals first": record what each ticket actually costs before deciding on estimates or a round cap.
+
+      ## Found (standards finance, 2026-12-02)
+
+      - Claude jobs since the 12-01 reset, 234 tickets, list-price estimate: median $0.80 a ticket, 90% under $3.60, max $8.
+      - Cost follows runs per ticket: 1 run $0.65 on average, 2 runs $1.90, 4 runs $3.30, 5 runs $5.00. Review and rework rounds drive it, not the size at filing.
+      - Today this needs a scan of ~/.claude/projects logs, deduplicated by message.id, matched to tickets by prompt text. Codex reviews aren't counted at all.
+
+      ## Change
+
+      - Each job records its usage when it ends (from the runner's ACP usage reports): input, cache read, cache write, output, model, provider.
+      - lotar turns it into a list-price cost from a price table in config (per model; Opus 5.5 $0.20 read, $8 one-hour write, $20 output per million, Sonnet half), and shows it per job and summed per ticket, also per round kind (fix, review, merge, triage).
+      - `lotar agent list-jobs --format json` and the ticket's JSON carry the numbers, so the weekly finance review reads them without the log scan.
+
+      ## Done when
+
+      - A finished Claude job and a finished Codex job each show usage and cost in `lotar agent status` and list-jobs JSON; a test covers both.
+      - `lotar --format json show <ticket>` gives the ticket's summed cost and job count per kind.
+      - The price table lives in config, not code.
+    new: |
+      Owner decided (2026-12-02, finance talk in standards): "Measure actuals first": record what each ticket actually costs before deciding on estimates or a round cap.
+
+      ## Found (standards finance, 2026-12-02)
+
+      - Claude jobs since the 12-01 reset, 234 tickets, list-price estimate: median $0.80 a ticket, 90% under $3.60, max $8.
+      - Cost follows runs per ticket: 1 run $0.65 on average, 2 runs $1.90, 4 runs $3.30, 5 runs $5.00. Review and rework rounds drive it, not the size at filing.
+      - Today this needs a scan of ~/.claude/projects logs, deduplicated by message.id, matched to tickets by prompt text. Codex reviews aren't counted at all.
+
+      ## Change
+
+      - Each job records its usage when it ends (from the runner's ACP usage reports): input, cache read, cache write, output, model, provider.
+      - lotar turns it into a list-price cost from a price table in config (per model; Opus 5.5 $0.20 read, $8 one-hour write, $20 output per million, Sonnet half), and shows it per job and summed per ticket, also per round kind (fix, review, merge, triage).
+      - `lotar agent list-jobs --format json` and the ticket's JSON carry the numbers, so the weekly finance review reads them without the log scan.
+
+      ## Done when
+
+      - [ ] Finished Claude and Codex ACP jobs preserve input, cache-read, cache-write, and output tokens, plus provider and configured model when known. A test exercises each runner through job completion and verifies `agent status` and `agent list-jobs --format json` read the saved values.
+      - [ ] A configured model price and reported token counts determine the saved list-price USD cost. The runner-reported cost keeps its existing field and budget behavior. Missing rates or required counts leave list-price cost absent. A nearer global config layer replaces the rates for the same model.
+      - [ ] `lotar --format json show <ticket>` sums saved list-price costs and counts finished jobs by fix, review, merge, triage, or other. It shows the number priced alongside the total job count. Jobs with missing usage (including T3), earlier logs, or no rates still count when their terminal record is available. No known prices means no sum.
+      - [ ] Retained job logs are the source for both CLI surfaces. A missing or unreadable log does not fail ticket display. Changing rates affects future completions only.
+
+      Owner, 2026-11-21 (HARN-17): "Don't file. For sources we don't have we just don't show the data (answered in INBOX-622)". Verified on T3 Code 0.1.13 that thread activity and run metadata still omit token usage.
+- at: 2026-12-02T22:49:04.953220+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:59:26.026025+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-02T22:59:34.688048+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-codex'
+- at: 2026-12-03T02:59:29.587848+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T02:59:29.629415+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: finance
+    new: finance, review-blocked
+- at: 2026-12-03T02:59:38.218284+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@fix'
+  - field: tags
+    old: finance, review-blocked
+    new: finance, review-returned
