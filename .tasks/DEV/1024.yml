@@ -1,11 +1,11 @@
 title: Dependencies unit tests warn about a missing Vue Router route record
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-03T14:09:53.802626+00:00
-modified: 2026-12-06T20:11:07.078201+00:00
+modified: 2026-12-06T23:39:05.507905+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -79,8 +79,45 @@ comments:
 - date: 2026-12-06T20:11:07.078201+00:00
   author: claude
   text: 'Stalled since 2026-12-06T19:07Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-06T23:38:29.102305+00:00
+  author: claude
+  text: |-
+    Branch rechecked after STD-649: unchanged and still passing; ready for review again.
+
+    - `d20b575fa` is the only commit: 2 lines in `view/__tests__/Dependencies.spec.ts` stub `onBeforeRouteLeave`; `Dependencies.navigation.spec.ts` keeps the real-router coverage
+    - `npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts`: 31/31 passed, 0 `VUE_ROUTER_R0020`
+    - No new commit: nothing needed changing
+  report:
+    commits:
+    - hash: d20b575fa
+      what: stub onBeforeRouteLeave in the shallow Dependencies suite
+    checks:
+    - command: npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts
+      result: passed
+      reason: 31/31, 0 VUE_ROUTER_R0020
+    - command: npx prettier --check + oxlint on the changed file
+      result: passed
+    - command: npm run lint, test:agent, smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again; STD-649 is done, so the verdict can be tagged
+- date: 2026-12-06T23:38:55.228402+00:00
+  author: claude
+  text: |-
+    Review: passed. Two-line test stub, matches "Done when".
+
+    - Read `d20b575fa` (only commit; `view/__tests__/Dependencies.spec.ts` stubs `onBeforeRouteLeave`); `Dependencies.navigation.spec.ts` unchanged, keeps real-router coverage
+    - Reran `npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts`: 31/31 passed, 0 `VUE_ROUTER_R0020`
+    - Test-only change, no UI; no stray files; full suites left to the merge
+- date: 2026-12-06T23:39:05.507905+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1024` onto `main` conflicts in `view/__tests__/Dependencies.spec.ts`; lotar aborted the rebase, `agent/DEV-1024` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae528af573d56d86174d387425d1689aba06bb97733852b4a78fe34d94a112f13
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342cbf594516ee76ff3b1ade82bb896198a0d98b5a192e2accafb5b5964c29b8
 description: |-
   DEV-1017 adds a leave guard. The shallow mounts in `view/__tests__/Dependencies.spec.ts:64` still call the real `onBeforeRouteLeave` without a router view, so the passing tests repeatedly print `VUE_ROUTER_R0020`.
 
@@ -204,5 +241,49 @@ history:
     new: '@fix'
 - at: 2026-12-06T20:11:07.078201+00:00
   actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:38:07.661195+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342cbf594516ee76ff3b1ade82bb896198a0d98b5a192e2accafb5b5964c29b8
+- at: 2026-12-06T23:38:29.102305+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:38:39.134164+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-06T23:38:55.228402+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:38:55.336708+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, review-passed
+- at: 2026-12-06T23:38:58.680488+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: small-diff, review-passed
+    new: small-diff
+- at: 2026-12-06T23:39:05.507905+00:00
+  actor: automation
   changes:
   - field: comment_added

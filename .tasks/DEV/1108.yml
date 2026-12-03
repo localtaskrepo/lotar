@@ -1,14 +1,48 @@
 title: 'Provider gate: a job back from its agent host claims its Mac slot without a ledger reservation'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T20:04:42.326983+00:00
-modified: 2026-12-06T23:33:04.354058+00:00
+modified: 2026-12-06T23:39:45.738109+00:00
 relationships:
   related:
   - DEV-1101
+comments:
+- date: 2026-12-06T23:37:20.570813+00:00
+  author: claude
+  text: |-
+    A job back from its host now takes its provider slot in the ledger, under the ledger lock, as it claims its Mac slot.
+
+    - `claim_mac_slot` (`crates/lotar-agent/src/services/agent_job_service.rs`) now checks the gate with `ProviderSlots::admit`, which holds the lock, instead of an unlocked read. It reserves the slot and clears the job's waiting mark before letting go, so another folder's worker counts it. The old `mac_wait_reason` is folded into it.
+    - Gives it back: no slot is reserved while the job waits or is cancelled. After the claim, `run_job` moves `RunningJobSlot.started` to the claim time, so the job's end (also an end before its runner starts) releases that reservation.
+    - New test `dev1108_two_claimers_in_two_tasks_folders_at_one_provider_slot_start_one_job`: while a worker in another tasks folder holds the ledger and reserves the one slot, the claim waits for the lock and then sees the slot taken. It fails with the old unlocked read (the job started alongside) and passes now.
+    - `docs/help/agent.md`: one sentence says the job back from its host takes its slot in the ledger.
+  report:
+    commits:
+    - hash: a8bf36b12
+      what: claim takes its provider slot in the ledger under its lock
+    checks:
+    - command: cargo nextest run -p lotar-agent (mac slot, host, dev987, dev1101, dev1108 tests; 89)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-06T23:39:40.062568+00:00
+  author: claude
+  text: |-
+    Review: passed. The claim takes the provider slot under the ledger lock, and the new test fails without the fix.
+
+    - Read: `a8bf36b12` (diff in `agent_job_service.rs` and `docs/help/agent.md`), the ticket, DEV-1101's "Done when", `provider_gate.rs` (`admit`, `reserve`, `release`, `live`, `running_jobs`), and the other `lock_mac_slots` callers.
+    - Done when 1: `claim_mac_slot` reads the gate with `ProviderSlots::admit` and reserves the slot. It clears the job's waiting mark before the ledger lock drops: `slots` is dropped before `_lock`, after `clear_mac_waiting`. Moving `slot.started` to the claim time means `release(..., Some(started))` also frees that reservation if the job ends early. A job that waits or is cancelled reserves nothing.
+    - Lock order: Mac-slot lock, then the ledger, with no `JOB_REGISTRY` lock taken under the ledger. This matches the serve and queue start paths. `job_slots_for` takes no registry lock.
+    - Done when 2: `dev1108_two_claimers_in_two_tasks_folders_at_one_provider_slot_start_one_job` passes. With the non-test hunks reverted in a scratch worktree, it fails: the claim returned `None` while the other folder held the slot. I removed that scratch worktree.
+    - Reran `cargo nextest run -p lotar-agent -E 'test(dev1108) | test(mac_slot) | test(dev1101) | test(dev978) | test(provider_gate) | test(dev987)'`: 24 passed. Also `cargo clippy -p lotar-agent --all-targets`, `rustfmt --check` and `prettier --check` on the changed files: all clean.
+    - Findings: none. No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A114423a3a2d9fcbfb5e9487c2781075d2ec99f343b79e98691fe8f769c798530
 description: |-
@@ -34,3 +68,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A114423a3a2d9fcbfb5e9487c2781075d2ec99f343b79e98691fe8f769c798530
+- at: 2026-12-06T23:37:20.570813+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:37:32.037856+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T23:39:40.062568+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:39:40.695067+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-06T23:39:45.738109+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

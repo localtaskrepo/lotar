@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-02T21:39:04.299965+00:00
-modified: 2026-12-03T16:57:35.086645+00:00
+modified: 2026-12-06T23:33:20.763951+00:00
 relationships:
   depends_on:
   - DEV-960
@@ -13,6 +13,7 @@ relationships:
   - DEV-956
   - DEV-950
   - DEV-1007
+  - DEV-898
 comments:
 - date: 2026-12-02T22:47:31.128942+00:00
   author: codex
@@ -355,3 +356,8 @@ history:
   - field: tags
     old: agent, backend, live-pending
     new: agent, backend
+- at: 2026-12-06T23:33:20.763951+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-898"]}'

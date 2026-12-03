@@ -1,11 +1,11 @@
 title: Disk-gate state is keyed by the tasks dir as given, not its canonical path (DEV-887 missed it)
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-11-26T13:56:07.744941+00:00
-modified: 2026-12-06T23:31:37.460432+00:00
+modified: 2026-12-06T23:35:18.498241+00:00
 relationships:
   related:
   - DEV-837
@@ -18,6 +18,10 @@ relationships:
   - DEV-1014
   - DEV-972
   - DEV-1016
+  - DEV-1004
+  - DEV-1041
+  - DEV-1086
+  - DEV-978
 comments:
 - date: 2026-11-28T21:16:54.355870+00:00
   author: claude
@@ -210,6 +214,50 @@ comments:
     choice:
     - fix
     note: (answered in INBOX-2860)
+- date: 2026-12-06T23:33:20.193778+00:00
+  author: claude
+  text: |-
+    Branch checked, no change needed: `f75569cb8` still applies cleanly to newest main and passes; sent back to review.
+
+    - Branch unchanged since 12-02: one commit `f75569cb8` (26+/4−, `disk_gate.rs`, `memory_gate.rs`); worktree clean
+    - Main `c8d074564` changed both files since the branch point (DEV-1041, DEV-978, DEV-1004, DEV-1086): `git merge-tree` clean, cherry-pick auto-merges
+    - On main + cherry-pick (scratch worktree, removed): `nextest -E 'test(disk_gate) | test(memory_gate)'` 27 passed, `clippy -D warnings` clean
+    - Tagged `small-diff` (30 changed lines is over 20, but the test is most of it: 4 code lines). Untag if the light review shouldn't apply
+  report:
+    commits:
+    - hash: f75569cb8
+      what: disk_gate::state_path and memory_gate::history_path hash canonical_tasks_dir; test for .tasks vs absolute path
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(disk_gate) | test(memory_gate)'
+      result: passed
+      reason: 22 on branch, 27 on main c8d074564 + cherry-pick
+    - command: cargo clippy -p lotar-agent --all-targets -D warnings
+      result: passed
+      reason: on main + cherry-pick
+    - command: rustfmt --check (changed files)
+      result: passed
+    - command: npm run lint, test:agent, smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review, then merge
+- date: 2026-12-06T23:33:25.786134+00:00
+  author: claude
+  text: 'Correction: `small-diff` removed. 30 changed lines is over the 20-line rule, so this gets the full review.'
+- date: 2026-12-06T23:35:11.011830+00:00
+  author: claude
+  text: |-
+    Review: passed. `f75569cb8` does what "Done when" asks, and its test fails without the fix.
+
+    - **Fix:** `disk_gate.rs` `state_path` now hashes `canonical_tasks_dir(tasks_dir)`, the same way `memory_gate::state_path` does. The commit makes the same change to `memory_gate::history_path`, which had the same bug. That is outside the ticket's literal scope but is the fix DEV-887 intended, and it's only 2 lines.
+    - **Test:** `a_hold_recorded_with_a_relative_tasks_dir_is_read_with_its_absolute_path` records a hold through `.tasks` and reads it through the absolute path.
+    - **Fails before the fix:** with the old `state_path` line put back, the test fails with `left: None`.
+    - **Against main (`9a1bf1e83`):** the commit merges without conflicts (`git merge-tree`). Main changed `disk_gate.rs` since the branch was cut (DEV-1041, DEV-1086), but none of that touches the hash. Neither file has any other raw `queue_hash` call left.
+    - **Reran on main plus the commit, in a scratch worktree I then removed:**
+      - `cargo nextest run -p lotar-agent --lib -E 'test(disk_gate) | test(memory_gate)'`: 27 passed.
+      - `rustfmt --edition 2024 --check` on both files: clean.
+      - `npm ci` in the worktree: OK.
+    - **Not run:** `npm run lint`, `test:agent` and smoke, because the merge runs those.
+    - **Stray files or second copies of the fix:** none. No owner decisions are involved. No minor findings filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b5e4f1925217a3d62ecd9cffe8cb8230f699509ad1be67a14453683ea74e5da
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb7225345e988ea049db748695c12c04996ee72af53357041bfd7646ef159ffb
@@ -445,3 +493,59 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55318175ef1183420ba46e6a2fc6149fdae4e79d9d94b0c89d3beb95d9290233
+- at: 2026-12-06T23:33:20.061938+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-06T23:33:20.193778+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:33:20.765572+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1004","DEV-1041","DEV-1086","DEV-978"]}'
+- at: 2026-12-06T23:33:25.669078+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health
+- at: 2026-12-06T23:33:25.786134+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:33:37.835904+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T23:35:11.011830+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:35:11.668577+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-06T23:35:18.498241+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

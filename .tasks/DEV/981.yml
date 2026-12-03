@@ -5,10 +5,11 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-01T20:44:10.160050+00:00
-modified: 2026-12-06T23:23:11.105400+00:00
+modified: 2026-12-06T23:39:57.276891+00:00
 relationships:
   depends_on:
   - DEV-967
+  - DEV-1107
   related:
   - DEV-967
   - DEV-79
@@ -179,6 +180,43 @@ comments:
     - Reran `rustfmt --edition 2024 --check` on the test file: clean
     - Small inaccuracy in the fix comment: it says "7 `require_git()` tests", but there are 6 (7 tests in the file). It doesn't affect the change
     - No stray files and nothing filed
+- date: 2026-12-06T23:34:21.343206+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-981` is in `main`.
+
+    - Rebased `agent/DEV-981` onto `main` (`9b6a8f25a9f1`): `d3400fb7a13f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `d3400fb7a13f`: https://github.com/localtaskrepo/lotar/actions/runs/47716155699
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-981` onto `main` (`c8d0745641dc`): `d2fcec0d76f9`
+    - The CI run passed on `d3400fb7a13f`, and the rebase onto `main` was clean: `d2fcec0d76f9` landed without a new run
+    - Fast-forwarded `main` to `d2fcec0d76f9`
+    - Amended the pending `.tasks` changes into the merged commit: `9a1bf1e83b66`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[tests:dev797-gitless-selection]`
+  report:
+    commits:
+    - hash: 0e9466af8
+      what: DEV-1069 child_progress docs still say children are only the parent's children list (DEV-1061)
+    - hash: c8d074564
+      what: 'DEV-1091 Agent queue: the in-process wait reason doesn''t name skipped usage_fallback entries'
+    - hash: 9a1bf1e83
+      what: DEV-981 Classify merge check-lock tests for Git-less runs
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47716155699, on `d3400fb7a13f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47716155699, on `d3400fb7a13f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47716155699, on `d3400fb7a13f` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-06T23:39:57.276891+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ab39d0a96fb890ec580be245845e5beb84efba6dce175da9f427c1037c7c348a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bb29d5ba24cb4c5b72bde5f7046d2c506e8882231d06d7302a1e92de97ea740
@@ -190,8 +228,7 @@ description: |-
 tags:
 - health
 - agents
-- merge-retried
-- retry-fix
+- live-pending
 custom_fields:
   finding: tests:dev797-gitless-selection
 history:
@@ -429,3 +466,22 @@ history:
   - field: tags
     old: health, agents, merge-retried, retry-fix, review-passed
     new: health, agents, merge-retried, retry-fix
+- at: 2026-12-06T23:34:21.343206+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:34:22.678946+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agents, merge-retried, retry-fix
+    new: health, agents, live-pending
+- at: 2026-12-06T23:39:48.760645+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T23:39:57.276891+00:00
+  actor: automation
+  changes:
+  - field: comment_added

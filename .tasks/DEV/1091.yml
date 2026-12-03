@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T04:15:52.788245+00:00
-modified: 2026-12-06T23:29:37.513941+00:00
+modified: 2026-12-06T23:40:32.298247+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-1085
 comments:
@@ -103,6 +105,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: same CI run
+- date: 2026-12-06T23:40:32.298247+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5a8527b4a95c74622b29b6fcd018a1a5661db9210924155f3bcecf29e898b60
 description: |-
@@ -180,3 +185,12 @@ history:
   - field: tags
     old: agent-jobs
     new: agent-jobs, live-pending
+- at: 2026-12-06T23:40:25.645899+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T23:40:32.298247+00:00
+  actor: automation
+  changes:
+  - field: comment_added

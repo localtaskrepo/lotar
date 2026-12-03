@@ -65,6 +65,8 @@ vi.mock('vue-router', async (importOriginal) => ({
     ...(await importOriginal<typeof import('vue-router')>()),
     useRoute: () => mocks.route,
     useRouter: () => ({ replace: mocks.replace, afterEach: () => () => {}, onError: () => () => {} }),
+    // No router view in the shallow mounts; Dependencies.navigation.spec.ts covers the real leave guard (DEV-1024).
+    onBeforeRouteLeave: vi.fn(),
 }))
 vi.mock('../composables/useSse', () => ({
     useSse: (_path: string, params: { kinds?: string }, options: { onReconnect: () => void }) => {
