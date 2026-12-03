@@ -345,6 +345,8 @@ const JOB_EVENTS = [
   'agent_job_failed',
   'agent_job_cancelled',
   'agent_job_paused',
+  'agent_job_orphaned',
+  'agent_job_stalled',
   'agent_job_transcript',
 ]
 const JOB_ENDS = new Set([

@@ -78,6 +78,42 @@ describe('AgentActivityIndicator', () => {
         await flushPromises()
         expect(one.find('[data-testid="agent-activity"]').exists()).toBe(false)
 
+        // A takeover or a stall (DEV-1013) shows as a warning next to the
+        // progress text, until the job's next event.
+        const pill = mount(AgentActivityIndicator, { props: { taskId: 'DEV-3', label: true } })
+        await flushPromises()
+        handlers.get('agent_job_progress')!(
+            new MessageEvent('agent_job_progress', {
+                data: JSON.stringify({ id: 'job-4', message: 'Running checks' }),
+            }),
+        )
+        for (const [kind, label, text] of [
+            ['agent_job_orphaned', 'Taken over', 'Owner exited'],
+            ['agent_job_stalled', 'Stalled', 'No output for 10m'],
+        ] as const) {
+            handlers.get(kind)!(
+                new MessageEvent(kind, {
+                    data: JSON.stringify({ id: 'job-4', ticket_id: 'DEV-3', status: 'running', message: text }),
+                }),
+            )
+            await flushPromises()
+            const shown = pill.get('[data-testid="agent-activity"]')
+            expect(shown.text()).toBe(label)
+            expect(shown.classes()).toContain('agent-activity--asks')
+            expect(shown.attributes('title')).toBe(`gemini is working on this: Running checks\n${label}: ${text}`)
+        }
+        handlers.get('agent_job_message')!(
+            new MessageEvent('agent_job_message', {
+                data: JSON.stringify({ id: 'job-4', message: 'Back at it' }),
+            }),
+        )
+        await flushPromises()
+        expect(pill.get('[data-testid="agent-activity"]').text()).toBe('Working')
+        expect(pill.get('[data-testid="agent-activity"]').attributes('title')).toBe(
+            'gemini is working on this: Back at it',
+        )
+        pill.unmount()
+
         // A job that pauses the queue (DEV-604) has ended too.
         handlers.get('agent_job_paused')!(
             new MessageEvent('agent_job_paused', { data: JSON.stringify({ id: 'job-4' }) }),

@@ -5,7 +5,7 @@ type: Chore
 reporter: codex
 assignee: '@fix'
 created: 2026-11-30T22:19:22.462510+00:00
-modified: 2026-12-03T13:20:27.435859+00:00
+modified: 2026-12-03T13:58:12.688976+00:00
 relationships:
   blocks:
   - DEV-975
@@ -21,6 +21,7 @@ relationships:
   - DEV-958
   - DEV-1014
   - DEV-820
+  - DEV-1015
 comments:
 - date: 2026-12-03T02:26:06.276615+00:00
   author: triage
@@ -420,3 +421,9 @@ history:
   - field: tags
     old: review-returned
     new: ''
+- at: 2026-12-03T13:58:12.688976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967"],"related":["DEV-958","DEV-1014","DEV-820"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967"],"related":["DEV-958","DEV-1014","DEV-820","DEV-1015"]}'

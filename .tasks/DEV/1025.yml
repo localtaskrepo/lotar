@@ -1,0 +1,215 @@
+title: 'Live-step retry loop on a blocked ticket adds a comment every few minutes: QIS-254 reached 390 comments and 365 KB'
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-03T14:18:32.806763+00:00
+modified: 2026-12-03T14:31:51.425265+00:00
+relationships:
+  related:
+  - standards:STD-533
+comments:
+- date: 2026-12-03T14:31:35.941446+00:00
+  author: claude
+  text: |-
+    Fixed lotar's part: its own automation notes no longer repeat on a ticket within a day. The re-ask loop itself is STD-533's fix.
+
+    - Cause: the standards live sweep (`scripts/repos.ts`, `scripts/live.ts`) re-ran QIS-254's live step every 5 minutes and asked again; triage answered `live-retry`. STD-533 (in review) makes the sweep skip tickets with open prerequisites and asks once per unchanged failure. Linked as related; Done-when now says so.
+    - lotar's comments in each cycle: `The @fix job waits for its open prerequisites: QIS-230` and `Automation rule '…' told no agent …`. `crates/lotar-tasks/src/services/task_service.rs`: `CommentContext::automation()` now skips a plain comment when `automation` left the same text in the last 24 h (not deleted). Nothing is written then: no comment, history or modified time. The check runs under the task lock.
+    - Never skipped: questions, answers, reviews, reports, people's and agents' comments, and `lotar comment` run by scripts as reporter `automation` (live.ts reads the comment before its question).
+    - Also applies to rule `comment:` actions. A test whose rule commented `finished` for two jobs now comments `finished ${{agent.job_id}}`. `docs/help/automation.md` describes this.
+    - New test: `crates/lotar-agent/tests/dev1025_repeated_automation_comment_test.rs`.
+    - Side finding not changed: `LOTAR_TASKS_DIR` taking priority over `--project` is documented behaviour (AGENTS.md). No guidance correction.
+  report:
+    commits:
+    - hash: bfe6f6511
+      what: lotar skips its own automation comment when it repeats one from the last 24 h
+    checks:
+    - command: cargo nextest run -p lotar-tasks -p lotar-agent
+      result: passed
+      reason: 509 tests, after one test's rule comment names its job
+    - command: cargo nextest run --workspace -E 'package(lotar-lib) and test(/automation|comment|agent|merge|prerequisite|blocked|depend/)'
+      result: passed
+      reason: 354 tests
+    - command: new dev1025 test fails without the fix
+      result: passed
+      reason: fails with skip_repeat off
+    - command: npm run lint
+      result: passed
+    - command: npx prettier --check docs/help/automation.md
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: QIS-254 stops growing
+      result: not_run
+      reason: needs this release and STD-533 on main; STD-535 checks it on 2026-12-05
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A569627a4d6c9013ae820adc82a814ba3df0b93b44896a03b4a280e058fa4c489
+description: |-
+  **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
+
+  1. automation: "Live step incomplete. Main must be pushed before delivery…"
+  2. automation: open question "Recheck now or leave the ticket open?"
+  3. triage: "Answer: live-retry (Retry the live step)"
+  4. automation: "The @fix job waits for its open prerequisites: QIS-230."
+
+  Then the cycle starts again. The ticket has 238 automation and 76 triage comments; `.tasks/QIS/254.yml` is 365 KB. quarter-inch-studio's gate refuses files over 256 KB, so lotar's merge of QIS-277 couldn't amend the `.tasks` changes, and every later commit that includes 254.yml will fail the same way.
+
+  **Check:** `lotar show QIS-254 --brief --tasks-dir ~/Development/quarter-inch-studio/.tasks | tail` shows new comments from this cycle.
+
+  **Done when:** triage doesn't auto-answer `live-retry` again when nothing has changed since the last failed live step (here, main still unpushed and the ticket blocked by a prerequisite), and repeated identical automation comments are coalesced so a ticket file can't grow without limit.
+
+  Side finding: in a QIS agent job, `lotar add --project DEV` without `--tasks-dir` followed `LOTAR_TASKS_DIR` and created `.tasks/DEV/` in quarter-inch-studio (removed by hand).
+
+  ## Done when
+
+  The re-ask and triage's `live-retry` answers come from `scripts/live.ts` and `scripts/repos.ts` in standards: [STD-533](https://standards.pyxzl.net/task/STD-533) fixes them (the sweep skips a live-pending ticket with open prerequisites; live.ts asks once per unchanged failure or carry stop), checked by STD-535. This ticket covers lotar's own comments in the loop ("The @fix job waits for its open prerequisites", "Automation rule '…' told no agent on … yet").
+
+  - [ ] A comment lotar's automation writes itself (author `automation`: rules, dependency check, agent-job notes) is not added again when the ticket has the same text from `automation` within the last 24 hours, not deleted. Nothing is written then: no comment, no history entry, no modified time.
+  - [ ] Different text, a deleted earlier copy, or an earlier copy older than 24 hours: the comment is added as before.
+  - [ ] Comments from people and agents, and `lotar comment` run by scripts with reporter `automation` (live.ts, repos.ts), are never skipped: those scripts dedupe their own questions (STD-533) and read the comment before a question.
+  - [ ] Questions, answers, reviews and reports are never skipped.
+  - [ ] The check runs under the task lock with the write; an earlier copy whose date doesn't parse doesn't count, so the comment is written.
+  - [ ] `docs/help/automation.md` says so under the `comment` action.
+  - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
+history:
+- at: 2026-12-03T14:18:33.414160+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-03T14:19:20.833004+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T14:19:23.362527+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A569627a4d6c9013ae820adc82a814ba3df0b93b44896a03b4a280e058fa4c489
+- at: 2026-12-03T14:22:10.125023+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
+
+      1. automation: "Live step incomplete. Main must be pushed before delivery…"
+      2. automation: open question "Recheck now or leave the ticket open?"
+      3. triage: "Answer: live-retry (Retry the live step)"
+      4. automation: "The @fix job waits for its open prerequisites: QIS-230."
+
+      Then the cycle starts again. The ticket has 238 automation and 76 triage comments; `.tasks/QIS/254.yml` is 365 KB. quarter-inch-studio's gate refuses files over 256 KB, so lotar's merge of QIS-277 couldn't amend the `.tasks` changes, and every later commit that includes 254.yml will fail the same way.
+
+      **Check:** `lotar show QIS-254 --brief --tasks-dir ~/Development/quarter-inch-studio/.tasks | tail` shows new comments from this cycle.
+
+      **Done when:** triage doesn't auto-answer `live-retry` again when nothing has changed since the last failed live step (here, main still unpushed and the ticket blocked by a prerequisite), and repeated identical automation comments are coalesced so a ticket file can't grow without limit.
+
+      Side finding: in a QIS agent job, `lotar add --project DEV` without `--tasks-dir` followed `LOTAR_TASKS_DIR` and created `.tasks/DEV/` in quarter-inch-studio (removed by hand).
+    new: |-
+      **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
+
+      1. automation: "Live step incomplete. Main must be pushed before delivery…"
+      2. automation: open question "Recheck now or leave the ticket open?"
+      3. triage: "Answer: live-retry (Retry the live step)"
+      4. automation: "The @fix job waits for its open prerequisites: QIS-230."
+
+      Then the cycle starts again. The ticket has 238 automation and 76 triage comments; `.tasks/QIS/254.yml` is 365 KB. quarter-inch-studio's gate refuses files over 256 KB, so lotar's merge of QIS-277 couldn't amend the `.tasks` changes, and every later commit that includes 254.yml will fail the same way.
+
+      **Check:** `lotar show QIS-254 --brief --tasks-dir ~/Development/quarter-inch-studio/.tasks | tail` shows new comments from this cycle.
+
+      **Done when:** triage doesn't auto-answer `live-retry` again when nothing has changed since the last failed live step (here, main still unpushed and the ticket blocked by a prerequisite), and repeated identical automation comments are coalesced so a ticket file can't grow without limit.
+
+      Side finding: in a QIS agent job, `lotar add --project DEV` without `--tasks-dir` followed `LOTAR_TASKS_DIR` and created `.tasks/DEV/` in quarter-inch-studio (removed by hand).
+
+      ## Done when
+
+      The re-ask and triage's `live-retry` answers come from `scripts/live.ts` and `scripts/repos.ts` in standards: [STD-533](https://standards.pyxzl.net/task/STD-533) fixes them (the sweep skips a live-pending ticket with open prerequisites; live.ts asks once per unchanged failure or carry stop), checked by STD-535. This ticket covers lotar's own comments in the loop ("The @fix job waits for its open prerequisites", "Automation rule '…' told no agent on … yet").
+
+      - [ ] A comment lotar's automation writes itself (author `automation`: rules, dependency check, agent-job notes) is not added again when the ticket has the same text from `automation` within the last 24 hours, not deleted. Nothing is written then: no comment, no history entry, no modified time.
+      - [ ] Different text, a deleted earlier copy, or an earlier copy older than 24 hours: the comment is added as before.
+      - [ ] Comments from people and agents, and `lotar comment` run by scripts with reporter `automation` (live.ts, repos.ts), are never skipped: those scripts dedupe their own questions (STD-533) and read the comment before a question.
+      - [ ] Questions, answers, reviews and reports are never skipped.
+      - [ ] A failure to read the ticket for the check doesn't drop the comment: it is written.
+      - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
+- at: 2026-12-03T14:22:10.966550+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["standards:STD-533"]}'
+- at: 2026-12-03T14:31:23.929939+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
+
+      1. automation: "Live step incomplete. Main must be pushed before delivery…"
+      2. automation: open question "Recheck now or leave the ticket open?"
+      3. triage: "Answer: live-retry (Retry the live step)"
+      4. automation: "The @fix job waits for its open prerequisites: QIS-230."
+
+      Then the cycle starts again. The ticket has 238 automation and 76 triage comments; `.tasks/QIS/254.yml` is 365 KB. quarter-inch-studio's gate refuses files over 256 KB, so lotar's merge of QIS-277 couldn't amend the `.tasks` changes, and every later commit that includes 254.yml will fail the same way.
+
+      **Check:** `lotar show QIS-254 --brief --tasks-dir ~/Development/quarter-inch-studio/.tasks | tail` shows new comments from this cycle.
+
+      **Done when:** triage doesn't auto-answer `live-retry` again when nothing has changed since the last failed live step (here, main still unpushed and the ticket blocked by a prerequisite), and repeated identical automation comments are coalesced so a ticket file can't grow without limit.
+
+      Side finding: in a QIS agent job, `lotar add --project DEV` without `--tasks-dir` followed `LOTAR_TASKS_DIR` and created `.tasks/DEV/` in quarter-inch-studio (removed by hand).
+
+      ## Done when
+
+      The re-ask and triage's `live-retry` answers come from `scripts/live.ts` and `scripts/repos.ts` in standards: [STD-533](https://standards.pyxzl.net/task/STD-533) fixes them (the sweep skips a live-pending ticket with open prerequisites; live.ts asks once per unchanged failure or carry stop), checked by STD-535. This ticket covers lotar's own comments in the loop ("The @fix job waits for its open prerequisites", "Automation rule '…' told no agent on … yet").
+
+      - [ ] A comment lotar's automation writes itself (author `automation`: rules, dependency check, agent-job notes) is not added again when the ticket has the same text from `automation` within the last 24 hours, not deleted. Nothing is written then: no comment, no history entry, no modified time.
+      - [ ] Different text, a deleted earlier copy, or an earlier copy older than 24 hours: the comment is added as before.
+      - [ ] Comments from people and agents, and `lotar comment` run by scripts with reporter `automation` (live.ts, repos.ts), are never skipped: those scripts dedupe their own questions (STD-533) and read the comment before a question.
+      - [ ] Questions, answers, reviews and reports are never skipped.
+      - [ ] A failure to read the ticket for the check doesn't drop the comment: it is written.
+      - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
+    new: |-
+      **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
+
+      1. automation: "Live step incomplete. Main must be pushed before delivery…"
+      2. automation: open question "Recheck now or leave the ticket open?"
+      3. triage: "Answer: live-retry (Retry the live step)"
+      4. automation: "The @fix job waits for its open prerequisites: QIS-230."
+
+      Then the cycle starts again. The ticket has 238 automation and 76 triage comments; `.tasks/QIS/254.yml` is 365 KB. quarter-inch-studio's gate refuses files over 256 KB, so lotar's merge of QIS-277 couldn't amend the `.tasks` changes, and every later commit that includes 254.yml will fail the same way.
+
+      **Check:** `lotar show QIS-254 --brief --tasks-dir ~/Development/quarter-inch-studio/.tasks | tail` shows new comments from this cycle.
+
+      **Done when:** triage doesn't auto-answer `live-retry` again when nothing has changed since the last failed live step (here, main still unpushed and the ticket blocked by a prerequisite), and repeated identical automation comments are coalesced so a ticket file can't grow without limit.
+
+      Side finding: in a QIS agent job, `lotar add --project DEV` without `--tasks-dir` followed `LOTAR_TASKS_DIR` and created `.tasks/DEV/` in quarter-inch-studio (removed by hand).
+
+      ## Done when
+
+      The re-ask and triage's `live-retry` answers come from `scripts/live.ts` and `scripts/repos.ts` in standards: [STD-533](https://standards.pyxzl.net/task/STD-533) fixes them (the sweep skips a live-pending ticket with open prerequisites; live.ts asks once per unchanged failure or carry stop), checked by STD-535. This ticket covers lotar's own comments in the loop ("The @fix job waits for its open prerequisites", "Automation rule '…' told no agent on … yet").
+
+      - [ ] A comment lotar's automation writes itself (author `automation`: rules, dependency check, agent-job notes) is not added again when the ticket has the same text from `automation` within the last 24 hours, not deleted. Nothing is written then: no comment, no history entry, no modified time.
+      - [ ] Different text, a deleted earlier copy, or an earlier copy older than 24 hours: the comment is added as before.
+      - [ ] Comments from people and agents, and `lotar comment` run by scripts with reporter `automation` (live.ts, repos.ts), are never skipped: those scripts dedupe their own questions (STD-533) and read the comment before a question.
+      - [ ] Questions, answers, reviews and reports are never skipped.
+      - [ ] The check runs under the task lock with the write; an earlier copy whose date doesn't parse doesn't count, so the comment is written.
+      - [ ] `docs/help/automation.md` says so under the `comment` action.
+      - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
+- at: 2026-12-03T14:31:35.941446+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:31:51.425265+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

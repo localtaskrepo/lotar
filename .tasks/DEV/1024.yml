@@ -1,0 +1,23 @@
+title: Dependencies unit tests warn about a missing Vue Router route record
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-03T14:09:53.802626+00:00
+modified: 2026-12-03T14:09:56.731059+00:00
+relationships:
+  related:
+  - DEV-1017
+description: |-
+  DEV-1017 adds a leave guard. The shallow mounts in `view/__tests__/Dependencies.spec.ts:64` still call the real `onBeforeRouteLeave` without a router view, so the passing tests repeatedly print `VUE_ROUTER_R0020`.
+
+  ## Done when
+
+  - `npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts` passes without missing-route warnings. Stub the leave hook in the shallow suite and keep the real-router navigation coverage.
+history:
+- at: 2026-12-03T14:09:56.731059+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'

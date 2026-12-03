@@ -626,7 +626,7 @@ function applyHighlights() {
 
 .log-row {
   display: grid;
-  grid-template-columns: max-content 4.5rem minmax(0, 1fr);
+  grid-template-columns: max-content 5.75rem minmax(0, 1fr);
   gap: 10px;
   align-items: baseline;
   padding: 4px 6px;
@@ -686,6 +686,7 @@ function applyHighlights() {
 .log-kind {
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--color-muted);
@@ -821,7 +822,7 @@ function applyHighlights() {
 
 .log-result--warning .log-kind,
 .log-result--warning .log-result__end {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 .log-tone-agent .log-kind {
@@ -838,7 +839,7 @@ function applyHighlights() {
 
 .log-tone-warning .log-kind,
 .log-tone-warning .log-message {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 .log-tone-success .log-kind {

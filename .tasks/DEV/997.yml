@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-03T12:56:54.754160+00:00
+modified: 2026-12-03T14:19:08.222438+00:00
 relationships:
   blocks:
   - DEV-1005
@@ -29,6 +29,7 @@ relationships:
   - DEV-950
   - DEV-1019
   - DEV-1007
+  - DEV-15
 comments:
 - date: 2026-12-02T21:39:13.402365+00:00
   author: claude
@@ -371,6 +372,41 @@ comments:
       result: not_run
       reason: isolated macOS review
     next: Fix the reproduced read-only and collision failures, complete the screenshot set, and rerun targeted checks.
+- date: 2026-12-03T14:18:51.433701+00:00
+  author: claude
+  text: |-
+    Review findings fixed in `4f0084df3` (review read `7493c5e0b`, the HEAD then).
+
+    - **Buffered SSE during a collision:** the stream now drops its buffer at flush time while `Hub::conflict()` is set (`web_server.rs`). New test `hub_drops_buffered_events_when_a_collision_appears` (`project=FIRST&debounce_ms=5000`, update `FIRST-1`, add a second `FIRST`, wait for 409, the stream stays silent). It fails without the fix and is in the `wall-clock` nextest group because it waits on the 5 s debounce.
+    - **Archived/deleted external tickets:** `TaskPanel.vue` hides Unarchive, Restore and Delete permanently for external tickets. The banner keeps the Archived/Deleted label and says to use that repo's CLI or server. The hub smoke now opens an archived external ticket and checks that the banner shows and Unarchive is gone.
+    - **GET writes into external repos (DEV-1011):** the timeline and `config/show` custom-field scan open storage read-only (`task_timeline.rs`, `config_service.rs`). The relationship graph and check take a new `SnapshotLocks::ExistingOnly` for folders the hub serves read-only. They lock only the locks that exist and create no `@sprints` or `.task.lock` files. Locks are still created in the server's own folder and for the CLI (DEV-15 behavior). New test `hub_reads_create_no_files_in_an_external_folder` serves a folder without `config.yml`, calls get, timeline, `config/show`, graph, check and stats, and checks that the tree is byte-identical after each call.
+    - **Screenshots:** 20 new attachments. `dev997-{before,after}-archived-*` at 1920, 1440 and 390 in light and dark. `dev997-{before,after}-active-*` at 1920 light and dark, 1440 dark and 390 light (1440 light and 390 dark are already attached). Before = `main`'s `TaskPanel.vue`, after = this commit. Archived before shows an enabled Unarchive; after shows only the explanation.
+    - Trade-off: a read of a read-only folder with no lock files does not block that repo's first writer. Its later writers do, because the locks then exist.
+  report:
+    commits:
+    - hash: 4f0084df3
+      what: read-only hub, amended with this round's review fixes
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --workspace --cargo-profile dev --retries 0 -E 'test(/hub_/) | test(/relationship/) | test(/timeline/) | test(/config_service/) | test(/config_show/) | test(/sse/) | test(/serve/)'
+      result: passed
+      reason: 488 tests
+    - command: cargo nextest run -E 'test(hub_drops_buffered)' with the fix removed
+      result: failed
+      reason: as expected, the stream flushed task_updated
+    - command: npm run -s test:ui:agent -- TaskPanel
+      result: passed
+      reason: 158 tests
+    - command: npm run -s build:smoke
+      result: passed
+    - command: npm run -s test:smoke:quick:agent -- smoke/tests/ui.hub.smoke.spec.ts smoke/tests/ui.archive.smoke.spec.ts
+      result: passed
+      reason: 2 tests
+    - command: full test and smoke suites
+      result: not_run
+      reason: merge gate (DEV-797)
+    next: Review 4f0084df3 again
 references:
 - code: crates/lotar-core/src/storage/locator.rs#14-39
 - file: crates/lotar-lib/src/web_server.rs
@@ -382,6 +418,27 @@ references:
 - attachment: dev997-before-390-dark.a345651b059c6fe5073a0db5c1f572b1.png
 - attachment: dev997-after-1440-light.0a5e7685f3ed9a99fe9d3fd30dacbdbb.png
 - attachment: dev997-after-390-dark.28d377764534f887d3d477eefc2fe9c8.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b21295f51124a0cddbf640046c99cd433cc86b693c5295c87c67c0c99f0ec6d
+- attachment: dev997-before-archived-1920-light.de7ff9570737e0c44bbafa845ed32301.png
+- attachment: dev997-before-archived-1920-dark.4d44d4666759c4f04b6cbc0ca84f117e.png
+- attachment: dev997-before-archived-1440-light.ad3cb600f3ee6bd05760054a70303486.png
+- attachment: dev997-before-archived-1440-dark.c29322a372066e5bbdc4988e30149e70.png
+- attachment: dev997-before-archived-390-light.ec270da74bbad2b0b9692964834ca697.png
+- attachment: dev997-before-archived-390-dark.a74c4e2b4f71a3172724687c605aace1.png
+- attachment: dev997-before-active-1920-light.e7a7f73044c7dc751693ab2b3353e71a.png
+- attachment: dev997-before-active-1920-dark.7de4c7aba8b7cbbddc29ea72d22abda3.png
+- attachment: dev997-before-active-1440-dark.4cb0d0b749da272d99f197a5b4e24157.png
+- attachment: dev997-before-active-390-light.f0b189c0ecf9343c9304c9d8a807dd25.png
+- attachment: dev997-after-archived-1920-light.907337b98ec3eae2bdd469d3c083245f.png
+- attachment: dev997-after-archived-1920-dark.abb71f600859580fe4440db202ab2f7a.png
+- attachment: dev997-after-archived-1440-light.ca9352cf9541f551e2c675f55f9acb95.png
+- attachment: dev997-after-archived-1440-dark.ef5290a409160c4ae7f304d3537ee805.png
+- attachment: dev997-after-archived-390-light.f598da5115f1bc57f958024f24fcdce4.png
+- attachment: dev997-after-archived-390-dark.32f650b4f68d48720fa6885bf6979d39.png
+- attachment: dev997-after-active-1920-light.e847e364339b6c7e0478b7695373de9f.png
+- attachment: dev997-after-active-1920-dark.66782b8c275a78fefe175ba4d80f5aa3.png
+- attachment: dev997-after-active-1440-dark.17f12a179c21e51faa065fc0923f1ff0.png
+- attachment: dev997-after-active-390-light.01470ecb5eba277e0a0a69aabf89e060.png
 description: |
   One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
 
@@ -975,3 +1032,133 @@ history:
   - field: tags
     old: backend, web-ui, review-returned, review-blocked
     new: backend, web-ui, review-returned, review-returned-twice
+- at: 2026-12-03T14:10:32.719853+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T14:10:34.487297+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b21295f51124a0cddbf640046c99cd433cc86b693c5295c87c67c0c99f0ec6d
+- at: 2026-12-03T14:18:23.888723+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-archived-1920-light.de7ff9570737e0c44bbafa845ed32301.png
+- at: 2026-12-03T14:18:23.946389+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-archived-1920-dark.4d44d4666759c4f04b6cbc0ca84f117e.png
+- at: 2026-12-03T14:18:24.008900+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-archived-1440-light.ad3cb600f3ee6bd05760054a70303486.png
+- at: 2026-12-03T14:18:24.061497+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-archived-1440-dark.c29322a372066e5bbdc4988e30149e70.png
+- at: 2026-12-03T14:18:24.113418+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-archived-390-light.ec270da74bbad2b0b9692964834ca697.png
+- at: 2026-12-03T14:18:24.164265+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-archived-390-dark.a74c4e2b4f71a3172724687c605aace1.png
+- at: 2026-12-03T14:18:24.214315+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-active-1920-light.e7a7f73044c7dc751693ab2b3353e71a.png
+- at: 2026-12-03T14:18:24.265276+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-active-1920-dark.7de4c7aba8b7cbbddc29ea72d22abda3.png
+- at: 2026-12-03T14:18:24.316512+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-active-1440-dark.4cb0d0b749da272d99f197a5b4e24157.png
+- at: 2026-12-03T14:18:24.368464+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-before-active-390-light.f0b189c0ecf9343c9304c9d8a807dd25.png
+- at: 2026-12-03T14:18:24.422283+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-archived-1920-light.907337b98ec3eae2bdd469d3c083245f.png
+- at: 2026-12-03T14:18:24.479383+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-archived-1920-dark.abb71f600859580fe4440db202ab2f7a.png
+- at: 2026-12-03T14:18:24.533756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-archived-1440-light.ca9352cf9541f551e2c675f55f9acb95.png
+- at: 2026-12-03T14:18:24.590826+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-archived-1440-dark.ef5290a409160c4ae7f304d3537ee805.png
+- at: 2026-12-03T14:18:24.649884+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-archived-390-light.f598da5115f1bc57f958024f24fcdce4.png
+- at: 2026-12-03T14:18:24.707621+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-archived-390-dark.32f650b4f68d48720fa6885bf6979d39.png
+- at: 2026-12-03T14:18:24.764235+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-active-1920-light.e847e364339b6c7e0478b7695373de9f.png
+- at: 2026-12-03T14:18:24.820737+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-active-1920-dark.66782b8c275a78fefe175ba4d80f5aa3.png
+- at: 2026-12-03T14:18:24.878509+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-active-1440-dark.17f12a179c21e51faa065fc0923f1ff0.png
+- at: 2026-12-03T14:18:24.933922+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev997-after-active-390-light.01470ecb5eba277e0a0a69aabf89e060.png
+- at: 2026-12-03T14:18:51.433701+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:18:51.834402+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007"]}'
+    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15"]}'
+- at: 2026-12-03T14:19:08.222438+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

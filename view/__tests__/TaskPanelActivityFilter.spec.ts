@@ -250,5 +250,19 @@ describe('Comments and Timeline tab filters (DEV-502, DEV-518)', () => {
         } as MessageEvent)
         await flushPromises()
         expect(wrapper.get('.log-list').text()).toContain('Done reading')
+
+        // DEV-1013: a takeover and a stall show live, with their own labels.
+        sseHandlers.get('agent_job_orphaned')?.({
+            data: JSON.stringify({ ...event, sequence: 3, message: 'Owner exited' }),
+        } as MessageEvent)
+        sseHandlers.get('agent_job_stalled')?.({
+            data: JSON.stringify({ ...event, sequence: 4, message: 'No output for 10m' }),
+        } as MessageEvent)
+        await flushPromises()
+        const log = wrapper.get('.log-list').text()
+        expect(log).toContain('Taken over')
+        expect(log).toContain('Owner exited')
+        expect(log).toContain('Stalled')
+        expect(log).toContain('No output for 10m')
     })
 })

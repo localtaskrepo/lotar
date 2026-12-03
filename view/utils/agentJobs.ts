@@ -101,6 +101,20 @@ export function describeLogEntry(entry: AgentJobLogEntry): LogEntryView {
             return { label: 'Stopped', text: text || 'Job cancelled', tone: 'danger', mono: false }
         case 'agent_job_paused':
             return { label: 'Paused', text: text || 'Job paused', tone: 'warning', mono: false }
+        case 'agent_job_orphaned':
+            return {
+                label: 'Taken over',
+                text: text || 'Its LoTaR process exited; another took the job over',
+                tone: 'warning',
+                mono: false,
+            }
+        case 'agent_job_stalled':
+            return {
+                label: 'Stalled',
+                text: text || 'No activity within the inactivity timeout',
+                tone: 'warning',
+                mono: false,
+            }
         case 'agent_job_transcript':
             return { label: 'Session', text, tone: 'note', mono: false }
         case 'agent_job_raw':

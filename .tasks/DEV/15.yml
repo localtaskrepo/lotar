@@ -5,7 +5,10 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.772608+00:00
-modified: 2026-10-23T00:02:07.535105+00:00
+modified: 2026-12-03T14:18:51.834105+00:00
+relationships:
+  related:
+  - DEV-997
 comments:
 - date: 2026-09-06T11:21:52.675067+00:00
   text: 'Backlog reconciliation: Remains Todo for a dependency consistency checker. Current relationships command lists stored data; sprint integrity checks are a different model. Define dangling IDs, self-links, cycles and reciprocal consistency. Any repair mode requires explicit semantics and DEV-55 transaction discipline.'
@@ -68,3 +71,9 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-03T14:18:51.834105+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-997"]}'

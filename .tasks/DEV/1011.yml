@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T01:44:40.307373+00:00
-modified: 2026-12-03T03:09:53.177352+00:00
+modified: 2026-12-03T14:18:40.223567+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -22,6 +22,13 @@ comments:
     - DEV-997 itself waits for DEV-972 (stale `dev892` test), per the owner's "wait" answer.
     - Building on the unmerged branch would drag DEV-997's commit into this one; fix it on `main` once DEV-997 lands.
     - Next: after DEV-997 merges, make the timeline, config show and relationship GETs open served folders read-only (no config bootstrap, no lock files) and add the unchanged-folder test.
+- date: 2026-12-03T14:18:40.223567+00:00
+  author: claude
+  text: |-
+    Fixed inside DEV-997's `4f0084df3`; it lands with DEV-997.
+
+    - Timeline and `config/show` open storage read-only; relationship graph/check lock only existing locks in folders the hub serves read-only.
+    - Test `hub_reads_create_no_files_in_an_external_folder` (`cli_serve_features_test.rs`) checks the external tree stays byte-identical. Close this once DEV-997 is on `main`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fbdd2ddd30593ff067e6e22cfe3e8b4349ed142a9b60f4dbd5e7f7bd2dc76a1
 description: |-
@@ -83,3 +90,7 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-03T14:18:40.223567+00:00
+  actor: claude
+  changes:
+  - field: comment_added

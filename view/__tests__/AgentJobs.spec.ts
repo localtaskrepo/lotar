@@ -636,6 +636,40 @@ describe('AgentJobs log sequence join', () => {
         }
     })
 
+    it('shows a takeover and a stall live in an open log, with their own labels (DEV-1013)', async () => {
+        listJobs(logJobA)
+        ;(api.getAgentJobLogs as any).mockResolvedValue({
+            job: logJobA,
+            events: [logEntry('agent_job_started', 1, '2026-10-08T10:20:01.100Z')],
+        } satisfies AgentJobLogsResponse)
+        const wrapper = await mountAgentJobs()
+        try {
+            await clickLogsToggle(wrapper, 'logs-alpha')
+            emitLiveSse('agent_job_orphaned', {
+                status: 'running',
+                message: 'Owner exited; taken over',
+                sequence: 2,
+                at: '2026-10-08T10:20:02.000Z',
+            })
+            emitLiveSse('agent_job_stalled', {
+                status: 'running',
+                message: 'No output for 10m',
+                sequence: 3,
+                at: '2026-10-08T10:20:03.000Z',
+            })
+            await flushPromises()
+
+            const text = panelText(wrapper)
+            expect(text).toContain('Taken over')
+            expect(text).toContain('Owner exited; taken over')
+            expect(text).toContain('Stalled')
+            expect(text).toContain('No output for 10m')
+            expect(text).not.toMatch(/\borphaned\b|\bstalled\b/)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('merges a snapshot with REST-only init/result entries interleaved with the live tail without duplicates', async () => {
         // agent_job_init and agent_job_result are persisted but never
         // broadcast, so the live tail is non-contiguous with the snapshot.
@@ -1160,6 +1194,27 @@ describe('AgentJobs page context and actions', () => {
             tool('failed', 'Bash: npm test failed', 3)
             await flushPromises()
             expect(line()).toBe('Bash: npm test failed')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps the card line through a takeover and a stall, as the server does (DEV-1013)', async () => {
+        const wrapper = await mountAgentJobs()
+        try {
+            const emit = (kind: string, message: string, sequence: number) =>
+                emitSse(kind, { id: 'job-warn', ticket_id: 'DEV-1', status: 'running', sequence, message })
+            const line = () => wrapper.find('.job-summary').text()
+
+            emit('agent_job_progress', 'Running checks', 1)
+            await flushPromises()
+            expect(line()).toBe('Running checks')
+
+            emit('agent_job_orphaned', 'Owner exited; taken over', 2)
+            emit('agent_job_stalled', 'No output for 10m', 3)
+            await flushPromises()
+            expect(wrapper.find('.log-panel').exists()).toBe(false)
+            expect(line()).toBe('Running checks')
         } finally {
             wrapper.unmount()
         }

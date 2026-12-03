@@ -1,16 +1,17 @@
 title: 'Dependencies page: a late URL update cancels navigating away (flaky Preferences visibility smoke)'
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-03T06:54:15.531449+00:00
-modified: 2026-12-03T12:54:58.429060+00:00
+modified: 2026-12-03T14:10:23.208345+00:00
 relationships:
   related:
   - DEV-1003
   - DEV-992
   - DEV-797
+  - DEV-1024
 comments:
 - date: 2026-12-03T07:03:15.624484+00:00
   author: claude
@@ -135,9 +136,102 @@ comments:
       result: not_run
       reason: merge gate under DEV-797
     next: Attach and link the Dependencies before/after screenshots in both themes at 1920, 1440 and 390 px.
+- date: 2026-12-03T14:07:26.044663+00:00
+  author: claude
+  text: |-
+    Screenshots attached: the Dependencies page looks the same before and after. Review read HEAD `3de3ca531`.
+
+    - Seeded the Atlas demo with 6 dependency links, served it with `lotar serve` and ran Vite against it. Captured `.dependencies-page` with `scripts/ticket-screenshot.mjs`. Before = main's `view/pages/Dependencies.vue` swapped in, after = the branch.
+    - Before: ![light 1920](attachment:dev1017-before-light-1920.f6700e854991b42ff1a662ed30b421b6.webp) ![light 1440](attachment:dev1017-before-light-1440.f6e2e77e18e6549355c2caf0fcbee4db.webp) ![light 390](attachment:dev1017-before-light-390.6da3745b2e5aae55e8cb8626c91ff296.webp) ![dark 1920](attachment:dev1017-before-dark-1920.f0ed2e842ddd2500431d0ebed8b8883f.webp) ![dark 1440](attachment:dev1017-before-dark-1440.12d3b91aa0d3b7f468a3cffcff0eee05.webp) ![dark 390](attachment:dev1017-before-dark-390.800c9504d4bf44c933a314b2f94f0715.webp)
+    - After: ![light 1920](attachment:dev1017-after-light-1920.e58d34b1ced244645ab1ac70d7df1358.webp) ![light 1440](attachment:dev1017-after-light-1440.6cba1e6d845c560aa89483a66d74acd0.webp) ![light 390](attachment:dev1017-after-light-390.6bcf500763ef14cb1868cbab7f9ed341.webp) ![dark 1920](attachment:dev1017-after-dark-1920.5c1b54550cb179994a351cc6dfc4c62f.webp) ![dark 1440](attachment:dev1017-after-dark-1440.6f5a175748251657ff7a9c60c916d680.webp) ![dark 390](attachment:dev1017-after-dark-390.da32bf67d638d687b7af062e2f6c71d3.webp)
+    - Each pair matches apart from the "Updated N seconds ago" text. Code unchanged, so no amend: still `3de3ca531`, 95 changed lines, not small-diff.
+  report:
+    commits:
+    - hash: 3de3ca531
+      what: unchanged, no code finding left
+    checks:
+    - command: before/after screenshots, 6 views each
+      result: passed
+      reason: identical apart from relative timestamps
+    - command: npm run lint
+      result: not_run
+      reason: no code changed since the review ran it on 3de3ca531
+    - command: Dependencies unit tests
+      result: not_run
+      reason: no code changed since the review ran them on 3de3ca531
+    next: 'Review again: the screenshots are attached'
+- date: 2026-12-03T14:10:17.475201+00:00
+  author: codex
+  text: |-
+    Review: blocking. The navigation tests pass. All four 390 px attachments hide the page title and header controls.
+
+    - `view/pages/Dependencies.vue:3` — The sticky navigation covers the title and Fields, Clear and Refresh in the attached mobile before and after views. Reproduced with the selector capture at `scripts/ticket-screenshot.mjs:202`, which scrolls the tall page panel into view before taking the image. My Chromium captures from the top of the page show the header in both themes. Replace the four mobile attachments with captures taken at scroll position zero that show the whole header. This is a screenshot evidence issue.
+    - `view/pages/Dependencies.vue:435` — The guard protects a pending departure from an older query write and releases it when the departure fails or the destination load rejects. The fix logs show the original regression failed before the guard and both rework regressions failed on `622277561`. The Preferences visibility smoke passed on `3de3ca531`.
+    - Reviewed the full diff against `main`, recent main history for each touched file, all ticket comments, DEV-1003, DEV-992, DEV-797 and STD-97. Inspected all 12 attachments and six independent Chromium captures across both themes at 1920, 1440 and 390 px. The build size warning is already tracked in DEV-992.
+    - Filed minor follow-up DEV-1024 for `VUE_ROUTER_R0020` warnings from the shallow router mock in `view/__tests__/Dependencies.spec.ts:64`.
+  report:
+    commits:
+    - hash: 3de3ca531
+      what: reviewed Dependencies navigation guard and regressions
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts
+      result: passed
+      reason: 35 tests
+    - command: npm run test:smoke:agent -- smoke/tests/ui.relationships.smoke.spec.ts
+      result: passed
+      reason: 19 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Chromium screenshot review
+      result: failed
+      reason: four 390 px attachments obscure the page header
+    - command: full test and smoke suites
+      result: not_run
+      reason: merge gate per DEV-797
+    next: Replace the four 390 px attachments with unobscured before and after captures in both themes, then review again.
+- date: 2026-12-03T14:10:23.208345+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6497e36e6d777343f1477bd49788c6cf76d72f370419ebbc9a30860a0e50f3d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A175bc689fec47d6b081fff5e7b294f397925752b6bf61f41c3d22733b2653b45
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad03305afaf9165e899a26b6a0e0cd539c400a65ecc58669cf92d2dad69d63061
+- attachment: dev1017-after-dark-1440.6f5a175748251657ff7a9c60c916d680.webp
+- attachment: dev1017-after-dark-1920.5c1b54550cb179994a351cc6dfc4c62f.webp
+- attachment: dev1017-after-dark-390.da32bf67d638d687b7af062e2f6c71d3.webp
+- attachment: dev1017-after-light-1440.6cba1e6d845c560aa89483a66d74acd0.webp
+- attachment: dev1017-after-light-1920.e58d34b1ced244645ab1ac70d7df1358.webp
+- attachment: dev1017-after-light-390.6bcf500763ef14cb1868cbab7f9ed341.webp
+- attachment: dev1017-before-dark-1440.12d3b91aa0d3b7f468a3cffcff0eee05.webp
+- attachment: dev1017-before-dark-1920.f0ed2e842ddd2500431d0ebed8b8883f.webp
+- attachment: dev1017-before-dark-390.800c9504d4bf44c933a314b2f94f0715.webp
+- attachment: dev1017-before-light-1440.f6e2e77e18e6549355c2caf0fcbee4db.webp
+- attachment: dev1017-before-light-1920.f6700e854991b42ff1a662ed30b421b6.webp
+- attachment: dev1017-before-light-390.6da3745b2e5aae55e8cb8626c91ff296.webp
 description: |-
   ## Found
 
@@ -258,3 +352,119 @@ history:
   - field: tags
     old: review-returned, review-blocked
     new: review-returned, review-returned-twice
+- at: 2026-12-03T14:05:06.074325+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T14:05:07.797142+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad03305afaf9165e899a26b6a0e0cd539c400a65ecc58669cf92d2dad69d63061
+- at: 2026-12-03T14:07:12.492414+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-after-dark-1440.6f5a175748251657ff7a9c60c916d680.webp
+- at: 2026-12-03T14:07:12.544357+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-after-dark-1920.5c1b54550cb179994a351cc6dfc4c62f.webp
+- at: 2026-12-03T14:07:12.591499+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-after-dark-390.da32bf67d638d687b7af062e2f6c71d3.webp
+- at: 2026-12-03T14:07:12.638917+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-after-light-1440.6cba1e6d845c560aa89483a66d74acd0.webp
+- at: 2026-12-03T14:07:12.689320+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-after-light-1920.e58d34b1ced244645ab1ac70d7df1358.webp
+- at: 2026-12-03T14:07:12.735343+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-after-light-390.6bcf500763ef14cb1868cbab7f9ed341.webp
+- at: 2026-12-03T14:07:12.784272+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-before-dark-1440.12d3b91aa0d3b7f468a3cffcff0eee05.webp
+- at: 2026-12-03T14:07:12.830178+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-before-dark-1920.f0ed2e842ddd2500431d0ebed8b8883f.webp
+- at: 2026-12-03T14:07:12.876195+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-before-dark-390.800c9504d4bf44c933a314b2f94f0715.webp
+- at: 2026-12-03T14:07:12.921494+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-before-light-1440.f6e2e77e18e6549355c2caf0fcbee4db.webp
+- at: 2026-12-03T14:07:12.972638+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-before-light-1920.f6700e854991b42ff1a662ed30b421b6.webp
+- at: 2026-12-03T14:07:13.018867+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1017-before-light-390.6da3745b2e5aae55e8cb8626c91ff296.webp
+- at: 2026-12-03T14:07:26.044663+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:07:36.268419+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T14:09:55.827968+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1003","DEV-992","DEV-797"]}'
+    new: '{"related":["DEV-1003","DEV-992","DEV-797","DEV-1024"]}'
+- at: 2026-12-03T14:10:17.475201+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:10:17.907923+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: review-returned, review-returned-twice, review-blocked
+- at: 2026-12-03T14:10:23.027693+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: review-returned, review-returned-twice, review-blocked
+    new: review-returned, review-returned-twice
+- at: 2026-12-03T14:10:23.208345+00:00
+  actor: automation
+  changes:
+  - field: comment_added

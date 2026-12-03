@@ -1,11 +1,10 @@
 title: Merge rule tags a handed-back merge live-pending, which blocks its later merge
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T06:31:33.950898+00:00
-modified: 2026-12-03T13:42:28.105224+00:00
+modified: 2026-12-03T14:01:08.626332+00:00
 relationships:
   blocks:
   - DEV-1016
@@ -16,6 +15,8 @@ relationships:
   - DEV-963
   - DEV-1014
   - DEV-967
+  - DEV-820
+  - DEV-960
 comments:
 - date: 2026-12-03T06:34:28.634473+00:00
   author: claude
@@ -75,6 +76,30 @@ comments:
 - date: 2026-12-03T13:42:28.105224+00:00
   author: automation
   text: Waited 52 min for the machine's check lock, held by lotar's merge checks of STD-524 in /Users/mallox/Development/.lotar-worktrees/standards/STD-524 (pid 1363), since 10:19 UTC; the merge agent starts now.
+- date: 2026-12-03T13:58:12.312322+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `121d8934e` on `main`, rules trusted.
+
+    - `main` had moved on (DEV-967, DEV-820, DEV-960), so I rebased onto `208780852` (`bda1703a3`), ran `npm ci`, and then ran all three checks again.
+    - `npm run -s smoke`: the first run had 1 failure, `ui.relationships.smoke.spec.ts` "preserves plot height and page/plot scroll through a delayed root reload" (plot moved 262px). It is already in the `wall-clock` group and passed 3 of 3 runs on its own. The full rerun passed 416/416. This change only touches `.tasks/DEV/automation.yml`, so the failure is a load flake.
+    - `git merge --ff-only` worked. The open `.tasks` changes were amended into `121d8934e`. `lotar trust` ran and `--status` says Trusted.
+    - Pushed `208780852..121d8934e`. The main checkout is clean.
+    - Finding check: DEV-989 and DEV-997 have no `live-pending` tag.
+  report:
+    commits:
+    - hash: 121d8934e
+      what: Merge rule tags a handed-back merge live-pending (rule in .tasks/DEV/automation.yml), with the open .tasks changes
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-03T14:00:31.540334+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a7321b9184e9da8dde8d2e9acce2b6c8c1bf3cd154a771150f74b4ddcf28862
 description: |-
@@ -169,3 +194,40 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T13:58:12.312322+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:58:12.681219+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967"]}'
+    new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967","DEV-820","DEV-960"]}'
+- at: 2026-12-03T13:58:20.019910+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-03T14:00:31.540334+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:00:31.739952+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-03T14:01:08.430054+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-03T14:01:08.626332+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

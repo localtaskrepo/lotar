@@ -196,6 +196,8 @@
 	--color-strong: var(--color-fg);
 	--color-success-strong: color-mix(in oklab, var(--color-success) 72%, var(--color-fg) 28%);
 	--color-warning-strong: color-mix(in oklab, var(--color-warning) 72%, var(--color-fg) 28%);
+	/* Warning text on bg, surface and a warning tint: at least 4.5:1 in every theme. */
+	--color-warning-text: color-mix(in oklab, var(--color-warning) 55%, var(--color-fg) 45%);
 	--color-danger-strong: color-mix(in oklab, var(--color-danger) 72%, var(--color-fg) 28%);
 	/* Legacy aliases (existing components still reference these) */
 	--bg: var(--color-bg);

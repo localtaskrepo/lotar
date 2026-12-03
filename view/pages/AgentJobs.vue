@@ -778,6 +778,8 @@ type AgentJobEventPayload = Partial<Omit<AgentJob, 'last_message'>> & {
   sequence: number
 }
 
+const LOG_ONLY_KINDS = new Set(['agent_job_thought', 'agent_job_plan', 'agent_job_orphaned', 'agent_job_stalled'])
+
 function updateFromEvent(payload: AgentJobEventPayload | null, kind: string) {
   if (!payload?.id) return
   const next: AgentJob = {
@@ -790,11 +792,11 @@ function updateFromEvent(payload: AgentJobEventPayload | null, kind: string) {
     started_at: payload.started_at || null,
     finished_at: payload.finished_at || null,
     exit_code: payload.exit_code ?? null,
-    // Thinking and plans are no status line: they stay in the log (DEV-766, DEV-774).
-    // A finished tool keeps the line, as on the server (DEV-789).
+    // Thinking, plans, takeovers and stalls are no status line: they stay in the
+    // log (DEV-766, DEV-774, DEV-1013). A finished tool keeps the line, as on the
+    // server (DEV-789).
     last_message:
-      (kind !== 'agent_job_thought' &&
-        kind !== 'agent_job_plan' &&
+      (!LOG_ONLY_KINDS.has(kind) &&
         !(kind === 'agent_job_tool' && payload.tool?.status === 'completed') &&
         payload.message) ||
       null,
@@ -1021,7 +1023,6 @@ function setupSse() {
       'agent_job_tool',
       'agent_job_thought',
       'agent_job_plan',
-      'agent_job_plan',
       'agent_job_input',
       'agent_job_question',
       'agent_job_result',
@@ -1029,6 +1030,8 @@ function setupSse() {
       'agent_job_failed',
       'agent_job_cancelled',
       'agent_job_paused',
+      'agent_job_orphaned',
+      'agent_job_stalled',
       'task_updated',
     ].join(','),
   })
@@ -1059,6 +1062,8 @@ function setupSse() {
     'agent_job_failed',
     'agent_job_cancelled',
     'agent_job_paused',
+    'agent_job_orphaned',
+    'agent_job_stalled',
   ]
 
   handlers.forEach((kind) => {

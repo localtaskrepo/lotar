@@ -1,11 +1,11 @@
 title: 'Jobs UI: show agent_job_orphaned and agent_job_stalled live, with their own label'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-03T01:52:38.688933+00:00
-modified: 2026-12-03T12:46:12.768238+00:00
+modified: 2026-12-03T14:08:32.319513+00:00
 relationships:
   related:
   - DEV-1003
@@ -137,6 +137,82 @@ comments:
       result: not_run
       reason: merge gate per DEV-797
     next: Fix warning text contrast in the log and activity pill and refresh the affected screenshots.
+- date: 2026-12-03T14:04:20.006477+00:00
+  author: claude
+  text: |-
+    Fixed both contrast findings: warning text now reaches 4.5:1 or more in every theme and mode.
+
+    - The review read HEAD `264474709`. Its numbers reproduced: 2.05:1 in the log, 3.40:1 on the pill (Classic light).
+    - New token `--color-warning-text` in `view/styles.css`: 55% warning colour mixed with 45% text colour. The old `--color-warning-strong` mix is 72/28. The new text keeps the amber hue: amber-brown in light, yellow in dark.
+    - `view/components/AgentJobLog.vue`: "Taken over", "Stalled", question rows and warning results use it in place of the raw `--color-warning`. The warning left border stays.
+    - `view/components/AgentActivityIndicator.vue`: the pill text uses it on the same warning tint.
+    - Measured in Chromium across all 64 skin/palette/mode combinations, against the page, a surface and the pill's 16% warning tint. The lowest is **4.88:1** (Classic Ocean light). Classic light: **5.02:1**.
+    - New smoke test in `smoke/tests/ui.theming.smoke.spec.ts` ("keeps warning text at 4.5:1 or more in every theme") checks each theme in the built CSS. With the 72% mix patched into the build it fails: 12 light cases from 3.40 to 4.48. With the fix it passes.
+    - Screenshots attached: `DEV-1013-contrast-{jobs,timeline,activity}-{before,after}-{light,dark}-{1920,1440,390}.png`. "Before" is HEAD `264474709`. The pill, the tooltip and both labels still arrive live.
+  report:
+    commits:
+    - hash: 47e2574f0
+      what: warning text at 4.5:1 or more in every theme, plus a smoke test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent -- agentJobsUtils AgentActivityIndicator AgentJobs TaskPanelActivityFilter AgentJobLog
+      result: passed
+      reason: 79 tests
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.theming.smoke.spec.ts (LOTAR_WEB_UI_PATH=target/web)
+      result: passed
+      reason: 4 tests; the new one fails with the old 72% mix
+    - command: Playwright before/after on Jobs, task timeline and activity pill, light and dark, 1920/1440/390
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite at merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge (DEV-797)
+    next: Review the contrast fix again
+- date: 2026-12-03T14:08:26.016182+00:00
+  author: codex
+  text: |-
+    Review: passed. Both warnings show live, and the contrast rework clears 4.5:1 on all three rendered surfaces in Classic light and dark.
+
+    - Reviewed the full `47e2574f0` diff, five ticket comments, recent history of each touched file on `main`, DEV-1003, DEV-789, DEV-797, DEV-1022, and the STD-97 UI review decision.
+    - Appended both warning kinds to a scratch job log. Through real SSE, Jobs and the task timeline showed “Taken over” and “Stalled”. The activity pill showed each warning and kept progress in its tooltip. Closing the Jobs log preserved the card summary.
+    - Read the before/after ticket attachments and 18 independent after screenshots at 1920, 1440, and 390 px in light and dark (`/tmp/dev1013-final.FS0czX`). Six before views for the timeline and activity came from the earlier attachment set. Chromium measured Jobs / timeline / activity at **5.44 / 5.45 / 5.01:1** in light and **11.69 / 11.74 / 9.20:1** in dark. Both labels fit.
+    - Install, build, lint, 79 targeted UI tests and 4 theme smoke tests passed. In scratch copies the warning UI tests caught missing subscriptions and labels with the pre-fix sources, and the contrast smoke caught the weaker 72% mix. Full suites run at merge.
+    - DEV-1022 already tracks the saved-job summary discrepancy on reload. No new findings.
+  report:
+    commits:
+    - hash: 47e2574f0
+      what: reviewed live takeover and stall warnings and warning text contrast
+    checks:
+    - command: npm ci
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- agentJobsUtils AgentActivityIndicator AgentJobs TaskPanelActivityFilter AgentJobLog
+      result: passed
+      reason: 79 tests
+    - command: LOTAR_WEB_UI_EMBEDDED=0 LOTAR_WEB_UI_PATH=target/web npm run test:smoke:quick:agent -- smoke/tests/ui.theming.smoke.spec.ts
+      result: passed
+      reason: 4 tests
+    - command: Scratch regression checks
+      result: passed
+      reason: warning UI assertions failed with pre-fix sources, and the contrast assertion failed with the old mix
+    - command: Playwright live SSE and visual review
+      result: passed
+      reason: both themes at 1920, 1440, and 390 px
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite at merge per DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge per DEV-797
+    next: Run the merge gates.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8006ffc9f4d45d19bc1cec5792a9ae6fe930bfe044f8ec9dd293d18fe63e02bf
 - attachment: DEV-1013-after-dark-1440.a4bb67690e4ff5e980550e98f3780534.png
@@ -182,6 +258,37 @@ references:
 - attachment: DEV-1013-jobs-after-light-1440.f878d23bcede012cc8c0e2c504edb637.png
 - attachment: DEV-1013-jobs-after-light-1920.bc9864e1be3d1d11632d60f6eb3b637f.png
 - attachment: DEV-1013-jobs-after-light-390.905fbf5e4af8decd59bbaaeac09de7d2.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7fbcf6eb95dc1db3c204b4d7ce689cb8f845d0c86237e7b230c2dfb37b92716
+- attachment: DEV-1013-contrast-activity-after-dark-1440.9a102dc5e9dc8d0bb29b57b497070ad6.png
+- attachment: DEV-1013-contrast-activity-after-dark-1920.edbb71adf11632f4c1e4dab2cf1035ae.png
+- attachment: DEV-1013-contrast-activity-after-dark-390.7785d3ec7b83d57ab8aed9d1c3544dd3.png
+- attachment: DEV-1013-contrast-activity-after-light-1440.3f616035ad72c5b3233d80a0bbc6f4d7.png
+- attachment: DEV-1013-contrast-activity-after-light-1920.c2a83076b7caa6edb2587aa6524d499b.png
+- attachment: DEV-1013-contrast-activity-after-light-390.3f4e82631e5b222e89427451d4b08d2f.png
+- attachment: DEV-1013-contrast-activity-before-dark-390.b63b275e1e2264e66f991d134c961239.png
+- attachment: DEV-1013-contrast-activity-before-light-1440.8857f367afe9fc7818f91e7fec3c9696.png
+- attachment: DEV-1013-contrast-activity-before-light-390.136881c448aa740c395d8030e763c78f.png
+- attachment: DEV-1013-contrast-jobs-after-dark-1440.bc53b5e5025abd5d395b02a517c2808b.png
+- attachment: DEV-1013-contrast-jobs-after-dark-1920.813be471b4aa5aabc1cce8c022099a9a.png
+- attachment: DEV-1013-contrast-jobs-after-dark-390.80dc33de06aa746e23ea7a7d8da5ed3b.png
+- attachment: DEV-1013-contrast-jobs-after-light-1440.1706b2df5b1d9274c655504a6189495c.png
+- attachment: DEV-1013-contrast-jobs-after-light-1920.af4eb583839e56bc0c0afab8b72bf1cb.png
+- attachment: DEV-1013-contrast-jobs-after-light-390.d36c0e0e8ea82a99707e47c023fa228f.png
+- attachment: DEV-1013-contrast-jobs-before-dark-1440.7c3892894234198ecede2664284efdb7.png
+- attachment: DEV-1013-contrast-jobs-before-dark-1920.38785fa4c9a786be7675718599989c58.png
+- attachment: DEV-1013-contrast-jobs-before-dark-390.e95b3cd159409d53c396921869d804bc.png
+- attachment: DEV-1013-contrast-jobs-before-light-1440.5f72fb5adedf439ca6d1e3e488abf24c.png
+- attachment: DEV-1013-contrast-jobs-before-light-1920.ddd7be1cc21e45c62fac593166bb87a0.png
+- attachment: DEV-1013-contrast-jobs-before-light-390.a1c8a651d3e8ce22ac0789fc16254b84.png
+- attachment: DEV-1013-contrast-timeline-after-dark-1440.d5a61a35565f4d9b60e51142cd865e0c.png
+- attachment: DEV-1013-contrast-timeline-after-dark-1920.e5c5b5ce6760d059cc50145d9d49b961.png
+- attachment: DEV-1013-contrast-timeline-after-dark-390.95629a7cf32b7dbe6bf161f86699cc7c.png
+- attachment: DEV-1013-contrast-timeline-after-light-1440.6378b465daad93fc417af079b8db24eb.png
+- attachment: DEV-1013-contrast-timeline-after-light-1920.7158ab186104898d7fbab6c9387003b3.png
+- attachment: DEV-1013-contrast-timeline-after-light-390.e9cb6c20d5eda35be6643146e090765e.png
+- attachment: DEV-1013-contrast-timeline-before-dark-390.0aa098d9f4ab6c7ee03016b7af313d22.png
+- attachment: DEV-1013-contrast-timeline-before-light-1440.91aca910b62c6c5150b5b7cfbf819fc4.png
+- attachment: DEV-1013-contrast-timeline-before-light-390.bcc7efb968c81db3abbd238897f4437b.png
 description: |-
   Found in the DEV-1003 review.
 
@@ -523,3 +630,190 @@ history:
   - field: tags
     old: ui, review-returned, review-blocked
     new: ui, review-returned, review-returned-twice
+- at: 2026-12-03T13:59:35.710406+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T13:59:37.899799+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7fbcf6eb95dc1db3c204b4d7ce689cb8f845d0c86237e7b230c2dfb37b92716
+- at: 2026-12-03T14:04:06.769316+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-activity-after-dark-1440.9a102dc5e9dc8d0bb29b57b497070ad6.png
+- at: 2026-12-03T14:04:06.850896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-activity-after-dark-1920.edbb71adf11632f4c1e4dab2cf1035ae.png
+- at: 2026-12-03T14:04:06.926727+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-activity-after-dark-390.7785d3ec7b83d57ab8aed9d1c3544dd3.png
+- at: 2026-12-03T14:04:07.003641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-activity-after-light-1440.3f616035ad72c5b3233d80a0bbc6f4d7.png
+- at: 2026-12-03T14:04:07.087403+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-activity-after-light-1920.c2a83076b7caa6edb2587aa6524d499b.png
+- at: 2026-12-03T14:04:07.161120+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-activity-after-light-390.3f4e82631e5b222e89427451d4b08d2f.png
+- at: 2026-12-03T14:04:07.366106+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-activity-before-dark-390.b63b275e1e2264e66f991d134c961239.png
+- at: 2026-12-03T14:04:07.446782+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-activity-before-light-1440.8857f367afe9fc7818f91e7fec3c9696.png
+- at: 2026-12-03T14:04:07.570068+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-activity-before-light-390.136881c448aa740c395d8030e763c78f.png
+- at: 2026-12-03T14:04:07.640564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-after-dark-1440.bc53b5e5025abd5d395b02a517c2808b.png
+- at: 2026-12-03T14:04:07.711105+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-after-dark-1920.813be471b4aa5aabc1cce8c022099a9a.png
+- at: 2026-12-03T14:04:07.790490+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-after-dark-390.80dc33de06aa746e23ea7a7d8da5ed3b.png
+- at: 2026-12-03T14:04:07.861972+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-after-light-1440.1706b2df5b1d9274c655504a6189495c.png
+- at: 2026-12-03T14:04:07.932897+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-after-light-1920.af4eb583839e56bc0c0afab8b72bf1cb.png
+- at: 2026-12-03T14:04:08.014575+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-after-light-390.d36c0e0e8ea82a99707e47c023fa228f.png
+- at: 2026-12-03T14:04:08.082544+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-before-dark-1440.7c3892894234198ecede2664284efdb7.png
+- at: 2026-12-03T14:04:08.155958+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-before-dark-1920.38785fa4c9a786be7675718599989c58.png
+- at: 2026-12-03T14:04:08.236305+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-before-dark-390.e95b3cd159409d53c396921869d804bc.png
+- at: 2026-12-03T14:04:08.305675+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-before-light-1440.5f72fb5adedf439ca6d1e3e488abf24c.png
+- at: 2026-12-03T14:04:08.376622+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-before-light-1920.ddd7be1cc21e45c62fac593166bb87a0.png
+- at: 2026-12-03T14:04:08.446670+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-jobs-before-light-390.a1c8a651d3e8ce22ac0789fc16254b84.png
+- at: 2026-12-03T14:04:08.518036+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-timeline-after-dark-1440.d5a61a35565f4d9b60e51142cd865e0c.png
+- at: 2026-12-03T14:04:08.598208+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-timeline-after-dark-1920.e5c5b5ce6760d059cc50145d9d49b961.png
+- at: 2026-12-03T14:04:08.671748+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-timeline-after-dark-390.95629a7cf32b7dbe6bf161f86699cc7c.png
+- at: 2026-12-03T14:04:08.757027+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-timeline-after-light-1440.6378b465daad93fc417af079b8db24eb.png
+- at: 2026-12-03T14:04:08.828712+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-timeline-after-light-1920.7158ab186104898d7fbab6c9387003b3.png
+- at: 2026-12-03T14:04:08.898715+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-timeline-after-light-390.e9cb6c20d5eda35be6643146e090765e.png
+- at: 2026-12-03T14:04:09.072299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-timeline-before-dark-390.0aa098d9f4ab6c7ee03016b7af313d22.png
+- at: 2026-12-03T14:04:09.143043+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-timeline-before-light-1440.91aca910b62c6c5150b5b7cfbf819fc4.png
+- at: 2026-12-03T14:04:09.257417+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1013-contrast-timeline-before-light-390.bcc7efb968c81db3abbd238897f4437b.png
+- at: 2026-12-03T14:04:20.006477+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:04:33.473048+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T14:08:26.016182+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T14:08:32.319513+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

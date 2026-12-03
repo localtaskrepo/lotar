@@ -30,6 +30,17 @@ describe('agent job helpers', () => {
             label: 'Paused',
             tone: 'warning',
         })
+        // DEV-1013: a takeover and a stall have their own label, not the generic fallback.
+        expect(describeLogEntry(entry('agent_job_orphaned', 'Owner exited'))).toMatchObject({
+            label: 'Taken over',
+            text: 'Owner exited',
+            tone: 'warning',
+        })
+        expect(describeLogEntry(entry('agent_job_stalled', 'Timed out'))).toMatchObject({
+            label: 'Stalled',
+            text: 'Timed out',
+            tone: 'warning',
+        })
     })
 
     it('shows a tool call by its command or path and a failed one with its output', () => {

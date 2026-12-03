@@ -13,11 +13,17 @@ export interface AgentActivity {
     message: string | null
     /** What the agent asks and waits for (a permission request), if anything. */
     question: string | null
+    /**
+     * A takeover or a stall the job just reported (DEV-1013), kept apart from
+     * the progress text; the job's next event clears it.
+     */
+    warning: { label: string; text: string | null } | null
     startedAt: string | null
 }
 
 const ACTIVE = new Set(['running', 'queued', 'pending', 'starting'])
 const DONE_EVENTS = new Set(['agent_job_completed', 'agent_job_failed', 'agent_job_cancelled', 'agent_job_paused'])
+const WARNINGS: Record<string, string> = { agent_job_orphaned: 'Taken over', agent_job_stalled: 'Stalled' }
 const EVENTS = [
     'agent_job_started',
     'agent_job_init',
@@ -31,6 +37,8 @@ const EVENTS = [
     'agent_job_failed',
     'agent_job_cancelled',
     'agent_job_paused',
+    'agent_job_orphaned',
+    'agent_job_stalled',
 ]
 
 const jobs = ref(new Map<string, AgentActivity>())
@@ -53,6 +61,7 @@ function fromJob(job: AgentJob): AgentActivity | null {
         agent: job.agent || job.runner || 'Agent',
         message: job.last_message?.trim() || null,
         question: job.question?.title.trim() || null,
+        warning: null,
         startedAt: job.started_at ?? null,
     }
 }
@@ -108,6 +117,8 @@ export function applyAgentJobEvent(kind: string, payload: AgentJobEventPayload |
         // Only the job's own process holds the question; elsewhere its event is
         // all there is, and the agent's next event says it went on.
         const question = kind === 'agent_job_question' ? text : payload.question?.title.trim() || null
+        const warningLabel = WARNINGS[kind]
+        const warning = warningLabel ? { label: warningLabel, text } : null
         const jobId = payload.id
         const taskId = payload.ticket_id || previous?.taskId
         if (!taskId) return
@@ -118,6 +129,7 @@ export function applyAgentJobEvent(kind: string, payload: AgentJobEventPayload |
             agent: payload.agent || payload.runner || previous?.agent || 'Agent',
             message,
             question,
+            warning,
             startedAt: payload.started_at || previous?.startedAt || null,
         })
     }
@@ -195,14 +207,20 @@ export function useAgentActivity() {
 /** One line for a tooltip: who is doing what. */
 export function describeAgentActivity(activities: AgentActivity[]): string {
     return activities
-        .map((activity) =>
-            activity.status === 'queued'
-                ? `${activity.agent} is queued to work on this task`
-                : activity.question
-                  ? `${activity.agent} asks: ${activity.question}`
-                  : activity.message
-                    ? `${activity.agent} is working on this: ${activity.message}`
-                    : `${activity.agent} is working on this task`,
-        )
+        .map((activity) => {
+            const line = describeOne(activity)
+            const { warning } = activity
+            return warning ? `${line}\n${warning.label}${warning.text ? `: ${warning.text}` : ''}` : line
+        })
         .join('\n')
+}
+
+function describeOne(activity: AgentActivity): string {
+    return activity.status === 'queued'
+        ? `${activity.agent} is queued to work on this task`
+        : activity.question
+          ? `${activity.agent} asks: ${activity.question}`
+          : activity.message
+            ? `${activity.agent} is working on this: ${activity.message}`
+            : `${activity.agent} is working on this task`
 }
