@@ -1,11 +1,11 @@
 title: Board view columns overflow not handled well
-status: Blocked
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: mallox
 assignee: '@fix'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-03T06:30:31.853393+00:00
+modified: 2026-12-03T13:21:22.368544+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2849,3 +2849,9 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T13:21:22.368544+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded

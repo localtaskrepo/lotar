@@ -877,6 +877,19 @@ automation:
           remove: &done-tags
             tags: [merge-retried, fix-retried, review-blocked, review-returned, review-returned-twice, retry-fix,
               retry-fable, job-paused]
+    # A merge agent's hand-back replaces the status above but not the tag, so the unmerged ticket would wait for a live
+    # step and drop out of the stalled and prerequisite checks (DEV-1015: DEV-989, DEV-997). lotar applies the
+    # hand-back as one update of status and assignee; live.ts sets them one at a time, so its HelpNeeded keeps the tag.
+    - name: "Merge handed back: not live-pending"
+      when:
+        all:
+          - changes:
+              status: { from: Merging, to: HelpNeeded }
+          - assignee: mallox
+      on:
+        updated:
+          remove:
+            tags: [live-pending]
     # Owner answers only change the queue state. The five-minute check runs delivery outside the merge check lock
     # and outside the staff connector's 15-second answer call.
     - name: "Live: retry the delivery step"

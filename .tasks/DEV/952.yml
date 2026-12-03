@@ -1,11 +1,11 @@
 title: Comments render Mermaid diagrams
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-03T10:56:07.205678+00:00
+modified: 2026-12-03T13:36:58.093584+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -344,6 +344,100 @@ comments:
       result: not_run
       reason: merge gate
     next: Handle optional Mermaid chunk failures in place and add a failed-download regression.
+- date: 2026-12-03T13:33:11.688788+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: a failed Mermaid download now shows an error with **Try again** where the diagram goes. The page no longer reloads.
+
+    - Review read `d6b5ac52d`, which was HEAD. Amended into `0c3b815b1`.
+    - `view/utils/optionalLoads.ts` (new) and `view/main.ts`: while a diagram load runs, a failed chunk download no longer triggers the stale-tab reload. A reload would also lose a draft that has a diagram in its preview. Route chunks still reload as before.
+    - `view/components/MarkdownContent.vue`: catches failures of the renderer chunk, Mermaid, and its CSS. The blocks stay code, and below them it shows `Diagrams didn't load: <error>` with a **Try again** button. Pressing the button inside the description doesn't start editing it.
+    - `view/utils/mermaid.ts`: when the load fails, clears each block's drawing state so a retry draws it. Mode-change redraws no longer leave unhandled rejections.
+    - Tests: a unit test covers load failure and retry. A new smoke test aborts `mermaid.core-*.js` once, then checks for the visible error, kept source, no reload, and a drawn diagram after **Try again**.
+    - Error state at 390 px: light ![light](attachment:DEV-952-load-error-light-390.6d6a0915cb4f4461028367ed193695c9.png) dark ![dark](attachment:DEV-952-load-error-dark-390.3c28041d62788921b1cd8139767486de.png)
+    - The entry chunk gains a few bytes for `optionalLoads.ts`. Per the owner's 2026-12-03 answer (use common sense on trivial growth), I didn't ask about it.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 0c3b815b1
+      what: Comments render Mermaid diagrams; a failed Mermaid download shows an error with Try again in place
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/mermaid.spec.ts view/__tests__/MarkdownContent*
+      result: passed
+      reason: 12 tests
+    - command: npm run lint:frontend, oxlint, eslint, fmt:js:check
+      result: passed
+    - command: cargo clippy / cargo fmt
+      result: not_run
+      reason: no Rust changed
+    - command: smoke tests/ui.mermaid.smoke.spec.ts tests/ui.comments.smoke.spec.ts (fresh build:web)
+      result: passed
+      reason: 7 tests
+    - command: npm test, npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+- date: 2026-12-03T13:36:52.070267+00:00
+  author: codex
+  text: |-
+    Review: blocking at `0c3b815b1`. A flowchart chunk failure leaves no retry, and a pending diagram suppresses page recovery.
+
+    - `view/utils/mermaid.ts:62–86`: Playwright blocked `flowDiagram-*.js` on a valid flowchart. The source stayed as code with “Diagram not drawn: Failed to fetch dynamically imported module,” and **Try again** never appeared. Mermaid loads the flowchart implementation during parsing, so the catch marks the block permanently failed. Route diagram download failures through the retry state and keep syntax errors attached to their own blocks. Cover a diagram-specific chunk in smoke.
+    - `view/main.ts:19–20`, `view/utils/optionalLoads.ts:4–16`: I held `mermaid.core-*.js`, closed the ticket panel, and opened Preferences with its chunk unavailable. Navigation stayed on Tasks and the reload never ran. The same Preferences failure with a diagram-free ticket triggered the existing reload. Scope the reload to route imports or associate the error with its own import, and cover overlapping loads.
+    - The original recovery works for the renderer JS, Mermaid core and its CSS. Source and error stayed in place, and a retry rendered after the request was allowed. The delayed theme switch passed. A diagram-free ticket requested neither Mermaid nor the renderer. Against merge base `f1cad40c7`, the built entry is up 0.65 kB gzip JS and 0.04 kB gzip CSS. That includes the 0.39 kB JS allowance in #21. The build still flags DEV-992.
+    - Inspected the 24 attached before/after screenshots, both load-error attachments, and 12 fresh screenshots of the ticket view and Comments tab in light and dark at 1920, 1440 and 390 px. Flowcharts and invalid-source errors rendered in both themes. Sequence, state, pie and XY rendered too. The CLI kept the source, the help has a copyable example, and DEV-951 remains separate.
+    - Read the ticket history, related work, owner decisions, repo guidance and the full diff. The merge dry run against `main` was clean. The size check's Predicts / Must not change / Check on notes are in #19. No separate minor tickets.
+  report:
+    commits:
+    - hash: 0c3b815b1
+      what: reviewed Mermaid download recovery
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/mermaid.spec.ts view/__tests__/MarkdownContent*
+      result: passed
+      reason: 12 tests
+    - command: npm run build:web && cargo build --bin lotar
+      result: passed
+      reason: existing DEV-992 entry warning
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.mermaid.smoke.spec.ts smoke/tests/ui.comments.smoke.spec.ts
+      result: passed
+      reason: 7 tests
+    - command: Playwright flowchart chunk failure
+      result: failed
+      reason: source and error appear without Try again
+    - command: Playwright route chunk failure while Mermaid loads
+      result: failed
+      reason: stale-tab reload is suppressed
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gate
+    next: Separate lazy diagram downloads from invalid syntax and scope stale-tab recovery to route failures. Add smoke coverage for both.
+- date: 2026-12-03T13:36:58.093584+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
@@ -380,6 +474,9 @@ references:
 - attachment: DEV-952-after-dark-1440-comments.62b282a8c71afcd0e20375ceae9d2102.png
 - attachment: DEV-952-after-dark-390-ticket.29f969f9b10ed0d6c7f974014fa2eb15.png
 - attachment: DEV-952-after-dark-390-comments.df231180207e9c11e7293742dc9e176f.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8389d2d165b7ee47262c983aca86564d516a4de6018e38c1f6cdbad5c2e39e25
+- attachment: DEV-952-load-error-light-390.6d6a0915cb4f4461028367ed193695c9.png
+- attachment: DEV-952-load-error-dark-390.3c28041d62788921b1cd8139767486de.png
 description: |-
   Agents describe flows, architectures and alternatives to the owner in prose and lists; lotar comments render Markdown and images, no diagrams. Owner 2026-11-29 picked Mermaid diagrams in comments next to lotar's own chart blocks (DEV-951 for ```chart; standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -892,3 +989,63 @@ history:
   - field: tags
     old: ui, live-pending, review-returned, review-blocked
     new: ui, live-pending, review-returned, review-returned-twice
+- at: 2026-12-03T13:30:04.161478+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T13:30:06.127951+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8389d2d165b7ee47262c983aca86564d516a4de6018e38c1f6cdbad5c2e39e25
+- at: 2026-12-03T13:33:01.436845+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-load-error-light-390.6d6a0915cb4f4461028367ed193695c9.png
+- at: 2026-12-03T13:33:01.483901+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-952-load-error-dark-390.3c28041d62788921b1cd8139767486de.png
+- at: 2026-12-03T13:33:11.688788+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:33:25.021762+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T13:36:52.070267+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:36:52.500609+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, live-pending, review-returned, review-returned-twice
+    new: ui, live-pending, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-03T13:36:57.912452+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: ui, live-pending, review-returned, review-returned-twice, review-blocked
+    new: ui, live-pending, review-returned, review-returned-twice
+- at: 2026-12-03T13:36:58.093584+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -1,11 +1,11 @@
 title: Release v0.16.6
-status: Merging
+status: InProgress
 priority: Medium
 type: Chore
 reporter: codex
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-11-30T22:19:22.462510+00:00
-modified: 2026-12-03T13:07:17.708408+00:00
+modified: 2026-12-03T13:20:27.435859+00:00
 relationships:
   blocks:
   - DEV-975
@@ -20,6 +20,7 @@ relationships:
   related:
   - DEV-958
   - DEV-1014
+  - DEV-820
 comments:
 - date: 2026-12-03T02:26:06.276615+00:00
   author: triage
@@ -195,6 +196,28 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-03T13:20:20.469524+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `208780852` is on `main` and `origin/main`.
+
+    - Main had moved (DEV-967 `f41b5a447`, DEV-820 `5bd4a2fa6`); rebased cleanly, `npm ci` passed.
+    - The earlier smoke failure (`ui.relationships` "delayed root reload", plot scroll) did not reproduce: the spec passed twice alone, and the full `npm run -s smoke` passed 416/416. The branch only bumps `Cargo.toml`/`Cargo.lock`. It is a load flake, and the spec is already in the `wall-clock` group.
+    - All three gates were rerun on the rebased commit: `lint:agent`, `test:agent` and `smoke` passed.
+    - Added DEV-967 and DEV-820 to release record `0.16.6` (merged after the review). The record now matches `git log v0.16.5..main`: 11 tickets.
+    - No rules or config changed, so `lotar trust` was not needed. `.tasks` changes were folded into the merge commit.
+  report:
+    commits:
+    - hash: '208780852'
+      what: Release v0.16.6 version bump (rebased onto 5bd4a2fa6, .tasks folded in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Wait for GitHub QA on 208780852, then push the signed v0.16.6 tag and verify the Release workflow
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4891389de1a57fe23b04815b94efea2c2ec2b9474b18656eaf1b00a4b8e34d38
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93f140676c7194f5f64bd0a0220083611bf60b430cff42711b912bdf0ea61e60
@@ -209,8 +232,6 @@ description: |-
   - Install with `brew upgrade lotar` and verify the version and Developer ID signature. Mark the release record released, close this ticket, then open the next release ticket and record.
 
   Tickets that need this installed version should be Blocked and depend on this ticket via `lotar task relationships add DEV-N <this> --kind depends-on`. Closing the release ticket hands those tickets back for verification.
-tags:
-- review-returned
 history:
 - at: 2026-11-30T22:19:40.424556+00:00
   actor: codex
@@ -377,3 +398,25 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T13:20:20.469524+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:20:20.848072+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967"],"related":["DEV-958","DEV-1014"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000","DEV-963","DEV-967"],"related":["DEV-958","DEV-1014","DEV-820"]}'
+- at: 2026-12-03T13:20:27.435859+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: review-returned
+    new: ''

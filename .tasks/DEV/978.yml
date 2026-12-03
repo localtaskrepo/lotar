@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-03T11:42:14.735506+00:00
+modified: 2026-12-03T13:21:08.576223+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -2065,6 +2065,9 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-03T13:21:08.576223+00:00
+  author: claude
+  text: 'Note: on rebase, drop this branch''s copy of the dev892 test fix (`173546845`''s change to `dev892_release_merge_done_test.rs`) and take main''s (`bf17ac289`), per the owner''s answer on DEV-988. Your other work stays.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8910c636587631dffeaaeed5b6fe5405da19560e64a28b00f4988897ac35f3b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29290a7fa513f58a33b8e98b3694774257dbd2f1519314311732db6bf30ca702
@@ -4150,5 +4153,9 @@ history:
     new: live-pending, review-returned, review-returned-twice
 - at: 2026-12-03T11:42:14.735506+00:00
   actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:21:08.576223+00:00
+  actor: claude
   changes:
   - field: comment_added

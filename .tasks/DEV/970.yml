@@ -1,11 +1,11 @@
 title: Mention linking links tracked tickets to local untracked scenario projects (TEST-1)
-status: Blocked
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:37:58.761934+00:00
-modified: 2026-12-03T06:30:32.397897+00:00
+modified: 2026-12-03T13:21:20.630768+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2087,3 +2087,9 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T13:21:20.630768+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded

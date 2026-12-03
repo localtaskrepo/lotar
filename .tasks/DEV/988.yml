@@ -1,11 +1,10 @@
 title: 'dev892_release_merge_done_test fails on main: a finished merge job now keeps Merging + live-pending'
-status: HelpNeeded
+status: WontDo
 priority: Medium
 type: Feature
 reporter: triage
-assignee: '@fix'
 created: 2026-12-02T05:09:28.984344+00:00
-modified: 2026-12-03T10:50:40.455669+00:00
+modified: 2026-12-03T13:21:17.999262+00:00
 relationships:
   blocks:
   - DEV-973
@@ -146,9 +145,19 @@ comments:
     choice:
     - '972'
     note: 'Answered by the chief of staff from his answer pattern (his 12-03 request: move along the ones where he follows the recommendation) (answered in INBOX-2466)'
+- date: 2026-12-03T13:21:06.494443+00:00
+  author: claude
+  text: |-
+    Closed as a duplicate, per the answer "972": main already has the fix, so this branch doesn't land.
+
+    - `main` (`208780852`) carries the test fix in `bf17ac289`: `crates/lotar-lib/tests/dev892_release_merge_done_test.rs:43-44` asserts `Merging` plus `live-pending`. DEV-972 is Done.
+    - Branch `agent/DEV-988` (`1d570b38b`) is left as is, unmerged; nothing on it is missing from main.
+    - DEV-991 is closed the same way. DEV-978 takes main's version of the test file when it rebases.
+    - No files changed and no checks ran this round.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14e7f71f4caf72303a37d2622565b1b9aa47994b849203763edd4081dbf61e66
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cde63ec01b91738321830b822a1328baccdac44e8a4af5768ab69a85fa06da5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A964fa9eb4f85bad76e982b5dd84ee4d1ef9e2fe7e442fe1bdf42d4924017e4bd
 description: 'Found: `npm run -s test:agent` fails on plain main (`f1cad40c7`): `dev892_release_merge_done_test::merge_job_sets_done_except_on_a_release_ticket` expects Done, gets Merging. Cause: `8863f0822` (DEV-950) copied standards `automation.yml`, where ''Merge agent lifecycle'' job_completed keeps Merging and adds live-pending. Check: `npm run -s test:agent`. Done when: the test expects Merging plus the live-pending tag (release-ticket half unchanged), test:agent passes on main.'
 tags:
 - health
@@ -455,3 +464,26 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-03T13:20:41.567208+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-03T13:20:43.959471+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A964fa9eb4f85bad76e982b5dd84ee4d1ef9e2fe7e442fe1bdf42d4924017e4bd
+- at: 2026-12-03T13:21:06.494443+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:21:17.999262+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: WontDo
+  - field: assignee
+    old: '@fix'

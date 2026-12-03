@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-11-23T01:03:01.554607+00:00
-modified: 2026-12-03T13:19:51.284348+00:00
+modified: 2026-12-03T13:20:20.841313+00:00
 relationships:
   depends_on:
   - local:LOCA-601
@@ -21,6 +21,7 @@ relationships:
   - DEV-972
   - DEV-966
   - DEV-967
+  - DEV-960
 comments:
 - date: 2026-11-23T05:35:12.179349+00:00
   author: claude
@@ -6983,3 +6984,9 @@ history:
   changes:
   - field: releases
     new: '#19'
+- at: 2026-12-03T13:20:20.841313+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["local:LOCA-601","DEV-972"],"blocks":["DEV-947"],"related":["DEV-762","DEV-830","DEV-947","DEV-940","DEV-950","DEV-964","DEV-972","DEV-966","DEV-967"]}'
+    new: '{"depends_on":["local:LOCA-601","DEV-972"],"blocks":["DEV-947"],"related":["DEV-762","DEV-830","DEV-947","DEV-940","DEV-950","DEV-964","DEV-972","DEV-966","DEV-967","DEV-960"]}'

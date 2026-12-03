@@ -1,14 +1,79 @@
 title: 'T3 calls drop the t3 command''s arguments: an agent table or profile command such as env t3 can''t reach T3 Code'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T10:50:54.250361+00:00
-modified: 2026-12-03T10:50:56.130220+00:00
+modified: 2026-12-03T13:29:59.725882+00:00
 relationships:
   related:
   - DEV-963
+  - DEV-797
+comments:
+- date: 2026-12-03T13:26:47.541057+00:00
+  author: claude
+  text: |-
+    Every lotar T3 CLI call now passes the t3 command's args before its subcommand (`73ac86235`).
+
+    - `T3Cli` (program, args, env, cwd) in `crates/lotar-agent/src/services/t3_thread_api.rs` replaces the tuples; its `command()` builds each `t3` call with the args
+    - Now carried: `t3_thread_show`, `resumed::list_threads` (API and `t3 thread list` fallback), kept settles, `stop_thread`, `rename_thread`, `project_default`, `effort_option`, `t3_state`, and `LocalT3` (`t3 --version` for agent hosts)
+    - New test `thread_show_runs_the_t3_command_with_its_arguments` (`/bin/sh` + script args); DEV-963's settle test moved to `T3Cli`
+    - harnessmux side filed as HARN-43: `src/backend/t3.rs:769` (`thread show`) and `:830` (`thread list`) drop `cli.args`
+    - End-to-end check with a `/bin/sh` profile not run: harnessmux's `thread show` still fails it until HARN-43 lands
+  report:
+    commits:
+    - hash: 73ac86235
+      what: T3Cli carries the t3 command's args into every lotar T3 call
+    checks:
+    - command: cargo clippy -p lotar-agent --tests
+      result: passed
+    - command: rustfmt --edition 2024 <changed files>
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/t3|dev963|settle|resumed|kept|thread/)'
+      result: passed
+      reason: 139 tests
+    - command: T3 profile command /bin/sh args [t3] job end to end
+      result: not_run
+      reason: needs HARN-43 (harnessmux thread show) and a lotar harnessmux update first
+    next: Review, then merge; HARN-43 fixes harnessmux's side
+- date: 2026-12-03T13:29:46.738051+00:00
+  author: codex
+  text: |-
+    Review: blocking for `73ac86235`. Thread operations still bypass the T3 command configured on the job profile.
+
+    - `crates/lotar-agent/src/services/agent_job_service/t3_state.rs:65` reads a known job's thread through `t3_cli(tasks_dir)`. That helper resolves only the global table at `crates/lotar-agent/src/services/agent_job_service.rs:5645` and `:5729`. A profile that uses `/bin/sh` plus a T3 script can launch against a different server, while the job state asks the default server and returns Unavailable. The kept-thread settle at `crates/lotar-agent/src/services/agent_job_service/kept.rs:213` and resumed-thread list/stop at `crates/lotar-agent/src/services/agent_job_service/resumed.rs:87` and `:301` have the same gap. Use the job/session profile where known and keep the global fallback for threads with no profile. Add a regression with different global and profile commands that enters through the job/thread path. The new test constructs `T3Cli` directly, so it misses this selection step.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:8045` adds a test that invokes `/bin/sh` on every platform. It fails on Windows without that executable. Mark the shell fixture Unix-only or use a portable fixture.
+    - Confirmed HARN-43 is filed, as the ticket allows. `Cargo.lock:995` still selects harnessmux `0.5.0`, whose `src/backend/t3.rs:769` and `:830` omit the prefix. The live profile check remains unverified pending a dependency with that fix.
+    - Compared `main...HEAD`, recent main history, DEV-963, DEV-797, HARN-43 and the agent help. `npm ci`, lint, changed-file formatting and all 139 targeted tests passed. Replayed the thread-read fixture with main's argument order (exit 127) and the reviewed order (JSON returned). No new ticket filed.
+  report:
+    commits:
+    - hash: 73ac86235
+      what: reviewed T3 CLI argument forwarding
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint
+      result: passed
+    - command: cargo clippy -p lotar-agent --tests -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check on changed files
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/t3|dev963|settle|resumed|kept|thread/)'
+      result: passed
+      reason: 139 tests
+    - command: T3 /bin/sh profile job end to end
+      result: not_run
+      reason: locked harnessmux 0.5.0 still drops arguments in thread show and list
+    - command: Windows unit run
+      result: not_run
+      reason: macOS review host
+    - command: Full test and smoke suites
+      result: not_run
+      reason: DEV-797 merge gates
+    next: Use the job profile for thread operations when available, cover it with a regression and guard or port the shell fixture. Run the live scenario after HARN-43 is available to LoTaR.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea43f43b056ebfa37630b5c13919c74a5a518a5393f6bd6b841e485be349b1e
 description: |-
   Found (DEV-963 review, 2026-12-03): a t3 command with arguments (`command = ["env", "t3"]`, or a profile `command: /usr/bin/env` with `args: [t3]`) loses them on most T3 calls.
 
@@ -20,6 +85,7 @@ description: |-
   Done: every lotar T3 CLI call passes the command's args before the subcommand (`T3Cli` carries them), and harnessmux's `thread show` does too (filed there or updated).
 tags:
 - health
+- review-returned
 custom_fields:
   finding: t3-command-args:t3-calls-drop-args
 history:
@@ -34,3 +100,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-03T13:21:22.442745+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T13:21:24.511252+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea43f43b056ebfa37630b5c13919c74a5a518a5393f6bd6b841e485be349b1e
+- at: 2026-12-03T13:26:47.541057+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:27:00.237458+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T13:29:46.738051+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:29:47.121839+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-963"]}'
+    new: '{"related":["DEV-963","DEV-797"]}'
+- at: 2026-12-03T13:29:52.556748+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-03T13:29:59.725882+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned

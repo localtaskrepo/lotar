@@ -1,11 +1,11 @@
 title: 'Agent hosts: limit a host to named repositories'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T19:57:08.021195+00:00
-modified: 2026-12-03T11:12:04.632271+00:00
+modified: 2026-12-03T13:43:18.043797+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -20,6 +20,7 @@ relationships:
   - DEV-972
   - DEV-307
   - DEV-898
+  - DEV-1000
 comments:
 - date: 2026-12-01T20:08:43.025663+00:00
   author: claude
@@ -1343,8 +1344,84 @@ comments:
 - date: 2026-12-03T11:12:04.632271+00:00
   author: triage
   text: 'Prerequisite DEV-972 is Done: land `agent/DEV-977` (rebased `2f0b84821`; re-rebase on main, rerun checks, merge). Nothing for the owner.'
+- date: 2026-12-03T13:40:15.294077+00:00
+  author: claude
+  text: |-
+    Rebased `agent/DEV-977` on main and fixed the one compile break it caused: ready to merge.
+
+    - Rebased onto `208780852` (v0.16.6); no conflicts.
+    - Main's DEV-1000 test builds an `AgentHostConfig` without the new `repos` field: added `repos: Vec::new()` in `crates/lotar-agent/src/services/agent_queue_service.rs`, amended into the one commit, now `51e09f84c`.
+    - `dev892_release_merge_done_test` (the earlier merge blocker) passes: DEV-950 `bf17ac289` fixed it on main.
+  report:
+    commits:
+    - hash: 51e09f84c
+      what: DEV-977 rebased on main 208780852, plus repos field in a new test host
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 360/360
+    - command: cargo nextest run -p lotar-agent -p lotar-core -E 'test(/host/) | test(/repos/)'
+      result: passed
+      reason: 47/47
+    - command: nextest dev892_release_merge_done_test
+      result: passed
+      reason: fixed on main by DEV-950 bf17ac289
+    - command: npm run -s lint
+      result: passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: land agent/DEV-977 (51e09f84c), then patch release'
+- date: 2026-12-03T13:43:07.935772+00:00
+  author: codex
+  text: |-
+    Review: blocking — repository matching depends on the working directory, and queue output can name the wrong hold.
+
+    - `crates/lotar-agent/src/services/agent_hosts.rs:664` resolves relative entries from the process working directory, although the home `repos` map resolves them from the repository holding the tasks folder. It also takes the tasks folder's immediate parent as the repo root, while host setup uses the Git root. An isolated run of the branch's matcher accepted `./` from the repo root and refused the same job from a subdirectory. It also refused an absolute allowlisted Git root when the tasks lived at `subdir/.tasks`. Resolve relative entries against the documented base, and compare repository paths to the same Git root host setup uses. Keep direct tasks-folder matching.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:1230` can append `dyson: not for repository local` when the only full local slot is held by the same ticket. The worker checks for a busy ticket before checking slots and host placement (`:1576`), so this entry cannot start on either machine. Check the ticket's running job or held thread before simulating placement in the shared queue snapshot, and cover both CLI outputs with a busy-ticket regression.
+    - Reviewed the full `51e09f84c` diff against `main` at `208780852`, the ticket and fix comments, related work, the owner's Dyson and patch-release decisions, help docs and touched-file history. Install, lint, 360 agent tests, 47 host/repos tests and the prior merge blocker `dev892_release_merge_done_test` passed. The patch release follows a successful merge.
+  report:
+    commits:
+    - hash: 51e09f84c
+      what: reviewed host repository restrictions against main 208780852
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 360 tests
+    - command: nextest lotar-agent and lotar-core host/repos filter
+      result: passed
+      reason: 47 tests
+    - command: npm run -s test:rust:agent -- dev892_release_merge_done_test
+      result: passed
+      reason: 1 test
+    - command: isolated repository path probe
+      result: failed
+      reason: placement changes with cwd and refuses a nested tasks folder
+    - command: CLI config validate with synthetic home
+      result: not_run
+      reason: command hook refused the synthetic home-config fixture
+    - command: npm run -s test:agent
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate; no visual change
+    - command: patch release and Dyson live rollout
+      result: not_run
+      reason: after merge
+    next: Fix repository identity and queue wait-reason precedence, add placement/queue regressions, then re-review.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad20f78565e3d6d6cfc3d566f72b86580568ee4bd5b4621425b97939acf060fdd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66318f6e21b5a08c2a1d978c70bc03f8324d75bc059e01f5b0c65ac5d3d7064c
 description: |-
   Agent hosts (DEV-901, DEV-911) take a job from any repository whose profile names the host. The owner wants dyson used now, but some repositories must never run there: a host needs a way to name the repositories it may take.
 
@@ -1364,6 +1441,7 @@ description: |-
   dyson is ready meanwhile: same t3 (0.1.13), claude and codex signed in, /Users/mallox/Development and /Volumes/Builds/jobs exist there owned by agent, git identity set.
 tags:
 - live-pending
+- review-returned
 history:
 - at: 2026-12-01T19:57:10.618903+00:00
   actor: claude
@@ -2831,3 +2909,52 @@ history:
   actor: triage
   changes:
   - field: comment_added
+- at: 2026-12-03T13:37:07.771200+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-03T13:37:21.211381+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66318f6e21b5a08c2a1d978c70bc03f8324d75bc059e01f5b0c65ac5d3d7064c
+- at: 2026-12-03T13:40:15.294077+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:40:15.892121+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-901","DEV-911","DEV-978","DEV-297","DEV-950","DEV-988","DEV-991","DEV-972","DEV-307","DEV-898","DEV-1000"]}'
+- at: 2026-12-03T13:40:25.416270+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T13:43:07.935772+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:43:12.379560+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, review-blocked
+- at: 2026-12-03T13:43:18.043797+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: live-pending, review-blocked
+    new: live-pending, review-returned

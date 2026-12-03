@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T06:31:33.950898+00:00
-modified: 2026-12-03T12:50:54.731023+00:00
+modified: 2026-12-03T13:42:28.105224+00:00
 relationships:
   blocks:
   - DEV-1016
@@ -72,6 +72,9 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-03T13:42:28.105224+00:00
+  author: automation
+  text: Waited 52 min for the machine's check lock, held by lotar's merge checks of STD-524 in /Users/mallox/Development/.lotar-worktrees/standards/STD-524 (pid 1363), since 10:19 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a7321b9184e9da8dde8d2e9acce2b6c8c1bf3cd154a771150f74b4ddcf28862
 description: |-
@@ -162,3 +165,7 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963"]}'
     new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967"]}'
+- at: 2026-12-03T13:42:28.105224+00:00
+  actor: automation
+  changes:
+  - field: comment_added

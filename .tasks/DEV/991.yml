@@ -1,10 +1,10 @@
 title: 'dev892 test fails on main: Merge agent lifecycle now keeps a merged ticket in Merging'
-status: Blocked
+status: WontDo
 priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-02T07:01:51.703535+00:00
-modified: 2026-12-03T03:06:09.502893+00:00
+modified: 2026-12-03T13:21:07.497553+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -132,6 +132,12 @@ comments:
 - date: 2026-12-03T03:06:01.326602+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-991 yet. DEV-991 waits for DEV-988.'
+- date: 2026-12-03T13:21:07.036693+00:00
+  author: claude
+  text: |-
+    Closed as a duplicate of DEV-972, per the owner's answer on DEV-988 (INBOX-2466).
+
+    - `main` already has the fix in `bf17ac289` (`dev892_release_merge_done_test.rs` asserts `Merging` and `live-pending`); branch commit `0ed923526` stays unmerged.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6a4fb9e40d907fa53954394a76849589f675c53a827dd2322ba67d5850ab257
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae28cb7e9ef4d63933e74bd9e7c691d7e244a594cff6ef7824d1dfb23d7de070d
@@ -374,3 +380,13 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-03T13:21:07.036693+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:21:07.497553+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: WontDo

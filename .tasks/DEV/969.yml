@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:34:33.223475+00:00
-modified: 2026-12-03T12:23:22.555216+00:00
+modified: 2026-12-03T13:50:32.781787+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2365,9 +2365,69 @@ comments:
       result: not_run
       reason: historical job has exited and its log query returned no events
     next: Capture or reproduce the blocked step with an isolated instrumented build, fix or bound its wait, and verify the terminal log with a regression test.
+- date: 2026-12-03T13:48:09.155435+00:00
+  author: claude
+  text: |-
+    Review findings fixed: the end work's unbounded waits now time out, and the test no longer depends on a timing window.
+
+    - **The wait:** `sample 93796` showed the job thread in `_pthread_cond_wait`. That is a thread blocked in `block_on` on the tokio runtime. In the end work, only `settle_session` reaches `block_on`, from `kept::settle_now`, which runs on every job end in a repo with T3 profiles (standards). harnessmux's `t3::settle` runs `t3 thread show` and MCP calls with no time limit. This is the likely wait. It isn't proven, because the release binary has no symbols. DEV-984 confirms it from the log lines.
+    - **Bounded:** `settle_session` now uses `agent_runner::block_on_within` with a 2 min limit (`agent_job_service.rs`). `t3_thread_api::t3` now uses `output_within` with a 60 s limit (`t3 auth session issue/revoke`). The `t3 thread list` fallback in `resumed.rs` gets 120 s. A timeout is an error, so the thread stays active for the next look. Every end-work step that calls T3 Code now ends. `EndWork::finish` writes its `took` line, so end work that runs 1 min or longer ends with a line in the job's log.
+    - **Regression tests:** `a_t3_call_that_hangs_is_stopped_at_its_timeout` fails without the fix because `sleep 30` returns Ok. It is in the `wall-clock` group in `.config/nextest.toml`. `a_call_that_never_answers_gives_up_at_its_limit` covers `block_on_within`.
+    - **`end_work.rs` test (DEV-985):** the step now runs until the watcher has named it (30 s cap) instead of sleeping a fixed 300 ms, so it doesn't depend on scheduling.
+    - `docs/help/agent.md` gives the T3 limits.
+  report:
+    commits:
+    - hash: 1d6dabba3
+      what: bound the T3 Code waits in a job's end work; end-work test synchronized
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent (end_work, t3_thread_api, resumed, kept, block_on_within; 23 tests)
+      result: passed
+    - command: cargo nextest run --workspace dev626/dev510/dev503/dev584 + kept/settle filters (137 tests)
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: live reproduction on the standards worker
+      result: not_run
+      reason: needs the release; DEV-984
+    next: Review again; after release DEV-984 reads the end-work lines on the standards worker
+- date: 2026-12-03T13:50:22.541808+00:00
+  author: codex
+  text: |-
+    Review: blocking. `1d6dabba3` leaves a reachable unbounded wait and conflicts with current main.
+
+    - `crates/lotar-agent/src/services/t3_thread_api.rs:67`: hosted kept threads bypass the new local CLI timeout. A remote auth issue or revoke can park finalization in `agent_hosts.rs:93` (`wait_with_output`), so `agent_job_service/end_work.rs:71` never logs the end. Bound the hosted calls and test a hung command through finalization, including the persisted timeout and terminal lines.
+    - `crates/lotar-agent/src/services/agent_job_service/kept.rs:133` and `:191`: the sweep visits every eligible thread serially, so six 2-minute settle timeouts can still keep one merge job in end work for over 12 minutes. Give the job-end sweep a total budget and leave remaining threads for the periodic sweep.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:7212`: the comment treats the original wait as known. The unsymbolized condition-variable sample does not distinguish settling from other waits. The helper tests exercise `sleep` and a pending future, but neither reproduces the incident or checks a finalized job's persisted log. Capture the blocked step with symbols or reproduce it through the job path. DEV-984 still records the missing evidence.
+    - `crates/lotar-agent/src/services/t3_thread_api.rs:409`: `git merge-tree --write-tree main HEAD` conflicts on main `208780852`. Keep DEV-963's command prefix from `e645e38c7` in the timeout path and rerun both regressions after reconciliation.
+    - Read the full diff, ticket and rework comment, related tickets, touched-file history, repo guidance and the check and live-delivery decisions. DEV-972 is Done and `bf17ac289` is on main. Install, lint, whitespace and 139 targeted nextest cases passed on the ticket branch. No UI changes or new follow-up tickets.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace (DEV-969 targeted filters)
+      result: passed
+      reason: 139 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: failed
+      reason: conflict with DEV-963
+    - command: live hang reproduction
+      result: not_run
+      reason: original worker is gone
+    - command: full suites and smoke
+      result: not_run
+      reason: merge gates
+    next: Capture or reproduce the blocked finalization, bound the wait and verify the terminal job log, and reconcile the timeout with DEV-963.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaabda19eeb28831ee85c9dab19d06a8170ca92b1adf2438cf81ea518930b8e09
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aea0cd04cfd439e11003b8c739df972e9ca53a9644a3f98c5898961ad0c86ce62
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1da15bec0b1197e9a947557884f79eba6f1c1bcc1619f1d5c66ac3f2628de2ab
 description: |-
   Found in DEV-967: the standards worker (`lotar agent worker`, pid 93796) still holds the check lock at 18:15 UTC for `job-20261201T160035.450Z-50` (merge agent of STD-412, claude runner), which logged `agent_job_completed` at 16:14:29 UTC. DEV-967 frees the lock before the end work; this ticket is about the end work itself.
 
@@ -2391,6 +2451,7 @@ tags:
 - agents
 - live-pending
 - review-returned
+- review-returned-twice
 custom_fields:
   finding: agent-job:end-work-blocks
 history:
@@ -4910,3 +4971,46 @@ history:
   - field: tags
     old: health, agents, live-pending, review-blocked
     new: health, agents, live-pending, review-returned
+- at: 2026-12-03T13:43:28.596301+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T13:43:30.668750+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1da15bec0b1197e9a947557884f79eba6f1c1bcc1619f1d5c66ac3f2628de2ab
+- at: 2026-12-03T13:48:09.155435+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:48:24.690800+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T13:50:22.541808+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:50:26.392982+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, agents, live-pending, review-returned
+    new: health, agents, live-pending, review-returned, review-blocked
+- at: 2026-12-03T13:50:32.781787+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, agents, live-pending, review-returned, review-blocked
+    new: health, agents, live-pending, review-returned, review-returned-twice

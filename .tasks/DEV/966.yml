@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-03T12:27:46.165988+00:00
+modified: 2026-12-03T13:56:14.462169+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2367,9 +2367,37 @@ comments:
       result: not_run
       reason: full suites run at merge under DEV-797
     next: Exercise an actual launch refusal followed by a distinct retry profile; route the retry correctly after confirming no thread exists.
+- date: 2026-12-03T13:55:58.001424+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: a retry after a refused T3 launch now launches on its own profile's provider.
+
+    - Review read `b9cddceda`, the HEAD then. Its finding held: harnessmux leaves `agent_session_asked` set on a refusal, so the old check skipped it.
+    - Now any t3 session with no saved thread gets the job's own provider, model and effort before harnessmux resumes it (`agent_runner.rs` `open_session`). harnessmux still looks for a thread the last launch made and continues it if found (recovery and STD-362 warm retry kept). Otherwise it launches on the retry's settings, in the same session, so the event log keeps the refused round.
+    - The job no longer copies the old model/effort for such a session. It resolves the effort option and writes the Claude settings as for a new launch (`agent_job_service.rs` `run_session`). The handoff branch from the first round is gone.
+    - Test `dev966_t3_claude_provider_and_a_retry_after_a_refused_launch`: the fake T3 server refuses `t3_thread_launch` (`launch-error`), and the alias `claude` → `claudeAgent` is asserted on that call. Then `fix-retry` (codex, `session: continue`) launches `codex/gpt-6.2-sol`, sends nothing, and the log holds both rounds. Checked first against the old code: it failed with `claudeAgent`.
+    - `docs/help/agent.md` updated to match.
+  report:
+    commits:
+    - hash: 2e149e356
+      what: retry after a refused t3 launch runs on its own profile
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev503_harness_jobs_test::/) | test(/t3/) | test(/session/) | package(lotar-agent)'
+      result: passed
+      reason: 471 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review the reworked retry path
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6432b5626176b3ae2895b71bb491b29271a0b1dca9fc92c7965455c1365565b7
 description: |-
   `lotar agent run <id> <prompt> --agent fix --provider claude` queues without complaint, though the profile's runner is t3 and T3 Code knows Claude only as `claudeAgent`. T3 then refuses the launch ("Provider instance \"claude\" is disabled for project ..."). The automatic `@fix-retry` keeps the bad provider and fails the same way, and the ticket lands on the owner as "Retry with which agent, or WontDo?". The fresh-credits session (standards STD-404) hit this on 28 tickets across five repos on 2026-12-01 at 16:12 UTC, and inbox triage filed standards STD-451 for it.
 
@@ -4983,3 +5011,27 @@ history:
   - field: tags
     old: health, live-pending, review-blocked
     new: health, live-pending, review-returned
+- at: 2026-12-03T13:50:37.585134+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-03T13:50:39.171484+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6432b5626176b3ae2895b71bb491b29271a0b1dca9fc92c7965455c1365565b7
+- at: 2026-12-03T13:55:58.001424+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T13:56:14.462169+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
