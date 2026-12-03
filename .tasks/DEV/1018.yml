@@ -1,0 +1,25 @@
+title: 'Agent queue: takeover drops a retry''s fallback reset deadline'
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-03T10:29:50.966834+00:00
+modified: 2026-12-03T10:29:53.517710+00:00
+relationships:
+  related:
+  - DEV-963
+description: |-
+  A retry from DEV-963 can start on its usual provider while the fallback is still out of quota. If another LoTaR process takes over that run and it then pauses for disk, signing or authentication, its next queue entry loses the fallback reset deadline. A new hold on the usual provider can then send it back to the fallback before that provider resets.
+
+  `agent_job_service.rs:2679` restores `fallback_not_before` as `None`. Persist and restore that per-job deadline in the active-job record, and cover a taken-over normal-route retry that pauses again before its fallback resets.
+tags:
+- health
+custom_fields:
+  finding: provider-hold:takeover-drops-fallback-deadline
+history:
+- at: 2026-12-03T10:29:53.517710+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'

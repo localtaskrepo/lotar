@@ -89,6 +89,7 @@ describe('UI panel scope safety', () => {
                         await panel.waitFor({ state: 'hidden' });
                     } finally {
                         release();
+                        await page.unrouteAll({ behavior: 'ignoreErrors' });
                     }
                 });
             } finally {

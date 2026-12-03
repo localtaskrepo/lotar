@@ -1,11 +1,11 @@
 title: A merge job's end work runs 10+ min after agent_job_completed and never logs an end
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:34:33.223475+00:00
-modified: 2026-12-03T06:31:32.271147+00:00
+modified: 2026-12-03T10:25:14.441002+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -23,6 +23,7 @@ relationships:
   - DEV-988
   - DEV-966
   - DEV-952
+  - DEV-994
 comments:
 - date: 2026-12-01T16:50:03.125629+00:00
   author: claude
@@ -2297,6 +2298,12 @@ comments:
 - date: 2026-12-03T06:31:32.271147+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-969 yet. DEV-969 waits for DEV-972.'
+- date: 2026-12-03T10:25:13.349127+00:00
+  author: claude
+  text: |-
+    Nothing for the owner here: DEV-972 is Done and the `@fix` job is queued (`lotar agent queue`).
+
+    - The unblock at 10:22 put the ticket back to HelpNeeded, the status it had before Blocked; set InProgress for the queued job (DEV-994 repo health).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaabda19eeb28831ee85c9dab19d06a8170ca92b1adf2438cf81ea518930b8e09
 description: |-
@@ -4781,3 +4788,25 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T10:22:54.023972+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T10:25:13.349127+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:25:13.797529+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-984","DEV-985"],"related":["DEV-967","DEV-984","DEV-985","DEV-989","DEV-950","DEV-963","DEV-972","DEV-988","DEV-966","DEV-952","DEV-994"]}'
+- at: 2026-12-03T10:25:14.441002+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress

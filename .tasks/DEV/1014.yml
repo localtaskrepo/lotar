@@ -1,14 +1,16 @@
 title: 'Smoke: ui.panel-safety spec''s route callback calls route.fetch after the context is disposed (unhandled rejection under load)'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-light-after-claude'
+assignee: '@merge'
 created: 2026-12-03T02:23:54.717078+00:00
-modified: 2026-12-03T03:14:27.351949+00:00
+modified: 2026-12-03T10:30:13.536573+00:00
 relationships:
   related:
   - DEV-1001
+  - DEV-797
+  - DEV-967
 comments:
 - date: 2026-12-03T03:14:18.306503+00:00
   author: claude
@@ -31,6 +33,40 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review, then merge; merge's full smoke shows no unhandled rejection
+- date: 2026-12-03T10:17:33.645072+00:00
+  author: codex
+  text: |-
+    Review: passed. Closing the context with the PANB config fetch in flight reproduced the rejection on `main` and completed cleanly with `7d1c9d961`.
+
+    - `smoke/tests/ui.panel-safety.smoke.spec.ts:92` calls `unrouteAll({ behavior: 'ignoreErrors' })` before `withPage` closes the page. The installed Playwright handler ignores errors from those in-flight callbacks. The spec stays in the serial `wall-clock` group.
+    - Reviewed the single-line branch diff, main's spec history, DEV-1014's fix comment, DEV-1001's failed merge, and DEV-797's check rule. The diff only changes smoke teardown, so screenshots do not apply.
+    - `npm ci`, Prettier, smoke typechecking, oxlint, and the targeted smoke spec passed. ESLint reported the spec is ignored by its config.
+    - Full `npm run -s smoke` remains the merge check. No blocking or minor findings and no follow-up tickets filed.
+  report:
+    commits:
+    - hash: 7d1c9d961
+      what: reviewed route cleanup
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npx prettier --check smoke/tests/ui.panel-safety.smoke.spec.ts
+      result: passed
+    - command: npx tsc --project smoke/tsconfig.json --noEmit
+      result: passed
+    - command: npx oxlint smoke/tests/ui.panel-safety.smoke.spec.ts
+      result: passed
+    - command: npx eslint smoke/tests/ui.panel-safety.smoke.spec.ts
+      result: not_run
+      reason: repo ESLint config ignores the spec
+    - command: npm run -s test:smoke:agent -- smoke/tests/ui.panel-safety.smoke.spec.ts
+      result: passed
+    - command: Focused Playwright teardown probe
+      result: passed
+      reason: expected failure on main and clean teardown on HEAD
+    - command: npm run -s smoke
+      result: not_run
+      reason: full suite runs at merge under DEV-797
+    next: Run the full smoke suite at merge and verify it exits cleanly.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f2a2e1ecfa9792d2a92da9837742210bf0aaf6cba7e868076df6f9a5402e920
 description: 'Found in DEV-1001''s merge (2026-12-02): full `npm run -s smoke` ran 416/416 passed but exited 1 with an unhandled rejection `route.fetch: Request context disposed` at `smoke/tests/ui.panel-safety.smoke.spec.ts:41` (GET /api/config/show?project=PANB in flight at teardown). The spec alone passed 3 of 3 runs; it''s already in the wall-clock group. Check: `npm run -s smoke` has no unhandled errors. Done: the spec drains or ignores routes in flight before teardown (Playwright suggests `await page.unrouteAll({ behavior: ''ignoreErrors'' })`), or the route callback tolerates a disposed context.'
@@ -81,3 +117,28 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
+- at: 2026-12-03T10:17:33.645072+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:17:35.546979+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001"]}'
+    new: '{"related":["DEV-1001","DEV-797"]}'
+- at: 2026-12-03T10:17:42.391744+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+- at: 2026-12-03T10:30:13.536573+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1001","DEV-797"]}'
+    new: '{"related":["DEV-1001","DEV-797","DEV-967"]}'

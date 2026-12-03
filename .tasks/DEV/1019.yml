@@ -1,0 +1,37 @@
+title: Hub file viewer opens repository references from the server folder
+status: Blocked
+priority: Medium
+type: Bug
+reporter: codex
+created: 2026-12-03T10:32:32.216580+00:00
+modified: 2026-12-03T10:33:10.698171+00:00
+relationships:
+  depends_on:
+  - DEV-997
+  related:
+  - DEV-997
+description: |-
+  An external ticket can show the wrong repository file in the hub. The ticket file resolver and viewer send no project with their requests (`view/api/client.ts:366-371`). The server then resolves paths against its own repo.
+
+  Reproduced against DEV-997 at `495867c00`: two scratch Git repos each had a tracked `guide.md` with different content. `GET /api/files/content?path=guide.md` returned the primary copy. Adding `project=SECOND` returned the external copy.
+
+  ## Done when
+
+  - [ ] Resolving, previewing and downloading a file from an external ticket use that ticket’s project and repository.
+  - [ ] A two-repo smoke test uses the same relative filename in both repos and verifies the external ticket opens its own file.
+tags:
+- backend
+- web-ui
+history:
+- at: 2026-12-03T10:32:38.447913+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{}'
+    new: '{"related":["DEV-997"]}'
+- at: 2026-12-03T10:33:10.698171+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-997"]}'
+    new: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'

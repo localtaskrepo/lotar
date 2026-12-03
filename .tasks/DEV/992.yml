@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-03T06:57:31.511549+00:00
+modified: 2026-12-03T10:19:27.296006+00:00
 relationships:
   related:
   - DEV-274
@@ -125,6 +125,49 @@ comments:
       result: not_run
       reason: run at merge (DEV-797)
     next: Review f95f36bbe again
+- date: 2026-12-03T10:19:20.125303+00:00
+  author: codex
+  text: |-
+    Review: blocking. The entry is 500.11 kB, but the recovery dialog can disappear on failure and lose keyboard focus.
+
+    - `view/components/TaskPanelHost.vue:52` / `view/main.ts:18` — A first-open HTTP 503 in a fresh Chromium tab triggers the global Vite reload and drops the clicked task. The list returns with neither the panel nor the error. A failed Retry after the 10-second cooldown does the same. The smoke pre-seeds that cooldown at `smoke/tests/ui.task-panel-load.smoke.spec.ts:22`, bypassing both paths. Keep panel failures in the recovery UI or preserve the pending task across a refresh. Cover a fresh tab and a failed Retry after the cooldown.
+    - `view/components/TaskPanelHost.vue:19` — From the focused Retry button, two Tabs move focus outside the dialog. Escape then leaves it open. Reuse `UiModal`'s focus and Escape handling, and verify Tab wraps and Escape dismisses it.
+    - The Dependencies readiness assertion passed three isolated runs. Read the attached before/after pairs and inspected fresh panel and dialog captures in light and dark at 1920, 1440 and 390 px. No layout issues in those states.
+    - Reviewed the six-file diff, main's touched-file history, related tickets and owner review decisions. Clean merge-tree against `main` at `3bb2c6ba5`. The pending DEV-952 branch still overlaps at `vite.config.mts`; preserve its size guard and Mermaid exemption if it lands first.
+  report:
+    commits:
+    - hash: f95f36bbe
+      what: reviewed lazy task panel and load recovery
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run build:web
+      result: passed
+      reason: 500.11 kB entry, 191.13 kB panel, no chunk size warning
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- TaskPanel App SprintsList.addTask TaskDetailsComments Dependencies.navigation
+      result: passed
+      reason: 184 of 184
+    - command: npm run test:smoke:quick:agent -- ui.panel-outside-edits ui.keyboard-shortcuts ui.task-move ui.relationships ui.task-panel-load
+      result: passed
+      reason: 27 of 27 with branch web assets
+    - command: Relationships smoke keeps filter fields orderly in isolation
+      result: passed
+      reason: 3 of 3 runs
+    - command: Chromium Retry after restoring a failed JS or CSS request
+      result: passed
+      reason: same tab with reload cooldown active
+    - command: Chromium fresh-tab and delayed Retry with HTTP 503
+      result: failed
+      reason: page reload loses task and error
+    - command: Chromium keyboard traversal and Escape in load error
+      result: failed
+      reason: focus leaves dialog and Escape stops dismissing it
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge runs them under DEV-797
+    next: Keep panel recovery available on first failure and delayed Retry, use modal keyboard handling, and cover both cases in Chromium.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab1ad32f9d8fb9530c86c19fb7425addc9400c989ade462f56a5252c015b7a0
 - attachment: DEV-992-panel-before.5620b15483bd6f48ab7709f2b4cd598d.png
@@ -140,6 +183,7 @@ tags:
 - health
 - ui
 - review-returned
+- review-returned-twice
 custom_fields:
   finding: vite-build:chunk-size-entry
 history:
@@ -288,3 +332,22 @@ history:
   - field: relationships
     old: '{"related":["DEV-274","DEV-952","DEV-797","DEV-1017"]}'
     new: '{"related":["DEV-274","DEV-952","DEV-797","DEV-1017","DEV-1003"]}'
+- at: 2026-12-03T10:19:20.125303+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:19:20.687968+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, ui, review-returned
+    new: health, ui, review-returned, review-blocked
+- at: 2026-12-03T10:19:27.296006+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, ui, review-returned, review-blocked
+    new: health, ui, review-returned, review-returned-twice

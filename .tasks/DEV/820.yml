@@ -1,11 +1,11 @@
 title: agent.worktree.build_root does nothing in repos that ignore target/ (staff, harnessmux, autospec)
-status: Blocked
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-11-23T01:03:01.554607+00:00
-modified: 2026-12-03T06:46:21.027925+00:00
+modified: 2026-12-03T10:22:52.264457+00:00
 relationships:
   depends_on:
   - local:LOCA-601
@@ -6767,3 +6767,9 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T10:22:52.264457+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded

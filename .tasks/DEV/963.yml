@@ -1,11 +1,11 @@
 title: 'Agent queue: a usage-limit pause re-queues a fallback job pinned to the held provider, so it waits for that provider''s reset after the original provider is back'
-status: Blocked
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:02:09.940484+00:00
-modified: 2026-12-03T01:34:04.944731+00:00
+modified: 2026-12-03T10:34:18.220308+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -21,6 +21,7 @@ relationships:
   - DEV-989
   - DEV-969
   - DEV-962
+  - DEV-1018
 comments:
 - date: 2026-12-01T16:02:24.255229+00:00
   author: claude
@@ -273,10 +274,77 @@ comments:
     - `depends-on DEV-972` added, tag `waits`: when DEV-972 is Done, "Prerequisites done" continues this ticket and the merge follows.
     - Removed `live-pending`: this branch isn't on `main` yet, and the tag would keep the unblock rule from firing.
     - No code change: `agent/DEV-963` stays at `ca9d16f09`, rebased on `main` `f1cad40c7`.
+- date: 2026-12-03T10:26:47.751323+00:00
+  author: claude
+  text: |-
+    DEV-972 is in main; branch rebased and ready to merge.
+
+    - DEV-972's fix is on `main` as `bf17ac289`; `dev892_release_merge_done_test` passes on this branch.
+    - Rebased `agent/DEV-963` onto `main` `3bb2c6ba5` (no conflicts).
+    - One compile fix: a new `ActiveJob` literal on main in `crates/lotar-lib/tests/dev771_jobs_route_shows_the_queue_test.rs` now sets `unrouted_request: None`. Amended into the one commit, now `38237bed6`.
+    - Targeted tests: 148 passed (the DEV-963 tests plus dev892, dev771, dev1000).
+  report:
+    commits:
+    - hash: 38237bed6
+      what: DEV-963 fix, rebased on main 3bb2c6ba5
+    checks:
+    - command: cargo nextest run --workspace -E 'binary(integration) & test(/dev503_|dev892_|agent_safety|dev320_|dev528_|dev763_|dev771_|dev800_|dev881_|dev944_|dev1000_/)'
+      result: passed
+      reason: 148 tests
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: rustfmt --check on changed file
+      result: passed
+    - command: full suites (lint, test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Merge agent lands agent/DEV-963
+- date: 2026-12-03T10:34:02.392672+00:00
+  author: codex
+  text: |-
+    Review: blocking. A fallback job can still stay pinned to Codex when its profile uses a different T3 server.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:7148` uses the global `t3_cli` settings to settle the paused thread. Launch uses the job's agent command and session environment (lines 5388 and 5425). A profile with its own `T3CODE_HOME` can launch Codex on one server and send `thread.settle` to a different server. If settlement fails, lines 7105–7125 requeue the Codex request with `session: continue` and `not_before`, so it still waits for Codex after Claude is released. Use the paused session's effective T3 command, environment and working directory for settlement, keeping host routing intact. Test Claude's release before Codex's reset with a profile T3 home different from the global one. This finding is from the code path. The existing fixture shares one T3 home.
+    - Reviewed the full diff, ticket history, related provider and merge decisions, and touched-file history on `main`. The original fix log shows the regression failed on the Codex pin. Both reset orders, the project default and takeover pass in the existing fixture. The former merge blocker `dev892_release_merge_done_test` passes. The live QIS queue contains none of the four original entries.
+    - `npm ci`, 194 targeted integration tests, 56 targeted agent tests, Clippy, rustfmt and diff whitespace checks passed. Full suites stay with the merge job.
+    - Filed DEV-1018 for a separate takeover edge case that drops the retry's fallback deadline.
+  report:
+    commits:
+    - hash: 38237bed6
+      what: reviewed signed fallback retry fix on main 3bb2c6ba5
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run test:rust:agent (dev503, dev892, dev771, dev1000)
+      result: passed
+      reason: 83 tests
+    - command: cargo nextest run --cargo-profile dev --workspace (affected integration modules)
+      result: passed
+      reason: 194 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (fallback, usage, pause, hold, orphan, active)
+      result: passed
+      reason: 56 tests
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check (changed Rust files)
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Live QIS queue read
+      result: passed
+      reason: none of the four original entries are pending
+    - command: Alternate T3 server regression
+      result: not_run
+      reason: existing fixture uses the same T3 home for launch and settle
+    - command: Full lint, test:agent and smoke
+      result: not_run
+      reason: merge gate under DEV-797
+    next: Route thread.settle using the paused session's T3 settings and add a regression with a different profile T3 home.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adae2d831d9eeb491ea2d5ada43bfea547e595fa876a3d879d10c261fc2a82359
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab774a867461efd49ca7cb282e3858b3388eaaee465b1ab19192f404d258fb2c7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29b015221963f1443ac57ac35657370f176a4860ffa21574173893ccaa7f2823
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d3d49ebd26e41e8c497303c475a6132fe8b61a63dd17a94e06826ff8dd8731d
 description: |-
   Found (STD-441, 2026-12-01): QIS-215, QIS-217, QIS-233, QIS-234 are fix jobs on profile `fix` (t3 on Claude). DEV-956 moved them to Codex gpt-6.2-sol while Claude was held. Each Codex run failed in seconds at Codex's usage limit; the pause re-queued them with `provider: codex`, `model: gpt-6.2-sol`, `session: continue`, `not_before: 2026-12-07T01:09Z` (QIS queue file under ~/Library/Caches/lotar/agent-queue). After Claude's hold ended at 2026-12-01T16:00Z they still wait 6 days for Codex: the pause turned the fallback route into an explicit provider.
 
@@ -285,7 +353,7 @@ description: |-
   Done: a pause of a job that ran on a fallback route keeps the profile's usual routing (fallback again only while its provider is held), and a run that did no work doesn't pin `session: continue` to the other provider's thread. Test: Claude held, job moved to Codex, Codex usage limit, Claude released -> job starts on Claude.
 tags:
 - health
-- waits
+- review-returned
 custom_fields:
   finding: provider-hold:usage-pause-pins-provider
 history:
@@ -552,3 +620,61 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-972"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-986","DEV-972","DEV-989","DEV-969","DEV-962"]}'
     new: '{"depends_on":["DEV-972"],"blocks":["DEV-986"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962"]}'
+- at: 2026-12-03T10:22:52.950694+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-03T10:23:10.652880+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d3d49ebd26e41e8c497303c475a6132fe8b61a63dd17a94e06826ff8dd8731d
+- at: 2026-12-03T10:26:47.751323+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:26:57.768310+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T10:29:52.231909+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-986"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-986"],"related":["DEV-956","DEV-948","DEV-966","DEV-833","DEV-836","DEV-972","DEV-989","DEV-969","DEV-962","DEV-1018"]}'
+- at: 2026-12-03T10:34:02.392672+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:34:02.830491+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-03T10:34:13.358847+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-03T10:34:18.220308+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress

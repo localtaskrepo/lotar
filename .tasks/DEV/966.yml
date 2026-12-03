@@ -1,11 +1,11 @@
 title: agent run --provider accepts a name the t3 runner can't launch, and the retry keeps it
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-03T06:46:28.466388+00:00
+modified: 2026-12-03T10:25:12.688753+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -20,6 +20,7 @@ relationships:
   - DEV-950
   - DEV-969
   - DEV-970
+  - DEV-994
 comments:
 - date: 2026-12-01T16:21:55.480544+00:00
   author: claude
@@ -2317,6 +2318,12 @@ comments:
 - date: 2026-12-03T06:46:28.466388+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-966 yet. DEV-966 waits for DEV-972.'
+- date: 2026-12-03T10:25:11.607896+00:00
+  author: claude
+  text: |-
+    Nothing for the owner here: DEV-972 is Done and the `@fix` job is queued (`lotar agent queue`).
+
+    - The unblock at 10:22 put the ticket back to HelpNeeded, the status it had before Blocked; set InProgress for the queued job (DEV-994 repo health).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
 description: |-
@@ -4872,3 +4879,25 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T10:22:54.717104+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T10:25:11.607896+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:25:12.061796+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"related":["DEV-815","DEV-963","DEV-961","DEV-955","DEV-972","DEV-820","DEV-949","DEV-950","DEV-969","DEV-970"]}'
+    new: '{"depends_on":["DEV-972"],"related":["DEV-815","DEV-963","DEV-961","DEV-955","DEV-972","DEV-820","DEV-949","DEV-950","DEV-969","DEV-970","DEV-994"]}'
+- at: 2026-12-03T10:25:12.688753+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress

@@ -5,12 +5,15 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T21:18:27.255408+00:00
-modified: 2026-12-03T08:50:11.726320+00:00
+modified: 2026-12-03T10:25:58.002891+00:00
 relationships:
+  depends_on:
+  - DEV-960
   related:
   - DEV-978
   - DEV-1003
   - DEV-1009
+  - DEV-994
 comments:
 - date: 2026-12-02T22:52:05.912782+00:00
   author: codex
@@ -129,6 +132,29 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-03T08:53:59.920612+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `3bb2c6ba5`.
+
+    - The rebase changed nothing (`36d651614` on `6902acbc4`), so lint and `test:agent` stand from LoTaR's run.
+    - The smoke failure was flaky under load: the job view's permission question stayed visible after the job completed (`ui.agent-jobs.smoke.spec.ts:1023`). Run on its own, the spec file passed 3 out of 3 times. A full `npm run -s smoke` rerun then passed, 416 of 416. The test already runs in the serial `wall-clock` group. The DEV-1000 change touches no UI or SSE code.
+    - `.tasks` changes were amended into the merge commit. No rules or config changed, so no `lotar trust` was needed. Pushed with `git push`; the pre-push checks passed.
+    - No check command from a finding to rerun: the ticket came from a review.
+  report:
+    commits:
+    - hash: 3bb2c6ba5
+      what: 'Agent hosts: skip wake when a paused direct job cannot start'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-03T08:55:36.561509+00:00
+  author: automation
+  text: Merged. Waiting for DEV-960 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4806525abbb7fef9f00dff7e26574cf9a338a93a7b07a5890a89d49b1218ef71
 description: |-
@@ -137,6 +163,7 @@ description: |-
   Done when a direct or in-process job that cannot start because of a queue pause does not trigger a host wake. Keep the due retry behavior. Test with a fake wake hook.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: agent-hosts:wake-while-paused
 history:
@@ -200,3 +227,29 @@ history:
   - field: relationships
     old: '{"related":["DEV-978"]}'
     new: '{"related":["DEV-978","DEV-1003","DEV-1009"]}'
+- at: 2026-12-03T08:53:59.920612+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T08:54:07.330316+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-03T08:55:33.129333+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-978","DEV-1003","DEV-1009"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1003","DEV-1009"]}'
+- at: 2026-12-03T08:55:36.561509+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:25:58.002891+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1003","DEV-1009"]}'
+    new: '{"depends_on":["DEV-960"],"related":["DEV-978","DEV-1003","DEV-1009","DEV-994"]}'

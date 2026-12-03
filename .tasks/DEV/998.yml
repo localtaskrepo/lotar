@@ -1,11 +1,11 @@
 title: 'Agent hosts: a job cut off when its host powers off at the end of its hours pauses and continues when the hours start, instead of failing into retries'
-status: Reviewing
+status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-02T21:07:23.112172+00:00
-modified: 2026-12-03T01:37:05.293739+00:00
+modified: 2026-12-03T10:18:15.015380+00:00
 relationships:
   related:
   - DEV-901
@@ -258,6 +258,62 @@ comments:
       result: not_run
       reason: fake host only
     next: Re-review 18e1c166a, then merge
+- date: 2026-12-03T10:18:04.234361+00:00
+  author: codex
+  text: |-
+    Review: blocking. A job interrupted by scheduled shutdown can still retry with work stranded on Dyson or with the old T3 thread unconfirmed.
+
+    - `crates/lotar-agent/src/services/agent_job_service.rs:2727` logs a failed `bring_back` and still queues a fresh session at `:2742`. The resumed-run path at `:2786` also queues a fresh session after `finish_on_host` swallows a recovery error at `:4725`. A failed fetch or re-sign can leave the commits on Dyson while the replacement runs from stale work. Require successful recovery before requeueing, and retain the worktree and recovery state on error.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:2737` and `:2796` can emit a normal failure when the old T3 thread could not be stopped. That still starts `@fix-retry` under standards' `configs/lotar/automation.yml:747`, which can start another thread when placement changes. For example, SSH can answer at boot before T3 is ready, and the resume proceeds on SSH alone at `:4569`. Keep the cutoff job pending while T3 comes up, and use a handoff that bypasses failure retries if the old thread's state stays unknown.
+    - `crates/lotar-agent/src/services/agent_job_service.rs:4512` only logs the watcher's observation. The durable cutoff mark is written at `:4544` after the runner reports its result. If LoTaR restarts during harnessmux's hour-long wait, takeover can wake Dyson but skips cutoff recovery because `after_cut_off` is false. Persist the observed loss when the watcher detects it and test restart before the runner returns.
+    - `crates/lotar-agent/src/services/agent_hosts.rs:368` checks whether the host was open exactly 60 minutes ago. With valid hours `09:00-09:30`, it misses a cutoff at `09:40` and accepts a loss at `10:10`. Compare against the actual closing timestamp and test a window shorter than an hour.
+    - Reviewed `main...HEAD`, recent touched-file history, the fix and review comments, related tickets, LOCA-799 and INBOX-1849, Dyson profiles and retry rules, and the pinned T3 runner. Lint, docs formatting and all 172 targeted tests passed. The fake-host tests cover the successful recovery path. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 18e1c166a
+      what: reviewed scheduled host cutoff and recovery
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(hosted::) | test(agent_hosts::) | test(orphan) | test(resum) | test(agent_job_service::)'
+      result: passed
+      reason: 172 tests
+    - command: npx --no-install prettier --check docs/help/agent.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: live Dyson shutdown
+      result: not_run
+      reason: fake-host tests only
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: DEV-797 merge gate
+    next: Gate fresh sessions on confirmed stop and successful recovery, persist cutoff evidence when detected, and test both recovery and short schedules
+- date: 2026-12-03T10:18:15.015380+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A247c90db20fef140af9e8815fcd2764cbb2ae40ef449b07cdf1d2f8527910d36
 description: |-
@@ -514,3 +570,29 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-03T10:18:04.234361+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:18:08.837466+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice, job-paused
+    new: health, review-returned, review-returned-twice, job-paused, review-blocked
+- at: 2026-12-03T10:18:14.682851+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: health, review-returned, review-returned-twice, job-paused, review-blocked
+    new: health, review-returned, review-returned-twice, job-paused
+- at: 2026-12-03T10:18:15.015380+00:00
+  actor: automation
+  changes:
+  - field: comment_added

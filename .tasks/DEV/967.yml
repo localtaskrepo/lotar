@@ -1,11 +1,11 @@
 title: Check lock stays held after its merge job ended, so every full test run waits
-status: Blocked
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-01T16:24:16.197748+00:00
-modified: 2026-12-03T01:37:52.550196+00:00
+modified: 2026-12-03T10:30:19.999561+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -22,6 +22,7 @@ relationships:
   - DEV-982
   - DEV-867
   - DEV-972
+  - DEV-1014
 comments:
 - date: 2026-12-01T16:35:44.082669+00:00
   author: claude
@@ -445,12 +446,77 @@ comments:
       result: not_run
       reason: fails on dev892 until DEV-972 lands; merge reruns it
     next: 'After DEV-972 is Done on main: rerun the merge gates (lint, test:agent, smoke) on 8e3147cfc rebased'
+- date: 2026-12-03T10:26:15.362642+00:00
+  author: claude
+  text: |-
+    DEV-972 landed; this branch is ready for the merge again, no change needed.
+
+    - DEV-972's fix is on main as `bf17ac289` (updates `dev892_release_merge_done_test.rs` to expect Merging + `live-pending`), the one test that failed this merge.
+    - Branch `agent/DEV-967` stays at `8e3147cfc`; `git merge-tree --write-tree main HEAD` shows no conflicts with main `3bb2c6ba5`.
+    - Next: the merge rebases onto main and reruns lint, `test:agent` and smoke.
+  report:
+    commits:
+    - hash: 8e3147cfc
+      what: 'drop the check lock before end rules (unchanged, review passed #19)'
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflicts with main 3bb2c6ba5
+    - command: npm run lint
+      result: not_run
+      reason: no code changed since the passed review; the merge runs it
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge: rebase agent/DEV-967 onto main and run the full gates'
+- date: 2026-12-03T10:30:13.090852+00:00
+  author: codex
+  text: |-
+    Review: passed. No blocking findings in `8e3147cfc`.
+
+    - Reviewed `main..HEAD`, the full patch, ticket history and follow-ups, repo guidance and recent main changes. The patch matches the prior reviewed fix. DEV-972 is Done and its test fix `bf17ac289` is on main `3bb2c6ba5`. The merge-tree check was clean.
+    - Normal runs, early setup failures and taken-over sessions release the lock before end rules. Acquisition and hand-off still serialize checks under DEV-784, DEV-797 and DEV-867. Both regressions bind the isolated port at terminal status while an end rule waits. The fix logs show both failing before their respective fixes. Both selectors join `wall-clock`, and #5 records Predicts / Must not change / Check on.
+    - `npm ci`, `npm run lint:agent`, all seven lock tests and the two regressions plus the takeover test with the temp guard passed. The merge runs the full suites.
+    - Port `47586` reported DEV-1014's merge checks. Release on the patched worker still needs a post-rollout check. DEV-969 tracks stalled end work. DEV-976, DEV-981 and DEV-982 already cover help text, Git-less selection and scratch cleanup. No new tickets.
+  report:
+    commits:
+    - hash: 8e3147cfc
+      what: release the merge check lock before job end rules
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --retries 0 -E dev797 filter
+      result: passed
+      reason: 7/7
+    - command: node scripts/rust-test-runner.mjs --agent -E DEV-967 and DEV-867 filters
+      result: passed
+      reason: 3/3 with temp guard
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: full merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: full merge gate
+    - command: Patched worker on port 47586
+      result: not_run
+      reason: pending rollout
+    next: Rebase onto main and run the merge gates. After rollout, verify port 47586 after a merge on the patched worker.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9cf62be095ebd9140f0891d1258506529e861ab8f5175835ac70082290a4419
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0daa0647a8720d0f5157f7a3f552b389b2c970622854d0339a3f915907466d7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81fe05b6811969a638c8d6a1bc2b471f301248e570eb64ee55520b515f61a235
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2467e49ebc31cc38c2b6ed73e0eb887944fd9fbf84d04e981a775b19572cd4b4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82bf7cb08504d305683a25ac9294fb9d3fd63e959f6b361610dcd0889553ebba
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68407cbaea595c9d9560e5f2c68c56e035d8878fb22dc8ba5c821f6e06aa10db
 description: |-
   The machine's check lock (DEV-784, DEV-797) stays held after the merge job that took it has ended. While that lasts, every full test run waits for it: `npm test` in lotar's main checkout waits up to 90 min and then fails. Found by the fresh-credits battle test (STD-404) on 2026-12-01.
 
@@ -478,7 +544,6 @@ description: |-
 tags:
 - agents
 - health
-- waits
 custom_fields:
   finding: fresh-credits:check-lock-held-after-job
 history:
@@ -836,3 +901,49 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-03T10:22:59.095976+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agents, health, waits
+    new: agents, health
+- at: 2026-12-03T10:25:58.072879+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68407cbaea595c9d9560e5f2c68c56e035d8878fb22dc8ba5c821f6e06aa10db
+- at: 2026-12-03T10:26:15.362642+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:26:24.081135+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-03T10:30:13.090852+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:30:13.537004+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"depends_on":["DEV-972"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972"]}'
+    new: '{"depends_on":["DEV-972"],"blocks":["DEV-976","DEV-981"],"related":["DEV-784","DEV-797","DEV-969","DEV-976","DEV-950","DEV-981","DEV-982","DEV-867","DEV-972","DEV-1014"]}'
+- at: 2026-12-03T10:30:19.999561+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

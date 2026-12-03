@@ -3,13 +3,14 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-03T01:52:38.688933+00:00
-modified: 2026-12-03T03:16:06.327414+00:00
+modified: 2026-12-03T10:23:17.733171+00:00
 relationships:
   related:
   - DEV-1003
   - DEV-789
+  - DEV-797
 comments:
 - date: 2026-12-03T03:15:55.351324+00:00
   author: claude
@@ -37,6 +38,38 @@ comments:
       result: not_run
       reason: the merge runs it; unit tests cover both kinds
     next: Review, then merge after DEV-1003 (the UI only adds kind names, so it is harmless before that lands)
+- date: 2026-12-03T10:23:09.840344+00:00
+  author: codex
+  text: |-
+    Review: blocking. Both warnings arrive live in the open logs, but the takeover label and agent activity miss the ticket criteria, and the Jobs summary diverges from the server.
+
+    - `view/utils/agentJobs.ts:106` renders “Takeover”. Done when specifies “Taken over”. Use that wording and adjust the shared log label layout to fit it.
+    - `view/composables/useAgentActivity.ts:105` and `view/components/AgentActivityIndicator.vue:11` leave the pill and its tooltip unchanged for both events. In Playwright, the logs showed both injected messages while the pill still said “Working” and its tooltip still showed the previous progress. Show both warnings in agent activity as they arrive, preserving the separate progress text. Update `view/__tests__/AgentActivityIndicator.spec.ts:82` to assert the visible result.
+    - `view/pages/AgentJobs.vue:795` copies both warning messages into the Jobs card’s `last_message`. Closing the log after the injected stall showed the stall message as the summary, although DEV-1003 emits both notes without updating the server’s `last_message`. Keep the warnings in the log and preserve the previous summary, following DEV-789. Cover the closed-log case.
+    - All 12 fix attachments show the Jobs page. Add before/after coverage for the changed task-panel timeline and activity indicator at 1920, 1440 and 390 px in both themes. I inspected the attachments and captured my own after views of all three surfaces in those layouts under `/tmp/dev1013-review.IH4itX`.
+    - Reviewed the full diff and recent main history, the ticket and fix comment, DEV-1003 and DEV-789, and the STD-97 and DEV-797 decisions. DEV-1003 is already on main. The fix run records failures when the source changes were removed. Install, lint and 78 targeted tests passed here. Browser delivery was tested with injected events, with the server contract checked separately in source. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 4a0c4db79
+      what: reviewed UI subscriptions and warning labels
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent -- agentJobsUtils AgentActivityIndicator AgentJobs TaskPanelActivityFilter AgentJobLog
+      result: passed
+      reason: 78 tests
+    - command: Playwright browser review with injected EventSource messages
+      result: passed
+      reason: reproduced the UI findings below
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite at merge per DEV-797
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge per DEV-797
+    next: Rework the label, live activity feedback and summary handling, then attach before/after screenshots for the task panel and activity indicator.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8006ffc9f4d45d19bc1cec5792a9ae6fe930bfe044f8ec9dd293d18fe63e02bf
 - attachment: DEV-1013-after-dark-1440.a4bb67690e4ff5e980550e98f3780534.png
@@ -70,6 +103,7 @@ description: |-
   - [ ] A smoke or unit test covers both kinds.
 tags:
 - ui
+- review-returned
 history:
 - at: 2026-12-03T01:52:40.710805+00:00
   actor: claude
@@ -166,3 +200,28 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-03T10:23:09.840344+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:23:10.334646+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    old: '{"related":["DEV-1003","DEV-789"]}'
+    new: '{"related":["DEV-1003","DEV-789","DEV-797"]}'
+- at: 2026-12-03T10:23:11.077903+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-blocked
+- at: 2026-12-03T10:23:17.733171+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, review-blocked
+    new: ui, review-returned

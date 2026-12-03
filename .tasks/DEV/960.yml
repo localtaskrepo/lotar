@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Chore
 reporter: codex
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-11-30T22:19:22.462510+00:00
-modified: 2026-12-03T08:25:23.064799+00:00
+modified: 2026-12-03T10:21:53.493688+00:00
 relationships:
   blocks:
   - DEV-975
@@ -14,6 +14,7 @@ relationships:
   - DEV-1003
   - DEV-1007
   - DEV-1009
+  - DEV-1000
   related:
   - DEV-958
 comments:
@@ -51,6 +52,30 @@ comments:
       result: not_run
       reason: the merge runs it
     next: 'After the merge lands on main: wait for QA green on that commit, then git tag -s v0.16.6 -m v0.16.6, push the tag, lotar release release 0.16.6, check the Release workflow, brew upgrade lotar, close this ticket, open Release v0.16.7'
+- date: 2026-12-03T10:21:40.566957+00:00
+  author: codex
+  text: |-
+    Review: blocking. The signed version bump checks out, but the release record is missing five tickets now on `main`.
+
+    - `docs/release-guide.md:88` requires adding merged tickets before the bump. `lotar release show 0.16.6` lists only DEV-950 and DEV-960. On `main` since `v0.16.5`: DEV-1004 `8dac44d54`, DEV-1003 `e2b89a8b4`, DEV-1007 `6c572ac1e`, DEV-1009 `6902acbc4`, and DEV-1000 `3bb2c6ba5`. Run `lotar release add 0.16.6 DEV-1004 DEV-1003 DEV-1007 DEV-1009 DEV-1000` against the live backlog and recheck for later merges.
+    - Verified both DEV-950 commits are on `main` and DEV-950 is already recorded. DEV-975 waits for the installed release and requires no separate fix commit.
+    - Read the release guide, repo guidance, patch-release decision, related tickets, and recent history for both files. Signed `42b4a02ac` changes only `Cargo.toml` and `Cargo.lock`, with all six crates at `0.16.6`.
+    - `npm ci`, `npm run lint`, `git diff --check main...HEAD`, and `cargo run --locked -- --version` passed. Full tests and smoke are merge gates. Release QA, tagging, and installation follow the merge.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo run --locked -- --version
+      result: passed
+      reason: lotar 0.16.6
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: full test and smoke suites
+      result: not_run
+      reason: merge gates under DEV-797
+    next: Refresh release 0.16.6 membership against current main before handing back to review.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4891389de1a57fe23b04815b94efea2c2ec2b9474b18656eaf1b00a4b8e34d38
 releases:
@@ -64,6 +89,8 @@ description: |-
   - Install with `brew upgrade lotar` and verify the version and Developer ID signature. Mark the release record released, close this ticket, then open the next release ticket and record.
 
   Tickets that need this installed version should be Blocked and depend on this ticket via `lotar task relationships add DEV-N <this> --kind depends-on`. Closing the release ticket hands those tickets back for verification.
+tags:
+- review-returned
 history:
 - at: 2026-11-30T22:19:40.424556+00:00
   actor: codex
@@ -146,3 +173,28 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007"],"related":["DEV-958"]}'
     new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009"],"related":["DEV-958"]}'
+- at: 2026-12-03T08:55:33.132387+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009"],"related":["DEV-958"]}'
+    new: '{"blocks":["DEV-975","DEV-950","DEV-1004","DEV-1003","DEV-1007","DEV-1009","DEV-1000"],"related":["DEV-958"]}'
+- at: 2026-12-03T10:21:40.566957+00:00
+  actor: codex
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:21:45.068079+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-03T10:21:53.493688+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned

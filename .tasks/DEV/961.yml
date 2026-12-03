@@ -1,11 +1,11 @@
 title: Fix job started for an already completed release ticket
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-11-30T23:38:09.367336+00:00
-modified: 2026-12-03T06:46:50.544955+00:00
+modified: 2026-12-03T10:25:10.931638+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1204,6 +1204,12 @@ comments:
 - date: 2026-12-03T06:46:50.544955+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-961 yet. DEV-961 waits for DEV-972.'
+- date: 2026-12-03T10:25:10.409492+00:00
+  author: claude
+  text: |-
+    Nothing for the owner here: DEV-972 is Done and the `@fix` job is queued (`lotar agent queue`).
+
+    - The unblock at 10:22 put the ticket back to HelpNeeded, the status it had before Blocked; set InProgress for the queued job (DEV-994 repo health).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea49d8eae667eaabbbefb2100afe0c4b21d52915ee1d5914489505f7350cf9d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55c36460848c9da7511f1adb0ce93f66276987c8e51db976b158737f214ba680
@@ -2498,3 +2504,19 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-03T10:22:55.395455+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-03T10:25:10.409492+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-03T10:25:10.931638+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
