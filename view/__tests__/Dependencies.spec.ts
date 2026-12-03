@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => {
         on: vi.fn(),
         close: vi.fn(),
         reconnect: undefined as (() => void) | undefined,
-        route: { query },
+        route: { path: '/dependencies', query },
     }
 })
 vi.mock('../api/client', () => ({
@@ -64,7 +64,7 @@ vi.mock('../composables/useProjects', async () => {
 vi.mock('vue-router', async (importOriginal) => ({
     ...(await importOriginal<typeof import('vue-router')>()),
     useRoute: () => mocks.route,
-    useRouter: () => ({ replace: mocks.replace }),
+    useRouter: () => ({ replace: mocks.replace, afterEach: () => () => {}, onError: () => () => {} }),
 }))
 vi.mock('../composables/useSse', () => ({
     useSse: (_path: string, params: { kinds?: string }, options: { onReconnect: () => void }) => {
@@ -121,7 +121,10 @@ beforeEach(() => {
     vi.clearAllMocks()
     mocks.replace.mockReset()
     localStorage.clear()
-    mocks.route = reactive({ query: { root: 'DEV-8', project: 'DEV', layers: 'hierarchy', depth: '2' } })
+    mocks.route = reactive({
+        path: '/dependencies',
+        query: { root: 'DEV-8', project: 'DEV', layers: 'hierarchy', depth: '2' },
+    })
     mocks.replace.mockImplementation(async ({ query }) => {
         const normalized = Object.fromEntries(
             Object.entries(query)

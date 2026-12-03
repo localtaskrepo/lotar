@@ -1,11 +1,11 @@
 title: Release v0.16.8
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-05T02:28:40.306564+00:00
-modified: 2026-12-05T16:20:47.830266+00:00
+modified: 2026-12-05T17:22:20.806111+00:00
 relationships:
   blocks:
   - DEV-987
@@ -27,6 +27,7 @@ relationships:
   - DEV-899
   - DEV-1040
   - DEV-1034
+  - DEV-951
   related:
   - DEV-1026
   - DEV-1034
@@ -38,6 +39,9 @@ comments:
 - date: 2026-12-05T16:20:31.572076+00:00
   author: claude
   text: 'QA on ba8e8b54e can''t pass: main is red since acea8a131 (DEV-1071, fixed in 7d1c1c137). v0.16.8 gets tagged on 7d1c1c137 once its QA run is green.'
+- date: 2026-12-05T17:22:20.152702+00:00
+  author: claude
+  text: 'Steps 3-6 done: QA green on 7d1c1c137 (after DEV-1071), signed tag v0.16.8 pushed, record #22 released, Release workflow 47545759403 green, brew upgrade: lotar --version prints 0.16.8.'
 releases:
 - 22
 description: |-
@@ -173,3 +177,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1034"]}'
+- at: 2026-12-05T17:20:34.804010+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-951"]}'
+- at: 2026-12-05T17:22:20.152702+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:22:20.806111+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done

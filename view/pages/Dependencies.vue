@@ -237,7 +237,13 @@ import { OVERLAY_QUERY_KEYS } from '../utils/overlayQuery'
 import { useProjectNames } from '../composables/useProjectNames'
 import PageHeader from '../components/PageHeader.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
+import {
+  onBeforeRouteLeave,
+  useRoute,
+  useRouter,
+  type LocationQueryRaw,
+  type RouteLocationNormalized,
+} from 'vue-router'
 import { api } from '../api/client'
 import type {
   RelationshipCheckResponse,
@@ -424,7 +430,21 @@ function loadedGraph(result: RelationshipGraphResponse) {
 const graphRef = ref<{ refresh: () => void; loading: boolean } | null>(null)
 const graphLoading = computed(() => graphRef.value?.loading ?? false)
 let routeRequest = 0
+// A replace while a navigation away is pending would cancel it (DEV-1017). Only
+// that navigation's own outcome ends the departure: an older replace failing
+// meanwhile must not. A completed navigation that keeps this page isn't leaving.
+let departure: RouteLocationNormalized | undefined
+onBeforeRouteLeave((to) => {
+  departure = to
+})
+const removeDepartureEnd = router.afterEach((to, _from, failure) => {
+  if (!failure || to === departure) departure = undefined
+})
+const removeDepartureError = router.onError((_error, to) => {
+  if (to === departure) departure = undefined
+})
 function writeRoute(next: Record<string, string | number | undefined>) {
+  if (!alive || departure || route.path !== '/dependencies') return
   const base = pendingQuery.value || route.query
   const kinds = readKinds(base)
   const query = Object.fromEntries(
@@ -677,6 +697,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   alive = false
+  removeDepartureEnd()
+  removeDepartureError()
   generation += 1
   routeRequest += 1
   pendingQuery.value = null

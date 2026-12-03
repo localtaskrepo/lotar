@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T12:48:17.371921+00:00
-modified: 2026-12-05T17:01:18.512991+00:00
+modified: 2026-12-05T17:23:03.420893+00:00
 relationships:
   related:
   - DEV-1061
@@ -117,6 +117,8 @@ comments:
     next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae829ca77b657774fdb60fa5a4a6bba147e587b02f0f517f270c2fef95db46d6
+releases:
+- 23
 description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
@@ -232,3 +234,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1057","DEV-899"]}'
+- at: 2026-12-05T17:23:03.420893+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

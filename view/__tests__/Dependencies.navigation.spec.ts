@@ -78,7 +78,11 @@ async function setup(path: string) {
     )
     const router = createRouter({
         history: createMemoryHistory(),
-        routes: [{ path: '/dependencies', component: Dependencies }],
+        routes: [
+            { path: '/dependencies', component: Dependencies },
+            { path: '/preferences', component: { render: () => h('p', 'Preferences') } },
+            { path: '/broken', component: () => Promise.reject(new Error('chunk failed to load')) },
+        ],
     })
     await router.push(path)
     await router.isReady()
@@ -236,5 +240,61 @@ describe('Dependency page atomic router drill-down', () => {
         expect(router.currentRoute.value.query).toMatchObject({ q: 'changed', status: 'Todo' })
         expect(wrapper.get('[data-testid="filter-search"]').element).toBe(input.element)
         expect(router.currentRoute.value.hash).toBe('#graph')
+    })
+    it('lets a navigation away finish when a URL update comes in while it is pending', async () => {
+        const { router, wrapper } = await setup('/dependencies?project=DEV')
+        const replace = vi.spyOn(router, 'replace')
+        const held: (() => void)[] = []
+        const removeGuard = router.beforeResolve(() => new Promise<void>((resolve) => held.push(resolve)))
+        const leaving = router.push('/preferences')
+        await flushPromises()
+        const filterBar = wrapper.getComponent(FilterBar)
+        filterBar.vm.$emit('update:value', { ...filterBar.props('value'), priority: 'High' })
+        await flushPromises()
+        removeGuard()
+        held.forEach((resume) => resume())
+        expect(await leaving).toBeUndefined()
+        await flushPromises()
+        expect(replace).not.toHaveBeenCalled()
+        expect(router.currentRoute.value.path).toBe('/preferences')
+    })
+    it('updates the URL again after a navigation away is cancelled', async () => {
+        const { router, wrapper } = await setup('/dependencies?project=DEV')
+        const removeGuard = router.beforeResolve((to) => to.path !== '/preferences')
+        await router.push('/preferences')
+        removeGuard()
+        expect(router.currentRoute.value.path).toBe('/dependencies')
+        const filterBar = wrapper.getComponent(FilterBar)
+        filterBar.vm.$emit('update:value', { ...filterBar.props('value'), priority: 'High' })
+        await flushPromises()
+        expect(router.currentRoute.value.query.priority).toBe('High')
+    })
+    it('keeps the navigation away when an older URL update fails while it is pending', async () => {
+        const { router, wrapper } = await setup('/dependencies?project=DEV')
+        const held: (() => void)[] = []
+        const removeGuard = router.beforeEach(() => new Promise<void>((resolve) => held.push(resolve)))
+        const filterBar = wrapper.getComponent(FilterBar)
+        filterBar.vm.$emit('update:value', { ...filterBar.props('value'), priority: 'High' })
+        await flushPromises()
+        expect(held).toHaveLength(1)
+        const leaving = router.push('/preferences')
+        await flushPromises()
+        held[0]?.()
+        await flushPromises()
+        filterBar.vm.$emit('update:value', { ...filterBar.props('value'), sort_by: 'title' })
+        await flushPromises()
+        removeGuard()
+        held.slice(1).forEach((resume) => resume())
+        expect(await leaving).toBeUndefined()
+        expect(router.currentRoute.value.path).toBe('/preferences')
+    })
+    it('updates the URL again after the destination page fails to load', async () => {
+        const { router, wrapper } = await setup('/dependencies?project=DEV')
+        await expect(router.push('/broken')).rejects.toThrow('chunk failed to load')
+        expect(router.currentRoute.value.path).toBe('/dependencies')
+        const filterBar = wrapper.getComponent(FilterBar)
+        filterBar.vm.$emit('update:value', { ...filterBar.props('value'), priority: 'High' })
+        await flushPromises()
+        expect(router.currentRoute.value.query.priority).toBe('High')
     })
 })

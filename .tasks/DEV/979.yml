@@ -1,11 +1,11 @@
 title: 'In an agent job, lotar add in another repo files into the job''s repo: LOTAR_TASKS_DIR wins over that repo''s .tasks'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-01T20:14:19.850167+00:00
-modified: 2026-12-04T23:27:59.965434+00:00
+modified: 2026-12-05T17:22:05.808613+00:00
 relationships:
   depends_on:
   - DEV-991
@@ -1445,10 +1445,69 @@ comments:
       result: not_run
       reason: the merge runs it
     next: 'Merge agent: rebase agent/DEV-979 onto main and run the merge checks'
+- date: 2026-12-05T17:18:29.092206+00:00
+  author: claude
+  text: |-
+    Ready to merge: nothing left to do on the branch, DEV-991 is done.
+
+    - DEV-991's fix `bf17ac289` is on `main` (`git merge-base --is-ancestor bf17ac289 main`).
+    - Branch still at `1ae91da96`, no new commit; merges cleanly into `main` at `80827449f`.
+    - No tests rerun: nothing changed since the passing `dev979` run in #159; the merge runs the full suites.
+  report:
+    commits:
+    - hash: 1ae91da96
+      what: LOTAR_TASKS_DIR no longer overrides another repo's own .tasks
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: merges into main 80827449f without conflicts
+    - command: cargo nextest run --test integration dev979
+      result: not_run
+      reason: passed 2026-12-04 on the same commit; no change since
+    next: Merge agent/DEV-979 into main (merge job runs the full suites)
+- date: 2026-12-05T17:21:57.662450+00:00
+  author: claude
+  text: |-
+    Review: passed. `1ae91da96` does what "Done" asks, and its test fails without the fix.
+
+    - Read: the diff on `main..HEAD` (`workspace.rs`, the new `dev979` test, `precedence.md`, `environment.md`, `AGENTS.md`), comments #1, #3, #159, #160, and the DEV-818 commit `530c77fd9`, the last one on `main` to touch `workspace.rs`.
+    - Ticket: in a job, `lotar add` in another repo's checkout now files into that repo's `.tasks` (the ticket accepts either "files there" or "refuses").
+    - Fix comment #1 has its Predicts, Must not change and Check on lines. The `AGENTS.md` edit keeps the `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT` advice.
+    - The fix applies only to jobs and `run` rules: only `build_lotar_env` (`automation_service.rs:1591`) sets `LOTAR_WORKSPACE_ROOT`. This job's own env has it, as the parent of `LOTAR_TASKS_DIR`. The queue worker passes `--tasks-dir`, which still wins.
+    - Failed before the fix: with `main`'s `workspace.rs` (put back afterwards), `dev979` fails at `dev979_job_tasks_dir_other_repo_test.rs:65` (`left: (0, 1)`).
+    - Manual run with the built `target/debug/lotar` on scratch repos made with real `git init`/`git worktree`, env pointing at the scratch "job" repo:
+      - in the other repo, and in a subfolder of it: OTH-1 and OTH-2
+      - in a real `git worktree` of the job repo: JOB-1
+      - in a folder with no `.tasks`: JOB-2, and no folder was created there
+    - `npm ci` (the install step in repos.json): passed. No stray files; `git status` is clean after the checks.
+    - No minor findings, no tickets filed. No UI in the diff, so no screenshots needed.
+- date: 2026-12-05T17:21:58.560406+00:00
+  author: claude
+  text: Review checks for `1ae91da96`.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: cargo nextest run --workspace --test integration dev979
+      result: passed
+      reason: fails with main's workspace.rs, passes with the fix
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-core) or test(/workspace|tasks_dir|env_ownership|nested|mcp_server/)'
+      result: passed
+      reason: 325 tests, job LOTAR_* env cleared
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: rebase agent/DEV-979 onto main and run the merge checks'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66cd33ccc6bfcdaffc3ce10dda753884dcb3288a81c2ef6cd6181b2b4ef28909
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af342fdf6fb158a3e3132a47940c81c2d5a67eabbf5e3e19904605eaa69cadbe7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1563bcae410b186f65b8c149c0eda615d0966b33fd6d3b5988796db7e5d2ca1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9b2c487dc4569ef559302a734d999979dbffae5fc56ae61311ad03730f31f28
 description: 'Recurs after DEV-818. Found 2026-12-01 in job job-20261201T201132.126Z-215 (STD-467): `cd ~/Development/staff && lotar add ... --finding notify:cwd-state` created STD-479 in standards instead of a STAF ticket, because the job env sets LOTAR_TASKS_DIR=/Users/mallox/Development/standards/.tasks. The skills tell agents to file findings in the repo they belong to. Check: in an agent job, `lotar add` run in another repo''s checkout (one with its own .tasks) files there, or refuses and names the variable. Done: that, with a test.'
 tags:
 - health
@@ -3009,3 +3068,38 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-991"],"blocks":["DEV-980"],"related":["DEV-818","DEV-980","DEV-991","DEV-892","DEV-950","DEV-988","DEV-1033","DEV-1034"]}'
     new: '{"depends_on":["DEV-991"],"blocks":["DEV-980"],"related":["DEV-818","DEV-980","DEV-991","DEV-892","DEV-950","DEV-988","DEV-1033","DEV-1034","DEV-972"]}'
+- at: 2026-12-05T17:18:15.636533+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9b2c487dc4569ef559302a734d999979dbffae5fc56ae61311ad03730f31f28
+- at: 2026-12-05T17:18:29.092206+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:18:37.252663+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T17:21:57.662450+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:21:58.560406+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:22:05.808613+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

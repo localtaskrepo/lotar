@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-29T21:12:23.803808+00:00
-modified: 2026-12-05T17:01:08.959021+00:00
+modified: 2026-12-05T17:23:03.617567+00:00
 relationships:
   depends_on:
   - standards:STD-451
+  - DEV-1044
   related:
   - DEV-952
   - DEV-1034
@@ -470,6 +471,31 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-05T17:18:02.254921+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `80827449f` is on `main` and `origin/main`.
+
+    - **Rebase**: `main` had moved to `83ef52d58` (DEV-1060), so I rebased again with no conflicts. `npm ci` passed.
+    - **Checks** on `e2944d41d`: `npm run -s lint:agent` and `npm run -s test:agent` passed. LoTaR's earlier `npm: command not found` came from the environment, not from the work.
+    - **Smoke**: the first run failed 1 of 421 tests: `ui.relationships.smoke.spec.ts` "exposes Dependencies in navigation…", with `locator.uncheck` timing out after 30 s on the Preferences checkbox. That test is already in the `wall-clock` group, and DEV-951 doesn't touch it. The file passed on its own (19/19), and the full `npm run -s smoke` rerun passed all 421.
+    - **Landed**: fast-forwarded the main checkout, then amended the pending `.tasks` changes into the merged commit, which became `80827449f`.
+    - **Push**: `7d1c1c137..80827449f`. This includes DEV-1060's commit, which LoTaR's own merge had landed after its checks passed.
+    - **Trust**: not needed. The merge changes no rules or config.
+  report:
+    commits:
+    - hash: 80827449f
+      what: DEV-951 chart code blocks in comments
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-05T17:20:36.486480+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac94730361fe45a8af2316ab03e5bdd724d737d8d1321db57629e5b39ef041e63
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c9924ae607082d275e534dcaba818598f32732507f181f9a9de39a3abd17455
@@ -519,6 +545,8 @@ references:
 - attachment: dev-951-r14-insights-quality-before-after.78494c9a14b67e59f052fcdf515def85.png
 - attachment: dev-951-r14-regional-before-after.c2a15d1f3200dc21d25851912d186e13.png
 - attachment: dev-951-r14-stages-before-after.8a6e089a510ee1152a0e84022b166c50.png
+releases:
+- 23
 description: |-
   Agents report numbers to the owner in comments (costs, quota, reliability trends, the daily communication tally, measurements behind a question) as text and tables only: comments render Markdown (micromark, GFM) and images, no charts. lotar's web view already draws bar, pie and burndown charts (view/components/BarChart.vue, PieChart.vue, analytics/BurndownChart.vue). Owner 2026-11-29: "I'm wondering if graphing is something we should support better" (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -534,10 +562,8 @@ description: |-
   - [ ] A comment with a bar, a line and a pie chart block renders them in the Comments tab and the ticket view, in light and dark, and at phone width; a test covers the parser and an invalid spec.
   - [ ] docs/help/comment.md (or a new charts page) gives the spec with an example agents can copy.
 tags:
-- job-paused
-- review-returned
-- review-returned-twice
 - ui
+- live-pending
 history:
 - at: 2026-11-29T21:12:29.526598+00:00
   actor: claude
@@ -1151,3 +1177,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1060","DEV-1061"]}'
+- at: 2026-12-05T17:18:02.254921+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:18:09.578376+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: job-paused, review-returned, review-returned-twice, ui
+    new: ui, live-pending
+- at: 2026-12-05T17:20:34.805298+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T17:20:36.486480+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T17:23:03.617567+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'
