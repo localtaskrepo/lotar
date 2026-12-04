@@ -1455,9 +1455,10 @@ automation:
         manual:
           tell_agent:
             message: *research-prompt
-    # A Blocked fix ticket whose prerequisites are all in its repo and done but whose unblocked event was lost: lotar
-    # replays unblocked only across repos (lotar DEV-663), so repos.ts sets it InProgress and runs this, which keeps the
-    # unblocked message and its release-check branch; the fix prompt would have it fix what the owner decides (STD-201).
+    # An assigned fix ticket (InProgress) that waited for prerequisites: lotar 0.16.5 replays unblocked for completed
+    # local and cross-repo prerequisites (lotar DEV-663), but a ticket it does not replay still takes the existing
+    # InProgress restart path: repos.ts sets it InProgress and runs this, which keeps the unblocked message and its
+    # release-check branch; the fix prompt would have it fix what the owner decides (STD-201).
     - name: "Stalled: continue the unblocked ticket"
       when:
         all:
