@@ -201,6 +201,17 @@ export interface TaskDTO {
      * changed, else the latest status change.
      */
     status_since?: string
+    /**
+     * List rows with `include=history` only: when and by whom each comment
+     * was written (comments record no history entry, DEV-1035).
+     */
+    comment_activity?: CommentActivity[]
+}
+
+/** A comment's time and author, without its text (DEV-1035). */
+export interface CommentActivity {
+    date: string
+    author?: string
 }
 
 /**

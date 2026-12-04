@@ -57,7 +57,7 @@ fn task_comment_does_not_duplicate_body_into_history() {
 
     let yaml = std::fs::read_to_string(&task_file).expect("task file should exist");
     let history_section = yaml.split_once("history:").map(|(_, rest)| rest).unwrap_or("");
-    assert!(history_section.contains("comment_added"), "history should mark a comment_added event, got: {history_section}");
+    assert!(!history_section.contains("comment_added"), "the comment carries its own time and author, no history entry (DEV-1035), got: {history_section}");
     assert!(!history_section.contains(&unique), "comment body should not appear in the history changelog");
     let mut had_legacy_comment_field = false;
     for line in history_section.lines() {

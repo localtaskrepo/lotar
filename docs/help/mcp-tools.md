@@ -79,7 +79,7 @@ Reports add optional `report: {commits?, checks?, next?}` to plain comments only
 
 ### `task_bulk_comment_add`
 - **Params:** `ids[]` (required), `text` (required), optional `stop_on_error`.
-- **Behavior:** appends the same comment to multiple tasks through the same pipeline as the single-task tool: identical `comment_added` history entries and timestamps, and `on.commented` automation fires exactly once per task. Malformed or unknown ids are reported per id in `failed[]` (padded aliases like `TP-001` canonicalize). When `stop_on_error=true`, aborts after the first failure.
+- **Behavior:** appends the same comment to multiple tasks through the same pipeline as the single-task tool: identical comment timestamps (no history entry), and `on.commented` automation fires exactly once per task. Malformed or unknown ids are reported per id in `failed[]` (padded aliases like `TP-001` canonicalize). When `stop_on_error=true`, aborts after the first failure.
 - **Response:** JSON with `updated[]` and `failed[]`.
 
 ### `task_bulk_reference_add`

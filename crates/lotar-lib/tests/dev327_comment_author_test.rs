@@ -149,7 +149,6 @@ fn rest_comment_returns_author() {
     let id = task["id"].as_str().unwrap();
     let updated = post(&api, "/api/tasks/comment", &json!({"id": id, "text": "via REST"}));
     assert_eq!(updated["comments"][0]["author"], "claude", "{updated}");
-    assert_eq!(updated["history"].as_array().unwrap().last().unwrap()["actor"], "claude", "author matches the history actor");
 }
 
 fn mcp_call(id: u64, name: &str, arguments: &Value) -> Value {

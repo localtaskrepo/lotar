@@ -2103,15 +2103,33 @@ fn compact_history(inventory: &Inventory, project: Option<&str>, tasks: &mut BTr
         {
             continue;
         }
-        for (entry_index, entry) in previous.history.iter().enumerate() {
-            for (change_index, change) in entry.changes.iter().enumerate() {
-                if let Some(compact) = super::relationship_history::compact_legacy_change(change) {
-                    let task = tasks.entry(id.clone()).or_insert_with(|| Task::clone(previous));
-                    task.history[entry_index].changes[change_index] = compact;
-                }
-            }
+        if let Some(history) = compacted_history(&previous.history) {
+            tasks.entry(id.clone()).or_insert_with(|| Task::clone(previous)).history = history;
         }
     }
+}
+
+/// `history` with legacy relationship snapshots compacted and the
+/// `comment_added` markers dropped (DEV-1035: the comment carries its own time
+/// and author); `None` when nothing changes.
+fn compacted_history(history: &[TaskChangeLogEntry]) -> Option<Vec<TaskChangeLogEntry>> {
+    let mut changed = false;
+    let compacted = history
+        .iter()
+        .filter_map(|entry| {
+            let changes: Vec<_> = entry
+                .changes
+                .iter()
+                .filter(|change| change.field != "comment_added")
+                .map(|change| super::relationship_history::compact_legacy_change(change).unwrap_or_else(|| change.clone()))
+                .collect();
+            if changes != entry.changes {
+                changed = true;
+            }
+            (!changes.is_empty() || entry.changes.is_empty()).then(|| TaskChangeLogEntry { changes, ..entry.clone() })
+        })
+        .collect();
+    changed.then_some(compacted)
 }
 
 /// The edited copy of `id` in `tasks`, taken from the inventory on first use.

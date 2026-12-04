@@ -1,14 +1,18 @@
 title: 'Automation events: archived, deleted, restored, moved, sprint started and closed, released'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-04T21:28:28.499232+00:00
-modified: 2026-12-05T15:17:08.816508+00:00
+modified: 2026-12-06T20:41:04.501713+00:00
 relationships:
   related:
   - DEV-1035
+  - DEV-1110
+  - DEV-1111
+  - DEV-970
+  - DEV-971
 comments:
 - date: 2026-12-04T23:45:37.144662+00:00
   author: claude
@@ -44,6 +48,62 @@ comments:
 - date: 2026-12-05T15:16:59.090207+00:00
   author: claude
   text: "Review: blocking. The code works, but the fix comment is missing the required before/after screenshots.\n\n**Read and reran** (`103df0268` against main):\n- Read: the ticket's Done when, the fix comment, DEV-1035, and the diff (hooks, task/sprint/release/move services, automation service, validation, docs, openapi, web UI).\n- `npm ci`: passed.\n- `cargo nextest run -p lotar-lib --test integration dev1038`: 7 tests, all passed.\n- `cargo nextest run -p lotar-agent -p lotar-tasks -p lotar-lib -E 'test(/automation|sprint|release|archive|delete|restore|move/)'`: 466 tests, all passed.\n- `npx vitest run view/__tests__/automationRules.roundtrip.spec.ts`: 13 tests, all passed.\n- `npm run lint`: passed.\n- I started the app from this worktree and took my own after screenshots: the rule dialog and the Simulator tab, light and dark, at 1920, 1440 and 390. The 8 new trigger chips wrap cleanly, the \"Try it\" select shows them, and the Simulator event list has all 8. I saw no visible problems.\n- The code does what Done when asks. CLI, REST and MCP sprint start/close all go through `SprintService::update` and `update_with_patch`. Releases go through `ReleaseService::update`. Rule failures are reported through `rule_failure`. A rule's own `archive:` runs under `TaskEventsPaused`.\n\n**Blocking:**\n1. Screenshots are missing. The attachments only show the rule dialog at 1440 in light and dark, and at 390 in dark. Missing:\n   - the rule dialog at 1920 (light and dark) and at 390 in light, before and after\n   - the Automations page **Simulator** tab, before and after, in all six width and mode combinations. `view/pages/AutomationView.vue:140` adds 8 options to its event select.\n   \n   Fix: upload the missing images with `lotar task reference add upload DEV-1038 <file>` and link them in the hand-off comment.\n\n**Fix in the same rework:**\n- Done when says `deleted` fires \"before a hard delete removes the file\" and that an already-deleted ticket fires nothing \"also when it is then hard-deleted\". No test covers either case. The code is at `crates/lotar-tasks/src/services/task_service.rs:1827`. Add both cases to `crates/lotar-lib/tests/dev1038_lifecycle_automation_events_test.rs`.\n- The branch is 28 commits behind main, and `crates/lotar-lib/tests/integration.rs` conflicts with it (the module list). Rebase onto main.\n\nNo minor tickets filed. No instruction or rule files changed."
+- date: 2026-12-06T20:37:52.491632+00:00
+  author: claude
+  text: |-
+    Review findings fixed: all screenshots uploaded, hard-delete tests added, branch rebased onto main. Signed commit `8afcc4897`.
+
+    - **Screenshots (blocking):** 24 attachments of the rule dialog and the Simulator tab, before (main) and after, light and dark, at 1920, 1440 and 390. Names follow `DEV-1038-<before|after>-<rule-dialog|simulator>-<light|dark>-<width>`. In the Simulator shots the event select is shown as an open list (its `size` set) so all options are visible: 13 before, 21 after. I took them with Playwright against `lotar serve` with `LOTAR_WEB_UI_PATH`: "before" is a web build from main, "after" one from this branch. No visible problems.
+    - **Hard-delete tests:** added `a_hard_delete_runs_deleted_rules_before_removing_the_file` and `hard_deleting_a_deleted_ticket_runs_no_deleted_rules` to `crates/lotar-lib/tests/dev1038_lifecycle_automation_events_test.rs`. The `deleted` rule runs a command that logs whether the ticket's file is still there. Without the hook in `task_service.rs`, the first test fails.
+    - **Rebase:** onto main `33225806d`. The conflict in `crates/lotar-lib/tests/integration.rs` was in the module list: the new module now sits in sorted order.
+    - **Found on main, not from this change:** 4 relationship tests fail on main too (DEV-971 and DEV-970 tests), filed as DEV-1110. Also, at 390px the Simulator's Ticket ID field sticks out past its card, filed as DEV-1111.
+    - No instruction or rule files changed.
+  report:
+    commits:
+    - hash: 8afcc4897
+      what: DEV-1038 rebased onto main, plus the hard-delete tests
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev1038
+      result: passed
+      reason: 9 tests
+    - command: cargo nextest run -p lotar-agent -p lotar-tasks -p lotar-lib -E 'test(/automation|sprint|release|archive|delete|restore|move|dev1038/)' minus 4 main failures
+      result: passed
+      reason: 476 tests
+    - command: same filter, 4 relationship tests
+      result: failed
+      reason: they fail on main 33225806d too, with this change reversed; filed DEV-1110
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+- date: 2026-12-06T20:40:55.941213+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `8afcc4897` does what Done when asks, and the screenshots the last review found missing are all there now.
+
+    **Read and reran** (branch = HEAD `8afcc4897`, on main `33225806d`):
+    - Read: the ticket, its comments and the earlier review, plus the full diff (hooks, the task, sprint, release and move services, the automation service, validation, docs, openapi, web UI).
+    - `npm ci`: passed.
+    - `cargo nextest run -p lotar-lib --test integration dev1038`: 9 of 9 passed, including the two new hard-delete tests.
+    - `cargo nextest run -p lotar-agent -p lotar-tasks -E 'test(/automation|sprint|release|archive|delete|restore|move/)'`: 127 of 127 passed.
+    - `npx vitest run view/__tests__/automationRules.roundtrip.spec.ts`: 13 of 13 passed.
+    - `npm run lint`: passed. The worktree is clean afterwards.
+
+    **Code checked against Done when:**
+    - `archived` fires before `move_archive`; `unarchived` fires only when the file actually moved.
+    - `deleted` fires before the tombstone is written and before a hard delete removes the file, and is skipped when `deleted_at` is already set.
+    - `restored` fires only when the restore changed something. `moved` fires after a real move, not a dry run, with the pre-move ticket as `previous`.
+    - Sprint events fire only when a timestamp goes from empty to set (both `update` paths). `released` fires only when `released_at` goes from empty to set.
+    - Deleted and archived tickets are skipped. A rule's own `archive:` runs under `TaskEventsPaused`, so rules can't loop.
+
+    **UI:**
+    - I read the 24 before/after attachments: rule dialog and Simulator, light and dark, at 1920, 1440 and 390.
+    - I took my own after screenshots from this worktree (`lotar serve` with a `vite build` of the branch): rule dialog and Simulator at all six combinations. Each event select has 21 options, the 8 new ones included. The chips wrap cleanly and I saw no visible problems.
+    - The Simulator's Ticket ID field overflowing at 390 is already filed as DEV-1111 and happens on main too.
+
+    **Findings:** none. No new tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4cb63b9599cf8c70b3b55045b9249fd0df7e90dced80a90da60448446e55c8e
 - attachment: DEV-1038-before-light-1440.1dff4c67e297de140d744df226090a74.png
@@ -52,6 +112,31 @@ references:
 - attachment: DEV-1038-after-dark-1440.46d43641e809d32f103c642a616a2ecf.png
 - attachment: DEV-1038-before-dark-390.f41d08651945318ddd9c610e48b05fa3.png
 - attachment: DEV-1038-after-dark-390.f4f143c63dfabc074f329e2f8b4c068e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17d551d18c77436950a6184e0aa6c96d511f26cb8368cf41142b6d1a53b2714c
+- attachment: DEV-1038-after-rule-dialog-dark-1440.01f9467cd002ec50197650daf8de16ff.png
+- attachment: DEV-1038-after-rule-dialog-dark-1920.3f608a5d2c65728666ec360ad0ac6a55.png
+- attachment: DEV-1038-after-rule-dialog-dark-390.3e076f803f17a14688785546b5a522ea.png
+- attachment: DEV-1038-after-rule-dialog-light-1440.4f62ba03c5bc18283fb1ba6b232e2a40.png
+- attachment: DEV-1038-after-rule-dialog-light-1920.8c8f32e46a47c5d77955f915876c1c2a.png
+- attachment: DEV-1038-after-rule-dialog-light-390.bf9040de959e04f78b113a93522122e8.png
+- attachment: DEV-1038-after-simulator-dark-1440.afadba922cecb8f015205b544016b322.png
+- attachment: DEV-1038-after-simulator-dark-1920.feb727b2e1ba2cddf79ed66a8cc2488f.png
+- attachment: DEV-1038-after-simulator-dark-390.42cdfca25e48f60b04a621f8f7767c12.png
+- attachment: DEV-1038-after-simulator-light-1440.ad39584dca1b99bc846064d4811e5ddd.png
+- attachment: DEV-1038-after-simulator-light-1920.7dc28c40033aa0bd9b20dfb7524592ff.png
+- attachment: DEV-1038-after-simulator-light-390.bdd0b59eeecdef0c2f1201b2ec47fed3.png
+- attachment: DEV-1038-before-rule-dialog-dark-1440.873762c7bc30e7d909a4262736704ec2.png
+- attachment: DEV-1038-before-rule-dialog-dark-1920.086e0217d79cada33ad4d95d58fd61ed.png
+- attachment: DEV-1038-before-rule-dialog-dark-390.03135fb21439811cb2e2387f6c5a4bc8.png
+- attachment: DEV-1038-before-rule-dialog-light-1440.90d43aedf614a8dd4375d20aa3a2bd08.png
+- attachment: DEV-1038-before-rule-dialog-light-1920.36fdfb19d16f3ac43716185c7372befc.png
+- attachment: DEV-1038-before-rule-dialog-light-390.6e840d582c0388a20283911b35b35b70.png
+- attachment: DEV-1038-before-simulator-dark-1440.7b15f5d8aa67bb85817835ec5558d97b.png
+- attachment: DEV-1038-before-simulator-dark-1920.8a0de955612deb22dedb6d26b937377a.png
+- attachment: DEV-1038-before-simulator-dark-390.d5afe64e25fad5a25b0fa7c7240888ad.png
+- attachment: DEV-1038-before-simulator-light-1440.7717ffc715e163cd3dbef9a7fdf7f4f8.png
+- attachment: DEV-1038-before-simulator-light-1920.5835446d385eec8dfe62779dede8463d.png
+- attachment: DEV-1038-before-simulator-light-390.c57cea0ebcee806398a493d0fbbbe026.png
 description: |-
   Ravi wants automation rules to fire on more events, so that work like compacting a ticket can run when a ticket is archived or deleted, or when a sprint ends. He said, on 2026-12-04 in the product development thread about DEV-1035: "maybe no compression but still add additional event triggers if we don't have them yet. The ones I mentioned and maybe a few others that may be useful". The ones he mentioned: "on sprint end, on archive, on delete, etc." He decided against compressing ticket files on disk: git already compresses them, and a compressed file would break diffs, merges of `.tasks` and agents reading tickets.
 
@@ -343,4 +428,185 @@ history:
     new: '@fix'
   - field: tags
     old: ui, review-blocked
+    new: ui, review-returned
+- at: 2026-12-06T20:29:55.288224+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-06T20:29:57.647819+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17d551d18c77436950a6184e0aa6c96d511f26cb8368cf41142b6d1a53b2714c
+- at: 2026-12-06T20:33:53.460202+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1110"]}'
+- at: 2026-12-06T20:36:52.568799+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-rule-dialog-dark-1440.01f9467cd002ec50197650daf8de16ff.png
+- at: 2026-12-06T20:36:52.627570+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-rule-dialog-dark-1920.3f608a5d2c65728666ec360ad0ac6a55.png
+- at: 2026-12-06T20:36:52.682792+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-rule-dialog-dark-390.3e076f803f17a14688785546b5a522ea.png
+- at: 2026-12-06T20:36:52.736703+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-rule-dialog-light-1440.4f62ba03c5bc18283fb1ba6b232e2a40.png
+- at: 2026-12-06T20:36:52.800885+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-rule-dialog-light-1920.8c8f32e46a47c5d77955f915876c1c2a.png
+- at: 2026-12-06T20:36:52.877179+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-rule-dialog-light-390.bf9040de959e04f78b113a93522122e8.png
+- at: 2026-12-06T20:36:52.954497+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-simulator-dark-1440.afadba922cecb8f015205b544016b322.png
+- at: 2026-12-06T20:36:53.016049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-simulator-dark-1920.feb727b2e1ba2cddf79ed66a8cc2488f.png
+- at: 2026-12-06T20:36:53.079317+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-simulator-dark-390.42cdfca25e48f60b04a621f8f7767c12.png
+- at: 2026-12-06T20:36:53.144221+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-simulator-light-1440.ad39584dca1b99bc846064d4811e5ddd.png
+- at: 2026-12-06T20:36:53.211651+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-simulator-light-1920.7dc28c40033aa0bd9b20dfb7524592ff.png
+- at: 2026-12-06T20:36:53.286402+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-after-simulator-light-390.bdd0b59eeecdef0c2f1201b2ec47fed3.png
+- at: 2026-12-06T20:36:53.348293+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-rule-dialog-dark-1440.873762c7bc30e7d909a4262736704ec2.png
+- at: 2026-12-06T20:36:53.403487+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-rule-dialog-dark-1920.086e0217d79cada33ad4d95d58fd61ed.png
+- at: 2026-12-06T20:36:53.533298+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-rule-dialog-dark-390.03135fb21439811cb2e2387f6c5a4bc8.png
+- at: 2026-12-06T20:36:53.589470+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-rule-dialog-light-1440.90d43aedf614a8dd4375d20aa3a2bd08.png
+- at: 2026-12-06T20:36:53.650019+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-rule-dialog-light-1920.36fdfb19d16f3ac43716185c7372befc.png
+- at: 2026-12-06T20:36:53.705049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-rule-dialog-light-390.6e840d582c0388a20283911b35b35b70.png
+- at: 2026-12-06T20:36:53.758245+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-simulator-dark-1440.7b15f5d8aa67bb85817835ec5558d97b.png
+- at: 2026-12-06T20:36:54.818621+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-simulator-dark-1920.8a0de955612deb22dedb6d26b937377a.png
+- at: 2026-12-06T20:36:54.891134+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-simulator-dark-390.d5afe64e25fad5a25b0fa7c7240888ad.png
+- at: 2026-12-06T20:36:54.945166+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-simulator-light-1440.7717ffc715e163cd3dbef9a7fdf7f4f8.png
+- at: 2026-12-06T20:36:54.997164+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-simulator-light-1920.5835446d385eec8dfe62779dede8463d.png
+- at: 2026-12-06T20:36:55.048873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1038-before-simulator-light-390.c57cea0ebcee806398a493d0fbbbe026.png
+- at: 2026-12-06T20:37:02.475881+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1111"]}'
+- at: 2026-12-06T20:37:52.491632+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:37:53.036462+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-970","DEV-971"]}'
+- at: 2026-12-06T20:38:06.205443+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T20:40:55.941213+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:40:56.559267+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, review-returned
+    new: ui, review-returned, review-passed
+- at: 2026-12-06T20:41:04.501713+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-returned, review-passed
     new: ui, review-returned

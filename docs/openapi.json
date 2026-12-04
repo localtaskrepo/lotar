@@ -5612,6 +5612,13 @@
               "$ref": "#/components/schemas/TaskChangeLogEntry"
             },
             "description": "The whole history; only with include=history."
+          },
+          "comment_activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentActivity"
+            },
+            "description": "When and by whom each comment was written, without its text; only with include=history. Comments record no history entry (DEV-1035)."
           }
         },
         "required": [
@@ -5624,6 +5631,21 @@
           "modified",
           "comment_count",
           "history_count"
+        ]
+      },
+      "CommentActivity": {
+        "type": "object",
+        "description": "A comment's time and author, without its text (DEV-1035).",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date"
         ]
       },
       "TaskCreate": {

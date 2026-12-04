@@ -117,7 +117,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 		- `tags` (CSV)
 		- `q` (free-text search)
 		- `deletion=active|deleted|all` (default `active`; invalid/blank values return HTTP 400)
-		- `include=history` (keep each row's history; other values return HTTP 400)
+		- `include=history` (keep each row's history and add `comment_activity`, each comment's date and author; other values return HTTP 400)
 		- `ids` (CSV of up to 100 task IDs: only those, with `positions` in the full order)
 	- Notes:
 		- Rows leave out `description`, `comments` and `history` and carry `comment_count`, `history_count`, `open_question` and `status_since`; `GET /api/tasks/get` returns the whole task

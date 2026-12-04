@@ -238,6 +238,31 @@ fn history_signature(entry: &TaskChangeLogEntry) -> String {
     key
 }
 
+/// The field of a comment's feed change, as the history marker comments
+/// wrote before DEV-1035.
+const COMMENT_FIELD: &str = "comment_added";
+
+/// A task's activity: its history without `comment_added` markers, plus one
+/// entry per comment at the comment's time and author. Comments write no
+/// marker since DEV-1035 and the repair removes old ones, so the feed takes
+/// comments from the comments list for repaired and unrepaired files alike.
+fn activity_entries(task: &Task) -> Vec<TaskChangeLogEntry> {
+    let history = task.history.iter().filter_map(|entry| {
+        if !entry.changes.iter().any(|change| change.field == COMMENT_FIELD) {
+            return Some(entry.clone());
+        }
+        let changes: Vec<TaskChange> = entry.changes.iter().filter(|change| change.field != COMMENT_FIELD).cloned().collect();
+        (!changes.is_empty()).then(|| TaskChangeLogEntry { changes, ..entry.clone() })
+    });
+    let comments = task.comments.iter().map(|comment| TaskChangeLogEntry {
+        at: comment.date.clone(),
+        actor: comment.author.clone(),
+        changes: vec![TaskChange { field: COMMENT_FIELD.to_string(), old: None, new: None }],
+        ..Default::default()
+    });
+    history.chain(comments).collect()
+}
+
 fn extract_new_history_entries(previous: &[TaskChangeLogEntry], current: &[TaskChangeLogEntry]) -> Vec<TaskChangeLogEntry> {
     let mut seen: HashSet<String> = HashSet::new();
     for entry in previous {
@@ -668,8 +693,8 @@ impl AuditService {
                 let current_task = Self::load_task_version_batched(&mut blobs, repo_root, &commit.sha, file_rel)?;
                 let previous_task = Self::load_task_version_batched(&mut blobs, repo_root, &format!("{}^", commit.sha), file_rel)?;
 
-                let current_history = current_task.as_ref().map(|task| task.history.clone()).unwrap_or_default();
-                let previous_history = previous_task.as_ref().map(|task| task.history.clone()).unwrap_or_default();
+                let current_history = current_task.as_ref().map(activity_entries).unwrap_or_default();
+                let previous_history = previous_task.as_ref().map(activity_entries).unwrap_or_default();
 
                 let mut new_entries = extract_new_history_entries(&previous_history, &current_history);
                 if new_entries.is_empty() {
@@ -760,8 +785,7 @@ impl AuditService {
                     None => continue,
                 };
 
-                let mut entries: Vec<TaskChangeLogEntry> = task
-                    .history
+                let mut entries: Vec<TaskChangeLogEntry> = activity_entries(&task)
                     .into_iter()
                     .filter(|entry| match Self::parse_history_timestamp(entry) {
                         Some(ts) => ts >= since && ts <= until,
@@ -1311,6 +1335,42 @@ fn history_compaction_does_not_replay_old_activity() {
         ..Default::default()
     };
     assert!(extract_new_history_entries(&[previous], &[compacted]).is_empty());
+}
+
+/// Comments write no `comment_added` marker (DEV-1035): a version that only
+/// adds a comment still has activity, taken from the comments list, and
+/// the repair that removes old markers replays none.
+#[cfg(test)]
+#[test]
+fn comments_are_activity_without_history_markers() {
+    use crate::types::TaskComment;
+    let marker = |at: &str| TaskChangeLogEntry {
+        at: at.into(),
+        actor: Some("ann".into()),
+        changes: vec![TaskChange { field: COMMENT_FIELD.into(), old: None, new: None }],
+        ..Default::default()
+    };
+    let status = TaskChange { field: "status".into(), old: Some("Todo".into()), new: Some("Done".into()) };
+    let first = TaskComment::new("2026-01-01T00:00:00Z".into(), Some("ann".into()), "first".into());
+    let mut mixed = marker("2026-01-02T00:00:00Z");
+    mixed.changes.push(status.clone());
+    let unrepaired = Task { comments: vec![first.clone()], history: vec![marker("2026-01-01T00:00:00Z"), mixed], ..Default::default() };
+    let repaired = Task {
+        comments: vec![first.clone()],
+        history: vec![TaskChangeLogEntry { at: "2026-01-02T00:00:00Z".into(), actor: Some("ann".into()), changes: vec![status], ..Default::default() }],
+        ..Default::default()
+    };
+    // Markers yield to the comments list, so nothing counts twice.
+    assert_eq!(activity_entries(&unrepaired), activity_entries(&repaired));
+    assert!(extract_new_history_entries(&activity_entries(&unrepaired), &activity_entries(&repaired)).is_empty());
+
+    let mut commented = repaired.clone();
+    commented.comments.push(TaskComment::new("2026-01-03T00:00:00Z".into(), Some("bob".into()), "second".into()));
+    let new_entries = extract_new_history_entries(&activity_entries(&repaired), &activity_entries(&commented));
+    assert_eq!(new_entries.len(), 1, "{new_entries:?}");
+    let item = to_feed_history_entry(new_entries.into_iter().next().expect("one entry"));
+    assert_eq!((item.at.as_str(), item.actor.as_deref()), ("2026-01-03T00:00:00Z", Some("bob")));
+    assert_eq!(item.changes[0].kind, "comment");
 }
 
 #[cfg(all(test, unix))]

@@ -1,11 +1,11 @@
 title: 'Flaky smoke: relationships ''preserves plot height and page/plot scroll through a delayed root reload'' fails alone about 1 run in 3'
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-05T11:28:42.520100+00:00
-modified: 2026-12-06T20:10:52.005411+00:00
+modified: 2026-12-06T20:37:31.980106+00:00
 relationships:
   related:
   - DEV-138
@@ -108,6 +108,15 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47694984866, on `ebe84a204ae5` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-06T20:37:23.262136+00:00
+  author: triage
+  text: |-
+    Done criteria are met: the fix is merged on `main`; no retry needed (question #3 is stale).
+
+    - `ebe84a204` (`view/components/DependencyGraph.vue` keeps the layout while a reload is pending) landed as `37953246b` (comment #5).
+    - The ticket's check passed 5/5 alone (comment #4); CI ran `lint:agent`, `test:agent` and full `smoke`: passed.
+    - The finding check no longer lists `smoke:ui.relationships.delayed-root-reload-scroll`.
+    - Carry on: confirm and close as Done.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A7413351fb00b7ecbd0321327823932f397008ba3bf629b589f8719fba15198a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64df9daa752c5e8ba5f8c4cab9e11c8bf1676ab60e99daac97f83f7659b911f1
@@ -229,3 +238,19 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T20:37:23.262136+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:37:29.501343+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T20:37:31.980106+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo

@@ -2297,14 +2297,31 @@ pub struct TaskListRow {
     /// The whole history, only with `include=history`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub history: Option<Vec<crate::types::TaskChangeLogEntry>>,
+    /// When and by whom each comment was written, only with
+    /// `include=history`: comments record no history entry (DEV-1035).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub comment_activity: Option<Vec<CommentActivity>>,
+}
+
+/// A comment's time and author, without its text (DEV-1035).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct CommentActivity {
+    pub date: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub author: Option<String>,
 }
 
 impl TaskListRow {
-    /// The list row of `task`; `with_history` keeps its history.
+    /// The list row of `task`; `with_history` keeps its history and the
+    /// comment times.
     pub fn from_task(task: TaskDTO, with_history: bool) -> Self {
         let open_question = open_question(&task.comments).cloned();
         let status_since = status_since(&task);
+        let comment_activity =
+            with_history.then(|| task.comments.iter().map(|comment| CommentActivity { date: comment.date.clone(), author: comment.author.clone() }).collect());
         Self {
+            comment_activity,
             comment_count: crate::types::live_comments(&task.comments).count(),
             history_count: task.history.len(),
             open_question,
@@ -3168,10 +3185,13 @@ mod tests {
     #[test]
     fn list_row_keeps_history_only_when_asked() {
         let history = json!([{"at": "2026-01-03T00:00:00Z", "changes": [{"field": "title", "new": "One"}]}]);
-        let row = serde_json::to_value(TaskListRow::from_task(dto(&json!({"history": history.clone()})), true)).unwrap();
+        let comments = json!([{"date": "2026-01-04T00:00:00Z", "author": "ana", "text": "c"}]);
+        let row = serde_json::to_value(TaskListRow::from_task(dto(&json!({"history": history.clone(), "comments": comments.clone()})), true)).unwrap();
         assert_eq!(row["history"], history);
-        let row = serde_json::to_value(TaskListRow::from_task(dto(&json!({"history": history})), false)).unwrap();
+        assert_eq!(row["comment_activity"], json!([{"date": "2026-01-04T00:00:00Z", "author": "ana"}]));
+        let row = serde_json::to_value(TaskListRow::from_task(dto(&json!({"history": history, "comments": comments})), false)).unwrap();
         assert!(row.get("history").is_none(), "{row}");
+        assert!(row.get("comment_activity").is_none(), "{row}");
     }
 
     #[test]

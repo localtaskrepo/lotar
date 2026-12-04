@@ -84,7 +84,7 @@ export interface TaskTimeline {
     created: number | null
     /** Status changes, oldest first. */
     changes: StatusChange[]
-    /** Every history entry (time and actor), for activity metrics. */
+    /** Every history entry and comment (time and actor), for activity metrics. */
     entries: Array<{ at: number; actor: string }>
     /** Key of the project's starting status (e.g. "todo"), when known. */
     initialKey: string | null
@@ -116,10 +116,18 @@ function readHistory(task: TaskDTO): { changes: StatusChange[]; entries: TaskTim
     for (const entry of Array.isArray(task.history) ? task.history : []) {
         const at = parseTime(entry.at)
         if (at === null) continue
-        entries.push({ at, actor: (entry.actor ?? '').trim() })
-        for (const change of Array.isArray(entry.changes) ? entry.changes : []) {
+        const entryChanges = Array.isArray(entry.changes) ? entry.changes : []
+        // Older files mark each comment in history too; the comment counts below.
+        if (entryChanges.length === 0 || entryChanges.some((change) => change.field !== 'comment_added'))
+            entries.push({ at, actor: (entry.actor ?? '').trim() })
+        for (const change of entryChanges) {
             if (change.field === 'status') changes.push({ at, old: change.old ?? null, next: change.new ?? null })
         }
+    }
+    // Full tasks carry their comments; list rows with include=history their times (DEV-1035).
+    for (const comment of task.comments ?? task.comment_activity ?? []) {
+        const at = parseTime(comment.date)
+        if (at !== null) entries.push({ at, actor: (comment.author ?? '').trim() })
     }
     changes.sort((a, b) => a.at - b.at)
     return { changes, entries }
@@ -472,7 +480,7 @@ export function effortTotals(tasks: readonly TaskDTO[]): EffortTotals {
     return totals
 }
 
-/** History entries per actor within `range` (comments, edits, moves). */
+/** History entries and comments per actor within `range` (edits, moves, comments). */
 export function activityByActor(timelines: readonly TaskTimeline[], range: Range): CountEntry[] {
     const counts = new Map<string, number>()
     for (const timeline of timelines) {

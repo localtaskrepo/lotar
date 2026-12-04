@@ -1,11 +1,11 @@
 title: 'Proposal: drop the comment_added history entries (4 to 7% of every ticket file)'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-04T14:24:34.014434+00:00
-modified: 2026-12-06T20:27:34.924171+00:00
+modified: 2026-12-06T20:32:26.113339+00:00
 relationships:
   related:
   - DEV-1001
@@ -112,6 +112,26 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review again; after merge and release, run the repair on DEV and post sizes
+- date: 2026-12-06T20:32:02.221525+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `809a3b3ae` does what "Done when" asks, and the activity feed finding is fixed.
+
+    - Read: diff `main...809a3b3ae` (20 files), ticket and comments #1 to #6, the owner's answer (#3), AGENTS.md, and main's recent commits to the touched files.
+    - Feed fix holds: `audit_service.rs:249` `activity_entries` removes the old markers and adds one entry per comment, so the tracked and untracked feeds see a comment-only change. Repaired and unrepaired files give the same entries, so the repair replays nothing.
+    - Comments and answers write no marker (`task_service.rs` `push_comment` and the answer path). The timeline (`task_timeline.rs:23`) and History tab (`TaskPanelTimelineTab`) look the same: they already hid the markers.
+    - Insights: list rows with `include=history` carry `comment_activity`. `insightsMetrics.ts:120-132` skips marker-only entries and counts comments, so nothing counts twice. The REST contract agrees across `api_types.rs`, `types.ts`, `openapi.json` and the help docs.
+    - Repair: `relationships.rs` `compacted_history` drops marker-only entries and keeps the other changes in mixed entries (test in `dev15_relationship_cases.rs`). DEV was measured on a copy (15.62 to 13.88 MB, about 0.96 MB of it markers). The repair runs on the live backlog once the release is installed; that is the ticket's next step.
+    - No other reader of `comment_added` found (searched `crates`, `view`). No UI pages, components or styles changed, so no screenshot review.
+    - Note for the merge: the rebase onto main conflicts in `relationships.rs` (main now uses `Task::clone(previous)` with `Arc<Task>`), `integration.rs`, `dev15_relationship_cases.rs`, `api-quick-reference.md` and `task.md`. All five are small, mechanical conflicts.
+    - Reran: `npm ci` passed; `cargo nextest` on comment, list_row, relationship_repair, audit, activity, dev60, dev327, timeline, answer, openapi and contract tests: 279 passed; vitest `insightsMetrics.spec.ts`: 23 passed; `npm run lint` passed. The full suites and smoke didn't run; the merge runs them.
+    - No minor findings filed.
+- date: 2026-12-06T20:32:26.113339+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1035` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`, `crates/lotar-tasks/src/services/relationships.rs`, `crates/lotar-tasks/tests/common/dev15_relationship_cases.rs`, `docs/help/api-quick-reference.md`, `docs/help/task.md`; lotar aborted the rebase, `agent/DEV-1035` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a4c0e7216776f90444a0b445e1a839b3dc7d4082d817b7749dbd8800df89623
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b603ad8c94896cc17c9a616050b7cc609535479bd366a93f5358920c4689166
@@ -270,3 +290,29 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T20:32:02.221525+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:32:02.421063+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-passed
+- at: 2026-12-06T20:32:08.430218+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-passed
+    new: review-returned
+- at: 2026-12-06T20:32:26.113339+00:00
+  actor: automation
+  changes:
+  - field: comment_added

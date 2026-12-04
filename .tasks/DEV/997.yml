@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-06T20:15:27.826233+00:00
+modified: 2026-12-06T20:36:24.361239+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   blocks:
   - DEV-1005
   - DEV-1011
@@ -39,6 +41,7 @@ relationships:
   - DEV-1103
   - DEV-978
   - DEV-1062
+  - DEV-1110
 comments:
 - date: 2026-12-02T21:39:13.402365+00:00
   author: claude
@@ -663,6 +666,44 @@ comments:
       result: not_run
       reason: merge gate per DEV-797
     next: 'Merge agent: rebase onto main 5afa056c2 and run the merge checks'
+- date: 2026-12-06T20:29:48.278813+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-997` is in `main`.
+
+    - Rebased `agent/DEV-997` onto `main` (`177f981a8a7f`): `50df9ec8b0f6`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `50df9ec8b0f6`: https://github.com/localtaskrepo/lotar/actions/runs/47696884955
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-997` onto `main` (`bae7f3a67796`): `323538985c29`
+    - The CI run passed on `50df9ec8b0f6`, and the rebase onto `main` was clean: `323538985c29` landed without a new run
+    - Fast-forwarded `main` to `323538985c29`
+    - Amended the pending `.tasks` changes into the merged commit: `33225806d1e7`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7e8946ff6
+      what: DEV-1063 Changes the agent left uncommitted on dyson
+    - hash: ca6442435
+      what: DEV-138 Add unified read-only repository verification and pre-commit integration
+    - hash: 49f206e86
+      what: 'DEV-138 verify --staged: name files by their real path, so HEAD''s broken config stays pre-existing'
+    - hash: bae7f3a67
+      what: 'DEV-1067 Epic auto-close: no test covers a failed close (DEV-1061)'
+    - hash: 33225806d
+      what: 'DEV-997 One server serves every repo''s .tasks folder (step 1: read-only hub)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47696884955, on `50df9ec8b0f6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47696884955, on `50df9ec8b0f6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47696884955, on `50df9ec8b0f6` before a clean rebase'
+- date: 2026-12-06T20:36:24.361239+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - code: crates/lotar-core/src/storage/locator.rs#14-39
 - file: crates/lotar-lib/src/web_server.rs
@@ -753,11 +794,8 @@ description: |
 tags:
 - backend
 - web-ui
-- review-returned
-- review-returned-twice
 - ui
-- merge-retried
-- fix-retried
+- live-pending
 history:
 - at: 2026-12-02T21:07:21.039506+00:00
   actor: claude
@@ -1660,3 +1698,27 @@ history:
   - field: tags
     old: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried, review-passed
     new: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried
+- at: 2026-12-06T20:29:48.278813+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:29:49.425355+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried
+    new: backend, web-ui, ui, live-pending
+- at: 2026-12-06T20:33:53.467462+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1110"]}'
+- at: 2026-12-06T20:36:21.893793+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T20:36:24.361239+00:00
+  actor: automation
+  changes:
+  - field: comment_added

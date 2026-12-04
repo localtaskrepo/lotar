@@ -1,10 +1,11 @@
 title: 'CPU gate: skip the load sample when max_load_per_core is zero'
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-02T21:16:06.519638+00:00
-modified: 2026-12-06T19:22:05.643275+00:00
+modified: 2026-12-06T20:36:26.485353+00:00
 relationships:
   depends_on:
   - DEV-978
@@ -66,6 +67,9 @@ comments:
 - date: 2026-12-06T19:21:24.527223+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-999 yet. DEV-999 waits for standards:STD-649.'
+- date: 2026-12-06T20:36:26.485353+00:00
+  author: claude
+  text: 'Stalled since 2026-12-06T19:22Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab210809044e6852c403de003426c18e7cf0e003308291d2ac23a77f8a913c780
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ad0e3a5604cf171e23a0c7a2bdda2903337fe6e2f75fa16ea3de8467e8f22e77d
@@ -195,3 +199,18 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-06T20:36:23.281074+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-06T20:36:23.579234+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T20:36:26.485353+00:00
+  actor: claude
+  changes:
+  - field: comment_added

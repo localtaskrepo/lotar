@@ -275,7 +275,13 @@ describe('aggregates', () => {
     it('counts activity per actor inside the range', () => {
         const tasks = [
             task('A-1', { history: [move(1, 'Todo', 'InProgress', 'ana'), move(20, 'InProgress', 'Done', 'ben')] }),
-            task('A-2', { history: [{ at: iso(2), actor: null, changes: [{ field: 'comment_added' }] }] }),
+            // An older file's comment marker counts once, through the comment.
+            task('A-2', {
+                history: [{ at: iso(2), actor: null, changes: [{ field: 'comment_added' }] }],
+                comments: [{ date: iso(2), text: 'x' }],
+            }),
+            // A list row with include=history: comment times, no comments.
+            task('A-3', { comments: undefined, comment_activity: [{ date: iso(3), author: 'ben' }] }),
         ]
         expect(
             activityByActor(
@@ -285,6 +291,7 @@ describe('aggregates', () => {
         ).toEqual([
             { key: '(unknown)', count: 1 },
             { key: 'ana', count: 1 },
+            { key: 'ben', count: 1 },
         ])
     })
 

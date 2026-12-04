@@ -1,0 +1,31 @@
+title: 'Automations Simulator at 390px: the Ticket ID field runs past the card''s right edge'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T20:37:01.645912+00:00
+modified: 2026-12-06T20:37:03.029973+00:00
+relationships:
+  related:
+  - DEV-1038
+description: |-
+  Found while taking DEV-1038's screenshots: on the Automations page, Simulator tab, at 390px wide the Ticket ID input sticks out past the card and the page scrolls sideways (page width 399px). Same on main (`view/pages/AutomationView.vue`), so not from DEV-1038. See attachments DEV-1038-before-simulator-light-390 / dark-390 on DEV-1038.
+  Check: open /automations, Simulator, at 390px wide.
+  Done: the event select and the Ticket ID field fit the card at 390px, no sideways scroll.
+tags:
+- health
+- ui
+custom_fields:
+  finding: ui-review:automation-simulator-390
+history:
+- at: 2026-12-06T20:37:02.476921+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1038"]}'
+- at: 2026-12-06T20:37:03.029973+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

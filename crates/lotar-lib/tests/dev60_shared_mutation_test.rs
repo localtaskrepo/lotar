@@ -226,9 +226,8 @@ fn bulk_comment_fires_on_commented_exactly_once_per_task() {
         let task = read_task(&fx.tasks_dir, id);
         assert_eq!(task.comments.len(), 1, "{id}: exactly one comment, got {:?}", task.comments);
         assert_eq!(task.comments[0].text, "bulk note");
-        let added = history_entries(&task, "comment_added");
-        assert_eq!(added.len(), 1, "{id}: one comment_added history entry");
-        assert_eq!(task.modified, task.history.last().map(|e| e.at.clone()).unwrap(), "{id}: modified matches the recorded history timestamp");
+        assert!(history_entries(&task, "comment_added").is_empty(), "{id}: no comment_added history entry (DEV-1035)");
+        assert_eq!(task.modified, task.history.last().map(|e| e.at.clone()).unwrap(), "{id}: modified matches the automation's tag change");
         // on.commented fired exactly once: the tag is present exactly once.
         assert_eq!(tag_count(&task, "bulk-seen"), 1, "{id}: {:?}", task.tags);
     }
@@ -279,14 +278,7 @@ fn automation_comment_uses_automation_actor_and_never_recurses() {
     assert_eq!(stored.comments.len(), 2, "{:?}", stored.comments);
     assert_eq!(stored.comments[0].text, "user note");
     assert_eq!(stored.comments[1].text, "auto note");
-    let automation_entries: Vec<_> = stored
-        .history
-        .iter()
-        .filter(|entry| entry.actor.as_deref() == Some("automation"))
-        .flat_map(|entry| entry.changes.iter())
-        .filter(|change| change.field == "comment_added")
-        .collect();
-    assert_eq!(automation_entries.len(), 1, "automation actor recorded exactly once: {:?}", stored.history);
+    assert_eq!(stored.comments[1].author.as_deref(), Some("automation"), "{:?}", stored.comments);
 }
 
 #[test]
@@ -448,7 +440,7 @@ fn concurrent_comments_and_references_preserve_all_writes() {
     }
     assert_eq!(stored.comments.len(), 3, "{:?}", stored.comments);
     assert_eq!(history_entries(&stored, "reference_added").len(), 3, "{:?}", stored.history);
-    assert_eq!(history_entries(&stored, "comment_added").len(), 3);
+    assert!(history_entries(&stored, "comment_added").is_empty());
     drop(tmp);
 }
 

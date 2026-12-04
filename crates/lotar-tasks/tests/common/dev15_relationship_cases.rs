@@ -2062,3 +2062,38 @@ fn a_move_stub_written_to_a_nested_folder_after_the_warm_up_is_followed() {
     let listed = fs::read_to_string(&sprint).unwrap();
     assert!(!listed.contains("AA-2"), "{listed}");
 }
+
+#[test]
+fn relationship_repair_drops_comment_added_markers_and_keeps_other_changes() {
+    let f = Fixture::new();
+    f.write("AA-1", Default::default());
+    let marker = TaskChange { field: "comment_added".into(), old: None, new: None };
+    let entry = |at: &str, changes: Vec<TaskChange>| TaskChangeLogEntry { at: at.into(), actor: Some("ana".into()), changes, extra: BTreeMap::new() };
+    let status = TaskChange { field: "status".into(), old: Some("Todo".into()), new: Some("Doing".into()) };
+    let mut original = f.task("AA-1");
+    original.history.push(entry("2026-01-01T00:00:00Z", vec![marker.clone()]));
+    original.history.push(entry("2026-01-02T00:00:00Z", vec![status.clone(), marker]));
+    fs::write(f.storage.root_path.join("AA/1.yml"), serde_yaml_ng::to_string(&original).unwrap()).unwrap();
+    let request = RelationshipRepairRequest { project: Some("AA".into()), ..Default::default() };
+    let preview = repair(&f.storage, &request).unwrap();
+    assert_eq!(preview.changed_tasks, ["AA-1"]);
+    repair(&f.storage, &RelationshipRepairRequest { apply: true, revision: Some(preview.revision), ..request.clone() }).unwrap();
+    let repaired = f.task("AA-1");
+    let mut expected = original.clone();
+    expected.history.truncate(expected.history.len() - 2);
+    expected.history.push(entry("2026-01-02T00:00:00Z", vec![status]));
+    assert_eq!(serde_yaml_ng::to_string(&repaired).unwrap(), serde_yaml_ng::to_string(&expected).unwrap());
+    assert!(repair(&f.storage, &request).unwrap().changed_tasks.is_empty());
+}
+
+#[test]
+fn a_comment_adds_no_history_entry() {
+    let mut f = Fixture::new();
+    f.write("AA-1", Default::default());
+    let before = f.task("AA-1").history;
+    TaskService::add_comment(&mut f.storage, "AA-1", "note").unwrap();
+    let task = f.task("AA-1");
+    assert_eq!(task.comments.len(), 1);
+    assert_eq!(task.history, before);
+    assert_eq!(task.modified, task.comments[0].date);
+}

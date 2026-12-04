@@ -1,12 +1,14 @@
 title: Refuse Done before a ticket’s commit is on main and its live step is complete
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-11-30T01:11:39.931735+00:00
-modified: 2026-12-05T15:50:13.899408+00:00
+modified: 2026-12-06T20:40:09.290070+00:00
 relationships:
+  blocks:
+  - DEV-1070
   related:
   - standards:STD-416
   - DEV-296
@@ -16,6 +18,7 @@ relationships:
   - DEV-1025
   - DEV-1034
   - DEV-815
+  - DEV-1112
 comments:
 - date: 2026-11-30T01:25:32.420423+00:00
   author: codex
@@ -251,10 +254,55 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): merge test failed, git runs under the task lock (DEV-815); the next step in #13 is a clear rework, move the landed check out of the lock.'
+- date: 2026-12-06T20:36:41.788838+00:00
+  author: claude
+  text: |-
+    Fixed: the Done check no longer runs git under the task lock.
+
+    - New hook `prepare_update_check` runs in `TaskService::update_composed` before any lock; it loads the refusing `updating` rules and, only if one has a `work` condition, works out `landed` from the task as read then (`crates/lotar-agent/src/services/automation_service.rs`, `RefusalCheck`).
+    - Under the locks the prepared check only matches rules, with `landed` already known (`WorkLanded::Known` in `automation_matching.rs`); no git there.
+    - `ticket_work_landed` now takes the ticket ID and comments, not a DTO.
+    - `dev955_refuse_done_test::done_waits_for_the_commits_of_the_newest_hand_off`, the test that failed the merge, passes.
+    - Amended the branch's one commit: now `358254ba9`.
+  report:
+    commits:
+    - hash: 358254ba9
+      what: refusal check asks git before the task locks
+    checks:
+    - command: npm run -s lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/dev955|automation|task_noop|dev950|dev241|dev815|task_service|relationship/)'
+      result: passed
+      reason: 362 tests
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: rebase and run the full suites'
+- date: 2026-12-06T20:39:50.034264+00:00
+  author: claude
+  text: |-
+    Review: passed. The landed check now runs git before the task lock. Under the lock it only compares the change against the rules, so nothing breaks DEV-815's rule any more.
+
+    - Read: `git log main..HEAD` (one commit, `358254ba9`), its diff, comments #11–#16, and the DEV-815 guard (`check_no_storage_lock` in `crates/lotar-core/src/utils/git.rs:197`, which panics in debug builds and tests).
+    - `prepare_update_check` runs in `TaskService::update_composed` (`crates/lotar-tasks/src/services/task_service.rs:1144`), before `MultiFileTransaction::begin`. `update_composed_inner` has no other caller, so the CLI, REST, MCP, rules and job ends all go through it.
+    - Rules that run after a save (`task_saved`, with `WorkLanded::Ask`) run after `txn.commit_checked`, so they hold no lock either.
+    - Reran: `npm ci` (passed); `cargo nextest run --workspace -E 'test(/dev955|automation|task_noop|dev950|dev241|dev815/)'`: 234 passed, including `done_waits_for_the_commits_of_the_newest_hand_off`. Lint wasn't rerun; the merge runs it.
+    - main has moved since the branch's base (`78378d404`), including changes to `task_service.rs` and `agent_job_service.rs`, so the merge rebases.
+    - Minor, filed [DEV-1112](https://lotar.pyxzl.net/task/DEV-1112): once a `work` refusal rule exists, every edit runs the landed check in git, not only a change to Done. The docs' "Work conditions" line about when git runs is out of date too.
+- date: 2026-12-06T20:40:09.290070+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-955` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-955` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A144e76a78b3f7c89be8109d14d4374caaa02086ca75de7ce038cdd65eea6bed0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9966e382fd94704c0ee9a8f3bed4dbe05d8eab89d66647ca953e1148094c9c0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa352d91051a26a7033a55ba1c2c891bda9f5c6c59ade8aa143f63a9d58bcf09e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3257b3e3d0258a638c0955e3119b390268af8c8ce3b090e3dc05482b3f6411a5
 description: |-
   Owner 2026-11-29: "this was an example of a work thread that just got abandoned and if I hadn't asked this would've never continued or be used. I'm worried that we have more such examples and our ticketing system [doesn't] capture this properly. We may want to revisit how [tasks] and conversations flow in our system and get [finished] and brought to the right attention." On the proposal: "File as proposed".
 
@@ -504,3 +552,63 @@ history:
   - field: tags
     old: ''
     new: retry-fix
+- at: 2026-12-06T20:29:51.957050+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1070"]}'
+- at: 2026-12-06T20:30:08.791174+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T20:30:12.667862+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3257b3e3d0258a638c0955e3119b390268af8c8ce3b090e3dc05482b3f6411a5
+- at: 2026-12-06T20:36:41.788838+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:36:52.189633+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T20:39:41.465820+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1112"]}'
+- at: 2026-12-06T20:39:50.034264+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:39:50.691327+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: retry-fix
+    new: retry-fix, review-passed
+- at: 2026-12-06T20:39:56.149533+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: retry-fix, review-passed
+    new: retry-fix
+- at: 2026-12-06T20:40:09.290070+00:00
+  actor: automation
+  changes:
+  - field: comment_added

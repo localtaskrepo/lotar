@@ -837,8 +837,7 @@ impl TaskService {
     }
 
     /// Append the comment `build` makes from the freshest task, its time
-    /// and its author, with a `comment_added` history entry, under the
-    /// project task lock.
+    /// and its author, under the project task lock.
     pub(crate) fn push_comment(
         storage: &mut Storage,
         id: &str,
@@ -884,15 +883,9 @@ impl TaskService {
                 repeated = Some(comment);
                 return Ok(false);
             }
+            // The comment carries its own time and author: no history entry
+            // (DEV-1035).
             task.comments.push(comment);
-            // Record that a comment was added without copying the body into
-            // the changelog (the comment itself is the audit trail).
-            task.history.push(TaskChangeLogEntry {
-                extra: Default::default(),
-                at: now.clone(),
-                actor,
-                changes: vec![TaskChange { field: "comment_added".into(), old: None, new: None }],
-            });
             task.modified = now;
             Ok(true)
         })?;
@@ -1346,12 +1339,6 @@ impl TaskService {
         let explicit_assignee = patch.assignee.is_some();
         let mut t = existing.clone();
         if let Some(comment) = answer_comment {
-            t.history.push(TaskChangeLogEntry {
-                extra: Default::default(),
-                at: comment.date.clone(),
-                actor: comment.author.clone(),
-                changes: vec![TaskChange { field: "comment_added".into(), old: None, new: None }],
-            });
             t.comments.push(comment);
         }
         let mut changes: Vec<TaskChange> = Vec::new();

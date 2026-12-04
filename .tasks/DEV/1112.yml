@@ -1,0 +1,28 @@
+title: Refusal rules with a work condition run git on every edit, not only on a change to Done
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T20:39:40.597505+00:00
+modified: 2026-12-06T20:39:42.715272+00:00
+relationships:
+  related:
+  - DEV-955
+description: |-
+  Found in the DEV-955 review.
+
+  - `AutomationService::prepare_update_check` (`crates/lotar-agent/src/services/automation_service.rs`) works out `work: { landed }` before the task lock for every update of a ticket, as soon as any `updating` refusal rule has a `work` condition. A tag or title edit on a ticket with an agent branch or hand-off commits therefore runs `commit_landed`'s git checks, even though the rule's `status: Done` condition will not match.
+  - `docs/help/automation.md` (Work conditions) still says git runs "after a rule's other conditions", which isn't true for `updating` rules any more.
+
+  ## Done when
+
+  - [ ] Before the lock, the check runs git only when the update can match a refusal rule's other conditions (for example, the patch changes the status to Done). Otherwise it skips git.
+  - [ ] The Work conditions paragraph says when the check runs git.
+  - [ ] A test shows that an edit which isn't a change to Done runs no git.
+history:
+- at: 2026-12-06T20:39:42.715272+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
