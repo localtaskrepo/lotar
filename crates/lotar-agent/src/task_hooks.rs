@@ -4,11 +4,11 @@
 use crate::api_types::{JobOutcome, TaskDTO, TaskUpdate};
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
-use crate::hooks::TaskHooks;
+use crate::hooks::{TaskEvent, TaskHooks};
 use crate::services::agent_active_jobs;
 use crate::services::agent_job_service::{AgentJobService, cleanup_done_ticket_worktree};
 use crate::services::agent_queue_service::AgentQueueService;
-use crate::services::automation_service::{AutomationService, option_set_patch};
+use crate::services::automation_service::{AutomationEvent, AutomationService, option_set_patch};
 use crate::storage::manager::Storage;
 use crate::types::{OptionSet, TaskComment};
 use std::path::Path;
@@ -34,6 +34,21 @@ impl TaskHooks for AgentHooks {
 
     fn comment_added(&self, storage: &mut Storage, task: &TaskDTO, comment: &TaskComment, config: &ResolvedConfig) {
         let _ = AutomationService::apply_comment_event(storage, task, comment, config);
+    }
+
+    fn task_event(&self, storage: &mut Storage, event: TaskEvent, task: &TaskDTO, previous: Option<&TaskDTO>, vars: &[(&str, String)]) {
+        let event = match event {
+            TaskEvent::Archived => AutomationEvent::Archived,
+            TaskEvent::Unarchived => AutomationEvent::Unarchived,
+            TaskEvent::Deleted => AutomationEvent::Deleted,
+            TaskEvent::Restored => AutomationEvent::Restored,
+            TaskEvent::Moved => AutomationEvent::Moved,
+            TaskEvent::SprintStarted => AutomationEvent::SprintStarted,
+            TaskEvent::SprintClosed => AutomationEvent::SprintClosed,
+            TaskEvent::Released => AutomationEvent::Released,
+        };
+        // Each failed rule already reported itself (rule_failure).
+        let _ = AutomationService::apply_task_event(storage, event, task, previous, vars);
     }
 
     fn dependents_unblocked(&self, storage: &mut Storage, previous: &TaskDTO, task: &TaskDTO) {

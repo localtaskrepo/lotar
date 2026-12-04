@@ -10519,7 +10519,7 @@
           },
           "event": {
             "type": "string",
-            "description": "Event to simulate. Canonical events: created, updated, assigned, commented, sprint_changed, release_changed, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked. Matching is case-insensitive and legacy aliases are accepted (job_start, complete, success, error, failure, cancel, pause).",
+            "description": "Event to simulate. Canonical events: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked. Matching is case-insensitive and legacy aliases are accepted (job_start, complete, success, error, failure, cancel, pause).",
             "examples": [
               "created",
               "updated",
@@ -10585,7 +10585,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Preview parts only decided when the rule really runs: event-only template values (previous.*, comment.*, agent.*) shown unexpanded, @round_robin/@random assignees, unknown enum values that would be skipped, and sprint changes not reflected in task_after. For change events (created, updated, assigned, sprint_changed) also which field has to change in the same update for the rule to fire, and, when nothing matched, the rules that only fire when several fields change in the same update. Empty when nothing is uncertain."
+            "description": "Preview parts only decided when the rule really runs: event-only template values (previous.*, comment.*, agent.*, sprint.*, release.*) shown unexpanded, @round_robin/@random assignees, unknown enum values that would be skipped, and sprint changes not reflected in task_after. For change events (created, updated, assigned, sprint_changed) also which field has to change in the same update for the rule to fire, and, when nothing matched, the rules that only fire when several fields change in the same update. Empty when nothing is uncertain."
           }
         },
         "required": [

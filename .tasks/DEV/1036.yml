@@ -1,11 +1,10 @@
 title: 'Repo health 2026-12-04: Waiting for the owner without a question: DEV-899 and 11 more'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-04T18:08:04.846507+00:00
-modified: 2026-12-05T22:23:35.992145+00:00
+modified: 2026-12-06T21:02:45.535357+00:00
 relationships:
   depends_on:
   - DEV-1026
@@ -26,6 +25,7 @@ relationships:
   - DEV-1025
   - DEV-1032
   - DEV-989
+  - DEV-1068
 comments:
 - date: 2026-12-04T23:26:51.776347+00:00
   author: claude
@@ -45,9 +45,24 @@ comments:
 - date: 2026-12-05T22:23:35.992145+00:00
   author: automation
   text: The merge agent's job job-20261205T222329.535Z-61 failed (lotar agent logs job-20261205T222329.535Z-61); the fix agent retries it on branch agent/DEV-1036.
+- date: 2026-12-06T21:02:24.227643+00:00
+  author: claude
+  text: |-
+    All 12 findings gone, no file change needed: Done.
+
+    - `repos.ts localtaskrepo/lotar` (2026-12-06) lists no `[question:DEV-…]` finding.
+    - Installed lotar is 0.16.9, live `2a24d4a53e77`; it contains `4db87ad0391a` (`git merge-base --is-ancestor`), so this ticket's `live-behind` is fixed.
+    - A new `[live-behind:lotar]` (live `2a24d4a` vs main `c18801501`) comes from 10 later merges (DEV-1068, DEV-955, DEV-997, …): the next release covers it, the daily run files it fresh.
+    - No commits on `agent/DEV-1036` beyond main.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: no [question:DEV-…]; live 2a24d4a covers 4db87ad
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823ae809aca39614fe2bd92509c1b2150f8fce60dd4778579bbff1c8e7a05b29
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aabb2af4ab5a975754a4b558b10c4f69d776c12674c05c5dae07a3dfba067c1f5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adad334b8a457f2c2ee64210639f2aa90c9bf0e440dcc2f2a539204bfa04025e9
 description: |-
   12 findings of the daily repo-health run on 2026-12-04 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
 
@@ -151,7 +166,6 @@ description: |-
 tags:
 - health
 - recurring-fix
-- merge-retried
 custom_fields:
   finding: health:2026-12-04
   finding_seen: 2026-12-05
@@ -255,3 +269,37 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T21:00:34.313708+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T21:00:38.733059+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adad334b8a457f2c2ee64210639f2aa90c9bf0e440dcc2f2a539204bfa04025e9
+- at: 2026-12-06T21:02:24.227643+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:02:24.866234+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1068"]}'
+- at: 2026-12-06T21:02:42.654014+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-06T21:02:45.535357+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, recurring-fix, merge-retried
+    new: health, recurring-fix

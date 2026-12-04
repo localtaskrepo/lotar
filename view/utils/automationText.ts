@@ -22,6 +22,14 @@ const TRIGGER_TEXT: Record<AutomationEventKey, string> = {
     pause: 'an agent job pauses on a usage limit or with the queue',
     manual: 'it is run manually or from cron',
     unblocked: "a task's last open prerequisite is done",
+    archived: 'a task is archived',
+    unarchived: 'a task is unarchived',
+    deleted: 'a task is deleted',
+    restored: 'a deleted task is restored',
+    moved: 'a task moves to another project',
+    sprint_started: "a task's sprint starts",
+    sprint_closed: "a task's sprint closes",
+    released: "a task's release ships",
 }
 
 const HOOK_TO_EVENT: Record<string, AutomationEventKey> = {
@@ -51,6 +59,14 @@ const HOOK_TO_EVENT: Record<string, AutomationEventKey> = {
     job_paused: 'pause',
     manual: 'manual',
     unblocked: 'unblocked',
+    archived: 'archived',
+    unarchived: 'unarchived',
+    deleted: 'deleted',
+    restored: 'restored',
+    moved: 'moved',
+    sprint_started: 'sprint_started',
+    sprint_closed: 'sprint_closed',
+    released: 'released',
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -300,7 +316,7 @@ export interface TemplateVariable {
     /** What goes between `${{` and `}}`. */
     key: string
     label: string
-    group: 'Task' | 'Before the change' | 'Comment' | 'Agent job' | 'Prerequisites'
+    group: 'Task' | 'Before the change' | 'Comment' | 'Agent job' | 'Prerequisites' | 'Sprint' | 'Release'
 }
 
 const TASK_VARIABLES: Array<[string, string]> = [
@@ -320,7 +336,14 @@ const TASK_VARIABLES: Array<[string, string]> = [
     ['references[*].link', 'All links'],
 ]
 
-const CHANGE_EVENTS = new Set<AutomationEventKey>(['updated', 'assigned', 'sprint_changed', 'release_changed', 'start'])
+const CHANGE_EVENTS = new Set<AutomationEventKey>([
+    'updated',
+    'assigned',
+    'sprint_changed',
+    'release_changed',
+    'moved',
+    'start',
+])
 const JOB_EVENTS = new Set<AutomationEventKey>(['job_start', 'complete', 'error', 'cancel', 'pause'])
 
 /** The placeholders a rule can use, given the events it runs on. Values
@@ -346,6 +369,18 @@ export function templateVariables(events: AutomationEventKey[], customFields: st
     if (events.includes('unblocked')) {
         variables.push({ key: 'unblocked.by', label: 'Prerequisites with titles', group: 'Prerequisites' })
         variables.push({ key: 'unblocked.ids', label: 'Prerequisite IDs', group: 'Prerequisites' })
+    }
+    if (events.includes('sprint_started') || events.includes('sprint_closed')) {
+        variables.push({ key: 'sprint.id', label: 'Sprint ID', group: 'Sprint' })
+        variables.push({ key: 'sprint.label', label: 'Sprint name', group: 'Sprint' })
+        variables.push({ key: 'sprint.started_at', label: 'Started at', group: 'Sprint' })
+        variables.push({ key: 'sprint.closed_at', label: 'Closed at', group: 'Sprint' })
+    }
+    if (events.includes('released')) {
+        variables.push({ key: 'release.id', label: 'Release ID', group: 'Release' })
+        variables.push({ key: 'release.version', label: 'Version', group: 'Release' })
+        variables.push({ key: 'release.label', label: 'Release name', group: 'Release' })
+        variables.push({ key: 'release.released_at', label: 'Released at', group: 'Release' })
     }
     if (events.some((event) => JOB_EVENTS.has(event))) {
         for (const [key, label] of [

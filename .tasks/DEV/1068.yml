@@ -5,11 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T13:29:53.178968+00:00
-modified: 2026-12-06T20:32:37.138015+00:00
+modified: 2026-12-06T21:05:38.756459+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-1061
   - DEV-1109
+  - DEV-1036
 comments:
 - date: 2026-12-06T20:26:36.352409+00:00
   author: claude
@@ -55,6 +58,45 @@ comments:
     - The fix agent's 12 before/after screenshots match.
     - Limit, within the ticket's "loaded task" scope: a parent the filter hides that only lists children (no child names it as `parent`) is not fetched, so those cards stay in `(none)`.
     - Minor, filed: [DEV-1109](https://lotar.pyxzl.net/task/DEV-1109), no test for a card in two lanes.
+- date: 2026-12-06T21:00:55.338952+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1068` is in `main`.
+
+    - Rebased `agent/DEV-1068` onto `main` (`33225806d1e7`): `f7383ee03d10`
+    - Waited 18 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `f7383ee03d10`: https://github.com/localtaskrepo/lotar/actions/runs/47698358848
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1068` onto `main` (`afa6bc7f0afb`): `c1bc6ae5cd99`
+    - The CI run passed on `f7383ee03d10`, and the rebase onto `main` was clean: `c1bc6ae5cd99` landed without a new run
+    - Fast-forwarded `main` to `c1bc6ae5cd99`
+    - Amended the pending `.tasks` changes into the merged commit: `c18801501c1d`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 4e68a0d4d
+      what: 'DEV-1035 Proposal: drop the comment_added history entries (4 to 7% of every ticket file)'
+    - hash: 5a8d966ce
+      what: DEV-955 Refuse Done before a ticket’s commit is on main and its live step is complete
+    - hash: e950542f8
+      what: 'DEV-1021 T3 calls drop the t3 command''s arguments: an agent table or profile command such as env t3 can''t reach T3 Code'
+    - hash: afa6bc7f0
+      what: DEV-1008 SSE filesystem-change test can pass on a startup snapshot
+    - hash: c18801501
+      what: 'DEV-1068 Board Group by Parent: lanes miss children listed only on the parent, and show a bare ID when the parent isn''t loaded'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47698358848, on `f7383ee03d10` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47698358848, on `f7383ee03d10` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47698358848, on `f7383ee03d10` before a clean rebase'
+- date: 2026-12-06T21:05:38.756459+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4493631e5ad8fe8137752ceeea4c0f73fa0bafeddfafcee7e29617b32f2fd32a
 - attachment: DEV-1068-after-dark-1440.71527c08af97dfdaa609f14aaed3548c.png
@@ -80,6 +122,7 @@ description: |-
   - [ ] `view/__tests__/Board.spec.ts` covers both cases.
 tags:
 - ui
+- live-pending
 history:
 - at: 2026-12-05T13:29:54.758940+00:00
   actor: claude
@@ -217,3 +260,27 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
+- at: 2026-12-06T21:00:55.338952+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:00:56.772835+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-06T21:02:24.866808+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1036"]}'
+- at: 2026-12-06T21:05:34.474559+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T21:05:38.756459+00:00
+  actor: automation
+  changes:
+  - field: comment_added

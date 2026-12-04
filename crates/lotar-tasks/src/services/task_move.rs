@@ -143,7 +143,10 @@ impl TaskService {
         Self::carry_attachments(&root, &task.references, &source_config, &target_config);
         Self::carry_agent_context(&root, &from, &to, &source_config, &target_config);
 
-        Ok(TaskMoveResponse { from, to: to.clone(), changes, dry_run: false, task: Self::dto_from_task(storage, &to, task) })
+        let previous = Self::dto_from_task(storage, &from, original);
+        let dto = Self::dto_from_task(storage, &to, task);
+        crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Moved, &dto, Some(&previous), &[]);
+        Ok(TaskMoveResponse { from, to: to.clone(), changes, dry_run: false, task: dto })
     }
 
     /// Record a move that was made by hand (DEV-183): the file of `old` was

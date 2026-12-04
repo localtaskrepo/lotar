@@ -83,6 +83,7 @@ mod dev102_config_noop_test;
 mod dev102_noop_rest_test;
 mod dev102_sprint_noop_test;
 mod dev1035_comment_feed_test;
+mod dev1038_lifecycle_automation_events_test;
 mod dev1049_no_stray_project_config_test;
 mod dev1061_epic_progress_test;
 mod dev1063_cross_repo_epic_test;

@@ -1,15 +1,62 @@
 title: 'Web entry chunk is above the 520 kB size limit again: 706 kB on main after DEV-992'
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T01:04:52.100932+00:00
-modified: 2026-12-06T01:04:55.428100+00:00
+modified: 2026-12-06T21:06:43.033868+00:00
 relationships:
   related:
   - DEV-992
   - DEV-952
+  - DEV-951
+comments:
+- date: 2026-12-06T21:04:09.824531+00:00
+  author: claude
+  text: |-
+    Entry chunk back to 506 kB (was 706 kB): DEV-951's comment charts had pulled Chart.js into it.
+
+    - Cause: `view/components/MarkdownContent.vue` imported `MarkdownChart.vue` statically; its `PieChart.vue` brings Chart.js (~200 kB minified) into every page.
+    - Fix: `MarkdownChart` is a `defineAsyncComponent`, loaded with the first chart block. `vite.config.mts` comment updated.
+    - Tests: chart specs in `view/__tests__/MarkdownContent.spec.ts` wait for the async chart (`mountCharts` helper).
+    - Screenshot: [DEV-1084-before.338330c25ac3e589380ab587cf86bce8.png](attachment:DEV-1084-before.338330c25ac3e589380ab587cf86bce8.png). The after shot is pixel-identical, so lotar stored it as the same file.
+  report:
+    commits:
+    - hash: 8ea9d4887
+      what: markdown charts load on demand, out of the entry chunk
+    checks:
+    - command: npx vite build
+      result: passed
+      reason: index-*.js 506.32 kB (gzip 168.45 kB), no size warning
+    - command: npx vitest run view/__tests__/MarkdownContent.spec.ts
+      result: passed
+      reason: 13 tests
+    - command: npm run lint
+      result: passed
+    - command: 'browser: chart comment on lotar serve, before (embedded UI) and after (--web-ui-path)'
+      result: passed
+      reason: pie and bar drawn
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+- date: 2026-12-06T21:06:36.764219+00:00
+  author: claude
+  text: |-
+    Review: passed. The entry chunk is 506 kB with no size warning, and charts still draw once they load on demand.
+
+    - Read: `8ea9d4887` (the only commit after `main`), the ticket, DEV-992 and DEV-951, and the recent commits to `MarkdownContent.vue` and `vite.config.mts` on `main`.
+    - `npm ci` passed. `npx vite build`: `index-*.js` 506.32 kB (gzip 168.45 kB), no warning. `MarkdownChart-*.js` is now its own 4.77 kB chunk.
+    - `npx vitest run --config view/vitest.config.ts view/__tests__/MarkdownContent.spec.ts`: 13 passed.
+    - Nothing else imports `MarkdownChart`/`PieChart` statically (`grep`), so Chart.js stays out of the entry chunk.
+    - Browser (`lotar serve --web-ui-path target/web`, scratch workspace): `/tasks` loads no chart chunks. Opening a task with a pie and bar chart comment loads `MarkdownChart`, `TrendChart` and `chart` chunks, and both charts draw.
+    - My screenshots, light and dark at 1920, 1440 and 390 px: charts, legend and axes look right, with no clipping or overflow.
+    - Note: the fix agent attached one dark screenshot at 1280 px instead of the full set. The change has no visual effect, and my set covers it, so this doesn't block.
+    - No tickets filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaaec69befa5421259b2f981421e0ff1f7bdc792e3cc63eac56f54d061dccec60
+- attachment: DEV-1084-before.338330c25ac3e589380ab587cf86bce8.png
 description: |-
   Found: `npx vite build` on main `3251353ed` warns: `index-*.js` 706.46 kB (gzip 237.74 kB), above the 520 kB limit. DEV-992 had cut it to ~500 kB; a later commit on main grew it back (not DEV-952, which adds 1.46 kB).
 
@@ -32,3 +79,59 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T21:01:05.299904+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T21:01:07.546665+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaaec69befa5421259b2f981421e0ff1f7bdc792e3cc63eac56f54d061dccec60
+- at: 2026-12-06T21:04:02.419802+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1084-before.338330c25ac3e589380ab587cf86bce8.png
+- at: 2026-12-06T21:04:09.824531+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:04:10.351543+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-951"]}'
+- at: 2026-12-06T21:04:23.255663+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:06:36.764219+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:06:37.505580+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, review-passed
+- at: 2026-12-06T21:06:43.033868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, ui, review-passed
+    new: health, ui

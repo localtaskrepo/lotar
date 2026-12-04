@@ -29,6 +29,14 @@ export type AutomationEventKey =
     | 'pause'
     | 'manual'
     | 'unblocked'
+    | 'archived'
+    | 'unarchived'
+    | 'deleted'
+    | 'restored'
+    | 'moved'
+    | 'sprint_started'
+    | 'sprint_closed'
+    | 'released'
 
 export type AutomationConditionOperator =
     | 'equals'
@@ -189,6 +197,14 @@ const EVENT_LABELS: Record<AutomationEventKey, string> = {
     pause: 'Job paused',
     manual: 'Run manually or from cron',
     unblocked: 'Prerequisites done',
+    archived: 'Task archived',
+    unarchived: 'Task unarchived',
+    deleted: 'Task deleted',
+    restored: 'Task restored',
+    moved: 'Task moved',
+    sprint_started: 'Sprint started',
+    sprint_closed: 'Sprint closed',
+    released: 'Release shipped',
 }
 
 const EVENT_ALIAS_TO_KEY: Record<string, AutomationEventKey> = {
@@ -218,6 +234,14 @@ const EVENT_ALIAS_TO_KEY: Record<string, AutomationEventKey> = {
     job_paused: 'pause',
     manual: 'manual',
     unblocked: 'unblocked',
+    archived: 'archived',
+    unarchived: 'unarchived',
+    deleted: 'deleted',
+    restored: 'restored',
+    moved: 'moved',
+    sprint_started: 'sprint_started',
+    sprint_closed: 'sprint_closed',
+    released: 'released',
 }
 
 const YAML_EVENT_KEYS: Record<AutomationEventKey, string> = {
@@ -236,6 +260,14 @@ const YAML_EVENT_KEYS: Record<AutomationEventKey, string> = {
     pause: 'job_paused',
     manual: 'manual',
     unblocked: 'unblocked',
+    archived: 'archived',
+    unarchived: 'unarchived',
+    deleted: 'deleted',
+    restored: 'restored',
+    moved: 'moved',
+    sprint_started: 'sprint_started',
+    sprint_closed: 'sprint_closed',
+    released: 'released',
 }
 
 const CONDITION_OPERATORS: AutomationConditionOperator[] = [
@@ -1408,6 +1440,14 @@ function denormalizeEventKey(event: AutomationEventKey): string {
         case 'release_changed':
         case 'manual':
         case 'unblocked':
+        case 'archived':
+        case 'unarchived':
+        case 'deleted':
+        case 'restored':
+        case 'moved':
+        case 'sprint_started':
+        case 'sprint_closed':
+        case 'released':
         case 'start':
             return event
     }

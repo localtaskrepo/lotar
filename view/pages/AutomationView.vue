@@ -137,6 +137,14 @@
                 <option value="cancel">Job cancelled</option>
                 <option value="manual">Run manually / cron</option>
                 <option value="unblocked">Prerequisites done</option>
+                <option value="archived">Task archived</option>
+                <option value="unarchived">Task unarchived</option>
+                <option value="deleted">Task deleted</option>
+                <option value="restored">Task restored</option>
+                <option value="moved">Task moved</option>
+                <option value="sprint_started">Sprint started</option>
+                <option value="sprint_closed">Sprint closed</option>
+                <option value="released">Release shipped</option>
               </UiSelect>
             </div>
             <div class="col" style="gap: 4px; flex: 1">

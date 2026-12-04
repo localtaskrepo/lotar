@@ -209,6 +209,16 @@ pub enum AutomationEvent {
     SprintChanged,
     ReleaseChanged,
 
+    // Whole-ticket, sprint and release events (DEV-1038)
+    Archived,
+    Unarchived,
+    Deleted,
+    Restored,
+    Moved,
+    SprintStarted,
+    SprintClosed,
+    Released,
+
     // Job events
     JobStarted,
     JobCompleted,
@@ -234,6 +244,14 @@ impl std::fmt::Display for AutomationEvent {
             Self::Commented => "commented",
             Self::SprintChanged => "sprint_changed",
             Self::ReleaseChanged => "release_changed",
+            Self::Archived => "archived",
+            Self::Unarchived => "unarchived",
+            Self::Deleted => "deleted",
+            Self::Restored => "restored",
+            Self::Moved => "moved",
+            Self::SprintStarted => "sprint_started",
+            Self::SprintClosed => "sprint_closed",
+            Self::Released => "released",
             Self::JobStarted => "job_started",
             Self::JobCompleted => "job_completed",
             Self::JobFailed => "job_failed",
@@ -255,6 +273,14 @@ impl std::str::FromStr for AutomationEvent {
             "commented" => Ok(Self::Commented),
             "sprint_changed" => Ok(Self::SprintChanged),
             "release_changed" => Ok(Self::ReleaseChanged),
+            "archived" => Ok(Self::Archived),
+            "unarchived" => Ok(Self::Unarchived),
+            "deleted" => Ok(Self::Deleted),
+            "restored" => Ok(Self::Restored),
+            "moved" => Ok(Self::Moved),
+            "sprint_started" => Ok(Self::SprintStarted),
+            "sprint_closed" => Ok(Self::SprintClosed),
+            "released" => Ok(Self::Released),
             "job_started" | "job_start" => Ok(Self::JobStarted),
             "job_completed" | "complete" | "success" => Ok(Self::JobCompleted),
             "job_failed" | "error" | "failure" => Ok(Self::JobFailed),
@@ -263,7 +289,7 @@ impl std::str::FromStr for AutomationEvent {
             "manual" => Ok(Self::Manual),
             "unblocked" => Ok(Self::Unblocked),
             _ => Err(format!(
-                "Unknown event: '{}'. Expected: created, updated, assigned, commented, sprint_changed, release_changed, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked",
+                "Unknown event: '{}'. Expected: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked",
                 s
             )),
         }
@@ -309,6 +335,9 @@ struct AutomationActionContext {
     unblocked_by: Vec<Prerequisite>,
     /// The rule's name, for reporting a skipped `run` (DEV-514).
     rule: String,
+    /// The sprint or release of a `sprint_*` or `released` event
+    /// (`sprint.id`, `release.version`), DEV-1038.
+    vars: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone)]
@@ -513,6 +542,7 @@ impl AutomationService {
                         comment: None,
                         unblocked_by: Vec::new(),
                         rule: rule_label(rule, &rk),
+                        vars: Vec::new(),
                     };
                     if let Err(err) = apply_action(storage, current, config, action, &action_context) {
                         failures.push(rule_failure(rule, &rk, &current.id, &err));
@@ -531,6 +561,7 @@ impl AutomationService {
                     comment: None,
                     unblocked_by: Vec::new(),
                     rule: rule_label(rule, &rk),
+                    vars: Vec::new(),
                 };
                 if let Err(err) = apply_action(storage, current, config, action, &action_context) {
                     failures.push(rule_failure(rule, &rk, &current.id, &err));
@@ -571,6 +602,7 @@ impl AutomationService {
                     comment: Some(comment.clone()),
                     unblocked_by: Vec::new(),
                     rule: rule_label(rule, &rk),
+                    vars: Vec::new(),
                 };
                 if let Err(err) = apply_action(storage, task, config, action, &action_context) {
                     failures.push(rule_failure(rule, &rk, &task.id, &err));
@@ -659,9 +691,61 @@ impl AutomationService {
             if !cooldown_allows(rule, &rk, &task.id, &tasks_dir) {
                 continue;
             }
-            let action_context =
-                AutomationActionContext { event, job: None, previous: None, comment: None, unblocked_by: by.to_vec(), rule: rule_label(rule, &rk) };
+            let action_context = AutomationActionContext {
+                event,
+                job: None,
+                previous: None,
+                comment: None,
+                unblocked_by: by.to_vec(),
+                rule: rule_label(rule, &rk),
+                vars: Vec::new(),
+            };
             if let Err(err) = apply_action(storage, &task, &config, action, &action_context) {
+                failures.push(rule_failure(rule, &rk, &task.id, &err));
+            }
+            cooldown_record(rule, &rk, &task.id, &tasks_dir);
+        }
+        failures_result(&failures)
+    }
+
+    /// Fire the rules of a whole-ticket, sprint or release event (DEV-1038)
+    /// on `task`, matched on the ticket as it is. `previous` is the ticket
+    /// before a move; `vars` name the sprint or release.
+    pub fn apply_task_event(
+        storage: &mut Storage,
+        event: AutomationEvent,
+        task: &TaskDTO,
+        previous: Option<&TaskDTO>,
+        vars: &[(&str, String)],
+    ) -> LoTaRResult<()> {
+        let tasks_dir = storage.root_path.clone();
+        let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
+        let config = resolve_config_for_project(&tasks_dir, Some(&project))?;
+        let (automation, _) = load_effective_automation(&tasks_dir, Some(project.as_str()), Some(&config))?;
+        let active_sprints = compute_active_sprint_ids(storage);
+        let mut failures: Vec<String> = Vec::new();
+
+        for (rule_idx, rule) in automation.automation.rules().iter().enumerate() {
+            let Some(action) = resolve_action_for_event(&rule.on, event) else {
+                continue;
+            };
+            if !matches_rule(rule, task, &ChangeSet::empty(task), MatchMode::Current, &config, &active_sprints) {
+                continue;
+            }
+            let rk = rule_identity(rule, rule_idx);
+            if !cooldown_allows(rule, &rk, &task.id, &tasks_dir) {
+                continue;
+            }
+            let action_context = AutomationActionContext {
+                event,
+                job: None,
+                previous: previous.cloned(),
+                comment: None,
+                unblocked_by: Vec::new(),
+                rule: rule_label(rule, &rk),
+                vars: vars.iter().map(|(key, value)| ((*key).to_string(), value.clone())).collect(),
+            };
+            if let Err(err) = apply_action(storage, task, &config, action, &action_context) {
                 failures.push(rule_failure(rule, &rk, &task.id, &err));
             }
             cooldown_record(rule, &rk, &task.id, &tasks_dir);
@@ -683,7 +767,7 @@ impl AutomationService {
             .filter(|_| matches!(event, AutomationEvent::JobCompleted | AutomationEvent::JobFailed | AutomationEvent::JobCancelled))
             .map(|job| job.job_id.clone());
         let mut action_context =
-            AutomationActionContext { event, job: job_context, previous: None, comment: None, unblocked_by: Vec::new(), rule: String::new() };
+            AutomationActionContext { event, job: job_context, previous: None, comment: None, unblocked_by: Vec::new(), rule: String::new(), vars: Vec::new() };
         let mut failures: Vec<String> = Vec::new();
 
         // A ticket reassigned while the job ran (a rule the agent ran, such
@@ -1050,6 +1134,7 @@ impl AutomationService {
                         comment: None,
                         unblocked_by: Vec::new(),
                         rule: name.clone(),
+                        vars: Vec::new(),
                     };
                     match apply_action(storage, &task, &config, action, &context) {
                         Ok(note) => {
@@ -1190,6 +1275,7 @@ impl AutomationService {
                     comment: None,
                     unblocked_by: by.clone(),
                     rule: name.clone(),
+                    vars: Vec::new(),
                 };
                 match apply_action(storage, task, config, action, &context) {
                     Ok(note) => {
@@ -1596,6 +1682,14 @@ fn resolve_action_for_event(on: &crate::automation::types::AutomationRuleActions
         AutomationEvent::Commented => on.commented.as_ref(),
         AutomationEvent::SprintChanged => on.sprint_changed.as_ref(),
         AutomationEvent::ReleaseChanged => on.release_changed.as_ref(),
+        AutomationEvent::Archived => on.archived.as_ref(),
+        AutomationEvent::Unarchived => on.unarchived.as_ref(),
+        AutomationEvent::Deleted => on.deleted.as_ref(),
+        AutomationEvent::Restored => on.restored.as_ref(),
+        AutomationEvent::Moved => on.moved.as_ref(),
+        AutomationEvent::SprintStarted => on.sprint_started.as_ref(),
+        AutomationEvent::SprintClosed => on.sprint_closed.as_ref(),
+        AutomationEvent::Released => on.released.as_ref(),
         AutomationEvent::JobStarted => on.job_started.as_ref(),
         AutomationEvent::JobCompleted => on.job_completed.as_ref(),
         AutomationEvent::JobFailed => on.job_failed.as_ref(),
@@ -2561,6 +2655,7 @@ fn finish_end_action(path: &Path, storage: &mut Storage, config: &ResolvedConfig
             comment: None,
             unblocked_by: Vec::new(),
             rule: rule.clone(),
+            vars: Vec::new(),
         };
         if let Err(err) = retry_while_busy(|| apply_action(storage, &pending.current, config, step, &context)) {
             // Permanent failures must not replay external commands on every poll.
@@ -2744,11 +2839,14 @@ fn apply_action(
     #[cfg(test)]
     action_read_barrier::pause();
 
-    let tmpl = TemplateContext::from_task(current)
-        .with_previous(action_context.previous.as_ref())
-        .with_job(action_context.job.as_ref())
-        .with_comment(action_context.comment.as_ref())
-        .with_unblocked(&action_context.unblocked_by);
+    let tmpl = action_context.vars.iter().fold(
+        TemplateContext::from_task(current)
+            .with_previous(action_context.previous.as_ref())
+            .with_job(action_context.job.as_ref())
+            .with_comment(action_context.comment.as_ref())
+            .with_unblocked(&action_context.unblocked_by),
+        |tmpl, (key, value)| tmpl.with_var(key, value),
+    );
 
     let mut patch = TaskUpdate::default();
     let mut updated_tags = base.tags.clone();
@@ -2906,6 +3004,8 @@ fn apply_action(
     }
 
     if let Some(archive) = action.archive {
+        // A rule's own archive runs no `archived` rules (DEV-1038).
+        let _paused = crate::hooks::TaskEventsPaused::new();
         TaskService::archive_with_receipt(storage, &current.id, None, archive)?;
     }
 
@@ -4026,6 +4126,7 @@ mod dev21_cross_root_dependency_tests {
             comment: None,
             unblocked_by: Vec::new(),
             rule: String::new(),
+            vars: Vec::new(),
         };
         let source = storage.root_path.join("PX/1.yml");
         let target = storage.root_path.join("BB/1.yml");
@@ -4096,6 +4197,7 @@ mod dev21_cross_root_dependency_tests {
                         comment: None,
                         unblocked_by: Vec::new(),
                         rule: String::new(),
+                        vars: Vec::new(),
                     },
                 )
             });
@@ -4130,7 +4232,8 @@ mod dev21_cross_root_dependency_tests {
                         previous: None,
                         comment: None,
                         unblocked_by: Vec::new(),
-                        rule: String::new()
+                        rule: String::new(),
+                        vars: Vec::new(),
                     }
                 )
                 .is_err()

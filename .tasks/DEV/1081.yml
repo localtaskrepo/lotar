@@ -1,14 +1,57 @@
 title: 'Hub: sprints/add by query adds a nested served folder''s tickets to the hub''s sprint, while the same tickets by ID are refused'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T22:22:54.978465+00:00
-modified: 2026-12-06T21:00:21.197097+00:00
+modified: 2026-12-06T21:08:46.805836+00:00
 relationships:
   related:
   - DEV-997
+comments:
+- date: 2026-12-06T21:05:11.217015+00:00
+  author: claude
+  text: |-
+    Fixed: in a hub, a sprint add/remove `query` now skips tickets another served folder owns; explicit IDs stay refused (403).
+
+    - `assignment_tasks` (`crates/lotar-lib/src/routes/sprints.rs`) filters query hits through new `hub::request_owns_task` (`crates/lotar-lib/src/routes/hub.rs`); outside a hub nothing changes.
+    - Skip, not refuse: a query is a filter, so `status=Todo` still assigns the hub's own tickets. A query matching only external tickets gets the existing 400 "no tasks"; sprint files unchanged.
+    - New test `hub_sprint_query_skips_a_nested_served_folders_tickets` (`crates/lotar-lib/tests/cli_serve_features_test.rs`) uses the nested layout (`primary/nested/.tasks/NEST`).
+    - `docs/help/serve.md` hub section says so.
+    - Gotcha: `cargo nextest -p lotar-lib` doesn't rebuild `target/debug/lotar`; serve tests ran a stale binary until `cargo build --bin lotar`. AGENTS/testing-strategy already say to run without `-p` for the binary (error message in `tests/common/mod.rs`), so no guidance change.
+  report:
+    commits:
+    - hash: d32330e4e
+      what: sprint add/remove query skips tickets another served folder owns
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration hub_sprint_query
+      result: passed
+      reason: failed before the fix with modified [NEST-1, NEST-2]
+    - command: cargo nextest run -p lotar-lib -E 'test(/hub|sprint/)'
+      result: passed
+      reason: 137 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it (DEV-797)
+    next: Review, then merge
+- date: 2026-12-06T21:08:40.594079+00:00
+  author: claude
+  text: |-
+    Review: passed. `d32330e4e` does what "Done when" asks; no findings.
+
+    - Read: the diff, the ticket, DEV-997's hub design in `crates/lotar-lib/src/routes/hub.rs`, the recent main commits to the changed files, AGENTS.md.
+    - Query: `assignment_tasks` (`crates/lotar-lib/src/routes/sprints.rs:518`) drops tickets that `request_owns_task` (`hub.rs:247`) says another folder owns. Monorepo roots count as separate folders in `Hub::load`, so the nested NEST case is covered. Without a hub there is no request context, so the check returns true and nothing changes.
+    - Explicit `tasks`: `Hub::dispatch` still returns 403 before the handler runs, with or without a `query`.
+    - A query that selects only other folders' tickets gets the existing 400 "no tasks". The test checks that `@sprints` and the nested folder stay unchanged.
+    - The test fails without the fix: I reverted the filter line, rebuilt and ran it (got `modified: [NEST-1, NEST-2]`, 200 instead of 400), then restored the file.
+    - Reran: `npm ci` passed, `cargo build --bin lotar` passed, `cargo nextest run -p lotar-lib --test integration cli_serve_features_test::hub_` passed (7 of 7), `npm run lint` passed.
+    - The doc line in `docs/help/serve.md` matches the behaviour. No stray files. No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2388ccb7af9440c30e6893df1c4a540e4913d76d71b449855f20ce1554b670d7
 description: |-
@@ -78,3 +121,38 @@ history:
       - [ ] A query that selects only other folders' tickets changes nothing: the hub's `@sprints/*.yml` and the other folder's files stay unchanged (the existing "no tasks" error applies).
       - [ ] Without a hub (plain `lotar serve`), query selection is unchanged.
       - [ ] A two-repo test with the nested layout covers add and remove by query.
+- at: 2026-12-06T21:05:11.217015+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:05:23.028062+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:08:40.594079+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:08:41.605417+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-06T21:08:46.805836+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

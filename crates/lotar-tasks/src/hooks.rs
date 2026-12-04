@@ -12,6 +12,7 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::storage::manager::Storage;
 use crate::types::{OptionSet, TaskComment};
+use std::cell::Cell;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -23,6 +24,61 @@ pub trait UpdateCheck {
     fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (TaskDTO, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()>;
 }
 
+/// A change to a whole ticket, a sprint or a release that automation rules
+/// can run on (DEV-1038). Sprint and release events fire once per ticket in
+/// them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskEvent {
+    /// Fired before the file moves into `@archive`, while it is writable.
+    Archived,
+    Unarchived,
+    /// Fired before the tombstone is written or the file removed.
+    Deleted,
+    Restored,
+    /// Fired on the ticket under its new ID; `previous` is it before the move.
+    Moved,
+    SprintStarted,
+    SprintClosed,
+    Released,
+}
+
+thread_local! {
+    static TASK_EVENTS_PAUSED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// While alive, this thread fires no [`TaskEvent`]s: an automation rule's own
+/// `archive:` action must not run `archived` rules again.
+pub struct TaskEventsPaused {
+    previous: bool,
+}
+
+impl TaskEventsPaused {
+    pub fn new() -> Self {
+        Self { previous: TASK_EVENTS_PAUSED.with(|paused| paused.replace(true)) }
+    }
+}
+
+impl Default for TaskEventsPaused {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for TaskEventsPaused {
+    fn drop(&mut self) {
+        TASK_EVENTS_PAUSED.with(|paused| paused.set(self.previous));
+    }
+}
+
+/// Fire `event` on `task` unless a [`TaskEventsPaused`] holds. `vars` are
+/// extra template values (`sprint.id`, `release.version`).
+pub(crate) fn fire_task_event(storage: &mut Storage, event: TaskEvent, task: &TaskDTO, previous: Option<&TaskDTO>, vars: &[(&str, String)]) {
+    if TASK_EVENTS_PAUSED.with(Cell::get) {
+        return;
+    }
+    get().task_event(storage, event, task, previous, vars);
+}
+
 pub trait TaskHooks: Sync {
     /// Prepare the check of an update of `task_id` before the task locks
     /// are taken (DEV-955): what it needs from git it finds out now, as git
@@ -32,6 +88,9 @@ pub trait TaskHooks: Sync {
     fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig);
     /// A comment was added: fire `on.commented`.
     fn comment_added(&self, storage: &mut Storage, task: &TaskDTO, comment: &TaskComment, config: &ResolvedConfig);
+    /// A ticket was archived, deleted, moved, ..., or its sprint or release
+    /// started, closed or shipped: fire `on.<event>` (DEV-1038).
+    fn task_event(&self, storage: &mut Storage, event: TaskEvent, task: &TaskDTO, previous: Option<&TaskDTO>, vars: &[(&str, String)]);
     /// A task changed; when it closed, drop the job it held back for its
     /// prerequisites and fire `on.unblocked` for its dependents.
     fn dependents_unblocked(&self, storage: &mut Storage, previous: &TaskDTO, task: &TaskDTO);
@@ -58,6 +117,7 @@ impl TaskHooks for NoHooks {
     }
     fn task_saved(&self, _: &mut Storage, _: Option<&TaskDTO>, _: &TaskDTO, _: &ResolvedConfig) {}
     fn comment_added(&self, _: &mut Storage, _: &TaskDTO, _: &TaskComment, _: &ResolvedConfig) {}
+    fn task_event(&self, _: &mut Storage, _: TaskEvent, _: &TaskDTO, _: Option<&TaskDTO>, _: &[(&str, String)]) {}
     fn dependents_unblocked(&self, _: &mut Storage, _: &TaskDTO, _: &TaskDTO) {}
     fn status_changed(&self, _: &Path, _: &str) {}
     fn defer_job_outcome(&self, _: &Path, _: &JobOutcome) -> std::io::Result<Option<JobOutcome>> {

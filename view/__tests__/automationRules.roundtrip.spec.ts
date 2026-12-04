@@ -131,6 +131,41 @@ describe('automation rule form round trips', () => {
         expect(described.triggers.map((trigger) => trigger.when)).toEqual(["a task's last open prerequisite is done"])
         expect(templateVariables(['unblocked']).map((variable) => variable.key)).toContain('unblocked.by')
     })
+
+    it('reads and writes the lifecycle hooks and offers their values (DEV-1038)', () => {
+        const rule = {
+            name: 'Lifecycle',
+            on: {
+                archived: { add: { tags: 'archived' } },
+                unarchived: { remove: { tags: 'archived' } },
+                deleted: { comment: 'Deleted' },
+                restored: { comment: 'Restored' },
+                moved: { comment: 'Moved from ${{previous.id}}' },
+                sprint_started: { comment: 'Sprint ${{sprint.label}} started' },
+                sprint_closed: { comment: 'Sprint ${{sprint.label}} closed' },
+                released: { comment: 'Shipped in ${{release.version}}' },
+            },
+        }
+        const state = getEditableRuleState(rule)
+        expect(state.editable).toBe(true)
+        expect(buildAutomationRuleFromDraft(state.draft)).toEqual(rule)
+        expect(describeAutomationRule(rule).triggers.map((trigger) => trigger.when)).toEqual([
+            'a task is archived',
+            'a task is unarchived',
+            'a task is deleted',
+            'a deleted task is restored',
+            'a task moves to another project',
+            "a task's sprint starts",
+            "a task's sprint closes",
+            "a task's release ships",
+        ])
+        const keys = (events: Parameters<typeof templateVariables>[0]) =>
+            templateVariables(events).map((variable) => variable.key)
+        expect(keys(['moved'])).toContain('previous.id')
+        expect(keys(['sprint_closed'])).toEqual(expect.arrayContaining(['sprint.id', 'sprint.label']))
+        expect(keys(['released'])).toEqual(expect.arrayContaining(['release.version', 'release.released_at']))
+        expect(keys(['archived'])).not.toContain('previous.id')
+    })
 })
 
 describe('version conditions (DEV-373)', () => {

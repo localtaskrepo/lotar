@@ -1,18 +1,33 @@
 title: 'Tests: cut overlap between layers'
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T01:10:06.062085+00:00
-modified: 2026-12-06T01:10:07.368478+00:00
+modified: 2026-12-06T21:05:21.910280+00:00
 relationships:
   related:
   - DEV-166
   - DEV-419
+  - DEV-797
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2455d81d1af9a43605764a742448b27442043959caf39a7c03f3e6a5f9d47085
 description: |-
   Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
   Owner chose to cut overlap. No-op detection is tested at four layers: dev102_{automation,config,noop_rest,sprint}_noop_test (48), task_noop_update_test (29), cli_noop_mutations_test (8); keep the service-level cases plus one test per interface. smoke ui.reference-kinds repeats REST checks of dev61_reference_kinds_test.rs (400s, view/download status, YAML history): keep only the UI flow. smoke ui.config-search repeats ConfigView.sections.spec.ts:173 (both DEV-166): keep one. Workflow-YAML text pins (ci_windows_reporting_contract_test.rs, dev482_macos_signing_test.rs, build_script_checkout_test.rs): replace with actionlint/zizmor where they cover SHA pinning, keep only real contracts. 16 smoke UI flows run at phone and desktop width (~104 s file time): keep the phone run only where layout differs (DEV-419) plus a short layout check. ui.page-header and ui.project-names pixel-geometry pins: reduce to what a user would notice. 50 page.screenshot calls in 25 specs assert nothing: drop them unless a tool reads target/smoke-artifacts. dev152_retired_agent_automation_test.rs: keep only while old configs may exist; say when it can go.
+
+  ## Done when
+  - [ ] No-op (Rust): service-level cases stay (task, sprint, config, automation services and the config candidate). Per entity, one REST, one MCP and one CLI no-op test remain where that interface supports the mutation; other interface tests that repeat a service case go. A case that only one interface can show (REST `updated:false` with no event, CLI "no change" message, CLI refusal of an empty update) stays as that interface's one test. Hand-off lists the counts before and after.
+  - [ ] A removed test that checked something no kept test checks moves its assertion into a kept test first; nothing is lost silently.
+  - [ ] smoke `ui.reference-kinds`: no REST-only checks that `dev61_reference_kinds_test.rs` already makes (400 responses, view/download status, YAML history); the UI flow stays. A REST check dev61 lacks moves to dev61.
+  - [ ] smoke `ui.config-search` deleted; `ConfigView.sections.spec.ts` (DEV-166) already covers search by name and description, Enter to the section and focus.
+  - [ ] SHA pinning of workflow actions is checked by zizmor (`unpinned-uses`) in CI instead of `every_workflow_action_is_pinned_to_a_commit_sha`; actionlint runs on the workflows too. Other workflow text pins go unless breaking them would silently ship a broken release or CI run that no linter catches (signing identity, path-filter coverage, Windows smoke report): those stay.
+  - [ ] Smoke flows that run at phone and desktop width keep the phone run only where the phone layout or its assertions differ (DEV-419); one short phone-width layout check covers the pages that lost their phone run (no horizontal overflow, main controls visible).
+  - [ ] `ui.page-header` and `ui.project-names` assert what a user would notice (overlap, clipping, overflow, misalignment beyond a few px), not exact pixel values.
+  - [ ] `page.screenshot`/`locator.screenshot` calls that only write to `target/smoke-artifacts` are gone (no tool, workflow or skill reads that folder), with their now-unused imports.
+  - [ ] `dev152_retired_agent_automation_test.rs` says when it can go (with the compat code it guards).
+  - [ ] Hand-off: before/after times of the changed Rust test binaries and smoke files; full Rust and smoke run wall time is left to the merge under the check lock (AGENTS.md, DEV-797), with STD-619's baseline (Rust 245-285 s, smoke 150 s local) to compare. Lint and the changed tests pass.
 history:
 - at: 2026-12-06T01:10:06.787311+00:00
   actor: claude
@@ -24,3 +39,41 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T21:03:06.720119+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T21:03:11.648142+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2455d81d1af9a43605764a742448b27442043959caf39a7c03f3e6a5f9d47085
+- at: 2026-12-06T21:05:21.323590+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
+      Owner chose to cut overlap. No-op detection is tested at four layers: dev102_{automation,config,noop_rest,sprint}_noop_test (48), task_noop_update_test (29), cli_noop_mutations_test (8); keep the service-level cases plus one test per interface. smoke ui.reference-kinds repeats REST checks of dev61_reference_kinds_test.rs (400s, view/download status, YAML history): keep only the UI flow. smoke ui.config-search repeats ConfigView.sections.spec.ts:173 (both DEV-166): keep one. Workflow-YAML text pins (ci_windows_reporting_contract_test.rs, dev482_macos_signing_test.rs, build_script_checkout_test.rs): replace with actionlint/zizmor where they cover SHA pinning, keep only real contracts. 16 smoke UI flows run at phone and desktop width (~104 s file time): keep the phone run only where layout differs (DEV-419) plus a short layout check. ui.page-header and ui.project-names pixel-geometry pins: reduce to what a user would notice. 50 page.screenshot calls in 25 specs assert nothing: drop them unless a tool reads target/smoke-artifacts. dev152_retired_agent_automation_test.rs: keep only while old configs may exist; say when it can go.
+    new: |-
+      Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
+      Owner chose to cut overlap. No-op detection is tested at four layers: dev102_{automation,config,noop_rest,sprint}_noop_test (48), task_noop_update_test (29), cli_noop_mutations_test (8); keep the service-level cases plus one test per interface. smoke ui.reference-kinds repeats REST checks of dev61_reference_kinds_test.rs (400s, view/download status, YAML history): keep only the UI flow. smoke ui.config-search repeats ConfigView.sections.spec.ts:173 (both DEV-166): keep one. Workflow-YAML text pins (ci_windows_reporting_contract_test.rs, dev482_macos_signing_test.rs, build_script_checkout_test.rs): replace with actionlint/zizmor where they cover SHA pinning, keep only real contracts. 16 smoke UI flows run at phone and desktop width (~104 s file time): keep the phone run only where layout differs (DEV-419) plus a short layout check. ui.page-header and ui.project-names pixel-geometry pins: reduce to what a user would notice. 50 page.screenshot calls in 25 specs assert nothing: drop them unless a tool reads target/smoke-artifacts. dev152_retired_agent_automation_test.rs: keep only while old configs may exist; say when it can go.
+
+      ## Done when
+      - [ ] No-op (Rust): service-level cases stay (task, sprint, config, automation services and the config candidate). Per entity, one REST, one MCP and one CLI no-op test remain where that interface supports the mutation; other interface tests that repeat a service case go. A case that only one interface can show (REST `updated:false` with no event, CLI "no change" message, CLI refusal of an empty update) stays as that interface's one test. Hand-off lists the counts before and after.
+      - [ ] A removed test that checked something no kept test checks moves its assertion into a kept test first; nothing is lost silently.
+      - [ ] smoke `ui.reference-kinds`: no REST-only checks that `dev61_reference_kinds_test.rs` already makes (400 responses, view/download status, YAML history); the UI flow stays. A REST check dev61 lacks moves to dev61.
+      - [ ] smoke `ui.config-search` deleted; `ConfigView.sections.spec.ts` (DEV-166) already covers search by name and description, Enter to the section and focus.
+      - [ ] SHA pinning of workflow actions is checked by zizmor (`unpinned-uses`) in CI instead of `every_workflow_action_is_pinned_to_a_commit_sha`; actionlint runs on the workflows too. Other workflow text pins go unless breaking them would silently ship a broken release or CI run that no linter catches (signing identity, path-filter coverage, Windows smoke report): those stay.
+      - [ ] Smoke flows that run at phone and desktop width keep the phone run only where the phone layout or its assertions differ (DEV-419); one short phone-width layout check covers the pages that lost their phone run (no horizontal overflow, main controls visible).
+      - [ ] `ui.page-header` and `ui.project-names` assert what a user would notice (overlap, clipping, overflow, misalignment beyond a few px), not exact pixel values.
+      - [ ] `page.screenshot`/`locator.screenshot` calls that only write to `target/smoke-artifacts` are gone (no tool, workflow or skill reads that folder), with their now-unused imports.
+      - [ ] `dev152_retired_agent_automation_test.rs` says when it can go (with the compat code it guards).
+      - [ ] Hand-off: before/after times of the changed Rust test binaries and smoke files; full Rust and smoke run wall time is left to the merge under the check lock (AGENTS.md, DEV-797), with STD-619's baseline (Rust 245-285 s, smoke 150 s local) to compare. Lint and the changed tests pass.
+- at: 2026-12-06T21:05:21.910280+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-797"]}'

@@ -257,7 +257,8 @@ impl SprintService {
         if !dir.exists() {
             return Err(LoTaRError::SprintNotFound(id));
         }
-        crate::storage::safety::with_storage_lock(&dir, crate::storage::safety::sprint_lock_name(), || {
+        let mut before = None;
+        let outcome = crate::storage::safety::with_storage_lock(&dir, crate::storage::safety::sprint_lock_name(), || {
             let path = dir.join(format!("{}.yml", id));
             if !path.exists() {
                 return Err(LoTaRError::SprintNotFound(id));
@@ -270,10 +271,13 @@ impl SprintService {
             if candidate == baseline {
                 return Ok(SprintOperationOutcome { record: SprintRecord { id, sprint: candidate }, warnings, applied_defaults: Vec::new(), changed: false });
             }
+            before = Some(baseline);
             let (sprint, serialized) = Self::stamp_for_write(candidate)?;
             crate::storage::safety::atomic_write_file(&path, &serialized).map_err(LoTaRError::from)?;
             Ok(SprintOperationOutcome { record: SprintRecord { id, sprint }, warnings, applied_defaults: Vec::new(), changed: true })
-        })
+        })?;
+        Self::fire_lifecycle_events(storage, before.as_ref(), &outcome.record);
+        Ok(outcome)
     }
 
     /// Apply a metadata patch to the sprint loaded fresh under the sprints
@@ -285,7 +289,8 @@ impl SprintService {
         if !dir.exists() {
             return Err(LoTaRError::SprintNotFound(id));
         }
-        crate::storage::safety::with_storage_lock(&dir, crate::storage::safety::sprint_lock_name(), || {
+        let mut before = None;
+        let outcome = crate::storage::safety::with_storage_lock(&dir, crate::storage::safety::sprint_lock_name(), || {
             let path = dir.join(format!("{}.yml", id));
             if !path.exists() {
                 return Err(LoTaRError::SprintNotFound(id));
@@ -304,8 +309,44 @@ impl SprintService {
             }
             let (sprint, serialized) = Self::stamp_for_write(candidate)?;
             crate::storage::safety::atomic_write_file(&path, &serialized).map_err(LoTaRError::from)?;
+            before = Some(baseline);
             Ok(SprintOperationOutcome { record: SprintRecord { id, sprint }, warnings, applied_defaults: Vec::new(), changed: true })
-        })
+        })?;
+        Self::fire_lifecycle_events(storage, before.as_ref(), &outcome.record);
+        Ok(outcome)
+    }
+
+    /// Fire `sprint_started` / `sprint_closed` on each ticket of a sprint
+    /// whose `actual.started_at` / `closed_at` this write set (DEV-1038).
+    /// Deleted and archived tickets are skipped.
+    fn fire_lifecycle_events(storage: &mut Storage, before: Option<&Sprint>, after: &SprintRecord) {
+        let Some(before) = before else {
+            return;
+        };
+        let stamp =
+            |sprint: &Sprint, closed: bool| sprint.actual.as_ref().and_then(|actual| if closed { actual.closed_at.clone() } else { actual.started_at.clone() });
+        let events: Vec<crate::hooks::TaskEvent> = [(false, crate::hooks::TaskEvent::SprintStarted), (true, crate::hooks::TaskEvent::SprintClosed)]
+            .into_iter()
+            .filter(|(closed, _)| stamp(before, *closed).is_none() && stamp(&after.sprint, *closed).is_some())
+            .map(|(_, event)| event)
+            .collect();
+        if events.is_empty() {
+            return;
+        }
+        let vars = [
+            ("sprint.id", after.id.to_string()),
+            ("sprint.label", after.sprint.plan.as_ref().and_then(|plan| plan.label.clone()).unwrap_or_default()),
+            ("sprint.started_at", stamp(&after.sprint, false).unwrap_or_default()),
+            ("sprint.closed_at", stamp(&after.sprint, true).unwrap_or_default()),
+        ];
+        let tickets: Vec<String> = Self::load_tasks_for_record(storage, after).into_iter().filter(|(_, task)| !task.archived).map(|(id, _)| id).collect();
+        for event in events {
+            for id in &tickets {
+                if let Ok(task) = crate::services::task_service::TaskService::get(storage, id, None) {
+                    crate::hooks::fire_task_event(storage, event, &task, None, &vars);
+                }
+            }
+        }
     }
 
     /// Canonicalize and serialize a sprint for an update without writing it,

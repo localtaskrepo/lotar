@@ -1954,6 +1954,7 @@ impl TaskService {
         if hard {
             let task = storage.get(&canonical, &derived).ok_or_else(|| LoTaRError::TaskNotFound(canonical.clone()))?;
             let mut warnings = Self::hard_delete_warnings(storage, &canonical, &task);
+            Self::fire_deleted(storage, &canonical, &derived);
             let removed = storage.delete(&canonical, &derived)?;
             if !removed {
                 return Err(LoTaRError::TaskNotFound(canonical.clone()));
@@ -1979,6 +1980,7 @@ impl TaskService {
             return Ok((TaskDeleteResponse { deleted: true, hard: true, warnings }, true));
         }
 
+        Self::fire_deleted(storage, &canonical, &derived);
         // Soft delete: locked read-modify-write over the freshest state so a
         // concurrent edit can never be lost, and a tombstone never overwrites
         // a concurrent restore. `modified` is deliberately untouched.
@@ -2000,6 +2002,16 @@ impl TaskService {
         })?;
 
         Ok((TaskDeleteResponse { deleted: true, hard: false, warnings: Vec::new() }, outcome.changed))
+    }
+
+    /// Fire `deleted` rules on a ticket that isn't deleted yet, while its
+    /// file can still be written (DEV-1038).
+    fn fire_deleted(storage: &mut Storage, canonical: &str, project: &str) {
+        let Some(task) = storage.get(canonical, project).filter(|task| task.deleted_at.is_none()) else {
+            return;
+        };
+        let dto = Self::dto_from_task(storage, canonical, task);
+        crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Deleted, &dto, None, &[]);
     }
 
     /// Warnings for a hard deletion: every managed attachment blob that
@@ -2116,6 +2128,9 @@ impl TaskService {
         })?;
 
         let dto = Self::dto_from_task(storage, &canonical, outcome.after);
+        if outcome.changed {
+            crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Restored, &dto, None, &[]);
+        }
         Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None })
     }
 
@@ -2135,6 +2150,14 @@ impl TaskService {
             }
         }
 
+        // `archived` rules run while the file is still writable (DEV-1038).
+        if archive
+            && let Some(stored) = storage.get(&canonical, &derived)
+            && !stored.archived
+        {
+            let dto = Self::dto_from_task(storage, &canonical, stored);
+            crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Archived, &dto, None, &[]);
+        }
         let moved = StorageOperations::move_archive(storage.root_path.as_path(), &canonical, archive)?;
         let changed = moved.is_some();
         let task = if changed {
@@ -2158,7 +2181,11 @@ impl TaskService {
         };
         let mut task = task;
         task.archived = archive;
-        Ok(TaskUpdateReceipt { dto: Self::dto_from_task(storage, &canonical, task), changed, deferred: None })
+        let dto = Self::dto_from_task(storage, &canonical, task);
+        if changed && !archive {
+            crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Unarchived, &dto, None, &[]);
+        }
+        Ok(TaskUpdateReceipt { dto, changed, deferred: None })
     }
 
     /// Restoration and its preview must not silently skip unreadable layers.

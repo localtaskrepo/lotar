@@ -93,6 +93,30 @@ pub struct AutomationRuleActions {
     #[serde(default)]
     pub release_changed: Option<AutomationAction>,
 
+    // Whole-ticket, sprint and release events (DEV-1038)
+    /// Before the ticket moves into `@archive`, while it can be written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archived: Option<AutomationAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unarchived: Option<AutomationAction>,
+    /// Before the ticket is deleted (soft or hard), while it can be written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted: Option<AutomationAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restored: Option<AutomationAction>,
+    /// After a move to another project; `previous.id` is the old ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<AutomationAction>,
+    /// On each ticket of a sprint when it starts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sprint_started: Option<AutomationAction>,
+    /// On each ticket of a sprint when it closes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sprint_closed: Option<AutomationAction>,
+    /// On each ticket of a release when its `released_at` is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub released: Option<AutomationAction>,
+
     // Job events (canonical names; old names kept as serde aliases)
     #[serde(default, alias = "job_start")]
     pub job_started: Option<AutomationAction>,
@@ -137,6 +161,14 @@ impl AutomationRuleActions {
             &self.commented,
             &self.sprint_changed,
             &self.release_changed,
+            &self.archived,
+            &self.unarchived,
+            &self.deleted,
+            &self.restored,
+            &self.moved,
+            &self.sprint_started,
+            &self.sprint_closed,
+            &self.released,
             &self.job_started,
             &self.job_completed,
             &self.job_failed,

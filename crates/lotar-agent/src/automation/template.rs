@@ -465,7 +465,7 @@ fn custom_field_to_string(value: &crate::types::CustomFieldValue) -> String {
 
 /// Template keys provided by the triggering event rather than the task.
 fn is_event_only_key(key: &str) -> bool {
-    ["previous.", "comment.", "agent.", "unblocked."].iter().any(|prefix| key.starts_with(prefix))
+    ["previous.", "comment.", "agent.", "unblocked.", "sprint.", "release."].iter().any(|prefix| key.starts_with(prefix))
 }
 
 #[cfg(test)]

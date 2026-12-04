@@ -43,6 +43,14 @@ pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> 
         validate_action(rule.on.commented.as_ref(), (&name, "commented"), config, &mut result);
         validate_action(rule.on.sprint_changed.as_ref(), (&name, "sprint_changed"), config, &mut result);
         validate_action(rule.on.release_changed.as_ref(), (&name, "release_changed"), config, &mut result);
+        validate_action(rule.on.archived.as_ref(), (&name, "archived"), config, &mut result);
+        validate_action(rule.on.unarchived.as_ref(), (&name, "unarchived"), config, &mut result);
+        validate_action(rule.on.deleted.as_ref(), (&name, "deleted"), config, &mut result);
+        validate_action(rule.on.restored.as_ref(), (&name, "restored"), config, &mut result);
+        validate_action(rule.on.moved.as_ref(), (&name, "moved"), config, &mut result);
+        validate_action(rule.on.sprint_started.as_ref(), (&name, "sprint_started"), config, &mut result);
+        validate_action(rule.on.sprint_closed.as_ref(), (&name, "sprint_closed"), config, &mut result);
+        validate_action(rule.on.released.as_ref(), (&name, "released"), config, &mut result);
         // Job events
         validate_action(rule.on.job_started.as_ref(), (&name, "job_started"), config, &mut result);
         validate_action(rule.on.job_completed.as_ref(), (&name, "job_completed"), config, &mut result);

@@ -1,16 +1,67 @@
 title: 'Web UI: the inbox link to a ticket in another project (STAF-61) loads nothing'
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-05T22:05:02.394821+00:00
-modified: 2026-12-06T20:58:47.993723+00:00
+modified: 2026-12-06T21:04:01.049364+00:00
+relationships:
+  related:
+  - DEV-997
+comments:
+- date: 2026-12-06T21:03:39.304165+00:00
+  author: claude
+  text: |-
+    Lotar side fixed; the link itself still points at a server without STAF.
+
+    - Cause: INBOX-2802's description links `https://standards.pyxzl.net/task/STAF-61`; the standards server serves only INBOX and STD (`/api/projects/list`), and no lotar server serves staff (`repos.json` has no `lotar` field for it).
+    - The triage agent broke its own rule (`configs/lotar/inbox.yml` step 4: a repo without a server gets the ID and repo name): filed [STD-662](https://standards.pyxzl.net/task/STD-662).
+    - Lotar bug: a 404 left the task panel as an empty, editable form with only a toast. Now it says "STAF-61 is not on this server. No project STAF here…" (`view/components/TaskPanel.vue`, `useTaskPanelPersistence.ts`), test in `view/__tests__/TaskPanel.deleted.spec.ts` (failed before the fix).
+    - Screenshots: [before](attachment:DEV-1080-before.1e1491ff0c5c70a4bdfd892869544edf.png), [after](attachment:DEV-1080-after.85143ae1f4f2bd66bbae405f85d9bea2.png).
+    - To make the link open STAF-61: the read-only hub (DEV-997, on main, not yet released) lets the standards server also serve staff with `server.serve: [staff]` in `standards/.tasks/config.yml` (staff is already registered in `repos`), then a restart. STAF tickets would then show in that server's lists too.
+  report:
+    commits:
+    - hash: 4a6dd8ab4
+      what: task panel says a ticket is not on this server instead of an empty form
+    checks:
+    - command: npm run -s test:ui:agent -- view/__tests__/TaskPanel
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Owner picks how STAF-61 opens from the inbox (question below)
+- date: 2026-12-06T21:03:44.535062+00:00
+  author: claude
+  text: |-
+    How should staff tickets like STAF-61 open from the inbox? Recommended: hub, it is built for this and needs no new server or domain; STAF tickets show read-only beside INBOX and STD.
+
+    Options:
+    - hub: standards server also serves staff (after the next lotar release) (recommended)
+    - server: own staff server and domain
+    - none: plain ID, the new 'not on this server' message is enough
+  question:
+    options:
+    - key: hub
+      label: standards server also serves staff (after the next lotar release)
+    - key: server
+      label: own staff server and domain
+    - key: none
+      label: plain ID, the new 'not on this server' message is enough
+    recommended: hub
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca04240aacfeef74019337510ac607062c036bd159c8a932bf6ca87073f38212
+- attachment: DEV-1080-before.1e1491ff0c5c70a4bdfd892869544edf.png
+- attachment: DEV-1080-after.85143ae1f4f2bd66bbae405f85d9bea2.png
 description: 'Found: the owner reported 2026-12-05 (STAF-61, answer from INBOX-2802 on standards.pyxzl.net) that the link to STAF-61 in the lotar web UI inbox is broken and loads nothing. STAF lives in the staff repo (/Users/mallox/Development/staff/.tasks), served elsewhere than the inbox. Check: open INBOX-2802 in the inbox web UI, follow the STAF-61 link. Done: the link opens STAF-61 (on the server that serves the staff tickets, or the inbox shows it).'
 tags:
 - health
+- ui
 custom_fields:
   finding: owner-report:inbox-ticket-link
 history:
@@ -30,3 +81,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca04240aacfeef74019337510ac607062c036bd159c8a932bf6ca87073f38212
+- at: 2026-12-06T21:03:31.389411+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, ui
+- at: 2026-12-06T21:03:31.556933+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1080-before.1e1491ff0c5c70a4bdfd892869544edf.png
+- at: 2026-12-06T21:03:31.619277+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1080-after.85143ae1f4f2bd66bbae405f85d9bea2.png
+- at: 2026-12-06T21:03:39.304165+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:03:39.894366+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-997"]}'
+- at: 2026-12-06T21:03:44.535062+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:04:01.049364+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

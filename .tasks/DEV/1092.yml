@@ -1,14 +1,16 @@
 title: 'Agent queue: after a usage_fallback entry hits its usage limit, the retry skips every entry until that one resets'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T04:15:55.660880+00:00
-modified: 2026-12-06T04:15:57.418739+00:00
+modified: 2026-12-06T21:04:15.245446+00:00
 relationships:
   related:
   - DEV-1085
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f2e595b035fffd34f35685b72819927a1fc8c36cb6464efe1fc30dff87b17ba
 description: |-
   Found in the review of DEV-1085. A job on a fallback that stops on that provider's usage limit retries with `fallback_not_before` set to that provider's reset. `entry_route` (`agent_queue_service.rs:2265`) and `process_pending_queue` (`agent_job_service.rs:8539`) then allow no fallback at all until then, so with `usage_fallback: [gemini, codex]` a job that hit Gemini's limit waits on its held own provider instead of moving to Codex. The ticket asked: "A held fallback is skipped instead of making the job wait, unless every entry is held or full."
 
@@ -23,3 +25,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T21:04:12.495033+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T21:04:15.245446+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f2e595b035fffd34f35685b72819927a1fc8c36cb6464efe1fc30dff87b17ba

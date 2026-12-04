@@ -199,7 +199,8 @@ impl ReleaseService {
         if !Release::path_for_id(tasks_root, id).exists() {
             return Err(LoTaRError::ReleaseNotFound(id));
         }
-        crate::storage::safety::with_storage_lock(&dir, RELEASE_LOCK_NAME, || {
+        let mut shipped = false;
+        let outcome = crate::storage::safety::with_storage_lock(&dir, RELEASE_LOCK_NAME, || -> LoTaRResult<(ReleaseRecord, bool)> {
             let current = Self::get(tasks_root, id)?.release;
             let mut next = current.clone();
             if let Some(version) = patch.version.as_deref() {
@@ -231,8 +232,30 @@ impl ReleaseService {
             });
             next.modified = Some(now);
             crate::storage::safety::atomic_write_file(&Release::path_for_id(tasks_root, id), &next.to_yaml()?)?;
+            shipped = current.released_at.is_none() && next.released_at.is_some();
             Ok((ReleaseRecord { id, release: next }, true))
-        })
+        })?;
+        if shipped {
+            Self::fire_released(tasks_root, &outcome.0);
+        }
+        Ok(outcome)
+    }
+
+    /// Fire `released` on each ticket of a release that just shipped
+    /// (DEV-1038); deleted and archived tickets are skipped.
+    fn fire_released(tasks_root: &Path, record: &ReleaseRecord) {
+        let mut storage = Storage::new(tasks_root);
+        let vars = [
+            ("release.id", record.id.to_string()),
+            ("release.version", record.release.version.clone()),
+            ("release.label", record.release.label.clone().unwrap_or_default()),
+            ("release.released_at", record.release.released_at.clone().unwrap_or_default()),
+        ];
+        for (_, task) in Self::tasks_in(&storage, record.id) {
+            if !task.archived && task.deleted_at.is_none() {
+                crate::hooks::fire_task_event(&mut storage, crate::hooks::TaskEvent::Released, &task, None, &vars);
+            }
+        }
     }
 
     /// Mark a release as released at `at` (default now).

@@ -1378,7 +1378,9 @@ pub struct AutomationSimulateRequest {
     /// The task ID to simulate against
     pub ticket_id: String,
     /// The event to simulate. Canonical names: "created", "updated",
-    /// "assigned", "commented", "sprint_changed", "release_changed", "job_started",
+    /// "assigned", "commented", "sprint_changed", "release_changed", "archived",
+    /// "unarchived", "deleted", "restored", "moved", "sprint_started",
+    /// "sprint_closed", "released", "job_started",
     /// "job_completed", "job_failed", "job_cancelled", "job_paused", "manual",
     /// "unblocked". Matching
     /// is case-insensitive and legacy aliases are accepted ("job_start",

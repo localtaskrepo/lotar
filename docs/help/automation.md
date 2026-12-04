@@ -257,6 +257,11 @@ Actions define what happens at different points in the automation lifecycle:
 - `commented`: when a comment is added to the task
 - `sprint_changed`: when the task's sprint memberships change
 - `release_changed`: when the task's releases change
+- `archived`: before the task moves into the read-only `@archive` folder, so the rule's actions can still change it; `unarchived`: after it leaves the folder
+- `deleted`: before the task is deleted, soft or hard (`--hard`), so the rule's actions can still change it; a task that is already deleted fires nothing again; `restored`: after a deleted task is restored
+- `moved`: after the task moved to another project, on its new ID; `${{previous.id}}` is the old ID
+- `sprint_started` / `sprint_closed`: on each task of a sprint when the sprint starts or closes (`actual.started_at` / `actual.closed_at` set where empty: `lotar sprint start`, `lotar sprint close`, a sprint update), with the sprint in `${{sprint.*}}`
+- `released`: on each task of a release when the release goes out (`released_at` set where empty), with the release in `${{release.*}}`
 - `job_started`: when an agent job begins
 - `job_completed`: when an agent job succeeds
 - `job_failed`: when an agent job fails
@@ -267,6 +272,8 @@ Actions define what happens at different points in the automation lifecycle:
 - `start`: legacy catch-all that fires on every matching task change, after the specific hook
 
 Older files may use `job_start`, `complete`/`success`, `error`/`failure` and `cancel` for the job hooks; they still work.
+
+The sprint and release events skip tasks that are deleted or archived. These events check `when` on the task as it is, like `commented` and `unblocked`; a failing rule is reported and doesn't stop the archive, delete, move or sprint change. A no-op (archiving an archived task, deleting a deleted one, restoring an active one, a `--dry-run` move, creating a sprint or release that is already started or released, a new `released_at` on a released release) fires nothing.
 
 A status or assignee someone sets while the job runs (an agent handing the ticket back, for example) is the job's outcome: it replaces the `set.status`/`set.assignee` of the `job_completed`, `job_failed` and `job_cancelled` rules, whose other actions still run. A hand-back to an agent-named reporter (`claude`, `codex`) is dropped when one of these rules sets an assignee. Applied when the job ends, the outcome fires the `updated` and `assigned` rules like any other change. A ticket that was reassigned while the job ran (by a rule started with `lotar automation run`, for example) runs none of these end rules. See [Status and assignee during a job](agent.md#status-and-assignee-during-a-job).
 
@@ -523,10 +530,12 @@ Available variables:
 | Prefix | Variables |
 |--------|-----------|
 | `ticket.*` | `id`, `title`, `status`, `priority`, `type`, `assignee`, `reporter`, `description`, `due_date`, `effort`, `tags`, `open_questions` (the count of open questions), `field:<name>` |
-| `previous.*` | Same as `ticket.*` but for the pre-change state (available on the update-derived hooks `updated`, `assigned`, `sprint_changed`, `release_changed`, and the legacy `start`, which also covers task creation where no prior state exists; not available on `commented` or job hooks) |
+| `previous.*` | Same as `ticket.*` but for the pre-change state (available on the update-derived hooks `updated`, `assigned`, `sprint_changed`, `release_changed`, `moved`, and the legacy `start`, which also covers task creation where no prior state exists; not available on `commented` or job hooks) |
 | `comment.*` | `text`, `author` (available on `commented` events; `author` is empty for a comment without one) |
 | `agent.*` | `job_id`, `runner`, `profile`, `provider` (the profile's `provider`, else its runner), `worktree_path`, `worktree_branch` (available on job events); after a job ends also `usage`, `cost_usd`, `input_tokens`, `output_tokens`, `turns` when the agent reported them |
 | `unblocked.*` | `by` (the prerequisites with their titles: `DEV-1 (Docs), DEV-2 (Release v1.4.0)`) and `ids` (`DEV-1,DEV-2`), on `unblocked` events |
+| `sprint.*` | `id`, `label`, `started_at`, `closed_at`, on `sprint_started` and `sprint_closed` events |
+| `release.*` | `id`, `version`, `label`, `released_at`, on `released` events |
 
 Lists take a selector in square brackets. `[*]` joins every item with ", ", a number picks one item (`[0]` is the first, `[-1]` the last), and `.field` reads a field of each item:
 
@@ -602,9 +611,9 @@ automation:
 
 ## Execution and composition semantics
 
-- Rules run in file order. A matching rule fires its event hook(s) (`created`, `updated`, `assigned`, `sprint_changed`, `release_changed`, `commented`, `unblocked`, or the job hooks) and then the legacy `start` catch-all. Each action is committed before the next one applies.
+- Rules run in file order. A matching rule fires its event hook(s) (`created`, `updated`, `assigned`, `sprint_changed`, `release_changed`, `commented`, `unblocked`, the archive, delete, move, sprint and release hooks, or the job hooks) and then the legacy `start` catch-all. Each action is committed before the next one applies.
 - Reference changes (link/code/file/attachment/platform attach and detach, including uploads, removals, and sync-linked platform references) dispatch the `updated` event with the previous/current task pair. Reference values are not part of the condition vocabulary, so the change set is empty: bare `on.updated` rules and the legacy `start` catch-all fire once per changed operation. Conditions keep their normal semantics — change-dependent predicates (the `changes` group, short-form field conditions, and custom-field conditions, which all require the named field to have changed) cannot match an empty change set and stay silent, while current-state predicates such as `sprint` conditions and date-window checks (`before`/`within`/`older_than` on `due_date`) still evaluate the task as it is and can fire. No-op reference operations (the value was already present or absent) dispatch nothing. Comments written by the automation `comment` action never re-dispatch `on.commented`.
-- A rule's own actions (`set`, `add`, `remove`, `comment`) fire no `created`, `updated`, `assigned`, `sprint_changed`, `release_changed` or `commented` rules, so rules can't loop; only `unblocked` fires when a rule's `set` closes a prerequisite. Changes from people and agents fire them: the CLI, the web UI, REST, MCP, and the status and assignee an agent set during its job, when the job ends ([Status and assignee during a job](agent.md#status-and-assignee-during-a-job)).
+- A rule's own actions (`set`, `add`, `remove`, `comment`, `archive`) fire no `created`, `updated`, `assigned`, `sprint_changed`, `release_changed`, `commented`, `archived` or `unarchived` rules, so rules can't loop; only `unblocked` fires when a rule's `set` closes a prerequisite. Changes from people and agents fire them: the CLI, the web UI, REST, MCP, and the status and assignee an agent set during its job, when the job ends ([Status and assignee during a job](agent.md#status-and-assignee-during-a-job)).
 - Every action composes against the task's latest persisted state: tag and relationship `add`/`remove` operations from earlier rules and hooks accumulate instead of overwriting each other, and `set.custom_fields` writes only the listed keys (existing keys keep their values; writing the same key twice keeps the last write).
 - Explicit replacement still wins: `set.tags`/`set.labels` replaces the whole tag list, and scalar `set` fields overwrite. When several rules set the same field, the last rule in file order wins. Within a single action, `set` applies before `add`, which applies before `remove`.
 - Conditions, template variables (`ticket.*`, `previous.*`, `comment.*`), and assignee alias tokens resolve against the task as it was when the event fired, not against values written by earlier actions in the same dispatch.
@@ -701,7 +710,7 @@ For the change events (`created`, `updated`, `assigned`, `sprint_changed`, `rele
 
 The preview applies the matched actions the same way a real run would, without writing anything: every `set` field (including due date, effort, custom fields and the `labels` alias), templates built from the ticket's current values, `@me`/`@reporter`/`@assignee`/`@assignee_or_reporter`/`@least_busy` assignees, and case-insensitive tag adds and removes. A few things can only be known when the rule actually runs; the preview lists them as warnings instead of guessing:
 
-- Template values from the triggering event (`${{previous.*}}`, `${{comment.*}}`, `${{agent.*}}`) stay unexpanded. For `unblocked`, `${{unblocked.*}}` shows the ticket's current prerequisites.
+- Template values from the triggering event (`${{previous.*}}`, `${{comment.*}}`, `${{agent.*}}`, `${{sprint.*}}`, `${{release.*}}`) stay unexpanded. The archive, delete, move, sprint and release events match `when` on the ticket as it is. For `unblocked`, `${{unblocked.*}}` shows the ticket's current prerequisites.
 - `@round_robin` and `@random` assignees are shown as the token (previewing round robin would advance the real rotation).
 - Unknown status, priority or type values are reported as skipped.
 - Sprint additions and removals, comments and run commands are listed as actions but not applied to the previewed task.
