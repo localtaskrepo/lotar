@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T18:33:05.714038+00:00
-modified: 2026-12-06T20:22:37.885982+00:00
+modified: 2026-12-06T20:47:49.804539+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -202,6 +202,12 @@ comments:
 - date: 2026-12-06T20:21:57.372634+00:00
   author: automation
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T20:47:42.177047+00:00
+  author: claude
+  text: 'Not needed (owner 2026-12-06, standards STD-655 picker: "Retire dyson, gate 12 (Recommended)"): dyson is no longer an agent host, so no host needs its own limit. Taken out of the queue; closed without a change.'
+- date: 2026-12-06T20:47:49.804539+00:00
+  author: claude
+  text: 'Correction to #11: DEV-1101 was already merged (9e4f0ad5b) before the owner''s decision, so nothing is closed without a change. It stays as merged and ships with v0.16.10 (DEV-1107): host jobs counting against their own limit is right for any agent host; standards no longer configures dyson as one (STD-655).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ebd74ac7ce068959b334b304d61cef99d77498ba83db5d334e7dd85e281d4c3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab2efcd2780a6e6cd0e3e4cd5bf9f3fefc7b1d986e6adb3304cae790652e3e49
@@ -434,3 +440,11 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1021"]}'
+- at: 2026-12-06T20:47:42.177047+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:47:49.804539+00:00
+  actor: claude
+  changes:
+  - field: comment_added

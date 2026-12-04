@@ -24,6 +24,10 @@ pub fn install_hooks() {
 }
 
 impl TaskHooks for AgentHooks {
+    fn prepare_update_check(&self, storage: &Storage, task_id: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+        AutomationService::prepare_update_check(storage, task_id)
+    }
+
     fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig) {
         let _ = AutomationService::apply_task_update(storage, previous, task, config);
     }

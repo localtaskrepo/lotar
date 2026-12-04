@@ -74,6 +74,7 @@ Supported combinators:
 - `current`: conditions on the task as it is now
 - `comment`: conditions on the comment of a `commented` event
 - `job`: conditions on the agent job of a job event
+- `work`: whether the ticket's commits are on main (see [Work conditions](#work-conditions))
 
 A field condition can also test the value with a regular expression, e.g. `title: { matches: '^\[ops\]' }`. Patterns use the same syntax as [search text](list.md#search-text); an invalid pattern is rejected when the rules are saved through LoTaR.
 
@@ -235,6 +236,10 @@ when:
 
 `lotar automation simulate` has no job to check, so a `job` condition doesn't match there.
 
+### Work conditions
+
+`work: { landed: false }` matches a ticket whose work isn't on main yet; `landed: true` matches one whose work is. The ticket's work is its agent branch (`agent/<ID>`, while it exists) and the commits of its newest hand-off comment (`--commit`). A commit counts as landed when main has it or the same change, so a rebased or cherry-picked merge counts too, and so does a branch whose remaining changes main already removed. Hashes the repository doesn't have, such as a commit in another repo, are skipped. A ticket without work matches `landed: true`; outside a git repository, or when git fails, `work` matches neither, so a [refusal](#refusing-a-change) built on it lets the change through. It looks at the ticket as it is now and runs git, so LoTaR checks it after a rule's other conditions.
+
 ### Special assignee placeholders
 
 - `@agent`: any configured agent profile
@@ -247,6 +252,7 @@ Actions define what happens at different points in the automation lifecycle:
 
 - `created`: when the task is created
 - `updated`: when the task changes
+- `updating`: before a change is saved; its only action is `refuse` (see [Refusing a change](#refusing-a-change))
 - `assigned`: when the task's assignee changes
 - `commented`: when a comment is added to the task
 - `sprint_changed`: when the task's sprint memberships change
@@ -264,7 +270,7 @@ Older files may use `job_start`, `complete`/`success`, `error`/`failure` and `ca
 
 A status or assignee someone sets while the job runs (an agent handing the ticket back, for example) is the job's outcome: it replaces the `set.status`/`set.assignee` of the `job_completed`, `job_failed` and `job_cancelled` rules, whose other actions still run. A hand-back to an agent-named reporter (`claude`, `codex`) is dropped when one of these rules sets an assignee. Applied when the job ends, the outcome fires the `updated` and `assigned` rules like any other change. A ticket that was reassigned while the job ran (by a rule started with `lotar automation run`, for example) runs none of these end rules. See [Status and assignee during a job](agent.md#status-and-assignee-during-a-job).
 
-Actions support `set`, `add`, `remove`, `comment`, `run`, `agent`, `tell_agent`, and `archive`.
+Actions support `set`, `add`, `remove`, `comment`, `run`, `agent`, `tell_agent`, and `archive`; `updating` supports only `refuse`.
 
 ```yaml
 on:
@@ -294,6 +300,7 @@ on:
 - `note`: add a line to the ticket's event log, outside git, instead of a comment in the ticket file (see [Comments and the event log](#comments-and-the-event-log)). Takes the same `${{...}}` variables as `comment`; a rule with both writes both.
 - `agent`: `model`, `effort` and `prompt` for the agent job this action starts by assigning the ticket to an agent profile (see below)
 - `tell_agent`: a message for the ticket's agent, queued to its running job or starting the agent (see [Telling the ticket's agent](#telling-the-tickets-agent))
+- `refuse`: only on `updating`: turn the change down with this text (see [Refusing a change](#refusing-a-change))
 - `archive`: `true` moves the task into its project's `@archive` folder, `false` brings it back (see `lotar task archive`). It runs after every other part of the action, because archived tasks are read-only. To archive tasks some time after they finish, use a manual rule run from cron (below), or `lotar task archive --select 'status:done -recent:30d'`.
 
 ```yaml
@@ -563,6 +570,35 @@ automation:
 - To limit pushes to one project, such as an inbox project where everything that needs you lands, put the rule in that project's `automation.yml`, or use `created` instead of `assigned` there.
 - The push is sent by whichever process makes the change (the CLI, `lotar serve`, an agent job), on that machine.
 - For one digest instead of a push per ticket, leave out the rule and send the list from cron ([Running rules on a schedule](#running-rules-on-a-schedule)): `0 9 * * * cd /path/to/repo && lotar list assignee:mallox -status:done | curl -fsS -H "Title: Waiting for you" --data-binary @- "https://ntfy.sh/$(cat ~/.config/ntfy-topic)"`.
+
+## Refusing a change
+
+An `updating` rule runs before a change is saved. When it matches, `refuse` turns the change down: nothing is saved, and the caller gets the rule's text with its name, such as `DEV-12's work isn't on main yet (automation rule 'Work on main first')`. Every change goes through it: the CLI, the web UI, REST, MCP, a rule's own `set`, and the status an agent job ends with. Its conditions see the change like an `updated` rule does: `status: Done` matches a change to Done, and `${{previous.*}}` is the ticket before it. A refusal rule takes no other action, and `refuse` works on no other hook; saving the rules or `lotar config validate` says so.
+
+These two rules keep a ticket open until its work is on main and its live step ran (a deploy script tags the ticket `live-pending` at the merge and removes the tag when the step passed; it has to remove the tag before it sets Done):
+
+```yaml
+automation:
+  rules:
+    - name: Work on main first
+      when:
+        all:
+          - status: Done
+          - work: { landed: false }
+      on:
+        updating:
+          refuse: "${{ticket.id}}'s work isn't on main yet: merge it first."
+    - name: Live step first
+      when:
+        all:
+          - status: Done
+          - current: { tags: { any: [live-pending] } }
+      on:
+        updating:
+          refuse: "${{ticket.id}} waits for its live step."
+```
+
+`lotar automation simulate` and **Run now** don't run refusal rules; `lotar automation run` doesn't either, but the changes it makes are checked like any other.
 
 ## Execution and composition semantics
 

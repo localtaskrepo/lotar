@@ -1,11 +1,10 @@
 title: 'Commits only on this Mac: branches'
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix-light'
 created: 2026-12-05T18:14:28.294117+00:00
-modified: 2026-12-06T18:18:04.540063+00:00
+modified: 2026-12-06T20:46:54.853090+00:00
 relationships:
   related:
   - DEV-664
@@ -29,6 +28,17 @@ comments:
     ## Done when
 
     git log <branch> --not --remotes is empty for each branch it lists: the commits are pushed, merged or on a branch with its worktree.
+- date: 2026-12-06T20:46:49.751071+00:00
+  author: claude
+  text: |-
+    Pushed the two backup branches to origin; `[unpushed:branches]` is gone.
+
+    - Cause: `backup/DEV-978-pre-rework-d7216cde4` (3) and `backup/DEV-1002-mac-31ed6c62f` (1) were local-only safety copies made before a rework/rebase. Their patches differ from main's versions (`e165e1dba`, `54d9aab1d`, `5585548ea`), so the check counts them.
+    - DEV-830 only handled `main`; backups made later recur each time. Deleting them would discard unsaved history, so I pushed them instead (`git push origin <both branches>`).
+    - Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` shows no `unpushed` line.
+    - Future backup branches need a push when created; not changed here.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6595e2d633a20ca06d89c2dfbfb9b726c8556ec45d58399470f91a0e2295ffda
 description: |-
   3 commits on no remote, only on this Mac: backup/DEV-978-pre-rework-d7216cde4 3 (git log <branch> --not --remotes)
 
@@ -64,3 +74,26 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T20:44:53.668533+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T20:44:55.770909+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6595e2d633a20ca06d89c2dfbfb9b726c8556ec45d58399470f91a0e2295ffda
+- at: 2026-12-06T20:46:49.751071+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:46:54.853090+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-light'

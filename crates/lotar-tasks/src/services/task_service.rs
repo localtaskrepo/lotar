@@ -53,6 +53,14 @@ impl Drop for MentionLinkingPaused {
 
 pub struct TaskService;
 
+/// What an update looked up before it takes the task locks (DEV-815).
+#[derive(Clone, Copy)]
+struct BeforeLocks<'a> {
+    cache: &'a std::rc::Rc<crate::services::relationships::RelationshipCache>,
+    /// Automation's refusal check, with what it asked git (DEV-955).
+    update_check: Option<&'a dyn crate::hooks::UpdateCheck>,
+}
+
 #[derive(Debug, Clone)]
 pub struct TaskUpdateContext {
     /// Answer to validate and publish with its option fields in the same transaction.
@@ -1148,10 +1156,22 @@ impl TaskService {
             let current = TaskId::parse(&current).map_or(current, |parsed| parsed.canonical());
             Self::warm_sprint_moves(storage, &cache, Some(&current));
         }
+        // Automation's refusal check asks git now: not under the locks (DEV-815).
+        let update_check = Self::follow_moves(storage, id, None).ok().and_then(|(current, _)| {
+            crate::hooks::get().prepare_update_check(storage, &TaskId::parse(&current).map_or(current.clone(), |parsed| parsed.canonical()))
+        });
         let (attempt_storage, attempt_deferred) = (&mut *storage, &mut deferred);
         let mut receipt = crate::services::relationships::with_cache(&cache, move |cache| {
             *attempt_deferred = None;
-            Self::update_composed_inner(attempt_storage, id, patch.clone(), context.clone(), relationship_delta.as_ref(), attempt_deferred, cache)
+            Self::update_composed_inner(
+                attempt_storage,
+                id,
+                patch.clone(),
+                context.clone(),
+                relationship_delta.as_ref(),
+                attempt_deferred,
+                BeforeLocks { cache, update_check: update_check.as_deref() },
+            )
         })?;
         if let Some(outcome) = deferred {
             if answering {
@@ -1182,8 +1202,9 @@ impl TaskService {
         context: TaskUpdateContext,
         relationship_delta: Option<F>,
         deferred: &mut Option<crate::api_types::JobOutcome>,
-        cache: &std::rc::Rc<crate::services::relationships::RelationshipCache>,
+        before_locks: BeforeLocks<'_>,
     ) -> LoTaRResult<TaskUpdateReceipt> {
+        let BeforeLocks { cache, update_check } = before_locks;
         let expected_modified = context.expected_modified;
         let (id, _) = Self::follow_moves(storage, id, None)?;
         let id = id.as_str();
@@ -1566,6 +1587,20 @@ impl TaskService {
             let sprint_lookup = Self::load_sprint_lookup(storage);
             let dto = Self::to_dto(&canonical, effective_existing, Some(&sprint_lookup), &config, Timestamp::now());
             return Ok(TaskUpdateReceipt { dto, changed: false, deferred: None });
+        }
+
+        // Automation may refuse the update before it is saved (DEV-955), for
+        // every caller alike, rules' own updates included.
+        if let Some(update_check) = update_check {
+            let before_and_after = || {
+                let sprint_lookup = Self::load_sprint_lookup(storage);
+                let now = Timestamp::now();
+                (
+                    Self::to_dto(&canonical, existing.clone(), Some(&sprint_lookup), &config, now),
+                    Self::to_dto(&canonical, t.clone(), Some(&sprint_lookup), &config, now),
+                )
+            };
+            update_check.check(storage, &before_and_after, &config)?;
         }
 
         let modified = time::now_rfc3339();

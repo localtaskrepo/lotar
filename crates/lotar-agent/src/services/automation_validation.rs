@@ -52,6 +52,20 @@ pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> 
         // Started on purpose (DEV-241)
         validate_action(rule.on.manual.as_ref(), (&name, "manual"), config, &mut result);
         validate_action(rule.on.unblocked.as_ref(), (&name, "unblocked"), config, &mut result);
+        // Before an update is saved (DEV-955): `refuse` there and only there.
+        validate_action(rule.on.updating.as_ref(), (&name, "updating"), config, &mut result);
+        let updating = rule.on.updating.as_ref();
+        if let Some(action) = updating
+            && (action.refuse.is_none() || *action != (AutomationAction { refuse: action.refuse.clone(), ..AutomationAction::default() }))
+        {
+            result.add_error(ValidationError::error(Some("automation".to_string()), format!("Rule '{name}' (updating): its only action is refuse.")));
+        }
+        if rule.on.actions().any(|action| action.refuse.is_some() && !updating.is_some_and(|updating| std::ptr::eq(action, updating))) {
+            result.add_error(ValidationError::error(
+                Some("automation".to_string()),
+                format!("Rule '{name}': refuse works only on updating, before the update is saved."),
+            ));
+        }
     }
     result
 }

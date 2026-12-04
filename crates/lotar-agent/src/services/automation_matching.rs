@@ -244,6 +244,15 @@ pub(crate) fn current_fields(rule: &AutomationRule) -> Vec<String> {
     out.into_iter().collect()
 }
 
+/// Whether `rule` has a `work` condition, which asks git (DEV-955).
+pub(crate) fn has_work_condition(rule: &AutomationRule) -> bool {
+    fn walk(group: &AutomationConditionGroup) -> bool {
+        group.work.is_some()
+            || group.all.iter().flatten().chain(group.any.iter().flatten()).chain(group.not.as_deref()).chain(group.current.as_deref()).any(walk)
+    }
+    rule.when.as_ref().is_some_and(walk)
+}
+
 /// Whether `rule` has a condition on the comment of a `commented` event.
 pub(crate) fn has_comment_condition(rule: &AutomationRule) -> bool {
     fn walk(group: &AutomationConditionGroup) -> bool {
@@ -285,6 +294,21 @@ fn is_top_level_custom(field: &str) -> bool {
 pub(crate) struct MatchState {
     pub active_sprints: Vec<u32>,
     pub releases: Vec<crate::services::release_service::ReleaseRecord>,
+    /// How `work` conditions learn whether the ticket's work landed.
+    pub work_landed: WorkLanded,
+}
+
+/// Where a `work: { landed }` condition gets its answer (DEV-955).
+#[derive(Debug, Clone, Default)]
+pub(crate) enum WorkLanded {
+    /// Nobody can say: the condition doesn't match.
+    #[default]
+    Unknown,
+    /// Ask git in this tasks directory's repository.
+    Ask(std::path::PathBuf),
+    /// Found out before the task locks were taken, as git must not run
+    /// under them (DEV-815).
+    Known(Option<bool>),
 }
 
 pub(crate) fn matches_rule(
@@ -364,6 +388,17 @@ fn matches_group(
     }
 
     if !matches_custom_fields(&group.custom_fields, current, changes, mode) {
+        return false;
+    }
+
+    // Last: it asks git (DEV-955).
+    if let Some(landed) = group.work.as_ref().and_then(|work| work.landed)
+        && match &state.work_landed {
+            WorkLanded::Unknown => None,
+            WorkLanded::Ask(tasks_dir) => crate::services::agent_job_service::ticket_work_landed(tasks_dir, config, &current.id, &current.comments),
+            WorkLanded::Known(known) => *known,
+        } != Some(landed)
+    {
         return false;
     }
 

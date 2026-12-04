@@ -1,0 +1,184 @@
+//! DEV-955: an `updating` rule with `refuse` turns an update down before it
+//! is saved, from the CLI and from other rules alike: Done waits for the
+//! ticket's work to be on main (`work: { landed: false }`) and for its live
+//! step (`live-pending`). Tickets without work, and landed work, rebased
+//! included, still close.
+use serde_json::Value;
+use std::path::Path;
+use std::process::Command;
+
+use crate::common;
+use common::TestFixtures;
+
+const RULES: &str = r#"automation:
+  rules:
+    - name: Work on main first
+      when:
+        all:
+          - status: Done
+          - work: { landed: false }
+      on:
+        updating:
+          refuse: "${{ticket.id}}'s work isn't on main yet"
+    - name: Live step first
+      when:
+        all:
+          - status: Done
+          - current: { tags: { any: [live-pending] } }
+      on:
+        updating:
+          refuse: "${{ticket.id}} waits for its live step"
+    - name: Close on request
+      when:
+        comment: { answer: close }
+      on:
+        commented:
+          set: { status: Done }
+"#;
+
+fn lotar(dir: &Path, args: &[&str]) -> std::process::Output {
+    common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", "mallox").args(args).output().unwrap()
+}
+
+fn run(dir: &Path, args: &[&str]) -> String {
+    let out = lotar(dir, args);
+    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let output = Command::new("git").args(args).current_dir(dir).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").output().expect("git");
+    assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8_lossy(&output.stdout).trim().to_string()
+}
+
+/// A repository whose main checkout holds `.tasks`, with the rules above.
+fn repo() -> TestFixtures {
+    common::require_git();
+    let tf = TestFixtures::new();
+    let root = tf.get_temp_path();
+    git(root, &["init", "-q"]);
+    for (key, value) in [("user.name", "Tests"), ("user.email", "tests@example.com"), ("commit.gpgsign", "false")] {
+        git(root, &["config", key, value]);
+    }
+    std::fs::write(root.join(".gitignore"), ".tasks/\n").unwrap();
+    git(root, &["add", ".gitignore"]);
+    git(root, &["commit", "-qm", "Initial commit"]);
+    std::fs::write(tf.tasks_root.join("config.yml"), "default:\n  project: QA\nissue:\n  states: [Todo, InProgress, Done]\n").unwrap();
+    std::fs::write(tf.tasks_root.join("automation.yml"), RULES).unwrap();
+    tf
+}
+
+fn add(dir: &Path, title: &str) -> String {
+    let created: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", title])).unwrap();
+    created["task"]["id"].as_str().unwrap().to_string()
+}
+
+fn status(dir: &Path, id: &str) -> String {
+    let task: Value = serde_json::from_str(&run(dir, &["--format", "json", "show", id])).unwrap();
+    let task = task.get("task").unwrap_or(&task);
+    task["status"].as_str().unwrap().to_string()
+}
+
+/// `lotar status <id> Done` fails with `reason` and leaves the status.
+fn refused(dir: &Path, id: &str, reason: &str) {
+    let before = status(dir, id);
+    let out = lotar(dir, &["status", id, "Done"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "Done should be refused: {}", String::from_utf8_lossy(&out.stdout));
+    assert!(stderr.contains(reason), "{stderr}");
+    assert_eq!(status(dir, id), before);
+}
+
+/// A commit on `branch`, made from main, that main doesn't have.
+fn commit_on(root: &Path, branch: &str, file: &str) -> String {
+    git(root, &["checkout", "-q", "-b", branch]);
+    std::fs::write(root.join(file), format!("{file}\n")).unwrap();
+    git(root, &["add", file]);
+    git(root, &["commit", "-qm", &format!("Add {file}")]);
+    let commit = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "-q", "-"]);
+    commit
+}
+
+#[test]
+fn a_ticket_without_work_closes() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Answer a question");
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+#[test]
+fn done_waits_for_the_agent_branch_and_a_rebased_merge_counts() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let commit = commit_on(dir, &format!("agent/{id}"), "feature.txt");
+    refused(dir, &id, &format!("{id}'s work isn't on main yet (automation rule 'Work on main first')"));
+
+    // Landed rebased: main gets the change as a new commit.
+    std::fs::write(dir.join("other.txt"), "other\n").unwrap();
+    git(dir, &["add", "other.txt"]);
+    git(dir, &["commit", "-qm", "Other work"]);
+    git(dir, &["cherry-pick", &commit]);
+    assert_ne!(git(dir, &["rev-parse", "HEAD"]), commit);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+#[test]
+fn done_waits_for_the_commits_of_the_newest_hand_off() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Fix");
+    let commit = commit_on(dir, "elsewhere", "fix.txt");
+    // A hash this repository doesn't have doesn't count.
+    run(dir, &["comment", &id, "--commit", "0123abc: in another repository", "Earlier hand-off"]);
+    run(dir, &["comment", &id, "--commit", &format!("{commit}: Add fix.txt"), "Hand-off"]);
+    refused(dir, &id, "isn't on main yet");
+
+    git(dir, &["merge", "-q", "--ff-only", "elsewhere"]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+#[test]
+fn done_waits_for_the_live_step_also_from_a_rule() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Deployed change");
+    run(dir, &["task", "edit", &id, "--tag", "live-pending"]);
+    refused(dir, &id, &format!("{id} waits for its live step"));
+
+    // A rule's own update is refused the same way.
+    run(dir, &["comment", &id, "--question", "Close it?", "--option", "close: Close", "--option", "keep: Keep"]);
+    let _ = lotar(dir, &["comment", &id, "--answer", "close"]);
+    assert_eq!(status(dir, &id), "Todo");
+
+    // Other changes go through, and Done once the live step ran.
+    run(dir, &["status", &id, "InProgress"]);
+    run(dir, &["task", "edit", &id, "--untag", "live-pending"]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+#[test]
+fn config_validate_keeps_refuse_on_updating() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let out = lotar(dir, &["config", "validate"]);
+    assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+
+    std::fs::write(
+        tf.tasks_root.join("automation.yml"),
+        "automation:\n  rules:\n    - name: Wrong hook\n      on:\n        updated:\n          refuse: x\n    - name: Wrong action\n      on:\n        updating:\n          refuse: x\n          comment: x\n",
+    )
+    .unwrap();
+    let out = lotar(dir, &["config", "validate"]);
+    let report = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    assert!(!out.status.success(), "{report}");
+    assert!(report.contains("Rule 'Wrong hook': refuse works only on updating"), "{report}");
+    assert!(report.contains("Rule 'Wrong action' (updating): its only action is refuse"), "{report}");
+}

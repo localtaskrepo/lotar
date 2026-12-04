@@ -3786,6 +3786,43 @@ fn commit_landed(repo_root: &std::path::Path, rev: &str, branch: &str) -> LoTaRR
     Ok(std::iter::once("HEAD").chain(candidates.lines()).any(|commit| merge_adds_nothing(repo_root, commit, rev)))
 }
 
+/// Whether the ticket's work is on the main checkout's branch (DEV-955):
+/// its agent branch and the commits its newest hand-off comment names
+/// (`--commit`), each landed as `commit_landed` says or superseded by a
+/// later commit of the ticket there. A commit the repository doesn't have
+/// (another repository's, or amended and gone) doesn't count, and a ticket
+/// with neither has nothing off main. `None`: no repository, or git failed.
+pub(crate) fn ticket_work_landed(
+    tasks_dir: &std::path::Path,
+    config: &ResolvedConfig,
+    ticket_id: &str,
+    comments: &[crate::types::TaskComment],
+) -> Option<bool> {
+    let repo_root = resolve_repo_root(tasks_dir)?;
+    let branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id));
+    let mut revs = Vec::new();
+    if branch_exists(&repo_root, &branch) {
+        revs.push(format!("refs/heads/{branch}"));
+    }
+    let handoff =
+        comments.iter().rev().filter(|comment| !comment.is_deleted()).find_map(|comment| comment.report.as_ref().filter(|report| !report.commits.is_empty()));
+    for commit in handoff.map(|report| report.commits.as_slice()).unwrap_or_default() {
+        let hash = commit.hash.trim();
+        if !hash.is_empty()
+            && hash.chars().all(|ch| ch.is_ascii_hexdigit())
+            && let Some(full) = rev_parse(&repo_root, &format!("{hash}^{{commit}}"))
+        {
+            revs.push(full);
+        }
+    }
+    for rev in revs {
+        if !commit_landed(&repo_root, &rev, &branch).ok()? && superseded_removal(&repo_root, &rev, ticket_id, &branch).is_none() {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+
 /// Whether the changes `branch` makes outside `excluded` (a path relative to
 /// the repository root) are in the checkout's current branch: merging the
 /// branch into HEAD, or into a commit since the fork that touched those

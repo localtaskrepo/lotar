@@ -10,7 +10,9 @@ use crate::config::validation::errors::ValidationResult;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use crate::services::agent_queue_service::{AgentQueueEntry, AgentQueueService};
-use crate::services::automation_matching::{ChangeSet, MatchMode, MatchState, UpdateMatch, current_fields, has_comment_condition, matches_rule, update_match};
+use crate::services::automation_matching::{
+    ChangeSet, MatchMode, MatchState, UpdateMatch, WorkLanded, current_fields, has_comment_condition, has_work_condition, matches_rule, update_match,
+};
 use crate::services::automation_validation::{parse_cooldown, validate_rules};
 use crate::services::sprint_service::SprintService;
 use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
@@ -410,6 +412,42 @@ impl AutomationService {
         }
 
         Ok(AutomationSetOutcome { updated: true, validation })
+    }
+
+    /// Prepare the check of an update of `task_id` (DEV-955): the first
+    /// matching `updating` rule with `refuse` turns the update down with its
+    /// text, so the CLI, the web UI, the REST API and other rules refuse
+    /// alike. Called before the task locks: whether the ticket's work landed
+    /// is found out here, from the task as it is, as git must not run under
+    /// them (DEV-815). `None` when no rule can refuse.
+    pub fn prepare_update_check(storage: &Storage, task_id: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+        let tasks_dir = storage.root_path.clone();
+        let project = crate::storage::TaskId::parse(task_id).map(|parsed| parsed.project).unwrap_or_default();
+        let project = (!project.is_empty()).then_some(project.as_str());
+        // A configuration or automation file that can't be read fails the
+        // update under the locks, as before.
+        let rules = match load_effective_automation(&tasks_dir, project, None) {
+            Ok((automation, _)) => automation
+                .automation
+                .rules()
+                .iter()
+                .filter_map(|rule| rule.on.updating.as_ref().and_then(|action| action.refuse.clone()).map(|text| (rule.clone(), text)))
+                .collect::<Vec<_>>(),
+            Err(err) => return Some(Box::new(RefusalCheck::Failed(err.to_string()))),
+        };
+        if rules.is_empty() {
+            return None;
+        }
+        let work_landed = if rules.iter().any(|(rule, _)| has_work_condition(rule)) {
+            let landed = resolve_config_for_project(&tasks_dir, project).ok().and_then(|config| {
+                let task = storage.get(task_id, project.unwrap_or_default())?;
+                crate::services::agent_job_service::ticket_work_landed(&tasks_dir, &config, task_id, &task.comments)
+            });
+            WorkLanded::Known(landed)
+        } else {
+            WorkLanded::Unknown
+        };
+        Some(Box::new(RefusalCheck::Rules { task_id: task_id.to_string(), rules, work_landed }))
     }
 
     pub fn apply_task_update(storage: &mut Storage, previous: Option<&TaskDTO>, current: &TaskDTO, config: &ResolvedConfig) -> LoTaRResult<()> {
@@ -1594,6 +1632,36 @@ fn resolve_config_for_project(tasks_dir: &Path, project: Option<&str>) -> LoTaRR
     crate::config::resolution::config_for_project(tasks_dir, project).map_err(|e| LoTaRError::ValidationError(e.to_string()))
 }
 
+/// The `updating` rules that refuse, with what they know from before the
+/// task locks (DEV-955).
+enum RefusalCheck {
+    Failed(String),
+    Rules { task_id: String, rules: Vec<(AutomationRule, String)>, work_landed: WorkLanded },
+}
+
+impl crate::hooks::UpdateCheck for RefusalCheck {
+    fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (TaskDTO, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()> {
+        let (task_id, rules, work_landed) = match self {
+            Self::Failed(err) => return Err(LoTaRError::ValidationError(format!("Failed to read the automation that checks this update: {err}"))),
+            Self::Rules { task_id, rules, work_landed } => (task_id, rules, work_landed),
+        };
+        let (previous, next) = before_and_after();
+        let changes = ChangeSet::new(Some(&previous), &next);
+        let state = MatchState { work_landed: work_landed.clone(), ..compute_active_sprint_ids(storage) };
+        let Some((rule, text)) = rules.iter().find(|(rule, _)| matches_rule(rule, &next, &changes, MatchMode::OnChange, config, &state)) else {
+            return Ok(());
+        };
+        let message = TemplateContext::from_task(&next).with_previous(Some(&previous)).expand(text);
+        let message = message.trim();
+        let rule_name = rule.name.as_deref().map(|name| format!("automation rule '{name}'")).unwrap_or_else(|| "an automation rule".to_string());
+        Err(LoTaRError::ValidationError(if message.is_empty() {
+            format!("{rule_name} refused the change to {task_id}")
+        } else {
+            format!("{message} ({rule_name})")
+        }))
+    }
+}
+
 fn compute_active_sprint_ids(storage: &Storage) -> MatchState {
     MatchState {
         active_sprints: match SprintService::list(storage) {
@@ -1601,6 +1669,7 @@ fn compute_active_sprint_ids(storage: &Storage) -> MatchState {
             Err(_) => Vec::new(),
         },
         releases: crate::services::release_service::ReleaseService::list(&storage.root_path).unwrap_or_default(),
+        work_landed: WorkLanded::Ask(storage.root_path.clone()),
     }
 }
 

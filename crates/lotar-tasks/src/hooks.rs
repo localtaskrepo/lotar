@@ -15,7 +15,19 @@ use crate::types::{OptionSet, TaskComment};
 use std::path::Path;
 use std::sync::OnceLock;
 
+/// An update's check, prepared before the task locks (DEV-955).
+pub trait UpdateCheck {
+    /// The update would turn the task into the second DTO
+    /// `before_and_after` builds: `Err` when an automation rule refuses it,
+    /// before anything is saved. Runs under the locks, without git.
+    fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (TaskDTO, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()>;
+}
+
 pub trait TaskHooks: Sync {
+    /// Prepare the check of an update of `task_id` before the task locks
+    /// are taken (DEV-955): what it needs from git it finds out now, as git
+    /// must not run under them (DEV-815). `None`: nothing can refuse it.
+    fn prepare_update_check(&self, storage: &Storage, task_id: &str) -> Option<Box<dyn UpdateCheck>>;
     /// A task was created (`previous` is `None`) or updated: run automation.
     fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig);
     /// A comment was added: fire `on.commented`.
@@ -41,6 +53,9 @@ pub trait TaskHooks: Sync {
 struct NoHooks;
 
 impl TaskHooks for NoHooks {
+    fn prepare_update_check(&self, _: &Storage, _: &str) -> Option<Box<dyn UpdateCheck>> {
+        None
+    }
     fn task_saved(&self, _: &mut Storage, _: Option<&TaskDTO>, _: &TaskDTO, _: &ResolvedConfig) {}
     fn comment_added(&self, _: &mut Storage, _: &TaskDTO, _: &TaskComment, _: &ResolvedConfig) {}
     fn dependents_unblocked(&self, _: &mut Storage, _: &TaskDTO, _: &TaskDTO) {}

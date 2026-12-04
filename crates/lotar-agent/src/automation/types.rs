@@ -118,6 +118,12 @@ pub struct AutomationRuleActions {
     /// reaches a done state (DEV-385).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unblocked: Option<AutomationAction>,
+
+    /// Checks an update before it is saved (DEV-955): a matching rule's
+    /// `refuse` turns the update down, from every surface alike. Its
+    /// conditions see the task as the update would leave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updating: Option<AutomationAction>,
 }
 
 impl AutomationRuleActions {
@@ -138,6 +144,7 @@ impl AutomationRuleActions {
             &self.job_paused,
             &self.manual,
             &self.unblocked,
+            &self.updating,
         ]
         .into_iter()
         .flatten()
@@ -170,6 +177,10 @@ pub struct AutomationConditionGroup {
     /// every event.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub questions: Option<AutomationQuestionsCondition>,
+    /// Whether the ticket's work is on the main checkout's branch
+    /// (DEV-955), on every event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<AutomationWorkCondition>,
     #[serde(default)]
     pub custom_fields: HashMap<String, AutomationFieldCondition>,
     #[serde(flatten)]
@@ -215,6 +226,16 @@ pub struct AutomationQuestionsCondition {
     /// `open: { gt: 0 }`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open: Option<AutomationCountCondition>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AutomationWorkCondition {
+    /// `false`: the ticket's agent branch or the commits of its newest
+    /// hand-off comment aren't on the main checkout's branch yet. `true`:
+    /// they are, or the ticket has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landed: Option<bool>,
 }
 
 /// A count: a number it must equal, or bounds.
@@ -360,6 +381,10 @@ pub struct AutomationAction {
     /// every other part of the action, since archived tasks are read-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub archive: Option<bool>,
+    /// Turns the update down with this text (DEV-955); only on `updating`.
+    /// Takes the same `${{...}}` templates as comments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refuse: Option<String>,
 }
 
 /// How the agent job started by an action's assignment should run. Each

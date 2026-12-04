@@ -1,11 +1,11 @@
 title: SSE filesystem-change test can pass on a startup snapshot
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-02T22:15:23.890094+00:00
-modified: 2026-12-05T20:41:11.922782+00:00
+modified: 2026-12-06T20:48:15.845642+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -330,9 +330,32 @@ comments:
     choice:
     - wait
     note: (answered in INBOX-2810)
+- date: 2026-12-06T20:47:17.168277+00:00
+  author: claude
+  text: |-
+    Wait is over: DEV-1017 landed, so the merge can run again.
+
+    - Answer read as "wait for DEV-1017" (the second answer corrects DEV-972; DEV-972 is Done too).
+    - DEV-1017 is Done and on `main` as `bc145201b`: it fixes the Preferences smoke failure that stopped this merge.
+    - Branch unchanged at `f34cd91ad`; no new commit needed.
+  report:
+    checks:
+    - command: none
+      result: not_run
+      reason: no code change, merge runs the full suites
+    next: 'Merge: rebase onto main and run the merge checks'
+- date: 2026-12-06T20:48:11.353976+00:00
+  author: claude
+  text: |-
+    Review: passed. Same diff as the earlier passed review (`f34cd91ad`); nothing new to block.
+
+    - Only `crates/lotar-lib/tests/web_api_integration_test.rs` changed (3+/2-): no project filter, so no synthetic startup `project_changed`; keeps `ready=1` wait and the `name == "DEMO"` check.
+    - Reran `cargo nextest run -p lotar-lib --test integration sse_project_changed` with `RUSTC_WRAPPER=`: passed.
+    - Not run: lint, full suites, smoke (the merge runs them). No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d7ec7e9391a0d5602bff2227513a8dec1b9cfedece59ed9c6766c7f73aa7ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a8816c63dcbaacc47ab700a09fa1adc9dd2bdb247db594a1a2710adb1f9897e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af65c81e946b1d987c7bcc37026fe64eeaa6a73296503f89df48253ee72ddaf2e
 description: |-
   ## Found
   `crates/lotar-lib/tests/web_api_integration_test.rs:1456` opens a filtered stream for an existing DEMO directory with `ready=1`. Under those conditions `crates/lotar-lib/src/web_server.rs:762` emits a synthetic `project_changed` inline and on the bus just after `ready`. Either copy can satisfy the assertion at line 1474 even when the watcher emits nothing. This was already possible on main before DEV-989.
@@ -659,3 +682,49 @@ history:
   actor: mallox
   changes:
   - field: comment_added
+- at: 2026-12-06T20:47:01.971677+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T20:47:05.708030+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af65c81e946b1d987c7bcc37026fe64eeaa6a73296503f89df48253ee72ddaf2e
+- at: 2026-12-06T20:47:17.168277+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:47:26.162112+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-06T20:48:11.353976+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:48:11.548869+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-06T20:48:15.845642+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff

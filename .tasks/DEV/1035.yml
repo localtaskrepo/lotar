@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T14:24:34.014434+00:00
-modified: 2026-12-06T20:32:26.113339+00:00
+modified: 2026-12-06T20:50:38.497392+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-1001
   - DEV-1028
@@ -14,6 +16,7 @@ relationships:
   - qis:QIS-280
   - standards:STD-539
   - DEV-1038
+  - DEV-815
 comments:
 - date: 2026-12-04T14:24:44.881499+00:00
   author: claude
@@ -132,6 +135,38 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1035` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`, `crates/lotar-tasks/src/services/relationships.rs`, `crates/lotar-tasks/tests/common/dev15_relationship_cases.rs`, `docs/help/api-quick-reference.md`, `docs/help/task.md`; lotar aborted the rebase, `agent/DEV-1035` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-06T20:44:37.951229+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is at `4e68a0d4d`.
+
+    - Rebased onto main `33225806d`. All five conflicts were separate additions on each side, and both sides are kept:
+      - `integration.rs`: the module lists.
+      - `dev15_relationship_cases.rs`: main's DEV-815 tests plus this ticket's two tests.
+      - `relationships.rs`: `compacted_history`, with main's `Task::clone(previous)`.
+      - `api-quick-reference.md` and `task.md`: main's new wording plus `comment_activity` and the marker note.
+    - `npm ci` passed. CI run [47698662096](https://github.com/localtaskrepo/lotar/actions/runs/47698662096) passed on `5df3f81da`: Rust quality, UI unit, smoke, Windows and release builds. The `merge/DEV-1035` branch is deleted.
+    - Fast-forwarded main, then amended the `.tasks` changes in the main checkout into the commit (`4e68a0d4d`) and pushed.
+    - No rules or agent profiles changed, so `lotar trust` wasn't needed.
+    - A local filtered nextest run failed `dev138_verify_test` with a stale binary (`unrecognized subcommand 'verify'`). It isn't related to this ticket, and it passed in CI.
+  report:
+    commits:
+    - hash: 4e68a0d4d
+      what: drop comment_added history entries, repair removes old ones (rebased onto main 33225806d)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47698662096 on 5df3f81da (same tree as 4e68a0d4d minus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47698662096
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47698662096
+    next: Run the relationship repair on the live backlog once the release is installed, and comment DEV's size before and after
+- date: 2026-12-06T20:50:38.497392+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a4c0e7216776f90444a0b445e1a839b3dc7d4082d817b7749dbd8800df89623
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b603ad8c94896cc17c9a616050b7cc609535479bd366a93f5358920c4689166
@@ -163,7 +198,7 @@ description: |-
   - [ ] Insights' activity per actor counts comments from the comments list (test updated).
   - [ ] The repair removes marker-only entries from existing tickets; run on DEV with the file size before and after in a comment.
 tags:
-- review-returned
+- live-pending
 history:
 - at: 2026-12-04T14:24:34.937574+00:00
   actor: claude
@@ -313,6 +348,30 @@ history:
     old: review-returned, review-passed
     new: review-returned
 - at: 2026-12-06T20:32:26.113339+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:44:37.951229+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:44:38.431764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-815"]}'
+- at: 2026-12-06T20:44:46.685700+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending
+- at: 2026-12-06T20:50:35.911554+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T20:50:38.497392+00:00
   actor: automation
   changes:
   - field: comment_added
