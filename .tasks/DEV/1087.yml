@@ -1,0 +1,18 @@
+title: 'Rust timeout tests: fake the clock so they stop failing CI'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T01:10:01.390578+00:00
+modified: 2026-12-06T01:10:02.470983+00:00
+description: |-
+  Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
+  Found: retries are 0 locally and in CI; in the last 400 QA runs most Rust failures were timing tests: utils::git::timeout_tests hanging_command_is_killed_at_the_timeout (11 runs in a row Nov 15-17), blob_batch_tests hanging_cat_file_fails_the_activity_feed_at_the_timeout (4, incl. today), dev318 a_job_on_another_model (5), an_agent_that_never_reads_its_prompt_still_completes (3); the hosted ssh tests failed 17 runs (looks like a real Linux breakage: check separately).
+  Do: a test clock or millisecond timeouts so these are deterministic, then move them out of the serial wall-clock group.
+history:
+- at: 2026-12-06T01:10:02.470983+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

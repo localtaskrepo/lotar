@@ -1,0 +1,34 @@
+title: 'Web entry chunk is above the 520 kB size limit again: 706 kB on main after DEV-992'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T01:04:52.100932+00:00
+modified: 2026-12-06T01:04:55.428100+00:00
+relationships:
+  related:
+  - DEV-992
+  - DEV-952
+description: |-
+  Found: `npx vite build` on main `3251353ed` warns: `index-*.js` 706.46 kB (gzip 237.74 kB), above the 520 kB limit. DEV-992 had cut it to ~500 kB; a later commit on main grew it back (not DEV-952, which adds 1.46 kB).
+
+  Check: `npm run build:web` on main; the size warning names the entry chunk.
+
+  Done: the entry chunk is below 520 kB again and the build prints no size warning.
+tags:
+- health
+- ui
+custom_fields:
+  finding: vite-build:chunk-size-entry
+history:
+- at: 2026-12-06T01:04:54.749149+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-952"]}'
+- at: 2026-12-06T01:04:55.428100+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

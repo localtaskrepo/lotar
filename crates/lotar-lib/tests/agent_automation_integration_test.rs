@@ -2476,6 +2476,65 @@ exit 0
         assert!(job.last_message.as_deref().is_some_and(|m| m.contains("could not commit") && m.contains("hook says no")), "{job:?}");
     }
 
+    /// A worktree that lost its tracked files (a removal cut off half way)
+    /// doesn't end its job with a commit deleting them: the job fails and the
+    /// ticket goes back to the reporter (DEV-1037).
+    #[cfg(unix)]
+    #[test]
+    fn mass_deletion_left_uncommitted_fails_the_job() {
+        crate::common::require_git();
+        let _guard = lock_agent_tests();
+        enable_server_mode();
+        let fixtures = TestFixtures::new();
+        let files = fixtures.get_temp_path().join("files");
+        fs::create_dir_all(&files).expect("create files dir");
+        for index in 0..150 {
+            fs::write(files.join(format!("{index}.txt")), "kept\n").expect("write tracked file");
+        }
+        init_git_repository(fixtures.get_temp_path());
+
+        let agent_script = write_stub_agent_script(
+            fixtures.get_temp_path(),
+            "deleting-agent.sh",
+            r#"#!/bin/sh
+printf '{"type":"system","subtype":"init","session_id":"s"}\n'
+rm -rf files
+printf '{"type":"assistant","message":{"content":[{"text":"done"}]},"session_id":"s"}\n'
+exit 0
+"#,
+        );
+        install_template_workflow(
+            &fixtures,
+            "MDL",
+            "agent-pipeline",
+            &[("implement", agent_script.as_path()), ("test", agent_script.as_path()), ("merge", agent_script.as_path())],
+        );
+
+        let mut storage = fixtures.create_storage();
+        let created = TaskService::create(
+            &mut storage,
+            TaskCreate {
+                title: "Half-deleted worktree".to_string(),
+                project: Some("MDL".to_string()),
+                reporter: Some("Agent Tests".to_string()),
+                ..Default::default()
+            },
+        )
+        .expect("create task");
+        TaskService::update(&mut storage, &created.id, TaskUpdate { assignee: Some("@implement".to_string()), ..Default::default() })
+            .expect("assign implementation agent");
+
+        let task = wait_for_task_state(&storage, &created.id, "HelpNeeded", Some("Agent Tests"), JOB_END_LIMIT_MS)
+            .expect("a mass deletion should hand the ticket back");
+        assert!(task.tags.contains(&"agent-failed".to_string()));
+        let job = job_for_ticket(&created.id);
+        assert_eq!(job.status, "failed");
+        assert!(job.last_message.as_deref().is_some_and(|m| m.contains("150 tracked files deleted")), "{job:?}");
+        let branch = format!("agent/{}", created.id);
+        let log = Command::new("git").args(["log", "--format=%s", &format!("HEAD..{branch}")]).current_dir(fixtures.get_temp_path()).output().expect("git log");
+        assert_eq!(String::from_utf8_lossy(&log.stdout).trim(), "", "nothing committed on the ticket branch");
+    }
+
     /// A merge job whose branch can't reach main (main moved on and nobody
     /// rebased) fails, so the ticket goes back to the reporter instead of Done.
     #[cfg(unix)]

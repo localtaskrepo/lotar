@@ -1,11 +1,11 @@
 title: Comments render Mermaid diagrams
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-05T23:17:03.386498+00:00
+modified: 2026-12-06T01:05:27.707612+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -16,6 +16,7 @@ relationships:
   - DEV-297
   - DEV-992
   - DEV-1016
+  - DEV-1084
 comments:
 - date: 2026-11-30T23:45:19.720755+00:00
   author: automation
@@ -567,6 +568,42 @@ comments:
     choice:
     - fix
     note: 'Rework once more, owner 2026-12-03 (docs/decisions/2026-12-03-review-rounds.md): the findings converge and none needs a decision. Main goal works (done criteria met in review #34). What is left: rebase onto DEV-992''s chunkLoad.ts, load Mermaid through loadWithInPlaceRecovery, rerun the download smoke tests and report the entry size. Allowance stays 0.39 kB gzip (#21); report any more instead of asking.'
+- date: 2026-12-06T01:05:11.804707+00:00
+  author: claude
+  text: |-
+    Rebased onto main with DEV-992's chunk reload; Mermaid downloads now go through `loadWithInPlaceRecovery`, so a failed one shows **Try again** and never reloads the page.
+
+    - `view/main.ts`, `vite.config.mts`: conflicts resolved. `view/main.ts` is main's again (`installStaleChunkReload`); `router.onError` is gone. `vite.config.mts` keeps the Mermaid-exempt size guard with DEV-992's comment.
+    - `view/utils/mermaid.ts`: `import('mermaid')`, `mermaid.parse` and `mermaid.render` run inside `loadWithInPlaceRecovery`. Parsing is when Mermaid downloads `flowDiagram-*.js`, so that failure is claimed too. `MarkdownContent.vue` loads `utils/mermaid` the same way.
+    - New unit test in `view/__tests__/mermaid.spec.ts`: a diagram-type download fires `vite:preloadError` and no reload follows. It fails without the change and passes with it.
+    - Smoke on top of DEV-992: both download tests (`mermaid.core-*.js`, `flowDiagram-*.js`) show Try again with no reload. The stale-tab test still reloads while Mermaid is held. It no longer checks for `/preferences`, because main's reload stays on the current URL.
+    - Entry size: 707.92 kB / gzip 238.30 kB, against main `3251353ed` at 706.46 / 237.74. That is **+1.46 kB raw, +0.56 kB gzip**, the same as before the rebase. It is above the 0.39 kB allowance (#21); reporting it as triage asked.
+    - Main's own entry is 706 kB again, above the 520 kB limit that DEV-992 had brought it under. Filed as [DEV-1084](https://lotar.pyxzl.net/task/DEV-1084), finding `vite-build:chunk-size-entry`.
+    - UI: nothing changed on screen; only the load path changed. The screenshots from #33 still apply.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 5d4539f1f
+      what: DEV-952 rebased onto main 3251353ed; Mermaid loads through loadWithInPlaceRecovery
+    checks:
+    - command: npm run lint:frontend + oxlint + eslint + fmt:js:check
+      result: passed
+    - command: npm run test:ui:agent -- mermaid MarkdownContent chunkLoad TaskPanelHost
+      result: passed
+      reason: 34 tests
+    - command: npm run build:smoke
+      result: passed
+      reason: entry warning is main's own, DEV-1084
+    - command: npm run test:smoke:quick:agent -- ui.mermaid ui.comments ui.task-panel-load
+      result: passed
+      reason: 12 tests
+    - command: cargo clippy / cargo fmt
+      result: not_run
+      reason: no Rust changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
@@ -609,6 +646,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c73015e06cdcb0777c00a1d56177e1550cefe6bd97f59c8d99a6b4b018242b5
 - attachment: DEV-952-flowchart-load-error-light-390.047d6e83426afa75f09ac7dea915c518.png
 - attachment: DEV-952-flowchart-load-error-dark-390.e5b90613f2a7cea8421e8c557a05e161.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86de9be815b8636b143a2032010c6aef6d6c8179bbfd1e45ec7bae2f3024380
 description: |-
   Agents describe flows, architectures and alternatives to the owner in prose and lists; lotar comments render Markdown and images, no diagrams. Owner 2026-11-29 picked Mermaid diagrams in comments next to lotar's own chart blocks (DEV-951 for ```chart; standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -1306,3 +1344,26 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
+- at: 2026-12-06T01:00:56.820104+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86de9be815b8636b143a2032010c6aef6d6c8179bbfd1e45ec7bae2f3024380
+- at: 2026-12-06T01:04:54.749389+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1084"]}'
+- at: 2026-12-06T01:05:11.804707+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T01:05:27.707612+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

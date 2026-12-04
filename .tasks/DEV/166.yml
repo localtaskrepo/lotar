@@ -5,7 +5,10 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-10-24T23:46:55.865283+00:00
-modified: 2026-10-30T02:10:47.939364+00:00
+modified: 2026-12-06T01:10:06.787736+00:00
+relationships:
+  related:
+  - DEV-1090
 comments:
 - date: 2026-10-30T00:59:29.050374+00:00
   text: 'Plan: search box on the Config page that matches setting labels, keys and descriptions across all sections; picking a result switches to its section and scrolls to/highlights the field. Unit tests + smoke.'
@@ -47,3 +50,8 @@ history:
   actor: mallox
   changes:
   - field: comment_added
+- at: 2026-12-06T01:10:06.787736+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1090"]}'

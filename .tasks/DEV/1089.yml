@@ -1,0 +1,17 @@
+title: 'Tests: delete filler specs and merge near-duplicate tests'
+status: Todo
+priority: High
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T01:10:04.657452+00:00
+modified: 2026-12-06T01:10:05.452198+00:00
+description: |-
+  Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
+  Delete: view/__tests__/TaskPanel.styles.spec.ts, Board.styles.spec.ts, TaskHoverCard.styles.spec.ts, FilterBar.styles.spec.ts (regexes over <style> source; mirror the code, catch nothing a browser would not), vite_version.spec.ts (only checks a build define exists). apiContractTypes.spec.ts: its runtime asserts only keep it in the suite; make it type-check-only (vue-tsc). Rust: root_command_overview_test.rs 5 near-identical help-listing tests -> one table-driven test; cli_arg_deser_test.rs task_add_args_deserialize_full only checks the serde derive (keep the fields form test); dev80_env_ownership_test.rs tests the fixtures themselves (8 tests): delete unless a fixture bug it caught is on record. Also split view/__tests__/Board.spec.ts (2111 lines, 11.8 s, the UI suite's long pole) into 3-4 files.
+history:
+- at: 2026-12-06T01:10:05.452198+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

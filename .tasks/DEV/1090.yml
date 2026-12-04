@@ -1,0 +1,26 @@
+title: 'Tests: cut overlap between layers'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T01:10:06.062085+00:00
+modified: 2026-12-06T01:10:07.368478+00:00
+relationships:
+  related:
+  - DEV-166
+  - DEV-419
+description: |-
+  Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
+  Owner chose to cut overlap. No-op detection is tested at four layers: dev102_{automation,config,noop_rest,sprint}_noop_test (48), task_noop_update_test (29), cli_noop_mutations_test (8); keep the service-level cases plus one test per interface. smoke ui.reference-kinds repeats REST checks of dev61_reference_kinds_test.rs (400s, view/download status, YAML history): keep only the UI flow. smoke ui.config-search repeats ConfigView.sections.spec.ts:173 (both DEV-166): keep one. Workflow-YAML text pins (ci_windows_reporting_contract_test.rs, dev482_macos_signing_test.rs, build_script_checkout_test.rs): replace with actionlint/zizmor where they cover SHA pinning, keep only real contracts. 16 smoke UI flows run at phone and desktop width (~104 s file time): keep the phone run only where layout differs (DEV-419) plus a short layout check. ui.page-header and ui.project-names pixel-geometry pins: reduce to what a user would notice. 50 page.screenshot calls in 25 specs assert nothing: drop them unless a tool reads target/smoke-artifacts. dev152_retired_agent_automation_test.rs: keep only while old configs may exist; say when it can go.
+history:
+- at: 2026-12-06T01:10:06.787311+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-166","DEV-419"]}'
+- at: 2026-12-06T01:10:07.368478+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

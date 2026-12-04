@@ -2231,6 +2231,7 @@ fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, config: &Resol
             return Err(LoTaRError::ValidationError("Existing worktree is not the isolated ticket branch".into()));
         }
         // Worktree already set up for this ticket, reuse it
+        context.note = restore_mass_deletion(&repo_root, &worktree_path)?;
         context.working_dir = worktree_path.clone();
         context.worktree_path = Some(worktree_path);
         context.worktree_branch = Some(branch);
@@ -2246,7 +2247,11 @@ fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, config: &Resol
         if verified_common_dir(&path).map_err(LoTaRError::IoError)? != repo_common {
             return Err(LoTaRError::ValidationError("Worktree belongs to a different repository".into()));
         }
-        context.note = Some(format!("{branch} is checked out in the worktree {}, so this job runs there.", path.display()));
+        let note = format!("{branch} is checked out in the worktree {}, so this job runs there.", path.display());
+        context.note = Some(match restore_mass_deletion(&repo_root, &path)? {
+            Some(restored) => format!("{note} {restored}"),
+            None => note,
+        });
         context.working_dir = path.clone();
         context.worktree_path = Some(path);
         context.worktree_branch = Some(branch);
@@ -2271,6 +2276,52 @@ fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, config: &Resol
     context.worktree_path = Some(worktree_path);
     context.worktree_branch = Some(branch);
     Ok(context)
+}
+
+/// More tracked files than this missing from a worktree is a mass deletion
+/// no agent job makes uncommitted: a `git worktree remove` cut off half way
+/// (DEV-1037).
+const MASS_DELETION: usize = 100;
+
+/// The tracked files missing from `worktree`'s checkout, deleted or `git
+/// rm`'d but not committed.
+fn deleted_files(worktree: &std::path::Path) -> LoTaRResult<Vec<String>> {
+    let listed = git_stdout(worktree, &["diff", "HEAD", "--name-only", "--diff-filter=D", "--no-renames", "-z"])?;
+    Ok(listed.split('\0').filter(|path| !path.is_empty()).map(str::to_string).collect())
+}
+
+/// A reused worktree missing more than `MASS_DELETION` tracked files lost
+/// them to an interrupted removal, not to an agent (DEV-1037). Without
+/// commits of its own beyond the main checkout's branch, the files come back
+/// from the branch; with commits, the job refuses to start, as restoring
+/// could hide a deletion that belongs to them. Returns the note for the job
+/// log.
+fn restore_mass_deletion(repo_root: &std::path::Path, worktree: &std::path::Path) -> LoTaRResult<Option<String>> {
+    let deleted = deleted_files(worktree)?;
+    if deleted.len() <= MASS_DELETION {
+        return Ok(None);
+    }
+    let main = git_stdout(repo_root, &["rev-parse", "HEAD"])?;
+    let ahead = git_stdout(worktree, &["rev-list", "--count", &format!("{}..HEAD", main.trim())])?;
+    if ahead.trim() != "0" {
+        return Err(LoTaRError::ValidationError(format!(
+            "{} tracked files are missing from the worktree {}, and its branch has commits beyond main: restore them (git restore --source=HEAD --staged --worktree .) or remove the worktree, then start the job again.",
+            deleted.len(),
+            worktree.display()
+        )));
+    }
+    for chunk in deleted.chunks(MASS_DELETION) {
+        let mut args = vec!["--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--worktree", "--"];
+        args.extend(chunk.iter().map(String::as_str));
+        git_stdout(worktree, &args).map_err(|err| {
+            LoTaRError::ValidationError(format!(
+                "{} tracked files are missing from the worktree {} and LoTaR could not restore them: {err}",
+                deleted.len(),
+                worktree.display()
+            ))
+        })?;
+    }
+    Ok(Some(format!("Restored {} tracked files missing from the worktree {} (an interrupted removal, DEV-1037).", deleted.len(), worktree.display())))
 }
 
 /// The ticket's folder without a worktree in it, left by a removed one,
@@ -7399,6 +7450,16 @@ fn commit_leftover_work(job_id: &str) -> Result<Option<String>, String> {
     let failed = |output: std::process::Output| {
         format!("The agent left uncommitted changes and LoTaR could not commit them: {}", String::from_utf8_lossy(&output.stderr).trim())
     };
+    // A mass deletion the agent didn't commit is a worktree that lost its
+    // files, not work: committing it would wipe main at the merge (DEV-1037).
+    let deleted = deleted_files(&worktree).map_err(|err| err.to_string())?;
+    if deleted.len() > MASS_DELETION {
+        return Err(format!(
+            "The agent left {} tracked files deleted and uncommitted in {}; LoTaR doesn't commit a deletion that large. Commit it yourself if it is the agent's work, else restore the files (git restore --source=HEAD --staged --worktree .).",
+            deleted.len(),
+            worktree.display()
+        ));
+    }
     let added = git(&["add", "--all"])?;
     if !added.status.success() {
         return Err(failed(added));
@@ -9688,6 +9749,57 @@ mod tests {
 
         let dirs = extra_writable_dirs(&worktree, &tasks_dir, false);
         assert!(dirs.contains(&git_dir.canonicalize().unwrap()), "{dirs:?}");
+    }
+
+    fn git_ok(dir: &std::path::Path, args: &[&str]) {
+        let output = crate::utils::git::git_command(dir).args(args).output().unwrap();
+        assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    }
+
+    /// A repository with `files` tracked files under `files/` and a ticket
+    /// worktree on `agent/T-1` that lost all of them.
+    fn half_deleted_worktree(files: usize) -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+        let tmp = tempdir().unwrap();
+        let main = tmp.path().join("main");
+        std::fs::create_dir_all(main.join("files")).unwrap();
+        for index in 0..files {
+            std::fs::write(main.join("files").join(format!("{index}.txt")), "kept\n").unwrap();
+        }
+        git_ok(&main, &["init", "--quiet"]);
+        git_ok(&main, &["add", "."]);
+        git_ok(&main, &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "init"]);
+        let worktree = tmp.path().join("wt");
+        git_ok(&main, &["worktree", "add", "--quiet", "-b", "agent/T-1", &worktree.to_string_lossy()]);
+        std::fs::remove_dir_all(worktree.join("files")).unwrap();
+        (tmp, main, worktree)
+    }
+
+    #[test]
+    fn a_reused_worktree_gets_its_mass_deleted_files_back() {
+        let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION + 1);
+        let note = restore_mass_deletion(&main, &worktree).unwrap().unwrap();
+        assert!(note.contains(&format!("Restored {} tracked files", MASS_DELETION + 1)), "{note}");
+        assert!(deleted_files(&worktree).unwrap().is_empty());
+        assert_eq!(std::fs::read_to_string(worktree.join("files").join("7.txt")).unwrap(), "kept\n");
+    }
+
+    #[test]
+    fn a_few_deleted_files_are_left_to_the_agent() {
+        let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION);
+        assert!(restore_mass_deletion(&main, &worktree).unwrap().is_none());
+        assert_eq!(deleted_files(&worktree).unwrap().len(), MASS_DELETION);
+    }
+
+    #[test]
+    fn a_mass_deletion_on_a_branch_with_commits_stops_the_job() {
+        let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION + 1);
+        git_ok(
+            &worktree,
+            &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "work"],
+        );
+        let err = restore_mass_deletion(&main, &worktree).unwrap_err().to_string();
+        assert!(err.contains("has commits beyond main"), "{err}");
+        assert_eq!(deleted_files(&worktree).unwrap().len(), MASS_DELETION + 1);
     }
 
     #[test]

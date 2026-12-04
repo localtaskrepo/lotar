@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T21:17:19.350070+00:00
-modified: 2026-12-05T23:37:50.473024+00:00
+modified: 2026-12-06T02:27:20.093110+00:00
 relationships:
   depends_on:
   - DEV-1057
@@ -193,6 +193,9 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-06T02:27:20.093110+00:00
+  author: automation
+  text: Waited 170 min for the machine's check lock, held by lotar's merge checks of QIS-260 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-260 (pid 95057), since 21:38 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd20c3ce1fbfc02dbbe5d7b158bb5da1854cf53da8578bea87dc93250e1a583
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A547de5db12f56bed835d01dd9a62a0ecc19df0ad2c3703e9d48580ecea3d6678
@@ -504,3 +507,7 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1043","DEV-968"]}'
+- at: 2026-12-06T02:27:20.093110+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -1,20 +1,24 @@
 title: 'Merge checks on GitHub Actions: lotar''s merges test in parallel on CI, not under the Mac''s check lock'
-status: Merging
+status: InProgress
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-05T19:49:41.997678+00:00
-modified: 2026-12-05T20:32:23.896162+00:00
+modified: 2026-12-06T01:49:50.534573+00:00
 relationships:
   related:
   - DEV-1076
   - DEV-1078
   - DEV-784
+  - DEV-983
 comments:
 - date: 2026-12-05T20:32:23.896162+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-1079 is assigned to @merge now.'
+- date: 2026-12-06T01:49:21.834566+00:00
+  author: claude
+  text: 'mallox in the staff thread 2026-12-05: "Send back to fix". The 20:20Z review was blocking (merges still wait for each other via `has_active_merge_job`, so CI merges don''t check in parallel; no test that a CI check takes no lock), but the reviewer ran on dyson without the lotar CLI and couldn''t tag it (DEV-983, STD-603), so the ticket went to Merging. Tagging review-blocked as the review asked. The rework: the blocking point and the folded-in test from the review; also file the minor (a cancelled CI merge leaves `merge/<ticket>` on GitHub).'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df
 description: |-
@@ -29,6 +33,8 @@ description: |-
   - [ ] GitHub unreachable, gh not signed in or Actions down: the merge says so and runs the checks locally under the lock, as today.
   - [ ] The merge comment names the CI run URL and its duration. Docs (docs/help/agent.md, Merge checks) and tests cover it.
   - [ ] Other repos are unchanged unless their config opts in (the standards repos are private: their minutes are metered, owner to decide).
+tags:
+- review-returned
 history:
 - at: 2026-12-05T19:49:43.958883+00:00
   actor: claude
@@ -73,3 +79,36 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T01:49:21.834566+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T01:49:22.495921+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-983"]}'
+- at: 2026-12-06T01:49:23.125224+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-06T01:49:50.224500+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-06T01:49:50.382171+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T01:49:50.534573+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'

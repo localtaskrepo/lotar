@@ -1,0 +1,18 @@
+title: 'Smoke: serial group, real-time waits and sleeps'
+status: Todo
+priority: High
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T01:10:03.179958+00:00
+modified: 2026-12-06T01:10:04.053859+00:00
+description: |-
+  Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
+  Found (CI run 47567240171, last 100 ci.yml runs): smoke test run 206 s in CI, 150 s median locally; the serial wall-clock project is 42% of CI smoke (18 files, 82 s); only ui.agent-jobs and ui.relationships of its 13 browser specs actually measure time, the rest joined after flaking under load.
+  Do: fix why each of the others flaked and move it back to the parallel files (or run 2-3 at a time); ui.reference-kinds.smoke.spec.ts:267-269 and ~505 wait out UNDO_WINDOW_MS=6000 (view/composables/task-panel/useDeferredAttachmentRemoval.ts:8): use page.clock or commit via the toast (~12 s; check ui.attachment-previews, ui.soft-delete, ui.hyphen-ids too); ui.page-header.smoke.spec.ts:38 waits for networkidle on 12 pages per width (~12 s): wait for the header; fixed sleeps: mcp.agent-tools:214 (1 s), ui.noop-mutations 103/186/241, ui.task-view 99/142, ui.board-sort:76, ui.keyboard-shortcuts:88 (poll the URL); harness.workspace:37 waits the full 5 s addTask deadline (helpers/workspace.ts:171, make it a parameter); make ui.reference-kinds and ui.query-isolation describe.concurrent (33 s long pole). Optional: one browser per worker instead of per test (~20 s file time).
+history:
+- at: 2026-12-06T01:10:04.053859+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

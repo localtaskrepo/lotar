@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:37:58.761934+00:00
-modified: 2026-12-05T19:41:10.441914+00:00
+modified: 2026-12-06T01:07:00.954432+00:00
 relationships:
   depends_on:
   - DEV-988
+  - DEV-1072
   related:
   - DEV-968
   - DEV-138
@@ -21,6 +22,7 @@ relationships:
   - DEV-1015
   - DEV-1001
   - DEV-815
+  - DEV-1010
 comments:
 - date: 2026-12-01T16:47:51.081137+00:00
   author: claude
@@ -1150,6 +1152,38 @@ comments:
 - date: 2026-12-05T06:47:35.280641+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-970 is assigned to @fix now.'
+- date: 2026-12-06T01:00:47.683737+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-970` is in `main`.
+
+    - Rebased `agent/DEV-970` onto `main` (`496db2803019`): `8c654332d209`
+    - Waited 150 min for the machine's check lock, held by lotar's merge checks of DEV-1010 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1010 (pid 83722), since 21:03 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `8c654332d209`
+    - Amended the pending `.tasks` changes into the merged commit: `3251353ed368`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[relationships:mention-links-untracked-projects]`
+  report:
+    commits:
+    - hash: abc1b6ef0
+      what: DEV-970 Mention linking links tracked tickets to local untracked scenario projects (TEST-1)
+    - hash: 3251353ed
+      what: DEV-970 Changes the agent left uncommitted on dyson
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-06T01:07:00.954432+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e6f2b74f2057c907752b266a682f72f407814318ba7a5576d0bfa79f7a121ed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A441f9e892841dcdceb397e0a6fb83716c2365d209423da7c81363bc4b6b5e2a2
@@ -1157,7 +1191,7 @@ references:
 description: 'Found in DEV-968: a DEV comment or description that writes `TEST-1` gets a `related` link to TEST-1, because `link_mentions` (`crates/lotar-tasks/src/services/relationships.rs`) links any existing ticket, and the main checkout holds the git-ignored scenario project TEST (`npm run seed:test-tasks`). Clones and worktrees lack TEST, so `lotar task relationships check` reports `missing` errors there. DEV-968 removed 26 such links, and filing DEV-968 itself linked it and DEV-138 again. Check: mention `TEST-1` in a DEV comment in the main checkout; `grep -c "  - TEST-" .tasks/DEV/*.yml` stays 0. Done: mention linking skips targets a clone would not have (git-ignored project dirs, or projects outside the source project''s tracked set), or the owner decides otherwise.'
 tags:
 - health
-- retry-fix
+- live-pending
 custom_fields:
   finding: relationships:mention-links-untracked-projects
 history:
@@ -2441,3 +2475,27 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T01:00:47.683737+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T01:00:48.240990+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1010"]}'
+- at: 2026-12-06T01:00:49.381163+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, retry-fix
+    new: health, live-pending
+- at: 2026-12-06T01:06:52.309978+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T01:07:00.954432+00:00
+  actor: automation
+  changes:
+  - field: comment_added
