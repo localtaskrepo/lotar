@@ -1,15 +1,17 @@
 title: 'Design round: redesign lotar''s web UI with the design pilot'
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T12:41:38.547389+00:00
-modified: 2026-12-05T12:48:22.971381+00:00
+modified: 2026-12-05T22:04:35.765503+00:00
 relationships:
   related:
   - DEV-1061
   - DEV-1063
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A03b3d0693e0bf3b6d06338f5d1622bcda620f39af673ccfc4dcef2cc866e60d0
 description: |-
   Redesign lotar's web UI (view/). It is public, so other people run it for their own projects. Scope: the task list, a task, the board, and the agent jobs and their logs; add other screens once the selected direction holds up. The main task is seeing what is going on and acting on one ticket quickly, on a computer and on a phone.
 
@@ -65,3 +67,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1063"]}'
+- at: 2026-12-05T21:06:34.387155+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T21:06:43.465124+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A03b3d0693e0bf3b6d06338f5d1622bcda620f39af673ccfc4dcef2cc866e60d0
+- at: 2026-12-05T21:37:54.874360+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T22:04:35.765503+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

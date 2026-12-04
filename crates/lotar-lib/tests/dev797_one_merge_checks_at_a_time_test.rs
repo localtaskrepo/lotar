@@ -228,11 +228,12 @@ fn a_merge_agent_waits_for_another_merges_checks_and_holds_the_lock_while_it_run
     let (status, progress) = wait_for_end(&job);
     assert_eq!(status, "failed", "the merge agent ran (`exit 9`): {progress:?}");
     assert!(
-        comments(&fixtures)
-            .iter()
-            .any(|text| text.contains("for the machine's check lock, held by OTHER-9's merge checks (pid 1), since 10:00 UTC; the merge agent starts now")),
-        "the merge agent comments its wait"
+        lotar::services::ticket_event_log::load(&fixtures.tasks_root, "ONE-1").iter().any(|event| event
+            .text
+            .contains("for the machine's check lock, held by OTHER-9's merge checks (pid 1), since 10:00 UTC; the merge agent starts now")),
+        "the merge agent notes its wait on the ticket's event log (DEV-1027)"
     );
+    assert!(!comments(&fixtures).iter().any(|text| text.contains("the merge agent starts now")), "not as a comment");
     let deadline = Instant::now() + Duration::from_secs(10);
     while is_held(lock.port) {
         assert!(Instant::now() < deadline, "the job didn't free the lock when it ended");

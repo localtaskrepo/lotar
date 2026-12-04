@@ -3600,7 +3600,10 @@ echo '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\"
     let task = TaskService::get(&storage, &waiting.id, None).expect("get task");
     assert_eq!(task.assignee.as_deref(), Some("@fix"));
     let job = job_for_ticket(&waiting.id);
-    let said = task.comments.iter().map(|comment| comment.text.as_str()).collect::<Vec<_>>();
+    // The status note goes to the ticket's event log, not into its file (DEV-1027).
+    assert!(!task.comments.iter().any(|comment| comment.text.contains("told no agent")), "{:?}", task.comments);
+    let events = lotar::services::ticket_event_log::load(&fixtures.tasks_root, &waiting.id);
+    let said = events.iter().map(|event| event.text.as_str()).collect::<Vec<_>>();
     assert!(
         said.iter().any(|text| text.contains("told no agent")
             && text.contains(&format!("Agent job {} is queued", job.id))
@@ -3671,9 +3674,16 @@ fn agent_assignment_with_an_open_prerequisite_blocks_the_ticket_until_it_is_done
     assert_eq!(parked.status.as_str(), "Blocked");
     assert_eq!(parked.assignee.as_deref(), Some("@fix"));
     assert!(!parked.tags.iter().any(|tag| tag.starts_with("blocked")), "{:?}", parked.tags);
-    let comment = parked.comments.last().expect("automation comment");
-    assert_eq!(comment.author.as_deref(), Some("automation"));
-    assert!(comment.text.contains(&prerequisite.id), "{}", comment.text);
+    // The wait is a status note: the ticket's event log and timeline say it, the ticket file doesn't (DEV-1027).
+    assert!(parked.comments.iter().all(|comment| !comment.text.contains(&prerequisite.id)), "{:?}", parked.comments);
+    let note = lotar::services::ticket_event_log::load(&fixtures.tasks_root, &waiting.id).pop().expect("the wait's event");
+    assert_eq!(note.actor.as_deref(), Some("automation"));
+    assert!(note.text.contains("waits for its open prerequisites") && note.text.contains(&prerequisite.id), "{}", note.text);
+    let timeline = lotar::services::task_timeline::TaskTimelineService::build(&fixtures.tasks_root, &waiting.id, None, false).expect("timeline");
+    assert!(
+        timeline.entries.iter().any(|entry| matches!(entry, lotar::api_types::TaskTimelineEntry::Event { text, .. } if text.contains(&prerequisite.id))),
+        "the timeline shows the wait: {timeline:?}"
+    );
     assert!(AgentJobService::list_jobs().iter().all(|job| job.ticket_id != waiting.id), "no job while the prerequisite is open");
 
     TaskService::update(&mut storage, &prerequisite.id, TaskUpdate { status: Some("Done".into()), ..Default::default() }).expect("close prerequisite");
@@ -3747,8 +3757,8 @@ fn a_failed_dependency_check_queues_the_job_and_the_queue_checks_again() {
         let task = TaskService::get(storage, id, None).unwrap();
         assert_eq!((task.status.as_str(), task.assignee.as_deref()), ("Todo", Some("@fix")));
         assert!(!task.tags.iter().any(|tag| tag.starts_with("blocked")), "{:?}", task.tags);
-        let comment = task.comments.last().expect("automation comment");
-        assert!(comment.text.contains("waits in the queue"), "{}", comment.text);
+        let note = lotar::services::ticket_event_log::load(&fixtures.tasks_root, id).pop().expect("the wait's event");
+        assert!(note.text.contains("waits in the queue"), "{}", note.text);
     };
 
     assign(&mut storage, &gives_up.id);

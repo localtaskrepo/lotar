@@ -64,6 +64,13 @@
               task-references
             />
 
+            <MarkdownContent
+              v-else-if="item.entry.kind === 'event'"
+              class="timeline__text timeline__text--muted"
+              :source="item.entry.text"
+              task-references
+            />
+
             <div v-else-if="item.entry.kind === 'commit'" class="timeline__commit">
               <span class="task-panel__history-commit">{{ formatCommit(item.entry.commit) }}</span>
               <span class="task-panel__history-message">{{ item.entry.message }}</span>
@@ -174,6 +181,7 @@ const KIND_LABELS: Record<Kind, string> = {
   comment: 'Comment',
   commit: 'Commit',
   job: 'Agent run',
+  event: 'Event',
 }
 
 const KIND_FILTERS: Array<{ value: Kind; label: string }> = [
@@ -181,6 +189,7 @@ const KIND_FILTERS: Array<{ value: Kind; label: string }> = [
   { value: 'comment', label: 'Comments' },
   { value: 'commit', label: 'Commits' },
   { value: 'job', label: 'Agent runs' },
+  { value: 'event', label: 'Events' },
 ]
 
 /** Field groups changes filter by; every other field counts as "other". */
@@ -237,6 +246,8 @@ function authorOf(entry: TaskTimelineEntry): string {
       return entry.author
     case 'job':
       return entry.job.agent ? `@${entry.job.agent}` : entry.job.runner
+    case 'event':
+      return entry.actor || ''
   }
 }
 

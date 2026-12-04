@@ -1295,6 +1295,10 @@ fn describe_action(
         });
     }
 
+    if let Some(note) = action.note.as_deref() {
+        actions.push(SimulatedAction { action: "add_note".to_string(), description: format!("Note on the event log: {}", preview.expand(note)) });
+    }
+
     if let Some(tell) = action.tell_agent.as_ref() {
         let fallback =
             tell.agent.as_deref().map(|agent| format!(" (or start @{} if the ticket has no agent)", agent.trim().trim_start_matches('@'))).unwrap_or_default();
@@ -1678,8 +1682,8 @@ fn run_allowed(tasks_dir: &Path, task: &TaskDTO) -> bool {
 }
 
 /// Report a `run` held back in an untrusted workspace (DEV-514) on stderr,
-/// as an `automation_skipped` event and as a comment on the ticket. The
-/// rule's other actions still apply.
+/// as an `automation_skipped` event and as a note on the ticket's event log
+/// (DEV-1027). The rule's other actions still apply.
 fn report_skipped_run(storage: &mut Storage, ticket_id: &str, rule: &str, kept: bool) -> LoTaRResult<()> {
     let reason = TrustService::untrusted_message(&storage.root_path, "its run command");
     let later = if kept { " `lotar trust` runs it then, unless the rule's run command changes before." } else { "" };
@@ -1689,7 +1693,7 @@ fn report_skipped_run(storage: &mut Storage, ticket_id: &str, rule: &str, kept: 
         kind: "automation_skipped".into(),
         data: serde_json::json!({"id": ticket_id, "rule": rule, "message": reason}),
     });
-    append_automation_comment(storage, ticket_id, &message)
+    append_automation_note(storage, ticket_id, &message)
 }
 
 /// Keep a skipped `run`, as it would have run now, for `lotar trust`
@@ -1783,8 +1787,14 @@ impl AutomationService {
                         "Automation rule '{rule}' didn't run on {ticket} after `lotar trust`: its run command changed since it was skipped at {skipped_at}."
                     ),
                 };
-                if let Err(err) = append_automation_comment(&mut storage, &ticket, &comment) {
-                    eprintln!("[lotar][warn] {comment} (no comment on the ticket: {err})");
+                // A failure needs someone; the rest is a status note (DEV-1027).
+                let written = if result == "failed" {
+                    append_automation_comment(&mut storage, &ticket, &comment)
+                } else {
+                    append_automation_note(&mut storage, &ticket, &comment)
+                };
+                if let Err(err) = written {
+                    eprintln!("[lotar][warn] {comment} (not on the ticket: {err})");
                 }
                 SkippedRunOutcome { ticket, rule, skipped_at, result, error }
             })
@@ -2461,6 +2471,7 @@ fn end_action_steps(actions: &[(String, AutomationAction)]) -> Vec<(String, Auto
         let mut push = |step| steps.push((rule.clone(), step));
         let mut patch = action.clone();
         patch.comment = None;
+        patch.note = None;
         patch.run = None;
         patch.tell_agent = None;
         patch.archive = None;
@@ -2473,6 +2484,9 @@ fn end_action_steps(actions: &[(String, AutomationAction)]) -> Vec<(String, Auto
         push(patch);
         if let Some(comment) = &action.comment {
             push(AutomationAction { comment: Some(comment.clone()), ..Default::default() });
+        }
+        if let Some(note) = &action.note {
+            push(AutomationAction { note: Some(note.clone()), ..Default::default() });
         }
         if let Some(run) = &action.run {
             push(AutomationAction { run: Some(run.clone()), ..Default::default() });
@@ -2719,6 +2733,13 @@ fn apply_action(
         }
     }
 
+    if let Some(note) = action.note.as_deref() {
+        let text = tmpl.expand(note);
+        if !text.trim().is_empty() {
+            crate::services::ticket_event_log::note(storage, &current.id, &text)?;
+        }
+    }
+
     if let Some(run) = action.run.as_ref() {
         // Repository rules run commands only in a trusted workspace (DEV-259).
         if run_allowed(&storage.root_path, task_for_env) {
@@ -2760,7 +2781,7 @@ fn apply_action(
             let rule = &action_context.rule;
             match tell_agent(storage, &current.id, config, &message, tell.agent.as_deref(), run.unwrap_or_default()) {
                 Ok(None) => {}
-                Ok(Some(why)) => append_automation_comment(
+                Ok(Some(why)) => append_automation_note(
                     storage,
                     &current.id,
                     &format!("Automation rule '{rule}' told no agent on {} yet. {}.", current.id, why.trim_end_matches('.')),
@@ -3135,6 +3156,12 @@ fn append_automation_comment(storage: &mut Storage, task_id: &str, text: &str) -
     TaskService::add_comment_with_context(storage, task_id, text, CommentContext::automation()).map(|_| ())
 }
 
+/// A status note nobody needs to act on (DEV-1027): to the ticket's event
+/// log outside git, else a comment.
+fn append_automation_note(storage: &mut Storage, task_id: &str, text: &str) -> LoTaRResult<()> {
+    crate::services::ticket_event_log::note(storage, task_id, text)
+}
+
 fn patch_has_changes(patch: &TaskUpdate) -> bool {
     patch.title.is_some()
         || patch.description.is_some()
@@ -3316,13 +3343,13 @@ fn maybe_queue_agent_on_assignment(
         Err(err) => {
             let message =
                 format!("The prerequisites could not be checked ({err}). The @{agent_name} job waits in the queue, which checks them again before it starts.");
-            let _ = append_automation_comment(&mut storage, &task.id, &message);
+            let _ = append_automation_note(&mut storage, &task.id, &message);
             report_automation_failure(&task.id, "agent assignment", &message);
             if let Err(err) = AgentQueueService::enqueue(tasks_dir, req) {
                 report_automation_failure(&task.id, "agent assignment", &format!("Could not queue the agent job: {err}"));
                 return Some(format!("Could not queue the agent job: {err}"));
             }
-            // Queued for the worker; the comment above says why.
+            // Queued for the worker; the note above says why.
             return None;
         }
     }
@@ -3504,8 +3531,8 @@ fn mark_task_blocked(storage: &mut Storage, task: &TaskDTO, config: &ResolvedCon
     }
     let agent = &entry.agent;
     let message = format!("The @{agent} job waits for its open prerequisites: {}. It starts once they are done.", blocked_by.join(", "));
-    if let Err(err) = append_automation_comment(storage, &task.id, &message) {
-        report_automation_failure(&task.id, "dependency check", &format!("{message} The comment could not be written: {err}"));
+    if let Err(err) = append_automation_note(storage, &task.id, &message) {
+        report_automation_failure(&task.id, "dependency check", &format!("{message} The note could not be written: {err}"));
     }
     // No job ends here, so the waiting ticket's build output goes now (DEV-712).
     for note in crate::services::agent_job_service::run_waiting_command(&task.id, &storage.root_path, config, None) {
@@ -4064,7 +4091,8 @@ mod dev21_cross_root_dependency_tests {
         let storage = Storage::new(&tasks);
         let task = TaskService::get(&storage, "PX-2", None).unwrap();
         assert_eq!(task.status.as_str(), "Blocked");
-        assert!(task.comments.last().is_some_and(|comment| comment.text.contains("PX-1")));
+        assert!(task.comments.is_empty(), "the wait is an event, not a comment (DEV-1027): {:?}", task.comments);
+        assert!(crate::services::ticket_event_log::load(&tasks, "PX-2").last().is_some_and(|event| event.text.contains("PX-1")));
         let parked = AgentQueueService::take_parked(&tasks, "PX-2").unwrap().expect("parked job");
         assert_eq!((parked.entry.prompt.as_str(), parked.status.as_deref()), ("Review PX-2", Some("Reviewing")));
 
@@ -4456,6 +4484,37 @@ mod run_note_tests {
         result.unwrap();
         assert!(!marker.exists());
         assert_eq!(notes, vec!["Automation rule 'Set up' skipped its run on PX-1: this workspace isn't trusted (`lotar trust`).".to_string()]);
+    }
+
+    /// DEV-1027: `note:` writes to the ticket's event log, not its file; a
+    /// rule with both `comment` and `note` writes both.
+    #[test]
+    fn a_note_goes_to_the_event_log_and_leaves_the_ticket_file_alone() {
+        let temp = tempfile::tempdir().unwrap();
+        // SAFETY: test-local overrides; nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "1");
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", temp.path().join("queue"));
+        }
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "issue:\n  states: [Todo, Done]\n").unwrap();
+        let ticket = "title: t1\nstatus: Todo\npriority: medium\ntype: task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\ntags: []\n";
+        std::fs::write(tasks_dir.join("PX/1.yml"), ticket).unwrap();
+        let rules = "automation:\n  rules:\n    - name: Started\n      on:\n        job_started:\n          note: 'Job started on ${{ticket.id}}'\n";
+        std::fs::write(tasks_dir.join("automation.yml"), rules).unwrap();
+
+        AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobStarted, None).unwrap();
+        assert_eq!(std::fs::read_to_string(tasks_dir.join("PX/1.yml")).unwrap(), ticket, "the ticket file doesn't change");
+        let texts: Vec<_> = crate::services::ticket_event_log::load(&tasks_dir, "PX-1").into_iter().map(|event| event.text).collect();
+        assert_eq!(texts, vec!["Job started on PX-1".to_string()]);
+
+        let both = "automation:\n  rules:\n    - name: Started\n      on:\n        job_started:\n          comment: 'A comment'\n          note: 'A note'\n";
+        std::fs::write(tasks_dir.join("automation.yml"), both).unwrap();
+        AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobStarted, None).unwrap();
+        let task = TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap();
+        assert_eq!(task.comments.iter().map(|comment| comment.text.as_str()).collect::<Vec<_>>(), vec!["A comment"]);
+        assert_eq!(crate::services::ticket_event_log::load(&tasks_dir, "PX-1").pop().map(|event| event.text).as_deref(), Some("A note"));
     }
 
     #[test]

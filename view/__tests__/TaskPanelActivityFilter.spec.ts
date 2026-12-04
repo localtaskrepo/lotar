@@ -194,6 +194,20 @@ describe('Comments and Timeline tab filters (DEV-502, DEV-518)', () => {
         expect(wrapper.find('.task-panel__activity-filter-hidden').text()).toContain('1 of 1 entry hidden.')
     })
 
+    it('shows event log notes as their own kind the filter can hide (DEV-1027)', async () => {
+        const wrapper = await mountTimeline([
+            ...timelineEntries.slice(0, 1),
+            { kind: 'event', at: '2026-01-01T00:06:00Z', actor: 'automation', text: 'The @fix job waits for DEV-2' },
+        ])
+        const event = wrapper.get('[data-kind="event"]')
+        expect(event.text()).toContain('Event')
+        expect(event.text()).toContain('automation')
+        expect(event.text()).toContain('The @fix job waits for DEV-2')
+        await chip(wrapper, 'Events').trigger('click')
+        expect(wrapper.find('[data-kind="event"]').exists()).toBe(false)
+        expect(wrapper.findAll('.timeline__item')).toHaveLength(1)
+    })
+
     it('shows no filter on a task without comments', () => {
         const wrapper = mountComments([])
         expect(wrapper.find('.task-panel__activity-filter').exists()).toBe(false)

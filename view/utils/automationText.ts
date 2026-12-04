@@ -236,6 +236,7 @@ export function describeActionSteps(action: unknown): string[] {
         if (question) steps.push(`ask ${quote(text)} (${options.map((option) => option.key).join(', ')})`)
         else if (text.trim()) steps.push(`comment ${quote(text)}`)
     }
+    if (typeof record.note === 'string' && record.note.trim()) steps.push(`note ${quote(record.note)}`)
     if (record.run) {
         if (typeof record.run === 'string') steps.push(`run ${quote(record.run, 40)}`)
         else if (typeof record.run === 'object') {

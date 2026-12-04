@@ -5673,7 +5673,8 @@ fn launch_gate(job_id: &str, tasks_dir: &std::path::Path) -> Option<RunEnd> {
 /// Take the machine's check lock for a merge agent; `None` when the job
 /// goes on without it (the lotar run above holds it, or the port can't be
 /// opened), `Err` when the job was cancelled while it waited. A wait, or a
-/// start without the lock, is in the job log and on the ticket (DEV-797);
+/// start without the lock, is in the job log and the ticket's event log
+/// (DEV-797, DEV-1027);
 /// `goes_on` says what follows it (`merge agent starts`).
 fn merge_agent_check_lock(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, goes_on: &str) -> Option<Result<check_lock::CheckLock, ()>> {
     let holder = format!("the merge agent of {ticket_id} (job {job_id}, pid {}), since {}", std::process::id(), jiff::Timestamp::now().strftime("%H:%M UTC"));
@@ -5703,9 +5704,8 @@ fn merge_agent_check_lock(job_id: &str, tasks_dir: &std::path::Path, ticket_id: 
 }
 
 fn comment_check_lock(tasks_dir: &std::path::Path, ticket_id: &str, note: &str, progress: impl Fn(&str)) {
-    let mut storage = Storage::new(tasks_dir);
-    if let Err(err) = TaskService::add_comment_with_context(&mut storage, ticket_id, note, crate::services::task_service::CommentContext::automation()) {
-        progress(&format!("Could not comment on {ticket_id}: {err}"));
+    if let Err(err) = crate::services::ticket_event_log::note(&mut Storage::new(tasks_dir), ticket_id, note) {
+        progress(&format!("Could not note on {ticket_id}: {err}"));
     }
 }
 
@@ -5732,7 +5732,9 @@ fn wait_cancelled(job_id: &str, tasks_dir: &std::path::Path) -> bool {
 }
 
 /// Comment lotar's merge outcome on the ticket, and keep it as the job's
-/// last message.
+/// last message. A hand-off stays a comment too, not an event (DEV-1027):
+/// its report's failed checks keep the merge from landing until a later
+/// report names them passed.
 fn comment_merge(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, summary: &merge::Summary) {
     let mut storage = Storage::new(tasks_dir);
     let context =

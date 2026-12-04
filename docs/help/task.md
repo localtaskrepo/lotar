@@ -33,7 +33,7 @@ lotar tasks <ACTION> [OPTIONS]   # alias
 | `archive` / `unarchive` | Move tasks into the project's `@archive` folder (read-only) or back. | Archive helper. |
 | `move` | Move tasks to another project; old IDs keep working. | Move helper. |
 | `renumber` | Give one copy of a number stored twice the next free number. | Move helper. |
-| `timeline` | Changes, comments, commits and agent jobs of a task, oldest first. | See [timeline](#timeline). |
+| `timeline` | Changes, comments, event log notes, commits and agent jobs of a task, oldest first. | See [timeline](#timeline). |
 | `history` / `history-field` | Git history utilities. | See `docs/help/history.md`. |
 | `diff` | Show the latest (or specific) git diff for a task. | History/diff helper. |
 | `at` | Print the file at a specific commit. | History helper. |
@@ -448,10 +448,10 @@ lotar task timeline <TASK_ID> [--threads]
 lotar --format json task timeline <TASK_ID> [--threads]
 ```
 
-- Lists what happened on the task, oldest first: field changes (with who made them), comments, commits that changed the task file or name its ID in their message (`DEV-12 Fix login` counts, `DEV-123` doesn't; also IDs it had before a [move](#move)), and agent jobs (profile, runner, model, status, how long it ran, cost and summary). A comment stands for its own `comment_added` change.
+- Lists what happened on the task, oldest first: field changes (with who made them), comments, notes from the ticket's event log (see [automation](automation.md#comments-and-the-event-log)), commits that changed the task file or name its ID in their message (`DEV-12 Fix login` counts, `DEV-123` doesn't; also IDs it had before a [move](#move)), and agent jobs (profile, runner, model, status, how long it ran, cost and summary). A comment stands for its own `comment_added` change.
 - Agent jobs come from the running server's memory and from the saved job logs (`<tasks dir>/@agent-logs`, see [agent logs](agent.md#notes)), so jobs of earlier runs and other processes are listed too; jobs from before a [move](#move) count.
 - `--threads` adds each job's whole thread below it: agent replies, tool calls and the prompts it got. Use it to read what earlier agents on the task said and did.
-- JSON output is the `TaskTimeline` of `GET /api/tasks/timeline`: `{task_id, entries}` with a `kind` per entry (`change`, `comment`, `commit`, `job`). The MCP tool `task_timeline` returns the same.
+- JSON output is the `TaskTimeline` of `GET /api/tasks/timeline`: `{task_id, entries}` with a `kind` per entry (`change`, `comment`, `event`, `commit`, `job`). The MCP tool `task_timeline` returns the same.
 - Outside a git repository the timeline has no commits.
 
 ### Git history helpers (`history`, `history-field`, `diff`, `at`)

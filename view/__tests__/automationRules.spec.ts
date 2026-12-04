@@ -170,6 +170,13 @@ describe('automationRules utilities', () => {
         ])
     })
 
+    it('describes a note on the event log next to a comment (DEV-1027)', () => {
+        expect(describeActionSteps({ comment: 'Done', note: 'Job ${{agent.job_id}} started' })).toEqual([
+            'comment “Done”',
+            'note “Job ${{agent.job_id}} started”',
+        ])
+    })
+
     it('describes release actions, conditions and the release_changed placeholders (DEV-393)', () => {
         expect(describeActionSteps({ add: { release: '@next' }, remove: { release: '0.14.0' } })).toEqual([
             'add to release @next',

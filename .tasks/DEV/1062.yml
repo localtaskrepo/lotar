@@ -1,11 +1,13 @@
 title: 'Epics: a child''s agent job prompt includes the epic''s description and goal'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T12:48:21.165845+00:00
-modified: 2026-12-05T12:48:21.861391+00:00
+modified: 2026-12-05T22:10:34.660131+00:00
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A852d6d223957c28fcdefee337b600e39dd4d875d0b7722d4236a9533021f94d6
 description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
@@ -16,3 +18,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-05T22:10:19.939352+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T22:10:34.660131+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A852d6d223957c28fcdefee337b600e39dd4d875d0b7722d4236a9533021f94d6

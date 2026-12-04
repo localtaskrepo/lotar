@@ -1,6 +1,6 @@
-//! A task's timeline (DEV-518): its field changes, comments, the commits of its file or naming its ID (DEV-297) and
-//! its agent jobs in one
-//! list, oldest first, for the task panel, `lotar task timeline` and the MCP tool `task_timeline`.
+//! A task's timeline (DEV-518): its field changes, comments, event log notes (DEV-1027), the commits of its file or
+//! naming its ID (DEV-297) and its agent jobs in one list, oldest first, for the task panel, `lotar task timeline` and
+//! the MCP tool `task_timeline`.
 
 use crate::api_types::{TaskTimeline, TaskTimelineEntry};
 use crate::errors::LoTaRResult;
@@ -31,6 +31,11 @@ impl TaskTimelineService {
             at: comment.date.clone(),
             index,
             comment: Box::new(comment.clone()),
+        }));
+        entries.extend(crate::services::ticket_event_log::load(tasks_dir, &task.id).into_iter().map(|event| TaskTimelineEntry::Event {
+            at: event.at,
+            actor: event.actor,
+            text: event.text,
         }));
         entries.extend(task_commits(tasks_dir, &task.id, &task.moved_from).into_iter().map(|commit| TaskTimelineEntry::Commit {
             at: commit.date.to_rfc3339(),

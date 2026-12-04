@@ -37,6 +37,7 @@ pub fn render_timeline_text(timeline: &TaskTimeline) -> String {
                 ("change", format!("{}: {list}", actor.as_deref().unwrap_or("unknown")), Vec::new())
             }
             TaskTimelineEntry::Comment { comment, .. } => ("comment", comment.author.clone().unwrap_or_else(|| "unknown".into()), vec![comment.text.clone()]),
+            TaskTimelineEntry::Event { actor, text, .. } => ("event", actor.clone().unwrap_or_else(|| "unknown".into()), vec![text.clone()]),
             TaskTimelineEntry::Commit { commit, author, message, .. } => {
                 let short = commit.get(..8).unwrap_or(commit);
                 ("commit", format!("{author} {short}: {}", message.lines().next().unwrap_or_default()), Vec::new())
@@ -133,6 +134,7 @@ mod tests {
                     changes: vec![crate::types::TaskChange { field: "status".into(), old: Some("Todo".into()), new: Some("Doing".into()) }],
                 },
                 TaskTimelineEntry::Job { at: "2026-01-01T10:00:00Z".into(), job: Box::new(job), thread: Some(thread) },
+                TaskTimelineEntry::Event { at: "2026-01-01T11:00:00Z".into(), actor: Some("automation".into()), text: "Waits for T-2".into() },
             ],
         };
         let text = render_timeline_text(&timeline);
@@ -141,7 +143,9 @@ mod tests {
             "2026-01-01 09:00Z  change   ann: status Todo → Doing\n\
              2026-01-01 10:00Z  job      fix (claude, sonnet) completed in 3m 05s, $0.5000 [job-1]\n    \
              Fixed it\n    \
-             [2026-01-01 10:01Z message] Looking\n"
+             [2026-01-01 10:01Z message] Looking\n\
+             2026-01-01 11:00Z  event    automation\n    \
+             Waits for T-2\n"
         );
     }
 }

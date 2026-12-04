@@ -7,6 +7,7 @@
 //! folder (relative to the workspace root, or absolute) or turns logging off
 //! with `off`. The folder gets a `.gitignore` so logs are never committed by
 //! accident. Job logs are kept by age and size ([`prune_job_logs`], DEV-693).
+//! Tickets' event logs live in the same folder (`ticket_event_log`, DEV-1027).
 
 use crate::errors::{LoTaRError, LoTaRResult};
 use serde::{Deserialize, Serialize};
@@ -129,12 +130,14 @@ pub fn effective_logs_dir(tasks_dir: &Path, configured: Option<&str>) -> Option<
 }
 
 /// Keep logs out of version control.
-fn prepare_logs_dir(dir: &Path) {
+pub(crate) fn prepare_logs_dir(dir: &Path) {
     // The `*` .gitignore only goes into a folder that holds nothing but job
-    // logs, so pointing agent_logs_dir at an existing folder can't hide its
-    // other files from git (DEV-279).
+    // logs and tickets' event logs (DEV-1027), so pointing agent_logs_dir at
+    // an existing folder can't hide its other files from git (DEV-279).
     let ignore = dir.join(".gitignore");
-    let only_logs = fs::read_dir(dir).is_ok_and(|entries| entries.filter_map(Result::ok).all(|entry| is_job_log(&entry.path())));
+    let only_logs = fs::read_dir(dir).is_ok_and(|entries| {
+        entries.filter_map(Result::ok).all(|entry| is_job_log(&entry.path()) || crate::services::ticket_event_log::is_ticket_event_log(&entry.path()))
+    });
     if !ignore.exists() && only_logs {
         let _ = fs::write(&ignore, "# Agent job logs written by LoTaR\n*\n");
     }
@@ -487,7 +490,7 @@ impl AgentLogService {
         jobs
     }
 
-    /// List all job log files in the logs directory.
+    /// List all job log files in the logs directory, not the tickets' event logs (DEV-1027).
     pub fn list_logs(workspace_root: &Path, logs_dir: &str) -> LoTaRResult<Vec<String>> {
         let resolved_dir = resolve_logs_dir(workspace_root, logs_dir);
         if !resolved_dir.exists() {
@@ -498,7 +501,7 @@ impl AgentLogService {
         for entry in fs::read_dir(&resolved_dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("jsonl")
+            if is_job_log(&path)
                 && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
             {
                 job_ids.push(stem.to_string());
@@ -853,7 +856,8 @@ mod tests {
         assert_eq!(status.status, "completed");
         assert_eq!(status.exit_code, Some(0));
 
-        // List logs
+        // List logs: a ticket's event log (DEV-1027) in the same folder is not a job.
+        fs::write(resolve_logs_dir(workspace_root, logs_dir).join("ticket-T-1.jsonl"), "").unwrap();
         let logs = AgentLogService::list_logs(workspace_root, logs_dir).unwrap();
         assert_eq!(logs, vec!["job-test-1".to_string()]);
     }

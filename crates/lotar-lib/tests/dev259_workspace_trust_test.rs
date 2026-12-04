@@ -35,6 +35,11 @@ impl TrustEnv {
         cmd
     }
 
+    fn timeline(&self, id: &str) -> String {
+        let out = self.lotar().args(["task", "timeline", id]).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+
     fn write_rule(&self, marker: &std::path::Path) {
         std::fs::write(
             self.fixtures.tasks_root.join("automation.yml"),
@@ -151,8 +156,11 @@ fn a_skipped_run_command_is_reported_on_the_ticket() {
 
     let task = std::fs::read_to_string(env.fixtures.tasks_root.join("TRU").join("1.yml")).unwrap();
     assert!(task.contains("priority: High"), "the rule's set still applies: {task}");
-    assert!(task.contains("relay'' skipped on TRU-1"), "the ticket says the run was skipped: {task}");
-    assert!(task.contains("lotar trust"), "the comment says how to trust: {task}");
+    // A status note: the ticket's event log says it, outside git; the ticket file doesn't change (DEV-1027).
+    assert!(!task.contains("skipped on TRU-1"), "no comment in the ticket file: {task}");
+    let timeline = env.timeline("TRU-1");
+    assert!(timeline.contains("event    automation") && timeline.contains("Automation rule 'relay' skipped on TRU-1"), "{timeline}");
+    assert!(timeline.contains("lotar trust"), "the note says how to trust: {timeline}");
 }
 
 /// DEV-717: `lotar trust` runs what it skipped while untrusted, as it would
@@ -188,8 +196,10 @@ fn lotar_trust_runs_the_runs_it_skipped() {
     assert!(!changed.exists(), "a changed rule's old run doesn't run");
 
     let task = std::fs::read_to_string(env.fixtures.tasks_root.join("TRU").join("1.yml")).unwrap();
-    assert!(task.contains("relay'' ran on TRU-1 after `lotar trust`"), "{task}");
-    assert!(task.contains("edited'' didn''t run on TRU-1 after `lotar trust`"), "{task}");
+    assert!(!task.contains("after `lotar trust`"), "status notes stay out of the ticket file: {task}");
+    let timeline = env.timeline("TRU-1");
+    assert!(timeline.contains("Automation rule 'relay' ran on TRU-1 after `lotar trust`"), "{timeline}");
+    assert!(timeline.contains("Automation rule 'edited' didn't run on TRU-1 after `lotar trust`"), "{timeline}");
 
     // Each skipped run is handled once.
     env.lotar().arg("trust").assert().success().stdout(predicate::str::contains("skipped while untrusted").not());

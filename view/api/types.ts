@@ -2168,6 +2168,8 @@ export type TaskTimelineEntry =
     | { kind: 'comment'; at: string; index: number; comment: TaskComment }
     | { kind: 'commit'; at: string; commit: string; author: string; email: string; message: string }
     | { kind: 'job'; at: string; job: AgentJob; thread?: AgentJobLogEntry[] | null }
+    /** A status note from the ticket's event log, kept outside git (DEV-1027). */
+    | { kind: 'event'; at: string; actor?: string | null; text: string }
 
 export interface AgentJobLogsResponse {
     job: AgentJob

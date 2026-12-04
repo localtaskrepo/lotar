@@ -10203,6 +10203,29 @@
               "at",
               "job"
             ]
+          },
+          {
+            "type": "object",
+            "description": "A status note from the ticket's event log, kept outside git beside the job logs (a job waits for its prerequisites, a rule skipped its run).",
+            "properties": {
+              "kind": {
+                "const": "event"
+              },
+              "at": {
+                "type": "string"
+              },
+              "actor": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "at",
+              "text"
+            ]
           }
         ],
         "discriminator": {

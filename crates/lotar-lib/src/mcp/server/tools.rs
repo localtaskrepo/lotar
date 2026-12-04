@@ -591,7 +591,7 @@ fn make_task_get_tool(enum_hints: Option<&EnumHints>) -> Value {
 fn make_task_timeline_tool(enum_hints: Option<&EnumHints>) -> Value {
     let mut tool = json!({
         "name": "task_timeline",
-        "description": "What happened on a task, oldest first: field changes, comments, commits of the task file and agent jobs (profile, model, status, times, usage and summary), including jobs of earlier server runs from the saved job logs. Read it to learn what earlier agents said and did. With threads=true each job also carries its whole thread (agent replies, tool calls, prompts). Returns {task_id, entries}; each entry has a kind: change, comment, commit or job.",
+        "description": "What happened on a task, oldest first: field changes, comments, lotar's status notes from the ticket's event log (outside git), commits of the task file and agent jobs (profile, model, status, times, usage and summary), including jobs of earlier server runs from the saved job logs. Read it to learn what earlier agents said and did. With threads=true each job also carries its whole thread (agent replies, tool calls, prompts). Returns {task_id, entries}; each entry has a kind: change, comment, event, commit or job.",
         "inputSchema": {
             "type": "object",
             "properties": {

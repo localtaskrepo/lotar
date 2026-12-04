@@ -290,7 +290,8 @@ on:
 - `add/remove`: tags/labels, sprint membership (`sprint: <sprint reference or @active>`), release membership (`release: <release ID, version or label, or @next>`; adding keeps the ticket's other releases, an unknown release is skipped), and relationships (`depends_on`, `blocks`, `related`)
 - `run`: execute a command when the action fires
 - `comment`: add a comment to the task, or ask a question with options (see [Asking a question](#asking-a-question))
-  A plain comment that repeats one `automation` wrote on the ticket in the last 24 hours (same text, not deleted) is left out, as are LoTaR's own notes such as `The @fix job waits for its open prerequisites: ...`: a rule or loop that fires every few minutes adds each text once a day. Put what differs in the text (`${{agent.job_id}}`, `${{ticket.status}}`) when every event needs its own comment. Questions are always written, and so are comments `lotar comment` writes with `automation` as reporter.
+  A plain comment that repeats one `automation` wrote on the ticket in the last 24 hours (same text, not deleted) is left out: a rule or loop that fires every few minutes adds each text once a day. Put what differs in the text (`${{agent.job_id}}`, `${{ticket.status}}`) when every event needs its own comment. Questions are always written, and so are comments `lotar comment` writes with `automation` as reporter.
+- `note`: add a line to the ticket's event log, outside git, instead of a comment in the ticket file (see [Comments and the event log](#comments-and-the-event-log)). Takes the same `${{...}}` variables as `comment`; a rule with both writes both.
 - `agent`: `model`, `effort` and `prompt` for the agent job this action starts by assigning the ticket to an agent profile (see below)
 - `tell_agent`: a message for the ticket's agent, queued to its running job or starting the agent (see [Telling the ticket's agent](#telling-the-tickets-agent))
 - `archive`: `true` moves the task into its project's `@archive` folder, `false` brings it back (see `lotar task archive`). It runs after every other part of the action, because archived tasks are read-only. To archive tasks some time after they finish, use a manual rule run from cron (below), or `lotar task archive --select 'status:done -recent:30d'`.
@@ -305,6 +306,30 @@ automation:
         updated:
           comment: "Done; archiving."
           archive: true
+```
+
+### Comments and the event log
+
+A comment is part of the ticket's record: it is in the ticket file and in git. Status notes that only say what LoTaR or a rule is doing go to the ticket's event log instead: one JSON-lines file per ticket, `ticket-<ID>.jsonl`, in the project's job log folder (`agent_logs_dir`, default `.tasks/@agent-logs`, which git ignores). Each line has the time, the actor (`automation`) and the text. `lotar task timeline`, the MCP tool `task_timeline` and the web Timeline tab show these notes next to the comments as kind `event`; the web filter can hide them.
+
+LoTaR writes these notes to the event log:
+
+- a job waits for its open prerequisites, or its prerequisites couldn't be checked and it waits in the queue
+- a rule skipped its `run` in an untrusted workspace, and what ran (or didn't) after `lotar trust`
+- a rule told no agent yet (the message waits for the next job)
+- a merge agent waits for the machine's check lock
+
+These stay comments, because a person or the merge acts on them: questions, hand-backs, failures (a run that failed or timed out, "told no agent: <error>", a queued job that didn't start), lotar's merge result ("Merged without an agent", "Nothing to merge") and its hand-off to the merge agent, whose failed checks keep the merge from landing until a later report names them passed.
+
+With job logs off (`agent_logs_dir: off`), or when the log can't be written, a note becomes an `automation` comment instead and LoTaR warns on stderr, so nothing is lost.
+
+```yaml
+automation:
+  rules:
+    - name: Note the job start
+      on:
+        job_started:
+          note: "Job ${{agent.job_id}} started"
 ```
 
 Relationship actions use the shared relationship mutation rules: adding or

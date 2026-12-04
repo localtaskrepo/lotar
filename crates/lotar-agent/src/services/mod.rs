@@ -18,4 +18,5 @@ pub mod provider_gate;
 pub mod provider_usage;
 pub mod t3_claude_settings;
 pub mod t3_thread_api;
+pub mod ticket_event_log;
 pub mod usage_limit;

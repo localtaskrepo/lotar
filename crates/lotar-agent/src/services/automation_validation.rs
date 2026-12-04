@@ -206,6 +206,10 @@ fn validate_action(action: Option<&AutomationAction>, (rule, event): (&str, &str
         }
     }
 
+    if action.note.as_deref().is_some_and(|note| note.trim().is_empty()) {
+        result.add_error(ValidationError::warning(Some("automation".to_string()), format!("Rule '{rule}' ({event}): the note is empty.")));
+    }
+
     if let Some(tell) = action.tell_agent.as_ref() {
         if tell.message.trim().is_empty() {
             result.add_error(ValidationError::error(Some("automation".to_string()), "tell_agent needs a message.".to_string()));

@@ -1042,12 +1042,19 @@ pub enum TaskTimelineEntry {
         #[serde(skip_serializing_if = "Option::is_none", default)]
         thread: Option<Vec<AgentJobEvent>>,
     },
+    /// A status note from the ticket's event log, kept outside git (DEV-1027).
+    Event {
+        at: String,
+        #[serde(skip_serializing_if = "Option::is_none", default)]
+        actor: Option<String>,
+        text: String,
+    },
 }
 
 impl TaskTimelineEntry {
     pub fn at(&self) -> &str {
         match self {
-            Self::Change { at, .. } | Self::Comment { at, .. } | Self::Commit { at, .. } | Self::Job { at, .. } => at,
+            Self::Change { at, .. } | Self::Comment { at, .. } | Self::Commit { at, .. } | Self::Job { at, .. } | Self::Event { at, .. } => at,
         }
     }
 }

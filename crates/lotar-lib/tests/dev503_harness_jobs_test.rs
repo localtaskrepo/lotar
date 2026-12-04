@@ -3337,13 +3337,13 @@ fn a_taken_over_merge_job_waits_for_the_check_lock_before_it_resumes_its_session
     wait_for("the job's end", || AgentJobService::job_settled(job) && status(job) != "running");
     assert_eq!(status(job), "completed", "{:?}", progress());
     assert!(harness.log().contains("\"method\":\"session/resume\""), "the session went on once the lock was free: {}", harness.log());
-    let comments = TaskService::get(&harness.fixtures.create_storage(), "TEST-1", None).unwrap().comments;
+    let events = lotar::services::ticket_event_log::load(&tasks_dir, "TEST-1");
     assert!(
-        comments
-            .iter()
-            .any(|comment| comment.text.contains("held by OTHER-9's merge checks (pid 1), since 10:00 UTC; the taken-over merge agent goes on now.")),
-        "the takeover comments its wait: {:?}",
-        comments.iter().map(|comment| &comment.text).collect::<Vec<_>>()
+        events.iter().any(|event| event.text.contains("held by OTHER-9's merge checks (pid 1), since 10:00 UTC; the taken-over merge agent goes on now.")),
+        "the takeover notes its wait on the ticket's event log (DEV-1027): {:?}",
+        events.iter().map(|event| &event.text).collect::<Vec<_>>()
     );
+    let comments = TaskService::get(&harness.fixtures.create_storage(), "TEST-1", None).unwrap().comments;
+    assert!(!comments.iter().any(|comment| comment.text.contains("the taken-over merge agent goes on now")), "not as a comment");
     wait_for("the lock's release", || TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok());
 }

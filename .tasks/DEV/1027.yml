@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:26:14.779372+00:00
-modified: 2026-12-05T19:25:33.509660+00:00
+modified: 2026-12-05T22:00:37.195645+00:00
 relationships:
   related:
   - DEV-1001
@@ -54,6 +54,15 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: 'Merge 482ce1fe0; then STD-557 can switch the paused-job rule to note: after a release'
+- date: 2026-12-05T20:45:41.397323+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1027` onto `main` conflicts in `crates/lotar-lib/src/services/task_timeline.rs`, `docs/help/task.md`; lotar aborted the rebase, `agent/DEV-1027` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-05T22:00:37.195645+00:00
+  author: automation
+  text: Waited 75 min for the machine's check lock, held by the merge agent of STD-585 (job job-20261205T132833.430Z-246, pid 69701), since 18:29 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A701c72ebfac24da3b047a58da2e66cdab377137a319d962f45b07273f31017a4
 - attachment: dev1027-timeline-before-2x.485b8473c7670a73565094a9153fdcf3.webp
@@ -268,3 +277,11 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T20:45:41.397323+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T22:00:37.195645+00:00
+  actor: automation
+  changes:
+  - field: comment_added

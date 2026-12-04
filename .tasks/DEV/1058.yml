@@ -1,15 +1,17 @@
 title: 'Flaky smoke: relationships ''preserves plot height and page/plot scroll through a delayed root reload'' fails alone about 1 run in 3'
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T11:28:42.520100+00:00
-modified: 2026-12-05T17:45:28.545493+00:00
+modified: 2026-12-05T21:53:25.101948+00:00
 relationships:
   related:
   - DEV-138
   - DEV-1017
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A7413351fb00b7ecbd0321327823932f397008ba3bf629b589f8719fba15198a6
 description: |-
   Found by the DEV-138 merge job (2026-12-05) on `agent/DEV-138` rebased onto `365f182c7`; DEV-138 changes no UI or smoke files.
 
@@ -39,3 +41,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1017"]}'
+- at: 2026-12-05T21:06:16.702031+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T21:06:26.101204+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A7413351fb00b7ecbd0321327823932f397008ba3bf629b589f8719fba15198a6
+- at: 2026-12-05T21:21:33.070474+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T21:53:25.101948+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

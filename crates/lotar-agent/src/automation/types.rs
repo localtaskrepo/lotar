@@ -343,6 +343,11 @@ pub struct AutomationAction {
     /// A plain comment, or a question with options (DEV-852).
     #[serde(default)]
     pub comment: Option<AutomationComment>,
+    /// A status note on the ticket's event log, kept outside git beside the
+    /// job logs and shown on its timeline, not in the ticket file (DEV-1027).
+    /// Takes `${{...}}` templates like `comment`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
     /// Settings for the agent job this action starts by assigning the
     /// ticket to an agent profile.
     #[serde(default)]
