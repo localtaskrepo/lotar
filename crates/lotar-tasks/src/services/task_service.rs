@@ -1478,7 +1478,8 @@ impl TaskService {
             let new_value = if v.is_empty() { None } else { Some(v.clone()) };
             let previous = t.description.clone();
             if previous != new_value {
-                record_change("description", previous, new_value.clone());
+                let change = super::history_compaction::description_change(previous.as_deref(), new_value.as_deref());
+                record_change(&change.field, change.old, change.new);
                 t.description = new_value;
             }
         }

@@ -2134,3 +2134,49 @@ fn a_comment_adds_no_history_entry() {
     assert_eq!(task.history, before);
     assert_eq!(task.modified, task.comments[0].date);
 }
+
+#[test]
+fn five_edits_of_a_4_kb_description_add_only_short_history_entries() {
+    let mut f = Fixture::new();
+    f.write("AA-1", Default::default());
+    let line = "x".repeat(79);
+    let mut sizes = Vec::new();
+    for edit in 0..=5 {
+        let description = format!("edit {edit}\n{}", vec![line.as_str(); 50].join("\n"));
+        let update = TaskUpdate { description: Some(description), ..Default::default() };
+        TaskService::update_with_receipt(&mut f.storage, "AA-1", update, TaskUpdateContext::automation_disabled()).unwrap();
+        sizes.push(f.bytes("AA-1").len());
+    }
+    let task = f.task("AA-1");
+    let changes: Vec<_> = task.history.iter().flat_map(|entry| &entry.changes).filter(|change| change.field == "description").collect();
+    assert_eq!(changes.len(), 6);
+    assert_eq!(changes[0].new.as_deref(), Some("+51 -0 lines"));
+    assert!(changes[1..].iter().all(|change| change.old.is_none() && change.new.as_deref() == Some("+1 -1 lines")));
+    // Each edit adds one history entry of well under 200 bytes, not the 4 KB texts.
+    assert!(sizes[5] - sizes[0] < 1_000, "five 4 KB edits grew the ticket from {} to {} bytes", sizes[0], sizes[5]);
+}
+
+#[test]
+fn relationship_repair_compacts_legacy_description_history() {
+    let f = Fixture::new();
+    f.write("AA-1", Default::default());
+    let mut original = f.task("AA-1");
+    let legacy = |old: Option<&str>, new: Option<&str>| TaskChange { field: "description".into(), old: old.map(Into::into), new: new.map(Into::into) };
+    original.history.push(TaskChangeLogEntry {
+        at: "2026-01-01T00:00:00Z".into(),
+        actor: Some("original-author".into()),
+        changes: vec![legacy(None, Some("one\ntwo")), legacy(Some("one\ntwo"), Some("one\nthree")), legacy(Some("one\nthree"), None)],
+        extra: Default::default(),
+    });
+    fs::write(f.storage.root_path.join("AA/1.yml"), serde_yaml_ng::to_string(&original).unwrap()).unwrap();
+    let request = RelationshipRepairRequest { project: Some("AA".into()), ..Default::default() };
+    let preview = repair(&f.storage, &request).unwrap();
+    assert_eq!(preview.changed_tasks, ["AA-1"]);
+    repair(&f.storage, &RelationshipRepairRequest { apply: true, revision: Some(preview.revision), ..request.clone() }).unwrap();
+    let repaired = f.task("AA-1");
+    let entry = repaired.history.last().unwrap();
+    assert_eq!(entry.changes, [legacy(None, Some("+2 -0 lines")), legacy(None, Some("+1 -1 lines")), legacy(None, Some("+0 -2 lines"))]);
+    assert_eq!((entry.at.as_str(), entry.actor.as_deref()), ("2026-01-01T00:00:00Z", Some("original-author")));
+    assert_eq!(repaired.modified, original.modified);
+    assert!(repair(&f.storage, &request).unwrap().changed_tasks.is_empty());
+}

@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-03T14:09:53.802626+00:00
-modified: 2026-12-06T23:39:05.507905+00:00
+modified: 2026-12-06T23:49:29.744639+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -115,6 +115,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1024` onto `main` conflicts in `view/__tests__/Dependencies.spec.ts`; lotar aborted the rebase, `agent/DEV-1024` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-06T23:49:22.163521+00:00
+  author: claude
+  text: |-
+    Merged and pushed to main as `cf17e4d83`.
+
+    - Rebase conflict in `view/__tests__/Dependencies.spec.ts`: main (DEV-1017) added `afterEach`/`onError` to the `useRouter` stub, the branch added an `onBeforeRouteLeave` stub. Kept both
+    - `npm ci` ran on the rebased lockfile
+    - CI run [47717552412](https://github.com/localtaskrepo/lotar/actions/runs/47717552412) passed on `9daf95e33` (lint, UI/Rust tests, smoke); `merge/DEV-1024` deleted
+    - `npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts`: 35/35 passed, 0 `VUE_ROUTER_R0020`
+    - `.tasks` changes amended into the merge commit; no rule or config files changed, so no `lotar trust` needed
+  report:
+    commits:
+    - hash: cf17e4d83
+      what: stub onBeforeRouteLeave in the shallow Dependencies suite
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47717552412 on 9daf95e33
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47717552412 on 9daf95e33
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47717552412 on 9daf95e33
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae528af573d56d86174d387425d1689aba06bb97733852b4a78fe34d94a112f13
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342cbf594516ee76ff3b1ade82bb896198a0d98b5a192e2accafb5b5964c29b8
@@ -126,6 +150,7 @@ description: |-
   - `npm run test:ui:agent -- view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts` passes without missing-route warnings. Stub the leave hook in the shallow suite and keep the real-router navigation coverage.
 tags:
 - small-diff
+- live-pending
 history:
 - at: 2026-12-03T14:09:56.731059+00:00
   actor: codex
@@ -287,3 +312,13 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T23:49:22.163521+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:49:29.744639+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending

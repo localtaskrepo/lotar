@@ -151,7 +151,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `relationship_repair`
 - **Params:** optional `project`, `issue_ids`, `apply` (default false), and `revision`.
-- **Behavior:** previews conservative duplicate/alias and reciprocal repairs. Batch repair (omitted or empty `issue_ids`) also compacts legacy relationship history on writable active tasks. Applying requires `apply: true` and the unchanged preview revision. Inspect the preview: restoring a missing mirror may undo an intentional manual one-sided deletion. Repairs never guess targets, delete edges, break cycles, choose parents, or restore deleted tasks.
+- **Behavior:** previews conservative duplicate/alias and reciprocal repairs. Batch repair (omitted or empty `issue_ids`) also compacts legacy relationship and description history on writable active tasks. Applying requires `apply: true` and the unchanged preview revision. Inspect the preview: restoring a missing mirror may undo an intentional manual one-sided deletion. Repairs never guess targets, delete edges, break cycles, choose parents, or restore deleted tasks.
 - **Response:** `applied`, `changed_tasks`, `revision`, and `issues`.
 
 ## Sprint Tools

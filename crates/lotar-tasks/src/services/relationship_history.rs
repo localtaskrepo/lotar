@@ -54,7 +54,7 @@ fn list_difference(left: &[String], right: &[String]) -> Vec<String> {
 
 /// Convert a legacy snapshot pair when there is an addition or removal to
 /// record. Keep unrecognized payloads and changes that only recorded order.
-pub fn compact_legacy_change(entry: &TaskChange) -> Option<TaskChange> {
+pub(crate) fn compact_legacy_change(entry: &TaskChange) -> Option<TaskChange> {
     if entry.field != "relationships" {
         return None;
     }

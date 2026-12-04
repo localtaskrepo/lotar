@@ -2121,7 +2121,7 @@ fn compacted_history(history: &[TaskChangeLogEntry]) -> Option<Vec<TaskChangeLog
                 .changes
                 .iter()
                 .filter(|change| change.field != "comment_added")
-                .map(|change| super::relationship_history::compact_legacy_change(change).unwrap_or_else(|| change.clone()))
+                .map(|change| super::history_compaction::compact_legacy_change(change).unwrap_or_else(|| change.clone()))
                 .collect();
             if changes != entry.changes {
                 changed = true;

@@ -4,6 +4,7 @@ pub mod attachment_service;
 pub mod completion;
 pub mod epic;
 pub mod external_tasks;
+pub mod history_compaction;
 pub mod memory_cache;
 pub mod reference_service;
 pub mod relationship_history;
