@@ -9,11 +9,14 @@
 # (2026-11-14, STD-124).
 automation:
   rules:
+    # A health ticket filed Blocked waits for its due date or prerequisites ("Prerequisites done"): STD-449, a Check on
+    # follow-up tagged health, started a week early.
     - name: "Health: start the fix agent"
       when:
         all:
           - tags: { any: [health] }
           - not: { tags: { any: [light] } }
+          - not: { status: Blocked }
       on:
         created:
           set:
@@ -77,12 +80,15 @@ automation:
                  (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
                  fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
                  gets told, which tickets still start). Check on: a date or event; not seen in this job: file a ticket
-                 for it, status Blocked, tag waits, that due date, related (as STD-363).
+                 for it with lotar add --status Blocked --tag waits --due <date> --depends-on ${{ticket.id}}, related
+                 (as STD-363): once this ticket is done and the date has come, "Prerequisites done" or the live check
+                 starts it.
     - name: "Health: start the light fix agent"
       when:
         all:
           - tags: { any: [health] }
           - tags: { any: [light] }
+          - not: { status: Blocked }
       on:
         created:
           set:
@@ -166,7 +172,9 @@ automation:
                  (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
                  fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
                  gets told, which tickets still start). Check on: a date or event; not seen in this job: file a ticket
-                 for it, status Blocked, tag waits, that due date, related (as STD-363).
+                 for it with lotar add --status Blocked --tag waits --due <date> --depends-on ${{ticket.id}}, related
+                 (as STD-363): once this ticket is done and the date has come, "Prerequisites done" or the live check
+                 starts it.
     # A Research ticket ends in a write-up with sources, one recommendation and a question for the owner, not a code
     # change (owner 2026-11-22, STD-305: "@research + new type", docs/decisions/2026-11-22-research-role.md). Anyone's,
     # not only an agent's; proposals, owner and recurring tickets wait as above. A write-up file gets the light source
@@ -878,8 +886,9 @@ automation:
             tags: [merge-retried, fix-retried, review-blocked, review-returned, review-returned-twice, retry-fix,
               retry-fable, job-paused]
     # A merge agent's hand-back replaces the status above but not the tag, so the unmerged ticket would wait for a live
-    # step and drop out of the stalled and prerequisite checks (DEV-1015: DEV-989, DEV-997). lotar applies the
-    # hand-back as one update of status and assignee; live.ts sets them one at a time, so its HelpNeeded keeps the tag.
+    # step and drop out of the stalled and prerequisite checks (STD-524, lotar DEV-1015: DEV-989, DEV-997). lotar
+    # applies the hand-back as one update of status and assignee; live.ts sets them one at a time, so its HelpNeeded
+    # keeps the tag.
     - name: "Merge handed back: not live-pending"
       when:
         all:
