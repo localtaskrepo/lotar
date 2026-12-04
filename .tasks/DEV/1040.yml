@@ -5,10 +5,13 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T23:27:24.201419+00:00
-modified: 2026-12-05T15:20:46.267888+00:00
+modified: 2026-12-05T16:05:39.151873+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-1017
+  - DEV-1034
 comments:
 - date: 2026-12-05T15:19:38.327186+00:00
   author: claude
@@ -50,6 +53,36 @@ comments:
     - `npx oxlint` on the two scripts: clean. `scripts/**/*.mjs` pass Prettier. `ci.yml` isn't in the `fmt:js:check` scope, and main's copy fails Prettier too, so that's not from this change.
     - Not rerun: the ticket's check on a seeded Atlas demo. The fix agent did it, comparing the old and new script. Not a UI change, so no screenshots needed.
     - Nothing blocking or minor to file. No stray files, and the worktree is clean.
+- date: 2026-12-05T16:04:42.727560+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1040` is in `main`.
+
+    - Rebase onto `main` changed nothing (`d5cd330cb3c5`)
+    - Waited 30 min for the machine's check lock, held by lotar's merge checks of DEV-1034 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1034 (pid 69729), since 14:43 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `d5cd330cb3c5`
+    - Amended the pending `.tasks` changes into the merged commit: `7a37061ed594`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[screenshot:ticket-screenshot-sticky-nav]`
+  report:
+    commits:
+    - hash: 7a37061ed
+      what: 'DEV-1040 ticket-screenshot: an element taller than the viewport is captured with the sticky nav over its top'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-05T16:05:39.151873+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57e0d014cab5639a766b6f2aadb8f0bfed38ff93b4613e56cbb06cc7679d5e2b
 description: |-
@@ -64,6 +97,7 @@ description: |-
   Done when: a tall element captures from scroll 0 without the nav over it (for example scroll to the top before the full-page clip), with a test.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: screenshot:ticket-screenshot-sticky-nav
 history:
@@ -115,3 +149,27 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T16:04:42.727560+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T16:04:43.176916+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1034"]}'
+- at: 2026-12-05T16:04:44.481800+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-05T16:05:36.833955+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T16:05:39.151873+00:00
+  actor: automation
+  changes:
+  - field: comment_added

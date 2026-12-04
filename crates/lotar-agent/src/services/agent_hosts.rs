@@ -118,8 +118,9 @@ impl Ssh {
         if output.status.success() {
             return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
         }
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let line = last_line(&stderr).unwrap_or("no error output");
+        let (stderr, stdout) = (String::from_utf8_lossy(&output.stderr), String::from_utf8_lossy(&output.stdout));
+        // t3 prints its errors on stdout, then a stack trace (DEV-1034).
+        let line = last_line(&stderr).or_else(|| stdout.lines().map(str::trim).find(|line| line.contains("ERROR"))).unwrap_or("no error output");
         Err(if output.status.code() == Some(255) { format!("{} doesn't answer over ssh: {line}", self.target) } else { line.to_string() })
     }
 }

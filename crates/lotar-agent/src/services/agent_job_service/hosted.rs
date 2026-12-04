@@ -829,6 +829,27 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
         assert_eq!(refused.err().as_deref(), Some("no-such-agent is not on its PATH"));
     }
 
+    /// DEV-1034: t3 0.1.13 prints why `t3 project add` failed on stdout and
+    /// nothing on stderr; a project that exists already doesn't send the job
+    /// back to the Mac, another failure says why.
+    #[test]
+    fn t3_project_add_reads_its_error_from_stdout() {
+        let fixture = fixture();
+        let host_t3 = fixture.root.join("host-bin/t3");
+        let t3 = |error: &str| {
+            format!(
+                "#!/bin/sh\ncase \"$1 $2\" in --version*) cat {}/host-version ;; 'project add') echo '[15:30:54.922] ERROR (#2): {error}'; echo '    at runProjectMutation (file:///t3:1:1)'; exit 1 ;; esac\n",
+                fixture.root.display()
+            )
+        };
+        script(&host_t3, &t3("ProjectAlreadyExistsError: An active project already exists for the repo."));
+        set_up(&fixture).expect("an existing project is no failure");
+
+        script(&host_t3, &t3("ProjectAddError: the disk is full."));
+        let failed = set_up(&fixture).err().expect("fails");
+        assert!(failed.starts_with("`t3 project add` failed there: ") && failed.contains("the disk is full"), "{failed}");
+    }
+
     fn headless(fixture: &Fixture, command: &[&str], env: &[(&str, &str)]) -> Vec<String> {
         let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
         let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new(), lotar_mcp: false };

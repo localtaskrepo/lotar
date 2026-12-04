@@ -1,11 +1,11 @@
 title: 'Dependencies page: a late URL update cancels navigating away (flaky Preferences visibility smoke)'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-03T06:54:15.531449+00:00
-modified: 2026-12-05T14:31:04.910831+00:00
+modified: 2026-12-05T16:08:36.040756+00:00
 relationships:
   related:
   - DEV-1003
@@ -262,6 +262,68 @@ comments:
       result: not_run
       reason: merge gate per DEV-797
     next: Review the four new 390 px attachments, then merge 3de3ca531.
+- date: 2026-12-05T16:05:21.757965+00:00
+  author: claude
+  text: |-
+    Ready for review: the rework (new 390 px screenshots, comment 9) is finished; no code change since `3de3ca531`.
+
+    - The earlier job was stopped as idle, but its T3 thread went on and posted comment 9. This job only confirms it.
+    - Branch still merges cleanly with `main`; `view/pages/Dependencies.vue` is unchanged on `main` since.
+    - 35 targeted unit tests pass on `3de3ca531`.
+  report:
+    commits:
+    - hash: 3de3ca531
+      what: writeRoute skips replace once the page is leaving; navigation regression tests
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/Dependencies.navigation.spec.ts view/__tests__/Dependencies.spec.ts
+      result: passed
+      reason: 35 tests
+    - command: npm run lint
+      result: not_run
+      reason: no file changed since the review's passing run on 3de3ca531
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it (DEV-797)
+    next: Review the replaced 390 px screenshots in comment 9, then merge
+- date: 2026-12-05T16:08:28.471577+00:00
+  author: claude
+  text: |-
+    Review: passed. The guard and its tests are right, and the four replaced 390 px screenshots now show the page title and header buttons.
+
+    - Reviewed `3de3ca531` (only commit on `main..HEAD`, no newer ticket branch). It changes `view/pages/Dependencies.vue` and two unit specs, and nothing else.
+    - Done when: `writeRoute` returns once a departure is pending, the page is unmounted or the path isn't `/dependencies` (`view/pages/Dependencies.vue:447`). Only the departure's own result clears it, and a destination that fails to load clears it too (`:440-445`), which fixes the earlier review findings in comments 2 and 4.
+    - Failed before the fix: with `main`'s `Dependencies.vue` swapped in, 2 of the 7 navigation tests fail (the pending-departure race and the late failure of an older replace).
+    - `main` since the branch: only DEV-1061 touches a nearby file (`FilterBar.vue`, a `parent` pass-through key). A trial merge is clean, and the 35 tests pass on it.
+    - Screenshots: the four new 390 px attachments (comment 9) show the full header in both themes, and before matches after. My own captures in both themes at 1920, 1440 and 390 px (Atlas demo, `lotar serve` + Vite from this worktree) show no problem.
+    - Browser check: with `/api/projects` delayed 800 ms, clicking Preferences during the first load reached `/preferences` 5 of 5 times.
+    - No new findings and no tickets filed. DEV-1024 and DEV-1040 already track the earlier minor ones.
+  report:
+    commits:
+    - hash: 3de3ca531
+      what: reviewed Dependencies navigation guard and regressions
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:frontend + oxlint/eslint/prettier on the 3 changed files
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/Dependencies.spec.ts view/__tests__/Dependencies.navigation.spec.ts
+      result: passed
+      reason: 35, also on a merge with main
+    - command: race tests on main's Dependencies.vue
+      result: passed
+      reason: 2 of 7 fail as expected
+    - command: Chromium leave-during-load, projects delayed 800 ms
+      result: passed
+      reason: 5 of 5 land on /preferences
+    - command: UI screenshots, 4 new 390 px attachments + own 6 captures
+      result: passed
+    - command: cargo clippy / cargo fmt
+      result: not_run
+      reason: no Rust changed
+    - command: smoke and full suites
+      result: not_run
+      reason: merge gate (DEV-797)
+    next: Merge 3de3ca531
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6497e36e6d777343f1477bd49788c6cf76d72f370419ebbc9a30860a0e50f3d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A175bc689fec47d6b081fff5e7b294f397925752b6bf61f41c3d22733b2653b45
@@ -283,6 +345,7 @@ references:
 - attachment: dev1017-before-dark-390.480630e309409e97d2286836ca2f19fc.webp
 - attachment: dev1017-after-light-390.5bdf0af71a1bc5ee67748ac06004d370.webp
 - attachment: dev1017-after-dark-390.d0ab25046bc306fb8eb41e480e1e2358.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfa6972f1091622dc89b2666b69ba164b7b9e4f90bd81017827fbdc9989f0ddc
 description: |-
   ## Found
 
@@ -603,3 +666,34 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1061"]}'
+- at: 2026-12-05T16:04:51.924076+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfa6972f1091622dc89b2666b69ba164b7b9e4f90bd81017827fbdc9989f0ddc
+- at: 2026-12-05T16:05:21.757965+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T16:05:29.316819+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T16:08:28.471577+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T16:08:36.040756+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

@@ -5,12 +5,13 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-29T21:12:23.803808+00:00
-modified: 2026-12-05T14:09:25.016125+00:00
+modified: 2026-12-05T16:04:32.015999+00:00
 relationships:
   depends_on:
   - standards:STD-451
   related:
   - DEV-952
+  - DEV-1034
 comments:
 - date: 2026-11-30T23:45:18.081460+00:00
   author: automation
@@ -1099,3 +1100,8 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T16:04:32.015999+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1034"]}'
