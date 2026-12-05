@@ -1324,7 +1324,23 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
                         await route.continue();
                     });
                     try {
-                        await card.locator('a').click();
+                        // click() scrolls its target again when a hit test fails (anything briefly over the card),
+                        // which centers the card and moves page and plot after `before` (DEV-1045). Wait until the
+                        // card's center hits the link, then click that point without scrolling.
+                        const link = card.locator('a');
+                        const point = await link.evaluate((element) => {
+                            const box = element.getBoundingClientRect();
+                            return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+                        });
+                        await expect
+                            .poll(() =>
+                                link.evaluate(
+                                    (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+                                    point,
+                                ),
+                            )
+                            .toBe(true);
+                        await page.mouse.click(point.x, point.y);
                         await started;
                         expect(
                             await page

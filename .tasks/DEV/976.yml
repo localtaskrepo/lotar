@@ -1,10 +1,11 @@
 title: Document when a merge agent releases the check lock
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-01T19:25:26.294693+00:00
-modified: 2026-12-06T19:07:07.905596+00:00
+modified: 2026-12-06T20:10:12.236345+00:00
 relationships:
   depends_on:
   - DEV-967
@@ -82,6 +83,9 @@ comments:
 - date: 2026-12-06T19:06:20.090119+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-976 yet. DEV-976 waits for standards:STD-649.'
+- date: 2026-12-06T20:10:12.236345+00:00
+  author: claude
+  text: 'Stalled since 2026-12-06T19:07Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A876e871a1c42150c2383aa5c93b1bd4b038e75454b1539b1d42392ecaf3b76b3
 description: 'Found during review of DEV-967: `docs/help/agent.md:526` and `:527` say normal and resumed merge agents hold the check lock until the job ends. DEV-967 releases it after the run and host hand-back, before end rules. Once DEV-967 lands, update both bullets. Check the contract against `run_job` and `resume_session_to_end` in `agent_job_service.rs`, keeping the hand-off and takeover guarantees.'
@@ -226,3 +230,18 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-06T20:10:00.260773+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-06T20:10:00.601441+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T20:10:12.236345+00:00
+  actor: claude
+  changes:
+  - field: comment_added
