@@ -301,7 +301,7 @@
 
 <script setup lang="ts">
 import { itemAt } from '../utils/lookup'
-import { computed, ref, useId, watch, onBeforeUnmount, getCurrentInstance } from 'vue'
+import { computed, ref, shallowRef, useId, watch, onBeforeUnmount, getCurrentInstance } from 'vue'
 import type {
   RelationshipEdge,
   RelationshipIssue,
@@ -655,7 +655,7 @@ function estimatedHeight(node: RelationshipNode) {
     .reduce((sum, [, value]) => sum + Math.min(30, Math.max(1, Math.ceil(JSON.stringify(value).length / 24))), 0)
   return Math.min(2400, Math.max(96, 80 + lines * 24))
 }
-const layout = computed(() =>
+const liveLayout = computed(() =>
   dependencyLayout(
     nodes.value,
     edges.value,
@@ -669,6 +669,20 @@ const layout = computed(() =>
     estimatedHeight,
   ),
 )
+// DEV-1058: while a reload is pending the accepted geometry stays put. A card
+// remeasured meanwhile would otherwise shrink the canvas and clamp both the
+// plot's and the page's scroll before the new graph arrives.
+const frozenLayout = shallowRef<typeof liveLayout.value | null>(null)
+watch(
+  stale,
+  (value) => {
+    frozenLayout.value = value ? liveLayout.value : null
+    if (value && diagramElement)
+      retainedHeight.value = Math.max(retainedHeight.value, diagramElement.getBoundingClientRect().height)
+  },
+  { flush: 'sync' },
+)
+const layout = computed(() => frozenLayout.value ?? liveLayout.value)
 const placedNodes = computed(() => layout.value.nodes)
 const stages = computed(() =>
   [...new Map(placedNodes.value.map((node) => [node.rank, { rank: node.rank, x: node.x }])).values()].sort(

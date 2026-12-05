@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-05T06:27:28.599108+00:00
-modified: 2026-12-06T19:58:32.245708+00:00
+modified: 2026-12-06T20:09:29.847726+00:00
 comments:
 - date: 2026-12-06T19:57:13.664986+00:00
   author: automation
@@ -68,6 +68,33 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix-fable
+- date: 2026-12-06T20:09:29.847726+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1050` is in `main`.
+
+    - Rebased `agent/DEV-1050` onto `main` (`2a24d4a53e77`): `8d4b1643f31a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `8d4b1643f31a`: https://github.com/localtaskrepo/lotar/actions/runs/47694979848
+    - Fast-forwarded `main` to `8d4b1643f31a`
+    - Amended the pending `.tasks` changes into the merged commit: `012535dc1bf1`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test-leak:tasks-dir]`
+  report:
+    commits:
+    - hash: 012535dc1
+      what: DEV-1050 Changes the agent left uncommitted on dyson
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47694979848'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47694979848'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47694979848'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aa9fffdf14398fddf83f7f2bdb471b954eed02ceaa95cd5066fc18959d64ce781
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8fed8832a3fa9ae9994dd9d66de418ac8438f8441bb0e59c9652157921d922
@@ -167,6 +194,10 @@ history:
     old: '@fix-retry'
     new: mallox
 - at: 2026-12-06T19:58:32.245708+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:09:29.847726+00:00
   actor: automation
   changes:
   - field: comment_added

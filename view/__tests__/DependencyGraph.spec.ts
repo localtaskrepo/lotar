@@ -428,6 +428,32 @@ describe('Bounded dependency view', () => {
         expect(wrapper.get('.dependency-canvas').attributes('style')).not.toContain('min-width')
         wrapper.unmount()
     })
+    it('keeps the accepted canvas size while a reload is pending, even if cards would lay out smaller (DEV-1058)', async () => {
+        vi.stubGlobal(
+            'matchMedia',
+            vi.fn(() => ({ matches: true })),
+        )
+        const wrapper = mount(DependencyGraph, { props: { showIsolated: true } })
+        await flushPromises()
+        const before = wrapper.get('.dependency-canvas').attributes('style')
+        let resolve!: (value: RelationshipGraphResponse) => void
+        mocks.graph.mockImplementationOnce(
+            () =>
+                new Promise((done) => {
+                    resolve = done
+                }),
+        )
+        await wrapper.setProps({ root: 'DEV-8' })
+        const hidden = Object.fromEntries(['id', 'title', 'status', 'priority', 'type'].map((key) => [key, false]))
+        await wrapper.setProps({ fields: hidden })
+        expect(wrapper.get('.dependency-render').attributes('inert')).toBeDefined()
+        expect(wrapper.get('.dependency-canvas').attributes('style')).toBe(before)
+        resolve(graph())
+        await flushPromises()
+        expect(wrapper.get('.dependency-render').attributes('inert')).toBeUndefined()
+        expect(wrapper.get('.dependency-canvas').attributes('style')).not.toBe(before)
+        wrapper.unmount()
+    })
     it('does not add the stage header to retained canvas height on every refresh', async () => {
         vi.stubGlobal(
             'matchMedia',

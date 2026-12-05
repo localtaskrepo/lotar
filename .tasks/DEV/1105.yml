@@ -1,11 +1,11 @@
 title: 'QA on main skips jobs for changes whose own run was cancelled: a green run can leave commits unchecked'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-06T19:13:02.535442+00:00
-modified: 2026-12-06T20:08:11.898730+00:00
+modified: 2026-12-06T20:08:20.695534+00:00
 relationships:
   related:
   - DEV-1072
@@ -152,7 +152,6 @@ description: |-
 tags:
 - health
 - fix-retried
-- review-passed
 custom_fields:
   finding: ci:qa-path-filter-cancelled-runs
 history:
@@ -260,3 +259,15 @@ history:
   - field: tags
     old: health, fix-retried
     new: health, fix-retried, review-passed
+- at: 2026-12-06T20:08:20.695534+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, fix-retried, review-passed
+    new: health, fix-retried
