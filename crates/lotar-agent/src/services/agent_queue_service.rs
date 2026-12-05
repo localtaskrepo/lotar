@@ -2868,6 +2868,7 @@ mod tests {
     /// starts its job, also for the worker it handed the queue to; once that
     /// worker is gone it is queued again, unless its job left a record that
     /// a takeover runs.
+    #[cfg(unix)]
     #[test]
     fn a_taken_entry_waits_for_the_worker_that_took_it() {
         let dir = tempdir().unwrap();

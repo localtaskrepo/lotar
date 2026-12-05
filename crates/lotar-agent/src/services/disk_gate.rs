@@ -436,7 +436,7 @@ const IMPORTANT_USAGE: &str = "available for important use, purgeable included";
 /// The important-use reading, but never more than statvfs's on a volume with
 /// a quota: there important use counts the container's free space, not what
 /// the quota leaves.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only macOS reads the important-use figure"))]
 fn choose(important: u64, statvfs: u64, quota: bool) -> Free {
     if quota && statvfs < important {
         Free { bytes: statvfs, reading: "statvfs, the volume's quota" }

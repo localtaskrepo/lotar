@@ -9310,6 +9310,7 @@ mod tests {
     /// launch the entry stays taken in the queue: one that can't go back is
     /// queued again from there, the same request. A job the queue didn't
     /// start runs as asked.
+    #[cfg(unix)]
     #[test]
     fn a_hold_set_before_the_runner_launches_puts_the_entry_back() {
         use std::os::unix::fs::PermissionsExt;
