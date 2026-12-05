@@ -3,9 +3,9 @@ status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-04T18:08:04.846507+00:00
-modified: 2026-12-05T19:29:22.043099+00:00
+modified: 2026-12-05T22:23:35.992145+00:00
 relationships:
   depends_on:
   - DEV-1026
@@ -38,6 +38,13 @@ comments:
     - Now depends on DEV-1026 (Release v0.16.7, assigned mallox), tag `waits`.
     - Side note: I created a duplicate release ticket DEV-1039 by mistake and soft-deleted it.
     - Side note: `lotar` briefly failed with `agents.fix.host: 'dyson' is not in agent.hosts` while `~/.lotar` was being edited at 15:25; it worked on retry.
+- date: 2026-12-05T22:23:34.143252+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-1036` is in `main` already.
+- date: 2026-12-05T22:23:35.992145+00:00
+  author: automation
+  text: The merge agent's job job-20261205T222329.535Z-61 failed (lotar agent logs job-20261205T222329.535Z-61); the fix agent retries it on branch agent/DEV-1036.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823ae809aca39614fe2bd92509c1b2150f8fce60dd4778579bbff1c8e7a05b29
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aabb2af4ab5a975754a4b558b10c4f69d776c12674c05c5dae07a3dfba067c1f5
@@ -144,6 +151,7 @@ description: |-
 tags:
 - health
 - recurring-fix
+- merge-retried
 custom_fields:
   finding: health:2026-12-04
   finding_seen: 2026-12-05
@@ -230,3 +238,20 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T22:23:34.143252+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T22:23:35.351222+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, merge-retried
+- at: 2026-12-05T22:23:35.992145+00:00
+  actor: automation
+  changes:
+  - field: comment_added

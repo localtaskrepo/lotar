@@ -1,11 +1,11 @@
 title: 'One server serves every repo''s .tasks folder (step 1: read-only hub)'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-04T23:33:49.909856+00:00
+modified: 2026-12-05T22:23:28.257521+00:00
 relationships:
   blocks:
   - DEV-1005
@@ -34,6 +34,7 @@ relationships:
   - DEV-1030
   - DEV-1031
   - DEV-1036
+  - DEV-1081
 comments:
 - date: 2026-12-02T21:39:13.402365+00:00
   author: claude
@@ -528,6 +529,61 @@ comments:
       result: not_run
       reason: merge gate per DEV-797
     next: Review on another model, then the merge agent (branch is behind main; rebase at merge)
+- date: 2026-12-05T22:13:58.362513+00:00
+  author: claude
+  text: |-
+    No new work: this job re-ran a fix that was already finished and handed off in `d811458ab` (comment #26).
+
+    - The previous harness session was marked cancelled at 23:26, but its T3 thread kept running. It committed `d811458ab` and posted the hand-off at 23:33.
+    - Branch `agent/DEV-997` is clean, with one signed commit beyond `main`. Nothing to add, so no checks ran in this job.
+    - Next: the review on another model, then the merge agent.
+- date: 2026-12-05T22:14:06.391348+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-997 is assigned to @review-after-claude now.'
+- date: 2026-12-05T22:23:17.264176+00:00
+  author: claude
+  text: |-
+    Review: passed. `d811458ab` fixes both review-3 findings and does what "Done when" asks; one minor gap filed as [DEV-1081](https://lotar.pyxzl.net/task/DEV-1081).
+
+    - **What I read:** the 35-file diff, the ticket and comments #10–#27, the owner's quotes (step 1 read-only, jobs and queues added), AGENTS.md. The branch is one commit on `main` and merges cleanly with `main` at `496db2803`.
+    - **Locks (review-3 finding 1):** I ran a hub over a separate repo and a repo nested inside the hub's repo. I sent all 50 GET routes with project, id and ticket_id variants, plus the write probes. The served trees stayed byte-identical: no `.task.lock`, no `@sprints` files. No GET returned 500.
+    - **Writes:** these returned 403 `READ_ONLY_FOLDER`: update, status, add (also a lowercase prefix), move, relationships/mutate, sprints/add by ID, agent-queue/move, `POST /api/jobs` and config/set on a served project. Own-folder writes still work.
+    - **Routing:** a project created while the server runs is served right away. A duplicate prefix created later makes list and get answer 409 with both folders named, and they work again once it is removed. Combined pagination and sort are correct. `GET /api/jobs` returns `queues` per repo plus the combined totals.
+    - **UI (tag ui):** I read the attached before/after images (palette, active and archived panels). My own Chromium images at 1920/1440/390 px in light and dark show the combined list and the external panel. The external panel is marked Read-only and its inputs and comment box are disabled. I saw no visual problems.
+    - **Minor, filed:** [DEV-1081](https://lotar.pyxzl.net/task/DEV-1081). Adding to a sprint by ID is refused for a served project, but `POST /api/sprints/add {"query":"NEST"}` adds the nested served folder's tickets to the hub's own sprint file. The ticket files stay unchanged. Cause: `Hub::dispatch` (`crates/lotar-lib/src/routes/hub.rs`) checks the IDs in the request but not the tickets a query selects.
+    - `.config/nextest.toml`: the fix comment has the Predicts / Must not change / Check on lines. The diff only adds the two hub tests and keeps the existing entries.
+  report:
+    commits:
+    - hash: d811458ab
+      what: reviewed read-only hub with the review-3 fixes
+    checks:
+    - command: npm ci
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: main 496db2803
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run -E 'test(/hub_/) | test(/relationship/) | test(/server_serve|serve_folders/)'
+      result: passed
+      reason: 121 tests
+    - command: npm run -s test:ui:agent -- TaskPanel keyboardShortcuts
+      result: passed
+      reason: 169 tests
+    - command: test:smoke:quick:agent ui.hub, ui.keyboard-shortcuts, ui.archive (LOTAR_WEB_UI_PATH=target/web)
+      result: passed
+      reason: 6 tests
+    - command: 'Manual hub over a separate and a nested repo: 16 write probes, all 50 GET routes, live project add and collision'
+      result: passed
+    - command: Chromium screenshots 1920/1440/390 light and dark
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: merge gate per DEV-797
+    - command: Windows watchers and production-scale job history
+      result: not_run
+      reason: local macOS review
+    next: 'Merge agent: rebase onto main and run the merge checks'
 references:
 - code: crates/lotar-core/src/storage/locator.rs#14-39
 - file: crates/lotar-lib/src/web_server.rs
@@ -564,6 +620,7 @@ references:
 - attachment: dev997-palette-before-390-dark.7c651eea8b84b7002e73911a9cd247fd.png
 - attachment: dev997-palette-after-1440-light.0f1e78c828526a6ecdeedd3dc60eb85f.png
 - attachment: dev997-palette-after-390-dark.b33d211d26a7075462f244523010e2cd.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A947a67bfbec0105ae8aec004b7b6e35db5c685759a5dbdb0e2bec3e09d692416
 releases:
 - 21
 description: |
@@ -1395,3 +1452,43 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-05T22:13:39.111852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A947a67bfbec0105ae8aec004b7b6e35db5c685759a5dbdb0e2bec3e09d692416
+- at: 2026-12-05T22:13:58.362513+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T22:14:05.544998+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T22:14:06.391348+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T22:22:56.602360+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1081"]}'
+- at: 2026-12-05T22:23:17.264176+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T22:23:28.257521+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

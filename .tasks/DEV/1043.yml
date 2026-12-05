@@ -5,10 +5,11 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T01:25:25.111929+00:00
-modified: 2026-12-05T19:17:24.003393+00:00
+modified: 2026-12-05T23:37:50.473781+00:00
 relationships:
   related:
   - DEV-962
+  - DEV-1037
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A9969c6963d14277eaf81d94c689df536348bf5dccd1d1e4e6574f943996af430
 description: |-
@@ -52,3 +53,8 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T23:37:50.473781+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1037"]}'

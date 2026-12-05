@@ -5,14 +5,18 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:26:14.779372+00:00
-modified: 2026-12-05T22:00:37.195645+00:00
+modified: 2026-12-05T22:21:29.625173+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-1001
   - DEV-1025
   - standards:STD-539
   - qis:QIS-280
   - DEV-1035
+  - DEV-297
+  - DEV-867
 comments:
 - date: 2026-12-04T23:50:27.588022+00:00
   author: claude
@@ -63,6 +67,31 @@ comments:
 - date: 2026-12-05T22:00:37.195645+00:00
   author: automation
   text: Waited 75 min for the machine's check lock, held by the merge agent of STD-585 (job job-20261205T132833.430Z-246, pid 69701), since 18:29 UTC; the merge agent starts now.
+- date: 2026-12-05T22:13:20.641962+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `496db2803` on main (origin `9b72f2965..496db2803`).
+
+    - Rebase conflicts in `task_timeline.rs` and `docs/help/task.md`: main's DEV-297 (commits naming the ID, `moved_from`) and this ticket's events touched the same lines; kept both
+    - **Fixed in the commit:** the review found `lotar agent list-jobs` listing `ticket-*.jsonl` as jobs; they sorted ahead of `job-*`, so `-n 2` showed none. `AgentLogService::list_logs` now takes only `is_job_log` files; test `test_log_lifecycle` failed first, then passed
+    - Main's new takeover test (DEV-867, `a_taken_over_merge_job_waits_for_the_check_lock…`) expected the check-lock wait as a comment; it now reads the event log, like `dev797`
+    - `npm ci` ran; lint, `test:agent` (2900 Rust tests) and smoke (421) passed on the final commit
+    - No rule or config change: no `lotar trust` needed. `.tasks` changes amended into the merge commit
+  report:
+    commits:
+    - hash: 496db2803
+      what: event log for status notes, rebased onto main, list-jobs fix
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Completion rule runs delivery
+- date: 2026-12-05T22:21:29.625173+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A701c72ebfac24da3b047a58da2e66cdab377137a319d962f45b07273f31017a4
 - attachment: dev1027-timeline-before-2x.485b8473c7670a73565094a9153fdcf3.webp
@@ -94,6 +123,7 @@ description: |-
   Related: DEV-1025 (repeated identical comments), DEV-1001 (relationship history), STD rules review.
 tags:
 - ui
+- live-pending
 history:
 - at: 2026-12-03T19:26:16.393086+00:00
   actor: claude
@@ -282,6 +312,30 @@ history:
   changes:
   - field: comment_added
 - at: 2026-12-05T22:00:37.195645+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T22:13:20.641962+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T22:13:21.138479+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-297","DEV-867"]}'
+- at: 2026-12-05T22:13:27.885028+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-05T22:21:22.854113+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-05T22:21:29.625173+00:00
   actor: automation
   changes:
   - field: comment_added

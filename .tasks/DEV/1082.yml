@@ -1,0 +1,57 @@
+title: A job on an agent host that rebases its branch can't bring its commits back to the Mac
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-05T22:31:57.897576+00:00
+modified: 2026-12-05T22:44:59.977097+00:00
+relationships:
+  related:
+  - DEV-983
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A8c4dff9de5c8e8379900216ab49f1cac667cb6927bb7ae6cc1ef1a118131a2d5
+description: |-
+  Found 2026-12-05 by the chief of staff during the dyson capacity test (STD-555). DEV-983's review asked for a rebase on main; the fix job ran on dyson and rebased agent/DEV-983 there. The return step tries to fast-forward the Mac worktree /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-983 to dyson's branch and fails: 'fatal: Not possible to fast-forward' (automation comment 20:58 UTC). The ticket stalled in HelpNeeded asking the owner to reset or rebase by hand.
+
+  Done when: a hosted job's branch that was rewritten on the host (rebase, amend) comes back to the Mac when the Mac copy holds no commits the host doesn't have (reset to the host's branch, keeping the old tip in the reflog or a backup ref); a real divergence (Mac-only commits) still stops and says so. A test covers both. DEV-983's own question stays with the owner.
+history:
+- at: 2026-12-05T22:31:59.613856+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-983"]}'
+- at: 2026-12-05T22:32:00.200427+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-05T22:34:11.668876+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T22:34:21.059950+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A8c4dff9de5c8e8379900216ab49f1cac667cb6927bb7ae6cc1ef1a118131a2d5
+- at: 2026-12-05T22:39:25.627632+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T22:44:59.977097+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

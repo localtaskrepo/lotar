@@ -2247,6 +2247,12 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
         return Ok(false);
     }
 
+    // A clone has only the projects git tracks, not local scenario projects
+    // (ignored or never added): a tracked project's task links none of them,
+    // or its clone reports missing links (DEV-970). Untracked tasks link each
+    // other. Ask git now: it must not run under the task locks (DEV-815).
+    let tracked_projects = tracked_projects(&storage.root_path, &parsed.project, &mentioned);
+
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
@@ -2256,14 +2262,14 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
         let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
         let linked = |other: &str| before.iter().any(|e| (e.0 == source && e.1 == other) || (e.1 == source && e.0 == other));
         let only_owner = (!reciprocal_links(&storage.root_path, &source)).then_some(source.as_str());
-        // A clone has only the projects git tracks, not local scenario projects
-        // (ignored or never added): a tracked project's task links none of them,
-        // or its clone reports missing links (DEV-970). Untracked tasks link each
-        // other.
-        let tracked = |id: &str| {
-            inventory.unique(id).zip(TaskId::parse(id).ok()).is_none_or(|(record, parsed)| git_tracks(&record.root, &record.root.join(&parsed.project)))
+        let project = |id: &str| TaskId::parse(id).map(|parsed| parsed.project).ok();
+        // Tasks of one project share its state; a target whose project git was
+        // not asked about (an ID that moved projects) is skipped.
+        let same_tracking = |target: &str| match (project(&source), project(target)) {
+            (Some(a), Some(b)) if a == b => true,
+            (Some(a), Some(b)) => matches!((tracked_projects.get(&a), tracked_projects.get(&b)), (Some(x), Some(y)) if x == y),
+            _ => false,
         };
-        let source_tracked = std::cell::OnceCell::new();
         let mut additions = Vec::new();
         for raw in &mentioned {
             let Ok(target) = inventory.active_local(&storage.root_path, raw) else {
@@ -2272,7 +2278,7 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
             if target == source || linked(&target) {
                 continue;
             }
-            if tracked(&target) != *source_tracked.get_or_init(|| tracked(&source)) {
+            if !same_tracking(&target) {
                 continue;
             }
             // An archived task is read-only; link it only when its side is not
@@ -2306,6 +2312,18 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
         emit_counterparts(storage, &changed);
         Ok(!changed.is_empty())
     })
+}
+
+/// Whether git tracks each of `source`'s and the `mentioned` tasks' projects
+/// under `root`. Empty when every mention is in `source`'s own project.
+fn tracked_projects(root: &Path, source: &str, mentioned: &BTreeSet<String>) -> BTreeMap<String, bool> {
+    let mut projects: BTreeSet<String> = mentioned.iter().filter_map(|raw| TaskId::parse(raw).ok()).map(|parsed| parsed.project).collect();
+    if projects.iter().all(|project| project == source) {
+        return BTreeMap::new();
+    }
+    projects.insert(source.to_string());
+    let root = canonical_root(root);
+    projects.into_iter().map(|project| (project.clone(), git_tracks(&root, &root.join(&project)))).collect()
 }
 
 /// Whether git tracks any file in the project directory `dir`, checked in

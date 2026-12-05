@@ -1,11 +1,11 @@
 title: Comments render Mermaid diagrams
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-05T12:50:47.900662+00:00
+modified: 2026-12-05T23:17:03.386498+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -1300,3 +1300,9 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-05T23:17:03.386498+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress

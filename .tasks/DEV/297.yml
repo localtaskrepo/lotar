@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-05T19:47:36.496855+00:00
+modified: 2026-12-05T22:13:21.139185+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -22,6 +22,7 @@ relationships:
   - DEV-961
   - DEV-1060
   - DEV-968
+  - DEV-1027
 comments:
 - date: 2026-11-11T23:37:13.269882+00:00
   text: 'claude: Use case from standards (STD-27, 2026-11-11): every commit in the owner''s repos already names its ticket ("STD-27 Ticket process ..."), and agents paste commit hashes into comments by hand. Linking commits that mention a ticket ID would make that automatic and let lotar show what landed for a ticket.'
@@ -3087,3 +3088,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T22:13:21.139185+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1027"]}'

@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: claude
+assignee: mallox
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-05T20:58:01.468162+00:00
+modified: 2026-12-05T22:31:59.614283+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -17,6 +17,7 @@ relationships:
   - DEV-978
   - DEV-988
   - DEV-998
+  - DEV-1082
 comments:
 - date: 2026-12-02T00:32:35.036902+00:00
   author: claude
@@ -1640,6 +1641,29 @@ comments:
 - date: 2026-12-05T20:58:01.468162+00:00
   author: automation
   text: 'The commits of DEV-983 on dyson didn''t come back to the Mac: the Mac worktree /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-983 can''t fast-forward to dyson''s agent/DEV-983: fatal: Not possible to fast-forward, aborting.. Its worktree stays there.'
+- date: 2026-12-05T22:14:42.080585+00:00
+  author: claude
+  text: |-
+    Stalled: the review's fix commits on dyson can't come back to the Mac.
+
+    - #173 (review: blocking) asked for a rebase on `main` and a fail for resumed hosted jobs without MCP; the fix job ran on dyson.
+    - #174: the Mac worktree `/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-983` (at `ea4f98e1e`) can't fast-forward to dyson's `agent/DEV-983` (diverged, rebased there).
+    - Found by LOCA-909; nothing was changed on the branches.
+- date: 2026-12-05T22:14:42.892858+00:00
+  author: claude
+  text: |-
+    dyson's agent/DEV-983 was rebased and diverged from the Mac's ea4f98e1e. How do we bring it back?
+
+    Options:
+    - reset: Reset the Mac worktree to dyson's branch (the Mac copy has only ea4f98e1e, already reviewed) (recommended)
+    - restart: Drop dyson's work and rerun the fix on the Mac from ea4f98e1e
+  question:
+    options:
+    - key: reset
+      label: Reset the Mac worktree to dyson's branch (the Mac copy has only ea4f98e1e, already reviewed)
+    - key: restart
+      label: Drop dyson's work and rerun the fix on the Mac from ea4f98e1e
+    recommended: reset
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c0a1b7f4c4f9d411bc945ed24b7def8cf6fe346bb6b227d7279718da68a32c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf46f7c64f7febdd52b34dd49ee5a991d4b6b94cb63c4c4f6ebdf5833b8bec0d
@@ -3487,3 +3511,22 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T22:14:42.080585+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T22:14:42.892858+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T22:14:43.504562+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: mallox
+- at: 2026-12-05T22:31:59.614283+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1082"]}'

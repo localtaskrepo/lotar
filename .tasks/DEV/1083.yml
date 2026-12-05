@@ -1,0 +1,39 @@
+title: 'Disk gate cleans idle builds only under its hold floor: no cleanup between 30 GB and the 50 GB health limit'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T23:55:39.851471+00:00
+modified: 2026-12-06T00:53:05.039911+00:00
+references:
+- link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A80de5e496edab6a7df2eae8201f90f7efb96949210438278832e0a4507459052
+description: |-
+  Found (local LOCA-911, LOCA-895, LOCA-894, LOCA-838): `disk:mac` (repos.ts, 50 GB free on the Data volume) recurs several times a day. The owner set `agent.disk_gate.min_free_gb: 30` (standards configs/lotar/agents.yml, 2026-11-26) so jobs aren't held at 37 GB; the idle-build cleanup in `crates/lotar-agent/src/services/disk_gate.rs` runs only under that floor, so between 30 and 50 GB nothing removes idle builds and an agent cleans by hand. 2026-12-05: 68 GB of `/Volumes/Builds/jobs/*/*/debug/incremental` in idle jobs, removing them took free space from 50 to 67 GB.
+
+  Fix: a separate cleanup threshold (e.g. `agent.disk_gate.clean_below_gb`, default at or above the hold floor), so idle builds (at least `debug/incremental`) are removed before free space nears the health limit, without holding jobs.
+
+  Check: with the floor at 30 and cleanup at 55, free space between them removes idle builds and starts jobs.
+
+  Done: the threshold exists, is tested, and standards' agents.yml sets it to 55.
+tags:
+- health
+custom_fields:
+  finding: disk-gate:clean-threshold
+history:
+- at: 2026-12-05T23:55:41.456316+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T00:52:55.470150+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T00:53:05.039911+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A80de5e496edab6a7df2eae8201f90f7efb96949210438278832e0a4507459052
