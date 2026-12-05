@@ -237,6 +237,7 @@
                         :class="{ 'task-table__title-text--deleted': t.deleted_at != null }"
                         >{{ t.title }}</span
                       >
+                      <ChildProgressCount :progress="t.child_progress" />
                       <AgentActivityIndicator :task-id="t.id" label class="task-table__agent" />
                       <OpenQuestion :task="t" class="task-table__question" />
                       <span
@@ -490,6 +491,7 @@
 <script setup lang="ts">
 import { tagAttrs } from '../composables/useTagColors'
 import AgentActivityIndicator from './AgentActivityIndicator.vue'
+import ChildProgressCount from './ChildProgressCount.vue'
 import OpenQuestion from './OpenQuestion.vue'
 import AttachmentTile from './AttachmentTile.vue'
 import type { TaskDTO } from '../api/types'

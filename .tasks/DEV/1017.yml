@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T06:54:15.531449+00:00
-modified: 2026-12-05T03:05:29.451392+00:00
+modified: 2026-12-05T14:04:16.068602+00:00
 relationships:
   related:
   - DEV-1003
@@ -16,6 +16,7 @@ relationships:
   - DEV-1040
   - DEV-961
   - DEV-966
+  - DEV-1008
 comments:
 - date: 2026-12-03T07:03:15.624484+00:00
   author: claude
@@ -591,3 +592,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-966"]}'
+- at: 2026-12-05T14:04:16.068602+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1008"]}'

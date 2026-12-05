@@ -628,6 +628,26 @@ describe('Board group-by swimlanes', () => {
         expect(headerTexts.some((t) => t.includes('Critical'))).toBe(true)
         expect(headerTexts.some((t) => t.includes('Low'))).toBe(true)
     })
+
+    it('groups by parent with the parent title in the lane heading (DEV-1061)', async () => {
+        const tasks = [
+            baseTask({ id: 'ACME-1', title: 'Checkout', status: 'Todo' }),
+            baseTask({ id: 'ACME-2', status: 'Todo', relationships: { parent: 'ACME-1' } }),
+            baseTask({ id: 'ACME-3', status: 'Todo' }),
+        ]
+        taskMap.value = new Map(tasks.map((t) => [t.id, t]))
+        taskVersion.value++
+
+        const wrapper = mount(Board)
+        await flushPromises()
+
+        await wrapper.find('[data-testid="board-groupby"]').setValue('parent')
+        await flushPromises()
+
+        const headerTexts = wrapper.findAll('.swimlane-header').map((h) => h.text())
+        expect(headerTexts[0]).toContain('ACME-1 Checkout')
+        expect(headerTexts[headerTexts.length - 1]).toContain('(none)')
+    })
 })
 
 describe('Board member badges', () => {

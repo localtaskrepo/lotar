@@ -1167,10 +1167,32 @@ function createTaskStore(client: ApiClient): TaskStoreState {
 
     // ---- SSE ----------------------------------------------------------------
 
+    /**
+     * DEV-1061: a loaded parent shows its children's status, and a child's
+     * change does not touch the parent's file, so no event names the parent.
+     * Refetch the loaded tasks that have `id` as a child.
+     */
+    function refreshParentsOf(id: string, payload: Partial<TaskDTO>) {
+        const parents = new Set<string>()
+        const named = payload.relationships?.parent
+        if (named && _map.value.has(named)) parents.add(named)
+        for (const [parentId, task] of _map.value) {
+            if (parentId === id) continue
+            if (
+                task.relationships.children?.includes(id) ||
+                task.child_progress?.children.some((child) => child.id === id)
+            ) {
+                parents.add(parentId)
+            }
+        }
+        for (const parentId of parents) scheduleFetchOne(parentId, false)
+    }
+
     /** task_* SSE payload: a full TaskDTO (API writes) or just `{ id }` (file watcher, deletes). */
     function handleSseEvent(kind: string, payload: Partial<TaskDTO> | null) {
         if (!payload) return
         const id = payload.id
+        if (id) refreshParentsOf(id, payload)
 
         switch (kind) {
             case 'task_created': {

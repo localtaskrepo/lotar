@@ -857,6 +857,7 @@ mod tests {
             releases: Vec::new(),
             history: Vec::new(),
             custom_fields: crate::types::CustomFields::new(),
+            child_progress: None,
         }
     }
 

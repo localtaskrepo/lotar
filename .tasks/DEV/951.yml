@@ -1,11 +1,11 @@
 title: 'Comments draw charts: a chart code block rendered with lotar''s own chart components'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-11-29T21:12:23.803808+00:00
-modified: 2026-12-05T00:06:52.687057+00:00
+modified: 2026-12-05T14:09:25.016125+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -400,6 +400,38 @@ comments:
       result: not_run
       reason: the merge runs them (DEV-797)
     next: Review 441a15005, then merge
+- date: 2026-12-05T14:09:17.913980+00:00
+  author: claude
+  text: |-
+    Review: passed. Charts draw in comments at every width and theme, and the long-label line chart from review #14 now plots left to right.
+
+    - **Read**: `441a15005` against `main` (11 files; merges cleanly, 49 commits behind), the ticket and reviews #8, #10, #13 and #20, and fix comment #29. `docs/help/comment.md` has the spec, a copyable example and the limits.
+    - **Review #14 holds**: my run of the review's example (`North America … (West region)` and `Europe … (Central region)`, values `[2, 7]`) draws `M62 … L254` at 390 px and `M111 … L455` at 1440 and 1920 px. Both labels are cut with `…` and sit inside the chart (`TrendChart.vue`, `fitLabel` and `edgeLabelChars` in `chartFrame.ts`).
+    - **My screenshots** (scratch, outside the repo) in light and dark at 390, 1440 and 1920 px: a bar, a line, a pie and a stacked bar (`3M` ticks) in one comment. In every case, no SVG text falls outside its chart and the page doesn't scroll sideways. An invalid spec shows as code with `Chart not drawn: series 1 values must be numbers.` A raw `<script>` shows as text and nothing runs. In a question, the chart sits above `Option A` and `Option B`.
+    - **Text views**: `lotar comment` keeps every chart block as fenced code.
+    - **Fix agent's evidence**: the `dev-951-r14-*` attachments hold before and after images at 1920, 1440 and 390 px in both themes, for the example and for Insights Overview, Delivery and Quality. Nothing is missing, and the Insights charts look the same before and after.
+    - **Scope**: the spec takes only JSON. The ticket offered "JSON (or YAML)", so JSON alone is in scope. No owner decisions are touched and no stray files were found.
+    - No minor tickets filed. I changed no files.
+  report:
+    commits:
+    - hash: 441a15005
+      what: 'reviewed chart blocks plus the label-fit fix for review #14'
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui -- chartSpec chartFrame MarkdownContent ProjectInsights insightsMetrics OpenQuestion App useActivity.feed
+      result: passed
+      reason: 86 tests in 8 files
+    - command: git diff main...HEAD --check
+      result: passed
+    - command: Playwright on Vite + scratch lotar serve, ticket Comments tab, light and dark at 390/1440/1920
+      result: passed
+    - command: npm test; npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Merge 441a15005
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac94730361fe45a8af2316ab03e5bdd724d737d8d1321db57629e5b39ef041e63
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c9924ae607082d275e534dcaba818598f32732507f181f9a9de39a3abd17455
@@ -1054,3 +1086,16 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-05T14:09:17.913980+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T14:09:25.016125+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

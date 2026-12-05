@@ -4241,6 +4241,7 @@ mod dev21_cross_root_dependency_tests {
             releases: Vec::new(),
             history: Vec::new(),
             custom_fields: Default::default(),
+            child_progress: None,
         }
     }
 

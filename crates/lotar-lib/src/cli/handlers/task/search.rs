@@ -201,6 +201,7 @@ impl SearchHandler {
                     deleted_at: task.deleted_at,
                     archived: task.archived,
                     custom_fields: task.custom_fields,
+                    child_progress: task.child_progress,
                 }
             })
             .collect();
@@ -249,6 +250,10 @@ impl SearchHandler {
 
                     if let Some(effort) = task.effort.as_deref() {
                         line.push_str(&format!(" | effort: {}", effort));
+                    }
+
+                    if let Some(progress) = &task.child_progress {
+                        line.push_str(&format!(" | children: {}/{} done", progress.done, progress.total));
                     }
 
                     // Lifecycle marker for mixed views: the stored title is

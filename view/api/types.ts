@@ -184,6 +184,11 @@ export interface TaskDTO {
     /** Absent in list rows unless the list asked for `include=history` (DEV-692). */
     history?: TaskHistoryEntry[]
     custom_fields: Record<string, unknown>
+    /**
+     * Its children with their status and how many are finished (DEV-1061);
+     * absent without readable children.
+     */
+    child_progress?: ChildProgress
     /** List rows only (DEV-692): number of comments. */
     comment_count?: number
     /** List rows only (DEV-692): number of history entries. */
@@ -196,6 +201,26 @@ export interface TaskDTO {
      * changed, else the latest status change.
      */
     status_since?: string
+}
+
+/**
+ * A task's children, the IDs in its `children` list, and how many are
+ * finished: done in their own project or won't do (DEV-1061).
+ */
+export interface ChildProgress {
+    done: number
+    total: number
+    children: ChildStatus[]
+}
+
+/** One child of a task (DEV-1061). */
+export interface ChildStatus {
+    /** The child's current ID, after moves. */
+    id: string
+    title: string
+    status: string
+    /** Finished: a done state of its project, or won't do. */
+    done: boolean
 }
 
 /** A `GET /api/tasks/list` row (DEV-692) rather than a whole task. */

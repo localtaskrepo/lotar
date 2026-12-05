@@ -134,7 +134,8 @@ pub fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, brief: boo
         ("Depends on", rel.depends_on.clone()),
         ("Blocks", rel.blocks.clone()),
         ("Parent", rel.parent.iter().cloned().collect()),
-        ("Children", rel.children.clone()),
+        // Listed with their status below when they could be read (DEV-1061).
+        ("Children", if task.child_progress.is_some() { Vec::new() } else { rel.children.clone() }),
         ("Related", rel.related.clone()),
         ("Fixes", rel.fixes.clone()),
         ("Duplicate of", rel.duplicate_of.iter().cloned().collect()),
@@ -145,6 +146,14 @@ pub fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, brief: boo
         for (label, ids) in links {
             let ids: Vec<_> = ids.iter().map(|id| crate::services::external_tasks::describe(tasks_root, id)).collect();
             out.push_str(&format!("  {label}: {}\n", ids.join(", ")));
+        }
+    }
+
+    if let Some(progress) = &task.child_progress {
+        out.push_str(&format!("\nChildren ({} of {} done)\n", progress.done, progress.total));
+        let width = progress.children.iter().map(|child| child.status.as_str().chars().count()).max().unwrap_or(0);
+        for child in &progress.children {
+            out.push_str(&format!("  {}  {:<width$}  {}\n", child.id, child.status.as_str(), child.title));
         }
     }
 

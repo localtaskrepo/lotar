@@ -567,7 +567,7 @@ let pendingHydrationEmit = false
 // custom-field map. Derived from the grammar so aliases stay in one place.
 // Grammar keys without a control of their own (DEV-230) travel with the
 // custom filters: kept, shown as chips and removed like them.
-const PASS_THROUGH_KEYS = new Set(['due_within', 'effort_min', 'effort_max', 'archived', 'releases'])
+const PASS_THROUGH_KEYS = new Set(['due_within', 'effort_min', 'effort_max', 'archived', 'releases', 'parent'])
 const CUSTOM_UI_KEYS = new Set([
   'q',
   'order',
@@ -589,6 +589,7 @@ const helpDescriptions: Record<string, string> = {
     'A version (release:0.15 matches 0.15.x), #id, label, or none for tasks in no release; release>=0.15 compares versions.',
   project: 'Project prefixes.',
   assignee: 'Member name, @me for yourself, or __none__ for unassigned tasks.',
+  parent: 'Task IDs: their children, e.g. parent:DEV-1 or parent:DEV-1,DEV-2.',
   tags: 'Existing tags, or a tag you type.',
   due: 'today, soon (the next 7 days), later, or overdue (before today and not done).',
   recent: 'Days or weeks (7d, 30d, 2w): changed within that time. -recent:30d: not changed for 30 days.',

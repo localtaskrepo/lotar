@@ -40,6 +40,7 @@ pub const SEARCH_KEYS: &[SearchKey] = &[
     key("releases", &["release", "releases"]),
     key("project", &["project", "projectkey"]),
     key("assignee", &["assignee", "owner"]),
+    key("parent", &["parent"]),
     key("tags", &["tag", "tags"]),
     key("due", &["due", "duedate", "dueon"]),
     key("recent", &["recent"]),
@@ -56,7 +57,7 @@ const fn key(key: &'static str, aliases: &'static [&'static str]) -> SearchKey {
 }
 
 /// Multi-select keys: repeated `key:value` tokens add up.
-pub const LIST_KEYS: &[&str] = &["status", "priority", "type", "sprints", "releases", "tags", "needs", "has"];
+pub const LIST_KEYS: &[&str] = &["status", "priority", "type", "sprints", "releases", "parent", "tags", "needs", "has"];
 
 /// Routing keys a leading minus cannot exclude.
 const UNNEGATABLE_KEYS: &[&str] = &["q", "order", "sort_by", "deletion", "archived"];

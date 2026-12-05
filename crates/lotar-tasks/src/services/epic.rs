@@ -1,0 +1,207 @@
+//! Epics (DEV-1061): a parent's children with their status, how many are
+//! finished, and closing an Epic when its last child finishes.
+//!
+//! A parent's children are the IDs in its `children` list plus every task
+//! whose `parent` names it, so both sides count when reciprocal links are
+//! off. A child is finished in a done state of its own project or in a
+//! won't-do state.
+
+use crate::api_types::{ChildProgressDTO, ChildStatusDTO, TaskDTO, TaskUpdate};
+use crate::config::types::ResolvedConfig;
+use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
+use crate::storage::TaskId;
+use crate::storage::manager::Storage;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+/// Status names, compared without case, spaces or punctuation, that mean a
+/// ticket won't be done (`WontDo`, `Won't fix`, `Cancelled`, ...).
+const WONT_DO_NAMES: &[&str] = &["wontdo", "wontfix", "cancelled", "canceled", "rejected", "declined"];
+
+/// Whether `status` is a won't-do state, recognised by its name.
+pub fn is_wont_do(status: &str) -> bool {
+    let normalized: String = status.chars().filter(|ch| ch.is_alphanumeric()).flat_map(char::to_lowercase).collect();
+    WONT_DO_NAMES.contains(&normalized.as_str())
+}
+
+/// Whether a task counts as finished for its parent: done in its project,
+/// or won't do.
+pub fn is_finished(task: &TaskDTO) -> bool {
+    task.task_state.as_ref().is_some_and(|state| state.is_done) || is_wont_do(task.status.as_str())
+}
+
+/// Whether the task is of the Epic type, the one that closes by itself.
+pub fn is_epic(task: &TaskDTO) -> bool {
+    task.task_type.as_str().eq_ignore_ascii_case("epic")
+}
+
+/// Project configurations by (tasks root, prefix), read once per call.
+#[derive(Default)]
+pub struct ConfigCache(HashMap<(PathBuf, String), ResolvedConfig>);
+
+impl ConfigCache {
+    fn get(&mut self, root: PathBuf, project: &str) -> &ResolvedConfig {
+        self.0.entry((root, project.to_string())).or_insert_with_key(|(root, _)| TaskService::resolve_config_for_project(root, project))
+    }
+}
+
+/// The child `raw` names: its current ID, title and status, or `None` when
+/// it is missing, deleted or unreadable.
+fn child_status(storage: &Storage, raw: &str, configs: &mut ConfigCache) -> Option<ChildStatusDTO> {
+    let id = crate::storage::moves::follow(&storage.root_path, raw).ok()?.unwrap_or_else(|| raw.to_string());
+    let parsed = TaskId::parse(&id).ok()?;
+    let task = storage.get(&id, &parsed.project)?;
+    if task.deleted_at.is_some() || task.moved_to.is_some() {
+        return None;
+    }
+    let root = storage.resolve_task_location(&id).map(|location| location.root.clone()).unwrap_or_else(|_| storage.root_path.clone());
+    let config = configs.get(root, &parsed.project);
+    let done =
+        crate::services::completion::effective_done_statuses(config).contains(&task.status.as_str().to_ascii_lowercase()) || is_wont_do(task.status.as_str());
+    Some(ChildStatusDTO { id: parsed.canonical(), title: task.title, status: task.status, done })
+}
+
+/// Tasks by the parent their own `parent` names (its current, canonical
+/// ID), read in one scan; the parse cache makes it cheap in the server.
+fn parent_index(storage: &Storage) -> HashMap<String, Vec<String>> {
+    let mut index: HashMap<String, Vec<String>> = HashMap::new();
+    for (id, task, _) in storage.search_located(&crate::storage::TaskFilter::default()) {
+        let Some(parent) = task.relationships.parent.as_deref().filter(|_| task.moved_to.is_none()) else {
+            continue;
+        };
+        let parent = crate::storage::moves::follow(&storage.root_path, parent).ok().flatten().unwrap_or_else(|| parent.to_string());
+        if let Ok(parsed) = TaskId::parse(&parent) {
+            index.entry(parsed.canonical()).or_default().push(id);
+        }
+    }
+    index
+}
+
+/// The children `children` names, and how many are finished; `None` without
+/// (readable) children.
+fn child_progress<'a>(storage: &Storage, children: impl IntoIterator<Item = &'a str>, configs: &mut ConfigCache) -> Option<ChildProgressDTO> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut listed = Vec::new();
+    for raw in children {
+        let Some(child) = child_status(storage, raw, configs) else {
+            continue;
+        };
+        if seen.contains(&child.id) {
+            continue;
+        }
+        seen.push(child.id.clone());
+        listed.push(child);
+    }
+    if listed.is_empty() {
+        return None;
+    }
+    Some(ChildProgressDTO { done: listed.iter().filter(|child| child.done).count(), total: listed.len(), children: listed })
+}
+
+/// Set `child_progress` on each task that has children: in its `children`
+/// list or naming it as their `parent`.
+pub fn attach_progress<'a>(storage: &Storage, tasks: impl IntoIterator<Item = &'a mut TaskDTO>) {
+    let mut configs = ConfigCache::default();
+    let named_parent = parent_index(storage);
+    for task in tasks {
+        let by_parent = named_parent.get(&task.id).map(Vec::as_slice).unwrap_or_default();
+        if task.relationships.children.is_empty() && by_parent.is_empty() {
+            continue;
+        }
+        let own_id = task.id.clone();
+        let children =
+            task.relationships.children.iter().chain(by_parent).map(String::as_str).filter(|child| !crate::storage::identity::aliases_match(child, &own_id));
+        task.child_progress = child_progress(storage, children, &mut configs);
+    }
+}
+
+/// After `task` changed from `previous`: when it just finished, close each
+/// Epic it belongs to whose children are now all finished, with a comment
+/// naming them. A close that fails is reported and leaves the epic as it
+/// was; the child's change stays.
+pub fn close_finished_parents(storage: &mut Storage, previous: &TaskDTO, task: &TaskDTO) {
+    if is_finished(previous) || !is_finished(task) || task.deleted_at.is_some() {
+        return;
+    }
+    for parent_id in parents_of(storage, task) {
+        if let Err(message) = close_if_finished(storage, &parent_id) {
+            report_failure(&parent_id, &message);
+        }
+    }
+}
+
+/// The tasks `task` is a child of: its `parent` and every task listing it in
+/// `children` (both, since reciprocal links may be off). A close is rare, so
+/// the scan is cheap.
+fn parents_of(storage: &Storage, task: &TaskDTO) -> Vec<String> {
+    let mut parents: Vec<String> = task.relationships.parent.iter().cloned().collect();
+    for (id, candidate, _) in storage.search_located(&crate::storage::TaskFilter::default()) {
+        let lists_it =
+            candidate.moved_to.is_none() && candidate.relationships.children.iter().any(|child| crate::storage::identity::aliases_match(child, &task.id));
+        if lists_it && !parents.iter().any(|known| crate::storage::identity::aliases_match(known, &id)) {
+            parents.push(id);
+        }
+    }
+    parents
+}
+
+fn close_if_finished(storage: &mut Storage, parent_id: &str) -> Result<(), String> {
+    let Ok(parent) = TaskService::get(storage, parent_id, None) else {
+        // A parent that no longer exists has nothing to close.
+        return Ok(());
+    };
+    if !is_epic(&parent) || is_finished(&parent) {
+        return Ok(());
+    }
+    let Some(progress) = parent.child_progress.as_ref().filter(|progress| progress.done == progress.total) else {
+        return Ok(());
+    };
+    let project = TaskId::parse(&parent.id).map(|parsed| parsed.project).unwrap_or_default();
+    let config = TaskService::resolve_config_for_project(&storage.root_path, &project);
+    let done_values = crate::services::completion::effective_done_status_values(&config);
+    let Some(done) = done_values.iter().find(|status| status.eq_ignore_ascii_case("done")).or_else(|| done_values.first()).cloned() else {
+        return Err(format!("{} has no done state to close it with", parent.id));
+    };
+    let named: Vec<String> = progress.children.iter().map(|child| format!("{} ({})", child.id, child.status)).collect();
+    let context = TaskUpdateContext {
+        question_answer: None,
+        expected_modified: None,
+        allow_agent_automation: true,
+        bypass_active_job_lock: true,
+        enforce_review_owner: false,
+        emit_api_event: true,
+    };
+    // The epic keeps its assignee: naming it in the patch stops the
+    // first-status-change auto-assign from handing it to whoever closed
+    // the last child.
+    let patch = TaskUpdate { status: Some(done.clone()), assignee: Some(parent.assignee.clone().unwrap_or_default()), ..TaskUpdate::default() };
+    TaskService::update_with_context(storage, &parent.id, patch, context)
+        .map_err(|err| format!("Could not set {} to {done} although all its children are finished: {err}", parent.id))?;
+    let comment = format!("All children are finished, so this epic is {done}: {}.", named.join(", "));
+    TaskService::add_comment_with_context(storage, &parent.id, &comment, CommentContext::automation())
+        .map_err(|err| format!("{} is {done}, but its comment could not be written: {err}", parent.id))?;
+    Ok(())
+}
+
+fn report_failure(ticket: &str, message: &str) {
+    eprintln!("[lotar][warn] {ticket}: {message}");
+    crate::api_events::emit(&crate::api_events::ApiEvent {
+        kind: "automation_failed".into(),
+        data: serde_json::json!({"id": ticket, "rule": "epic-close", "message": message}),
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wont_do_states_are_recognised_by_name() {
+        for status in ["WontDo", "Won't do", "wont-fix", "Cancelled", "Canceled", "Rejected", "Declined"] {
+            assert!(is_wont_do(status), "{status}");
+        }
+        for status in ["Done", "Todo", "Blocked", "Won"] {
+            assert!(!is_wont_do(status), "{status}");
+        }
+    }
+}

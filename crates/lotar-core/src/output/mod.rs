@@ -79,6 +79,9 @@ pub struct TaskDisplayInfo {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub archived: bool,
     pub custom_fields: crate::types::CustomFields,
+    /// Its children and how many are finished (DEV-1061); omitted without.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub child_progress: Option<crate::api_types::ChildProgressDTO>,
 }
 
 pub trait Outputable {

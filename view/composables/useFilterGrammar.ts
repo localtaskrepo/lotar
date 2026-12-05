@@ -66,6 +66,7 @@ export const GRAMMAR_KEYS: GrammarKeyMeta[] = [
         optionsFrom: 'projects',
     },
     { key: 'assignee', aliases: ['assignee', 'owner'], label: 'Assignee', values: 'assignee' },
+    { key: 'parent', aliases: ['parent'], label: 'Parent', values: 'text' },
     { key: 'tags', aliases: ['tag', 'tags'], label: 'Tag', values: 'options', optionsFrom: 'tags' },
     { key: 'due', aliases: ['due', 'duedate', 'dueon'], label: 'Due', values: 'due' },
     { key: 'recent', aliases: ['recent'], label: 'Recent', values: 'recent' },
@@ -802,7 +803,7 @@ function customFieldSuggestions(partial: string, source: FilterValueSource): Sug
 }
 
 /** Keys whose filter value is a CSV multi-select (one chip per entry). */
-const CSV_VALUE_KEYS = new Set(['status', 'priority', 'type', 'sprints', 'releases', 'tags', 'needs', 'has'])
+const CSV_VALUE_KEYS = new Set(['status', 'priority', 'type', 'sprints', 'releases', 'parent', 'tags', 'needs', 'has'])
 
 const VALUE_SUGGESTION_LIMIT = 10
 /** sort_by lists every backend builtin plus custom:<name>, so it needs more room. */

@@ -63,6 +63,7 @@ lotar task list [QUERY...] [--assignee|-a <VALUE>] [--status|-s <VALUE>...] [--p
 - Sorting accepts `priority|due-date|created|modified|status|assignee|type|project|id` and defaults to 20 results per page.
 - `--details` adds task descriptions to the text output.
 - Use `--page-size` (alias: `--limit`) with `--offset` or `--page` to paginate.
+- A task with children shows how many are finished after its effort: `| children: 2/3 done`. `parent:DEV-1` lists a task's children.
 
 ### show
 
@@ -77,6 +78,7 @@ lotar --format json show <TASK_ID>
 - Accepts the same IDs as other commands: `DEV-12`, `12` inside a project, an old ID of a moved task, or a soft-deleted task.
 - `--format json` prints the full task as the REST API returns it, with its history.
 - `--brief` prints each comment as one line: `#N`, date, author and the comment's first line, cut at 200 characters; `…` marks a comment that goes on. Report details (commits, checks, next step) are left out, and a last line names `--comment <N>`. With `--format json` the task has no `history`, each comment's `text` is cut the same way, and `report` and `review` are left out. This is the form agent jobs read a ticket in (DEV-884): the full form of a long-running ticket runs to tens of thousands of characters.
+- A task with children prints a `Children (2 of 3 done)` section after its relationships: one line per child with its ID, status and title. `--format json` has the same as `child_progress` (`done`, `total`, `children` with `id`, `title`, `status`, `done`).
 - `--comment <N>` prints only comment `#N` in full, with its report; `--format json` prints that comment. A number that is 0, past the last comment or a deleted comment is an error (exit 1) that names the range. `--brief` and `--comment` can't be used together.
 - With [`server.public_url`](./config-reference.md) set, the second line is the ticket's web link (`https://lotar.example.com/task/DEV-12`), and the JSON has it as `url`.
 
@@ -355,6 +357,12 @@ empty selection) and `type` for task-type filters. Older `layers` and layer-only
 There is no single read-only check for configuration, dependencies and scanner
 results yet. `scan --dry-run` previews what a scan would change but does not fail
 when it finds something; a normal `scan` writes files.
+
+#### Epics and child progress
+
+A task's children are the IDs in its `children` list plus every task whose `parent` names it, so both count when [`auto.reciprocal_relationships`](./config-reference.md) is off. A child counts as finished in a done state of its own project or in a won't-do state (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`). `lotar show`, `lotar list`, the task list, board cards and the task panel show how many children are finished; the board can group by parent.
+
+When the last unfinished child of a task of type `Epic` finishes, the epic is set to its project's `Done` state (or its first done state) and gets an automation comment naming each child and its status. The epic keeps its assignee. Reopening a child afterwards leaves the epic as it is, and other types, such as a Feature with children, never close by themselves. A close that fails is reported as an `automation_failed` event and leaves the child's change in place.
 
 ### effort
 

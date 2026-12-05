@@ -499,6 +499,21 @@ describe('TaskStore', () => {
             expect(store._map.value.get('P-1')?.title).toBe('From server')
         })
 
+        it('a child changing refetches its loaded parent for the progress (DEV-1061)', async () => {
+            const parent = makeTask('P-1', { relationships: { children: ['P-2'] } })
+            mockClient.getTask.mockResolvedValue(parent)
+            store.upsert(parent)
+            store.upsert(makeTask('P-3'))
+
+            fireEvent('task_updated', makeTask('P-2', { status: 'Done', relationships: { parent: 'P-1' } }))
+            vi.advanceTimersByTime(200)
+
+            await vi.waitFor(() =>
+                expect(mockClient.getTask).toHaveBeenCalledWith('P-1', undefined, { includeDeleted: false }),
+            )
+            expect(mockClient.getTask).toHaveBeenCalledTimes(1)
+        })
+
         it('task_updated debounces rapid fswatcher events for the same ID', async () => {
             mockClient.getTask.mockResolvedValue(makeTask('P-1'))
 

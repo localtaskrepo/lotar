@@ -224,6 +224,7 @@ pub(crate) fn run(
                             releases: Vec::new(),
                             history: task.history,
                             custom_fields: task.custom_fields,
+                            child_progress: None,
                         };
                         matched.push((id, dto));
                     }

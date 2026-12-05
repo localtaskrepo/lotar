@@ -437,6 +437,7 @@ fn query_predicates_evaluate_injected_clock_not_snapshots() {
         releases: Vec::new(),
         history: Vec::new(),
         custom_fields: Default::default(),
+        child_progress: None,
     };
 
     let mut tasks = vec![("X-1".to_string(), dto(Some(due_tomorrow.clone()))), ("X-2".to_string(), dto(Some(today.strftime("%Y-%m-%d").to_string())))];

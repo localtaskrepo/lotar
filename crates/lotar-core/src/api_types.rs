@@ -302,6 +302,33 @@ pub struct TaskDTO {
     pub history: Vec<crate::types::TaskChangeLogEntry>,
     #[serde(default)]
     pub custom_fields: crate::types::CustomFields,
+    /// The children's status and how many are finished (DEV-1061); omitted
+    /// for a task without children. Computed when the task is read, never
+    /// stored.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub child_progress: Option<ChildProgressDTO>,
+}
+
+/// A parent's children and how many of them are finished (DEV-1061).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct ChildProgressDTO {
+    /// Children in a done state of their project, or in a won't-do state.
+    pub done: usize,
+    pub total: usize,
+    /// In the order of the parent's `children` list.
+    pub children: Vec<ChildStatusDTO>,
+}
+
+/// One child of a parent, as [`ChildProgressDTO`] lists it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct ChildStatusDTO {
+    pub id: String,
+    pub title: String,
+    pub status: crate::types::TaskStatus,
+    /// Whether it counts as finished: a done state or a won't-do state.
+    pub done: bool,
 }
 
 // Helper to allow skipping empty maps for custom_fields
@@ -2114,6 +2141,8 @@ pub struct TaskListRow {
     pub releases: Vec<u32>,
     #[serde(default)]
     pub custom_fields: crate::types::CustomFields,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub child_progress: Option<ChildProgressDTO>,
     /// Number of comments.
     pub comment_count: usize,
     /// Number of history entries.
@@ -2168,6 +2197,7 @@ impl TaskListRow {
             sprint_order: task.sprint_order,
             releases: task.releases,
             custom_fields: task.custom_fields,
+            child_progress: task.child_progress,
         }
     }
 }
@@ -2977,6 +3007,7 @@ mod tests {
             "acceptance_criteria": ["x"], "sprints": [1], "sprint_order": {"1": 2}, "releases": [3],
             "archived": true, "moved_from": ["OLD-1"], "deleted_at": "2026-01-06T00:00:00Z", "reporter": "r",
             "url": "u", "references": [{"link": "https://x"}],
+            "child_progress": {"done": 0, "total": 1, "children": [{"id": "DEMO-2", "title": "Two", "status": "Todo", "done": false}]},
             "comments": [{"date": "2026-01-02T00:00:00Z", "text": "c"}],
             "history": [{"at": "2026-01-03T00:00:00Z", "changes": [{"field": "status", "old": "Todo", "new": "Doing"}]}]}));
         let full = serde_json::to_value(&task).unwrap();

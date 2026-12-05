@@ -30,6 +30,8 @@ pub const KNOWN_QUERY_KEYS: &[&str] = &[
     // The web search syntax (DEV-235), added to the other parameters.
     "query",
     "assignee",
+    // Children of these tasks (DEV-1061).
+    "parent",
     "order",
     "sort_by",
     "limit",
@@ -76,6 +78,8 @@ pub struct TaskQueryInput {
     pub releases: Vec<String>,
     /// A member name, `@me`, or `__none__` for unassigned tasks.
     pub assignee: Option<String>,
+    /// Task IDs: only their children (DEV-1061).
+    pub parent: Vec<String>,
     /// Other `key=value` filters: custom fields (declared, wildcard or
     /// `field:<name>`) and builtin fields such as `reporter`, matched loosely.
     pub fields: Vec<(String, String)>,
@@ -115,6 +119,8 @@ pub struct TaskQuery {
     pub exclude: Vec<TaskQuery>,
     /// The releases a task must be in (DEV-393).
     pub releases: Option<crate::services::release_service::ReleaseFilter>,
+    /// A task must be a child of one of these (DEV-1061).
+    pub parents: Vec<String>,
 }
 
 /// Why a query was rejected. Interfaces map these onto their own error
@@ -201,6 +207,7 @@ impl TaskQueryInput {
             sprints: parse_sprints_csv(query.get("sprints").map(String::as_str))?,
             releases: list("releases"),
             assignee: query.get("assignee").cloned(),
+            parent: list("parent"),
             fields,
             deletion: parse_deletion(query.get("deletion").map(String::as_str))?,
             archived: query.get("archived").map(|raw| ArchiveFilter::parse(raw)).transpose()?.unwrap_or_default(),
@@ -257,6 +264,7 @@ impl TaskQueryInput {
                 "releases" => self.releases.extend(csv(value)),
                 "project" => self.project = Some(value.clone()),
                 "assignee" => self.assignee = Some(value.clone()),
+                "parent" => self.parent.extend(csv(value)),
                 "mine" => self.assignee = Some("@me".to_string()),
                 "due" => self.due = Some(value.clone()),
                 "due_within" => self.due_within = Some(value.clone()),
@@ -427,7 +435,8 @@ impl TaskQueryInput {
             Some(crate::services::release_service::ReleaseFilter::resolve(&self.releases, &records)?)
         };
 
-        Ok(TaskQuery { filter, field_filters, options, config, exclude, releases })
+        let parents = self.parent.iter().map(|raw| raw.trim().to_string()).filter(|raw| !raw.is_empty()).collect();
+        Ok(TaskQuery { filter, field_filters, options, config, exclude, releases, parents })
     }
 }
 
@@ -481,6 +490,7 @@ fn stored_status(tasks_root: &Path, project: Option<&str>, raw: &str, message: S
 pub fn run(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(String, TaskDTO)> {
     let mut tasks = crate::services::task_service::TaskService::list(storage, &query.filter);
     apply_release_filter(&mut tasks, query.releases.as_ref());
+    apply_parent_filter(storage, &mut tasks, &query.parents);
     apply_field_filters(&mut tasks, &query.field_filters, &query.config);
     task_query::apply(&mut tasks, &query.options, now);
     remove_excluded(storage, query, &mut tasks, now);
@@ -492,6 +502,25 @@ fn apply_release_filter(tasks: &mut Vec<(String, TaskDTO)>, filter: Option<&crat
     if let Some(filter) = filter {
         tasks.retain(|(_, task)| filter.matches(&task.releases));
     }
+}
+
+/// Keep the children of the tasks a `parent:` term names (DEV-1061): tasks
+/// whose `parent` is one of them, or that one of them lists in `children`.
+/// An ID that names no task keeps nothing.
+pub(crate) fn apply_parent_filter(storage: &Storage, tasks: &mut Vec<(String, TaskDTO)>, parents: &[String]) {
+    if parents.is_empty() {
+        return;
+    }
+    let listed: Vec<String> = parents
+        .iter()
+        .filter_map(|id| crate::services::task_service::TaskService::get_including_deleted(storage, id, None).ok())
+        .flat_map(|parent| parent.relationships.children)
+        .collect();
+    let same = crate::storage::identity::aliases_match;
+    tasks.retain(|(id, task)| {
+        task.relationships.parent.as_deref().is_some_and(|parent| parents.iter().any(|wanted| same(parent, wanted)))
+            || listed.iter().any(|child| same(child, id))
+    });
 }
 
 /// Leave out tasks matching any of the query's exclusions (DEV-5).
@@ -512,6 +541,7 @@ pub fn remove_matching(storage: &Storage, exclusions: &[TaskQuery], tasks: &mut 
             tasks.iter().filter(|(id, task)| !excluded.contains(id) && dto_matches_list_filter(storage, id, task, &exclusion.filter)).cloned().collect();
         crate::services::task_service::TaskService::filter_assignees(&mut matching, &exclusion.filter);
         apply_release_filter(&mut matching, exclusion.releases.as_ref());
+        apply_parent_filter(storage, &mut matching, &exclusion.parents);
         apply_field_filters(&mut matching, &exclusion.field_filters, &exclusion.config);
         task_query::apply_smart_filters(&mut matching, &exclusion.options, now);
         remove_matching(storage, &exclusion.exclude, &mut matching, now);

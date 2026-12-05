@@ -790,7 +790,9 @@ impl TaskService {
                 let sprint_lookup = Self::load_sprint_lookup(storage);
                 // Padded aliases (TP-001) surface the canonical spelling (TP-1)
                 // so all transports agree on the task identity.
-                Ok(Self::to_dto(&parsed.canonical(), t, Some(&sprint_lookup), &config, Timestamp::now()))
+                let mut dto = Self::to_dto(&parsed.canonical(), t, Some(&sprint_lookup), &config, Timestamp::now());
+                crate::services::epic::attach_progress(storage, [&mut dto]);
+                Ok(dto)
             }
             None => Err(LoTaRError::TaskNotFound(id.to_string())),
         }
@@ -1613,6 +1615,8 @@ impl TaskService {
         let mut dto = Self::to_dto(&canonical, t, Some(&sprint_lookup), &config, now);
         if linked {
             dto = Self::get(storage, &canonical, Some(&derived)).unwrap_or(dto);
+        } else {
+            crate::services::epic::attach_progress(storage, [&mut dto]);
         }
 
         if context.emit_api_event {
@@ -1629,6 +1633,8 @@ impl TaskService {
         }
         // Every close, automation's own included, can unblock dependents (DEV-385).
         crate::hooks::get().dependents_unblocked(storage, &previous_dto, &dto);
+        // The last child to finish closes its Epic (DEV-1061).
+        crate::services::epic::close_finished_parents(storage, &previous_dto, &dto);
 
         Ok(TaskUpdateReceipt { dto, changed: true, deferred: None })
     }
@@ -2241,6 +2247,7 @@ impl TaskService {
             .collect();
 
         Self::filter_assignees(&mut results, filter);
+        crate::services::epic::attach_progress(storage, results.iter_mut().map(|(_, dto)| dto));
         results
     }
 
@@ -2318,6 +2325,7 @@ impl TaskService {
             releases: task.releases,
             history: task.history,
             custom_fields: task.custom_fields,
+            child_progress: None,
         }
     }
 

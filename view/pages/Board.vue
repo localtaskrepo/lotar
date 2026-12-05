@@ -78,6 +78,7 @@
               <option value="assignee">Assignee</option>
               <option value="priority">Priority</option>
               <option value="type">Type</option>
+              <option value="parent">Parent</option>
               <option v-for="name in groupByFieldNames" :key="name" :value="`field:${name}`">{{ name }}</option>
             </select>
           </label>
@@ -229,7 +230,7 @@
                 :title="group"
                 >{{ memberInitials(group === '(none)' ? '' : group) }}</span
               >
-              <span class="swimlane-label">{{ group }}</span>
+              <span class="swimlane-label">{{ groupLabel(group) }}</span>
               <span class="muted swimlane-count">{{ laneGroupCount(activeLane, group) }}</span>
             </button>
             <template v-if="!collapsedGroups.has(group)">
@@ -304,7 +305,7 @@
                 :title="group"
                 >{{ memberInitials(group === '(none)' ? '' : group) }}</span
               >
-              <span class="swimlane-label">{{ group }}</span>
+              <span class="swimlane-label">{{ groupLabel(group) }}</span>
               <span class="muted swimlane-count">{{ groupTotalCount(group) }}</span>
             </button>
           </div>
@@ -715,13 +716,14 @@ const releaseFilterOptions = useReleaseFilterOptions(releaseList)
 
 // -- Swimlane group-by (persisted per project) ----------------------------
 // `field:<name>` groups by a custom field (DEV-394).
-type GroupByMode = 'none' | 'assignee' | 'priority' | 'type' | `field:${string}`
+// `parent` groups by the parent task (DEV-1061).
+type GroupByMode = 'none' | 'assignee' | 'priority' | 'type' | 'parent' | `field:${string}`
 function groupByKey() {
   return project.value ? `lotar.boardGroupBy::${project.value}` : 'lotar.boardGroupBy'
 }
 function loadGroupBy(): GroupByMode {
   const v = storageGet(groupByKey())
-  if (v === 'assignee' || v === 'priority' || v === 'type') return v
+  if (v === 'assignee' || v === 'priority' || v === 'type' || v === 'parent') return v
   if (v?.startsWith('field:') && v.length > 'field:'.length) return v as GroupByMode
   return 'none'
 }
@@ -1086,6 +1088,7 @@ function groupKeysFor(task: TaskDTO): string[] {
   if (groupBy.value === 'assignee') return [(task.assignee || '').trim() || '(none)']
   if (groupBy.value === 'priority') return [(task.priority || '').trim() || '(none)']
   if (groupBy.value === 'type') return [(task.task_type || '').trim() || '(none)']
+  if (groupBy.value === 'parent') return [(task.relationships?.parent || '').trim() || '(none)']
   if (groupByField.value) {
     const values = customFieldValues(task.custom_fields, groupByField.value)
     return values.length ? [...new Set(values)] : ['(none)']
@@ -1118,10 +1121,19 @@ const allGroupLabels = computed<string[]>(() => {
     const aRank = ranks.get(keyFor(a)) ?? Infinity
     const bRank = ranks.get(keyFor(b)) ?? Infinity
     if (aRank !== bRank) return aRank - bRank
-    return groupByVersionField.value ? compareVersionText(a, b) : a.localeCompare(b)
+    if (groupByVersionField.value) return compareVersionText(a, b)
+    // Parent IDs in number order: SHOP-2 before SHOP-10.
+    return a.localeCompare(b, undefined, { numeric: groupBy.value === 'parent' })
   })
   return arr
 })
+
+/** A lane's heading: a parent lane names the parent's title when it is loaded. */
+function groupLabel(group: string): string {
+  if (groupBy.value !== 'parent' || group === '(none)') return group
+  const title = store._map.value.get(group)?.title
+  return title ? `${group} ${title}` : group
+}
 
 function groupedColumnTasks(col: BoardColumnDescriptor, group: string): TaskDTO[] {
   return columnTasks(col).filter((t) => groupKeysFor(t).includes(group))

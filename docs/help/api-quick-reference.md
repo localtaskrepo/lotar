@@ -9,7 +9,7 @@ Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
   `{ "data": { "total": 1, "limit": 50, "offset": 0, "tasks": [ { "id": "QA-1", "title": "Wire contract tests", "status": "Todo", "priority": "Medium", "task_type": "Feature", "created": "2026-09-15T10:00:00+00:00", "modified": "2026-09-15T11:30:00+00:00", "comment_count": 0, "history_count": 1, "status_since": "2026-09-15T10:00:00+00:00" } ] } }`.
   A `TaskListRow` (DEV-692) is a `TaskDTO` without `description`, `comments` and `history`, with `comment_count`,
   `history_count`, `open_question` (the newest unanswered question, if any) and `status_since` (when it entered its
-  status); `GET /api/tasks/get` returns the whole task. `include=history` keeps each row's `history` (any other value
+  status); a task with children has `child_progress` (`done`, `total`, `children`: `id`, `title`, `status`, `done`), on rows and in `/api/tasks/get`; `parent=DEV-1,DEV-2` lists their children; `GET /api/tasks/get` returns the whole task. `include=history` keeps each row's `history` (any other value
   is a 400). `ids` (CSV, at most 100, case-insensitive) returns only those tasks that match the filters, with
   `positions` (each one's index in the full filtered order) and the full `total`; `limit` and `offset` do not apply.
 - GET  /api/tasks/get?id=ID[&project=PREFIX][&include_deleted=true] -> { data: TaskDTO }; deleted tasks are hidden unless explicitly included. Every `TaskDTO` has `url` (`<server.public_url>/task/<ID>`) while [`server.public_url`](./config-reference.md) is set

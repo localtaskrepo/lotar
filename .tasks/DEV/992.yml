@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-05T13:25:59.922429+00:00
+modified: 2026-12-05T14:04:16.069542+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -19,6 +19,7 @@ relationships:
   - DEV-995
   - DEV-949
   - DEV-1064
+  - DEV-1008
 comments:
 - date: 2026-12-02T08:35:05.316770+00:00
   author: claude
@@ -767,3 +768,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T14:04:16.069542+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1008"]}'

@@ -9035,6 +9035,7 @@ mod tests {
             releases: Vec::new(),
             history: vec![],
             custom_fields: Default::default(),
+            child_progress: None,
         }
     }
 

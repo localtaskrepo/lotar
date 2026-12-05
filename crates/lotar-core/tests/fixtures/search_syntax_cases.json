@@ -616,5 +616,26 @@
     "filters": {
       "-releases": "none"
     }
+  },
+  {
+    "input": "parent:DEV-1",
+    "text": "",
+    "filters": {
+      "parent": "DEV-1"
+    }
+  },
+  {
+    "input": "parent:DEV-1,DEV-2 parent:DEV-3",
+    "text": "",
+    "filters": {
+      "parent": "DEV-1,DEV-2,DEV-3"
+    }
+  },
+  {
+    "input": "-parent:DEV-1 login",
+    "text": "login",
+    "filters": {
+      "-parent": "DEV-1"
+    }
   }
 ]

@@ -23,6 +23,7 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_active_jobs::ActiveJob;
 use crate::services::automation_service::AutomationService;
+use crate::services::epic::is_wont_do;
 use crate::services::task_service::{CommentContext, CreateOptions, TaskService};
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
@@ -32,16 +33,12 @@ use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_S
 /// How a repeated report's comment starts.
 const REPORT_PREFIX: &str = "Reported again by ";
 
-/// Status names that mean "decided not to do" (compared without case,
-/// spaces, `-`, `_` and `'`).
-const WONT_DO_NAMES: &[&str] = &["wontdo", "wontfix", "cancelled", "canceled", "rejected", "declined"];
-
-/// Status names of a ticket an agent job works on, compared like
-/// [`WONT_DO_NAMES`]: a bundle in one of them takes no new findings, except
+/// Status names of a ticket an agent job works on, compared without case,
+/// spaces, `-`, `_` and `'`: a bundle in one of them takes no new findings, except
 /// one in [`FIX_JOB_NAME`] whose job is told about them.
 const IN_JOB_NAMES: &[&str] = &["inprogress", "reviewing", "merging"];
 
-/// The status of a bundle its fix job works on, compared like [`WONT_DO_NAMES`].
+/// The status of a bundle its fix job works on, compared like [`IN_JOB_NAMES`].
 const FIX_JOB_NAME: &str = "inprogress";
 
 /// Titles that share at least this percentage of their words (Dice
@@ -355,10 +352,6 @@ fn normalized_status(status: &str) -> String {
     status.chars().filter(|ch| ch.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
-fn is_wont_do(status: &str) -> bool {
-    WONT_DO_NAMES.contains(&normalized_status(status).as_str())
-}
-
 fn is_in_job(status: &str) -> bool {
     IN_JOB_NAMES.contains(&normalized_status(status).as_str())
 }
@@ -400,16 +393,6 @@ fn counted_title(title: &str, bundle: &str, count: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn wont_do_states_are_recognised_by_name() {
-        for status in ["WontDo", "Won't do", "wont-fix", "Cancelled", "Canceled", "Rejected"] {
-            assert!(is_wont_do(status), "{status}");
-        }
-        for status in ["Done", "Todo", "Blocked", "Won"] {
-            assert!(!is_wont_do(status), "{status}");
-        }
-    }
 
     #[test]
     fn titles_with_mostly_the_same_words_are_similar() {

@@ -1,11 +1,11 @@
 title: SSE filesystem-change test can pass on a startup snapshot
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-02T22:15:23.890094+00:00
-modified: 2026-12-05T12:22:18.811799+00:00
+modified: 2026-12-05T14:04:24.023656+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -15,6 +15,10 @@ relationships:
   - DEV-972
   - DEV-978
   - DEV-991
+  - DEV-1057
+  - DEV-1017
+  - DEV-1064
+  - DEV-992
 comments:
 - date: 2026-12-02T22:49:01.670906+00:00
   author: codex
@@ -263,6 +267,45 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-05T13:50:37.039207+00:00
+  author: automation
+  text: Waited 89 min for the machine's check lock, held by lotar's merge checks of DEV-1057 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1057 (pid 69729), since 11:11 UTC; the merge agent starts now.
+- date: 2026-12-05T14:04:15.615586+00:00
+  author: claude
+  text: |-
+    Not merged: smoke failed on a known main bug (DEV-1017), not on this branch.
+
+    - `main` moved again (DEV-992, DEV-1064, DEV-1057). Rebased with no conflicts: `595487e5e` → `f34cd91ad`. `npm ci` ran without errors.
+    - Passed: `npm run -s lint:agent`, `npm run -s test:agent` (2875 nextest, 1660 vitest).
+    - Failed: `npm run -s smoke`, 1 of 421 tests. `smoke/tests/ui.relationships.smoke.spec.ts:470` "exposes Dependencies … persists its Preferences visibility" timed out waiting for the Preferences `Dependencies` checkbox.
+    - Ran that test alone 3 times: it failed 1 of 3, so it isn't only load.
+    - This branch only changes `crates/lotar-lib/tests/web_api_integration_test.rs`. The failing test is already DEV-1017 (InProgress): Dependencies page's late `router.replace` cancels the click to Preferences.
+    - Main checkout untouched; branch is rebased and ready.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: ui.relationships 'persists its Preferences visibility' timed out; known DEV-1017, not this branch
+    next: Merge again after DEV-1017 lands, or land now on the owner's OK
+- date: 2026-12-05T14:04:16.736444+00:00
+  author: claude
+  text: |-
+    Smoke failed only on the known DEV-1017 flake (Preferences visibility), not on this Rust test change. Land DEV-1008 now or wait for DEV-1017?
+
+    Options:
+    - wait: Merge again after DEV-1017 lands (recommended)
+    - land: Land now, the failure is DEV-1017's
+  question:
+    options:
+    - key: wait
+      label: Merge again after DEV-1017 lands
+    - key: land
+      label: Land now, the failure is DEV-1017's
+    recommended: wait
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d7ec7e9391a0d5602bff2227513a8dec1b9cfedece59ed9c6766c7f73aa7ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a8816c63dcbaacc47ab700a09fa1adc9dd2bdb247db594a1a2710adb1f9897e
@@ -525,3 +568,46 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T13:50:37.039207+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:50:37.488096+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1057"]}'
+- at: 2026-12-05T14:04:15.615586+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T14:04:16.067891+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1017","DEV-1064","DEV-992"]}'
+- at: 2026-12-05T14:04:16.736444+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T14:04:23.900964+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-05T14:04:23.958932+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-05T14:04:24.023656+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

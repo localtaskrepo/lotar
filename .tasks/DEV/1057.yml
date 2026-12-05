@@ -5,13 +5,16 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T11:04:25.907728+00:00
-modified: 2026-12-05T11:29:38.368050+00:00
+modified: 2026-12-05T13:50:37.488766+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   blocks:
   - DEV-1037
   related:
   - DEV-1037
   - DEV-1053
+  - DEV-1008
 comments:
 - date: 2026-12-05T11:09:16.058822+00:00
   author: claude
@@ -46,6 +49,81 @@ comments:
     - Reran `npm ci`: ok. `cargo nextest run -p lotar-agent --lib check_lock`: 20/20 passed (9 tests each). `cargo clippy -p lotar-agent --all-targets -- -D warnings`: clean. `rustfmt --edition 2024 --check`: clean.
     - The JS copy `scripts/check-lock.mjs` keeps its old naming. Its test `two runs never hold the lock at once` passed 15 of 15 runs, so I filed no ticket.
     - No stray files, no second branch, no owner decisions touched. No tickets filed.
+- date: 2026-12-05T13:37:36.757540+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1057` is in `main`.
+
+    - Rebase onto `main` changed nothing (`6e9dc302f9ed`)
+    - Waited 71 min for the machine's check lock, held by the merge agent of STD-447 (job job-20261205T091632.706Z-197, pid 69701), since 09:55 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` failed, then passed when rerun on its own. Its first run's output:
+    ```
+         ✓ board view moves a card when task status changes on disk 1394ms
+         ✓ task list view reflects status change from disk 2071ms
+         ✓ shows error toast when task file has invalid YAML 1055ms
+         ✓ board view applies transition classes during card movement 878ms
+     ✓ |wall-clock| tests/ui.panel-safety.smoke.spec.ts (1 test) 2171ms
+       ✓ UI panel scope safety (1)
+         ✓ blocks create during pending and failed project config, then submits refreshed defaults 2170ms
+
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+     FAIL  |wall-clock| tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > preserves plot height and page/plot scroll through a delayed root reload
+    AssertionError: {"before":{"windowY":349,"top":2196,"left":2194,"height":820,"plotTop":79.859375,"documentHeight":1370},"pending":{"windowY":136,"top":0,"left":2167,"height":820,"plotTop":341.859375,"documentHeight":1517}}: expected 262 to be less than 2
+     ❯ tests/ui.relationships.smoke.spec.ts:1346:27
+        1344|                             Math.abs(pending.plotTop - before.plotTop),
+        1345|                             JSON.stringify({ before, pending }),
+        1346|                         ).toBeLessThan(2);
+           |                           ^
+        1347|                         expect(pending.windowY).toBeGreaterThanOrEqual…
+        1348|                         expect(Math.abs(pending.top - before.top)).toB…
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:1271:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+     Test Files  1 failed | 118 passed (119)
+          Tests  1 failed | 417 passed (418)
+       Start at  04:32:02
+       Duration  161.00s (tests 95%, import 4%)
+    ```
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1057` onto `main` (`8923f26c3757`): `d4fd23ce561d`
+    - Waited 30 min for the machine's check lock, held by the merge agent of STD-578 (job job-20261205T095146.865Z-201, pid 69701), since 11:06 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1057` onto `main` (`acea8a131322`): `aa0c7acf19d4`
+    - Waited 2 min for the machine's check lock, held by lotar's merge checks of STD-570 in /Users/mallox/Development/.lotar-worktrees/standards/STD-570 (pid 69701), since 10:48 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `aa0c7acf19d4`
+    - Amended the pending `.tasks` changes into the merged commit: `9c4ae32ae028`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 8923f26c3
+      what: DEV-992 Web entry chunk is above the 520 kB size limit
+    - hash: acea8a131
+      what: DEV-1064 Multi-select questions paint the recommended option as chosen
+    - hash: 9c4ae32ae
+      what: DEV-1057 Check-lock test two_runs_never_hold_the_lock_at_once fails about 1 run in 3, also alone
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-05T13:40:32.958500+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a4adb35479b67ee4e34f91109f306caea8e324d903365b4d01d0fca53f95ab8
 description: |-
@@ -63,6 +141,7 @@ description: |-
   - [ ] Waiters always name the holder (or the test asserts what the code really promises), with no flaky run.
 tags:
 - health
+- live-pending
 history:
 - at: 2026-12-05T11:04:27.394621+00:00
   actor: claude
@@ -116,3 +195,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1037"]}'
+- at: 2026-12-05T13:37:36.757540+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:37:38.371498+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-05T13:40:31.226569+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T13:40:32.958500+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:50:37.488766+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1008"]}'

@@ -1294,6 +1294,8 @@ pub(crate) fn task_list_input(params: &Value) -> Result<crate::services::task_li
         sprints: parse_sprint_ids_strict(params.get("sprints"))?,
         releases: strings(params, "releases")?,
         assignee: params.get("assignee").and_then(Value::as_str).map(str::to_string),
+        // `parent:` comes in through `query` (DEV-1061).
+        parent: Vec::new(),
         fields,
         deletion,
         archived: string(params, "archived")?.map(|raw| crate::storage::layout::ArchiveFilter::parse(&raw)).transpose()?.unwrap_or_default(),

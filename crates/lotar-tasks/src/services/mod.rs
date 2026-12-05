@@ -2,6 +2,7 @@ pub mod attachment_metadata;
 pub mod attachment_previews;
 pub mod attachment_service;
 pub mod completion;
+pub mod epic;
 pub mod external_tasks;
 pub mod memory_cache;
 pub mod reference_service;

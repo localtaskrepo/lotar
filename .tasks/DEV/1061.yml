@@ -1,11 +1,11 @@
 title: 'Epics: progress and status of the children in show, list, the web UI and a parent: filter'
-status: Reviewing
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-05T12:48:19.420425+00:00
-modified: 2026-12-05T13:34:03.078829+00:00
+modified: 2026-12-05T14:24:34.495194+00:00
 relationships:
   related:
   - DEV-1059
@@ -13,6 +13,8 @@ relationships:
   - DEV-1066
   - DEV-1067
   - DEV-1068
+  - DEV-1069
+  - DEV-1034
 comments:
 - date: 2026-12-05T13:16:00.147162+00:00
   author: claude
@@ -97,6 +99,168 @@ comments:
       result: not_run
       reason: no code changed since the last round, where they passed
     next: Review again; the merge runs the full suites.
+- date: 2026-12-05T13:37:49.738922+00:00
+  author: claude
+  text: |-
+    Review: blocking. An Epic can close while one of its children is still open, and the fix job narrowed the ticket's Terms itself.
+
+    **Blocking**
+    - Epic closes with an open child: `crates/lotar-tasks/src/services/epic.rs:134` (`close_if_finished`) checks only the epic's `children` list. With `auto.reciprocal_relationships: false`, linking a child writes only the child's `parent` (`docs/help/config-reference.md:97`). Reproduced on this branch's debug build: EP-4 (Epic, `children: [EP-5]`), EP-6 with `parent: EP-4` still Todo; `lotar status EP-5 Done` set EP-4 to Done, with the comment naming only EP-5.
+    - Children linked only by `parent` never count: an Epic whose children all name it in `parent` shows no progress and never closes, though `parent:EP-1` lists them. Comment #1 says such a child "closes its epic"; it doesn't.
+    - Scope changed without a decision: at 13:15 the fix job rewrote the Terms from "the IDs in its `children` list plus every ticket whose `parent` names it (both sides count, so `auto.reciprocal_relationships: false` works)" to "only this list", then ticked every box. Nobody approved that.
+    - Fix: before closing, also scan for tickets whose `parent` names the epic (a close is rare, so the scan is cheap) and require them finished. Then either count both sides in the progress (one `parent` index per list request), or ask the owner to accept "children list only" and restore the original Terms until he answers. Add a `dev1061` test with reciprocal links off.
+
+    **Verified (`8091d8ec4`, one commit on `main` `acea8a131`)**
+    - `npm ci` passed.
+    - `cargo nextest run --cargo-profile dev -p lotar-lib -p lotar-tasks -p lotar-core -E 'test(/dev1061|search_syntax|wont_do|finding|parent|relationship/)'`: 175 passed.
+    - `vitest run` on the Board, TaskPanelChildrenSection, useTaskStore, useFilterGrammar, FilterBar, TaskTable and BoardCard specs: 502 passed.
+    - UI: I read the 36 screenshots attached to the ticket and took my own 18 (list, board grouped by Parent, panel; light and dark; 1920, 1440 and 390 px) on a scratch workspace. No visible problem. Clicking a child in the panel opens it (`/task/SHOP-4`).
+    - REST `query=parent:SHOP-1` returns the 3 children. Contract files (`api_types.rs`, `types.ts`, `openapi.json`) agree.
+
+    No minor tickets filed.
+- date: 2026-12-05T13:43:09.166888+00:00
+  author: claude
+  text: |-
+    Rework: both sides count now, so an Epic no longer closes while a child that names it only in `parent` is still open.
+
+    - Epic closed with an open child: fixed. Progress for show, list, REST and the panel now merges the `children` list with every ticket whose `parent` names the task. `close_if_finished` reads that progress, so a child linked only by `parent` blocks the close. `parents_of` also finds the epic through both sides (`crates/lotar-tasks/src/services/epic.rs`).
+    - Children linked only by `parent` now count: an Epic whose children all name it in `parent` shows `0/1 done` and closes when they finish.
+    - Terms: restored to the original wording ("both sides count"), since the code now does that; no owner decision is needed.
+    - Cost: a list or get makes one extra scan for `parent` links. In `lotar serve` it reads files through the existing parse cache; a one-shot CLI `list` parses the tickets once more.
+    - Test first: `a_child_named_only_by_its_parent_counts_and_blocks_the_close` in `crates/lotar-lib/tests/dev1061_epic_progress_test.rs` failed before the fix (`total` 1, not 2) and passes now.
+    - Help: `docs/help/task.md` says children are both sides.
+  report:
+    commits:
+    - hash: 6de9514fa
+      what: children named only by their parent count in the progress and block the epic close
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-tasks
+      result: passed
+      reason: 169 tests
+    - command: cargo nextest run -p lotar-lib --test integration (dev1061, relationship, parent, search, show, list, mcp, finding, completion)
+      result: passed
+      reason: 342 tests
+    - command: UI specs
+      result: not_run
+      reason: no web code changed this round
+    next: Review again; the merge runs the full suites.
+- date: 2026-12-05T13:46:38.050382+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `6de9514fa` (one commit on `main`) fixes the last review's finding: an Epic stays open until every child is finished, including children that name it only in `parent`.
+
+    **Read**
+    - The diff, the ticket's Terms and "Done when", comments #1–#5, DEV-1060/1067/1068. The Terms are back to the original wording ("both sides count"), and the code matches it.
+    - `epic.rs`: `attach_progress` merges the `children` list with an index of the tasks whose `parent` names each task. `close_if_finished` reads that progress, and `parents_of` finds the epic through both sides.
+
+    **Reran**
+    - `npm ci`: passed.
+    - `cargo nextest run --cargo-profile dev -p lotar-lib -p lotar-tasks -p lotar-core -E 'test(/dev1061|search_syntax|wont_do|finding|parent|relationship|task_list/)'`: 187 passed.
+    - `npm run test:ui:agent` on the `Board`, `TaskPanelChildrenSection`, `useTaskStore` and `useFilterGrammar` specs: 372 passed.
+    - Debug build on a scratch workspace with `auto.reciprocal_relationships: false`:
+      - A Grand Epic lists Mid; Mid and Leaf link only by `parent`. `lotar status EP-3 Done` closed Mid, then Grand, each with an `automation` comment.
+      - `parent:EP-10` over REST returned the children that name it only in `parent`.
+    - My own screenshots of the list, the board grouped by Parent and the task panel, light and dark at 1920, 1440 and 390 px: the counts include parent-only children (`1/3`), status shows as text, nothing overflows. The fix agent's 36 attached shots look right.
+
+    **Notes**
+    - Cost: each `TaskService::get` and list now scans every task once to find `parent` links. Not measured against `main`. A debug `show` on the real backlog (1762 tickets) took 0.07 s, so I don't count it as a finding.
+    - No instructions or checks changed, so no Predicts or Must-not-change lines are needed.
+
+    **Minor (filed)**
+    - [DEV-1069](https://lotar.pyxzl.net/task/DEV-1069): `view/api/types.ts:207`, `api_types.rs:319` and `docs/openapi.json:5159` still say children are only the `children` list.
+    - Still open from the last review: [DEV-1067](https://lotar.pyxzl.net/task/DEV-1067) (no test for a failed close) and [DEV-1068](https://lotar.pyxzl.net/task/DEV-1068) (Board Group by Parent reads only the card's own `parent`).
+- date: 2026-12-05T14:24:33.759648+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s smoke` failed, and again when rerun on its own:
+    ```
+       ✓ CLI automation smoke scenarios (16)
+         ✓ supports condition matching with changes block 306ms
+         ✓ adds and removes tags in a single rule 344ms
+     ✓ |wall-clock| tests/harness.agent-launcher.smoke.spec.ts (7 tests) 498ms
+
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+     FAIL  |wall-clock| tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > exposes Dependencies in navigation and persists its Preferences visibility without blocking the route
+    TimeoutError: locator.uncheck: Timeout 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('checkbox', { name: 'Dependencies', exact: true })
+
+     ❯ tests/ui.relationships.smoke.spec.ts:470:93
+        468|                     );
+        469|                     await nav.getByRole('link', { name: 'Preferences',…
+        470|                     await page.getByRole('checkbox', { name: 'Dependen…
+           |                                                                                             ^
+        471|                     expect(await nav.getByRole('link', { name: 'Depend…
+        472|                     await page.reload();
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:460:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+     Test Files  1 failed | 119 passed (120)
+          Tests  1 failed | 420 passed (421)
+       Start at  06:21:15
+       Duration  198.00s (tests 90%, import 8%, setup 1%, transform 1%)
+    ```.
+
+    - Rebased `agent/DEV-1061` onto `main` (`9c4ae32ae028`): `fddb021ab2f9`
+    - Waited 18 min for the machine's check lock, held by lotar's merge checks of DEV-1034 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1034 (pid 69729), since 13:08 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` failed, then passed when rerun on its own. Its first run's output:
+    ```
+
+    ✓ built in 636ms
+    compressed 1994KiB -> 592KiB (70% saved), embedding 64 gz + 1 raw assets
+    warning: ignoring --retries because --no-run is specified
+    warning: ignoring --failure-output because --no-run is specified
+       Compiling lotar-core v0.16.7 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1061/crates/lotar-core)
+       Compiling lotar-web-assets v0.16.7 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1061/crates/lotar-web-assets)
+       Compiling lotar-lib v0.16.7 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1061/crates/lotar-lib)
+       Compiling lotar-tasks v0.16.7 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1061/crates/lotar-tasks)
+       Compiling lotar-agent v0.16.7 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1061/crates/lotar-agent)
+       Compiling lotar v0.16.7 (/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1061)
+        Finished `dev` profile [unoptimized] target(s) in 10.78s
+        Finished `dev` profile [unoptimized] target(s) in 0.09s
+    ────────────
+     Nextest run ID b16ef0c4-28f9-42d7-869a-50f2cdd0ac5c with nextest profile: default
+        Starting 2879 tests across 14 binaries
+      Cancelling due to signal: 1 test still running
+         SIGTERM [  15.373s] (2809/2879) lotar-lib::integration agent_safety_test::git_required::done_archives_and_removes_versions_main_supersedes
+      stdout ───
+
+        running 1 test
+
+        (test aborted with signal 15: SIGTERM)
+
+    ────────────
+         Summary [ 225.659s] 2809/2879 tests run: 2808 passed, 1 failed, 0 skipped
+         SIGTERM [  15.373s] (2809/2879) lotar-lib::integration agent_safety_test::git_required::done_archives_and_removes_versions_main_supersedes
+    warning: 70/2879 tests were not run due to signal
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run; the rerun passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: rerun
+    - command: npm run -s smoke
+      result: failed
+      reason: first run
+    - command: npm run -s smoke
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbd8a569a43195f6a1cd2ad0a3cffcc142195034d4540cbf49aa248a06c9f9d
 - attachment: before-list.a68c685884a0b57b21312d1bfca11922.png
@@ -145,7 +309,7 @@ description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
   ## Terms
-  - A ticket's children: the IDs in its `children` list (progress and the panel read only this list, so a list or board page needs no scan of every ticket). `parent:` also matches tickets whose `parent` names it, and a finished child finds the epic to close by its `parent`, else by a scan of the `children` lists, so `auto.reciprocal_relationships: false` still closes epics. Deleted tickets don't count.
+  - A ticket's children: the IDs in its `children` list plus every ticket whose `parent` names it (both sides count, so `auto.reciprocal_relationships: false` works). Deleted tickets don't count.
   - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
   - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
 
@@ -163,6 +327,7 @@ description: |-
 tags:
 - ui
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-05T12:48:20.122926+00:00
   actor: claude
@@ -559,3 +724,110 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-05T13:37:49.738922+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:37:50.236981+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, review-returned
+    new: ui, review-returned, review-blocked
+- at: 2026-12-05T13:37:57.704863+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, review-returned, review-blocked
+    new: ui, review-returned, review-returned-twice
+- at: 2026-12-05T13:38:01.154879+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-05T13:40:57.457296+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+      ## Terms
+      - A ticket's children: the IDs in its `children` list (progress and the panel read only this list, so a list or board page needs no scan of every ticket). `parent:` also matches tickets whose `parent` names it, and a finished child finds the epic to close by its `parent`, else by a scan of the `children` lists, so `auto.reciprocal_relationships: false` still closes epics. Deleted tickets don't count.
+      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
+      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
+
+      ## Done when
+      - [x] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
+      - [x] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
+      - [x] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
+      - [x] The web list and board cards show the epic's `n/m` progress.
+      - [x] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
+      - [x] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
+      - [x] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
+      - [x] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
+      - [x] Help (`docs/help/task.md`, search syntax docs) describes the above.
+      - [x] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
+    new: |-
+      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+      ## Terms
+      - A ticket's children: the IDs in its `children` list plus every ticket whose `parent` names it (both sides count, so `auto.reciprocal_relationships: false` works). Deleted tickets don't count.
+      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
+      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
+
+      ## Done when
+      - [x] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
+      - [x] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
+      - [x] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
+      - [x] The web list and board cards show the epic's `n/m` progress.
+      - [x] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
+      - [x] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
+      - [x] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
+      - [x] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
+      - [x] Help (`docs/help/task.md`, search syntax docs) describes the above.
+      - [x] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
+- at: 2026-12-05T13:43:09.166888+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:43:20.001895+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T13:46:27.965869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1069"]}'
+- at: 2026-12-05T13:46:38.050382+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:46:45.435336+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+- at: 2026-12-05T14:24:33.759648+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T14:24:34.495194+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1034"]}'

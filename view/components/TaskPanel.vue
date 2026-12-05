@@ -534,6 +534,12 @@
                   />
                 </fieldset>
 
+                <TaskPanelChildrenSection
+                  v-if="mode === 'edit' && task.child_progress?.total"
+                  class="task-panel__main"
+                  :progress="task.child_progress"
+                />
+
                 <!-- DEV-239: the right-hand column of the large view; flat in the side panel. -->
                 <div class="task-panel__side">
                   <TaskPanelSummarySection
@@ -1026,6 +1032,7 @@ import TaskPanelTimelineTab from './task-panel/TaskPanelTimelineTab.vue'
 import TaskPanelOwnershipSection from './task-panel/TaskPanelOwnershipSection.vue'
 import TaskPanelReferencesTab from './task-panel/TaskPanelReferencesTab.vue'
 import TaskPanelRelationshipsTab from './task-panel/TaskPanelRelationshipsTab.vue'
+import TaskPanelChildrenSection from './task-panel/TaskPanelChildrenSection.vue'
 import TaskPanelSummarySection from './task-panel/TaskPanelSummarySection.vue'
 import TaskPanelTagEditor from './task-panel/TaskPanelTagEditor.vue'
 import TaskPanelReleasesSection from './task-panel/TaskPanelReleasesSection.vue'

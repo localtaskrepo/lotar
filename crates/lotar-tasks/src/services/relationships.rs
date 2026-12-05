@@ -1227,7 +1227,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
         .unwrap_or(&inventory.local_root);
     let query_config = crate::config::resolution::load_and_merge_configs(Some(query_root))
         .map_err(|error| invalid(format!("Relationship filter configuration unavailable: {error}")))?;
-    let crate::services::task_list::TaskQuery { filter, field_filters: unknown, options, config: query_config, exclude, releases } =
+    let crate::services::task_list::TaskQuery { filter, field_filters: unknown, options, config: query_config, exclude, releases, parents } =
         crate::services::task_list::TaskQueryInput::from_params(&query)
             .and_then(|input| input.resolve(&query_config, query_root))
             .map_err(|e| invalid(e.to_string()))?;
@@ -1327,6 +1327,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
         }
     }
     crate::services::task_service::TaskService::filter_assignees(&mut matching, &filter);
+    crate::services::task_list::apply_parent_filter(storage, &mut matching, &parents);
     crate::services::task_query::apply(&mut matching, &options, now);
     // Excluded filters (`-key:value`, DEV-5) leave tasks out of the matches.
     crate::services::task_list::remove_matching(storage, &exclude, &mut matching, now);

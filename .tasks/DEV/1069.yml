@@ -1,0 +1,25 @@
+title: child_progress docs still say children are only the parent's children list (DEV-1061)
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T13:46:26.516306+00:00
+modified: 2026-12-05T13:46:28.845203+00:00
+relationships:
+  related:
+  - DEV-1061
+description: |-
+  Found in the review of DEV-1061: the rework counts both sides (the parent's `children` list plus every task whose `parent` names it), but three API descriptions still say only the list.
+
+  - `view/api/types.ts:207`: "A task's children, the IDs in its `children` list"
+  - `crates/lotar-core/src/api_types.rs:319`: "In the order of the parent's `children` list." (children named only by `parent` follow after the list)
+  - `docs/openapi.json:5159`: "A task's children, the IDs in its children list, ..."
+
+  Done when the three say "its `children` list plus every task whose `parent` names it", as `docs/help/task.md` already does.
+history:
+- at: 2026-12-05T13:46:28.845203+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

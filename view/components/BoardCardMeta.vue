@@ -6,6 +6,7 @@ import { customFieldEntriesFromTask, injectColumnStore } from '../composables/us
 import { formatMember, memberColor, memberInitials } from '../utils/member'
 import { relationshipCategories, relationshipEntries } from '../utils/relationships'
 import { taskAttachments } from '../utils/taskAttachments'
+import ChildProgressCount from './ChildProgressCount.vue'
 import IconGlyph from './IconGlyph.vue'
 
 const props = defineProps<{
@@ -23,7 +24,7 @@ const props = defineProps<{
     | 'sprints'
     | 'custom_fields'
   > &
-    Partial<Pick<TaskDTO, 'references' | 'relationships'>>
+    Partial<Pick<TaskDTO, 'references' | 'relationships' | 'child_progress'>>
   fields?: Partial<Record<string, boolean>>
   hasHeader: boolean
   dueInfo: { label: string; overdue: boolean }
@@ -63,7 +64,8 @@ const hasPrimaryMeta = computed(() => {
     (visibleFields.value.isVisible('modified') && (t.modified || '').trim()) ||
     (visibleFields.value.isVisible('tags') && (t.tags || []).length) ||
     attachments.value.length > 0 ||
-    customEntries.value.length > 0,
+    customEntries.value.length > 0 ||
+    Boolean(t.child_progress?.total),
   )
 })
 
@@ -107,6 +109,7 @@ const hasMeta = computed(() => hasPrimaryMeta.value || showSprints.value || rela
       <span v-if="visibleFields?.isVisible('effort') && (task.effort || '').trim()" class="muted">{{
         task.effort
       }}</span>
+      <ChildProgressCount :progress="task.child_progress" />
       <span v-if="visibleFields?.isVisible('reporter') && (task.reporter || '').trim()" class="muted"
         >by {{ formatMember(task.reporter) }}</span
       >
