@@ -1,11 +1,11 @@
 title: DEV backlog links to deleted tickets and to local TEST scenario tasks
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-01T16:34:22.516822+00:00
-modified: 2026-12-04T23:26:33.666226+00:00
+modified: 2026-12-05T15:51:35.870051+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -35,6 +35,7 @@ relationships:
   - DEV-1033
   - DEV-1034
   - DEV-994
+  - DEV-1049
 comments:
 - date: 2026-12-01T16:38:21.454440+00:00
   author: claude
@@ -1038,9 +1039,43 @@ comments:
       result: not_run
       reason: merge runs it
     next: 'Merge agent: rebase agent/DEV-968 onto main and run the merge checks'
+- date: 2026-12-05T15:50:52.404348+00:00
+  author: claude
+  text: |-
+    Ready to merge: one more dangling link removed, the check reports 0 errors.
+
+    - `git merge-tree main agent/DEV-968` is clean; branch is still the single commit `abe16eb5d`.
+    - New since the last round: DEV-1049 (filed today 06:27) got `related: TST-1` from mention linking, since its description names `TST-1`. TST is a local project in the main checkout.
+    - Removed it with `lotar task relationships remove DEV-1049 TST-1 --kind related` in the main checkout (ticket edits stay out of the branch, as before).
+    - Why it keeps recurring: mention linking still links to local scenario projects. [DEV-970](https://lotar.pyxzl.net/task/DEV-970) tracks the fix and is HelpNeeded. Until it lands, new tickets that name TEST-/TST- IDs will add these links again.
+  report:
+    commits:
+    - hash: abe16eb5d
+      what: removes the 42 dangling links (unchanged, merges cleanly onto main)
+    checks:
+    - command: lotar task relationships check (merged main+branch tree plus main checkout's ticket edits)
+      result: passed
+      reason: '0 errors, complete: true, 37 old missing_mirror warnings'
+    - command: npm run lint
+      result: not_run
+      reason: no code change
+    - command: test:agent, smoke
+      result: not_run
+      reason: the merge runs them
+    next: Merge agent lands agent/DEV-968 and reruns the check
+- date: 2026-12-05T15:51:32.630425+00:00
+  author: claude
+  text: |-
+    Review: nothing to review — the branch changes only `.tasks/` (single commit `abe16eb5d`, 42 ticket files, 66 deleted lines, no code).
+
+    - Checked anyway: `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT lotar task relationships check` in this worktree leaves only `TEST-1`/`TEST-2` errors on DEV-968 itself. Those links are already removed in the main checkout, where DEV-968 has no TEST links, so the merge does not need them.
+    - The commit contains only link removals; the ticket's "Done" (dangling links removed, and why TEST-1 was linked) is covered by the fix comments.
+    - Mention linking will add these links again until [DEV-970](https://lotar.pyxzl.net/task/DEV-970) lands. It is already tracked, so I filed no new ticket.
+    - Lint and tests: not run, no code changed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A965b8c219beeac72fcddfff62d3b2b09e86a195e30b59b50d808375cbddbf0cb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9eb96215d06111f7f03fcf6e40e578025bc600c4a9b96ace36c1c9433361a21
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bddd5175986fb4e3905beee90ea13419dc71c82269315c27021cf5b0ba01a68
 description: |-
   Found by `lotar task relationships check` while building `lotar verify` (DEV-138), on the tracked DEV backlog (a clean worktree, no local scenario projects):
 
@@ -2208,3 +2243,39 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","DEV-950","DEV-988","DEV-991","DEV-1033","DEV-1034"]}'
     new: '{"depends_on":["DEV-988"],"related":["DEV-138","DEV-277","DEV-488","DEV-581","DEV-618","DEV-652","DEV-778","DEV-796","DEV-798","DEV-800","DEV-811","DEV-830","DEV-831","DEV-833","DEV-852","DEV-853","DEV-913","DEV-970","DEV-971","DEV-950","DEV-988","DEV-991","DEV-1033","DEV-1034","DEV-994"]}'
+- at: 2026-12-05T15:50:01.570983+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bddd5175986fb4e3905beee90ea13419dc71c82269315c27021cf5b0ba01a68
+- at: 2026-12-05T15:50:52.404348+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:50:52.911184+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1049"]}'
+- at: 2026-12-05T15:51:03.923614+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-05T15:51:32.630425+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:51:35.870051+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'

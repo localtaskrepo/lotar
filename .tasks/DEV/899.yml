@@ -5,14 +5,17 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T14:08:41.238397+00:00
-modified: 2026-12-05T14:55:51.985204+00:00
+modified: 2026-12-05T15:10:41.053350+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-626
   - DEV-836
   - DEV-797
   - DEV-1036
   - DEV-901
+  - DEV-969
 comments:
 - date: 2026-11-28T19:07:04.129343+00:00
   author: claude
@@ -211,6 +214,32 @@ comments:
 - date: 2026-12-05T14:55:51.985204+00:00
   author: automation
   text: Waited 78 min for the machine's check lock, held by lotar's merge checks of STD-581 in /Users/mallox/Development/.lotar-worktrees/standards/STD-581 (pid 69701), since 13:08 UTC; the merge agent starts now.
+- date: 2026-12-05T15:09:48.572482+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `eea9232c8` is on `main` and `origin/main`.
+
+    - Rebase conflicts resolved by keeping both sides:
+      - `docs/help/agent.md`: kept the branch's cancel text and main's removal of "effort" from the list of things T3's CLI lacks.
+      - `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs`: main's DEV-969 hang tests and this branch's cancel and takeover tests are separate functions, so both stay. The fake `t3` doc comment now describes both `hang` and `hold`.
+    - `npm ci` passed. Checks passed on the rebased commit: `lint:agent`, `test:agent` (2883 nextest tests plus the node suites), `smoke` (421 tests).
+    - The main checkout's `.tasks` changes were folded into the merged commit. No rule or config files changed, so `lotar trust` wasn't needed.
+    - The health check: the ticket's `Check` is a log lookup for an old job, not a finding check, so I had nothing to rerun.
+  report:
+    commits:
+    - hash: eea9232c8
+      what: DEV-899 cancel stops the T3 thread; no takeover after a cancel or on a person's ticket unless answered
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Delivery by the completion rule
+- date: 2026-12-05T15:10:41.053350+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c591e83dc727ece32c20f9c50db36de148fef6b9a6bd7ee07c19dce02ceba73
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e90595f4ca83d90a05e6f46792fccaeb17b4f1a59987f1e36d35abbc672ab30
@@ -238,7 +267,7 @@ description: |-
   - [ ] A test covers cancel, then T3 still running the thread: no new job.
 tags:
 - health
-- review-returned
+- live-pending
 custom_fields:
   finding: comms:cancel-takeover
 history:
@@ -415,6 +444,30 @@ history:
   changes:
   - field: comment_added
 - at: 2026-12-05T14:55:51.985204+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:09:48.572482+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:09:49.000191+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-969"]}'
+- at: 2026-12-05T15:09:57.267087+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, live-pending
+- at: 2026-12-05T15:10:38.815121+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T15:10:41.053350+00:00
   actor: automation
   changes:
   - field: comment_added

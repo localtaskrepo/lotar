@@ -1,11 +1,11 @@
 title: Refuse Done before a ticket’s commit is on main and its live step is complete
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-11-30T01:11:39.931735+00:00
-modified: 2026-12-05T14:38:03.159071+00:00
+modified: 2026-12-05T15:50:13.899408+00:00
 relationships:
   related:
   - standards:STD-416
@@ -14,6 +14,8 @@ relationships:
   - DEV-1036
   - DEV-1070
   - DEV-1025
+  - DEV-1034
+  - DEV-815
 comments:
 - date: 2026-11-30T01:25:32.420423+00:00
   author: codex
@@ -151,6 +153,104 @@ comments:
     - Reran: `npm ci` (passed); `cargo nextest run --workspace -E 'test(/dev955|automation|task_noop|dev950|dev241/)'`: 232 passed. Lint not rerun (the fix agent's run passed, and the merge runs it).
     - Not on yet: no rules are configured anywhere until standards adds them after the release. Filed [STD-593](https://standards.pyxzl.net/task/STD-593): live.ts untags `live-pending` before Done, then add the rules.
     - Minor, filed [DEV-1070](https://lotar.pyxzl.net/task/DEV-1070): when a refusal stops a rule's or job end's change, it only shows in stderr. Nothing goes on the ticket, so it stays put with no reason given.
+- date: 2026-12-05T15:49:25.361164+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+            FAIL [   0.504s] (2152/2884) lotar-lib::integration dev955_refuse_done_test::done_waits_for_the_commits_of_the_newest_hand_off
+      stdout ───
+
+        running 1 test
+        test dev955_refuse_done_test::done_waits_for_the_commits_of_the_newest_hand_off ... FAILED
+
+        failures:
+
+        failures:
+            dev955_refuse_done_test::done_waits_for_the_commits_of_the_newest_hand_off
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1769 filtered out; finished in 0.49s
+
+      stderr ───
+
+        thread 'dev955_refuse_done_test::done_waits_for_the_commits_of_the_newest_hand_off' (101874831) panicked at crates/lotar-lib/tests/dev955_refuse_done_test.rs:89:5:
+
+        thread 'main' (101876118) panicked at crates/lotar-core/src/storage/safety.rs:128:9:
+        git runs while this thread holds /private/var/folders/sd/8vwyr5jx7p9_0mknmb7rrsbw0000gn/T/lotar-rust-temp-1BlnfQ/.lotar-test-scratch/68107-1796485745436594000/.tmpLGDHHX/.tasks/@sprints/.sprints.lock, /private/var/folders/sd/8vwyr5jx7p9_0mknmb7rrsbw0000gn/T/lotar-rust-temp-1BlnfQ/.lotar-test-scratch/68107-1796485745436594000/.tmpLGDHHX/.tasks/QA/.task.lock
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 725/2884 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-955` onto `main` (`78378d404af6`): `8254049c1415`
+    - Waited 67 min for the machine's check lock, held by lotar's merge checks of DEV-1034 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1034 (pid 69729), since 13:50 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-05T15:49:47.920884+00:00
+  author: claude
+  text: |-
+    Merge stopped: the new Done check runs git while holding the task lock, which main now forbids.
+
+    - Branch rebased onto main `78378d404` as `8254049c1` (by LoTaR's merge). Not merged.
+    - `test:agent` fails in `dev955_refuse_done_test::done_waits_for_the_commits_of_the_newest_hand_off`: `git runs while this thread holds .../@sprints/.sprints.lock, .../QA/.task.lock` (`crates/lotar-core/src/storage/safety.rs:128`).
+    - Cause: DEV-815 (`2ecc540a8`, on main after the fix) makes debug builds and tests panic when git runs under a task or sprint lock, because holding the lock turns other writers away. DEV-955's `check_update` runs inside `TaskService::update_composed_inner` (`task_service.rs` ~1570), under those locks, and `work: { landed }` calls git (`ticket_work_landed` in `agent_job_service.rs`).
+    - Release builds wouldn't panic, but they'd hold the lock during git: the exact problem DEV-815 fixed.
+    - Fix needs a design change, not a merge fix: for example work out `landed` before taking the lock, or have the `updating` hook check git-based conditions outside it. That is a fix agent's job.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: dev955_refuse_done_test::done_waits_for_the_commits_of_the_newest_hand_off panics, also rerun alone
+    - command: npm run -s smoke
+      result: not_run
+      reason: test:agent failed first
+    next: 'Move the work: { landed } git check out of the task lock, then merge again'
+- date: 2026-12-05T15:49:49.044170+00:00
+  author: claude
+  text: |-
+    DEV-955's Done check runs git under the task lock, which DEV-815 forbids. Send it back to a fix agent to work out 'landed' before the lock is taken?
+
+    Options:
+    - fix: Back to a fix agent, compute landed before the lock (recommended)
+    - hold: Leave it unmerged for now
+  question:
+    options:
+    - key: fix
+      label: Back to a fix agent, compute landed before the lock
+    - key: hold
+      label: Leave it unmerged for now
+    recommended: fix
+- date: 2026-12-05T15:50:12.374076+00:00
+  author: triage
+  text: |-
+    Answer: fix (Back to a fix agent, compute landed before the lock)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): merge test failed, git runs under the task lock (DEV-815); the next step in #13 is a clear rework, move the landed check out of the lock.
+  answer:
+    to: 2026-12-05T15:49:49.044170+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): merge test failed, git runs under the task lock (DEV-815); the next step in #13 is a clear rework, move the landed check out of the lock.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A144e76a78b3f7c89be8109d14d4374caaa02086ca75de7ce038cdd65eea6bed0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9966e382fd94704c0ee9a8f3bed4dbe05d8eab89d66647ca953e1148094c9c0f
@@ -166,8 +266,7 @@ description: |-
   - [ ] An attempted Done transition refuses integrated work when its applicable live step is incomplete. Agree the durable evidence format with standards:STD-416; apply the same rules to CLI, UI/API, and automation so they cannot disagree.
   - [ ] Tests cover each refusal and confirm completed and no-work tickets still close.
 tags:
-- job-paused
-- fix-retried
+- retry-fix
 history:
 - at: 2026-11-30T01:11:40.661930+00:00
   actor: codex
@@ -346,3 +445,62 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T15:49:25.361164+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:49:25.809651+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1034"]}'
+- at: 2026-12-05T15:49:47.920884+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:49:48.354583+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-815"]}'
+- at: 2026-12-05T15:49:49.044170+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:49:56.246487+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: job-paused, fix-retried
+    new: live-pending
+- at: 2026-12-05T15:49:56.302565+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-05T15:49:56.354513+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-05T15:50:12.374076+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:50:13.365758+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-05T15:50:13.899408+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ''
+    new: retry-fix

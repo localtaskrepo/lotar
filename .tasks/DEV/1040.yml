@@ -1,14 +1,57 @@
 title: 'ticket-screenshot: an element taller than the viewport is captured with the sticky nav over its top'
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-04T23:27:24.201419+00:00
-modified: 2026-12-04T23:27:27.512267+00:00
+modified: 2026-12-05T15:20:46.267888+00:00
 relationships:
   related:
   - DEV-1017
+comments:
+- date: 2026-12-05T15:19:38.327186+00:00
+  author: claude
+  text: |-
+    Fixed: tall elements are now captured from scroll 0, so the sticky nav no longer covers their top.
+
+    - `scripts/ticket-screenshot.mjs`: new exported `elementClip()` still calls `scrollIntoViewIfNeeded()` (lazy content), then `window.scrollTo(0, 0)` before measuring and the `fullPage` clip
+    - `scripts/tests/ticket-screenshot.test.mjs`: Playwright test with a sticky red bar over a 2000 px blue element at 390×600; the capture's top row must be blue
+    - `.github/workflows/ci.yml`: the ticket-screenshot test step moved from the UI unit job (no browser) to the smoke job, after the Playwright install
+    - The ticket's check on a seeded Atlas demo (needed `--height 400`, the page fit 900 px): old build drew the LoTaR nav over the header, new build shows "Dependencies — Atlas"
+    - Diff is 61+/16−, so no `small-diff` tag; no UI change, so no `ui` tag
+  report:
+    commits:
+    - hash: d5cd330cb
+      what: capture from scroll 0, browser test, CI step moved to the job with Chromium
+    checks:
+    - command: node --test scripts/tests/ticket-screenshot.test.mjs
+      result: passed
+      reason: 8/8; new test fails without the fix (red nav pixel)
+    - command: npx oxlint + npx prettier --check on the changed scripts
+      result: passed
+    - command: ticket check on seeded Atlas demo, /dependencies, --width 390 --height 400
+      result: passed
+      reason: old build shows nav over header, new shows page title
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: targeted checks only, the merge runs the suites
+    next: Review, then merge
+- date: 2026-12-05T15:20:41.320890+00:00
+  author: claude
+  text: |-
+    Review: passed. `d5cd330cb` does what "Done when" asks, and its test fails without the fix.
+
+    - Read: the ticket, the fix comment, the diff (`scripts/ticket-screenshot.mjs`, `scripts/tests/ticket-screenshot.test.mjs`, `.github/workflows/ci.yml`), and the last 5 main commits to those files. None of those commits changes what the fix relies on.
+    - `npm ci`: passed.
+    - `node --test scripts/tests/ticket-screenshot.test.mjs`: 8/8 pass.
+    - Failing before the fix: I removed the `window.scrollTo(0, 0)` line in a temporary copy. The new test then fails: the top pixel is `[255,0,0]` (the red bar), not blue. I deleted the copy afterwards.
+    - CI: the test now runs in the smoke job, after Playwright installs the headless shell and its system libraries. No npm script runs this test file, so moving the step doesn't break a job without a browser.
+    - `npx oxlint` on the two scripts: clean. `scripts/**/*.mjs` pass Prettier. `ci.yml` isn't in the `fmt:js:check` scope, and main's copy fails Prettier too, so that's not from this change.
+    - Not rerun: the ticket's check on a seeded Atlas demo. The fix agent did it, comparing the old and new script. Not a UI change, so no screenshots needed.
+    - Nothing blocking or minor to file. No stray files, and the worktree is clean.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57e0d014cab5639a766b6f2aadb8f0bfed38ff93b4613e56cbb06cc7679d5e2b
 description: |-
   Found in DEV-1017's review: all four 390 px captures of `.dependencies-page` hid the page title and header buttons under the sticky top bar.
 
@@ -35,3 +78,40 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-05T15:17:41.439947+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T15:17:43.102281+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57e0d014cab5639a766b6f2aadb8f0bfed38ff93b4613e56cbb06cc7679d5e2b
+- at: 2026-12-05T15:19:38.327186+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:19:51.494+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T15:20:41.320890+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:20:46.267888+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

@@ -172,6 +172,28 @@ function lotarBinary(opts) {
     return existsSync(local) ? local : 'lotar';
 }
 
+/**
+ * The page area of the first visible `selector` match, grown by `pad`, for a
+ * `fullPage` screenshot. Sticky and fixed bars are drawn where the window is
+ * scrolled, so the window goes back to the top first: scrolled down to a tall
+ * element, the top bar would be drawn over its top (DEV-1040).
+ */
+export async function elementClip(page, selector, pad) {
+    const element = page.locator(selector).filter({ visible: true }).first();
+    // Renders lazy content around the element before the window goes back up.
+    await element.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const box = await element.boundingBox();
+    if (!box) throw new Error(`${selector} has no visible box`);
+    const scroll = await page.evaluate(() => ({
+        x: window.scrollX,
+        y: window.scrollY,
+        width: document.documentElement.scrollWidth,
+        height: document.documentElement.scrollHeight,
+    }));
+    return paddedClip({ ...box, x: box.x + scroll.x, y: box.y + scroll.y }, pad, scroll);
+}
+
 async function capture(opts) {
     const { chromium } = await import('@playwright/test');
     const browser = await chromium.launch();
@@ -198,17 +220,7 @@ async function capture(opts) {
         // Let transitions and lazy images finish.
         await page.waitForTimeout(400);
 
-        const element = page.locator(opts.selector).filter({ visible: true }).first();
-        await element.scrollIntoViewIfNeeded();
-        const box = await element.boundingBox();
-        if (!box) throw new Error(`${opts.selector} has no visible box`);
-        const scroll = await page.evaluate(() => ({
-            x: window.scrollX,
-            y: window.scrollY,
-            width: document.documentElement.scrollWidth,
-            height: document.documentElement.scrollHeight,
-        }));
-        const clip = paddedClip({ ...box, x: box.x + scroll.x, y: box.y + scroll.y }, opts.pad, scroll);
+        const clip = await elementClip(page, opts.selector, opts.pad);
         const png = await page.screenshot({ clip, fullPage: true });
 
         const dataUrl = await page.evaluate(

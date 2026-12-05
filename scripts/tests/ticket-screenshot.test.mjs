@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fileName, paddedClip, parseArgs } from '../ticket-screenshot.mjs';
+import { chromium } from '@playwright/test';
+import { elementClip, fileName, paddedClip, parseArgs } from '../ticket-screenshot.mjs';
 
 const base = ['--url', 'http://localhost:8080/boards', '--selector', '.app-page-header'];
 
@@ -59,4 +60,35 @@ test('padding grows the crop but stays inside the page', () => {
         width: 1000,
         height: 18,
     });
+});
+
+test('an element taller than the viewport is captured without the sticky bar over its top', async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 600 } });
+        await page.setContent(`
+            <body style="margin:0">
+                <nav style="position:sticky;top:0;height:60px;background:#f00"></nav>
+                <div style="height:200px"></div>
+                <main style="height:2000px;background:#00f"></main>
+            </body>`);
+        const clip = await elementClip(page, 'main', 0);
+        assert.deepEqual(clip, { x: 0, y: 260, width: 390, height: 2000 });
+        const png = await page.screenshot({ clip, fullPage: true });
+        // The capture's top row, read back in the page: blue, not the red bar.
+        const pixel = await page.evaluate(async (b64) => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${b64}`;
+            await img.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            return [...ctx.getImageData(195, 5, 1, 1).data.slice(0, 3)];
+        }, png.toString('base64'));
+        assert.deepEqual(pixel, [0, 0, 255]);
+    } finally {
+        await browser.close();
+    }
 });

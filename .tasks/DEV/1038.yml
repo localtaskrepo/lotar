@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-04T21:28:28.499232+00:00
-modified: 2026-12-05T00:21:34.125610+00:00
+modified: 2026-12-05T15:17:08.816508+00:00
 relationships:
   related:
   - DEV-1035
@@ -41,6 +41,9 @@ comments:
       result: not_run
       reason: full suites run at merge (DEV-797)
     next: Merge runs the full suites
+- date: 2026-12-05T15:16:59.090207+00:00
+  author: claude
+  text: "Review: blocking. The code works, but the fix comment is missing the required before/after screenshots.\n\n**Read and reran** (`103df0268` against main):\n- Read: the ticket's Done when, the fix comment, DEV-1035, and the diff (hooks, task/sprint/release/move services, automation service, validation, docs, openapi, web UI).\n- `npm ci`: passed.\n- `cargo nextest run -p lotar-lib --test integration dev1038`: 7 tests, all passed.\n- `cargo nextest run -p lotar-agent -p lotar-tasks -p lotar-lib -E 'test(/automation|sprint|release|archive|delete|restore|move/)'`: 466 tests, all passed.\n- `npx vitest run view/__tests__/automationRules.roundtrip.spec.ts`: 13 tests, all passed.\n- `npm run lint`: passed.\n- I started the app from this worktree and took my own after screenshots: the rule dialog and the Simulator tab, light and dark, at 1920, 1440 and 390. The 8 new trigger chips wrap cleanly, the \"Try it\" select shows them, and the Simulator event list has all 8. I saw no visible problems.\n- The code does what Done when asks. CLI, REST and MCP sprint start/close all go through `SprintService::update` and `update_with_patch`. Releases go through `ReleaseService::update`. Rule failures are reported through `rule_failure`. A rule's own `archive:` runs under `TaskEventsPaused`.\n\n**Blocking:**\n1. Screenshots are missing. The attachments only show the rule dialog at 1440 in light and dark, and at 390 in dark. Missing:\n   - the rule dialog at 1920 (light and dark) and at 390 in light, before and after\n   - the Automations page **Simulator** tab, before and after, in all six width and mode combinations. `view/pages/AutomationView.vue:140` adds 8 options to its event select.\n   \n   Fix: upload the missing images with `lotar task reference add upload DEV-1038 <file>` and link them in the hand-off comment.\n\n**Fix in the same rework:**\n- Done when says `deleted` fires \"before a hard delete removes the file\" and that an already-deleted ticket fires nothing \"also when it is then hard-deleted\". No test covers either case. The code is at `crates/lotar-tasks/src/services/task_service.rs:1827`. Add both cases to `crates/lotar-lib/tests/dev1038_lifecycle_automation_events_test.rs`.\n- The branch is 28 commits behind main, and `crates/lotar-lib/tests/integration.rs` conflicts with it (the module list). Rebase onto main.\n\nNo minor tickets filed. No instruction or rule files changed."
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4cb63b9599cf8c70b3b55045b9249fd0df7e90dced80a90da60448446e55c8e
 - attachment: DEV-1038-before-light-1440.1dff4c67e297de140d744df226090a74.png
@@ -90,6 +93,7 @@ description: |-
   - [x] Tests: per event, a rule on it fires once, and a rule on each of the other new events doesn't fire.
 tags:
 - ui
+- review-returned
 history:
 - at: 2026-12-04T21:28:30.258838+00:00
   actor: claude
@@ -321,3 +325,22 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-05T15:16:59.090207+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T15:17:00.009129+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-blocked
+- at: 2026-12-05T15:17:08.816508+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, review-blocked
+    new: ui, review-returned
