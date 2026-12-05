@@ -160,7 +160,7 @@ pub fn check(tasks_dir: &Path) -> Option<MemoryHold> {
     if previous.checked_at.is_some_and(|at| now - at < seconds(recheck)) {
         return hold_of(&previous);
     }
-    let next = decide(&previous, read_memory(), now, &config);
+    let next = decide(&previous, read_memory(&config), now, &config);
     let _ = crate::storage::safety::atomic_write_file(&path, &serde_json::to_string_pretty(&next).unwrap_or_default());
     record_if_ended(tasks_dir, &previous, &next);
     hold_of(&next)
@@ -229,7 +229,7 @@ pub fn status(tasks_dir: &Path) -> GateStatus {
     let now = Timestamp::now();
     let stale = state.checked_at.is_none_or(|at| now - at > seconds(STALE_AFTER_SECS));
     if stale && (state.held_since.is_some() || state.error.is_some()) {
-        state = decide(&GateState::default(), read_memory(), now, &config);
+        state = decide(&GateState::default(), read_memory(&config), now, &config);
     }
     GateStatus { hold: hold_of(&state), error: state.error }
 }
@@ -397,13 +397,20 @@ fn load(path: &Path) -> GateState {
 /// `normal`, or `pressure=warn,swap=9.5/10,free=12,load=60/14` (swap in
 /// GB, free memory in percent, the 5-minute load average on cores; without
 /// `free` or `load` it is unknown).
-fn read_memory() -> Result<MemoryReading, String> {
+fn read_memory(config: &AgentMemoryGateConfig) -> Result<MemoryReading, String> {
     if let Ok(fake) = std::env::var("LOTAR_MEMORY_READING") {
         return parse_fake(&fake);
     }
-    let mut reading = read_system()?;
-    reading.load = read_load();
-    Ok(reading)
+    Ok(with_load(read_system()?, config, read_load))
+}
+
+/// Adds the load average, which `max_load_per_core: 0` doesn't read at all
+/// (no `sysctl` on macOS, DEV-999).
+fn with_load(mut reading: MemoryReading, config: &AgentMemoryGateConfig, read_load: impl FnOnce() -> Option<Load>) -> MemoryReading {
+    if config.max_load_per_core > 0 {
+        reading.load = read_load();
+    }
+    reading
 }
 
 /// The 5-minute load average (`sysctl -n vm.loadavg` on macOS,
@@ -617,6 +624,16 @@ mod tests {
         // 0 turns the load reading off.
         let off = AgentMemoryGateConfig { max_load_per_core: 0, ..config() };
         assert!(hold_of(&decide(&GateState::default(), reading("load=200/14"), at(0), &off)).is_none());
+    }
+
+    #[test]
+    fn a_zero_load_limit_skips_the_load_probe_and_keeps_the_memory_gate() {
+        let off = AgentMemoryGateConfig { max_load_per_core: 0, ..config() };
+        let skipped = with_load(reading("pressure=warn").unwrap(), &off, || panic!("max_load_per_core 0 must not read the load"));
+        assert_eq!(skipped.load, None);
+        assert_eq!(hold_of(&decide(&GateState::default(), Ok(skipped), at(0), &off)).unwrap().reason, "macOS reports memory pressure warn");
+        let read = with_load(reading("normal").unwrap(), &config(), || Some(Load { five_minutes: 92.4, cores: 14 }));
+        assert_eq!(read.load, Some(Load { five_minutes: 92.4, cores: 14 }));
     }
 
     #[test]
