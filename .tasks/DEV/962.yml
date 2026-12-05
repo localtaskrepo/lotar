@@ -5,10 +5,11 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-11-30T23:41:08.059404+00:00
-modified: 2026-12-05T06:36:48.002842+00:00
+modified: 2026-12-05T06:50:38.359933+00:00
 relationships:
   depends_on:
   - standards:STD-451
+  - DEV-1044
   related:
   - DEV-950
   - DEV-963
@@ -490,6 +491,12 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: Push main once the main checkout is clean (view/components/QuestionPrompt.vue and its new spec are another session's work in progress)
+- date: 2026-12-05T06:47:33.204176+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-962 is assigned to @merge now.'
+- date: 2026-12-05T06:50:38.359933+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14b8b230cbc8423621ac6dd78859b8279f3fa916fcdef74005f6f7f24b4e3c02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A325bd8b30e8e50dc60da0baeb9d6f4f93a49bdbf206b757ee9c82ea0c7ce4277
@@ -890,3 +897,16 @@ history:
   - field: tags
     old: health, review-returned, review-returned-twice
     new: health, live-pending
+- at: 2026-12-05T06:47:33.204176+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:50:37.161802+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T06:50:38.359933+00:00
+  actor: automation
+  changes:
+  - field: comment_added

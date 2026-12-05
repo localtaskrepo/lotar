@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review-after-codex'
 created: 2026-11-29T20:38:31.538515+00:00
-modified: 2026-12-04T22:36:21.026391+00:00
+modified: 2026-12-05T06:47:41.788762+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -4665,6 +4665,9 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Merge agent/DEV-949 onto main
+- date: 2026-12-05T06:47:41.788762+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-949 is assigned to @review-after-codex now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2df9aeb6e76c9a9b032f1cc2ff6762f1819bc233f223d70c5210210356cce55d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73b709212b238c95f1363b0175bee389f7cb791104f84815d0a6549ce1aacaf3
@@ -9922,3 +9925,7 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
+- at: 2026-12-05T06:47:41.788762+00:00
+  actor: automation
+  changes:
+  - field: comment_added

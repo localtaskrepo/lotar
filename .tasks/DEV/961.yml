@@ -5,10 +5,11 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-11-30T23:38:09.367336+00:00
-modified: 2026-12-05T03:58:35.659892+00:00
+modified: 2026-12-05T06:50:43.339037+00:00
 relationships:
   depends_on:
   - DEV-972
+  - DEV-1044
   related:
   - DEV-940
   - DEV-948
@@ -1426,6 +1427,12 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: Push main when the main checkout is clean (uncommitted view/QuestionPrompt work from another session blocks it)
+- date: 2026-12-05T06:47:32.337287+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-961 is assigned to @merge now.'
+- date: 2026-12-05T06:50:43.339037+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea49d8eae667eaabbbefb2100afe0c4b21d52915ee1d5914489505f7350cf9d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55c36460848c9da7511f1adb0ce93f66276987c8e51db976b158737f214ba680
@@ -2905,3 +2912,16 @@ history:
   - field: relationships
     old: '{"depends_on":["DEV-972"],"related":["DEV-940","DEV-948","DEV-966","DEV-950","DEV-972","DEV-988","DEV-991","DEV-138","DEV-307","DEV-994","DEV-297","DEV-604","DEV-977","DEV-969","DEV-1017","DEV-1026","DEV-815","DEV-978"]}'
     new: '{"depends_on":["DEV-972"],"related":["DEV-940","DEV-948","DEV-966","DEV-950","DEV-972","DEV-988","DEV-991","DEV-138","DEV-307","DEV-994","DEV-297","DEV-604","DEV-977","DEV-969","DEV-1017","DEV-1026","DEV-815","DEV-978","DEV-996"]}'
+- at: 2026-12-05T06:47:32.337287+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:50:41.908846+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T06:50:43.339037+00:00
+  actor: automation
+  changes:
+  - field: comment_added

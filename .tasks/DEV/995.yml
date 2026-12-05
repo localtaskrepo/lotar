@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:00:33.503893+00:00
-modified: 2026-12-05T06:45:50.525652+00:00
+modified: 2026-12-05T06:51:15.324412+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-797
   - DEV-1036
@@ -590,6 +592,30 @@ comments:
 - date: 2026-12-05T06:45:50.525652+00:00
   author: automation
   text: Waited 17 min for the machine's check lock, held by lotar's merge checks of HARN-45 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/harnessmux/HARN-45 (pid 69664), since 05:14 UTC; the merge agent starts now.
+- date: 2026-12-05T06:46:12.405653+00:00
+  author: claude
+  text: |-
+    Merged: DEV-995 is on `main` as `bf7750965`; not pushed yet, because the main checkout has someone's work in progress.
+
+    - LoTaR's merge had already rebased, run the checks and fast-forwarded `main` to `437df665f`. Its checks on that commit: lint, `test:agent` and smoke passed (smoke's first run failed in `ui.relationships.smoke.spec.ts`, wall-clock group, then passed on rerun and again in the second round).
+    - I amended the ticket changes made since then (`.tasks/DEV/*.yml`, 12 files) into the merged commit: `3cb340497` → `bf7750965`.
+    - Not pushed: the main checkout isn't clean (`M view/components/QuestionPrompt.vue`, `?? view/__tests__/QuestionPrompt.spec.ts`: another session's work, left untouched). The next merge with a clean checkout pushes `main`, this commit included.
+    - No rules or agent profiles changed, so no `lotar trust` was needed.
+  report:
+    commits:
+    - hash: bf7750965
+      what: DEV-995 fix, merged on main with pending .tasks changes
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Next merge pushes main once the main checkout is clean
+- date: 2026-12-05T06:51:15.324412+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - file: view/composables/useTaskComments.ts
 - file: view/composables/task-panel/useTaskPanelReferenceMutations.ts
@@ -646,8 +672,7 @@ description: |-
 tags:
 - web-ui
 - ui
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-12-02T21:00:35.215709+00:00
   actor: claude
@@ -1169,6 +1194,25 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-962"]}'
 - at: 2026-12-05T06:45:50.525652+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:46:12.405653+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:46:19.023457+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice
+    new: web-ui, ui, live-pending
+- at: 2026-12-05T06:51:14.200450+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T06:51:15.324412+00:00
   actor: automation
   changes:
   - field: comment_added

@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-05T06:38:04.779578+00:00
+modified: 2026-12-05T06:51:11.106405+00:00
 relationships:
   depends_on:
   - DEV-972
+  - DEV-1044
   related:
   - DEV-815
   - DEV-963
@@ -2522,6 +2523,12 @@ comments:
       result: passed
       reason: 3rd full run 417/417; runs 1-2 each failed one unrelated ui.relationships flake (DEV-1017, DEV-1045)
     next: Push main when the main checkout is clean (another session's view/QuestionPrompt files are uncommitted)
+- date: 2026-12-05T06:47:30.563192+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-966 is assigned to @merge now.'
+- date: 2026-12-05T06:51:11.106405+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac15da124d6f67ca0760660652dc9f47a3c246750e7e2d7343ccd56222b02d293
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
@@ -5282,3 +5289,16 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-986"]}'
+- at: 2026-12-05T06:47:30.563192+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:51:09.344683+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T06:51:11.106405+00:00
+  actor: automation
+  changes:
+  - field: comment_added

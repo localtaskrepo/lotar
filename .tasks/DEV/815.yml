@@ -1,11 +1,11 @@
 title: 'Web UI and CLI writes fail with ''sprints lock still busy'': the standards agent worker holds @sprints/.sprints.lock for up to 13.5 s at a time'
-status: Blocked
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-12-05T06:31:23.207852+00:00
+modified: 2026-12-05T06:52:22.296583+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -747,6 +747,38 @@ comments:
     choice:
     - live-retry
     note: (answered in INBOX-2745)
+- date: 2026-12-05T06:51:16.933750+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `2ecc540a8`, `step lotar` at `bf7750965`.'
+- date: 2026-12-05T06:51:17.039026+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-05T06:52:22.296510+00:00
+  author: triage
+  text: |-
+    Answer: live-verify (I completed the manual steps and verified the result)
+
+    Done criteria met, checked by triage 2026-12-04 22:5x PST on installed lotar 0.16.7: flock probe (LOCK_EX|LOCK_NB every 50 ms, 30 s) on standards/.tasks/@sprints/.sprints.lock: busy 1 of 185 samples, longest hold 0.11 s (before: 19-43% busy, holds up to 13.5 s). No hold over 1 s. Retrying the live step would end incomplete again, as it did three times.
+  answer:
+    to: 2026-12-05T06:51:17.039026+00:00
+    choice:
+    - live-verify
+    note: 'Done criteria met, checked by triage 2026-12-04 22:5x PST on installed lotar 0.16.7: flock probe (LOCK_EX|LOCK_NB every 50 ms, 30 s) on standards/.tasks/@sprints/.sprints.lock: busy 1 of 185 samples, longest hold 0.11 s (before: 19-43% busy, holds up to 13.5 s). No hold over 1 s. Retrying the live step would end incomplete again, as it did three times.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ac511ed2234431868156fac482dcb0d600259367e18be7e2edbe853f3ad1d1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
@@ -1509,3 +1541,21 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
+- at: 2026-12-05T06:51:16.933750+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:51:17.039026+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:51:17.209282+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-05T06:52:22.296510+00:00
+  actor: triage
+  changes:
+  - field: comment_added

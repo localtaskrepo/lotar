@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:06:40.477007+00:00
-modified: 2026-12-05T06:36:41.759225+00:00
+modified: 2026-12-05T06:50:33.790656+00:00
 relationships:
   depends_on:
   - DEV-988
+  - DEV-1044
   related:
   - DEV-1009
   - DEV-643
@@ -386,6 +387,12 @@ comments:
       result: not_run
       reason: needs the installed lotar build with this commit
     next: Push main once the main checkout is clean (another session's view/components/QuestionPrompt.vue is uncommitted)
+- date: 2026-12-05T06:47:36.158492+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-996 is assigned to @merge now.'
+- date: 2026-12-05T06:50:33.790656+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af993510d4c3b9af30e03d0b7e247e4544fcb7341720e0ecff8be442ff8f18fed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d410253b4078cb21d9413b58107198f741b4fb9ea5a4ef2392b38597b48069c
@@ -762,3 +769,16 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-962"]}'
+- at: 2026-12-05T06:47:36.158492+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:50:32.569906+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T06:50:33.790656+00:00
+  actor: automation
+  changes:
+  - field: comment_added

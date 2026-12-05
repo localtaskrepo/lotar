@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-after-codex'
 created: 2026-12-01T16:02:11.779875+00:00
-modified: 2026-12-04T22:36:18.856046+00:00
+modified: 2026-12-05T06:47:37.968523+00:00
 relationships:
   related:
   - DEV-983
@@ -320,6 +320,9 @@ comments:
       result: not_run
       reason: full suite reserved for merge (DEV-797)
     next: Review 5f8104e85; at merge keep DEV-963's fallback fields where it overlaps in start_job_inner
+- date: 2026-12-05T06:47:37.968523+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-964 is assigned to @review-after-codex now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f067423b1a040fbfdcdaddb173419cdc6dae54c049e61b2a43f18e3ba8d7dc5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74c5a45fc8df0b465b7e4be30be2f1b0976beb3e5993b592ffe1f694e61894e0
@@ -565,3 +568,7 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
+- at: 2026-12-05T06:47:37.968523+00:00
+  actor: automation
+  changes:
+  - field: comment_added

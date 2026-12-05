@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use jiff::{Timestamp, ToSpan, tz::TimeZone};
+use jiff::{SignedDuration, Timestamp, ToSpan, tz::TimeZone};
+use lotar::config::types::AgentSession;
+use lotar::services::agent_queue_service::AgentQueueService;
 
 const CODEX_LIMIT_2099: &str = "You've hit your usage limit. Upgrade to Pro or try again at Nov 20th, 2099 7:43 PM.";
 const CLAUDE_LIMIT: &str = "Claude API rate limit reached. Try again later.";
@@ -517,6 +519,38 @@ fn a_typed_rate_limit_pauses_the_job_until_its_resets_at() {
     wait_for("the job_paused rule's comment", || comments(&ws).iter().any(|text| text == "paused: claude"));
     assert!(!comments(&ws).iter().any(|text| text == "failed"), "no failure rule ran: {:?}", comments(&ws));
     assert_eq!(starts(&ws.t3), 1, "the retry waits for the reset");
+}
+
+/// DEV-986 with DEV-963: a headless codex review held for a week runs on its claude fallback; when claude's limit
+/// stops it, the retry takes the profile's usual codex route, with no `not_before`, and keeps off claude until claude's
+/// reset. Under the week's codex hold it waits rather than start codex or claude again.
+#[test]
+fn a_headless_reviews_fallback_that_hits_its_limit_retries_on_the_usual_route() {
+    let ws = workspace_on(
+        FAKE_ACP,
+        "[agents.claude]\n",
+        "    runner: codex\n    model: gpt-5.5\n  reviewer:\n    runner: codex\n    model: gpt-5.5\n    usage_fallback:\n      provider: claude\n      model: opus\n",
+    );
+    let week = Timestamp::now().saturating_add(SignedDuration::from_hours(24 * 7)).unwrap().to_string();
+    assert!(lotar(&ws).args(["agent", "queue", "hold", "codex", "--until", &week]).status().unwrap().success());
+    let reset = Timestamp::from_second(Timestamp::now().as_second() + 3 * 3600).unwrap();
+    std::fs::write(ws.t3.join("resets_at"), reset.as_second().to_string()).unwrap();
+    let out = lotar(&ws).args(["agent", "run", "TEST-1", "Review it", "--agent", "reviewer"]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    wait_for("the fallback job to pause", || !jobs(&ws, "paused").is_empty());
+    let paused = jobs(&ws, "paused").remove(0);
+    assert_eq!(paused["runner"].as_str(), Some("claude"), "it ran on the claude fallback: {paused}");
+
+    let _queue = common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", ws.root.join("queue").to_str().unwrap());
+    let retry = AgentQueueService::list_pending(&ws.root.join(".tasks")).unwrap().remove(0);
+    assert_eq!((retry.provider.as_deref(), retry.model.as_deref()), (None, None), "the retry takes the usual route, not claude: {retry:?}");
+    assert_eq!(retry.session, Some(AgentSession::Fresh), "{retry:?}");
+    assert!(retry.not_before.is_none(), "it waits for codex's hold, not claude's reset: {retry:?}");
+    assert_eq!(retry.fallback_not_before.as_deref().and_then(|at| at.parse::<Timestamp>().ok()), Some(reset), "{retry:?}");
+    let queue = json(&ws, &["agent", "queue"]);
+    assert!(queue["pending"][0]["waits_for"].as_str().is_some_and(|reason| reason.contains("codex usage hold")), "{queue}");
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(starts(&ws.t3), 1, "neither codex nor claude starts while both wait");
 }
 
 /// DEV-832: T3 Code resumes each thread it paused on a usage limit after the

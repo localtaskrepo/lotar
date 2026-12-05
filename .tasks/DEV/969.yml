@@ -1,11 +1,10 @@
 title: A merge job's end work runs 10+ min after agent_job_completed and never logs an end
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T16:34:33.223475+00:00
-modified: 2026-12-05T05:17:51.320640+00:00
+modified: 2026-12-05T06:51:06.137495+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2534,6 +2533,18 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: 'DEV-984: check the first ''end work took'' line in a job log after the release'
+- date: 2026-12-05T06:47:31.428692+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-969 is assigned to @merge now.'
+- date: 2026-12-05T06:50:45.414523+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 0f7a14bd9fa0c1b386bb020c6c276a9d7c85efad
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaabda19eeb28831ee85c9dab19d06a8170ca92b1adf2438cf81ea518930b8e09
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aea0cd04cfd439e11003b8c739df972e9ca53a9644a3f98c5898961ad0c86ce62
@@ -2562,7 +2573,6 @@ description: |-
 tags:
 - health
 - agents
-- live-pending
 custom_fields:
   finding: agent-job:end-work-blocks
 history:
@@ -5266,3 +5276,28 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-990"]}'
+- at: 2026-12-05T06:47:31.428692+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:50:45.414523+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:50:45.577764+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-05T06:51:05.965137+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-05T06:51:06.137495+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agents, live-pending
+    new: health, agents

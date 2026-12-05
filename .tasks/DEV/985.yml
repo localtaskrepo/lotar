@@ -1,11 +1,11 @@
 title: end_work long-step test waits on wall-clock timing outside the wall-clock group
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T03:50:00.096158+00:00
-modified: 2026-12-02T08:15:54.257635+00:00
+modified: 2026-12-05T06:51:04.303607+00:00
 relationships:
   depends_on:
   - DEV-969
@@ -35,7 +35,6 @@ description: |-
   - [ ] The test runs in the `wall-clock` group or no longer depends on thread scheduling.
 tags:
 - health
-- waits
 custom_fields:
   finding: nextest:wall-clock-group
 history:
@@ -83,3 +82,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-05T06:51:04.303607+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health

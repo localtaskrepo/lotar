@@ -1,11 +1,11 @@
 title: 'CPU gate: skip the load sample when max_load_per_core is zero'
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-02T21:16:06.519638+00:00
-modified: 2026-12-02T22:52:20.079979+00:00
+modified: 2026-12-05T06:47:32.034344+00:00
 relationships:
   depends_on:
   - DEV-978
@@ -36,7 +36,6 @@ description: |-
   Done when zero skips the load probe while keeping the memory gate active, with a focused test. The disabled threshold already suppresses CPU holds.
 tags:
 - health
-- waits
 custom_fields:
   finding: cpu-gate:disabled-load-sample
 history:
@@ -78,3 +77,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-05T06:47:32.034344+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T03:50:39.188519+00:00
-modified: 2026-12-05T06:38:21.726990+00:00
+modified: 2026-12-05T06:58:54.297278+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -257,6 +257,9 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-986` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_queue_service.rs`; lotar aborted the rebase, `agent/DEV-986` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-05T06:58:54.297278+00:00
+  author: automation
+  text: Waited 21 min for the machine's check lock, held by lotar's merge checks of STD-563 in /Users/mallox/Development/.lotar-worktrees/standards/STD-563 (pid 69701), since 03:55 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A972c4694c619f221afc2b2445c087f7e8276f3fbc0e75717c0c46078a18cb002
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af25fefd5bddbfb936c9c8a3163f06acbcfd39bb101a2ddf807260804b50c61e0
@@ -580,6 +583,10 @@ history:
     old: '@review'
     new: '@merge'
 - at: 2026-12-05T06:38:21.726990+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:58:54.297278+00:00
   actor: automation
   changes:
   - field: comment_added

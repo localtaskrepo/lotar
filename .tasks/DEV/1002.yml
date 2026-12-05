@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-05T01:39:07.048333+00:00
+modified: 2026-12-05T06:47:34.222527+00:00
 relationships:
   related:
   - DEV-997
@@ -366,6 +366,9 @@ comments:
     choice:
     - fix
     note: 'Owner 2026-12-03 (docs/decisions/2026-12-03-review-rounds.md): "Yes, triage reworks once more when findings converge". They converge: round 1 had 2 findings plus 2 conflicts, round 2 had 3 saved-job miscounts, round 3 has one (gate the memory/CPU-hold place() with check_hosts, then rebase). None needs a design decision.'
+- date: 2026-12-05T06:47:34.222527+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-1002 is assigned to @fix now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
@@ -698,3 +701,7 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-05T06:47:34.222527+00:00
+  actor: automation
+  changes:
+  - field: comment_added

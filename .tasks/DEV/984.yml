@@ -1,10 +1,11 @@
 title: Name the step a slow job end work waits on, from the first 'end work took' line
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-02T03:49:58.447130+00:00
-modified: 2026-12-02T08:12:00.871546+00:00
+modified: 2026-12-05T06:51:01.238685+00:00
 relationships:
   depends_on:
   - DEV-969
@@ -33,7 +34,6 @@ description: |-
   - [ ] The step is named from such a line, and it ends or times out instead of holding the job's thread for minutes.
 tags:
 - agents
-- waits
 history:
 - at: 2026-12-02T03:49:59.682333+00:00
   actor: claude
@@ -72,3 +72,17 @@ history:
   - field: status
     old: Todo
     new: Blocked
+- at: 2026-12-05T06:51:01.139117+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agents, waits
+    new: agents
+- at: 2026-12-05T06:51:01.238685+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'

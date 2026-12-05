@@ -5,7 +5,7 @@ type: Feature
 reporter: mallox
 assignee: '@review-after-codex'
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-12-04T22:36:22.139419+00:00
+modified: 2026-12-05T06:47:43.856111+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1074,6 +1074,9 @@ comments:
 
     - The 03:36Z "ready to merge" comment came from a thread, not a lotar job, so no `job_completed` rule moved it on
     - Ran `lotar assignee DEV-138 --clear`, then "Answered in the thread: review on Codex"; now Reviewing, @review-after-claude
+- date: 2026-12-05T06:47:43.856111+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-138 is assigned to @review-after-codex now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72c74e3dfc56829617a64085b3f13422478c82eb66fcab63705def8a1f6a476d
@@ -2283,3 +2286,7 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
+- at: 2026-12-05T06:47:43.856111+00:00
+  actor: automation
+  changes:
+  - field: comment_added

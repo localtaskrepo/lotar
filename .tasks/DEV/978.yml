@@ -1,11 +1,10 @@
 title: 'Agent hosts: send jobs to the host when the memory gate holds or CPU load is high'
-status: HelpNeeded
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-05T06:28:28.240196+00:00
+modified: 2026-12-05T06:47:30.430775+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -2251,6 +2250,24 @@ comments:
 - date: 2026-12-05T06:28:27.243064+00:00
   author: mallox
   text: 'Answer: live-retry (Retry the live step again) (answered in INBOX-2728)'
+- date: 2026-12-05T06:47:21.118280+00:00
+  author: claude
+  text: |-
+    Live step done: DEV-978 is in release v0.16.7, which is pushed and installed.
+
+    - `54d9aab1d` (DEV-978) is an ancestor of tag `v0.16.7` (`4137283ab`) = `origin/main`.
+    - Homebrew `lotar` installed `0.16.7`, `lotar --version` prints `lotar 0.16.7`.
+    - The earlier failure (#230) was a transient `git: spawnSync git ETIMEDOUT`, not the work.
+    - Host rollout still waits on DEV-977 (owner's note in the description); the code is shipped.
+  report:
+    checks:
+    - command: git merge-base --is-ancestor 54d9aab1d v0.16.7
+      result: passed
+    - command: brew info lotar (installed 0.16.7 = tag v0.16.7)
+      result: passed
+    - command: lotar agent queue with LOTAR_MEMORY_READING load=60/14
+      result: not_run
+      reason: empty scratch queue prints no hold, the gate is covered by the merged tests
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8910c636587631dffeaaeed5b6fe5405da19560e64a28b00f4988897ac35f3b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29290a7fa513f58a33b8e98b3694774257dbd2f1519314311732db6bf30ca702
@@ -2258,6 +2275,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeef35ead962de5ead0704fdd46919dcb87a940f31bc07758c95021ba3ec65d27
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f220d201ff7c742813d001ccac7dab3cc8ff18760e31d5d6d87c7b6b2b11909
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A827ecfd50f74ceea40e00b7c452497a661e2764a2245d5db4092a6dd7a8e9f89
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A492b8ac00059665475d927a669cb3de72a6fb290c36c3c0164898a2a016c7f4f
 releases:
 - 20
 description: |-
@@ -2274,8 +2292,6 @@ description: |-
   - [ ] Patch release.
 
   Only the rollout waits on DEV-977 (a host limited to named repositories); the code does not.
-tags:
-- live-pending
 history:
 - at: 2026-12-01T19:57:13.303810+00:00
   actor: claude
@@ -4539,3 +4555,32 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-05T06:46:23.474997+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-05T06:46:24.971915+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A492b8ac00059665475d927a669cb3de72a6fb290c36c3c0164898a2a016c7f4f
+- at: 2026-12-05T06:47:21.118280+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T06:47:21.676709+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-05T06:47:30.430775+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

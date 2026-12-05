@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-01T16:37:58.761934+00:00
-modified: 2026-12-05T01:53:15.382469+00:00
+modified: 2026-12-05T06:47:35.280641+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1147,6 +1147,9 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): merge rebase made git ls-files run under task locks (DEV-815 check_no_storage_lock, 3 tests panic); the fix agent checks git before taking the locks.'
+- date: 2026-12-05T06:47:35.280641+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-970 is assigned to @fix now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e6f2b74f2057c907752b266a682f72f407814318ba7a5576d0bfa79f7a121ed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A441f9e892841dcdceb397e0a6fb83716c2365d209423da7c81363bc4b6b5e2a2
@@ -2404,3 +2407,7 @@ history:
   - field: tags
     old: health
     new: health, retry-fix
+- at: 2026-12-05T06:47:35.280641+00:00
+  actor: automation
+  changes:
+  - field: comment_added
