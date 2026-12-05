@@ -5,12 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T21:17:19.350070+00:00
-modified: 2026-12-05T06:29:17.892470+00:00
+modified: 2026-12-05T10:29:56.759695+00:00
 relationships:
   related:
   - DEV-721
   - DEV-1048
   - DEV-995
+  - DEV-962
+  - DEV-987
 comments:
 - date: 2026-12-04T21:39:02.278930+00:00
   author: claude
@@ -53,6 +55,18 @@ comments:
     - Failing before the fix: removing the job-end guard in a scratch copy made `mass_deletion_left_uncommitted_fails_the_job` fail (timed out waiting for HelpNeeded, 3 tries).
     - Minor, filed: a job that continues an earlier session (`worktree_context_at`) skips the start-of-job restore. Nothing gets committed, but the job then fails at the end → DEV-1048.
     - Reran: `npm ci` ok; 3 unit tests passed; integration `mass_deletion_left_uncommitted` + `leftover` tests (5) passed; `rustfmt --check`, `prettier --check docs/help/agent.md`, `cargo clippy -p lotar-agent -p lotar-lib --all-targets -D warnings` clean. Full suites and smoke not run (merge runs them).
+- date: 2026-12-05T10:29:56.057424+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: `git merge --ff-only agent/DEV-1037` in the main checkout refused: hint: Diverging branches can't be fast-forwarded, you need to either:\nhint:\nhint: \tgit merge --no-ff\nhint:\nhint: or:\nhint:\nhint: \tgit rebase\nhint:\nhint: Disable this message with \"git config set advice.diverging false\"\nfatal: Not possible to fast-forward, aborting..\n\n- Rebased `agent/DEV-1037` onto `main` (`025c94e6d6ef`): `c2fe05b0b346`\n- Waited 32 min for the machine's check lock, held by lotar's merge checks of DEV-962 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-962 (pid 73997), since 03:21 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1037` onto `main` (`76190020e777`): `61505aa9f463`\n- Waited 99 min for the machine's check lock, held by the merge agent of DEV-987 (job job-20261205T033701.466Z-6, pid 69729), since 03:37 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1037` onto `main` (`bd05ebfae61e`): `cbeda4057a5a`\n- Waited 241 min for the machine's check lock, held by lotar's merge checks of DEV-995 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-995 (pid 69729), since 06:00 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd20c3ce1fbfc02dbbe5d7b158bb5da1854cf53da8578bea87dc93250e1a583
 description: |-
@@ -180,3 +194,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-995"]}'
+- at: 2026-12-05T10:29:56.057424+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T10:29:56.759695+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-962","DEV-987"]}'

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:38:01.340168+00:00
-modified: 2026-12-05T09:42:57.963792+00:00
+modified: 2026-12-05T10:37:00.434335+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1350,6 +1350,73 @@ comments:
     - In this worktree: `npm ci` ok; `cargo nextest run --workspace -E 'test(relationship) | test(dev892)'` 109 passed; `npm run -s lint` passed
     - No UI, REST shape or instruction changes; no stray files. Full suites and smoke not run (the merge runs them)
     - No minor findings, no tickets filed
+- date: 2026-12-05T10:10:40.664303+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M view/components/QuestionPrompt.vue
+    ?? view/__tests__/QuestionPrompt.spec.ts
+    ```.
+
+    - Rebased `agent/DEV-971` onto `main` (`80b5ec96740c`): `6dd0c7ee0acb`
+    - Waited 12 min for the machine's check lock, held by the merge agent of STD-476 (job job-20261205T033752.604Z-67, pid 69701), since 03:38 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` failed, then passed when rerun on its own. Its first run's output:
+    ```
+
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+     FAIL  |parallel| tests/ui.sse-reactivity.smoke.spec.ts > UI SSE reactivity > board view applies transition classes during card movement
+    AssertionError: expected false to be true // Object.is equality
+
+    - Expected
+    + Received
+
+    - true
+    + false
+
+     ❯ tests/ui.sse-reactivity.smoke.spec.ts:157:44
+        155|                     // Verify transition classes were applied
+        156|                     const transitionSeen = await page.evaluate(() => (…
+        157|                     expect(transitionSeen).toBe(true);
+           |                                            ^
+        158|                 });
+        159|             } finally {
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.sse-reactivity.smoke.spec.ts:126:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+     Test Files  1 failed | 118 passed (119)
+          Tests  1 failed | 417 passed (418)
+       Start at  02:05:35
+       Duration  156.60s (tests 95%, import 4%)
+    ```
+    - Fast-forwarded `main` to `6dd0c7ee0acb`
+    - Amended the pending `.tasks` changes into the merged commit: `5af4383c2e79`
+  report:
+    commits:
+    - hash: 6dd0c7ee0
+      what: DEV-971 Soft-deleting a linked ticket makes task relationships check fail on every link to it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: first run; the rerun passed
+    - command: npm run -s smoke
+      result: passed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-05T10:37:00.434335+00:00
+  author: automation
+  text: Waited 27 min for the machine's check lock, held by the merge agent of LOCA-836 (job job-20261205T034402.670Z-52, pid 69640), since 09:50 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe9cf372efc8ad2be943bf09eec161098d8ec40f3f6f3373f4516b0511e01803
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8889e0aeebe447fad3576cf0a6cea4dc1dae1b7f56fcc7fc8347cadecbea0827
@@ -2827,3 +2894,11 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
+- at: 2026-12-05T10:10:40.664303+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T10:37:00.434335+00:00
+  actor: automation
+  changes:
+  - field: comment_added
