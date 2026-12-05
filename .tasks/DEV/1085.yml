@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:09:05.502804+00:00
-modified: 2026-12-06T08:02:08.674055+00:00
+modified: 2026-12-06T08:37:09.950481+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-1010
   - DEV-1046
@@ -14,6 +16,8 @@ relationships:
   - DEV-987
   - DEV-1091
   - DEV-1092
+  - DEV-1076
+  - DEV-1086
 comments:
 - date: 2026-12-06T01:09:51.465409+00:00
   author: claude
@@ -92,6 +96,28 @@ comments:
 - date: 2026-12-06T08:02:08.674055+00:00
   author: automation
   text: Waited 102 min for the machine's check lock, held by the merge agent of STD-601 (job job-20261205T211549.416Z-30, pid 95531), since 04:28 UTC; the merge agent starts now.
+- date: 2026-12-06T08:10:23.395163+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `641070a00` is on `main` and `origin/main`.
+
+    - Rebase conflicts resolved, both sides kept: in `agent_job_service.rs` (`process_pending_queue`) main's check-lock wait for merges (DEV-1076) stays in the condition, and the branch's fallback choice stays below it, after the slot ledger. In `agent_queue_service.rs` (`dequeue_startable`) main's merge check-lock block stays before the branch's new `entry_route(..., Some(&provider_slots))`.
+    - `npm ci` passed on the rebased lockfile; then `lint:agent`, `test:agent` and `smoke` all passed (smoke 421/421) on the rebased commit.
+    - `.tasks` ticket changes amended into the merge commit. No rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 641070a00
+      what: usage_fallback as an ordered list, also on full slots (rebased onto main)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T08:11:56.780513+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d88495c98b6e0ded4f80aeefc313544f522de6a8c99f694f31f64d8f22c3b2
 description: |-
@@ -128,6 +154,7 @@ description: |-
   Related: DEV-986 (review fallback), DEV-987 (provider gate), DEV-1010, DEV-1046 (Gemini starts hang; Gemini as a fallback needs it).
 tags:
 - agent-jobs
+- live-pending
 history:
 - at: 2026-12-06T01:09:06.304521+00:00
   actor: claude
@@ -270,3 +297,32 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T08:10:23.395163+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T08:10:23.878369+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1076"]}'
+- at: 2026-12-06T08:10:29.589605+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, live-pending
+- at: 2026-12-06T08:11:50.799999+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T08:11:56.780513+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T08:37:09.950481+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1086"]}'

@@ -1,0 +1,27 @@
+title: A cancelled CI merge leaves merge/<ticket> on GitHub
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T08:45:31.179673+00:00
+modified: 2026-12-06T08:45:33.843882+00:00
+relationships:
+  related:
+  - DEV-1079
+description: |-
+  Found: the DEV-1079 review (2026-12-05). In `merge.rs` `ci()`, `merge/<ticket>` is deleted through `push_ref` → `run_process`. That function kills the command as soon as the job is marked to stop and returns `Stop::Cancelled`. So after a cancel during the CI wait the delete never runs, although the code comment says "also when cancelled". It's minor because the next merge of that ticket force-pushes over the branch.
+
+  Check: cancel a merge job of a repo with `agent.merge.ci` while it waits for its CI run; `git ls-remote origin 'refs/heads/merge/*'` still lists the branch.
+
+  Done: the delete runs without the cancel check (with a short timeout), and a test cancels during the CI wait and finds the branch gone.
+tags:
+- health
+custom_fields:
+  finding: review:ci-merge-branch-after-cancel
+history:
+- at: 2026-12-06T08:45:33.843882+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,15 +1,16 @@
 title: 'Smoke: serial group, real-time waits and sleeps'
-status: InProgress
+status: Merging
 priority: High
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T01:10:03.179958+00:00
-modified: 2026-12-06T06:33:48.293888+00:00
+modified: 2026-12-06T09:08:53.735727+00:00
 relationships:
   related:
   - DEV-1014
   - DEV-750
+  - DEV-781
 comments:
 - date: 2026-12-06T06:33:47.784821+00:00
   author: claude
@@ -20,6 +21,100 @@ comments:
     - Back to parallel, cause fixed: `ui.task-view` (centering polled), `ui.sse-reactivity` (observer on the whole page, inserted cards too), `ui.attachment-previews` (Playwright expect 15 s), `ui.panel-safety` (DEV-1014), `ui.advanced`, `ui.theming` (DEV-750/781).
     - New `load-sensitive` project, 3 at a time: `ui.config-coverage`, `ui.dialogs`, `ui.filter-autocomplete`, `ui.sort-export`, `ui.sprints-responsive`, `ui.sync-scope`.
     - Changed specs alone, before → after: `ui.reference-kinds` 24.7 → 9.2 s (page clock), `ui.query-isolation` 14.8 → 4.8 s, `ui.page-header` 8.4 → 1.8 s, `harness.workspace` 5.1 → 0.6 s.
+- date: 2026-12-06T08:54:59.849775+00:00
+  author: claude
+  text: |-
+    Full smoke run 103 s → 58 s (−44%), both 421/421 green, timed back to back under the check lock.
+
+    - Serial `wall-clock`: 6 files left (`ui.agent-jobs`, `ui.relationships`, 4 agent-process specs).
+    - Back to parallel with cause fixed: `ui.task-view`, `ui.sse-reactivity`, `ui.attachment-previews`, `ui.panel-safety`, `ui.advanced`, `ui.theming`.
+    - `load-sensitive` (3 at a time): `ui.config-coverage`, `ui.dialogs`, `ui.filter-autocomplete`, `ui.sort-export`, `ui.sprints-responsive`, `ui.sync-scope`.
+    - Undo window: `page.clock.fastForward`; page header polls layout; sleeps gone; `addTask` `fileTimeoutMs`; two files `describe.concurrent`.
+    - `ui.soft-delete`, `ui.hyphen-ids` never waited out the Undo window: no change.
+    - Not done: the optional one browser per worker.
+    - Guidance: no durable finding (`smoke/README.md` describes the new project).
+  report:
+    commits:
+    - hash: 945f2fb35
+      what: serial group 18 → 6 files, load-sensitive project, no fixed waits
+    checks:
+    - command: full smoke before (HEAD copy, under check lock)
+      result: passed
+      reason: 421/421, 103.3 s
+    - command: full smoke after (under check lock)
+      result: passed
+      reason: 421/421, 58.3 s
+    - command: targeted changed specs
+      result: passed
+      reason: 2 runs
+    - command: npx tsc smoke + vue-tsc + oxlint + prettier
+      result: passed
+    - command: cargo clippy/fmt
+      result: not_run
+      reason: no Rust change
+    next: Review, then merge
+- date: 2026-12-06T08:59:29.902084+00:00
+  author: claude
+  text: |-
+    Review: blocking. In `ui.noop-mutations`, a late no-op request no longer fails 2 of its 3 tests, which the Done when explicitly requires. Everything else holds.
+
+    - Read: `945f2fb35` (14 files), the ticket and both fix comments, DEV-1014, DEV-750, DEV-781 and AGENTS.md. Main has no smoke changes since the branch point.
+    - Reran: `npm ci` passed. `npm run build:smoke` passed. The 11 changed specs pass alone (`test:smoke:quick:agent`, 41/41, 6.3 s). `prettier --check`, `tsc -p smoke/tsconfig.json` and `oxlint` are clean on the changed files. `vitest list` shows the projects as intended: parallel 108 files, load-sensitive 6, wall-clock 6. In vitest 5.1.2, `maxWorkers: 3` per project with its own `groupOrder` works (`groupSpecs`/`setMaxWorkers`). The full smoke run was not rerun: the merge runs it.
+    - Page clock: `ui.reference-kinds` removal test takes 0.9 s. That proves `clock.install()` after load plus `fastForward` skips the 6 s Undo window. The `attachment-previews`, `soft-delete` and `hyphen-ids` claims hold.
+    - **Blocking: `smoke/tests/ui.noop-mutations.smoke.spec.ts:105` and `:187`.** With the 750 ms sleep gone, `expect(posts).toEqual([])` runs right after `dispatchEvent`/`selectOption`, before a no-op POST's `request` event can reach Node.
+      - The tests then rely on the genuine counterpart (`:127-128` drag, `:195-196` custom field). That check is `poll(count of path).toBe(1)`, then exact paths. A late no-op POST goes to the same path and arrives first, so it satisfies count 1 and the exact path list. The genuine POST comes after, unchecked. The regression these tests exist for now passes.
+      - Only the sprint test (`:258`) is safe: its exact check runs after the move is visible.
+      - Fix: after the persistence polls (`status` `Doing` at `:132-137`, `product: Edited` at `:197-199`), assert `posts` has length 1 and its body carries the new value (`Doing` / `Edited`). A late no-op request then makes it 2 and fails.
+    - STD-390: the fix comment changes checks but has no Predicts / Must not change / Check on lines.
+    - Not blocking, not filed: `ui.keyboard-shortcuts:88`'s g t check stays a single read after the palette opens, not a poll. It is a negative check, so polling can't prove it either. Fine as is.
+- date: 2026-12-06T09:07:12.486243+00:00
+  author: claude
+  text: |-
+    Review finding fixed: a late no-op request fails `ui.noop-mutations` again.
+
+    - `smoke/tests/ui.noop-mutations.smoke.spec.ts`: after the drag's status `Doing` and the field's `product: Edited` persisted, the test expects exactly 1 POST whose body carries `Doing` / `Edited`.
+    - Proof: a fake no-op POST injected 0 ms and 50 ms after the same-column drop failed the test (`expected 2 to be 1`, `expected 'Todo' to be 'Doing'`); removed again.
+    - Limit: a no-op request later than the whole test (~0.5 s) goes unseen; the old 750 ms sleep had the same kind of bound.
+    - Predicts: full smoke wall time stays near 58 s (was 103 s); merges hold the check lock ~45 s less.
+    - Must not change: the same 421 tests run; `ui.agent-jobs`, `ui.relationships` and the agent-process specs stay serial.
+    - Check on: the next 5 lotar merges' smoke runs; a spec moved out of the serial group failing under load goes back on a list (AGENTS.md).
+  report:
+    commits:
+    - hash: 4bd2057fc
+      what: amended; noop-mutations checks exactly one POST after the genuine change persisted
+    checks:
+    - command: tsc smoke + oxlint + prettier (noop-mutations)
+      result: passed
+    - command: ui.noop-mutations alone
+      result: passed
+      reason: 3/3, 3 runs
+    - command: injected late no-op POST at 0 ms and 50 ms
+      result: passed
+      reason: drag test fails as it should (2 POSTs / wrong status)
+    - command: full smoke
+      result: not_run
+      reason: merge runs it; earlier 103 s → 58 s timing stands
+    next: Review again
+- date: 2026-12-06T09:08:29.173167+00:00
+  author: claude
+  text: |-
+    Review: passed. `4bd2057fc` fixes the earlier blocking finding, and every Done when item holds.
+
+    - Read: `4bd2057fc` (14 smoke files), the ticket, all 4 comments, DEV-1014, DEV-750, DEV-781 and AGENTS.md. Main has no changes under `smoke/` since the branch point `7503d12d5`.
+    - Earlier finding fixed: `smoke/tests/ui.noop-mutations.smoke.spec.ts:130-131` and `:206-207` now require exactly 1 POST, carrying `Doing` / `Edited`, once the change has been saved. A late no-op POST makes 2 and fails the test. The sprint test (`:265`) checks the exact paths.
+    - Fix comment #4 has the Predicts, Must not change and Check on lines (STD-390).
+    - Specs moved back to the parallel files without edits have their causes fixed on main: `ui.panel-safety` calls `unrouteAll` (DEV-1014, Done), and `ui.theming` uses a 15 s expect (DEV-781, Done). `ui.advanced` was fixed in DEV-750 (Done).
+    - Reran: `npm ci` passed. `npm run build:smoke` passed. All 11 changed specs passed alone (`test:smoke:quick:agent`, 41/41, 7.7 s). `ui.noop-mutations` passed 3 of 3 runs. `tsc -p smoke/tsconfig.json`, `prettier --check` and `oxlint` are clean on the changed files. `vitest list` puts 108 files in parallel, 6 in load-sensitive and 6 in wall-clock.
+    - Not rerun: the full smoke run, which the merge runs. The before/after times (103 s → 58 s, comment #2) were measured on `945f2fb35`. The amend changes only `ui.noop-mutations` assertions.
+    - No UI changes, so no screenshots needed. No minor findings, no tickets filed.
+- date: 2026-12-06T09:08:49.808953+00:00
+  author: claude
+  text: |-
+    Review: passed. Same verdict as comment #5; that run left the `review-passed` tag off.
+
+    - HEAD is still `4bd2057fc`. `agent/DEV-1088` has no newer commits, the worktree has no uncommitted changes, and main has no changes under `smoke/` since `7503d12d5`.
+    - Comment #5's checks were run on this same commit and still apply: 11 changed specs 41/41, `ui.noop-mutations` 3 of 3, tsc, prettier and oxlint clean. I did not rerun them.
+    - No new findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97a1a9924e2f04903061e73a604d2ab27f0194cecbcf5ce80bf0c1e2f025f8fe
 description: |-
@@ -36,6 +131,8 @@ description: |-
   - [ ] `SmokeWorkspace.addTask` takes `fileTimeoutMs` (default 5 s); `harness.workspace` uses 200 ms.
   - [ ] `ui.reference-kinds` and `ui.query-isolation` are `describe.concurrent`.
   - [ ] Hand-off reports the full smoke run's wall time before and after, both taken under the machine's check lock. A failed full run is reported with its failing tests, not hidden.
+tags:
+- review-returned
 history:
 - at: 2026-12-06T01:10:04.053859+00:00
   actor: claude
@@ -84,3 +181,91 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1014","DEV-750"]}'
+- at: 2026-12-06T08:54:59.849775+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T08:55:11.908508+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T08:59:29.902084+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T08:59:30.400588+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-781"]}'
+- at: 2026-12-06T08:59:31.010549+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-06T08:59:41.526869+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-06T09:05:46.455432+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-06T09:07:12.486243+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:07:21.808390+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T09:08:29.173167+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:08:36.898765+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-no-verdict
+- at: 2026-12-06T09:08:49.808953+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:08:49.948208+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-no-verdict
+    new: review-returned, review-no-verdict, review-passed
+- at: 2026-12-06T09:08:53.735727+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-no-verdict, review-passed
+    new: review-returned

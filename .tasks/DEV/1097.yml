@@ -1,0 +1,13 @@
+title: 'Check DEV-1086: wall-clock group stays per test and small'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-06T08:31:59.329438+00:00
+due_date: 2027-01-06
+relationships:
+  depends_on:
+  - DEV-1086
+description: 'DEV-1086 changed testing-strategy: a test joins the nextest wall-clock group by exact name; hang-only waits don''t qualify. Check on 2027-01-06: `.config/nextest.toml` has no whole-module wall-clock filter again; `cargo nextest list --workspace -E ''group(wall-clock)''` stays near 61 tests; merge runs stay about 140 s idle (junit root time). Done: confirmed, or the rule fixed.'
+tags:
+- waits

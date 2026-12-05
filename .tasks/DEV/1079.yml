@@ -1,17 +1,18 @@
 title: 'Merge checks on GitHub Actions: lotar''s merges test in parallel on CI, not under the Mac''s check lock'
-status: InProgress
+status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T19:49:41.997678+00:00
-modified: 2026-12-06T01:49:50.534573+00:00
+modified: 2026-12-06T09:24:37.796739+00:00
 relationships:
   related:
   - DEV-1076
   - DEV-1078
   - DEV-784
   - DEV-983
+  - DEV-1098
 comments:
 - date: 2026-12-05T20:32:23.896162+00:00
   author: automation
@@ -19,8 +20,115 @@ comments:
 - date: 2026-12-06T01:49:21.834566+00:00
   author: claude
   text: 'mallox in the staff thread 2026-12-05: "Send back to fix". The 20:20Z review was blocking (merges still wait for each other via `has_active_merge_job`, so CI merges don''t check in parallel; no test that a CI check takes no lock), but the reviewer ran on dyson without the lotar CLI and couldn''t tag it (DEV-983, STD-603), so the ticket went to Merging. Tagging review-blocked as the review asked. The rework: the blocking point and the folded-in test from the review; also file the minor (a cancelled CI merge leaves `merge/<ticket>` on GitHub).'
+- date: 2026-12-06T08:45:44.610143+00:00
+  author: claude
+  text: |-
+    Rework done: merges now check on CI in parallel and still land one at a time.
+
+    - **Blocking point fixed:** a merge job frees the merge slot while it waits for its CI run (`free_merge_slot`), so the next merge starts, rebases and pushes its own run. After the run it takes the slot back (`take_merge_slot_back`) before it lands, checks here or hands off. While another merge holds the slot (rebasing, landing, or its merge agent), it waits, and the comment says how long. So main and the merge agent never race. `agent_job_service.rs` (`holds_merge_slot`, field `waits_on_ci`), `merge.rs` `ci()`.
+    - When another merge lands first, main moves: the next round rebases and runs CI again on the new commit (at most 3 rounds, as before).
+    - **Tests:** a unit test of two merges sharing the slot (`a_merge_waiting_on_ci_frees_the_merge_slot_and_lands_after_the_other`). `a_check_on_ci_takes_no_check_lock`: another merge holds the lock and the CI merge lands anyway. `checks_on_ci_land_…`: its local check now passes only under the lock (`LOTAR_CHECK_LOCK_HELD=1`).
+    - Docs: `docs/help/agent.md`. The wrong line "Checks on GitHub Actions don't wait for that" is corrected, and CI steps 2 and 5 now cover the slot.
+    - Minor from the review filed: [DEV-1098](https://lotar.pyxzl.net/task/DEV-1098), a cancelled CI merge leaves `merge/<ticket>` on GitHub.
+    - New commit `00f118f3e` on top of `959d23a6f` (not amended: the job says not to rewrite history). The merge can squash both into one feature commit.
+  report:
+    commits:
+    - hash: 00f118f3e
+      what: a merge waiting on CI frees the merge slot; tests; docs
+    checks:
+    - command: cargo nextest run --workspace --all-features -E 'test(dev605) | test(dev797) | test(dev291) | test(workflow) | test(merge_waiting_on_ci)'
+      result: passed
+      reason: 49/49
+    - command: cargo nextest run -p lotar-agent -E 'test(merge_waiting_on_ci) | test(handoff) | test(hand_off)'
+      result: passed
+      reason: 4/4
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Review, then merge: the branch is behind main (base 496db2803), so the merge rebases it'
+- date: 2026-12-06T08:49:39.468903+00:00
+  author: claude
+  text: |-
+    Review: blocking. Merges now check on CI at the same time, but each landing makes the other merges' CI results stale, so under load most of them hand off to the merge agent.
+
+    - **What I read:** `git diff main...HEAD` (`959d23a6f`, `00f118f3e`), the ticket, comments #2 and #3, DEV-1078, DEV-1098, `.tasks/config.yml`, `.github/workflows/ci.yml`, `docs/help/agent.md`.
+    - **What I reran:** `npm ci` passed. `cargo nextest run --workspace --all-features` on the dev605 integration tests plus the merge-slot, CI hand-off and hand-off unit tests: 35 passed. `rustfmt --check` and `prettier --check` on the changed files passed. Clippy and the full suites were not run; the merge runs them.
+    - **The ticket's checklist is met:** the branch is pushed to `merge/<ticket>`, the merge waits for that exact commit, lands it only when the run passed and deletes the branch after. A check on CI takes no lock and a local check does. A failed run hands off with the `--log-failed` log. Without GitHub the checks run here. The comment names the run URL and how long it took. Only lotar's config opts in.
+    - **Blocking: parallel CI rounds run out.** In `crates/lotar-agent/src/services/agent_job_service/merge.rs:342` (`round < MAX_ROUNDS`, 3 rounds), merges A and B check side by side. A lands first, so B's passed run no longer matches main: the `--ff-only` fails and B rebases and runs CI again. Each landing makes every other merge in flight start over, so with 4 merges in flight about 4 in 10 lose 3 rounds and hand off to the merge agent (one agent session each, which then reruns CI). Main still gets at most one landing per CI run's length, no faster than one merge at a time. That fails the ticket's aim (562 merges waited 483 h). Comment #3 mentions the cap but not that it will happen this often.
+    - **Fix:** don't count a round toward `MAX_ROUNDS` when the `--ff-only` failed only because another merge landed while CI ran (CI runs don't load this machine), and add a test of 3 merges in flight. For more merges landed per hour, the owner chooses:
+      - a merge queue that checks B on top of A's commit and lands them in order,
+      - or easing the ticket's rule that a merge lands only on the exact commit CI passed (e.g. land after a clean rebase on a commit that passed).
+    - **Coverage note:** `ci.yml` runs the Rust tests and smoke on Linux only (Windows runs a subset), so macOS-only tests no longer gate a merge. That follows from the owner's choice; I'm mentioning it so it's known.
+    - **Commits:** `959d23a6f` "Changes the agent left uncommitted on dyson" and `00f118f3e` are one feature. lotar's own merge fast-forwards and doesn't squash, so both would land unless the rework amends them into one commit.
+    - **Minor already filed:** [DEV-1098](https://lotar.pyxzl.net/task/DEV-1098). No new tickets filed.
+- date: 2026-12-06T09:04:05.608324+00:00
+  author: claude
+  text: |-
+    Rework 2: a merge no longer hands off just because other merges landed during its CI runs.
+
+    - **Rounds running out (blocking):** a round whose checks all ran on CI and that lost only because another merge landed first doesn't count toward the 3 rounds (`merge.rs`, `local_rounds`). A ceiling of 10 rounds in all (`MAX_CI_ROUNDS`) keeps a merge from looping forever. A round with local checks still counts.
+    - **Test:** `rounds_lost_to_merges_landing_during_ci_dont_run_out`. A fake `gh` lands 4 other merges on main during the CI waits, and the merge still lands without an agent after 4 rebases. Without the fix the test fails.
+    - **Commits:** squashed into one, `f6fa29bd8`, signed.
+    - **Coverage note:** `ci.yml` runs the Rust tests and smoke on Linux, so macOS-only tests no longer gate a merge. That follows from your choice of CI; noted, not changed.
+    - **Docs:** `docs/help/agent.md`, Merge checks on CI, step 5.
+    - **Still open:** throughput. Each landing makes every other passed run stale, so main still gets about one landing per CI run's length. That is your call: question below.
+  report:
+    commits:
+    - hash: f6fa29bd8
+      what: the whole feature in one signed commit (959d23a6f and 00f118f3e squashed), plus rounds lost to other merges don't run out
+    checks:
+    - command: cargo nextest run --workspace --all-features -E 'test(dev605) | test(merge_waiting_on_ci)'
+      result: passed
+      reason: 34/34
+    - command: rounds_lost_to_merges_landing_during_ci_dont_run_out without the fix
+      result: failed
+      reason: as expected, it catches the bug
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Owner: the question below on landing more merges per hour; then review'
+- date: 2026-12-06T09:04:05.935054+00:00
+  author: claude
+  text: |-
+    Merges now check on CI side by side, but main gets about one landing per CI run (~20 min): each landing makes the others' runs stale. How should more merges land per hour?
+
+    Options:
+    - rebase: Land after a clean rebase onto main when the run passed on the old base; main's own CI run catches breakage (recommended)
+    - queue: Merge queue: check B on top of A's commit, land in order (keeps the exact-commit rule, more work)
+    - keep: Keep the exact-commit rule; one landing per CI run is enough
+  question:
+    options:
+    - key: rebase
+      label: Land after a clean rebase onto main when the run passed on the old base; main's own CI run catches breakage
+    - key: queue
+      label: 'Merge queue: check B on top of A''s commit, land in order (keeps the exact-commit rule, more work)'
+    - key: keep
+      label: Keep the exact-commit rule; one landing per CI run is enough
+    recommended: rebase
+- date: 2026-12-06T09:24:36.304512+00:00
+  author: mallox
+  text: |-
+    Answer: rebase (Land after a clean rebase onto main when the run passed on the old base; main's own CI run catches breakage)
+
+    (answered in INBOX-2841)
+  answer:
+    to: 2026-12-06T09:04:05.935054+00:00
+    choice:
+    - rebase
+    note: (answered in INBOX-2841)
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5702a44688e1c4c2beca68311c8df07703c9059566e823367927fe620f6ec643
 description: |-
   Owner 2026-12-05 11:50 PST, on using cloud resources when the machines here are the limit: chose "lotar checks on Actions (Recommended)". That option said: lotar's merge checks run on its free public CI from temporary merge/<ticket> branches, in parallel, without the Mac's check lock. His choice is his OK to push those temporary branches to the public repo.
 
@@ -35,6 +143,7 @@ description: |-
   - [ ] Other repos are unchanged unless their config opts in (the standards repos are private: their minutes are metered, owner to decide).
 tags:
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-05T19:49:43.958883+00:00
   actor: claude
@@ -111,4 +220,79 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+    new: '@fix'
+- at: 2026-12-06T08:37:34.729760+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5702a44688e1c4c2beca68311c8df07703c9059566e823367927fe620f6ec643
+- at: 2026-12-06T08:45:32.821669+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1098"]}'
+- at: 2026-12-06T08:45:44.610143+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T08:45:59.202392+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T08:49:39.468903+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T08:49:40.060345+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-blocked
+- at: 2026-12-06T08:49:47.747285+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-returned, review-blocked
+    new: review-returned, review-returned-twice
+- at: 2026-12-06T08:59:55.244561+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-06T09:04:05.608324+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:04:05.935054+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:04:18.140428+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-06T09:24:36.304512+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:24:37.796739+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
     new: '@fix'

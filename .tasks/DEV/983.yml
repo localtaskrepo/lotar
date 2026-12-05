@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-06T01:49:22.496258+00:00
+modified: 2026-12-06T09:27:16.570508+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1665,6 +1665,17 @@ comments:
     - key: restart
       label: Drop dyson's work and rerun the fix on the Mac from ea4f98e1e
     recommended: reset
+- date: 2026-12-06T09:27:15.082610+00:00
+  author: mallox
+  text: |-
+    Answer: reset (Reset the Mac worktree to dyson's branch (the Mac copy has only ea4f98e1e, already reviewed))
+
+    (answered in INBOX-2828)
+  answer:
+    to: 2026-12-05T22:14:42.892858+00:00
+    choice:
+    - reset
+    note: (answered in INBOX-2828)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c0a1b7f4c4f9d411bc945ed24b7def8cf6fe346bb6b227d7279718da68a32c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf46f7c64f7febdd52b34dd49ee5a991d4b6b94cb63c4c4f6ebdf5833b8bec0d
@@ -3536,3 +3547,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1079"]}'
+- at: 2026-12-06T09:27:15.082610+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:27:16.570508+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

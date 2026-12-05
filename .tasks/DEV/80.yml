@@ -5,10 +5,12 @@ type: Chore
 reporter: mallox
 assignee: mallox
 created: 2026-09-06T11:10:31.865336+00:00
-modified: 2026-10-01T20:23:40.201424+00:00
+modified: 2026-12-06T08:11:48.525830+00:00
 relationships:
   depends_on:
   - DEV-76
+  related:
+  - DEV-1089
   parent: DEV-53
 comments:
 - date: 2026-09-17T04:51:16.527414+00:00
@@ -97,3 +99,8 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-06T08:11:48.525830+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1089"]}'

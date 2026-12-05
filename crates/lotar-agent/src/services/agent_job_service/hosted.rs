@@ -13,7 +13,8 @@
 //!
 //! When the thread ends, what it left uncommitted is committed there, the
 //! branch fetched, fast-forwarded into the Mac worktree and its new commits
-//! signed again here. Then the host's worktree goes. A thread that waits for
+//! signed again here. A branch the host rewrote (a rebase) replaces the Mac
+//! worktree's when that holds no commits the host lacks (DEV-1082). Then the host's worktree goes. A thread that waits for
 //! an answer brings its commits so far back the same way and keeps its
 //! worktree and MCP connection there for the answer; a headless agent's turn
 //! is over then, so all of it comes back (DEV-931).
@@ -432,12 +433,14 @@ impl Hosted {
         }
         self.fetch()?;
         let fetched = self.fetched_ref();
-        git(&self.worktree, &["merge", "--ff-only", "--quiet", &fetched])
-            .map_err(|err| format!("the Mac worktree {} can't fast-forward to {}'s {}: {err}", self.worktree.display(), self.name, self.branch))?;
+        let base = match git(&self.worktree, &["merge", "--ff-only", "--quiet", &fetched]) {
+            Ok(_) => self.head_before.clone(),
+            Err(err) => self.take_rewritten(&fetched, &err, &mut notes)?,
+        };
         let head = git(&self.worktree, &["rev-parse", "HEAD"])?;
         if head != self.head_before {
-            let count = git(&self.worktree, &["rev-list", "--count", &format!("{}..HEAD", self.head_before)]).unwrap_or_default();
-            git(&self.worktree, &["rebase", "--quiet", "--force-rebase", &self.head_before]).map_err(|err| {
+            let count = git(&self.worktree, &["rev-list", "--count", &format!("{base}..HEAD")]).unwrap_or_default();
+            git(&self.worktree, &["rebase", "--quiet", "--force-rebase", &base]).map_err(|err| {
                 let _ = git(&self.worktree, &["rebase", "--abort"]);
                 format!("signing the commits from {} again failed: {err}", self.name)
             })?;
@@ -446,6 +449,44 @@ impl Hosted {
         }
         let _ = git(&self.worktree, &["update-ref", "-d", &fetched]);
         Ok(notes)
+    }
+
+    /// The host rewrote the branch (a rebase, an amend; DEV-1082): when the
+    /// Mac worktree holds no commits the host lacks (its HEAD is in the
+    /// history the job started from), it resets to the host's branch,
+    /// keeping its uncommitted changes (`reset --keep`) and its old tip in
+    /// `refs/lotar-replaced/<branch>` and the reflog. Returns the commit the
+    /// host's own commits start from, to sign them here. Mac-only commits
+    /// are a real divergence: it stops with why.
+    fn take_rewritten(&self, fetched: &str, ff_err: &str, notes: &mut Vec<String>) -> Result<String, String> {
+        let cant = format!("the Mac worktree {} can't fast-forward to {}'s {}", self.worktree.display(), self.name, self.branch);
+        if git(&self.worktree, &["merge-base", "--is-ancestor", "HEAD", &self.head_before]).is_err() {
+            return Err(format!("{cant}: it holds commits {} lacks ({}..HEAD); bring them together by hand: {ff_err}", self.name, short(&self.head_before)));
+        }
+        // The host's own commits: on its branch, neither in what it started
+        // from nor on another branch here (the main it rebased onto).
+        let own = format!("--exclude={}", self.branch);
+        let commits =
+            git(&self.worktree, &["rev-list", "--reverse", "--topo-order", fetched, "--not", &self.head_before, &own, "--branches", "--tags", "--remotes"])
+                .map_err(|err| format!("{cant}: listing its rewritten commits failed: {err}"))?;
+        let base = match commits.lines().next() {
+            Some(oldest) => {
+                git(&self.worktree, &["rev-parse", &format!("{oldest}^")]).map_err(|err| format!("{cant}: its rewritten branch has no base here: {err}"))?
+            }
+            None => git(&self.worktree, &["rev-parse", fetched])?,
+        };
+        let old = git(&self.worktree, &["rev-parse", "HEAD"])?;
+        let backup = format!("refs/lotar-replaced/{}", self.branch);
+        git(&self.worktree, &["update-ref", &backup, &old]).map_err(|err| format!("{cant}: keeping its old tip in {backup} failed: {err}"))?;
+        git(&self.worktree, &["reset", "--keep", "--quiet", fetched])
+            .map_err(|err| format!("{cant}: resetting to {}'s rewritten branch failed: {err}", self.name))?;
+        notes.push(format!(
+            "{} rewrote {} (a rebase or an amend); the Mac worktree held nothing else, so it took the rewritten branch. The old tip `{}` stays in `{backup}`.",
+            self.name,
+            self.branch,
+            short(&old)
+        ));
+        Ok(base)
     }
 
     /// Close the MCP connection; the host's worktree stays (an answer or a
@@ -489,6 +530,11 @@ pub(super) fn remote_programs(spec: &harnessmux::AgentSpec) -> Vec<String> {
     }
     programs.dedup();
     programs
+}
+
+/// A commit's short form for a note.
+fn short(commit: &str) -> &str {
+    commit.get(..12).unwrap_or(commit)
 }
 
 /// `git <args>` in `dir`: its trimmed stdout, or its error.
@@ -1076,8 +1122,66 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
         run_git(&mac, &["add", "mac.txt"]);
         run_git(&mac, &["commit", "-q", "-m", "on the Mac meanwhile"]);
         let err = hosted.bring_back("DEV-1", true).expect_err("can't fast-forward");
-        assert!(err.contains("can't fast-forward"), "{err}");
+        assert!(err.contains("can't fast-forward") && err.contains("holds commits dyson lacks"), "{err}");
         assert!(fixture.root.join("host/wt/work.txt").is_file(), "the host's worktree stays");
+    }
+
+    /// Main moves on the Mac after the job's first commit came back signed;
+    /// the host gets that main and rebases the branch onto it (DEV-1082).
+    fn rebase_on_host(fixture: &Fixture) -> String {
+        let repo = fixture.root.join("mac/repo");
+        std::fs::write(repo.join("main.txt"), "on main\n").expect("write");
+        run_git(&repo, &["add", "main.txt"]);
+        run_git(&repo, &["commit", "-q", "-m", "main moves on"]);
+        run_git(&repo, &["push", "-q", &fixture.root.join("host/repo").to_string_lossy(), "main:refs/remotes/mac/main"]);
+        let tree = fixture.root.join("host/wt");
+        run_git(&tree, &["-c", "commit.gpgsign=false", "rebase", "-q", "mac/main"]);
+        run_git(&repo, &["rev-parse", "main"])
+    }
+
+    #[test]
+    fn a_branch_the_host_rebased_comes_back_when_the_mac_holds_nothing_else() {
+        let fixture = fixture();
+        let (mut hosted, _) = set_up(&fixture).expect("set up");
+        let mac = fixture.root.join("mac/wt");
+        commit_on_host(&fixture, "asked.txt");
+        hosted.bring_back_so_far("DEV-1").expect("so far");
+        let old_tip = run_git(&mac, &["rev-parse", "HEAD"]);
+        let main = rebase_on_host(&fixture);
+        commit_on_host(&fixture, "after.txt");
+        std::fs::write(mac.join("draft.txt"), "uncommitted here\n").expect("draft");
+
+        let notes = hosted.bring_back("DEV-1", true).expect("a rewritten branch comes back");
+        assert!(notes.iter().any(|note| note.contains("dyson rewrote agent/DEV-1") && note.contains(&old_tip[..12])), "{notes:?}");
+        assert!(notes.iter().any(|note| note.contains("Brought 2 commits back from dyson")), "{notes:?}");
+        assert_eq!(run_git(&mac, &["rev-parse", "HEAD~2"]), main, "main's commits keep their hashes");
+        for commit in ["HEAD", "HEAD~1"] {
+            assert!(run_git(&mac, &["cat-file", "commit", commit]).contains("gpgsig"), "{commit} is signed here");
+        }
+        assert!(mac.join("asked.txt").is_file() && mac.join("after.txt").is_file() && mac.join("main.txt").is_file());
+        assert_eq!(std::fs::read_to_string(mac.join("draft.txt")).expect("draft"), "uncommitted here\n", "uncommitted work here stays");
+        assert_eq!(run_git(&mac, &["rev-parse", "refs/lotar-replaced/agent/DEV-1"]), old_tip, "the old tip stays in a backup ref");
+        assert!(!fixture.root.join("host/wt").exists(), "the host's worktree goes");
+    }
+
+    #[test]
+    fn a_branch_the_host_rebased_stops_when_the_mac_has_commits_of_its_own() {
+        let fixture = fixture();
+        let (mut hosted, _) = set_up(&fixture).expect("set up");
+        let mac = fixture.root.join("mac/wt");
+        commit_on_host(&fixture, "asked.txt");
+        hosted.bring_back_so_far("DEV-1").expect("so far");
+        rebase_on_host(&fixture);
+        std::fs::write(mac.join("mac.txt"), "here\n").expect("write");
+        run_git(&mac, &["add", "mac.txt"]);
+        run_git(&mac, &["commit", "-q", "-m", "on the Mac meanwhile"]);
+        let mine = run_git(&mac, &["rev-parse", "HEAD"]);
+
+        let err = hosted.bring_back("DEV-1", true).expect_err("a real divergence stops");
+        assert!(err.contains("can't fast-forward") && err.contains("holds commits dyson lacks"), "{err}");
+        assert_eq!(run_git(&mac, &["rev-parse", "HEAD"]), mine, "the Mac's commits stay");
+        assert!(git(&mac, &["rev-parse", "--verify", "refs/lotar-replaced/agent/DEV-1"]).is_err(), "nothing was replaced");
+        assert!(fixture.root.join("host/wt/asked.txt").is_file(), "the host's worktree stays");
     }
 
     #[test]
