@@ -46,6 +46,12 @@ impl ConfigHandler {
                 if trimmed.is_empty() { None } else { Some(resolve_project_input(trimmed, &resolver.path)) }
             });
             let prefix = match explicit {
+                // Setting a field never creates a project (DEV-1049): an
+                // unknown --project used to leave a new project folder behind.
+                Some(prefix) if !Self::project_folder_exists(&resolver.path, &prefix) => {
+                    let name = project.unwrap_or_default().trim();
+                    return Err(format!("Project '{}' not found. Hint: create it first with 'lotar config init --project {}'.", name, name));
+                }
                 Some(prefix) => prefix,
                 None => {
                     let readonly = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).map_err(|e| format!("Failed to load config: {}", e))?;
@@ -109,6 +115,10 @@ impl ConfigHandler {
             }
         }
         Ok(())
+    }
+
+    fn project_folder_exists(tasks_dir: &std::path::Path, prefix: &str) -> bool {
+        crate::utils::filesystem::list_visible_subdirs(tasks_dir).iter().any(|(name, _)| name == prefix)
     }
 
     fn check_matches_global_default(field: &str, value: &str, tasks_dir: &std::path::Path) -> bool {

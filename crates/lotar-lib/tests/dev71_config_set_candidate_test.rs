@@ -117,6 +117,8 @@ fn dev71_cli_dotted_server_port_auto_promotes_to_global() {
 #[test]
 fn dev71_cli_dotted_default_strict_members_project() {
     let tmp = TempDir::new().unwrap();
+    // `config set` never creates a project (DEV-1049).
+    fs::create_dir_all(tmp.path().join(".tasks/ENG")).unwrap();
     let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "members", "alice,bob"]);
     assert!(ok, "members should apply: {output}");
     let (ok, output) = run_cli(tmp.path(), &["--project=ENG", "config", "set", "default.strict_members", "true"]);

@@ -138,6 +138,8 @@ describe.concurrent('UI no-op mutations (DEV-102)', () => {
     }) => {
         const workspace = await SmokeWorkspace.create({ name: 'panel-noop-' });
         try {
+            // config set never creates a project (DEV-1049).
+            await workspace.runLotar(['config', 'init', '--project', 'PNP']);
             await workspace.runLotar(['-p', 'PNP', 'config', 'set', 'issue_states', 'Queued,Active,Review,Complete']);
             await workspace.runLotar(['-p', 'PNP', 'config', 'set', 'custom_fields', 'product,points']);
             const seeded = await workspace.addTask('Panel no-op seed', {

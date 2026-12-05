@@ -67,7 +67,11 @@ impl TaskCommandContext {
 
     fn with_storage_mode(resolver: &TasksDirectoryResolver, project: Option<&str>, task_id_hint: Option<&str>, create_storage: bool) -> Result<Self, String> {
         let storage = if create_storage {
-            Storage::new(&resolver.path.clone())
+            // These commands change a task that must already exist, so the
+            // workspace exists too: bootstrapping its root config here only
+            // left a config behind when the task was not found (DEV-1049).
+            // Task writes create the folders they need.
+            Storage::open_read_only(&resolver.path)
         } else {
             Storage::try_open(&resolver.path.clone()).ok_or_else(|| "No tasks found. Use 'lotar add' to create tasks first.".to_string())?
         };

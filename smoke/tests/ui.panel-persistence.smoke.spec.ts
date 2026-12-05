@@ -16,6 +16,8 @@ describe('UI task panel persistence contract', () => {
         try {
             // Configure the custom workflow BEFORE seeding: DEV-71 rejects
             // enum-list changes that would push existing tasks out of the list.
+            // config set never creates a project (DEV-1049).
+            await workspace.runLotar(['config', 'init', '--project', 'PPS']);
             await workspace.runLotar(['-p', 'PPS', 'config', 'set', 'issue_states', 'Queued,Active,Review,Complete']);
             await workspace.addTask('Seed for project listing', { args: ['--project=PPS', '--status=Queued'] });
 
@@ -90,6 +92,8 @@ describe('UI task panel persistence contract', () => {
         const workspace = await SmokeWorkspace.create();
         try {
             // Configure the custom workflow BEFORE seeding (see DEV-71 note above).
+            // config set never creates a project (DEV-1049).
+            await workspace.runLotar(['config', 'init', '--project', 'PPS']);
             await workspace.runLotar(['-p', 'PPS', 'config', 'set', 'issue_states', 'Queued,Active,Review,Complete']);
             await workspace.runLotar(['-p', 'PPS', 'config', 'set', 'custom_fields', 'product']);
             await workspace.addTask('Seed for project listing', { args: ['--project=PPS', '--status=Queued'] });

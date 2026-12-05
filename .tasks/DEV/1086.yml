@@ -5,8 +5,10 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:09:59.903289+00:00
-modified: 2026-12-06T16:39:08.425205+00:00
+modified: 2026-12-06T16:47:59.029435+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   blocks:
   - DEV-1097
   related:
@@ -16,6 +18,9 @@ relationships:
   - DEV-749
   - DEV-772
   - DEV-742
+  - DEV-1002
+  - DEV-1046
+  - DEV-1089
 comments:
 - date: 2026-12-06T08:32:14.514641+00:00
   author: claude
@@ -132,6 +137,30 @@ comments:
 - date: 2026-12-06T16:39:08.425205+00:00
   author: automation
   text: Waited 100 min for the machine's check lock, held by lotar's merge checks of QIS-261 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-261 (pid 95057), since 13:04 UTC; the merge agent starts now.
+- date: 2026-12-06T16:44:41.600358+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `3d3165e8f` on main.
+
+    - Main moved on again (DEV-1002, DEV-1046, DEV-1089); rebased `agent/DEV-1086` onto `9b3af006b` without conflict: `9d6a332ac`. `npm ci` passed.
+    - Checks on the rebased commit, all with the check lock held: `npm run -s lint:agent` passed, `npm run -s test:agent` passed (nextest 2901/2901 in 127.7 s, whole script 166 s), `npm run -s smoke` passed (421 tests).
+    - Full run wall time: before 245-285 s (9 merge reports), now 127.7 s for the nextest run.
+    - `git merge --ff-only` in the main checkout, then the open `.tasks` changes amended into that commit (`3d3165e8f`), and pushed `9b3af006b..3d3165e8f`.
+    - No rules or agent profiles changed: `lotar trust` not needed.
+  report:
+    commits:
+    - hash: 3d3165e8f
+      what: shrink the serial wall-clock group and cut built-in waits
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T16:47:59.029435+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A414bba6a1d0d94dd275f45e0cd018f1b8eae42ffdbe7ba3cafd07d1ac370e82d
 description: |-
@@ -149,7 +178,7 @@ description: |-
   - [ ] No other test is dropped: default profile count = before minus performance_test's 19.
   - [ ] Targeted runs of the changed tests and the moved modules pass; one full nextest run timed for the hand-off ("Report before/after wall time of the full run"), before = 245-285 s from the 9 merge reports. If the full run misses ~140 s, the hand-off says by how much and why; a test that fails under load goes back into the group.
 tags:
-- review-returned
+- live-pending
 history:
 - at: 2026-12-06T01:10:00.788592+00:00
   actor: claude
@@ -279,6 +308,30 @@ history:
   changes:
   - field: comment_added
 - at: 2026-12-06T16:39:08.425205+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T16:44:41.600358+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T16:44:42.294527+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1002","DEV-1046","DEV-1089"]}'
+- at: 2026-12-06T16:44:47.694154+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending
+- at: 2026-12-06T16:47:48.435882+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T16:47:59.029435+00:00
   actor: automation
   changes:
   - field: comment_added
