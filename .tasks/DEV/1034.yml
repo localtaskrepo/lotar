@@ -1,11 +1,11 @@
 title: 'Agent jobs deadlock on max_parallel_jobs: 5 started DEV jobs each wait for a free slot they hold themselves'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-03T22:51:29.796148+00:00
-modified: 2026-12-05T00:06:40.909053+00:00
+modified: 2026-12-05T12:52:17.078885+00:00
 relationships:
   related:
   - DEV-138
@@ -45,6 +45,22 @@ comments:
       result: not_run
       reason: merge runs it
     next: Merge DEV-1033 (waiter deadlock) and this; then lotar agent list-running shows no job stuck on 'Waits for a slot on this Mac'
+- date: 2026-12-05T12:52:10.473819+00:00
+  author: claude
+  text: |-
+    Review: passed. `d8b08d250` finds why t3 jobs fell back from dyson; the deadlock fix is already on main.
+
+    - **Read**: the ticket and fix comment, DEV-1033, the diff (`agent_hosts.rs`, `hosted.rs`) and how `set_up` handles "already exists" (`hosted.rs:213-217`).
+    - **Deadlock**: DEV-1033's `7cc126fc8` is on main (`wait_for_mac_slot`, `agent_job_service.rs:5304`). The branch has no second copy of it.
+    - **Five jobs**: `lotar agent list-running` shows 6 jobs now, none of the five. No log of a running job has "waiting for a free slot".
+    - **Cause on dyson**: `Ssh::run_with_input` falls back to stdout's `ERROR` line when stderr is empty, so `ProjectAlreadyExistsError` now matches the "already exists" case. Other ssh errors only change when stderr is empty.
+    - **Test fails without the fix**: with the old `agent_hosts.rs`, `t3_project_add_reads_its_error_from_stdout` panics at `hosted.rs:833`. I put the file back and the worktree is clean.
+    - **Reran**:
+      - `cargo nextest run -p lotar-agent t3_project_add`: passed
+      - `cargo nextest run -p lotar-agent hosted agent_hosts`: 37 passed
+      - `cargo clippy -p lotar-agent --all-targets -- -D warnings`: clean
+      - `rustfmt --edition 2024 --check` on both files: clean
+    - **Not checked**: the full suites (the merge runs them) and an end-to-end run on dyson. No UI changes, no minor tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15140ce700c575f043d916455bdfb38938dd7a6335378afe1555e2370ff076de
 description: |-
@@ -105,3 +121,16 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-05T12:52:10.473819+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T12:52:17.078885+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

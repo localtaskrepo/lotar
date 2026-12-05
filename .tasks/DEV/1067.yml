@@ -1,0 +1,24 @@
+title: 'Epic auto-close: no test covers a failed close (DEV-1061)'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T13:29:50.563875+00:00
+modified: 2026-12-05T13:29:52.709627+00:00
+relationships:
+  related:
+  - DEV-1061
+description: |-
+  Found in the review of DEV-1061. Its "Done when" says a refused epic close keeps the child's change, warns on stderr and emits `automation_failed`, and writes no comment. The code does this (`crates/lotar-tasks/src/services/epic.rs:636-649`), but no test covers it: `crates/lotar-lib/tests/dev1061_epic_progress_test.rs` tests only the closes that succeed.
+
+  ## Done when
+  - [ ] A test makes the epic's update fail (for example, a project with no done state the epic can take) and checks three things: the child keeps its new status, stderr has the `[lotar][warn]` line, and the epic has no new comment.
+tags:
+- tests
+history:
+- at: 2026-12-05T13:29:52.709627+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

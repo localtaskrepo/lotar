@@ -1,0 +1,24 @@
+title: DEV's own issue.types has no Epic, so DEV can't file epics
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T13:20:45.898073+00:00
+modified: 2026-12-05T13:20:47.509499+00:00
+relationships:
+  related:
+  - DEV-1060
+  - DEV-1061
+description: |-
+  Found in the DEV-1060 review: `.tasks/DEV/config.yml` sets its own `issue.types` (Feature, Bug, Chore, Research), and DEV-1060 keeps a project's own list, as its Done when asks. So the DEV backlog can't take type `Epic`, and the DEV-1060 fix comment's "Check on: the first agent-filed Epic in DEV" can't happen. The owner wants epics for the redesigns (2026-12-05, quoted in DEV-1060).
+
+  ## Done when
+  - [ ] `.tasks/DEV/config.yml` `issue.types` lists `Epic` (after DEV-1060 is merged, so the Epic guard is on main).
+  - [ ] `lotar add "x" --type epic --project DEV --dry-run` accepts the type; `lotar automation simulate` on a DEV Epic shows "No agent job".
+history:
+- at: 2026-12-05T13:20:47.509499+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

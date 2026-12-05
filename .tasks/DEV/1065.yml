@@ -1,0 +1,22 @@
+title: 'Help: task-model.md still lists the built-in types without Epic'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T13:20:42.771658+00:00
+modified: 2026-12-05T13:20:45.410084+00:00
+relationships:
+  related:
+  - DEV-1060
+description: |-
+  Found in the DEV-1060 review: `docs/help/task-model.md:105` says "`issue_types`: built-in `Feature`, `Bug`, `Chore`." DEV-1060 made the built-in list Feature, Bug, Chore, Epic (`crates/lotar-core/src/config/types.rs:1665`) and updated the other help pages.
+
+  ## Done when
+  - [ ] `docs/help/task-model.md` lists Feature, Bug, Chore, Epic as the built-in types (link and consistency check only, docs change).
+history:
+- at: 2026-12-05T13:20:45.410084+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

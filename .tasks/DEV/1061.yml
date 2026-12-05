@@ -1,23 +1,168 @@
 title: 'Epics: progress and status of the children in show, list, the web UI and a parent: filter'
-status: Todo
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T12:48:19.420425+00:00
-modified: 2026-12-05T12:48:20.666098+00:00
+modified: 2026-12-05T13:34:03.078829+00:00
 relationships:
   related:
   - DEV-1059
+  - DEV-1060
+  - DEV-1066
+  - DEV-1067
+  - DEV-1068
+comments:
+- date: 2026-12-05T13:16:00.147162+00:00
+  author: claude
+  text: |-
+    Epics show their children's progress everywhere, `parent:` filters by parent, and an Epic closes itself when its last child finishes.
+
+    - CLI: `lotar show` has a *Children (n of m done)* section; `lotar list` adds `children: n/m done`; JSON and REST carry `child_progress` (api_types, types.ts, openapi agree).
+    - Web: list rows and board cards show an n/m bar, the task panel lists the children (status as text, click opens), the board groups by Parent, and a child's change refreshes its loaded parent.
+    - `parent:A,B` and `-parent:A` in CLI, REST and the web search box, with shared fixture cases.
+    - Epic auto-close: to Done (or the first done state), with an automation comment naming each child; keeps its assignee; WontDo counts; reopening a child leaves the epic Done; other types never close.
+    - Deviation from the description: progress reads only the parent's `children` list (no scan per list page); the Terms bullet now says so. With reciprocal links off, a child linked only by its own `parent` is found by `parent:` and closes its epic, but isn't counted in the progress.
+    - Help: task.md (Epics and child progress, show, list), list.md, api-quick-reference.md.
+    - Screenshots before/after attached.
+  report:
+    commits:
+    - hash: 8091d8ec4
+      what: 'epic progress, parent: filter, board group by parent, epic auto-close'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-tasks -p lotar-core
+      result: passed
+      reason: 368 tests
+    - command: cargo nextest run -p lotar-lib --test integration (dev1061, relationship, search, mcp, show, list, effort, finding, sync, completion)
+      result: passed
+      reason: 370 tests
+    - command: npm run test:ui:agent (Board, useTaskStore, TaskPanelChildrenSection, FilterBar, useFilterGrammar, TaskTable, BoardCard)
+      result: passed
+      reason: 502 tests
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Merge runs the full suites; DEV-1059's design round restyles the new views.
+- date: 2026-12-05T13:30:06.013608+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code works and the targeted checks pass, but the required screenshot set is missing.
+
+    **Blocking**
+    - Screenshots: the ticket has 4 after-shots, none at the required widths: the list (light, about 1225 px), a crop of the panel (light), and the board (light and dark, about 1200 px). The review rule needs every changed page (task list, board, task panel), before and after, light and dark, at 1920, 1440 and 390 px. Fix: attach that set. I found no visible problem in my own set, so this rework is screenshots only.
+
+    **Verified (commit `8091d8ec4`, one commit on `main`)**
+    - `npm ci` passed.
+    - `cargo nextest run --cargo-profile dev -p lotar-lib -p lotar-tasks -p lotar-core -E 'test(/dev1061|search_syntax|wont_do|finding|parent|relationship/)'`: 175 passed.
+    - `npx vitest run` on `Board`, `TaskPanelChildrenSection`, `useTaskStore` and `useFilterGrammar` specs: 372 passed.
+    - `npm run lint:frontend`, `npm run lint:js`, `npm run lint:backend:fast`, `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - I ran the debug build on a scratch workspace with `lotar serve` and checked:
+      - `show` lists the children with `Children (2 of 3 done)`; `list` adds `children: n/m done`.
+      - `parent:A,B` and `-parent:A` work in the CLI, in REST `query=` and `parent=`, and in the web search box. An unknown ID gives an empty list.
+      - Setting the last child to Done through `POST /api/tasks/status` closed the Epic, with an `automation` comment naming each child and its status. The open panel updated live to `3 of 3 done`, and clicking a child opened `/task/SHOP-3`.
+    - My screenshots (list, board grouped by Parent, panel; light and dark at 1920, 1440 and 390 px) look right: status shows as text, nothing overflows, and the 390 px board and list read well.
+
+    **Minor (filed, not blocking)**
+    - [DEV-1067](https://lotar.pyxzl.net/task/DEV-1067): no test for a failed close (`epic.rs:636-649`).
+    - [DEV-1068](https://lotar.pyxzl.net/task/DEV-1068): Board Group by Parent reads only the card's own `parent` (`Board.vue:1091`), and a lane shows a bare ID when the parent isn't loaded (`Board.vue:1131`).
+
+    **Note for the rework**
+    - DEV-1060 (Merging) adds `TaskType::is_epic()` in `crates/lotar-core/src/types.rs`. If it is on `main` by then, use it in place of `epic::is_epic` (`crates/lotar-tasks/src/services/epic.rs:512`).
+    - The commit adds no instructions or checks, so it needs no Predicts or Must-not-change lines.
+- date: 2026-12-05T13:33:52.236605+00:00
+  author: claude
+  text: |-
+    Rework: the full screenshot set is attached; the code is unchanged (`8091d8ec4`, the commit the review read).
+
+    - Finding (screenshots missing): attached 36 shots named `<before|after>-<list|board|panel>-<light|dark>-<1920|1440|390>.jpg`. The same scratch workspace (two Epics with children) was served by the installed `lotar 0.16.7` for before and by this branch's debug build for after.
+    - The after board shots are grouped by Parent at every width. At 390 px the Group-by control sits in the filter panel, so the script preset it in local storage.
+    - Checked by eye: the progress bars on list rows and cards, the panel's Children section and the Parent lanes show at every width, with nothing overflowing. At 390 px the panel cuts child titles short with an ellipsis; clicking a child opens it in full.
+    - No code changed, so there was nothing to amend. Lint and tests weren't rerun; they passed last round.
+    - DEV-1060's `TaskType::is_epic()` isn't on `main` yet, so `epic::is_epic` stays.
+  report:
+    commits:
+    - hash: 8091d8ec4
+      what: unchanged; this round changed no code
+    checks:
+    - command: screenshot set (list, board, panel; before and after; light and dark; 1920, 1440, 390 px)
+      result: passed
+      reason: 36 attached, checked by eye
+    - command: npm run lint
+      result: not_run
+      reason: no code changed since the last round, where it passed
+    - command: targeted nextest and UI specs
+      result: not_run
+      reason: no code changed since the last round, where they passed
+    next: Review again; the merge runs the full suites.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbd8a569a43195f6a1cd2ad0a3cffcc142195034d4540cbf49aa248a06c9f9d
+- attachment: before-list.a68c685884a0b57b21312d1bfca11922.png
+- attachment: before-panel.645540c019ec3086ffa723170c2a632b.png
+- attachment: after-list.449cea95bb8f323ff5595f556949ec7e.webp
+- attachment: after-panel-children.bb419370697ce9ff16c704815d5d505e.webp
+- attachment: after-board-group-by-parent-light.64f194e01e72689cc264998ad31d4587.webp
+- attachment: after-board-group-by-parent-dark.1429663ebd94b84e6a12d36147f69ae7.webp
+- attachment: after-board-dark-1440.d6fc66bd07ca66d7adebb32ec23eb26d.jpg
+- attachment: after-board-dark-1920.7fe0968f389ac0b039751231eff84dda.jpg
+- attachment: after-board-dark-390.c03282e3c1bb136c8f1814a98701e1c6.jpg
+- attachment: after-board-light-1440.ab1924915e41b72db044b8cf8567c160.jpg
+- attachment: after-board-light-1920.8e8f0d8339c64e25e65513022c9d940e.jpg
+- attachment: after-board-light-390.2f3d9599663004f412d4016ba1e880c8.jpg
+- attachment: after-list-dark-1440.86f33c229559f818f1cd897987103b84.jpg
+- attachment: after-list-dark-1920.eb726d4067c7004135c48a885dbc3c20.jpg
+- attachment: after-list-dark-390.a4d3e31755964fe75e6db6b061262dfa.jpg
+- attachment: after-list-light-1440.09a66c85d873dfa39f7f80e56d186dcf.jpg
+- attachment: after-list-light-1920.2c57ec9e1500247094f3b40911f8bc47.jpg
+- attachment: after-list-light-390.f1ebbd15562ab2d59a1099f54af5cdb2.jpg
+- attachment: after-panel-dark-1440.fcff328cd6dcbac5ce0efc85baf6a51d.jpg
+- attachment: after-panel-dark-1920.f7392a4b0607fb1a21cc4578b5ca97e0.jpg
+- attachment: after-panel-dark-390.edd9d33dfca8f6b681f7b6c58e017fe3.jpg
+- attachment: after-panel-light-1440.5099646b7c0893650598f618cff9e856.jpg
+- attachment: after-panel-light-1920.cc1d0998dbcc7ef6ba177afee401f781.jpg
+- attachment: after-panel-light-390.ffe1853fcb23c8e83740e13f6bb15e97.jpg
+- attachment: before-board-dark-1440.e3c393f7da4cdfb721688a48a2eca8aa.jpg
+- attachment: before-board-dark-1920.eb80df21e42f3fa7152f6717307e86dc.jpg
+- attachment: before-board-dark-390.f959757ce9ba11c7dd2f0e187b1e306d.jpg
+- attachment: before-board-light-1440.50ddb7278557f009e0998e541159130c.jpg
+- attachment: before-board-light-1920.b7f1d8b133146417f47c14d0adad24a8.jpg
+- attachment: before-board-light-390.8fa460c8fab00b33b1508d5e1cbc5d8a.jpg
+- attachment: before-list-dark-1440.6d2ace7484ae8347d5db1a94b73d828d.jpg
+- attachment: before-list-dark-1920.8127a82e281e367ebe570dacbdccf751.jpg
+- attachment: before-list-dark-390.78c6e8cd4e0de66bf4341ef9b9baeb5c.jpg
+- attachment: before-list-light-1440.612167d3c4aa17721dc5f0a03ef126da.jpg
+- attachment: before-list-light-1920.982db674c0c22e79925eabb90f9855a0.jpg
+- attachment: before-list-light-390.788fa1df8dc1f5c2a18e6d39383c6c82.jpg
+- attachment: before-panel-dark-1440.1bbb129a84abffa81742767a5dc64612.jpg
+- attachment: before-panel-dark-1920.a3a1dd7798ef8ec2798f1e4e3cb7afaa.jpg
+- attachment: before-panel-dark-390.36ed21a7add0e85be2ac627b4721f412.jpg
+- attachment: before-panel-light-1440.800f2a351c530396bf7fa119c3fe3b5f.jpg
+- attachment: before-panel-light-1920.ec19cab42c070636d2062090b4eef007.jpg
+- attachment: before-panel-light-390.f3cc6af1052644bf63110bffa28d7a46.jpg
 description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
-  Done when:
-  - lotar show and the task panel list the children with their status and title, plus 'n of m done'.
-  - list/board show the epic's progress. The search syntax takes parent:<ID> (CLI and web, the shared cases in tests/fixtures/search_syntax_cases.json).
-  - An epic view or board grouping by parent.
-  - An epic goes Done by itself when all its children are Done or WontDo, with a comment naming them.
-  - The new view follows the design round's direction once DEV-1059 has one (skill ui-review).
+  ## Terms
+  - A ticket's children: the IDs in its `children` list (progress and the panel read only this list, so a list or board page needs no scan of every ticket). `parent:` also matches tickets whose `parent` names it, and a finished child finds the epic to close by its `parent`, else by a scan of the `children` lists, so `auto.reciprocal_relationships: false` still closes epics. Deleted tickets don't count.
+  - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
+  - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
+
+  ## Done when
+  - [x] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
+  - [x] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
+  - [x] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
+  - [x] The web list and board cards show the epic's `n/m` progress.
+  - [x] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
+  - [x] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
+  - [x] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
+  - [x] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
+  - [x] Help (`docs/help/task.md`, search syntax docs) describes the above.
+  - [x] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
+tags:
+- ui
+- review-returned
 history:
 - at: 2026-12-05T12:48:20.122926+00:00
   actor: claude
@@ -29,3 +174,388 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-05T12:52:22.843359+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T12:52:25.198762+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbd8a569a43195f6a1cd2ad0a3cffcc142195034d4540cbf49aa248a06c9f9d
+- at: 2026-12-05T12:54:46.675298+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+      Done when:
+      - lotar show and the task panel list the children with their status and title, plus 'n of m done'.
+      - list/board show the epic's progress. The search syntax takes parent:<ID> (CLI and web, the shared cases in tests/fixtures/search_syntax_cases.json).
+      - An epic view or board grouping by parent.
+      - An epic goes Done by itself when all its children are Done or WontDo, with a comment naming them.
+      - The new view follows the design round's direction once DEV-1059 has one (skill ui-review).
+    new: |-
+      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+      ## Terms
+      - A ticket's children: the IDs in its `children` list plus every ticket whose `parent` names it (both sides count, so `auto.reciprocal_relationships: false` works). Deleted tickets don't count.
+      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
+      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
+
+      ## Done when
+      - [ ] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
+      - [ ] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
+      - [ ] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
+      - [ ] The web list and board cards show the epic's `n/m` progress.
+      - [ ] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
+      - [ ] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
+      - [ ] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
+      - [ ] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
+      - [ ] Help (`docs/help/task.md`, search syntax docs) describes the above.
+      - [ ] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
+- at: 2026-12-05T12:54:47.202449+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1060"]}'
+- at: 2026-12-05T13:11:15.754815+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list.a68c685884a0b57b21312d1bfca11922.png
+- at: 2026-12-05T13:11:15.817635+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-panel.645540c019ec3086ffa723170c2a632b.png
+- at: 2026-12-05T13:11:15.869558+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list.449cea95bb8f323ff5595f556949ec7e.webp
+- at: 2026-12-05T13:11:15.920716+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-panel-children.bb419370697ce9ff16c704815d5d505e.webp
+- at: 2026-12-05T13:11:15.973021+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-group-by-parent-light.64f194e01e72689cc264998ad31d4587.webp
+- at: 2026-12-05T13:11:16.026191+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-group-by-parent-dark.1429663ebd94b84e6a12d36147f69ae7.webp
+- at: 2026-12-05T13:11:21.685353+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-05T13:15:33.320367+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+      ## Terms
+      - A ticket's children: the IDs in its `children` list plus every ticket whose `parent` names it (both sides count, so `auto.reciprocal_relationships: false` works). Deleted tickets don't count.
+      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
+      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
+
+      ## Done when
+      - [ ] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
+      - [ ] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
+      - [ ] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
+      - [ ] The web list and board cards show the epic's `n/m` progress.
+      - [ ] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
+      - [ ] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
+      - [ ] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
+      - [ ] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
+      - [ ] Help (`docs/help/task.md`, search syntax docs) describes the above.
+      - [ ] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
+- at: 2026-12-05T13:15:42.738232+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: |-
+      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+      ## Terms
+      - A ticket's children: the IDs in its `children` list (progress and the panel read only this list, so a list or board page needs no scan of every ticket). `parent:` also matches tickets whose `parent` names it, and a finished child finds the epic to close by its `parent`, else by a scan of the `children` lists, so `auto.reciprocal_relationships: false` still closes epics. Deleted tickets don't count.
+      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
+      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
+
+      ## Done when
+      - [x] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
+      - [x] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
+      - [x] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
+      - [x] The web list and board cards show the epic's `n/m` progress.
+      - [x] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
+      - [x] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
+      - [x] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
+      - [x] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
+      - [x] Help (`docs/help/task.md`, search syntax docs) describes the above.
+      - [x] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
+- at: 2026-12-05T13:16:00.147162+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:16:15.045386+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T13:16:16.117513+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-05T13:20:46.552446+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1066"]}'
+- at: 2026-12-05T13:23:20.018759+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Done
+    new: Reviewing
+- at: 2026-12-05T13:29:51.792273+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1067"]}'
+- at: 2026-12-05T13:29:53.846303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1068"]}'
+- at: 2026-12-05T13:30:06.013608+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:30:06.522266+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-blocked
+- at: 2026-12-05T13:30:15.350640+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, review-blocked
+    new: ui, review-returned
+- at: 2026-12-05T13:30:18.903119+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-05T13:33:35.395772+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-dark-1440.d6fc66bd07ca66d7adebb32ec23eb26d.jpg
+- at: 2026-12-05T13:33:35.448529+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-dark-1920.7fe0968f389ac0b039751231eff84dda.jpg
+- at: 2026-12-05T13:33:35.494018+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-dark-390.c03282e3c1bb136c8f1814a98701e1c6.jpg
+- at: 2026-12-05T13:33:35.546599+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-light-1440.ab1924915e41b72db044b8cf8567c160.jpg
+- at: 2026-12-05T13:33:35.597614+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-light-1920.8e8f0d8339c64e25e65513022c9d940e.jpg
+- at: 2026-12-05T13:33:35.644057+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-light-390.2f3d9599663004f412d4016ba1e880c8.jpg
+- at: 2026-12-05T13:33:35.691511+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-dark-1440.86f33c229559f818f1cd897987103b84.jpg
+- at: 2026-12-05T13:33:35.738668+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-dark-1920.eb726d4067c7004135c48a885dbc3c20.jpg
+- at: 2026-12-05T13:33:35.788120+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-dark-390.a4d3e31755964fe75e6db6b061262dfa.jpg
+- at: 2026-12-05T13:33:35.838683+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-light-1440.09a66c85d873dfa39f7f80e56d186dcf.jpg
+- at: 2026-12-05T13:33:35.892958+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-light-1920.2c57ec9e1500247094f3b40911f8bc47.jpg
+- at: 2026-12-05T13:33:35.941345+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-light-390.f1ebbd15562ab2d59a1099f54af5cdb2.jpg
+- at: 2026-12-05T13:33:36.002271+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-panel-dark-1440.fcff328cd6dcbac5ce0efc85baf6a51d.jpg
+- at: 2026-12-05T13:33:36.055971+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-panel-dark-1920.f7392a4b0607fb1a21cc4578b5ca97e0.jpg
+- at: 2026-12-05T13:33:36.102441+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-panel-dark-390.edd9d33dfca8f6b681f7b6c58e017fe3.jpg
+- at: 2026-12-05T13:33:36.148329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-panel-light-1440.5099646b7c0893650598f618cff9e856.jpg
+- at: 2026-12-05T13:33:36.195568+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-panel-light-1920.cc1d0998dbcc7ef6ba177afee401f781.jpg
+- at: 2026-12-05T13:33:36.241944+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-panel-light-390.ffe1853fcb23c8e83740e13f6bb15e97.jpg
+- at: 2026-12-05T13:33:36.287690+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-dark-1440.e3c393f7da4cdfb721688a48a2eca8aa.jpg
+- at: 2026-12-05T13:33:36.335440+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-dark-1920.eb80df21e42f3fa7152f6717307e86dc.jpg
+- at: 2026-12-05T13:33:36.387038+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-dark-390.f959757ce9ba11c7dd2f0e187b1e306d.jpg
+- at: 2026-12-05T13:33:36.434379+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-light-1440.50ddb7278557f009e0998e541159130c.jpg
+- at: 2026-12-05T13:33:36.482812+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-light-1920.b7f1d8b133146417f47c14d0adad24a8.jpg
+- at: 2026-12-05T13:33:36.528672+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-light-390.8fa460c8fab00b33b1508d5e1cbc5d8a.jpg
+- at: 2026-12-05T13:33:36.575727+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-dark-1440.6d2ace7484ae8347d5db1a94b73d828d.jpg
+- at: 2026-12-05T13:33:36.623898+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-dark-1920.8127a82e281e367ebe570dacbdccf751.jpg
+- at: 2026-12-05T13:33:36.670132+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-dark-390.78c6e8cd4e0de66bf4341ef9b9baeb5c.jpg
+- at: 2026-12-05T13:33:36.716213+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-light-1440.612167d3c4aa17721dc5f0a03ef126da.jpg
+- at: 2026-12-05T13:33:36.763962+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-light-1920.982db674c0c22e79925eabb90f9855a0.jpg
+- at: 2026-12-05T13:33:36.815137+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-light-390.788fa1df8dc1f5c2a18e6d39383c6c82.jpg
+- at: 2026-12-05T13:33:36.870597+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-panel-dark-1440.1bbb129a84abffa81742767a5dc64612.jpg
+- at: 2026-12-05T13:33:36.924422+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-panel-dark-1920.a3a1dd7798ef8ec2798f1e4e3cb7afaa.jpg
+- at: 2026-12-05T13:33:36.982118+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-panel-dark-390.36ed21a7add0e85be2ac627b4721f412.jpg
+- at: 2026-12-05T13:33:37.035454+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-panel-light-1440.800f2a351c530396bf7fa119c3fe3b5f.jpg
+- at: 2026-12-05T13:33:37.085431+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-panel-light-1920.ec19cab42c070636d2062090b4eef007.jpg
+- at: 2026-12-05T13:33:37.134779+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-panel-light-390.f3cc6af1052644bf63110bffa28d7a46.jpg
+- at: 2026-12-05T13:33:52.236605+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:34:03.078829+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

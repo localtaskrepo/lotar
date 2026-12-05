@@ -142,7 +142,7 @@ pub(super) fn acquire(port: u16, queue: &Path, holder: &str, mut waiting: impl F
     let addr = SocketAddrV4::new(Ipv4Addr::LOCALHOST, port);
     let started = Instant::now();
     let entry = Entry::join(queue, holder);
-    let (mut told, mut last_place) = (false, None);
+    let (mut told, mut asked, mut last_place) = (false, false, None);
     loop {
         // Without a queue (its folder can't be written) a run tries the port each time.
         let place = entry.as_ref().and_then(Entry::place);
@@ -157,7 +157,15 @@ pub(super) fn acquire(port: u16, queue: &Path, holder: &str, mut waiting: impl F
             }
         }
         if !told {
-            waiting(Waiting::Started { holder: &holder_of(addr.into()), place });
+            // A run behind others in line can look before the first one took the port (DEV-1057).
+            let named = holder_of(addr.into()).or_else(|| entry.as_ref().and_then(Entry::first_ahead));
+            if named.is_none() && !asked {
+                // The holder may have let go since this run tried the port: try it again first.
+                asked = true;
+                continue;
+            }
+            let holder = named.unwrap_or_else(|| "another check run".to_string());
+            waiting(Waiting::Started { holder: &holder, place });
             told = true;
         } else if let (Some(now), Some(before)) = (place, last_place)
             && now < before
@@ -225,6 +233,22 @@ impl Entry {
         }
         Some(ahead + 1)
     }
+
+    /// The line of the first run waiting before this one, `None` when none does.
+    fn first_ahead(&self) -> Option<String> {
+        let mut names: Vec<_> = std::fs::read_dir(self.path.parent()?)
+            .ok()?
+            .flatten()
+            .filter_map(|item| item.file_name().into_string().ok())
+            .filter(|name| name.starts_with(|c: char| c.is_ascii_digit()) && name < &self.name)
+            .collect();
+        names.sort();
+        names
+            .into_iter()
+            .find_map(|name| std::fs::read_to_string(self.path.with_file_name(name)).ok())
+            .map(|line| line.trim().to_string())
+            .filter(|line| !line.is_empty())
+    }
 }
 
 impl Drop for Entry {
@@ -257,8 +281,8 @@ fn serve(listener: TcpListener, line: String, waited: Option<Duration>) -> Check
     CheckLock { waited, stop, server: Some(server), _listener: None }
 }
 
-/// The holder's line, or a generic name when it sends none (an older smoke run).
-fn holder_of(addr: SocketAddr) -> String {
+/// The holder's line, `None` when no run holds the port or it sends none (an older smoke run).
+fn holder_of(addr: SocketAddr) -> Option<String> {
     let line = TcpStream::connect_timeout(&addr, HOLDER_TIMEOUT)
         .ok()
         .and_then(|stream| {
@@ -268,7 +292,7 @@ fn holder_of(addr: SocketAddr) -> String {
             Some(line.trim().to_string())
         })
         .unwrap_or_default();
-    if line.is_empty() { "another check run".to_string() } else { line }
+    (!line.is_empty()).then_some(line)
 }
 
 /// `3 min` or `40 s`.
@@ -396,6 +420,15 @@ mod tests {
         let port = free_port();
         let file = tempfile::NamedTempFile::new().expect("a file where the queue folder would be");
         assert!(matches!(acquire(port, file.path(), "me", |_| {}, || false), Acquired::Held(_)));
+    }
+
+    #[test]
+    fn a_waiter_behind_a_run_that_has_not_taken_the_port_yet_names_that_run() {
+        let (port, queue) = (free_port(), queue());
+        std::fs::write(queue.path().join("000000000000001-0000000001-0000"), "run ahead (pid 1)").expect("entry ahead");
+        let mut told = None;
+        assert!(matches!(acquire(port, queue.path(), "me", |wait| told = started(&wait), || true), Acquired::Cancelled));
+        assert_eq!(told.as_deref(), Some("run ahead (pid 1)"));
     }
 
     #[test]

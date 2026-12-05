@@ -1,11 +1,59 @@
 title: 'Epics: an Epic type that never starts an agent job'
-status: InProgress
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T12:48:17.371921+00:00
-modified: 2026-12-05T12:51:42.511829+00:00
+modified: 2026-12-05T13:21:02.518747+00:00
+relationships:
+  related:
+  - DEV-1061
+  - DEV-1065
+  - DEV-1066
+  - DEV-1033
+  - DEV-964
+  - DEV-986
+comments:
+- date: 2026-12-05T13:03:48.778854+00:00
+  author: claude
+  text: |-
+    Epic is a built-in type now, and lotar never starts an agent job for one.
+
+    - `TaskType::is_epic()` + `EPIC_TYPE` in `crates/lotar-core/src/types.rs`; default types are Feature, Bug, Chore, Epic (Feature stays the default); the agent-* init templates list Epic too
+    - Guard `epic_refuses_job` (`agent_job_service.rs`): assignment to an agent profile comments `No @fix job: DEV-1 is an Epic: …` and queues nothing; `tell_agent` doesn't assign it; `lotar automation simulate` shows "No agent job"; `lotar agent run` / REST refuse it
+    - In the queue: an entry whose ticket became an Epic leaves it unstarted with the reason on the ticket and in the worker log; a commit-only retry still commits (no work lost)
+    - Tests: `an_epic_gets_no_agent_job_whatever_the_rules_say`, `an_entry_whose_ticket_became_an_epic_leaves_the_queue_without_starting`; MCP enum-hint test now expects Epic
+    - Help: `docs/help/automation.md` (Agent job queueing), templates, add, config, config-reference, `docs/openapi.json`
+    - Predicts: Epic tickets filed by agents stop starting @fix jobs; each such case leaves a "No @fix job" comment instead of a job log.
+    - Must not change: Feature, Bug, Chore and custom types still start their jobs as before (Feature case covered in the test).
+    - Check on: the first agent-filed Epic in DEV after this merges (DEV-1061's redesign epics); no follow-up ticket, the comment shows it.
+  report:
+    commits:
+    - hash: f9f5883b9
+      what: Epic built-in type; no agent job for an Epic
+    checks:
+    - command: cargo nextest (lotar-agent, lotar-core; lotar-lib config/template/init/type/mcp; then all other packages)
+      result: passed
+      reason: check_lock two_runs test hit sandbox setpgid, passed outside the sandbox
+    - command: npm run lint
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review, then merge
+- date: 2026-12-05T13:20:55.290131+00:00
+  author: claude
+  text: |-
+    Review: passed. `f9f5883b9` does what each Done when item asks, and nothing beyond it.
+
+    - Read: the diff, the ticket, related DEV-1061, AGENTS.md, and recent main commits to the three agent services (DEV-964, DEV-1033, DEV-986). None of them conflicts with the Epic guard.
+    - Guard paths checked: assignment to an agent (`automation_service.rs:3234`, which `apply_task_update` and `set: assignee` reach), `tell_agent` (`:3372`, the caller comments the reason), simulate `no_agent_job` (`:1328`), `lotar agent run` via `preflight` before `enqueue` (`agent_job_service.rs:415`), REST/MCP and queued starts in `start_job_inner` (`:536`; a commit retry is exempt), and the queue drop (`agent_queue_service.rs:1503`, which logs with `eprintln` and comments).
+    - Case-insensitive: `TaskType::is_epic` uses `eq_ignore_case`. A project's own `issue.types` stays as it is; kanban/agile already listed Epic (`builder.rs:41,71`); jira and github inherit the defaults.
+    - Reran: `npm ci` ok; `cargo nextest run` with the two new tests + `tools_list_reports_enum_hints_with_single_project` (19 passed); a wider filter `config|template|issue_type|task_type|simulate|queue` (508 passed); `npm run lint` passed. Worktree left clean.
+    - Fix comment has the Predicts / Must not change / Check on lines. Its Check on can't happen yet: DEV's own type list has no Epic. Filed as DEV-1066.
+    - Minor, filed: DEV-1065 (`docs/help/task-model.md:105` still lists the built-in types without Epic), DEV-1066 (add Epic to `.tasks/DEV/config.yml` `issue.types`).
+    - Not a UI change: no pages, components or styles touched, so no screenshot review.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae829ca77b657774fdb60fa5a4a6bba147e587b02f0f517f270c2fef95db46d6
 description: |-
@@ -13,7 +61,15 @@ description: |-
 
   An Epic groups child tickets; it is planned, not worked. Today an Epic-type ticket starts the fix agent like any other (.tasks/DEV/automation.yml:102-116 excludes only Change and Research), and no template but agile offers the type.
 
-  Done when: Epic is a built-in, recognised type (in the default template too). lotar never starts a fix, review or merge job for an Epic, whatever the automation rules say, and says why in the queue. help and tests updated. Must not change: other types' automation.
+  ## Done when
+  - [ ] Epic is in the built-in default issue types (Feature, Bug, Chore, Epic; Feature stays the default type), and in the agent templates (agent-pipeline, agent-reviewed, agent-team); agile and kanban keep it. A project with its own `issue.types` list keeps that list.
+  - [ ] Assigning an Epic to an agent profile (rule `set: assignee`, `tell_agent`, a person) queues no job: the ticket gets a comment saying it is an Epic and lotar starts no agent job for it; the rule's other actions still apply.
+  - [ ] A job already in the queue for a ticket that became an Epic leaves the queue without starting, with that reason on the ticket and in the queue worker log. A commit-only retry of a finished job still commits (no work lost).
+  - [ ] `lotar agent run` / the API on an Epic fails with the same reason (no job, no queue entry).
+  - [ ] `lotar automation simulate` shows "no_agent_job" for an Epic instead of "Queue agent job".
+  - [ ] Epic match is case-insensitive on the type name; whatever the automation rules say, the Epic check wins.
+  - [ ] Other types: automation unchanged (existing tests pass).
+  - [ ] Help (templates, add, agents/automation) and tests updated.
 history:
 - at: 2026-12-05T12:48:18.930312+00:00
   actor: claude
@@ -31,3 +87,73 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae829ca77b657774fdb60fa5a4a6bba147e587b02f0f517f270c2fef95db46d6
+- at: 2026-12-05T12:53:06.564633+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+      An Epic groups child tickets; it is planned, not worked. Today an Epic-type ticket starts the fix agent like any other (.tasks/DEV/automation.yml:102-116 excludes only Change and Research), and no template but agile offers the type.
+
+      Done when: Epic is a built-in, recognised type (in the default template too). lotar never starts a fix, review or merge job for an Epic, whatever the automation rules say, and says why in the queue. help and tests updated. Must not change: other types' automation.
+    new: |-
+      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+      An Epic groups child tickets; it is planned, not worked. Today an Epic-type ticket starts the fix agent like any other (.tasks/DEV/automation.yml:102-116 excludes only Change and Research), and no template but agile offers the type.
+
+      ## Done when
+      - [ ] Epic is in the built-in default issue types (Feature, Bug, Chore, Epic; Feature stays the default type), and in the agent templates (agent-pipeline, agent-reviewed, agent-team); agile and kanban keep it. A project with its own `issue.types` list keeps that list.
+      - [ ] Assigning an Epic to an agent profile (rule `set: assignee`, `tell_agent`, a person) queues no job: the ticket gets a comment saying it is an Epic and lotar starts no agent job for it; the rule's other actions still apply.
+      - [ ] A job already in the queue for a ticket that became an Epic leaves the queue without starting, with that reason on the ticket and in the queue worker log. A commit-only retry of a finished job still commits (no work lost).
+      - [ ] `lotar agent run` / the API on an Epic fails with the same reason (no job, no queue entry).
+      - [ ] `lotar automation simulate` shows "no_agent_job" for an Epic instead of "Queue agent job".
+      - [ ] Epic match is case-insensitive on the type name; whatever the automation rules say, the Epic check wins.
+      - [ ] Other types: automation unchanged (existing tests pass).
+      - [ ] Help (templates, add, agents/automation) and tests updated.
+- at: 2026-12-05T12:54:47.202125+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1061"]}'
+- at: 2026-12-05T13:03:48.778854+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:04:04.872336+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T13:20:44.474094+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1065"]}'
+- at: 2026-12-05T13:20:46.551986+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1066"]}'
+- at: 2026-12-05T13:20:55.290131+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:20:55.787496+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1033","DEV-964","DEV-986"]}'
+- at: 2026-12-05T13:21:02.518747+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-05T12:09:09.551285+00:00
+modified: 2026-12-05T13:25:59.922429+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-274
   - DEV-952
@@ -16,6 +18,7 @@ relationships:
   - DEV-1036
   - DEV-995
   - DEV-949
+  - DEV-1064
 comments:
 - date: 2026-12-02T08:35:05.316770+00:00
   author: claude
@@ -378,6 +381,23 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-05T13:22:47.990647+00:00
+  author: automation
+  text: Waited 74 min for the machine's check lock, held by lotar's merge checks of STD-489 in /Users/mallox/Development/.lotar-worktrees/standards/STD-489 (pid 69701), since 11:54 UTC; the merge agent starts now.
+- date: 2026-12-05T13:23:09.110142+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-992 is on `main` and `origin/main`.
+
+    - lotar's merge rebased onto `365f182c7`, ran the checks and fast-forwarded `main`: `8923f26c3` (with the pending `.tasks` amended in). I redid none of that.
+    - It stopped at the push because `QuestionPrompt.vue` was uncommitted in the main checkout. That was DEV-1064's work, since committed as `acea8a131` on top, and `origin/main` is already at `acea8a131`, so nothing was left to push.
+    - Checks (lotar's merge, on `faab31d92`): `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed.
+    - Rules: `lotar trust --status` in the main checkout says Trusted.
+    - Health check again: `npx vite build` prints no chunk-size warning; `index-*.js` is 500.94 kB, under 520 kB.
+    - The main checkout still has uncommitted `.tasks` changes from other tickets; I left them.
+- date: 2026-12-05T13:25:59.922429+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab1ad32f9d8fb9530c86c19fb7425addc9400c989ade462f56a5252c015b7a0
 - attachment: DEV-992-panel-before.5620b15483bd6f48ab7709f2b4cd598d.png
@@ -400,8 +420,7 @@ description: 'Found while fixing DEV-952 (2026-12-02): on main f1cad40c7, `vite 
 tags:
 - health
 - ui
-- review-returned
-- review-returned-twice
+- live-pending
 custom_fields:
   finding: vite-build:chunk-size-entry
 history:
@@ -720,3 +739,31 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-949"]}'
+- at: 2026-12-05T13:22:47.990647+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:23:09.110142+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T13:23:09.764874+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1064"]}'
+- at: 2026-12-05T13:23:15.497013+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, review-returned, review-returned-twice
+    new: health, ui, live-pending
+- at: 2026-12-05T13:25:56.087430+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T13:25:59.922429+00:00
+  actor: automation
+  changes:
+  - field: comment_added
