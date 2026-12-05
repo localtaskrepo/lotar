@@ -1,0 +1,67 @@
+title: 'Design round: redesign lotar''s web UI with the design pilot'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T12:41:38.547389+00:00
+modified: 2026-12-05T12:48:22.971381+00:00
+relationships:
+  related:
+  - DEV-1061
+  - DEV-1063
+description: |-
+  Redesign lotar's web UI (view/). It is public, so other people run it for their own projects. Scope: the task list, a task, the board, and the agent jobs and their logs; add other screens once the selected direction holds up. The main task is seeing what is going on and acting on one ticket quickly, on a computer and on a phone.
+
+  Keep lotar's existing UI rules (AGENTS.md: browser verification, Playwright smoke coverage). Design only: the REST API stays.
+  Content: the repo's sample or invented tickets.
+
+  ## Owner's request (2026-12-05, to the chief of staff)
+  "kick off a design review session with our new tools and processes for both Gairola and Foundera, as well as opgate and any components that other users may encounter. The approach of using multiple prototypes seems to be working well. Maybe we can even iterate on what we've learned from the first few attempts and use that to redesign and rethink both services, from the ground up if need be, but certainly from the design perspective. And make sure we use the best learning for visual design that we've found effective so far for generating the prototypes."
+  His picks, same day: this round covers Gairola, Foundera, opgate's web pages, staff's pages and lotar's web UI, all at once on Claude.
+
+  ## How (design pilot, enrolled by the owner's request above)
+  Follow standards skills/ui-review/SKILL.md: "Design pilot", "What the owner expects", "Check before showing it". This ticket is enrolled in the pilot by his request; STD-521 (https://standards.pyxzl.net/task/STD-521) tracks it.
+  1. Brief first: who uses it, the main tasks, representative content. You may rethink the flow and information architecture from the ground up; say what you change and why. Product decisions recorded in tickets and docs stay unless the brief shows they hurt the main task: then name them.
+  2. Three distinct directions for the main screen with the same content. They should differ in composition, hierarchy, typography and density, not only colour. Use rough HTML previews and screenshot them; image generation is optional.
+  3. Critique all three for clarity, balance, typography, spacing, coherence and character. Reject directions for concrete reasons tied to the medium. Select one and run one focused refinement; iterate further only for a named flaw.
+  4. Build a small working prototype of the main interaction, including mobile, long content, empty, loading and error states. Then roll the selected direction out to the remaining screens.
+  5. Screenshot production in light and dark mode at 1920, 1440 and 390 px, before and after. Compare it with the selected reference and fix any drift. Attach the previews, critique, prototype screenshots and before/after shots to this ticket (`lotar task reference add upload`).
+
+  ## What worked in LOCA-879 (the first pilot, https://local.pyxzl.net/task/LOCA-879)
+  - Render the previews in the real context: there, a real frame from the TV; here, the real page chrome, real-length text and the real device widths. Two of the three directions failed for reasons only that context showed.
+  - Rough HTML previews were cheap. All later rework came from screenshots of the real thing, not from the design step, so take the real screenshots early: the 390 px phone layout and dark mode.
+  - Keep the best detail of a rejected direction when it earns its place.
+  - There was no owner approval round. Show him designs only for a real open question, with images and a recommendation (owner 2026-12-02: "designs should only go to me if there's actually an open question. The goal is not to slow this down but to make it better quality").
+
+  ## What didn't work in the earlier attempts
+  - Gairola's three style directions (G-11, 2026-11-15, gairola docs/design/directions/README.md) kept the same pages, layout and controls and changed only colours, type, the mark and decoration. The owner said "none of them a really an improvement over the current design". Skins don't count as directions: change the composition and the hierarchy.
+  - Foundera's first iteration "looked generated". foundera docs/design.md, "What we avoid", lists the tells by name: gradient blobs and glassmorphism, Inter or a trendy serif on beige, cards inside cards, pills and chip rows, emoji as icons, uppercase kicker labels, hero stat counters and three-box feature grids, hover lift, and copy about ambitions instead of action. Treat that list as banned in every product. Critique each preview against it.
+
+  ## His standing expectations (ui-review)
+  - Modern, responsive and quick to use: navigation, search where it helps, keyboard use, mobile layout and sign-out.
+  - Pages only as wide as their content.
+  - Not cliché, not the typical AI-generated look.
+  - Status never shown by colour alone.
+  - No made-up realistic data or people.
+
+  ## Done when
+  - [ ] Brief, three previews, critique, selection, refinement and prototype are attached here.
+  - [ ] The redesign is built, the existing checks pass, and the before/after screenshots are attached.
+  - [ ] The outcome is recorded on STD-521: visual quality, rework, elapsed effort and owner questions, facts separate from judgment.
+history:
+- at: 2026-12-05T12:41:41.583219+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-05T12:48:20.122456+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1061"]}'
+- at: 2026-12-05T12:48:22.971381+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1063"]}'

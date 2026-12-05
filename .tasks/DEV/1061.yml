@@ -1,0 +1,31 @@
+title: 'Epics: progress and status of the children in show, list, the web UI and a parent: filter'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T12:48:19.420425+00:00
+modified: 2026-12-05T12:48:20.666098+00:00
+relationships:
+  related:
+  - DEV-1059
+description: |-
+  Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+  Done when:
+  - lotar show and the task panel list the children with their status and title, plus 'n of m done'.
+  - list/board show the epic's progress. The search syntax takes parent:<ID> (CLI and web, the shared cases in tests/fixtures/search_syntax_cases.json).
+  - An epic view or board grouping by parent.
+  - An epic goes Done by itself when all its children are Done or WontDo, with a comment naming them.
+  - The new view follows the design round's direction once DEV-1059 has one (skill ui-review).
+history:
+- at: 2026-12-05T12:48:20.122926+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1059"]}'
+- at: 2026-12-05T12:48:20.666098+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

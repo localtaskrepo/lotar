@@ -1,0 +1,18 @@
+title: 'Epics: a child''s agent job prompt includes the epic''s description and goal'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T12:48:21.165845+00:00
+modified: 2026-12-05T12:48:21.861391+00:00
+description: |-
+  Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+  Today a job prompt names the parent's ID only (crates/lotar-agent/src/services/agent_job_service.rs:1977-1982). Done when a job on a child gets the epic's title, its description (bounded in size) and the siblings' IDs, titles and status, so agents see the whole goal and what the others do. Tests cover the bounded size and a missing parent.
+history:
+- at: 2026-12-05T12:48:21.861391+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

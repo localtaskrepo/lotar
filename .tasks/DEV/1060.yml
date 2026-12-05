@@ -1,0 +1,33 @@
+title: 'Epics: an Epic type that never starts an agent job'
+status: InProgress
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T12:48:17.371921+00:00
+modified: 2026-12-05T12:51:42.511829+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae829ca77b657774fdb60fa5a4a6bba147e587b02f0f517f270c2fef95db46d6
+description: |-
+  Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+  An Epic groups child tickets; it is planned, not worked. Today an Epic-type ticket starts the fix agent like any other (.tasks/DEV/automation.yml:102-116 excludes only Change and Research), and no template but agile offers the type.
+
+  Done when: Epic is a built-in, recognised type (in the default template too). lotar never starts a fix, review or merge job for an Epic, whatever the automation rules say, and says why in the queue. help and tests updated. Must not change: other types' automation.
+history:
+- at: 2026-12-05T12:48:18.930312+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-05T12:51:40.606607+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T12:51:42.511829+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae829ca77b657774fdb60fa5a4a6bba147e587b02f0f517f270c2fef95db46d6

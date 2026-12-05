@@ -5,7 +5,7 @@
         v-for="option in spec.options"
         :key="option.key"
         type="button"
-        :variant="isChosen(option.key) || option.key === spec.recommended ? 'primary' : ''"
+        :variant="isHighlighted(option.key) ? 'primary' : ''"
         class="question-prompt__option"
         :class="{ 'question-prompt__option--chosen': isChosen(option.key) }"
         :aria-pressed="spec.multiple ? isChosen(option.key) : undefined"
@@ -67,6 +67,11 @@ const promptLabel = computed(() => props.prompt.split('\n')[0] || 'question')
 
 function isChosen(key: string): boolean {
   return chosen.value.includes(key)
+}
+
+// In a multi-select the highlight means "chosen": the recommended option keeps only its label.
+function isHighlighted(key: string): boolean {
+  return props.spec.multiple ? isChosen(key) : key === props.spec.recommended
 }
 
 function optionTitle(option: QuestionOption): string {

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-29T20:38:31.538515+00:00
-modified: 2026-12-05T09:35:57.828305+00:00
+modified: 2026-12-05T12:09:09.541519+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -19,6 +19,7 @@ relationships:
   - DEV-307
   - DEV-994
   - DEV-1025
+  - DEV-992
 comments:
 - date: 2026-11-29T20:57:04.654071+00:00
   author: claude
@@ -9957,3 +9958,8 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
+- at: 2026-12-05T12:09:09.541519+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-992"]}'

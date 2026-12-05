@@ -1,17 +1,18 @@
 title: Cancelling a t3 job leaves its T3 thread running, and lotar takes it over as a new job
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-11-26T14:08:41.238397+00:00
-modified: 2026-12-05T00:06:35.709611+00:00
+modified: 2026-12-05T12:51:33.303592+00:00
 relationships:
   related:
   - DEV-626
   - DEV-836
   - DEV-797
   - DEV-1036
+  - DEV-901
 comments:
 - date: 2026-11-28T19:07:04.129343+00:00
   author: claude
@@ -169,6 +170,38 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: 'Merge agent: rebase on main, run the merge checks, land'
+- date: 2026-12-05T12:51:21.576498+00:00
+  author: claude
+  text: |-
+    Review: passed. All three "Done when" items are met, and the person-assigned rule follows the owner's 2026-12-03 answer (`answered`).
+
+    - Reviewed `03ce33768` (the only commit on `main..HEAD`; the ticket branch has nothing newer).
+    - **Cancel stops the thread:** `finalize_cancelled_job` records the thread on the cancelled status line and sends `thread.stop`. On main, `t3_thread_api::send` routes the stop of a host job's thread over ssh (DEV-901), so after the rebase it also reaches a dyson thread.
+    - **No takeover after a cancel:** `newest_job_cancelled` runs under the ticket lock, after T3 Code lists its threads, so the second finding of the first review is fixed.
+    - **Person-assigned ticket:** only a thread whose job ended waiting for an answer (failed, exit 2, set by `RunEnd::WaitingForAnswer` → `hand_back_waiting_job`) is taken over. That is the "answer in T3 Code" flow from comment #5. Otherwise nothing happens: no claim, no comment, and the assignee stays.
+    - **Wall-clock:** both cancel tests, the ones that wait on a subprocess, are in the serial `wall-clock` group in `.config/nextest.toml`.
+    - **Tests fail before the fix:** I turned off each half of the person check in turn in `resumed.rs`. `a_ticket_assigned_to_a_person_…` and `an_answered_thread_…` each failed, and the file is restored.
+    - **Rebase:** `git merge-tree main HEAD` conflicts in `docs/help/agent.md` (main dropped "effort" from the T3 CLI line) and in the head comment and file end of `dev626_resumed_t3_threads_test.rs` (both sides add tests). Both are text conflicts for the merge agent to resolve; they don't affect what the fix does.
+    - No owner decision taken beyond the 2026-12-03 answer, no stray files, docs updated.
+    - Minor tickets filed: none.
+- date: 2026-12-05T12:51:27.714332+00:00
+  author: claude
+  text: Review checks for the comment above.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev626_resumed_t3_threads_test::/)'
+      result: passed
+      reason: 17/17, incl. the 4 new tests
+    - command: mutation of resumed.rs person check (both halves)
+      result: passed
+      reason: each new person test fails, file restored
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c591e83dc727ece32c20f9c50db36de148fef6b9a6bd7ee07c19dce02ceba73
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e90595f4ca83d90a05e6f46792fccaeb17b4f1a59987f1e36d35abbc672ab30
@@ -346,3 +379,25 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-05T12:51:21.576498+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T12:51:22.084763+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-901"]}'
+- at: 2026-12-05T12:51:27.714332+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T12:51:33.303592+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

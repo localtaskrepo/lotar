@@ -1,0 +1,26 @@
+title: 'Epics: parent and children across repos (<repo>:<ID>)'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T12:48:22.327109+00:00
+modified: 2026-12-05T12:48:23.465205+00:00
+relationships:
+  related:
+  - DEV-1059
+description: |-
+  Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
+
+  Today only depends_on and related may name another repo's ticket, one-sided (relationships.rs:1700-1713). Done when parent/children may name <repo>:<ID> through the repos setting, show its status and title like the external depends_on, count it in the epic's progress, and the epic closes when every child in every repo is done. First use: the design round's epic STD-521 over G-48, FND-53, LOCA-886, STAF-71 and DEV-1059.
+history:
+- at: 2026-12-05T12:48:22.971824+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1059"]}'
+- at: 2026-12-05T12:48:23.465205+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

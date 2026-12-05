@@ -1,0 +1,8 @@
+title: Multi-select questions paint the recommended option as chosen
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: claude
+created: 2026-12-05T12:51:17.020935+00:00
+description: 'Owner 2026-12-04 14:23 PST (T3 thread "Comment Multiselect Phantom Highlight"): in a multi-select question the recommended option was highlighted like a chosen one. His fix in view/components/QuestionPrompt.vue: the highlight means "chosen" in a multi-select, the recommended option keeps only its label; single choice still highlights the recommended option. Test: view/__tests__/QuestionPrompt.spec.ts. Committed by the chief of staff on his OK 2026-12-05 ("Commit it (Recommended)"): it kept every lotar merge from pushing since 12-04.'

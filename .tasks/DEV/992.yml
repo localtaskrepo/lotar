@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-05T11:32:52.925267+00:00
+modified: 2026-12-05T12:09:09.551285+00:00
 relationships:
   related:
   - DEV-274
@@ -15,6 +15,7 @@ relationships:
   - DEV-1003
   - DEV-1036
   - DEV-995
+  - DEV-949
 comments:
 - date: 2026-12-02T08:35:05.316770+00:00
   author: claude
@@ -349,6 +350,34 @@ comments:
       result: not_run
       reason: the merge runs the full suites (DEV-797)
     next: Merge 0ac248d65
+- date: 2026-12-05T12:09:09.091810+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M view/components/QuestionPrompt.vue
+    ?? view/__tests__/QuestionPrompt.spec.ts
+    ```.
+
+    - Rebased `agent/DEV-992` onto `main` (`365f182c78a4`): `faab31d92899`
+    - Waited 24 min for the machine's check lock, held by lotar's merge checks of DEV-949 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-949 (pid 69729), since 09:36 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `faab31d92899`
+    - Amended the pending `.tasks` changes into the merged commit: `8923f26c3757`
+  report:
+    commits:
+    - hash: faab31d92
+      what: DEV-992 Web entry chunk is above the 520 kB size limit
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab1ad32f9d8fb9530c86c19fb7425addc9400c989ade462f56a5252c015b7a0
 - attachment: DEV-992-panel-before.5620b15483bd6f48ab7709f2b4cd598d.png
@@ -682,3 +711,12 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T12:09:09.091810+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T12:09:09.551285+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-949"]}'
