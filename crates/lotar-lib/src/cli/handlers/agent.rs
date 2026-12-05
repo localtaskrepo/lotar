@@ -1009,6 +1009,13 @@ impl AgentHandler {
         let repo_root = crate::utils::git::find_repo_root(&resolver.path);
         crate::storage::safety::check_no_storage_lock("agent.worktree.waiting_run");
         for wt in &worktrees {
+            // A cleanup for one build tool skips worktrees of repos without it (DEV-1047).
+            if let Some(required) = args.if_exists.as_deref()
+                && !std::path::Path::new(&wt.path).join(required).exists()
+            {
+                renderer.emit_info(format!("Skipped {}: it has no {required}", wt.path));
+                continue;
+            }
             let mut command = std::process::Command::new(program);
             command.args(program_args).current_dir(&wt.path).stdin(std::process::Stdio::null()).stdout(std::io::stderr());
             crate::utils::git::clear_repository_env(&mut command);

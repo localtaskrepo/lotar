@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T19:09:10.260903+00:00
-modified: 2026-12-06T21:50:43.983383+00:00
+modified: 2026-12-06T22:05:30.788904+00:00
 relationships:
   related:
   - DEV-1086
@@ -55,11 +55,46 @@ comments:
     - Changes are workflow and docs only, so there is no failing-first test. No stray files, and the worktree is clean
     - Not run: the budgets-on run in GitHub Actions. The first Monday run is the first real check of the new trigger
     - No minor findings, no tickets filed
+- date: 2026-12-06T22:05:29.508837+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1104` is in `main`.
+
+    - Rebased `agent/DEV-1104` onto `main` (`9e43f15b8357`): `ece41ce2b5b3`
+    - Waited 7 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `ece41ce2b5b3`: https://github.com/localtaskrepo/lotar/actions/runs/47706404163
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1104` onto `main` (`756337fb91c1`): `7034c66ea5c8`
+    - The CI run passed on `ece41ce2b5b3`, and the rebase onto `main` was clean: `7034c66ea5c8` landed without a new run
+    - Fast-forwarded `main` to `7034c66ea5c8`
+    - Amended the pending `.tasks` changes into the merged commit: `8a977155bee0`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: f0d432afb
+      what: 'DEV-1099 automation run and status read the whole directory above the tasks dir: 30 s with a large parent'
+    - hash: e13c88618
+      what: 'DEV-1056 lotar verify: test a permission-unreadable task/config and a partially staged source file'
+    - hash: 756337fb9
+      what: DEV-952 Comments render Mermaid diagrams
+    - hash: 8a977155b
+      what: DEV-1104 performance_test runs automatically nowhere since DEV-1086
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47706404163, on `ece41ce2b5b3` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47706404163, on `ece41ce2b5b3` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47706404163, on `ece41ce2b5b3` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f9893fce03b439a07cf0d1fedd28ff205309e04f99759102967dd1553b21e9a
 description: 'Found in DEV-1102''s review (2026-12-06): since 3d3165e8f (DEV-1086) the nextest default and gitless profiles exclude performance_test, test:agent (the merge checks) does too, and .github/workflows/performance.yml runs only on workflow_dispatch. Before, every CI run executed its 19 tests (budgets off, they still prove commands work on big data). A regression in big-data listing can now merge unseen. DEV-1086 chose the move on purpose (''no test lost except the perf move''). Done when performance_test runs automatically somewhere again (e.g. a scheduled trigger on performance.yml, or CI running it with budgets off) and the coverage gate checks it there.'
 tags:
 - health
+- live-pending
 history:
 - at: 2026-12-06T19:09:11.863119+00:00
   actor: claude
@@ -117,3 +152,13 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-06T22:05:29.508837+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:05:30.788904+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

@@ -24,7 +24,7 @@ LoTaR runs agent CLIs (Claude Code, Codex CLI, Copilot CLI, T3 Code and the othe
 - `lotar agent check-lock -- <command> [args...]` — run one check under the machine's check lock: wait in line for it, run the command with `LOTAR_CHECK_LOCK_HELD=1`, free the lock when it ends, and exit with the command's exit code. A merge agent runs each check this way, so it holds the lock only while a check runs ([Merge checks](#merge-checks-once-and-one-at-a-time)); for example `lotar agent check-lock -- npm run test:agent`, or a shell line with `-- sh -c '<line>'`. The wait goes to stderr. Under `LOTAR_CHECK_LOCK_HELD=1` it runs the command at once
 - `lotar agent worktree list` — list agent worktrees
 - `lotar agent worktree cleanup [--all] [--delete-branches] [--dry-run]` — remove stale worktrees
-- `lotar agent worktree run <TICKET> -- <command> [args...]` — run a command in the ticket's worktrees while no job or T3 Code thread works there, for example `lotar agent worktree run DEV-7 -- cargo clean --workspace` (see [Build output while a ticket waits](#build-output-while-a-ticket-waits))
+- `lotar agent worktree run <TICKET> [--if-exists <PATH>] -- <command> [args...]` — run a command in the ticket's worktrees while no job or T3 Code thread works there, for example `lotar agent worktree run DEV-7 -- cargo clean --workspace` (see [Build output while a ticket waits](#build-output-while-a-ticket-waits))
 
 Agent profiles defined in the repository's config files only start after you trust the repository with [`lotar trust`](trust.md), because they pick the program that runs. Profiles from your home config and `--runner` jobs without a profile always start.
 
@@ -675,7 +675,7 @@ Worktrees with active jobs are never removed, even with `--all`. Cleanup refuses
 
 ### Build output while a ticket waits
 
-A ticket that waits for a person or another ticket keeps its worktree, and with it its build output, until it is done. `lotar agent worktree run <TICKET> -- <command> [args...]` runs a command in each of the ticket's worktrees (its T3 Code thread worktrees included), so an automation rule can delete part of that build output when the ticket starts to wait. The command's output goes to stderr, its exit status decides the command's own. It runs nothing, and says why, when the ticket has no worktree, a job runs for it in any process, or the T3 Code thread of an earlier job on it still runs or waits for an answer (`Ran nothing: the T3 Code thread … of the job … waits for an answer`): the job or thread shares the worktree, and a thread can run on after its job ended (T3 Code resumes a turn it paused for a usage limit, or someone answers in the thread). A running job is named first. When T3 Code can't be asked (no `t3` agent, `t3 thread show` fails), the thread doesn't count and the command runs, as LoTaR's own worktree cleanup does. The check comes right before the command runs; a job that starts while the command runs isn't held back. Git's repository-selection variables (`GIT_DIR`, `GIT_WORK_TREE`, …) are removed from its environment.
+A ticket that waits for a person or another ticket keeps its worktree, and with it its build output, until it is done. `lotar agent worktree run <TICKET> -- <command> [args...]` runs a command in each of the ticket's worktrees (its T3 Code thread worktrees included), so an automation rule can delete part of that build output when the ticket starts to wait. The command's output goes to stderr, its exit status decides the command's own. It runs nothing, and says why, when the ticket has no worktree, a job runs for it in any process, or the T3 Code thread of an earlier job on it still runs or waits for an answer (`Ran nothing: the T3 Code thread … of the job … waits for an answer`): the job or thread shares the worktree, and a thread can run on after its job ended (T3 Code resumes a turn it paused for a usage limit, or someone answers in the thread). A running job is named first. When T3 Code can't be asked (no `t3` agent, `t3 thread show` fails), the thread doesn't count and the command runs, as LoTaR's own worktree cleanup does. The check comes right before the command runs; a job that starts while the command runs isn't held back. Git's repository-selection variables (`GIT_DIR`, `GIT_WORK_TREE`, …) are removed from its environment. `--if-exists <PATH>` (relative to the worktree) skips a worktree without that path and says so (`Skipped <worktree>: it has no Cargo.toml`), so a shared rule's `cargo clean` leaves a repository without a `Cargo.toml` alone.
 
 Waits that LoTaR or a rule sets fire no rule: a rule's own `set` (a failed review or merge that hands the ticket to its owner), a T3 Code thread that waits for an answer, and a ticket blocked on open prerequisites when its job would start. For those, set `agent.worktree.waiting_run` to a command, program first (`[cargo, clean, --workspace]`; no shell). LoTaR runs it in each of the ticket's worktrees when:
 
@@ -696,7 +696,7 @@ LoTaR's own development config sets `waiting_run: [cargo, clean, --workspace]`, 
     updated:
       run:
         command: lotar
-        args: [agent, worktree, run, "${{ticket.id}}", --, cargo, clean, --workspace]
+        args: [agent, worktree, run, "${{ticket.id}}", --if-exists, Cargo.toml, --, cargo, clean, --workspace]
         ignore_failure: true
 ```
 

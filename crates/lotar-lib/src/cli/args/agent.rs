@@ -75,6 +75,9 @@ pub enum WorktreeAction {
 pub struct WorktreeRunArgs {
     /// Ticket id (e.g. TEST-1)
     pub ticket: String,
+    /// Run only in worktrees that hold this path (e.g. `Cargo.toml`), skip the others
+    #[arg(long, value_name = "PATH")]
+    pub if_exists: Option<String>,
     /// The command and its arguments, after `--` (e.g. `-- cargo clean --workspace`)
     #[arg(last = true, required = true)]
     pub command: Vec<String>,

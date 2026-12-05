@@ -557,6 +557,33 @@ mod git_required {
         assert!(wt.join("ran-here").exists());
         assert!(!root.join("ran-here").exists());
 
+        // `--if-exists` skips a worktree without that file (DEV-1047).
+        let only_with = |path: &str| {
+            Command::new(crate::common::lotar_bin())
+                .args([
+                    "--tasks-dir",
+                    fixture.tasks_root.to_str().unwrap(),
+                    "agent",
+                    "worktree",
+                    "run",
+                    &ticket,
+                    "--if-exists",
+                    path,
+                    "--",
+                    "sh",
+                    "-c",
+                    "exit 3",
+                ])
+                .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+                .current_dir(root)
+                .output()
+                .unwrap()
+        };
+        let skipped = only_with("Cargo.toml");
+        assert!(skipped.status.success(), "{}", String::from_utf8_lossy(&skipped.stderr));
+        assert!(String::from_utf8_lossy(&skipped.stdout).contains("has no Cargo.toml"), "{}", String::from_utf8_lossy(&skipped.stdout));
+        assert!(!only_with("ran-here").status.success(), "a worktree with the file runs the command");
+
         let failing = Command::new(crate::common::lotar_bin())
             .args(["--tasks-dir", fixture.tasks_root.to_str().unwrap(), "agent", "worktree", "run", &ticket, "--", "sh", "-c", "exit 3"])
             .env("LOTAR_IGNORE_HOME_CONFIG", "1")

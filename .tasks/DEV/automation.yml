@@ -1688,8 +1688,8 @@ automation:
     # a rule or lotar sets fire no rule (rules that hand a ticket to mallox, a T3 thread waiting for an answer, Blocked
     # on open prerequisites): a Rust repo sets `agent.worktree.waiting_run: [cargo, clean, --workspace]` in its project
     # config for those (lotar DEV-712, owner 2026-11-18, INBOX-550). The fix, review and merge steps keep their build
-    # output: the next step reuses it. lotar runs nothing while a job runs for the ticket. Without a Cargo.toml, or with
-    # a lotar before `agent worktree run` (DEV-653), the command fails and the rule ignores it.
+    # output: the next step reuses it. lotar runs nothing while a job runs for the ticket, and nothing in a worktree
+    # without a Cargo.toml (`--if-exists`, lotar DEV-1047). With an older lotar the command fails and the rule ignores it.
     - name: "Waiting: drop the workspace build output"
       when:
         any:
@@ -1699,7 +1699,7 @@ automation:
         updated:
           run:
             command: lotar
-            args: [agent, worktree, run, "${{ticket.id}}", --, cargo, clean, --workspace]
+            args: [agent, worktree, run, "${{ticket.id}}", --if-exists, Cargo.toml, --, cargo, clean, --workspace]
             ignore_failure: true
     # lotar's own rules follow.
     # Note on "Prerequisites done: continue the waiting ticket" above: a ticket whose job the dependency check held

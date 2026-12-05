@@ -1,11 +1,11 @@
 title: Four relationship tests fail on main 33225806d (soft-deleted link is an error, mention linking links nothing)
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T20:33:52.652232+00:00
-modified: 2026-12-06T20:33:54.093676+00:00
+modified: 2026-12-06T22:05:35.902620+00:00
 relationships:
   related:
   - DEV-1038
@@ -13,6 +13,8 @@ relationships:
   - DEV-970
   - DEV-971
   - DEV-997
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18cbb9162cb92a9e307f8f0c24451a30445e48e371e31b181ec1646f16ab6a84
 description: |-
   Found while reworking DEV-1038: on main `33225806d` (also with DEV-1038's code reversed), `cargo nextest run -p lotar-lib --test integration -E 'test(/links_of_soft_deleted_tasks|dev16_dev7_relationship_automation_test/)'` fails 4 of 7:
   - `dev15_relationships_cli_test::links_of_soft_deleted_tasks_are_warnings_and_survive_restore`: `relationships check` reports `deleted` with severity `error` (DEV-971 expects a warning).
@@ -34,3 +36,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T22:05:33.667388+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T22:05:35.902620+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18cbb9162cb92a9e307f8f0c24451a30445e48e371e31b181ec1646f16ab6a84
