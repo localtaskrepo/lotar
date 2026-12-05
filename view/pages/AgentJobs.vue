@@ -1158,36 +1158,34 @@ onBeforeUnmount(() => {
   gap: 12px 24px;
 }
 
+/* DEV-1059: the queue reads as one line of text ("1 Running · 0 Queued ·
+   2 Max parallel"), not as large counters. */
 .queue-stats-card {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 4px;
   align-items: baseline;
+  font-size: 13px;
 }
 
 .stat-item {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px;
+}
+
+.stat-item + .stat-item::before {
+  content: '·';
+  margin-right: 4px;
+  color: var(--color-muted);
 }
 
 .stat-value {
-  font-size: 18px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* The -strong variants keep the numbers readable on light backgrounds. */
-.stat-value.running {
-  color: var(--color-accent-strong);
-}
-
-.stat-value.queued {
-  color: var(--color-warning-strong);
-}
-
 .stat-label {
-  font-size: 13px;
   color: var(--color-muted);
 }
 
@@ -1674,9 +1672,7 @@ onBeforeUnmount(() => {
 }
 
 .status-chip {
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-muted);
   background: color-mix(in oklab, var(--color-muted) 15%, transparent);
 }

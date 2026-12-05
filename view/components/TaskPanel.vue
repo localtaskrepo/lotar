@@ -31,8 +31,9 @@
                 v-if="form.status"
                 class="badge task-panel__status-badge"
                 :class="statusBadgeClass"
+                :data-kind="statusKind(form.status, task.task_state?.is_done)"
                 data-testid="task-panel-status-badge"
-                >{{ form.status }}</span
+                ><span class="status-mark" aria-hidden="true"></span>{{ form.status }}</span
               >
               <ReviewBadge
                 v-if="mode === 'edit' && latestReviewComment?.review"
@@ -1038,6 +1039,7 @@ import { applyTaskSnapshot, isDeletedTask, projectPrefixOfTaskId } from '../util
 import { useTaskStore } from '../composables/useTaskStore'
 import { setTaskPanelCommands } from '../composables/useTaskPanelController'
 import { recordRecentTask } from '../utils/recentTasks'
+import { statusKind } from '../utils/statusKind'
 import { latestReview } from '../utils/reviews'
 import { readTaskViewPreference } from '../utils/preferences'
 import ChipListField from './ChipListField.vue'
@@ -2352,13 +2354,27 @@ async function removeSprintChip(sprintId: number) {
   border-left: 1px solid var(--color-border, var(--border));
 }
 
+/* DEV-1059: on a narrow panel the actions wrap under the title instead of
+   squeezing it to a word per line. */
 .task-panel__header {
   padding: var(--space-4, 1rem) var(--space-4, 1rem) var(--space-3, 0.75rem);
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   border-bottom: 1px solid var(--color-border, var(--border));
-  gap: var(--space-3, 0.75rem);
+  gap: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+}
+
+.task-panel__title {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.task-panel__status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .task-panel__title h2 {
@@ -2376,6 +2392,7 @@ async function removeSprintChip(sprintId: number) {
   display: flex;
   align-items: center;
   gap: var(--space-2, 0.5rem);
+  margin-left: auto;
 }
 
 .task-panel__header-sync {
@@ -2612,10 +2629,14 @@ async function removeSprintChip(sprintId: number) {
   flex-wrap: wrap;
 }
 
+/* DEV-1059: sections are separated by a rule under a heading, not boxed,
+   so the panel has no cards inside it. A floated legend lays out as an
+   ordinary heading inside the fieldset. */
 .task-panel__group {
-  border: 1px solid var(--color-border, var(--border));
-  border-radius: var(--radius-lg, 0.75rem);
-  padding: var(--space-3, 0.75rem);
+  border: 0;
+  border-top: 1px solid var(--color-border, var(--border));
+  border-radius: 0;
+  padding: var(--space-3, 0.75rem) 0 var(--space-2, 0.5rem);
   display: flex;
   flex-direction: column;
   gap: var(--space-3, 0.75rem);
@@ -2629,6 +2650,17 @@ async function removeSprintChip(sprintId: number) {
   font-weight: 600;
   font-size: var(--text-sm, 0.875rem);
   margin-bottom: 0;
+}
+
+.task-panel__group > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+/* The header's own rule already sits above the first section. */
+.task-panel__form-fieldset > .task-panel__group:first-child {
+  border-top: 0;
 }
 
 details.task-panel__group[open] > summary {

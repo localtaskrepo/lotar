@@ -34,7 +34,9 @@
       <p v-if="focalId" class="muted">
         Focal task: {{ focalId }}. Other cards are connected tasks, not additional selections.
       </p>
-      <p v-else-if="root && graph" role="status">The focal task could not be uniquely identified in this graph.</p>
+      <p v-else-if="root && graph && !stale" role="status">
+        The focal task could not be uniquely identified in this graph.
+      </p>
       <template v-if="graph">
         <p v-if="graph.truncated || !graph.complete" role="status" class="dependency-warning">
           Partial dependency view.

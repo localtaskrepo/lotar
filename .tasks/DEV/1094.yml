@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T04:57:22.410960+00:00
-modified: 2026-12-06T22:57:52.867901+00:00
+modified: 2026-12-06T23:13:36.916748+00:00
 relationships:
   related:
   - standards:STD-624
@@ -82,6 +82,38 @@ comments:
     - Main has moved on since the branch started (DEV-1092 and DEV-1042 touch the same test file and the fallback code), so I reran on the branch rebased onto main. `git merge-tree` shows no conflicts.
     - Reran (in a scratch worktree, since removed): `npm ci` (ok); `cargo nextest run -p lotar-lib --test integration -E 'test(job_completed_rules_see_the_provider) | test(a_job_without_an_agent_profile)'`: 2 passed in 7 s, no fixed sleeps; `cargo clippy -p lotar-lib --tests -- -D warnings`: clean; `rustfmt --check` and `prettier --check` on the changed files: clean.
     - Findings: none. Tickets filed: none.
+- date: 2026-12-06T23:13:35.600163+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1094` is in `main`.
+
+    - Rebased `agent/DEV-1094` onto `main` (`9db590c46db9`): `c14f7079a86e`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `c14f7079a86e`: https://github.com/localtaskrepo/lotar/actions/runs/47714102395
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1094` onto `main` (`afe33b6405e5`): `7ec87cb143fa`
+    - The CI run passed on `c14f7079a86e`, and the rebase onto `main` was clean: `7ec87cb143fa` landed without a new run
+    - Fast-forwarded `main` to `7ec87cb143fa`
+    - Amended the pending `.tasks` changes into the merged commit: `b9cbb93f8d4a`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: b66640be4
+      what: 'DEV-1052 Agent queue: an entry taken by a process whose pid is reused stays ''starting'' for good'
+    - hash: afe33b640
+      what: 'DEV-1080 Web UI: the inbox link to a ticket in another project (STAF-61) loads nothing'
+    - hash: b9cbb93f8
+      what: 'DEV-1094 Test: ${{agent.provider}} after a usage fallback, and a manual job''s empty profile, in job rules'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47714102395, on `c14f7079a86e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47714102395, on `c14f7079a86e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47714102395, on `c14f7079a86e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40377d9dfe581c10a785e1db35e394450201dd459738dfb69adac8693ee4f822
 description: |-
@@ -96,7 +128,7 @@ description: |-
   - [ ] A test asserts a job started without --agent expands `${{agent.profile}}` to an empty string in a run action and has no `agent` field in list-jobs json.
   - [ ] If either behaviour differs, the help (docs/help/automation.md placeholders) says what it is and standards STD-624 gets a comment.
 tags:
-- review-returned
+- live-pending
 history:
 - at: 2026-12-06T04:57:24.622973+00:00
   actor: claude
@@ -192,3 +224,13 @@ history:
   - field: tags
     old: review-returned, review-passed
     new: review-returned
+- at: 2026-12-06T23:13:35.600163+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:13:36.916748+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending

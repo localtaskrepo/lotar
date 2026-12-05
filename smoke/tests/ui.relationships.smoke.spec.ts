@@ -459,8 +459,12 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
             try {
                 await withPage(server.url, async (page) => {
                     const nav = page.getByRole('navigation');
-                    const taskButton = await page.getByTestId('global-new-task').boundingBox();
-                    expect((await nav.boundingBox())!.x).toBeGreaterThanOrEqual(taskButton!.x + taskButton!.width);
+                    // The nav follows the New task button: beside it in a top bar, below it in the sidebar.
+                    const taskButton = (await page.getByTestId('global-new-task').boundingBox())!;
+                    const navBox = (await nav.boundingBox())!;
+                    expect(
+                        navBox.x >= taskButton.x + taskButton.width || navBox.y >= taskButton.y + taskButton.height,
+                    ).toBe(true);
                     await nav.getByRole('link', { name: 'Dependencies', exact: true }).click();
                     await page.getByRole('heading', { name: /^Dependencies/, level: 1 }).waitFor();
                     expect(await page.getByRole('button', { name: 'Fix relationships', exact: true }).isVisible()).toBe(
@@ -1449,13 +1453,16 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
                     const preview = page.getByRole('region', { name: 'Safe repair preview', exact: true });
                     await preview.waitFor();
                     expect(await preview.textContent()).toContain('Only this problem is included');
+                    // The preview scrolls into view, not under the app chrome (sidebar or sticky top bar).
                     await expect
-                        .poll(
-                            async () =>
-                                (await preview.boundingBox())!.y -
-                                (await page.locator('.topbar').boundingBox())!.height,
+                        .poll(() =>
+                            preview.evaluate((element) => {
+                                const box = element.getBoundingClientRect();
+                                const hit = document.elementFromPoint(box.x + box.width / 2, box.y + 1);
+                                return box.y >= 0 && hit !== null && element.contains(hit);
+                            }),
                         )
-                        .toBeGreaterThanOrEqual(0);
+                        .toBe(true);
                     expect(
                         await Promise.all([source.id, target.id, third.id].map((id) => workspace.readTaskYaml(id))),
                     ).toEqual(before);

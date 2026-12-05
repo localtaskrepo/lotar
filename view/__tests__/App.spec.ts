@@ -111,6 +111,26 @@ describe('App shell', () => {
         }
     })
 
+    it('closes the phone More sheet on Escape and on a tap outside the nav, not inside it', async () => {
+        const wrapper = await mountApp('/')
+        const more = wrapper.get('.nav__more')
+        const expanded = () => wrapper.get('nav').classes().includes('nav--expanded')
+        await more.trigger('click')
+        expect(expanded()).toBe(true)
+        expect(more.text()).toBe('Close')
+        wrapper.get('.nav__group').element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+        await flushPromises()
+        expect(expanded()).toBe(true)
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+        await flushPromises()
+        expect(expanded()).toBe(false)
+        await more.trigger('click')
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+        await flushPromises()
+        expect(expanded()).toBe(false)
+        wrapper.unmount()
+    })
+
     it('keeps Tasks active on task detail URLs', async () => {
         const wrapper = await mountApp('/task/DEV-7')
         expect(wrapper.get('.nav__link[href="/"]').classes()).toContain('active')

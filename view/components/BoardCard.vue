@@ -119,7 +119,7 @@ function priorityClass(value: string | undefined): string {
   background: var(--color-surface);
 }
 .task {
-  padding: 8px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-base);
   cursor: grab;
@@ -167,22 +167,41 @@ function priorityClass(value: string | undefined): string {
 .task.priority--high {
   border-left: 3px solid var(--color-warning);
 }
+/* DEV-1059: the ID, agent mark, priority and actions share the first line;
+   the title gets the card's full width below them. */
 .task-header {
-  justify-content: space-between;
-  gap: 6px;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: center;
 }
 
 .task-header__left {
-  gap: 6px;
-  align-items: baseline;
-  flex: 1 1 auto;
-  min-width: 0;
+  display: contents;
+}
+
+.task .id {
+  order: 1;
+  font-size: 12px;
+}
+
+.task-header__left > :not(.id, .title) {
+  order: 2;
+}
+
+.task-header .priority {
+  order: 3;
+  margin-left: auto;
+}
+
+.task-header .task__actions {
+  order: 4;
 }
 
 .task-header__left .title {
-  flex: 1 1 auto;
+  order: 5;
+  flex: 1 1 100%;
   min-width: 0;
+  font-weight: 500;
 }
 
 .task-meta {
@@ -194,6 +213,10 @@ function priorityClass(value: string | undefined): string {
 
 .task-meta.task-meta--no-header {
   margin-top: 0;
+}
+
+:deep(.task-meta__tags > *) {
+  white-space: nowrap;
 }
 
 :deep(.task-meta__tags),
@@ -286,20 +309,6 @@ function priorityClass(value: string | undefined): string {
 /* -- Compact phone card (DEV-419) --------------------------------------- */
 .task--compact {
   cursor: pointer;
-}
-
-.task--compact .task-header__left {
-  flex-wrap: wrap;
-  row-gap: 2px;
-}
-
-/* The title gets its own full-width line under the ID. */
-.task--compact .task-header__left .title {
-  flex-basis: 100%;
-}
-
-.task--compact .task-header {
-  align-items: flex-start;
 }
 
 .task__actions {

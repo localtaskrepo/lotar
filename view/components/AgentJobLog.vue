@@ -684,11 +684,9 @@ function applyHighlights() {
 }
 
 .log-kind {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--color-muted);
 }
 

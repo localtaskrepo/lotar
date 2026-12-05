@@ -582,24 +582,36 @@ select.input.toolbar-select {
 	box-shadow: var(--card-shadow);
 }
 
-/* App chrome ----------------------------------------------------------- */
+/* App chrome (DEV-1059) ---------------------------------------------------
+   Wide screens: a sidebar holds the brand, the new-task and search buttons
+   and the grouped nav; pages sit flat beside it, only as wide as they need.
+   Phones and narrow windows: a slim top bar with the brand and buttons, and
+   the nav as a bottom bar (Tasks, Boards, Agents, More) that More expands
+   into the full list. It is one <nav> in both layouts. */
+.app-shell {
+	display: grid;
+	grid-template-columns: 13rem minmax(0, 1fr);
+	min-height: 100vh;
+}
+
 .topbar {
 	position: sticky;
 	top: 0;
-	z-index: 10;
-	backdrop-filter: blur(var(--blur-backdrop));
+	z-index: var(--z-sticky);
+	height: 100vh;
+	overflow-y: auto;
 	background: var(--topbar-background);
-	border-bottom: 1px solid var(--topbar-border);
+	border-right: 1px solid var(--topbar-border);
 	color: var(--topbar-fg);
-	box-shadow: var(--shadow-xs);
 }
 
 .topbar-inner {
 	display: flex;
+	flex-direction: column;
 	gap: var(--space-4);
-	align-items: center;
-	justify-content: space-between;
-	padding: var(--space-3) var(--space-4);
+	min-height: 100%;
+	box-sizing: border-box;
+	padding: var(--space-4) var(--space-3);
 }
 
 .brand {
@@ -609,50 +621,202 @@ select.input.toolbar-select {
 
 .nav {
 	display: flex;
-	gap: var(--space-3);
-	align-items: center;
+	flex: 1;
+	flex-direction: column;
+	gap: 1px;
 }
 
-.nav__link {
-	color: var(--topbar-fg);
-	opacity: 0.85;
-	text-decoration: none;
-	padding: var(--space-1) var(--space-2);
+.nav__group {
+	padding: var(--space-3) var(--space-2) var(--space-1);
+	font-size: var(--text-xs);
+	color: var(--topbar-muted);
+}
+
+.nav__group:first-child {
+	padding-top: 0;
+}
+
+.nav__link,
+.nav__activity {
+	display: block;
+	padding: 0.3rem var(--space-2);
+	border: 0;
 	border-radius: var(--radius-sm);
-	transition: color 0.2s ease, opacity 0.2s ease, background 0.2s ease;
+	background: none;
+	color: var(--topbar-fg);
+	font: inherit;
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+	transition: color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
 }
 
-.nav__link:hover {
-	opacity: 1;
+.nav__link:hover,
+.nav__activity:hover {
+	background: color-mix(in oklab, var(--topbar-fg) 7%, transparent);
+	text-decoration: none;
 }
 
+.nav__link:focus-visible,
+.nav__activity:focus-visible,
+.nav__more:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+/* The current page: weight, a bar on the leading edge and a tint, so it never relies on colour alone. */
 .nav__link.active {
 	color: var(--topbar-accent);
-	opacity: 1;
-	background: color-mix(in oklab, var(--topbar-accent) 18%, transparent);
+	background: color-mix(in oklab, var(--topbar-accent) 12%, transparent);
+	box-shadow: inset 2px 0 0 var(--topbar-accent);
 	font-weight: 600;
 }
 
-main {
-	padding: 0;
+.nav__more {
+	display: none;
 }
 
-/* Elevated surface for main content ----------------------------------- */
+.nav__version {
+	margin-top: auto;
+	padding: var(--space-4) var(--space-2) 0;
+	font-size: var(--text-xs);
+	color: var(--topbar-muted);
+}
+
+main.container {
+	min-width: 0;
+	max-width: 1600px;
+	margin: 0;
+	padding: var(--space-5) var(--space-6) var(--space-8);
+}
+
+/* Pages sit directly on the page background: no outer card around them, so
+   their own sections are the only boxes. */
 .surface {
-	background: var(--card-background);
-	border: 1px solid var(--card-border);
-	border-radius: var(--radius-xl);
-	box-shadow: var(--shadow-lg);
-	padding: var(--space-5);
+	min-width: 0;
+}
+
+@media (max-width: 900px) {
+	/* Scrolling an element into view (keyboard focus, links, drag targets)
+	   stops clear of the sticky top bar and the fixed bottom nav. */
+	html {
+		scroll-padding-top: 3.5rem;
+		scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+	}
+
+	.app-shell {
+		display: block;
+	}
+
+	.topbar {
+		height: auto;
+		overflow: visible;
+		background: var(--color-bg);
+		border-right: 0;
+		border-bottom: 1px solid var(--topbar-border);
+	}
+
+	.topbar-inner {
+		flex-direction: row;
+		align-items: center;
+		min-height: 0;
+		padding: var(--space-2) var(--space-3);
+	}
+
+	.nav {
+		position: fixed;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: var(--z-sticky);
+		flex-direction: row;
+		justify-content: space-around;
+		gap: var(--space-1);
+		padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom));
+		background: var(--color-bg);
+		border-top: 1px solid var(--topbar-border);
+	}
+
+	.nav > :not(.nav__link--primary, .nav__more) {
+		display: none;
+	}
+
+	.nav__link,
+	.nav__more {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		min-height: 2.75rem;
+		padding: var(--space-2) var(--space-1);
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--topbar-fg);
+		font: inherit;
+		text-align: center;
+		cursor: pointer;
+	}
+
+	.nav__link.active {
+		box-shadow: inset 0 2px 0 var(--topbar-accent);
+	}
+
+	/* More: the whole nav as a sheet above the bar. */
+	.nav.nav--expanded {
+		flex-direction: column;
+		justify-content: flex-start;
+		max-height: 80vh;
+		overflow-y: auto;
+		box-shadow: var(--shadow-lg);
+	}
+
+	.nav.nav--expanded > * {
+		display: flex;
+		flex: none;
+		justify-content: flex-start;
+		text-align: left;
+	}
+
+	.nav.nav--expanded .nav__link,
+	.nav.nav--expanded .nav__activity {
+		min-height: 2.5rem;
+		padding: 0 var(--space-2);
+		align-items: center;
+	}
+
+	.nav.nav--expanded .nav__group {
+		padding: var(--space-2) var(--space-2) 0;
+	}
+
+	.nav.nav--expanded .nav__link.active {
+		box-shadow: inset 2px 0 0 var(--topbar-accent);
+	}
+
+	.nav.nav--expanded .nav__version {
+		order: 1;
+		padding: var(--space-2);
+	}
+
+	/* Close leads the sheet, so it is reachable without scrolling. */
+	.nav.nav--expanded .nav__more {
+		position: sticky;
+		top: calc(-1 * var(--space-1));
+		order: -1;
+		justify-content: center;
+		background: var(--color-bg);
+		border-bottom: 1px solid var(--topbar-border);
+		border-radius: 0;
+	}
+
+	main.container {
+		padding: var(--space-4) var(--space-3) calc(4.5rem + env(safe-area-inset-bottom));
+	}
 }
 
 /* Compact phone layout (DEV-419): less padding around the page leaves room for full-width cards. */
 .layout-compact main.container {
-	padding: var(--space-2);
-}
-
-.layout-compact .surface {
-	padding: var(--space-3);
+	padding-inline: var(--space-2);
 }
 
 /* Scan UI -------------------------------------------------------------- */
@@ -700,24 +864,6 @@ main {
 		grid-template-columns: 1fr;
 	}
 
-	.topbar-inner {
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-
-	.nav {
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		max-width: 100%;
-		/* keep the scrollbar unobtrusive while allowing horizontal paging */
-		scrollbar-width: thin;
-		-webkit-overflow-scrolling: touch;
-		padding-bottom: 2px;
-	}
-
-	.nav__link {
-		white-space: nowrap;
-	}
 }
 
 .scan-sidebar {
@@ -1157,4 +1303,39 @@ kbd {
 	line-height: 1.6;
 	text-align: center;
 	white-space: nowrap;
+}
+
+/* Status mark (DEV-1059): a small shape before a status name, from
+   view/utils/statusKind.ts. It always sits beside the name, so status never
+   depends on colour alone. */
+.status-mark {
+	flex: none;
+	display: inline-block;
+	box-sizing: border-box;
+	width: 0.7rem;
+	height: 0.7rem;
+	border: 1.5px solid currentColor;
+	border-radius: 50%;
+	color: var(--color-muted);
+}
+
+[data-kind='active'] > .status-mark {
+	color: var(--color-accent-strong);
+	background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+[data-kind='review'] > .status-mark {
+	color: var(--color-accent-strong);
+	box-shadow: inset 0 0 0 1.5px var(--color-bg), inset 0 0 0 4px currentColor;
+}
+
+[data-kind='blocked'] > .status-mark {
+	color: var(--color-danger-strong);
+	border-radius: 2px;
+	background: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%);
+}
+
+[data-kind='done'] > .status-mark {
+	color: var(--color-success-strong);
+	background: currentColor;
 }

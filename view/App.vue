@@ -1,94 +1,95 @@
 <template>
-  <header class="topbar">
-    <div class="topbar-inner container">
-      <div class="brand-group">
-        <a
-          class="brand"
-          :class="{ 'brand--custom': brandIsCustom }"
-          href="/"
-          :aria-label="`${appName} home`"
-          @click.prevent="go('/')"
-        >
-          <template v-if="branding.logo">
-            <img class="brand__logo brand__logo--custom brand__logo--light" :src="branding.logo" alt="" />
-            <img
-              class="brand__logo brand__logo--custom brand__logo--dark"
-              :src="branding.logoDark ?? branding.logo"
-              alt=""
-            />
-          </template>
-          <!-- A custom name without a logo pairs it with the LoTaR app icon. -->
-          <img v-else-if="branding.name" class="brand__logo brand__logo--icon" :src="appIcon" alt="" />
-          <template v-else>
-            <img class="brand__logo brand__logo--light" :src="logoLight" alt="" width="574" height="152" />
-            <img class="brand__logo brand__logo--dark" :src="logoDark" alt="" width="574" height="152" />
-          </template>
-          <span class="brand__name" :class="{ 'brand__name--visible': branding.name }">{{ appName }}</span>
-        </a>
-        <div class="topbar-actions">
-          <UiButton
-            variant="ghost"
-            type="button"
-            class="global-new-task"
-            data-testid="global-new-task"
-            aria-label="New task"
-            title="New task"
-            :disabled="taskPanelState.open"
-            @click="openGlobalNewTask"
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <a
+            class="brand"
+            :class="{ 'brand--custom': brandIsCustom }"
+            href="/"
+            :aria-label="`${appName} home`"
+            @click.prevent="go('/')"
           >
-            <IconGlyph name="plus" />
-            <span class="global-new-task__label">Task</span>
-          </UiButton>
-          <UiButton
-            v-if="showPaletteButton"
-            variant="ghost"
-            type="button"
-            class="palette-trigger"
-            data-testid="command-palette-trigger"
-            :aria-label="`Command palette (${paletteLabel})`"
-            :title="`Jump to a page, run a command or find a task (${paletteLabel})`"
-            @click="paletteOpen = true"
-          >
-            <IconGlyph name="search" />
-            <kbd class="palette-trigger__keys">{{ paletteLabel }}</kbd>
-          </UiButton>
+            <template v-if="branding.logo">
+              <img class="brand__logo brand__logo--custom brand__logo--light" :src="branding.logo" alt="" />
+              <img
+                class="brand__logo brand__logo--custom brand__logo--dark"
+                :src="branding.logoDark ?? branding.logo"
+                alt=""
+              />
+            </template>
+            <!-- A custom name without a logo pairs it with the LoTaR app icon. -->
+            <img v-else-if="branding.name" class="brand__logo brand__logo--icon" :src="appIcon" alt="" />
+            <template v-else>
+              <img class="brand__logo brand__logo--light" :src="logoLight" alt="" width="574" height="152" />
+              <img class="brand__logo brand__logo--dark" :src="logoDark" alt="" width="574" height="152" />
+            </template>
+            <span class="brand__name" :class="{ 'brand__name--visible': branding.name }">{{ appName }}</span>
+          </a>
+          <div class="topbar-actions">
+            <UiButton
+              variant="ghost"
+              type="button"
+              class="global-new-task"
+              data-testid="global-new-task"
+              aria-label="New task"
+              title="New task"
+              :disabled="taskPanelState.open"
+              @click="openGlobalNewTask"
+            >
+              <IconGlyph name="plus" />
+              <span class="global-new-task__label">Task</span>
+            </UiButton>
+            <UiButton
+              v-if="showPaletteButton"
+              variant="ghost"
+              type="button"
+              class="palette-trigger"
+              data-testid="command-palette-trigger"
+              :aria-label="`Command palette (${paletteLabel})`"
+              :title="`Jump to a page, run a command or find a task (${paletteLabel})`"
+              @click="paletteOpen = true"
+            >
+              <IconGlyph name="search" />
+              <kbd class="palette-trigger__keys">{{ paletteLabel }}</kbd>
+            </UiButton>
+          </div>
         </div>
+        <nav id="app-nav" ref="navElement" class="nav" :class="{ 'nav--expanded': navExpanded }" aria-label="Main">
+          <template v-for="item in navEntries" :key="item.path">
+            <span v-if="item.groupStart" class="nav__group" aria-hidden="true">{{ item.groupStart }}</span>
+            <a
+              class="nav__link"
+              :class="{ active: isActive(item), 'nav__link--primary': item.primary }"
+              :href="item.path"
+              :aria-current="isActive(item) ? 'page' : undefined"
+              @click.prevent="go(item.path)"
+            >
+              <span class="nav__label">{{ item.label }}</span>
+            </a>
+          </template>
+          <button type="button" class="nav__activity" @click="activityOpen = true">
+            <span class="nav__label">Activity</span>
+          </button>
+          <button
+            type="button"
+            class="nav__more"
+            :aria-expanded="navExpanded"
+            aria-controls="app-nav"
+            @click="navExpanded = !navExpanded"
+          >
+            {{ navExpanded ? 'Close' : 'More' }}
+          </button>
+          <small class="nav__version muted">LoTaR v{{ version }}</small>
+        </nav>
       </div>
-      <nav class="nav">
-        <a
-          v-for="item in visibleNavItems"
-          :key="item.path"
-          class="nav__link"
-          :class="{ active: isActive(item), 'nav__item--icon': item.icon }"
-          :href="item.path"
-          :aria-label="item.icon ? item.label : undefined"
-          :title="item.icon ? item.label : undefined"
-          @click.prevent="go(item.path)"
-        >
-          <IconGlyph v-if="item.icon" :name="item.icon" class="nav__icon" />
-          <span class="nav__label">{{ item.label }}</span>
-        </a>
-        <button
-          type="button"
-          class="nav__activity nav__item--icon"
-          aria-label="Activity"
-          title="Activity"
-          @click="activityOpen = true"
-        >
-          <IconGlyph name="activity" class="nav__icon" />
-          <span class="nav__label">Activity</span>
-        </button>
-      </nav>
-    </div>
-  </header>
-  <main class="container">
-    <div class="surface">
-      <router-view />
-    </div>
-  </main>
-  <footer class="container muted" style="padding: 16px">
-    <small>Local Task Repo · v{{ version }}</small>
-  </footer>
+    </header>
+    <main class="container">
+      <div class="surface">
+        <router-view />
+      </div>
+    </main>
+  </div>
   <TaskPanelHost />
   <FileViewer />
   <ToastHost />
@@ -192,11 +193,40 @@ function openGlobalNewTask() {
 }
 
 const { visibleTabs } = useNavTabs()
-// Preferences is shown as a gear icon on narrow screens (see `.nav__item--icon`).
-const visibleNavItems = computed<{ label: string; path: string; icon?: 'settings' }[]>(() => [
-  ...visibleTabs.value,
-  { label: 'Preferences', path: '/preferences', icon: 'settings' },
-])
+// DEV-1059: the nav is a sidebar on wide screens and a bottom bar on phones.
+// Links stay in NAV_TABS order; a group label precedes the first visible link
+// of each group. The phone bar shows the primary links plus More.
+const NAV_GROUP: Record<string, string> = {
+  '/': 'Work',
+  '/sprints': 'Work',
+  '/releases': 'Work',
+  '/boards': 'Work',
+  '/calendar': 'Work',
+  '/dependencies': 'Overview',
+  '/insights': 'Overview',
+  '/agents': 'Automation',
+  '/automations': 'Automation',
+  '/preferences': 'You',
+}
+const PRIMARY_PATHS = new Set(['/', '/boards', '/agents'])
+interface NavEntry {
+  label: string
+  path: string
+  primary: boolean
+  groupStart?: string
+}
+const navEntries = computed<NavEntry[]>(() => {
+  let previous = ''
+  return [...visibleTabs.value, { label: 'Preferences', path: '/preferences' }].map((item) => {
+    const group = NAV_GROUP[item.path] ?? 'Repository'
+    const entry: NavEntry = { label: item.label, path: item.path, primary: PRIMARY_PATHS.has(item.path) }
+    if (group !== previous) entry.groupStart = group
+    previous = group
+    return entry
+  })
+})
+const navExpanded = ref(false)
+const navElement = ref<HTMLElement | null>(null)
 
 function isActive(item: { path: string }) {
   const currentPath = route.path
@@ -204,11 +234,33 @@ function isActive(item: { path: string }) {
 }
 
 function go(path: string) {
+  navExpanded.value = false
   router.push(path)
 }
 
+// The phone More sheet closes on Escape and on a tap outside the nav.
+function closeNavOnEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape') navExpanded.value = false
+}
+function closeNavOnOutsideTap(event: PointerEvent) {
+  if (!(event.target instanceof Node) || !navElement.value?.contains(event.target)) {
+    navExpanded.value = false
+  }
+}
+function stopNavListeners() {
+  document.removeEventListener('keydown', closeNavOnEscape)
+  document.removeEventListener('pointerdown', closeNavOnOutsideTap)
+}
+watch(navExpanded, (open) => {
+  if (!open) return stopNavListeners()
+  document.addEventListener('keydown', closeNavOnEscape)
+  document.addEventListener('pointerdown', closeNavOnOutsideTap)
+})
+onUnmounted(stopNavListeners)
+
 watch(activityOpen, (open) => {
   if (open) {
+    navExpanded.value = false
     closeTaskPanel()
   }
 })
@@ -488,25 +540,15 @@ watch(
 </script>
 
 <style scoped>
-/* Global new-task button: pinned next to the brand so it never scrolls away
-   with the horizontally overflowing nav and stays reachable when nav tabs are
-   hidden by preference. Mobile collapses it to an icon-only button. */
+/* Brand, then the new-task and search buttons (DEV-1059): a column at the
+   top of the sidebar, a row in the phone top bar. The buttons sit outside
+   the nav so hiding tabs never hides them. */
 .brand-group {
   display: flex;
-  flex-shrink: 0;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
-}
-
-.nav {
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-.nav > * {
-  flex-shrink: 0;
 }
 
 .brand {
@@ -598,9 +640,16 @@ watch(
 }
 
 @media (max-width: 900px) {
+  .brand-group {
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
   .global-new-task {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.75rem;
+    height: 2.75rem;
     min-width: auto;
     padding: 0;
     gap: 0;
@@ -611,8 +660,8 @@ watch(
   }
 
   .palette-trigger {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.75rem;
+    height: 2.75rem;
     min-width: auto;
     padding: 0;
   }
@@ -620,56 +669,6 @@ watch(
   .palette-trigger__keys {
     display: none;
   }
-
-  /* Preferences and Activity become icons on narrow screens; the other
-     tabs keep their text. */
-  .nav__item--icon .nav__label {
-    display: none;
-  }
-
-  .nav__item--icon .nav__icon {
-    display: block;
-  }
-
-  .nav__item--icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
-  }
-}
-
-.nav__icon {
-  display: none;
-  width: 1.15rem;
-  height: 1.15rem;
-}
-
-/* Activity opens a drawer rather than a page, but looks like the tabs
-   (`.nav__link` in styles.css). */
-.nav__activity {
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-  color: var(--topbar-fg);
-  opacity: 0.85;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  white-space: nowrap;
-  transition:
-    color 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.nav__activity:hover {
-  opacity: 1;
-}
-
-.nav__activity:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 /* The two top-bar buttons sit closer together than the group gap: their own

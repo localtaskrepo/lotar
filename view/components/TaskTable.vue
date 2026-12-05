@@ -262,7 +262,12 @@
                     </div>
                   </template>
                   <template v-else-if="col === 'status'">
-                    <span class="status" :data-status="t.status">{{ t.status }}</span>
+                    <span
+                      class="status"
+                      :data-status="t.status"
+                      :data-kind="statusKind(t.status, t.task_state?.is_done)"
+                      ><span class="status-mark" aria-hidden="true"></span>{{ t.status }}</span
+                    >
                   </template>
                   <template v-else-if="col === 'priority'">
                     <span>{{ t.priority }}</span>
@@ -283,7 +288,7 @@
                     <span v-else class="muted">—</span>
                   </template>
                   <template v-else-if="col === 'tags'">
-                    <div class="row" style="gap: 6px; flex-wrap: wrap; align-items: center">
+                    <div class="row task-table__tags" :title="(t.tags || []).join(', ')">
                       <span v-for="tag in t.tags || []" :key="tag" class="tag" v-bind="tagAttrs(t.id, tag)">{{
                         tag
                       }}</span>
@@ -508,6 +513,7 @@ import UiButton from './UiButton.vue'
 import UiCard from './UiCard.vue'
 import { useCompactLayout } from '../composables/useCompactLayout'
 import type { ColKey } from '../composables/useColumns'
+import { statusKind } from '../utils/statusKind'
 
 const props = withDefaults(defineProps<TaskTableProps & { showToolbar?: boolean }>(), {
   showBulkControls: true,
@@ -917,8 +923,36 @@ tbody tr.is-recent {
 }
 
 .status {
-  color: var(--color-muted);
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-fg);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* DEV-1059: one line per task. Tags stay on the row's line and clip; the
+   full list is in the cell's tooltip and the task panel. */
+.task-table__tags {
+  gap: 6px;
+  flex-wrap: nowrap;
+  align-items: center;
+  max-width: 18rem;
+  overflow: hidden;
+}
+
+.task-table__tags .tag {
+  flex: none;
+}
+
+.task-table__cell--id {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.task-table__cell--id strong {
+  font-weight: 500;
 }
 
 .chip.small {
@@ -1096,7 +1130,7 @@ tbody tr.is-recent {
 .task-table__title-text {
   display: block;
   width: 100%;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-fg, var(--fg));
   white-space: nowrap;
   overflow: hidden;
@@ -1172,8 +1206,8 @@ tbody tr.is-recent {
   margin-left: 2px;
 }
 
-/* -- Compact phone rows (DEV-419): each task stacks into ID, status,
-   priority and actions, then the title, then the remaining fields. -- */
+/* -- Compact phone rows (DEV-419, DEV-1059): the title first, then ID,
+   status, priority and actions, then the remaining fields. -- */
 .task-table__sortbar {
   gap: var(--space-2, 0.5rem);
   margin-bottom: var(--space-2, 0.5rem);
@@ -1232,16 +1266,16 @@ tbody tr.is-recent {
 }
 
 .task-table--compact .task-table__cell--id {
-  order: 1;
+  order: 2;
   white-space: nowrap;
 }
 
 .task-table--compact .task-table__cell--status {
-  order: 2;
+  order: 3;
 }
 
 .task-table--compact .task-table__cell--priority {
-  order: 3;
+  order: 4;
 }
 
 .task-table--compact .actions-cell {
@@ -1249,11 +1283,22 @@ tbody tr.is-recent {
   margin-left: auto;
 }
 
+/* The ID line ends at the actions button; the other fields start a new line. */
+.task-table--compact tbody tr::after {
+  content: '';
+  order: 6;
+  flex-basis: 100%;
+}
+
 .task-table--compact .task-table__cell--title {
-  order: 10;
+  order: 1;
   flex-basis: 100%;
   min-width: 0;
-  font-weight: 600;
+  font-size: var(--text-md, 1rem);
+}
+
+.task-table--compact .task-table__tags {
+  max-width: 100%;
 }
 
 .task-table--compact .task-table__cell--title .task-table__title-text {

@@ -1200,9 +1200,10 @@ function hiddenFlatCount(col: BoardColumnDescriptor): number {
   return all.length <= limit ? 0 : all.length - limit
 }
 
+// DEV-1059: 220px keeps five lanes beside the sidebar at 1440 px wide.
 const gridStyle = computed(() => ({
   display: 'grid',
-  gridTemplateColumns: `repeat(${Math.max(boardLanes.value.length, 1)}, minmax(260px, 1fr))`,
+  gridTemplateColumns: `repeat(${Math.max(boardLanes.value.length, 1)}, minmax(220px, 1fr))`,
   gap: '12px',
 }))
 
@@ -1495,10 +1496,12 @@ onUnmounted(() => {
   max-width: 100%;
   padding-bottom: 4px;
 }
+/* DEV-1059: a lane is a tinted strip, not a box, so the cards are the only
+   boxes on the board. An over-limit lane still gets a visible border. */
 .column {
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius-base);
-  background: var(--bg);
+  background: color-mix(in oklab, var(--color-surface) 70%, var(--color-bg));
   min-height: 200px;
   display: flex;
   flex-direction: column;
@@ -1527,7 +1530,7 @@ onUnmounted(() => {
 .col-header {
   position: sticky;
   top: 0;
-  background: var(--bg);
+  background: color-mix(in oklab, var(--color-surface) 70%, var(--color-bg));
   padding: 8px;
   border-bottom: 1px solid var(--border);
   border-top-left-radius: var(--radius-base);
