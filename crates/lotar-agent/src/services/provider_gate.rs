@@ -80,7 +80,7 @@ fn limit_before(readings: &[UsageReading], provider: &str, since: &str, threshol
 /// account and window, has room again; the provider was reset by hand or
 /// early. Each tasks folder lifts its own on its next look.
 pub fn lifted_providers(tasks_dir: &Path, pauses: &[QueuePause]) -> HashSet<String> {
-    if !pauses.iter().any(|pause| pause.reason == PauseReason::Usage && !pause.gate) {
+    if !pauses.iter().any(|pause| pause.reason == PauseReason::Usage && !pause.gate && pause.function.is_none()) {
         return HashSet::new();
     }
     lifted_from(&crate::services::provider_usage::readings().unwrap_or_default(), pauses, room_threshold(tasks_dir), Timestamp::now())
@@ -100,7 +100,8 @@ fn lifted_from(readings: &[UsageReading], pauses: &[QueuePause], threshold: u8, 
     let read_at = |reading: &UsageReading| reading.read_at.parse::<Timestamp>().ok();
     pauses
         .iter()
-        .filter(|pause| pause.reason == PauseReason::Usage && !pause.gate)
+        // A quota function's hold is the operator's: no reading lifts it (DEV-1010).
+        .filter(|pause| pause.reason == PauseReason::Usage && !pause.gate && pause.function.is_none())
         .filter_map(|pause| {
             let provider = pause.provider.as_deref()?;
             let Some(limit) = pause.limit.clone().or_else(|| limit_before(readings, provider, &pause.since, threshold, now)) else {
@@ -177,6 +178,7 @@ fn holds_from(readings: &[UsageReading], threshold: u8, now: Timestamp) -> Vec<Q
             recheck_at: None,
             limit: None,
             limit_read: true,
+            function: None,
         })
         .collect();
     holds.sort_by(|a, b| a.provider.cmp(&b.provider));
@@ -467,6 +469,7 @@ mod tests {
             recheck_at: None,
             limit,
             limit_read: true,
+            function: None,
         }
     }
 

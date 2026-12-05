@@ -155,7 +155,7 @@ pub enum AgentQueueAction {
     },
     /// Start the queue worker for the waiting tickets without queueing a job
     Resume,
-    /// Set provider usage holds together before dispatch resumes
+    /// Set provider usage holds together before dispatch resumes, or hold one quota function's jobs on a provider
     Hold {
         /// Provider name for the single-provider form (for example claude or codex)
         #[arg(required_unless_present = "holds", requires = "until")]
@@ -163,6 +163,12 @@ pub enum AgentQueueAction {
         /// RFC 3339 deadline; a current or past time releases the hold
         #[arg(long, requires = "provider")]
         until: Option<String>,
+        /// Hold only the jobs of this quota function (a profile's quota_function) on the provider
+        #[arg(long, requires = "provider")]
+        function: Option<String>,
+        /// Why the provider or function is held, shown with the hold and in each held job's wait reason
+        #[arg(long, requires = "provider")]
+        reason: Option<String>,
         /// Provider and RFC 3339 deadline; repeat for each provider in the batch
         #[arg(long = "hold", value_names = ["PROVIDER", "RFC3339"], num_args = 2, conflicts_with_all = ["provider", "until"])]
         holds: Vec<String>,

@@ -5,11 +5,24 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T01:25:25.111929+00:00
-modified: 2026-12-05T23:37:50.473781+00:00
+modified: 2026-12-06T02:48:26.787312+00:00
 relationships:
   related:
   - DEV-962
   - DEV-1037
+comments:
+- date: 2026-12-06T02:48:26.787312+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: `git merge --ff-only agent/DEV-1043` in the main checkout refused: hint: Diverging branches can't be fast-forwarded, you need to either:\nhint:\nhint: \tgit merge --no-ff\nhint:\nhint: or:\nhint:\nhint: \tgit rebase\nhint:\nhint: Disable this message with \"git config set advice.diverging false\"\nfatal: Not possible to fast-forward, aborting..\n\n- Rebased `agent/DEV-1043` onto `main` (`8f91ad88c5ed`): `bda5fb129c12`\n- Waited 112 min for the machine's check lock, held by the merge agent of LOCA-899 (job job-20261205T183746.732Z-5, pid 47486), since 18:37 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1043` onto `main` (`9b72f29651a8`): `bac1d2701bef`\n- Waited 125 min for the machine's check lock, held by lotar's merge checks of STD-491 in /Users/mallox/Development/.lotar-worktrees/standards/STD-491 (pid 95531), since 19:50 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1043` onto `main` (`496db2803019`): `10295187264f`\n- Waited 170 min for the machine's check lock, held by lotar's merge checks of STD-491 in /Users/mallox/Development/.lotar-worktrees/standards/STD-491 (pid 95531), since 21:46 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A9969c6963d14277eaf81d94c689df536348bf5dccd1d1e4e6574f943996af430
 description: |-
@@ -58,3 +71,7 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-06T02:48:26.787312+00:00
+  actor: automation
+  changes:
+  - field: comment_added

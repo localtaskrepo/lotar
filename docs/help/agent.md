@@ -18,6 +18,7 @@ LoTaR runs agent CLIs (Claude Code, Codex CLI, Copilot CLI, T3 Code and the othe
 - `lotar agent list-running [--all]` — list the running jobs of this tasks directory, or with `--all` those of every tasks directory on this machine (see [Jobs in other processes](#jobs-in-other-processes))
 - `lotar agent list-jobs [-n <LIMIT>]` — list job logs from disk. Each open [pause](#paused-queue) of the queue is named first (`pauses` in JSON). With `--format json` a job that waited in the queue has `queued_at`, when it was queued (also in `agent status`, `GET /api/jobs`); in a job log `created_at` is when it left the queue, `started_at` when its agent started, so `started_at - queued_at` is its whole wait. A job that `lotar serve` held as queued (a full slot, a memory or disk hold, a paused queue) keeps `created_at` equal to `queued_at` in that server's own record (`GET /api/jobs`, the Agents page), also once it runs and ends; its log, and with it `list-jobs` and the other processes, has the time it started
 - `lotar agent queue hold <PROVIDER> --until <RFC3339>` or `lotar agent queue hold --hold <PROVIDER> <RFC3339> --hold <PROVIDER> <RFC3339>` — set or replace [provider usage holds](#provider-usage-holds) in one step. Use a current or past time to release it early. With `--format json` it returns the same queue overview as `POST /api/agent-queue/hold`
+- `lotar agent queue hold <PROVIDER> --function <NAME> --until <RFC3339> [--reason <TEXT>]` — set, replace or (with a current or past time) release the hold of one [quota function](#quota-function-holds) on the provider, leaving its other functions and the provider's own hold as they are
 - `lotar agent queue holds` — list the [memory gate](#memory-gate)'s holds, oldest first: `since`, `until` (`now` for the hold in effect), `minutes` and the reason. JSON: `holds`, each with `reason`, `since`, `until` and `seconds`
 - `lotar agent check [--status <value>] [--assignee <handle>]`
 - `lotar agent worktree list` — list agent worktrees
@@ -356,7 +357,34 @@ agents:
 
 Review profiles and tickets in `Review` or `Reviewing` keep their provider while its hold ends within a day: a review waits for a short hold rather than lose its reviewer. A hold that ends more than a day from now moves a queued review to the profile's fallback at the queue worker's next round. A headless review paused on its provider's usage limit, with a reset more than a day away, moves too, with no hold set. A `t3` job paused on a usage limit keeps its thread, as T3 Code resumes its turn at the reset. Jobs whose rule or request explicitly sets a provider keep that provider, and their log names no fallback. Retries that only make a commit keep their original settings. A job that runs on its fallback says so in its log: `Runs on @<profile>'s usage fallback, <provider> with <model>, … <provider> is held.` A job on the alternate provider that stops on that provider's usage limit retries on the profile's usual route, in a fresh thread, with no `not_before`; it also keeps this after a process takeover. LoTaR settles the alternate provider's T3 Code thread first, so T3 Code doesn't resume its turn at the reset. If the thread can't be settled, the job waits for the reset in that thread as before. The retry starts on the regular provider once that one's hold ends. It goes to the alternate provider again only after the alternate's reset, while the regular provider is still held. Other jobs on the alternate provider aren't held.
 
-`lotar agent queue` and the Agents page list open usage holds and show the hold in each affected entry's `waits_for`. CLI JSON and `GET /api/jobs` expose the open deadlines in `provider_holds` (in `queue` for the API), one per provider: when a saved hold and the [provider gate](#provider-gate)'s overlap, the one that lasts longer (the queue applies both). `pauses` in CLI JSON also includes the holds as `reason: usage`, with their deadline in `next_try_at`, their next check in `recheck_at` the reading they wait for in `limit` (`account`, `window`, `read_at`) once set, and `limit_read: true` when the hold looked for that reading as it was saved ([provider gate](#provider-gate)).
+`lotar agent queue` and the Agents page list open usage holds and show the hold in each affected entry's `waits_for`. CLI JSON and `GET /api/jobs` expose the open deadlines in `provider_holds` (in `queue` for the API), one per provider and one per held [quota function](#quota-function-holds): when a saved provider hold and the [provider gate](#provider-gate)'s overlap, the one that lasts longer (the queue applies both). `pauses` in CLI JSON also includes the holds as `reason: usage`, with their deadline in `next_try_at`, their next check in `recheck_at` the reading they wait for in `limit` (`account`, `window`, `read_at`) once set, and `limit_read: true` when the hold looked for that reading as it was saved ([provider gate](#provider-gate)).
+
+### Quota function holds
+
+A provider's limit can be shared out between groups of work, its quota functions, and one group held while the others, and the owner's own work, keep their access. A profile names the function its jobs spend the limit for:
+
+```yaml
+agents:
+  research:
+    runner: t3
+    provider: claudeAgent
+    model: sonnet
+    quota_function: research
+```
+
+Hold that function's Claude jobs until a deadline, with the reason shown to whoever looks at the queue:
+
+```sh
+lotar agent queue hold claude --function research --until 2026-12-08T00:00:00Z --reason "research share of the weekly limit spent"
+lotar agent queue hold claude --function research --until 2000-01-01T00:00:00Z   # release it early: any past time
+```
+
+or send `POST /api/agent-queue/hold` with `{"provider":"claude","function":"research","until":"2026-12-08T00:00:00Z","reason":"…"}` (also as one of `holds` in a batch).
+
+- **Classification.** A job is classified under its profile's `quota_function` when it is queued (or started directly), and keeps it: across restarts of the queue and the server, in its retries (a paused job's, a usage-limit retry, a commit retry) and when it moves to its profile's usage fallback, also once the profile's `quota_function` changes. An entry an older lotar queued has none: it takes its profile's `quota_function` at dispatch. A profile without `quota_function`, a bare runner (`agent run --runner`) and work outside the queue have no function: no function hold applies to them, only provider holds. Names are letters, digits, `-`, `_` and `.`, up to 64, and compare without case (`Research` is `research`).
+- **The hold.** Each provider and function has one hold, apart from the provider's own [usage hold](#provider-usage-holds) and from the other functions' holds: setting, replacing or releasing one leaves the others as they are. Setting it again replaces its deadline and, when given, its reason (300 characters at most). The hold ends at its deadline or its release, never on a usage reading or a recheck, and grants no held job a try. If any update in a call is invalid (a deadline that isn't RFC 3339, a bad name, a provider or function twice) or the hold can't be saved, every hold stays as it was.
+- **Dispatch.** The queue worker, `lotar serve`'s queue and direct starts (`agent run`, `POST /api/jobs`) check the same gate on the provider the job would run on. A held job waits in the queue, with its place and attempts, until the hold ends; an API job held so is stored in the shared queue. A job of the function on a profile with a `usage_fallback` moves there as for a provider hold, unless the fallback's provider holds that function (or is held) too. The provider's other limits apply as before: its own usage hold, the [provider gate](#provider-gate)'s slots and threshold, and login pauses.
+- **What shows.** `lotar agent queue` prints `holding claude for quota function research until <deadline> (since <start>): <reason>`, and each held entry's `waits_for` says `waiting for the claude research quota hold until <deadline>: <reason>`. `provider_holds` (CLI JSON, `GET /api/jobs` and the hold's answer) lists one hold per provider and per function, with `function` and `reason`; `pauses` in CLI JSON has them as `reason: usage` with `function`. The holds are saved in the queue's holds file under `function_holds`, which a lotar before this one doesn't read: it neither applies them nor holds the whole provider for them.
 
 ### Provider gate
 

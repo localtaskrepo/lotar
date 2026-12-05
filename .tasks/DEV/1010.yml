@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T23:13:23.225261+00:00
-modified: 2026-12-06T01:09:06.303462+00:00
+modified: 2026-12-06T03:44:21.126043+00:00
 relationships:
   depends_on:
   - DEV-987
@@ -149,6 +149,9 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-06T03:44:21.126043+00:00
+  author: automation
+  text: Waited 157 min for the machine's check lock, held by lotar's merge checks of QIS-291 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-291 (pid 95057), since 22:38 UTC; the merge agent starts now.
 references:
 - link: https://standards.pyxzl.net/task/STD-502
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A5e3e5df9240af0b7ec143e4c597e045dd8cf3b4a169c7a3e95a1d7b9ad5c767b
@@ -398,3 +401,7 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1085"]}'
+- at: 2026-12-06T03:44:21.126043+00:00
+  actor: automation
+  changes:
+  - field: comment_added

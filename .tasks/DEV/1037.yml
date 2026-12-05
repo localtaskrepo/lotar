@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T21:17:19.350070+00:00
-modified: 2026-12-06T02:27:20.093110+00:00
+modified: 2026-12-06T02:41:29.729759+00:00
 relationships:
   depends_on:
   - DEV-1057
+  - DEV-1072
   related:
   - DEV-721
   - DEV-1048
@@ -25,6 +26,8 @@ relationships:
   - DEV-949
   - DEV-1043
   - DEV-968
+  - DEV-1027
+  - DEV-970
 comments:
 - date: 2026-12-04T21:39:02.278930+00:00
   author: claude
@@ -196,6 +199,34 @@ comments:
 - date: 2026-12-06T02:27:20.093110+00:00
   author: automation
   text: Waited 170 min for the machine's check lock, held by lotar's merge checks of QIS-260 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-260 (pid 95057), since 21:38 UTC; the merge agent starts now.
+- date: 2026-12-06T02:35:34.476645+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1037 is on main as `81d6ddd7e`.
+
+    - Main had moved on again (`3251353ed`: DEV-970, DEV-1027): rebased `agent/DEV-1037` to `d32662440`, no conflicts; `npm ci` ok.
+    - Reran all checks on the rebased commit: `npm run -s lint:agent`, `npm run -s test:agent` (nextest 2905 passed), `npm run -s smoke` (421 passed): all passed.
+    - `git merge --ff-only agent/DEV-1037` in the main checkout; the pending `.tasks` changes were amended into it (`81d6ddd7e`).
+    - No rules or config changed: `lotar trust` not needed.
+    - Pushed `3251353ed..81d6ddd7e` to `origin/main`; main checkout clean.
+  report:
+    commits:
+    - hash: 81d6ddd7e
+      what: restore or refuse half-deleted worktrees at job start; no mass-deletion commit at job end
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T02:38:27.181009+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-1037` is in `main` already.
+- date: 2026-12-06T02:41:29.729759+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd20c3ce1fbfc02dbbe5d7b158bb5da1854cf53da8578bea87dc93250e1a583
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A547de5db12f56bed835d01dd9a62a0ecc19df0ad2c3703e9d48580ecea3d6678
@@ -223,6 +254,8 @@ description: |-
   - [ ] Job end, successful job leaves a mass deletion uncommitted: LoTaR commits nothing, the job fails (`The agent left <n> tracked files deleted and uncommitted …`) and `job_failed` rules hand the ticket back (HelpNeeded, reporter). An agent's own commit of a large deletion is unaffected.
   - [ ] `docs/help/agent.md` describes both.
   - [ ] Tests: unit tests for restore / under threshold / refusal; integration test where a job deletes 150 files and the ticket goes HelpNeeded with nothing committed (fails without the fix).
+tags:
+- live-pending
 history:
 - at: 2026-12-04T21:17:20.888743+00:00
   actor: claude
@@ -508,6 +541,34 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1043","DEV-968"]}'
 - at: 2026-12-06T02:27:20.093110+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T02:35:34.476645+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T02:35:35.006596+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1027","DEV-970"]}'
+- at: 2026-12-06T02:35:39.808267+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-06T02:38:27.181009+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T02:41:27.319071+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T02:41:29.729759+00:00
   actor: automation
   changes:
   - field: comment_added

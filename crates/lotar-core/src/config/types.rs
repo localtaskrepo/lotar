@@ -308,6 +308,12 @@ pub struct AgentProfileDetail {
     /// Alternate T3 provider and model for jobs waiting on a timed usage hold.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub usage_fallback: Option<AgentUsageFallback>,
+    /// The quota function the profile's jobs spend their provider's limit
+    /// for, such as `research` (DEV-1010): a hold set for that function
+    /// (`lotar agent queue hold claude --function research`) holds them and
+    /// no other job. Unset: no function hold applies to them.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub quota_function: Option<String>,
     /// `continue` runs the job in the ticket's session of this profile.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub session: Option<AgentSession>,

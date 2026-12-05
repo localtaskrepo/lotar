@@ -3,7 +3,9 @@ use super::*;
 pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("POST", "/api/jobs", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let payload: crate::api_types::AgentJobCreateRequest = try_response!(parse_body(req));
+        let mut payload: crate::api_types::AgentJobCreateRequest = try_response!(parse_body(req));
+        // The profile classifies the job, not the caller (DEV-1010).
+        payload.quota_function = None;
 
         match crate::services::agent_job_service::AgentJobService::start_api_job(payload, &resolver) {
             Ok(job) => ok_json(201, json!({"data": {"job": job}})),
@@ -157,14 +159,15 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("POST", "/api/agent-queue/hold", |req: &HttpRequest| {
         use crate::api_types::AgentProviderHoldsRequest;
-        use crate::services::agent_queue_service::AgentQueueService;
+        use crate::services::agent_queue_service::{AgentQueueService, HoldUpdate};
         let resolver = try_response!(resolve_tasks_dir());
-        let result = match try_response!(parse_body(req)) {
-            AgentProviderHoldsRequest::Single { provider, until } => AgentQueueService::hold_provider(&resolver.path, &provider, &until),
+        let updates = match try_response!(parse_body(req)) {
+            AgentProviderHoldsRequest::Single { provider, until, function, reason } => vec![HoldUpdate { provider, until, function, reason }],
             AgentProviderHoldsRequest::Batch { holds } => {
-                AgentQueueService::hold_providers(&resolver.path, holds.iter().map(|hold| (hold.provider.as_str(), hold.until.as_str())))
+                holds.into_iter().map(|hold| HoldUpdate { provider: hold.provider, until: hold.until, function: hold.function, reason: hold.reason }).collect()
             }
         };
+        let result = AgentQueueService::set_holds(&resolver.path, updates);
         if let Err(err) = result {
             return bad_request(err.to_string());
         }

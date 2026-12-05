@@ -59,6 +59,10 @@ enum QueueSidecar {
         holds: Vec<QueuePause>,
         // Ticket ID, then enqueue time: v0.16.3 preserves both on a move.
         job_ids: BTreeMap<String, BTreeMap<String, String>>,
+        /// Quota function holds (DEV-1010), apart from `holds`: a build
+        /// before them would read one as its whole provider's hold.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        function_holds: Vec<QueuePause>,
     },
 }
 
@@ -105,6 +109,9 @@ pub struct JobScope {
     pub commits: bool,
     /// The profile's provider, else its runner.
     pub provider: String,
+    /// The quota function the job spends its provider's limit for
+    /// (DEV-1010): only a hold for it, or its provider's, holds the job.
+    pub function: Option<String>,
 }
 
 /// A pause of the queue: a job failed on something every job like it
@@ -150,6 +157,11 @@ pub struct QueuePause {
     /// reading shows the limit.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub limit_read: bool,
+    /// The quota function a usage hold applies to (DEV-1010): it holds
+    /// only the jobs of that function on its provider, until its deadline
+    /// or its release. Unset: every job on the provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub function: Option<String>,
 }
 
 /// The reading a saved usage hold waits for: its account, window and time.
@@ -178,7 +190,7 @@ impl QueuePause {
                 .as_deref()
                 .and_then(|at| time::parse_rfc3339(at).ok())
                 .or_else(|| time::parse_rfc3339(&self.since).ok().and_then(|since| since.checked_add(USAGE_RECHECK).ok()));
-            return !self.gate && recheck.is_some_and(|at| at <= now);
+            return !self.gate && self.function.is_none() && recheck.is_some_and(|at| at <= now);
         }
         time::parse_rfc3339(&self.next_try_at).ok().is_none_or(|at| at <= now)
     }
@@ -202,11 +214,20 @@ impl QueuePause {
         if self.reason != PauseReason::Usage {
             return None;
         }
-        Some(AgentProviderHold { provider: self.provider.clone()?, since: self.since.clone(), until: self.next_try_at.clone() })
+        Some(AgentProviderHold {
+            provider: self.provider.clone()?,
+            function: self.function.clone(),
+            reason: (!self.gate && !self.message.is_empty()).then(|| self.message.clone()),
+            since: self.since.clone(),
+            until: self.next_try_at.clone(),
+        })
     }
 
     pub fn waits_for(&self) -> String {
         if let Some(hold) = self.provider_hold() {
+            if let Some(function) = &hold.function {
+                return format!("waiting for the {} {function} quota hold until {}: {}", hold.provider, hold.until, self.message);
+            }
             let why = if self.gate { format!(": {}", self.message) } else { String::new() };
             return format!("waiting for the {} usage hold until {}{why}", hold.provider, hold.until);
         }
@@ -235,6 +256,9 @@ impl QueuePause {
         match self.reason {
             PauseReason::Signing => "the jobs that commit".to_string(),
             PauseReason::Disk => "every job".to_string(),
+            PauseReason::Usage if self.function.is_some() => {
+                format!("the {} jobs on {}", self.function.as_deref().unwrap_or_default(), self.provider.as_deref().unwrap_or("its provider"))
+            }
             PauseReason::Auth | PauseReason::Usage => format!("the jobs on {}", self.provider.as_deref().unwrap_or("its provider")),
         }
     }
@@ -245,7 +269,11 @@ impl QueuePause {
             PauseReason::Disk => true,
             PauseReason::Signing => scope.commits,
             PauseReason::Auth => self.provider.as_deref() == Some(scope.provider.as_str()),
-            PauseReason::Usage => !self.expired() && (self.provider.as_deref() == Some(scope.provider.as_str()) || scope.provider == "t3"),
+            PauseReason::Usage => {
+                !self.expired()
+                    && (self.provider.as_deref() == Some(scope.provider.as_str()) || scope.provider == "t3")
+                    && self.function.as_ref().is_none_or(|function| scope.function.as_ref() == Some(function))
+            }
         }
     }
 
@@ -258,6 +286,9 @@ impl QueuePause {
     /// One line for `agent queue` and `agent list-jobs`.
     pub fn summary(&self) -> String {
         if let Some(hold) = self.provider_hold() {
+            if let Some(function) = &hold.function {
+                return format!("holding {} for quota function {function} until {} (since {}): {}", hold.provider, hold.until, hold.since, self.message);
+            }
             return format!("holding {} for usage until {} (since {})", hold.provider, hold.until, hold.since);
         }
         format!(
@@ -402,6 +433,12 @@ pub struct AgentQueueEntry {
     /// the ticket went done, so a later closure stops it again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub queued_on_done: Option<String>,
+    /// The quota function the entry was classified under when it was
+    /// queued (DEV-1010), kept across restarts, retries and a move to its
+    /// usage fallback. An entry without one, also one an older lotar
+    /// queued, takes its profile's `quota_function` at dispatch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quota_function: Option<String>,
 }
 
 /// A moved entry and its place in the queue, from 1.
@@ -499,6 +536,7 @@ impl AgentQueueEntry {
             t3_default: None,
             ticket_created: None,
             queued_on_done: None,
+            quota_function: quota_function_of(req.quota_function.as_deref()),
         }
     }
 
@@ -524,8 +562,42 @@ impl AgentQueueEntry {
             provider: self.provider.clone(),
             session: self.session,
             thread_name: self.thread_name.clone(),
+            quota_function: self.quota_function.clone(),
         }
     }
+}
+
+/// One update of [`AgentQueueService::set_holds`]: hold `provider`, or only
+/// its jobs of quota `function` (DEV-1010), until `until` (RFC 3339); a
+/// current or past deadline releases the hold.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HoldUpdate {
+    pub provider: String,
+    pub function: Option<String>,
+    pub until: String,
+    pub reason: Option<String>,
+}
+
+impl HoldUpdate {
+    pub fn provider(provider: &str, until: &str) -> Self {
+        Self { provider: provider.to_string(), until: until.to_string(), ..Self::default() }
+    }
+}
+
+/// A quota function's name, trimmed and lowercase: letters, digits, `-`,
+/// `_` and `.`, at most 64 characters (DEV-1010).
+pub fn validate_quota_function(function: &str) -> LoTaRResult<String> {
+    let function = function.trim();
+    if function.is_empty() || function.len() > 64 || !function.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')) {
+        return Err(LoTaRError::ValidationError(format!("Invalid quota function '{function}': use 1 to 64 letters, digits, '-', '_' or '.'")));
+    }
+    Ok(function.to_ascii_lowercase())
+}
+
+/// A profile's or request's quota function as holds compare it: trimmed and
+/// lowercase; blank is none (DEV-1010).
+pub(crate) fn quota_function_of(function: Option<&str>) -> Option<String> {
+    function.map(str::trim).filter(|function| !function.is_empty()).map(str::to_ascii_lowercase)
 }
 
 pub struct AgentQueueService;
@@ -959,6 +1031,7 @@ impl AgentQueueService {
                     recheck_at: None,
                     limit: None,
                     limit_read: false,
+                    function: None,
                 },
             };
             state.pending.retain(|item| !same_entry(item, retry));
@@ -977,47 +1050,82 @@ impl AgentQueueService {
 
     /// Set or release all the supplied usage holds in one queue transaction.
     pub fn hold_providers<'a>(tasks_dir: &Path, updates: impl IntoIterator<Item = (&'a str, &'a str)>) -> LoTaRResult<()> {
+        Self::set_holds(tasks_dir, updates.into_iter().map(|(provider, until)| HoldUpdate::provider(provider, until)).collect())
+    }
+
+    /// Set, replace or release usage holds in one queue transaction: a
+    /// provider's, or one quota function's on a provider (DEV-1010). Each
+    /// provider and function is one hold, apart from the others. Nothing is
+    /// written unless every update is valid, so a failed update leaves the
+    /// holds as they were.
+    pub fn set_holds(tasks_dir: &Path, updates: Vec<HoldUpdate>) -> LoTaRResult<()> {
         let mut deadlines = BTreeMap::new();
-        for (provider, until) in updates {
-            let provider = provider.trim();
+        for update in updates {
+            let provider = update.provider.trim();
             crate::services::agent_runner::validate_run_setting("provider", provider)?;
-            let provider = crate::services::agent_job_service::canonical_provider(provider);
-            let until = time::parse_rfc3339(until).map_err(|_| LoTaRError::ValidationError("The hold deadline must be an RFC 3339 timestamp".to_string()))?;
-            if deadlines.insert(provider, until).is_some() {
-                return Err(LoTaRError::ValidationError(format!("Duplicate provider in hold request: {provider}")));
+            let provider = crate::services::agent_job_service::canonical_provider(provider).to_string();
+            let function = update.function.as_deref().map(validate_quota_function).transpose()?;
+            let until = time::parse_rfc3339(update.until.trim())
+                .map_err(|_| LoTaRError::ValidationError("The hold deadline must be an RFC 3339 timestamp".to_string()))?;
+            let reason = update.reason.as_deref().map(str::trim).filter(|reason| !reason.is_empty()).map(str::to_string);
+            if reason.as_ref().is_some_and(|reason| reason.chars().count() > 300) {
+                return Err(LoTaRError::ValidationError("The hold reason must be at most 300 characters".to_string()));
+            }
+            let key = (provider, function);
+            if deadlines.insert(key.clone(), (until, reason)).is_some() {
+                return Err(LoTaRError::ValidationError(match key {
+                    (provider, Some(function)) => format!("Duplicate quota function in hold request: {provider} {function}"),
+                    (provider, None) => format!("Duplicate provider in hold request: {provider}"),
+                }));
             }
         }
         if deadlines.is_empty() {
             return Err(LoTaRError::ValidationError("Supply at least one provider usage hold".to_string()));
         }
 
-        // The reading each hold waits for, read before the queue's lock.
-        let limits: HashMap<&str, Option<HoldLimit>> =
-            deadlines.keys().map(|provider| (*provider, crate::services::provider_gate::hold_limit(tasks_dir, provider))).collect();
+        // The reading each provider's hold waits for, read before the
+        // queue's lock. A function hold is the operator's: only its
+        // deadline or its release ends it.
+        let limits: HashMap<&str, Option<HoldLimit>> = deadlines
+            .keys()
+            .filter(|(_, function)| function.is_none())
+            .map(|(provider, _)| (provider.as_str(), crate::services::provider_gate::hold_limit(tasks_dir, provider)))
+            .collect();
         let pending = {
             let (mut file, queue_path) = lock_queue(tasks_dir)?;
             let mut state = load_state(&mut file, tasks_dir)?;
             let now = jiff::Timestamp::now();
-            for (provider, until) in deadlines {
-                let open = state.pauses.iter().position(|pause| PauseReason::Usage.joins(Some(provider), pause)).map(|index| state.pauses.remove(index));
-                if until > now {
+            for ((provider, function), (until, reason)) in &deadlines {
+                let open = state
+                    .pauses
+                    .iter()
+                    .position(|pause| pause.reason == PauseReason::Usage && pause.provider.as_ref() == Some(provider) && &pause.function == function)
+                    .map(|index| state.pauses.remove(index));
+                if *until > now {
                     // A held job's try that hit the limit again keeps the
                     // hold's next recheck (DEV-987).
-                    let (since, trying, recheck_at, open_limit) =
-                        open.map_or_else(|| (now.to_rfc3339(), None, None, None), |pause| (pause.since, pause.trying, pause.recheck_at, pause.limit));
+                    let (since, trying, recheck_at, open_limit, open_message) = open.map_or_else(
+                        || (now.to_rfc3339(), None, None, None, None),
+                        |pause| (pause.since, pause.trying, pause.recheck_at, pause.limit, Some(pause.message)),
+                    );
+                    let message = reason.clone().or(open_message).unwrap_or_else(|| match function {
+                        Some(function) => format!("{provider} {function} quota hold"),
+                        None => format!("{provider} usage hold"),
+                    });
                     state.pauses.push(QueuePause {
                         reason: PauseReason::Usage,
-                        provider: Some(provider.to_string()),
-                        message: format!("{provider} usage hold"),
+                        provider: Some(provider.clone()),
+                        message,
                         since,
                         next_try_at: until.to_rfc3339(),
                         job_id: String::new(),
                         ticket_id: String::new(),
                         trying,
                         gate: false,
-                        recheck_at,
-                        limit: limits.get(provider).cloned().flatten().or(open_limit),
+                        recheck_at: recheck_at.filter(|_| function.is_none()),
+                        limit: if function.is_some() { None } else { limits.get(provider.as_str()).cloned().flatten().or(open_limit) },
                         limit_read: true,
+                        function: function.clone(),
                     });
                 }
             }
@@ -1715,6 +1823,11 @@ fn ticket_priority(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
 /// the pinned ones that were after it then (DEV-964).
 fn place(tasks_dir: &Path, pending: &mut Vec<AgentQueueEntry>, mut entry: AgentQueueEntry) {
     entry.taken_by = None;
+    // Classified once, as it is queued: the entry keeps the function across
+    // restarts and retries though its profile changes (DEV-1010).
+    if entry.quota_function.is_none() {
+        entry.quota_function = crate::services::agent_job_service::profile_quota_function(tasks_dir, &entry.request());
+    }
     let (before, after) = std::mem::take(&mut entry.taken_between);
     let latest = after.iter().filter_map(|key| pending.iter().position(|item| item.pinned && entry_key(item) == *key)).min().unwrap_or(pending.len());
     if entry.pinned {
@@ -2101,7 +2214,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
 fn with_gate_holds(tasks_dir: &Path, mut open: Vec<QueuePause>) -> Vec<QueuePause> {
     for hold in crate::services::provider_gate::usage_holds(tasks_dir) {
         let until = |pause: &QueuePause| time::parse_rfc3339(&pause.next_try_at).ok();
-        let saved = |pause: &QueuePause| pause.reason == PauseReason::Usage && pause.provider == hold.provider;
+        let saved = |pause: &QueuePause| pause.reason == PauseReason::Usage && pause.provider == hold.provider && pause.function.is_none();
         if open.iter().any(|pause| saved(pause) && until(pause) >= until(&hold)) {
             continue;
         }
@@ -2114,11 +2227,11 @@ fn with_gate_holds(tasks_dir: &Path, mut open: Vec<QueuePause>) -> Vec<QueuePaus
 }
 
 /// `pauses` with one usage hold per provider, the first: the one that
-/// lasts ([`with_gate_holds`]). For the CLI and API; dispatch applies all
-/// (DEV-987).
+/// lasts ([`with_gate_holds`]), and each quota function's hold (DEV-1010).
+/// For the CLI and API; dispatch applies all (DEV-987).
 fn one_hold_per_provider(pauses: Vec<QueuePause>) -> Vec<QueuePause> {
     let mut held = HashSet::new();
-    pauses.into_iter().filter(|pause| pause.reason != PauseReason::Usage || held.insert(pause.provider.clone())).collect()
+    pauses.into_iter().filter(|pause| pause.reason != PauseReason::Usage || held.insert((pause.provider.clone(), pause.function.clone()))).collect()
 }
 
 fn entry_project(entry: &AgentQueueEntry) -> Option<String> {
@@ -2235,7 +2348,9 @@ fn load_state(file: &mut File, tasks_dir: &Path) -> LoTaRResult<AgentQueueState>
         let sidecar = serde_json::from_slice(&sidecar).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
         let holds = match sidecar {
             QueueSidecar::Holds(holds) => holds,
-            QueueSidecar::HoldsAndJobs { holds, job_ids } => {
+            QueueSidecar::HoldsAndJobs { mut holds, job_ids, function_holds } => {
+                holds.retain(|hold| hold.function.is_none());
+                holds.extend(function_holds.into_iter().filter(|hold| hold.function.is_some()));
                 for entry in state.pending.iter_mut().chain(&mut state.taken).chain(state.parked.iter_mut().map(|parked| &mut parked.entry)) {
                     if entry.job_id.is_none() {
                         entry.job_id = job_ids.get(&entry.ticket_id).and_then(|ids| ids.get(&entry.queued_at)).cloned();
@@ -2250,7 +2365,9 @@ fn load_state(file: &mut File, tasks_dir: &Path) -> LoTaRResult<AgentQueueState>
     state.pauses.retain(|pause| !pause.expired());
     if state.pauses.iter().any(|pause| pause.reason == PauseReason::Usage) {
         let lifted = crate::services::provider_gate::lifted_providers(tasks_dir, &state.pauses);
-        state.pauses.retain(|pause| pause.reason != PauseReason::Usage || pause.provider.as_ref().is_none_or(|provider| !lifted.contains(provider)));
+        state.pauses.retain(|pause| {
+            pause.reason != PauseReason::Usage || pause.function.is_some() || pause.provider.as_ref().is_none_or(|provider| !lifted.contains(provider))
+        });
     }
     if state.version != QUEUE_VERSION {
         state.version = QUEUE_VERSION;
@@ -2267,7 +2384,8 @@ fn read_sidecar(queue_path: &Path) -> LoTaRResult<Option<Vec<u8>>> {
 }
 
 fn save_sidecar(state: &AgentQueueState, queue_path: &Path) -> LoTaRResult<()> {
-    let holds: Vec<_> = state.pauses.iter().filter(|pause| pause.reason == PauseReason::Usage).cloned().collect();
+    let (function_holds, holds): (Vec<_>, Vec<_>) =
+        state.pauses.iter().filter(|pause| pause.reason == PauseReason::Usage).cloned().partition(|pause| pause.function.is_some());
     let mut job_ids = BTreeMap::<_, BTreeMap<_, _>>::new();
     for entry in state.pending.iter().chain(&state.taken).chain(state.parked.iter().map(|parked| &parked.entry)) {
         if let Some(id) = &entry.job_id {
@@ -2277,8 +2395,12 @@ fn save_sidecar(state: &AgentQueueState, queue_path: &Path) -> LoTaRResult<()> {
     // v0.16.3 rewrites the queue, dropping unknown entry fields and
     // rejecting usage pauses. Write the sidecar atomically under its lock.
     let previous = read_sidecar(queue_path)?;
-    if previous.is_some() || !holds.is_empty() || !job_ids.is_empty() {
-        let sidecar = if job_ids.is_empty() { QueueSidecar::Holds(holds) } else { QueueSidecar::HoldsAndJobs { holds, job_ids } };
+    if previous.is_some() || !holds.is_empty() || !function_holds.is_empty() || !job_ids.is_empty() {
+        let sidecar = if job_ids.is_empty() && function_holds.is_empty() {
+            QueueSidecar::Holds(holds)
+        } else {
+            QueueSidecar::HoldsAndJobs { holds, job_ids, function_holds }
+        };
         let payload = serde_json::to_vec(&sidecar).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
         if previous.as_deref() != Some(payload.as_slice()) {
             crate::storage::safety::atomic_write_bytes(&queue_path.with_extension("holds.json"), &payload).map_err(LoTaRError::IoError)?;
@@ -2704,7 +2826,7 @@ mod tests {
     }
 
     fn scope(commits: bool, provider: &str) -> JobScope {
-        JobScope { commits, provider: provider.to_string() }
+        JobScope { commits, provider: provider.to_string(), function: None }
     }
 
     fn set_due(tasks_dir: &Path) {
@@ -4684,5 +4806,185 @@ mod tests {
         }
         files.sort();
         files
+    }
+
+    /// DEV-1010: a tasks folder with claude and codex profiles for quota
+    /// functions, and `count` tickets in Todo.
+    fn quota_workspace(dir: &Path, profiles: &str, count: usize) -> PathBuf {
+        let tasks_dir = dir.join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), format!("agents:\n{profiles}")).unwrap();
+        std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+        for id in 1..=count {
+            std::fs::write(
+                tasks_dir.join(format!("TEST/{id}.yml")),
+                "title: Work\nstatus: Todo\npriority: High\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+            )
+            .unwrap();
+        }
+        tasks_dir
+    }
+
+    fn quota_hold(provider: &str, function: Option<&str>, until: &str, reason: Option<&str>) -> HoldUpdate {
+        HoldUpdate { provider: provider.into(), function: function.map(Into::into), until: until.into(), reason: reason.map(Into::into) }
+    }
+
+    fn queue_for(tasks_dir: &Path, ticket: &str, agent: &str) {
+        let req = AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "p".into(), agent: Some(agent.into()), ..Default::default() };
+        assert!(AgentQueueService::enqueue(tasks_dir, req).unwrap());
+    }
+
+    fn taken_ids(taken: &[AgentQueueEntry]) -> Vec<&str> {
+        taken.iter().map(|entry| entry.ticket_id.as_str()).collect()
+    }
+
+    const QUOTA_PROFILES: &str = "  research:\n    runner: claude\n    quota_function: Research\n  ops:\n    runner: claude\n    quota_function: ops\n  owner:\n    runner: claude\n  codex-research:\n    runner: codex\n    quota_function: research\n";
+
+    /// DEV-1010: a Claude quota function's hold holds only that function's
+    /// jobs on Claude: another function's, the owner's (no function) and
+    /// the same function's on another provider start. The entry keeps the
+    /// function it was queued with, also once its profile drops it, and
+    /// the hold and the held entry show the function, reason and deadline.
+    #[test]
+    fn dev1010_a_function_hold_holds_only_its_functions_claude_jobs() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = quota_workspace(dir.path(), QUOTA_PROFILES, 5);
+        for (ticket, agent) in [("TEST-1", "research"), ("TEST-2", "ops"), ("TEST-3", "owner"), ("TEST-4", "codex-research")] {
+            queue_for(&tasks_dir, ticket, agent);
+        }
+        let queue: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(queue_file_path(&tasks_dir)).unwrap()).unwrap();
+        assert_eq!(queue["pending"][0]["quota_function"], "research", "classified as queued, lowercase: {queue}");
+        assert!(queue["pending"][2].get("quota_function").is_none(), "the owner's profile names none: {queue}");
+
+        AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claudeAgent", Some("research"), "2099-12-01T16:00:00Z", Some("research share spent"))])
+            .unwrap();
+        // Its profile drops the function: the queued entry keeps it.
+        std::fs::write(tasks_dir.join("config.yml"), format!("agents:\n{}", QUOTA_PROFILES.replace("    quota_function: Research\n", ""))).unwrap();
+
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken_ids(&taken), ["TEST-2", "TEST-3", "TEST-4"]);
+        let overview = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        let held = overview.pending.iter().find(|entry| entry.ticket_id == "TEST-1").unwrap();
+        assert_eq!(held.waits_for, "waiting for the claude research quota hold until 2099-12-01T16:00:00+00:00: research share spent");
+        let hold = &overview.provider_holds[0];
+        assert_eq!(
+            (hold.provider.as_str(), hold.function.as_deref(), hold.reason.as_deref(), hold.until.as_str()),
+            ("claude", Some("research"), Some("research share spent"), "2099-12-01T16:00:00+00:00")
+        );
+        assert!(AgentQueueService::overview(&tasks_dir).unwrap().pauses[0].summary().contains("holding claude for quota function research until"));
+
+        // A new job of the profile, now without a function, isn't held.
+        queue_for(&tasks_dir, "TEST-5", "research");
+        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, false, false).unwrap()), ["TEST-5"]);
+        // A function hold never lends a held job a try.
+        let research = JobScope { function: Some("research".into()), ..scope(true, "claude") };
+        assert!(!AgentQueueService::take_held_try(&tasks_dir, "TEST-1", &research, |_| false, || panic!("a function hold grants no try")));
+        assert!(AgentQueueService::holding(&tasks_dir, &scope(true, "claude")).is_none(), "the owner's work keeps its access");
+    }
+
+    /// DEV-1010: a provider's hold and a function's hold on it are two
+    /// holds: releasing or replacing one leaves the other. A function hold
+    /// ends at its deadline or its early release, and an older build, which
+    /// reads only `holds` in the sidecar, doesn't see it.
+    #[test]
+    fn dev1010_function_and_provider_holds_combine_expire_and_release() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = quota_workspace(dir.path(), QUOTA_PROFILES, 3);
+        let later = "2099-12-01T16:00:00Z";
+        let past = "2000-01-01T00:00:00Z";
+        AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claude", None, later, None), quota_hold("claude", Some("research"), later, Some("share"))])
+            .unwrap();
+        let sidecar: serde_json::Value = serde_json::from_slice(&std::fs::read(queue_file_path(&tasks_dir).with_extension("holds.json")).unwrap()).unwrap();
+        assert_eq!(sidecar["holds"].as_array().map(Vec::len), Some(1), "{sidecar}");
+        assert!(sidecar["holds"][0].get("function").is_none(), "{sidecar}");
+        assert_eq!(sidecar["function_holds"][0]["function"], "research", "{sidecar}");
+        queue_for(&tasks_dir, "TEST-1", "research");
+        queue_for(&tasks_dir, "TEST-2", "owner");
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+
+        // The provider's hold goes; the function's stays.
+        AgentQueueService::hold_provider(&tasks_dir, "claude", past).unwrap();
+        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, false, false).unwrap()), ["TEST-2"]);
+        let holds = AgentQueueService::overview(&tasks_dir).unwrap().to_api().provider_holds;
+        assert_eq!(holds.iter().map(|hold| hold.function.as_deref()).collect::<Vec<_>>(), [Some("research")]);
+
+        // Replacing the function's hold keeps one, with the new deadline and reason.
+        AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claude", Some("research"), "2099-12-02T00:00:00Z", Some("new share"))]).unwrap();
+        AgentQueueService::hold_provider(&tasks_dir, "claude", later).unwrap();
+        let holds = AgentQueueService::overview(&tasks_dir).unwrap().to_api().provider_holds;
+        assert_eq!(holds.len(), 2);
+        let function = holds.iter().find(|hold| hold.function.is_some()).unwrap();
+        assert_eq!((function.until.as_str(), function.reason.as_deref()), ("2099-12-02T00:00:00+00:00", Some("new share")));
+
+        // Released early, the function's hold goes; the provider's holds its jobs.
+        AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claude", Some("research"), past, None)]).unwrap();
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        let overview = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        let held = overview.pending.iter().find(|entry| entry.ticket_id == "TEST-1").unwrap();
+        assert!(held.waits_for.starts_with("waiting for the claude usage hold"), "{}", held.waits_for);
+        AgentQueueService::hold_provider(&tasks_dir, "claude", past).unwrap();
+        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, false, false).unwrap()), ["TEST-1"]);
+
+        // At its deadline a function hold ends by itself.
+        AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claude", Some("research"), later, None)]).unwrap();
+        queue_for(&tasks_dir, "TEST-3", "research");
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        with_locked_queue(&tasks_dir, |state| state.pauses.iter_mut().for_each(|pause| pause.next_try_at = past.into())).unwrap();
+        assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
+        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, false, false).unwrap()), ["TEST-3"]);
+    }
+
+    /// DEV-1010: an update that fails, in any part, leaves every hold as it
+    /// was.
+    #[test]
+    fn dev1010_a_failed_update_keeps_the_previous_hold() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = quota_workspace(dir.path(), QUOTA_PROFILES, 0);
+        AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claude", Some("research"), "2099-12-01T16:00:00Z", Some("share"))]).unwrap();
+        let before = serde_json::to_value(AgentQueueService::overview(&tasks_dir).unwrap().to_api().provider_holds).unwrap();
+        for updates in [
+            vec![quota_hold("claude", Some("ops"), "2099-12-01T16:00:00Z", None), quota_hold("claude", Some("research"), "tomorrow", None)],
+            vec![quota_hold("claude", Some("research"), "2000-01-01T00:00:00Z", None), quota_hold("claude", Some("bad name"), "2099-12-01T16:00:00Z", None)],
+            vec![quota_hold("claude", Some("research"), "2000-01-01T00:00:00Z", None), quota_hold("claude", Some("Research"), "2099-12-01T16:00:00Z", None)],
+            vec![quota_hold("claude", Some("research"), "2000-01-01T00:00:00Z", Some(&"x".repeat(301)))],
+        ] {
+            assert!(AgentQueueService::set_holds(&tasks_dir, updates).is_err());
+            let after = serde_json::to_value(AgentQueueService::overview(&tasks_dir).unwrap().to_api().provider_holds).unwrap();
+            assert_eq!(after, before);
+        }
+    }
+
+    /// DEV-1010: a job of a held function moves to its profile's usage
+    /// fallback only when the fallback's provider doesn't hold that
+    /// function too; a retry and an entry without a function keep or take
+    /// the function.
+    #[test]
+    fn dev1010_a_fallback_must_pass_the_function_gate_for_its_provider() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let profiles = "  research:\n    runner: t3\n    provider: claudeAgent\n    model: sonnet\n    quota_function: research\n    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n";
+        let tasks_dir = quota_workspace(dir.path(), profiles, 2);
+        AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claude", Some("research"), "2099-12-01T16:00:00Z", None)]).unwrap();
+        queue_for(&tasks_dir, "TEST-1", "research");
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken_ids(&taken), ["TEST-1"]);
+        assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("codex"));
+        let retry = AgentQueueEntry::retry_of(&taken[0].request(), None, None);
+        assert_eq!(retry.quota_function.as_deref(), Some("research"), "a retry keeps the function");
+
+        AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("codex", Some("research"), "2099-12-01T16:00:00Z", None)]).unwrap();
+        queue_for(&tasks_dir, "TEST-2", "research");
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "codex holds the function too");
+
+        // An entry an older lotar queued, without a function, takes its profile's.
+        let legacy = AgentJobCreateRequest { ticket_id: "TEST-2".into(), prompt: "p".into(), agent: Some("research".into()), ..Default::default() };
+        assert_eq!(AgentJobService::queue_route(&tasks_dir, &legacy, &[], false, None).scope.function.as_deref(), Some("research"));
     }
 }

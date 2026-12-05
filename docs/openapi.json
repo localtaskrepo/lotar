@@ -11042,7 +11042,9 @@
         "additionalProperties": false,
         "properties": {
           "provider": { "type": "string" },
-          "until": { "type": "string", "format": "date-time" }
+          "until": { "type": "string", "format": "date-time" },
+          "function": { "type": "string", "description": "Hold only the jobs of this quota function (a profile's quota_function); one hold per provider and function, apart from the provider's own hold." },
+          "reason": { "type": "string", "maxLength": 300, "description": "Why the provider or function is held, shown with the hold and in each held job's waits_for." }
         },
         "required": ["provider", "until"]
       },
@@ -11057,7 +11059,7 @@
               "holds": {
                 "type": "array",
                 "minItems": 1,
-                "description": "One update per provider. A current or past deadline releases that hold.",
+                "description": "One update per provider, or per provider and quota function. A current or past deadline releases that hold.",
                 "items": { "$ref": "#/components/schemas/AgentProviderHoldRequest" }
               }
             }
@@ -11068,6 +11070,8 @@
         "type": "object",
         "properties": {
           "provider": { "type": "string" },
+          "function": { "type": "string", "description": "The quota function the hold applies to; absent: every job on the provider." },
+          "reason": { "type": "string", "description": "Why the provider or function is held, as the hold was set." },
           "since": { "type": "string", "format": "date-time" },
           "until": { "type": "string", "format": "date-time" }
         },

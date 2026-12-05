@@ -1105,6 +1105,14 @@ pub struct AgentJobCreateRequest {
     /// the job starts.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub thread_name: Option<String>,
+    /// The quota function the job was classified under when it was queued
+    /// or started (DEV-1010), carried to its retries and saved with a
+    /// running job's record, so a takeover after a restart keeps it. Not
+    /// part of the REST body: `POST /api/jobs` ignores it, it comes from the
+    /// profile's `quota_function`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(skip))]
+    pub quota_function: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1165,6 +1173,12 @@ pub struct AgentMemoryHold {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentProviderHold {
     pub provider: String,
+    /// The quota function the hold applies to (DEV-1010); unset: every job on the provider.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub function: Option<String>,
+    /// Why the provider or function is held, as the hold was set.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub reason: Option<String>,
     pub since: String,
     pub until: String,
 }
@@ -1175,14 +1189,29 @@ pub struct AgentProviderHold {
 pub struct AgentProviderHoldRequest {
     pub provider: String,
     pub until: String,
+    /// Hold only the jobs of this quota function (DEV-1010).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub function: Option<String>,
+    /// Why, shown with the hold and in the held jobs' wait reason.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged, deny_unknown_fields)]
 pub enum AgentProviderHoldsRequest {
-    Single { provider: String, until: String },
-    Batch { holds: Vec<AgentProviderHoldRequest> },
+    Single {
+        provider: String,
+        until: String,
+        #[serde(skip_serializing_if = "Option::is_none", default)]
+        function: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none", default)]
+        reason: Option<String>,
+    },
+    Batch {
+        holds: Vec<AgentProviderHoldRequest>,
+    },
 }
 
 /// A ticket waiting in the agent queue.

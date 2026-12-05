@@ -324,6 +324,76 @@ fn dev956_api_job_under_a_usage_hold_survives_serve_restart() {
     assert_eq!(detail(&server)["data"]["job"]["status"], "completed");
 }
 
+/// DEV-1010: `lotar agent queue hold <provider> --function` holds only that
+/// quota function's jobs. An API job of the function waits in the shared
+/// queue, across a server restart, with the function, reason and deadline;
+/// the owner's job starts; an early release over the API starts it.
+#[test]
+fn dev1010_a_function_hold_holds_api_jobs_of_its_function_only() {
+    let ws = workspace("");
+    let research_ran = ws.root.join("research-ran");
+    let config = ws._fixtures.tasks_root.join("config.yml");
+    let profile =
+        format!("  research:\n    runner: command\n    command: sh\n    args: ['-c', 'touch \"{}\"']\n    quota_function: research\n", research_ran.display());
+    std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + &profile).unwrap();
+    let held = lotar(&ws)
+        .args([
+            "--format",
+            "json",
+            "agent",
+            "queue",
+            "hold",
+            "command",
+            "--function",
+            "Research",
+            "--until",
+            "2099-12-01T16:00:00Z",
+            "--reason",
+            "research share spent",
+        ])
+        .output()
+        .unwrap();
+    assert!(held.status.success(), "{}", String::from_utf8_lossy(&held.stderr));
+    let held: serde_json::Value = serde_json::from_slice(&held.stdout).unwrap();
+    assert_eq!(
+        held["provider_holds"],
+        serde_json::json!([{"provider": "command", "function": "research", "reason": "research share spent", "since": held["provider_holds"][0]["since"], "until": "2099-12-01T16:00:00+00:00"}])
+    );
+    let server = serve(&ws);
+    let jobs = |server: &Server| format!("{}/api/jobs", server.origin.trim_end_matches('/'));
+    // A caller can't move a job to another function: the profile classifies it.
+    let submit = |server: &Server, ticket: &str, agent: &str| -> serde_json::Value {
+        ureq::post(jobs(server))
+            .send_json(serde_json::json!({"ticket_id": ticket, "agent": agent, "prompt": "go", "quota_function": "ops"}))
+            .unwrap()
+            .body_mut()
+            .read_json()
+            .unwrap()
+    };
+    let submitted = submit(&server, "TEST-1", "research");
+    assert_eq!(submitted["data"]["job"]["status"], "queued", "{submitted}");
+    submit(&server, "TEST-2", "quick");
+    assert!(wait_for(&ws.marker, Duration::from_secs(15)), "the owner's job was held");
+
+    drop(server);
+    let server = serve(&ws);
+    let queue: serde_json::Value = ureq::get(jobs(&server)).call().unwrap().body_mut().read_json().unwrap();
+    let pending = &queue["data"]["queue"]["pending"][0];
+    assert_eq!(pending["ticket_id"], "TEST-1", "{queue}");
+    assert_eq!(pending["waits_for"], "waiting for the command research quota hold until 2099-12-01T16:00:00+00:00: research share spent");
+    assert!(!research_ran.exists());
+
+    let released: serde_json::Value = ureq::post(format!("{}/api/agent-queue/hold", server.origin.trim_end_matches('/')))
+        .send_json(serde_json::json!({"provider": "command", "function": "research", "until": "2000-01-01T00:00:00Z"}))
+        .unwrap()
+        .body_mut()
+        .read_json()
+        .unwrap();
+    assert!(released["data"].get("provider_holds").is_none(), "{released}");
+    assert!(wait_for(&research_ran, Duration::from_secs(15)), "the released job did not start");
+    wait_for_queue(&ws, "the worker did not finish", |queue| queue["worker_state"] == "idle");
+}
+
 #[test]
 fn dev956_held_api_job_can_be_cancelled_after_dispatch() {
     let ws = workspace("agent:\n  memory_gate:\n    enabled: false\n");

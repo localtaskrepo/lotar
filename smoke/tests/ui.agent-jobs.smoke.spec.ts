@@ -334,10 +334,27 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     expect(await entry(review.id).textContent()).toContain(`claude usage hold until ${until}`);
                     expect(await entry(fix.id).textContent()).not.toContain('claude usage hold');
 
-                    const response = await page.request.post(`${server.url}/api/agent-queue/hold`, {
-                        data: { provider: 'claude', until: '2000-01-01T00:00:00Z' },
+                    // DEV-1010: a quota function's hold shows next to the
+                    // provider's as its own line, with the function and reason.
+                    const functionHold = await page.request.post(`${server.url}/api/agent-queue/hold`, {
+                        data: { provider: 'claude', function: 'research', until, reason: 'research share spent' },
                     });
-                    expect(response.ok()).toBe(true);
+                    expect(functionHold.ok()).toBe(true);
+                    await page.getByRole('button', { name: 'Refresh jobs' }).click();
+                    const lines = holds.getByTestId('agent-provider-hold');
+                    await expect.poll(() => lines.count(), { timeout: 10_000 }).toBe(2);
+                    const texts = (await lines.allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim());
+                    expect(texts.find((text) => text.includes('research'))).toMatch(
+                        /^claude jobs of quota function research held until .+ · research share spent$/,
+                    );
+                    expect(texts.find((text) => !text.includes('research'))).toMatch(/^claude held for usage until /);
+
+                    for (const release of [{ provider: 'claude' }, { provider: 'claude', function: 'research' }]) {
+                        const response = await page.request.post(`${server.url}/api/agent-queue/hold`, {
+                            data: { ...release, until: '2000-01-01T00:00:00Z' },
+                        });
+                        expect(response.ok()).toBe(true);
+                    }
                     await page.getByRole('button', { name: 'Refresh jobs' }).click();
                     await holds.waitFor({ state: 'hidden' });
                     expect(await entry(review.id).textContent()).not.toContain('claude usage hold');

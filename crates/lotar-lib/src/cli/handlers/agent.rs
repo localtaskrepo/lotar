@@ -64,6 +64,7 @@ impl AgentHandler {
             provider: args.provider,
             session: args.session,
             thread_name: None,
+            quota_function: None,
         };
         let json = matches!(renderer.format, OutputFormat::Json);
         if !(args.wait || args.follow) {
@@ -527,11 +528,12 @@ impl AgentHandler {
                 }
                 Ok(())
             }
-            Some(AgentQueueAction::Hold { provider, until, holds }) => {
-                let single = provider.as_deref().zip(until.as_deref());
+            Some(AgentQueueAction::Hold { provider, until, function, reason, holds }) => {
+                use crate::services::agent_queue_service::HoldUpdate;
+                let single = provider.zip(until).map(|(provider, until)| HoldUpdate { provider, until, function, reason });
                 let (pairs, _) = holds.as_chunks::<2>();
-                let batch = pairs.iter().map(|[provider, until]| (provider.as_str(), until.as_str()));
-                AgentQueueService::hold_providers(tasks_dir, single.into_iter().chain(batch)).map_err(|e| e.to_string())?;
+                let batch = pairs.iter().map(|[provider, until]| HoldUpdate::provider(provider, until));
+                AgentQueueService::set_holds(tasks_dir, single.into_iter().chain(batch).collect()).map_err(|e| e.to_string())?;
                 let overview = AgentQueueService::overview(tasks_dir).map_err(|e| e.to_string())?;
                 if matches!(renderer.format, OutputFormat::Json) {
                     renderer.emit_json(&overview.to_api());

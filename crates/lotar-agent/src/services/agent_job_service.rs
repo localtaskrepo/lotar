@@ -451,7 +451,8 @@ impl AgentJobService {
         let resolved = config.as_ref().and_then(|config| Some((config, resolve_profile(config, req).ok()?)));
         let Some((config, mut profile)) = resolved else {
             let provider = non_blank(req.provider.as_deref()).or_else(|| non_blank(req.runner.as_deref())).unwrap_or_default();
-            return QueueRoute { scope: JobScope { commits: true, provider: canonical_provider(&provider).to_string() }, ..QueueRoute::default() };
+            let function = crate::services::agent_queue_service::quota_function_of(req.quota_function.as_deref());
+            return QueueRoute { scope: JobScope { commits: true, provider: canonical_provider(&provider).to_string(), function }, ..QueueRoute::default() };
         };
         let gate_limited = config.agent_provider_gate.max_parallel_jobs > 0;
         let t3_default = if ensure_profile_trusted(tasks_dir, req).is_ok() { t3_default_for_holds(tasks_dir, &profile, pauses, gate_limited) } else { None };
@@ -459,11 +460,14 @@ impl AgentJobService {
             selection.apply(&mut profile);
         }
         let commits = profile.runner.parse::<AgentRunnerKind>().ok().is_none_or(|kind| job_commits_with(config, &profile, kind));
-        let scope = JobScope { commits, provider: job_provider(&profile) };
+        let scope = JobScope { commits, provider: job_provider(&profile), function: job_function(Some(req), &profile) };
         let resumes_thread = not_before.is_some() && headless_runner(&profile.runner).is_none();
         let own_wait = not_before.and_then(|at| time::parse_rfc3339(at).ok()).filter(|at| *at > Timestamp::now());
         let fallback = (allow_fallback && !resumes_thread).then(|| provider_fallback(tasks_dir, req, &profile, &scope, pauses, own_wait)).flatten();
-        let scope = fallback.as_ref().map_or(scope, |fallback| JobScope { commits, provider: canonical_provider(&fallback.provider).to_string() });
+        let scope = match &fallback {
+            Some(fallback) => JobScope { provider: canonical_provider(&fallback.provider).to_string(), ..scope },
+            None => scope,
+        };
         QueueRoute { scope, fallback, t3_default }
     }
 
@@ -498,6 +502,10 @@ impl AgentJobService {
 
         let mut profile = resolve_profile(&config, &req)?;
         ensure_profile_trusted(tasks_dir, &req)?;
+        // The job's quota function goes with its request to its retries
+        // (DEV-1010): a queued entry's as it was classified, else the
+        // profile's.
+        let req = AgentJobCreateRequest { quota_function: job_function(Some(&req), &profile), ..req };
         let respect_limits = mode != JobStartMode::Immediate;
         let pauses = if respect_limits { AgentQueueService::pauses(tasks_dir) } else { Vec::new() };
         let gate_limited = respect_limits && config.agent_provider_gate.max_parallel_jobs > 0;
@@ -566,7 +574,8 @@ impl AgentJobService {
 
         let tasks_dir_buf = tasks_dir.to_path_buf();
         let (job_model, job_effort) = (profile.model.clone(), profile.effort.clone());
-        let scope = JobScope { commits: job_commits_with(&config, &profile, runner_kind), provider: job_provider(&profile) };
+        let scope =
+            JobScope { commits: job_commits_with(&config, &profile, runner_kind), provider: job_provider(&profile), function: req.quota_function.clone() };
         // A paused queue holds the job back until it resumes or the job takes
         // its due try (DEV-604). A job the queue worker starts took it there.
         let held = pauses.iter().any(|pause| pause.holds(&scope));
@@ -3009,7 +3018,7 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
                 commit_retry: None,
                 carried_outcome: None,
                 after_limit: false,
-                scope: JobScope { commits: true, provider: job_provider(&profile) },
+                scope: JobScope { commits: true, provider: job_provider(&profile), function: job_function(job.request.as_ref(), &profile) },
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,
@@ -7777,7 +7786,7 @@ fn finalize_job(
         }
     };
     let scope = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.clone()));
-    let scope = scope.unwrap_or(JobScope { commits: true, provider: String::new() });
+    let scope = scope.unwrap_or(JobScope { commits: true, provider: String::new(), function: None });
     if success {
         for pause in AgentQueueService::end_pause(tasks_dir, &scope) {
             let note = format!("This job completed, so the queue's pause ({}, since {}) ended: the jobs it held start.", pause.describe(), pause.since);
@@ -8490,16 +8499,15 @@ fn process_pending_queue() {
                     {
                         selection.apply(&mut profile);
                     }
-                    let scope = JobScope { commits: pending.scope.commits, provider: job_provider(&profile) };
+                    let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
                     let fallback = registry
                         .jobs
                         .get(&pending.job_id)
                         .filter(|state| !crate::services::agent_queue_service::fallback_waits(state.fallback_not_before.as_deref()))
                         .and_then(|state| provider_fallback(&pending.tasks_dir, state.request.as_ref()?, &profile, &scope, &pauses, None));
-                    let scope = fallback.as_ref().map_or_else(
-                        || scope.clone(),
-                        |fallback| JobScope { commits: pending.scope.commits, provider: canonical_provider(&fallback.provider).to_string() },
-                    );
+                    let scope = fallback
+                        .as_ref()
+                        .map_or_else(|| scope.clone(), |fallback| JobScope { provider: canonical_provider(&fallback.provider).to_string(), ..scope.clone() });
                     if pending.is_merge_job && merge_busy {
                         return None;
                     }
@@ -8611,6 +8619,21 @@ fn job_provider(profile: &AgentProfileDetail) -> String {
     }
 }
 
+/// The quota function a job is classified under (DEV-1010): its request's,
+/// kept from when it was queued or started, else its profile's.
+fn job_function(req: Option<&AgentJobCreateRequest>, profile: &AgentProfileDetail) -> Option<String> {
+    use crate::services::agent_queue_service::quota_function_of;
+    quota_function_of(req.and_then(|req| req.quota_function.as_deref())).or_else(|| quota_function_of(profile.quota_function.as_deref()))
+}
+
+/// The quota function of the profile `req` runs on, read when its entry is
+/// queued (DEV-1010); `None` when the profile names none or can't be read.
+pub(crate) fn profile_quota_function(tasks_dir: &std::path::Path, req: &AgentJobCreateRequest) -> Option<String> {
+    let project = crate::storage::TaskId::parse(req.ticket_id.trim()).ok().map(|id| id.project);
+    let config = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?;
+    job_function(Some(req), &resolve_profile(&config, req).ok()?)
+}
+
 pub(super) fn canonical_provider(provider: &str) -> &str {
     if provider == "claudeAgent" { "claude" } else { provider }
 }
@@ -8632,7 +8655,9 @@ fn provider_fallback(
     own_wait: Option<Timestamp>,
 ) -> Option<crate::config::types::AgentUsageFallback> {
     let fallback = profile.usage_fallback.as_ref()?;
-    let target = JobScope { commits: scope.commits, provider: canonical_provider(&fallback.provider).to_string() };
+    // The fallback must pass the gate for its destination: its provider's
+    // holds, that provider's hold of the job's quota function too (DEV-1010).
+    let target = JobScope { provider: canonical_provider(&fallback.provider).to_string(), ..scope.clone() };
     if scope.provider == "t3"
         || target.provider == scope.provider
         || non_blank(req.provider.as_deref()).is_some()
@@ -9481,7 +9506,7 @@ mod tests {
             let mut state = unit_job_state(id);
             state.record.ticket_id = "HLD-1".into();
             state.record.status = AgentJobStatus::Queued;
-            state.scope = JobScope { commits: true, provider: "codex".into() };
+            state.scope = JobScope { commits: true, provider: "codex".into(), function: None };
             state.queue_entry = Some(queue_entry);
             JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
         };
@@ -10343,7 +10368,7 @@ mod tests {
             commit_retry: None,
             carried_outcome: None,
             after_limit: false,
-            scope: JobScope { commits: true, provider: String::new() },
+            scope: JobScope { commits: true, provider: String::new(), function: None },
             antigravity_usage: None,
             handed_back: false,
             queue_entry: None,
@@ -10722,6 +10747,37 @@ mod tests {
             host: Default::default(),
             provider: None,
         }
+    }
+
+    /// DEV-1010: a running job's record keeps the quota function it was
+    /// classified under, so the takeover after a restart holds and retries it
+    /// under that function, also once the profile's `quota_function` changed.
+    #[test]
+    fn a_taken_over_job_keeps_its_quota_function_after_the_profile_changed() {
+        let queue = tempdir().expect("queue dir");
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+        let tasks = tempdir().expect("tasks dir");
+        let request = AgentJobCreateRequest {
+            ticket_id: "TEST-1".into(),
+            prompt: "go".into(),
+            agent: Some("research".into()),
+            quota_function: Some("research".into()),
+            ..Default::default()
+        };
+        let record = crate::services::agent_active_jobs::ActiveJob {
+            request: Some(request.clone()),
+            unrouted_request: Some(request),
+            ..orphan_record("job-dev1010-restart", Some("research"), false)
+        };
+        crate::services::agent_active_jobs::register(tasks.path(), &record);
+
+        // What the process that takes the job over reads.
+        let saved = crate::services::agent_active_jobs::orphaned(tasks.path()).into_iter().find(|job| job.job_id == "job-dev1010-restart").expect("the record");
+        let changed = AgentProfileDetail { runner: "claude".into(), quota_function: Some("ops".into()), ..Default::default() };
+        assert_eq!(job_function(saved.request.as_ref(), &changed).as_deref(), Some("research"), "the takeover's hold scope");
+        assert_eq!(saved.unrouted_request.and_then(|request| request.quota_function).as_deref(), Some("research"), "its retry on the usual route");
+        assert_eq!(job_function(None, &changed).as_deref(), Some("ops"), "a record without one takes the profile's");
     }
 
     #[test]

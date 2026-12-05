@@ -1954,6 +1954,10 @@ export interface AgentParkedTicket {
 
 export interface AgentProviderHold {
     provider: string
+    /** The quota function the hold applies to (DEV-1010); unset: every job on the provider */
+    function?: string
+    /** Why the provider or function is held, as the hold was set */
+    reason?: string
     since: string
     until: string
 }
@@ -1961,6 +1965,9 @@ export interface AgentProviderHold {
 export interface AgentProviderHoldRequest {
     provider: string
     until: string
+    /** Hold only the jobs of this quota function (DEV-1010) */
+    function?: string
+    reason?: string
 }
 
 export type AgentProviderHoldsRequest = AgentProviderHoldRequest | { holds: AgentProviderHoldRequest[] }

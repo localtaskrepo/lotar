@@ -3319,6 +3319,7 @@ fn maybe_queue_agent_on_assignment(
         provider: run.provider,
         session: run.session,
         thread_name: run.thread_name,
+        quota_function: None,
     };
 
     let mut storage = Storage::new(tasks_dir);
@@ -3430,6 +3431,7 @@ fn tell_agent(
             provider: run.provider,
             session: run.session,
             thread_name: run.thread_name,
+            quota_function: None,
         };
         AgentQueueService::enqueue(&tasks_dir, req)?;
         return AgentQueueService::ensure_worker(&tasks_dir).map(|()| None);

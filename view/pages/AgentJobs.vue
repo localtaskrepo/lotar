@@ -56,9 +56,19 @@
       data-testid="agent-provider-holds"
     >
       <ul class="provider-holds">
-        <li v-for="hold in queue.provider_holds" :key="hold.provider">
-          <strong>{{ hold.provider }}</strong> held for usage until
+        <li
+          v-for="hold in queue.provider_holds"
+          :key="`${hold.provider}:${hold.function ?? ''}`"
+          data-testid="agent-provider-hold"
+        >
+          <template v-if="hold.function">
+            <strong>{{ hold.provider }}</strong> jobs of quota function <strong>{{ hold.function }}</strong> held until
+          </template>
+          <template v-else>
+            <strong>{{ hold.provider }}</strong> held for usage until
+          </template>
           <time :datetime="hold.until">{{ formatDate(hold.until) }}</time>
+          <span v-if="holdReason(hold)" class="provider-holds__reason"> · {{ holdReason(hold) }}</span>
         </li>
       </ul>
     </UiCard>
@@ -412,6 +422,7 @@ import type {
   AgentJobPlanEntry,
   AgentJobTool,
   AgentProfileInfo,
+  AgentProviderHold,
   AgentQueueMove,
   AgentQueueOverview,
   AgentQueueStats,
@@ -1011,6 +1022,12 @@ function openTask(taskId: string) {
 
 const formatDate = (value?: string | null) => formatDateTime(value, { empty: 'unknown' })
 
+// A hold's reason, unless it is the default the queue names when none was given.
+const holdReason = (hold: AgentProviderHold) => {
+  const fallback = hold.function ? `${hold.provider} ${hold.function} quota hold` : `${hold.provider} usage hold`
+  return hold.reason && hold.reason !== fallback ? hold.reason : ''
+}
+
 function setupSse() {
   if (sse) sse.close()
   sseUnsubscribers.splice(0).forEach((fn) => fn())
@@ -1186,6 +1203,10 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.provider-holds__reason {
+  color: var(--color-muted);
 }
 
 .queue-card__header {

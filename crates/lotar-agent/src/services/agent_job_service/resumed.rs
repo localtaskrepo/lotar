@@ -702,6 +702,7 @@ fn adopt(
     // The job pauses like any other on a usage limit and runs again then
     // (DEV-912): without a request it failed into the failure rules.
     let request = takeover_request(resumed, ticket_id, retried, &workspace_root, agent_logs_dir.as_deref());
+    let function = super::job_function(Some(&request), &profile);
     let asks = request.prompt.clone();
     {
         let mut registry = JOB_REGISTRY.lock().map_err(|_| "the job registry is unavailable".to_string())?;
@@ -754,7 +755,11 @@ fn adopt(
                 commit_retry: None,
                 carried_outcome: None,
                 after_limit: false,
-                scope: super::JobScope { commits: super::job_commits_with(&config, &profile, AgentRunnerKind::T3), provider: super::job_provider(&profile) },
+                scope: super::JobScope {
+                    commits: super::job_commits_with(&config, &profile, AgentRunnerKind::T3),
+                    provider: super::job_provider(&profile),
+                    function,
+                },
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,
