@@ -4,12 +4,15 @@
 //! merge would, on a port of their own, and the merge waits for it, says
 //! whose checks it waits for, and runs once the lock is free. A merge agent
 //! takes the lock too, or keeps the one lotar's merge handed off with.
+//! A merge that would wait for the lock as it starts waits queued instead,
+//! holding no slot (DEV-1076); one the queue already took (another merge
+//! took the lock since) waits in the job.
 #![cfg(unix)]
 
 use crate::common::TestFixtures;
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate};
-use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
+use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode, JobStartMode};
 use lotar::services::task_service::TaskService;
 use std::fs;
 use std::io::Write;
@@ -63,9 +66,20 @@ fn repo(project: &str, outside: &Path, checks: Option<&str>, agent: &str) -> Tes
 }
 
 fn start_merge(fixtures: &TestFixtures, ticket: &str) -> String {
-    AgentJobService::start_job_with_tasks_dir(
+    start_merge_with(fixtures, ticket, JobStartMode::RespectLimits)
+}
+
+/// A merge the queue took before another merge took the lock: it starts
+/// at once and waits for the lock in the job.
+fn start_taken_merge(fixtures: &TestFixtures, ticket: &str) -> String {
+    start_merge_with(fixtures, ticket, JobStartMode::Immediate)
+}
+
+fn start_merge_with(fixtures: &TestFixtures, ticket: &str, mode: JobStartMode) -> String {
+    AgentJobService::start_job_with_tasks_dir_mode(
         AgentJobCreateRequest { ticket_id: ticket.to_string(), prompt: "Merge the ticket".to_string(), agent: Some("merge".to_string()), ..Default::default() },
         &fixtures.tasks_root,
+        mode,
     )
     .expect("start merge job")
     .id
@@ -186,7 +200,7 @@ fn lotars_merge_waits_for_another_merges_checks() {
     let fixtures = repo("ONE", outside.path(), Some(&format!("\"echo checks >> {}\"", log.display())), "exit 9");
     let other = hold_lock(lock.port, "OTHER-9's merge checks (pid 1), since 10:00 UTC");
 
-    let job = start_merge(&fixtures, "ONE-1");
+    let job = start_taken_merge(&fixtures, "ONE-1");
     let waiting = wait_for_the_lock(&job);
     assert!(
         waiting.ends_with("held by OTHER-9's merge checks (pid 1), since 10:00 UTC; next in line"),
@@ -217,7 +231,7 @@ fn a_merge_agent_waits_for_another_merges_checks_and_holds_the_lock_while_it_run
     let fixtures = repo("ONE", outside.path(), None, &recording_agent(outside.path(), &log));
     let other = hold_lock(lock.port, "OTHER-9's merge checks (pid 1), since 10:00 UTC");
 
-    let job = start_merge(&fixtures, "ONE-1");
+    let job = start_taken_merge(&fixtures, "ONE-1");
     wait_for_the_lock(&job);
     std::thread::sleep(Duration::from_millis(1200));
     assert!(!log.exists(), "the merge agent started while the other merge held the lock");
@@ -349,6 +363,35 @@ fn a_hand_off_from_the_checks_keeps_the_lock_for_the_merge_agent() {
     assert!(!progress.iter().any(|line| line.starts_with("Waiting for the machine's check lock")), "nobody else held it: {progress:?}");
 }
 
+/// DEV-1076: a merge that would wait for the lock as it starts waits
+/// queued, holding no slot, and its wait names the lock and its holder.
+/// It starts once the lock is free, and takes it without waiting.
+#[test]
+fn a_merge_waits_queued_while_another_merge_holds_the_lock() {
+    crate::common::require_git();
+    AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
+    let lock = test_lock();
+    let outside = tempfile::tempdir().expect("tempdir");
+    let log = outside.path().join("ran.log");
+    let fixtures = repo("ONE", outside.path(), Some(&format!("\"echo checks >> {}\"", log.display())), "exit 9");
+    let other = hold_lock(lock.port, "OTHER-7's merge checks (pid 1), since 10:00 UTC");
+
+    let job = start_merge(&fixtures, "ONE-1");
+    std::thread::sleep(Duration::from_millis(1200));
+    assert_eq!(AgentJobService::get_job(&job).map(|job| job.status).as_deref(), Some("queued"), "{:?}", progress(&job));
+    assert_eq!(AgentJobService::queue_stats().running, 0, "the waiting merge holds no slot");
+    let reason = AgentJobService::waiting_reason(&job).unwrap_or_default();
+    assert_eq!(reason, "it is waiting for the machine's check lock, held by OTHER-7's merge checks (pid 1), since 10:00 UTC");
+    assert!(!log.exists(), "it ran its checks while the other merge held the lock");
+
+    drop(other);
+    let (status, progress) = wait_for_end(&job);
+    assert_eq!(status, "completed", "{progress:?}");
+    assert_eq!(fs::read_to_string(&log).expect("the checks ran"), "checks\n");
+    assert!(!progress.iter().any(|line| line.starts_with("Waiting for the machine's check lock")), "it took the free lock: {progress:?}");
+    assert!(!is_held(lock.port), "the merge freed the lock");
+}
+
 /// `lotar agent cancel` from another process writes a cancel request; the
 /// waiting merge reads it, ends its wait and runs no checks.
 #[test]
@@ -361,7 +404,7 @@ fn a_cancel_from_another_process_ends_the_wait() {
     let fixtures = repo("ONE", outside.path(), Some(&format!("\"echo checks >> {}\"", log.display())), "exit 9");
     let other = hold_lock(lock.port, "OTHER-8's merge checks (pid 1), since 10:00 UTC");
 
-    let job = start_merge(&fixtures, "ONE-1");
+    let job = start_taken_merge(&fixtures, "ONE-1");
     wait_for_the_lock(&job);
     assert!(lotar::services::agent_active_jobs::request_cancel(&fixtures.tasks_root, &job), "other processes see the waiting merge");
     let (status, progress) = wait_for_end(&job);

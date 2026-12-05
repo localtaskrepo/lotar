@@ -1,0 +1,23 @@
+title: Hosted ssh agent-job tests fail on Linux CI (17 of the last 400 QA runs)
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T05:18:33.772818+00:00
+modified: 2026-12-06T05:18:36.737162+00:00
+relationships:
+  related:
+  - DEV-1087
+description: |-
+  Found by DEV-1087's QA-run count: the hosted ssh tests (`crates/lotar-agent/src/services/agent_job_service/hosted.rs` `mod tests`) failed 17 runs; DEV-1087 says it "looks like a real Linux breakage: check separately". DEV-1087 left them out and nobody filed this check.
+  Check: the failing test names and their Linux CI logs (`gh run list --workflow QA --status failure`), then reproduce on Linux.
+  Done: the cause is found and fixed, or the tests are skipped on Linux with a reason the owner accepted.
+tags:
+- health
+history:
+- at: 2026-12-06T05:18:36.737162+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

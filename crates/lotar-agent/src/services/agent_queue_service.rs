@@ -1482,8 +1482,8 @@ struct Holds<'a> {
 
 /// What each of the `pending` entries waits for, in the order the worker's
 /// round checks it: a worker, memory, disk space, a usage limit's reset, the
-/// pause, the ticket's running job, a free slot (DEV-771). `taken` entries
-/// start.
+/// pause, the ticket's running job, the check lock for a merge (DEV-1076),
+/// a free slot (DEV-771). `taken` entries start.
 fn entries_wait_for(
     tasks_dir: &Path,
     state: WorkerState,
@@ -1497,6 +1497,10 @@ fn entries_wait_for(
     running.extend(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| (job.ticket_id, job.job_id)));
     let mut provider_slots = crate::services::provider_gate::ProviderSlots::read(tasks_dir, &AgentJobService::active_job_providers());
     let mut slots = job_slots(tasks_dir, pending, own).ok();
+    // What a merge entry waits for at the machine's check lock (DEV-1076),
+    // read once; a merge that starts before it takes the lock first.
+    let mut merge_waits: Option<Option<String>> = None;
+    let mut merge_first: Option<String> = taken.iter().find(|item| item.starts_as_merge_job(tasks_dir)).map(|item| item.ticket_id.clone());
     pending
         .iter()
         .map(|entry| {
@@ -1551,6 +1555,15 @@ fn entries_wait_for(
             if let Some(thread) = &entry.held_by {
                 return format!("waiting for the T3 Code thread {thread} of its ticket's earlier job");
             }
+            let merge = entry.starts_as_merge_job(tasks_dir);
+            if merge {
+                if let Some(first) = &merge_first {
+                    return format!("waiting for the machine's check lock: the merge of {first} starts before it");
+                }
+                if let Some(reason) = merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, true)) {
+                    return reason.clone();
+                }
+            }
             if let Some(reason) = provider_slots.wait_reason(&scope.provider) {
                 return reason;
             }
@@ -1566,6 +1579,9 @@ fn entries_wait_for(
                 }
             }
             provider_slots.take(&scope.provider);
+            if merge {
+                merge_first = Some(entry.ticket_id.clone());
+            }
             match host {
                 Some(host) => format!("starting on {host} with the worker's next round"),
                 None => "starting with the worker's next round".to_string(),
@@ -2026,6 +2042,9 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
             own.iter().cloned().chain(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| job.ticket_id)).collect();
         let mut take = Vec::new();
         let mut keep = Vec::new();
+        // Whether a merge job that started now would wait for the machine's
+        // check lock, read once a merge entry is first in line to start.
+        let mut merge_waits: Option<bool> = None;
         let keys: Vec<EntryKey> = state.pending.iter().map(entry_key).collect();
         for (index, mut entry) in std::mem::take(&mut state.pending).into_iter().enumerate() {
             // A job paused on a usage limit waits for the reset (DEV-584).
@@ -2041,6 +2060,13 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
             if busy.iter().any(|ticket| crate::storage::identity::aliases_match(ticket, &entry.ticket_id))
                 || crate::services::agent_job_service::recent_t3_thread_hold(&entry.ticket_id).is_some()
             {
+                keep.push(entry);
+                continue;
+            }
+            // A merge that would wait for the check lock waits here, holding
+            // no slot (DEV-1076); a merge taken this round takes it first.
+            let merge = entry.starts_as_merge_job(tasks_dir);
+            if merge && *merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, false).is_some()) {
                 keep.push(entry);
                 continue;
             }
@@ -2089,6 +2115,9 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 }
             }
             busy.push(entry.ticket_id.clone());
+            if merge {
+                merge_waits = Some(true);
+            }
             entry.taken_between = (keys[..index].to_vec(), keys[index + 1..].to_vec());
             entry.taken_by = Some(std::process::id());
             entry.t3_default = t3_default.filter(|_| fallback.is_none());
@@ -2680,6 +2709,49 @@ mod tests {
         assert!(legacy.model.is_none() && legacy.effort.is_none());
     }
 
+    /// The machine's check lock on a port of the test's own, free unless
+    /// the test holds it, and no lock held by the run that started the tests.
+    fn own_check_lock() -> (u16, [EnvGuard; 2]) {
+        let port = std::net::TcpListener::bind(("127.0.0.1", 0)).and_then(|listener| listener.local_addr()).map(|addr| addr.port()).unwrap();
+        (port, [EnvGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()), EnvGuard::set("LOTAR_CHECK_LOCK_HELD", "0")])
+    }
+
+    /// DEV-1076: a merge entry that would wait for the check lock stays
+    /// queued, holding no slot, and says whom it waits for; the entries
+    /// after it start meanwhile. Once the lock is free it starts, and a
+    /// second merge waits for the first to take the lock.
+    #[test]
+    fn a_merge_entry_waits_queued_while_the_check_lock_is_taken() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (port, _lock) = own_check_lock();
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        for (ticket, agent) in [("TEST-1", "implement"), ("TEST-2", "merge"), ("TEST-3", "merge")] {
+            let req = AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "p".into(), agent: Some(agent.into()), ..Default::default() };
+            assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
+        }
+        let holder = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default());
+        let why_of = |ticket: &str| why[pending.iter().position(|entry| entry.ticket_id == ticket).unwrap()].clone();
+        assert_eq!(why_of("TEST-2"), "waiting for the machine's check lock, held by another check run", "{why:?}");
+        assert_eq!(why_of("TEST-3"), why_of("TEST-2"));
+        assert_eq!(why_of("TEST-1"), "starting with the worker's next round");
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(taken, ["TEST-1"], "the merges hold no slot while they wait");
+
+        drop(holder);
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default());
+        let why_of = |ticket: &str| why[pending.iter().position(|entry| entry.ticket_id == ticket).unwrap()].clone();
+        assert_eq!(why_of("TEST-2"), "starting with the worker's next round");
+        assert_eq!(why_of("TEST-3"), "waiting for the machine's check lock: the merge of TEST-2 starts before it");
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(taken, ["TEST-2"], "one merge a round, in queue order");
+    }
+
     /// DEV-837: while the disk gate holds, only merge entries start: a
     /// merge frees its ticket's worktree.
     #[test]
@@ -2687,6 +2759,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
         let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _lock = own_check_lock();
         let tasks_dir = dir.path().join("tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
         for (ticket, agent) in [("TEST-1", "implement"), ("TEST-2", "merge")] {

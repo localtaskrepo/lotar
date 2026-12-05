@@ -612,6 +612,9 @@ impl AgentJobService {
         // profile's agent host may take it. Read under the slot lock, so a
         // hold another process records meanwhile counts.
         let mut memory_hold = respect_limits && mac_held(tasks_dir, is_merge_job);
+        // A merge that would wait for the machine's check lock waits as
+        // queued, holding no slot (DEV-1076).
+        let merge_lock_wait = respect_limits && is_merge_job && Self::merge_waits_for_check_lock(tasks_dir, false).is_some();
         let should_queue: bool;
         let queued_at: Option<String>;
         let mut setup = None;
@@ -655,7 +658,7 @@ impl AgentJobService {
             };
             let merge_slot_busy = is_merge_job && has_active_merge_job(&registry);
 
-            should_queue = respect_limits && (slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy);
+            should_queue = respect_limits && (slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy || merge_lock_wait);
             if should_queue {
                 crate::services::agent_hosts::release(&job_id);
             } else if let Some(slots) = provider_slots.as_mut() {
@@ -934,6 +937,9 @@ impl AgentJobService {
         }
         if let Some(pause) = AgentQueueService::holding(&tasks_dir, &scope) {
             return Some(format!("it waits while the queue is {}", pause.summary()));
+        }
+        if let Some(reason) = is_merge_job.then(|| Self::merge_waits_for_check_lock(&tasks_dir, true)).flatten() {
+            return Some(format!("it is {reason}"));
         }
         let registry = JOB_REGISTRY.lock().ok()?;
         if let Some(reason) = AgentQueueService::provider_slot_wait_reason(&tasks_dir, &scope.provider, &own_providers(&registry)) {
@@ -8508,7 +8514,7 @@ fn process_pending_queue() {
                     let scope = fallback
                         .as_ref()
                         .map_or_else(|| scope.clone(), |fallback| JobScope { provider: canonical_provider(&fallback.provider).to_string(), ..scope.clone() });
-                    if pending.is_merge_job && merge_busy {
+                    if pending.is_merge_job && (merge_busy || AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, false).is_some()) {
                         return None;
                     }
                     // The provider's slot under the machine's ledger, so another
@@ -8922,10 +8928,26 @@ impl AgentJobService {
     /// Whether a queued job for the ticket would start as a merge job: its
     /// profile is `merge` or its ticket is in Merging.
     pub fn starts_as_merge_job(tasks_dir: &std::path::Path, ticket_id: &str, agent_profile: Option<&str>) -> bool {
-        is_merge_profile(agent_profile)
-            || Storage::try_open(tasks_dir)
-                .and_then(|storage| TaskService::get(&storage, ticket_id, None).ok())
-                .is_some_and(|task| is_merge_job_candidate(&task, agent_profile))
+        // Another profile's job is its own kind: no ticket to read (the queue worker asks each round).
+        if agent_profile.is_some_and(|profile| !profile.trim().is_empty()) {
+            return is_merge_profile(agent_profile);
+        }
+        Storage::try_open(tasks_dir)
+            .and_then(|storage| TaskService::get(&storage, ticket_id, None).ok())
+            .is_some_and(|task| is_merge_job_candidate(&task, None))
+    }
+
+    /// Why a merge job of `tasks_dir` that started now would wait for the
+    /// machine's check lock (DEV-1076), `None` when it would take it at
+    /// once. Its entry waits in the queue meanwhile, holding no slot. A
+    /// merge job of the tasks folder that runs on this Mac goes first, as
+    /// it takes the lock between its rebase and its checks; then the lock's
+    /// holder and its line (DEV-1053). `named` asks the holder its name.
+    pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, named: bool) -> Option<String> {
+        if let Some(job) = crate::services::agent_active_jobs::list(tasks_dir).into_iter().find(|job| takes_over_as_merge_job(job) && job.host.is_none()) {
+            return Some(format!("waiting for the merge job {} of {} to end: one merge at a time takes the machine's check lock", job.job_id, job.ticket_id));
+        }
+        check_lock::taken_by(named).map(|taken| format!("waiting for the machine's check lock, {taken}"))
     }
 }
 

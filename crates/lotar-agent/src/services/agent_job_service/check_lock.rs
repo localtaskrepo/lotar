@@ -110,6 +110,45 @@ pub(super) fn for_job(job_id: &str, tasks_dir: &Path, holder: &str, progress: im
     }
 }
 
+/// Whom a merge job that started now would wait for at the lock (DEV-1076):
+/// its holder (`named`: the holder's line, else "another check run"), or
+/// the first run in its line; `None` when it is free and no run waits, or
+/// the lotar run that started this one holds it. It reads without joining
+/// the line, so a queue worker keeps a merge entry queued, holding no slot,
+/// until the job would take the lock at once.
+pub(super) fn taken_by(named: bool) -> Option<String> {
+    if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
+        return None;
+    }
+    let port = port();
+    taken_on(port, &queue_dir(port), named)
+}
+
+fn taken_on(port: u16, queue: &Path, named: bool) -> Option<String> {
+    let addr = SocketAddr::from(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port));
+    if TcpStream::connect_timeout(&addr, HOLDER_TIMEOUT).is_ok() {
+        let holder = named.then(|| holder_of(addr)).flatten().unwrap_or_else(|| "another check run".to_string());
+        return Some(format!("held by {holder}"));
+    }
+    first_in_line(queue).map(|first| format!("{first} waits for it first"))
+}
+
+/// The line of the first live run in the lock's line, `None` when none waits.
+fn first_in_line(queue: &Path) -> Option<String> {
+    let now = SystemTime::now();
+    let mut waiting: Vec<(String, PathBuf)> = std::fs::read_dir(queue)
+        .ok()?
+        .flatten()
+        .filter(|item| item.metadata().and_then(|meta| meta.modified()).is_ok_and(|at| now.duration_since(at).unwrap_or_default() < STALE))
+        .filter_map(|item| Some((item.file_name().into_string().ok()?, item.path())))
+        .filter(|(name, _)| name.starts_with(|c: char| c.is_ascii_digit()))
+        .collect();
+    waiting.sort();
+    let (_, path) = waiting.into_iter().next()?;
+    let line = std::fs::read_to_string(path).unwrap_or_default().trim().to_string();
+    Some(if line.is_empty() { "another check run".to_string() } else { line })
+}
+
 /// A place in line: `next`, `2nd`, `3rd`.
 fn in_line(place: usize) -> String {
     if place <= 1 {
@@ -439,6 +478,23 @@ mod tests {
         let mut told = None;
         assert!(matches!(acquire(addr.port(), queue.path(), "me", |wait| told = started(&wait), || true), Acquired::Cancelled));
         assert_eq!(told.as_deref(), Some("another check run"));
+    }
+
+    #[test]
+    fn a_free_lock_with_no_line_is_taken_by_nobody_a_holder_or_a_waiter_is_named() {
+        let (port, queue) = (free_port(), queue());
+        assert_eq!(taken_on(port, queue.path(), true), None, "free, nobody waits");
+        let stale = queue.path().join("000000000000001-0000000001-0000");
+        std::fs::write(&stale, "a run that ended").expect("stale entry");
+        std::fs::File::options().write(true).open(&stale).expect("open").set_modified(SystemTime::now() - STALE * 2).expect("age it");
+        std::fs::write(queue.path().join("000000000000002-0000000001-0000"), "DEV-1's merge checks (pid 1)").expect("waiter");
+        std::fs::write(queue.path().join("000000000000003-0000000001-0000"), "DEV-2's merge checks (pid 2)").expect("waiter");
+        assert_eq!(taken_on(port, queue.path(), true).as_deref(), Some("DEV-1's merge checks (pid 1) waits for it first"));
+        assert!(stale.exists(), "a reading leaves the line as it is");
+        let Acquired::Held(lock) = acquire(port, &queue.path().join("own"), "DEV-3's merge checks (pid 3)", |_| {}, || false) else { panic!("the free lock") };
+        assert_eq!(taken_on(port, queue.path(), true).as_deref(), Some("held by DEV-3's merge checks (pid 3)"));
+        assert_eq!(taken_on(port, queue.path(), false).as_deref(), Some("held by another check run"), "unnamed: no wait for the holder's line");
+        drop(lock);
     }
 
     #[test]

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T19:00:02.109085+00:00
-modified: 2026-12-06T03:28:58.387794+00:00
+modified: 2026-12-06T05:11:48.688546+00:00
 relationships:
   blocks:
   - DEV-1077
@@ -32,6 +32,9 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-06T05:11:48.688546+00:00
+  author: automation
+  text: Waited 103 min for the machine's check lock, held by lotar's merge checks of STD-502 in /Users/mallox/Development/.lotar-worktrees/standards/STD-502 (pid 95531), since 01:01 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aeec11e527f6f49897f5ba5a2ba83c4121647a4c8db968e89048561a9f6b4115e
 description: |-
@@ -118,6 +121,10 @@ history:
     old: '@review-after-claude'
     new: '@merge'
 - at: 2026-12-06T03:28:58.387794+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T05:11:48.688546+00:00
   actor: automation
   changes:
   - field: comment_added
