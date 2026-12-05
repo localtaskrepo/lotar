@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T05:46:05.824441+00:00
-modified: 2026-12-05T06:51:20.119168+00:00
+modified: 2026-12-05T16:17:46.183987+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -576,6 +576,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A411edd49af55b99d8831bb13a2ca87e591a493a2170658866024bf9c165a0da4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7774c4a53ae323b4d9d0a54f56c26cc626be3d34320c095cbea9c01175be233
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59d6b3e43ba504eef127860d73e58acf06599d2a00b2c42a1423afada91fb922
+releases:
+- 22
 description: |-
   Found 2026-12-01 21:45 PST (LOCA-792, home-network repo): the lotar project's `agent worker` (pid 93819) and `lotar serve` (pid 93791) each run `ssh dyson sh -lc 't3 thread list --project …/lotar --json'` every 15-30 s, with no job on dyson and after its hours. `resumed::list_threads` (`crates/lotar-agent/src/services/agent_job_service/resumed.rs:188`) asks every `routed_hosts()` host on each pass. Each call reuses the Mac's ssh ControlMaster, so that master never reaches ControlPersist 1m, and dyson's idle poweroff (dyson-power) sees an ssh session or a running `t3` and stays on past 21:00.
   Check: on dyson, watch the children of the Mac's sshd-session for 90 s (or `journalctl -u dyson-idle-shutdown` saying busy all evening); on the Mac, `ps` shows `ssh … dyson sh -lc 't3 thread list …'` with a lotar parent.
@@ -1065,3 +1067,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1021"]}'
+- at: 2026-12-05T16:17:46.183987+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

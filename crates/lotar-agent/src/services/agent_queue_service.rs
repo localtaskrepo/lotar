@@ -1500,7 +1500,8 @@ fn worker_slot_free(tasks_dir: &Path) -> LoTaRResult<bool> {
 /// Start a job from a taken entry. True when one started: it settles the
 /// entry once its runner launches (DEV-964).
 fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<bool> {
-    if let Some(reason) = entry_ticket_gone(tasks_dir, &entry).or_else(|| entry_ticket_done(tasks_dir, &entry)) {
+    if let Some(reason) = entry_ticket_gone(tasks_dir, &entry).or_else(|| entry_ticket_done(tasks_dir, &entry)).or_else(|| entry_ticket_epic(tasks_dir, &entry))
+    {
         drop_stale_entry(tasks_dir, &entry, &reason);
         return Ok(false);
     }
@@ -1611,7 +1612,18 @@ fn entry_ticket_done(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<String
     Some(format!("{} went {} while it waited", entry.ticket_id, done.status))
 }
 
-/// Drop an entry whose ticket is gone or done, without starting a job or spending
+/// Why an entry's ticket gets no job: it is an Epic (DEV-1060). A
+/// commit-only retry still commits the work its job left.
+fn entry_ticket_epic(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<String> {
+    if entry.commit_retry.is_some() {
+        return None;
+    }
+    let storage = crate::storage::manager::Storage::new(tasks_dir);
+    let task = crate::services::task_service::TaskService::get(&storage, &entry.ticket_id, None).ok()?;
+    crate::services::agent_job_service::epic_refuses_job(&task).map(|reason| reason.trim_end_matches('.').to_string())
+}
+
+/// Drop an entry whose ticket is gone, done or an Epic, without starting a job or spending
 /// retries, and say so (DEV-843).
 fn drop_stale_entry(tasks_dir: &Path, entry: &AgentQueueEntry, reason: &str) {
     let text = format!("The queued {} job left the queue without starting: {reason}.", entry_label(entry));
@@ -4493,6 +4505,44 @@ mod tests {
         std::fs::create_dir_all(&worktree).unwrap();
         let commit_retry = AgentQueueEntry { commit_retry: Some(commit_retry_in(&worktree)), ..retry };
         assert_eq!(entry_ticket_done(&tasks_dir, &commit_retry), None);
+    }
+
+    /// DEV-1060: a job queued before its ticket became an Epic leaves the
+    /// queue unstarted and says why; a commit-only retry still commits.
+    #[test]
+    fn an_entry_whose_ticket_became_an_epic_leaves_the_queue_without_starting() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: EPC\n").unwrap();
+        let mut storage = crate::storage::manager::Storage::new(&tasks_dir);
+        let create = crate::api_types::TaskCreate { title: "Redesign".to_string(), project: Some("EPC".to_string()), ..Default::default() };
+        let created = crate::services::task_service::TaskService::create(&mut storage, create).unwrap();
+        let req = AgentJobCreateRequest { ticket_id: created.id.clone(), prompt: "Work it".into(), agent: Some("fix".into()), ..Default::default() };
+        assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
+        let entry = dequeue_startable(&tasks_dir, false, false).unwrap().remove(0);
+        assert_eq!(entry_ticket_epic(&tasks_dir, &entry), None, "a Feature starts");
+        let patch = crate::api_types::TaskUpdate { task_type: Some("epic".into()), ..Default::default() };
+        crate::services::task_service::TaskService::update(&mut storage, &created.id, patch).unwrap();
+
+        start_entry(&tasks_dir, entry.clone()).unwrap();
+        settle_taken(&tasks_dir, &entry, None).unwrap();
+
+        assert!(AgentQueueService::list_pending(&tasks_dir).unwrap().is_empty());
+        assert!(!AgentJobService::active_jobs().iter().any(|(ticket, _)| *ticket == created.id), "no job started");
+        let task = crate::services::task_service::TaskService::get(&storage, &created.id, None).unwrap();
+        let said: Vec<_> = task.comments.iter().map(|comment| comment.text.as_str()).collect();
+        assert_eq!(
+            said,
+            ["The queued @fix job left the queue without starting: EPC-1 is an Epic: it groups child tickets, and lotar starts no agent job for it."]
+        );
+
+        let worktree = dir.path().join("worktree");
+        std::fs::create_dir_all(&worktree).unwrap();
+        let commit_retry = AgentQueueEntry { commit_retry: Some(commit_retry_in(&worktree)), ..entry };
+        assert_eq!(entry_ticket_epic(&tasks_dir, &commit_retry), None, "the commit of a finished job still runs");
     }
 
     fn commit_retry_in(worktree: &Path) -> CommitRetry {

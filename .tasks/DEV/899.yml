@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T14:08:41.238397+00:00
-modified: 2026-12-05T15:10:41.053350+00:00
+modified: 2026-12-05T16:17:46.644521+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -16,6 +16,7 @@ relationships:
   - DEV-1036
   - DEV-901
   - DEV-969
+  - DEV-1034
 comments:
 - date: 2026-11-28T19:07:04.129343+00:00
   author: claude
@@ -244,6 +245,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c591e83dc727ece32c20f9c50db36de148fef6b9a6bd7ee07c19dce02ceba73
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e90595f4ca83d90a05e6f46792fccaeb17b4f1a59987f1e36d35abbc672ab30
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abb8ad15a894aa8e1bcbaccef77829489f186edb0da5eed1c58f9f45824ef9ef1
+releases:
+- 22
 description: |-
   Cancelling a t3 job doesn't stop its T3 Code thread's run, so lotar takes the still-running thread over as a new job, even after the ticket went to the owner. Found by the communication review (STD-17), 2026-11-26; the chief of staff saw it the night before and hadn't filed it.
 
@@ -471,3 +474,13 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T16:17:22.204904+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1034"]}'
+- at: 2026-12-05T16:17:46.644521+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

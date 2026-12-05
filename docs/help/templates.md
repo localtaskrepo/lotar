@@ -13,7 +13,7 @@ lotar config templates
 
 - **default** — Basic backlog/bug triage.
   - `issue.states`: Todo, InProgress, NeedsReview, Done
-  - `issue.types`: Feature, Bug, Chore
+  - `issue.types`: Feature, Bug, Chore, Epic
   - `issue.priorities`: Low, Medium, High
   - `issue.tags`: ["*"] (wildcard means "accept anything")
   - `issue.categories`: ["*"] to smooth migrations from legacy taxonomy files
@@ -34,13 +34,13 @@ lotar config templates
   - `custom_fields`: ["category"]
 - **jira** — Jira-aligned workflow with Jira remote mapping.
   - `issue.states`: Todo, InProgress, NeedsReview, Done
-  - `issue.types`: Feature, Bug, Chore
+  - `issue.types`: Feature, Bug, Chore, Epic
   - `issue.priorities`: Low, Medium, High, Critical
   - `remotes.jira`: summary/description/status/issuetype/priority/assignee/reporter/labels mappings
   - `remotes.jira.filter`: `labels = lotar` to avoid pulling unrelated issues
 - **github** — GitHub issues workflow with GitHub remote mapping.
   - `issue.states`: Todo, InProgress, NeedsReview, Done
-  - `issue.types`: Feature, Bug, Chore
+  - `issue.types`: Feature, Bug, Chore, Epic
   - `issue.priorities`: Low, Medium, High, Critical
   - `remotes.github`: title/body/state/assignees/labels mappings
   - `remotes.github.filter`: `label:lotar` to avoid pulling unrelated issues
@@ -163,7 +163,7 @@ project:
   name: Demo Service
 issue:
   states: [Todo, InProgress, NeedsReview, Done]
-  types: [Feature, Bug, Chore]
+  types: [Feature, Bug, Chore, Epic]
   priorities: [Low, Medium, High]
   tags: ["*"]
   categories: ["*"]

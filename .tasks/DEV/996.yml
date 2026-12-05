@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:06:40.477007+00:00
-modified: 2026-12-05T09:42:51.619751+00:00
+modified: 2026-12-05T16:17:46.352948+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -398,6 +398,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af993510d4c3b9af30e03d0b7e247e4544fcb7341720e0ecff8be442ff8f18fed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d410253b4078cb21d9413b58107198f741b4fb9ea5a4ef2392b38597b48069c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0832afc8a9dfb7b68f2ae9bcc18f07b5ffafeae536a871224ab5b10c9b439b82
+releases:
+- 22
 description: 'Found 2026-12-02 (standards STD-448 job): pid 82103 ''lotar add QIS-230 ... --finding inbox:QIS-230 --project INBOX'', started by the scheduled ''node scripts/repos.ts --live --report'', held /Users/mallox/Development/standards/.tasks/STD/.task.lock for about 5 minutes in state R. Every ''lotar comment STD-...'' failed meanwhile with ''Storage lock ... still busy after 2 seconds''. Check: time ''lotar add --finding ... --project INBOX'' in standards and lsof the STD .task.lock while it runs. Done when: an add to one project holds no other project''s lock, or holds it only briefly, with a test.'
 tags:
 - health
@@ -788,3 +790,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-971"]}'
+- at: 2026-12-05T16:17:46.352948+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

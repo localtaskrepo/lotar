@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:00:33.503893+00:00
-modified: 2026-12-05T11:32:44.343258+00:00
+modified: 2026-12-05T16:17:46.262971+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -642,6 +642,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ac7eda1491ad5c4c77fcb8e43cdec653b2131f3cf06980bb1795330b6c99ebc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7117a3fa7b7a8932d8e64f5ae69851d59da7c9c06169749b1bd7caac8ac8cbf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a0ad4bd7014d435102bf3b368afd43c04f2c5693d5c426426c62872ae962871
+releases:
+- 22
 description: |-
   When the server is slow, the task panel can jump back to a ticket you already closed. The owner reported it on 2026-12-02: "when the server is under load and I answer a ticket, after closing it and opening another tickets, sometimes the UI snaps back and shows the previous ticket again. This is particularly dangerous when it takes a little longer and I try to answer a comment question. The state can be unclear when this happens."
 
@@ -1234,3 +1236,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-992"]}'
+- at: 2026-12-05T16:17:46.262971+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

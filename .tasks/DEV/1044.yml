@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-05T02:28:40.306564+00:00
-modified: 2026-12-05T16:05:36.836464+00:00
+modified: 2026-12-05T16:20:47.830266+00:00
 relationships:
   blocks:
   - DEV-987
@@ -26,8 +26,18 @@ relationships:
   - DEV-1061
   - DEV-899
   - DEV-1040
+  - DEV-1034
   related:
   - DEV-1026
+  - DEV-1034
+  - DEV-1071
+comments:
+- date: 2026-12-05T16:17:44.375196+00:00
+  author: claude
+  text: 'Step 1: every ticket it blocks has its commit on main (DEV-1033 7cc126fc8, DEV-1041 1c39e3d39, DEV-1053 9f1f2587b, DEV-961 5462cbb28, DEV-962 5cd654895, DEV-964 80b5ec967, DEV-966 025c94e6d, DEV-971 365f182c7, DEV-986 ee2228cd6+2faa24f50, DEV-987 110707444, DEV-990 bd05ebfae, DEV-995 bf7750965, DEV-996 76190020e); also DEV-1034 f3462ed9b (dyson fallback, the reason for this release: owner 12-05 ''fast track the fixes to get Dyson online again''). Step 2: version bump ba8e8b54e on main (Cargo.toml, Cargo.lock), pushing now; the commit and push hooks run lint and tests, CI QA runs smoke.'
+- date: 2026-12-05T16:20:31.572076+00:00
+  author: claude
+  text: 'QA on ba8e8b54e can''t pass: main is red since acea8a131 (DEV-1071, fixed in 7d1c1c137). v0.16.8 gets tagged on 7d1c1c137 once its QA run is green.'
 releases:
 - 22
 description: |-
@@ -140,3 +150,26 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1040"]}'
+- at: 2026-12-05T16:17:44.375196+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T16:17:44.883956+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1034"]}'
+- at: 2026-12-05T16:19:03.356570+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1071"]}'
+- at: 2026-12-05T16:20:31.572076+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T16:20:47.830266+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1034"]}'

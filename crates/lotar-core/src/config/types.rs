@@ -1662,7 +1662,7 @@ fn default_issue_states() -> ConfigurableField<TaskStatus> {
 }
 
 fn default_issue_types() -> ConfigurableField<TaskType> {
-    ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug"), TaskType::from("Chore")] }
+    ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug"), TaskType::from("Chore"), TaskType::from(crate::types::EPIC_TYPE)] }
 }
 
 fn default_issue_priorities() -> ConfigurableField<Priority> {

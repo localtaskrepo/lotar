@@ -40,7 +40,7 @@ lotar add "Environment task" --project=myapp  # Uses environment directory
 ## Options
 
 ### Core Properties
-- `--type <TYPE>`, `-t <TYPE>` - Task type, one of the project's configured types (default config: Feature, Bug, Chore)
+- `--type <TYPE>`, `-t <TYPE>` - Task type, one of the project's configured types (default config: Feature, Bug, Chore, Epic; an Epic groups child tickets and starts no agent job)
 - `--priority <PRIORITY>`, `-P <PRIORITY>` - Priority, one of the configured priorities (default config: Low, Medium, High)
 - `--status <STATUS>` - Initial status, one of the configured states (default config: Todo, InProgress, NeedsReview, Done). Without it the task starts in the default status.
 - `--reporter <REPORTER>`, `-R <REPORTER>` - Reporter identity (email or @username). Supports `@me` to resolve to your identity.
@@ -191,7 +191,7 @@ Task creation and any auto-populated project members are committed together thro
 
 Configure validation rules with:
 ```bash
-lotar config set issue.types feature,bug,chore,epic --global
+lotar config set issue.types feature,bug,chore,epic,spike --global
 lotar config set issue.priorities low,medium,high,critical --global
 ```
 
@@ -287,8 +287,8 @@ lotar add "Refactor authentication module" --type=chore --effort=3d
 
 ### Project Management
 ```bash
-# Larger planned work (add an Epic type first if you want one: lotar config set issue.types feature,bug,chore,epic --global)
-lotar add "User Management System" --type=feature --field=story_points=21 --field=quarter=Q3
+# Larger planned work: an Epic groups child tickets (lotar starts no agent job for it)
+lotar add "User Management System" --type=epic --field=story_points=21 --field=quarter=Q3
 
 # Custom sprint label (not sprint membership)
 lotar add "Design user profile page" --field=sprint=15 --field=team=frontend

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T03:50:40.507697+00:00
-modified: 2026-12-05T10:29:56.761353+00:00
+modified: 2026-12-05T16:17:46.112915+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -614,6 +614,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1e7ffa93e1d67c7c67a1c157b7e06e229f41a72464046b2e445cf7cece8c306
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b49d5a67b83cefd1614bdb07dbf385f68deab1a82296bfc8dea93e7c83c1f3e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4146c45ff855675dc1b7d19995988c5b50b89ad7caa0ae9ed1c149341b9a9c5
+releases:
+- 22
 description: |-
   Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
 
@@ -1184,3 +1186,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-05T16:17:46.112915+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

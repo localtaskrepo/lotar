@@ -112,6 +112,9 @@ impl PartialOrd for TaskStatus {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskType(String);
 
+/// The built-in type that groups child tickets (DEV-1060).
+pub const EPIC_TYPE: &str = "Epic";
+
 impl TaskType {
     pub fn new<S: Into<String>>(value: S) -> Self {
         Self(normalize_token(&value.into()))
@@ -127,6 +130,12 @@ impl TaskType {
 
     pub fn eq_ignore_case<S: AsRef<str>>(&self, other: S) -> bool {
         self.0.eq_ignore_ascii_case(other.as_ref())
+    }
+
+    /// An Epic groups child tickets: it is planned, not worked, and lotar
+    /// starts no agent job for it (DEV-1060).
+    pub fn is_epic(&self) -> bool {
+        self.eq_ignore_case(EPIC_TYPE)
     }
 
     pub fn parse_with_config(raw: &str, config: &crate::config::types::ResolvedConfig) -> Result<Self, String> {

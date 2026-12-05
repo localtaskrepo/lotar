@@ -1,11 +1,11 @@
 title: 'Commit references: link commits that mention a ticket ID'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-05T08:13:02.899552+00:00
+modified: 2026-12-05T16:22:14.889654+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1404,9 +1404,62 @@ comments:
 - date: 2026-12-05T08:13:02.899552+00:00
   author: claude
   text: 'Chief of staff 2026-12-05 00:20 PST: the 12-04 23:26 UTC fix job ended with "ready to merge, left the status for automation", but the ticket stayed InProgress @fix and a new fix job was queued at 00:02 UTC (place 18). Lotar refused commands for a few minutes then (agents.fix.host ''dyson'' not in agent.hosts), which may have stopped the end automation. The next fix job only needs to confirm and hand on to merge.'
+- date: 2026-12-05T16:17:44.224328+00:00
+  author: claude
+  text: |-
+    Confirmed: branch is ready to merge, no new change; handing on to merge.
+
+    - DEV-972 is `Done`, so the dependency is cleared.
+    - `git log main..HEAD`: one commit, `aee4a18e7`; `git merge-tree --write-tree main HEAD` shows no conflicts.
+    - Diff vs main: 7 files, +82/-15 (not a small diff).
+    - No checks run here: no code changed. The merge runs lint, `test:agent` and smoke.
+  report:
+    commits:
+    - hash: aee4a18e7
+      what: commit references (timeline lists commits naming the ticket ID)
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: no code change in this job
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflicts
+    next: Merge agent lands agent/DEV-297 (aee4a18e7) and runs lint, test:agent, smoke
+- date: 2026-12-05T16:22:08.428270+00:00
+  author: claude
+  text: |-
+    Review: passed. The timeline lists commits that name the ticket ID; nothing blocks the merge.
+
+    - Reviewed `aee4a18e7`, the only commit in `main..HEAD`: 7 files, +82/-15. `git merge-tree` against main (`ba8e8b54e`) shows no conflicts. None of the 50 commits that landed on main since the branch point touch these files.
+    - `AuditService::list_commits_mentioning` (`crates/lotar-lib/src/services/audit_service.rs:476`) matches the whole ID: `DEV-29` doesn't match `DEV-297`. It also matches IDs from before a move. Commits that both touch the task file and name the ID appear once (`task_timeline.rs:62`).
+    - Ran it live: `lotar task timeline DEV-297` lists `aee4a18e7` (names the ID, doesn't touch the ticket file) next to the file's own commits. The task panel's commit row (`TaskPanelTimelineTab.vue:67`) shows only the hash and subject, with no diff link, so an empty `path` breaks nothing there.
+    - REST shape unchanged. Only doc text changed, and it matches in `api_types.rs`, `openapi.json` and the help docs. `view/api/types.ts` has no comment to update.
+    - Scope: the ticket has no "## Done when". Of the three proposal items, the fix built a read-time version of one and left out the `commit` reference kind, `lotar git link` and `lotar task commits`, as comment #3 says. This covers the use case the ticket states. The proposal was claude's, not the owner's, so I don't count dropping the rest as an owner decision. I filed no follow-up because nobody has asked for those parts.
+    - No UI change, so no screenshots were needed. No stray files. Tickets filed: none.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration task_history_git_test
+      result: passed
+      reason: 4 tests
+    - command: cargo nextest run --workspace timeline
+      result: passed
+      reason: 6 tests
+    - command: cargo nextest run --workspace --all-features openapi
+      result: passed
+      reason: 4 tests
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check on changed files
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aae735f9f3ba76e0f5a61aad34e6c5a8d4b1eff32840c4331e3cbb5f1bdbfb0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ab106ea4d48c32054cac8dddca583fda358f3ecc71dab88f5c44c9052de816d
 description: |-
   Use case: in the home-network repo every change commit mentions its ticket (e.g. 'LOCA-59: ...'). lotar task history only lists commits that touched the ticket file, so the work done for a ticket is invisible from it.
 
@@ -2895,3 +2948,34 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-05T16:17:34.979192+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ab106ea4d48c32054cac8dddca583fda358f3ecc71dab88f5c44c9052de816d
+- at: 2026-12-05T16:17:44.224328+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T16:17:52.305500+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T16:22:08.428270+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T16:22:14.889654+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

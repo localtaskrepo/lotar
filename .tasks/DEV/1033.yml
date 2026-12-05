@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:59:31.307513+00:00
-modified: 2026-12-05T13:20:55.786761+00:00
+modified: 2026-12-05T16:17:45.434109+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -215,6 +215,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03aeb66331fd4d4d214716e2b5ed48ba134920b65a95ce916288475c69b8f2d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4067b7e750d0623d5dd38dd10f8b033db98cb2a8f1abe30fb0329dcdb81fd863
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab98a1bf3e7810af499a0432ad5353b3b897a73388f051c3be482d3f4427e2742
+releases:
+- 22
 description: |-
   Found by the chief of staff, 2026-12-03 ~12:00 PST.
 
@@ -495,3 +497,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1060"]}'
+- at: 2026-12-05T16:17:45.434109+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

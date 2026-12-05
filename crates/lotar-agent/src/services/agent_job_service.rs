@@ -412,7 +412,10 @@ impl AgentJobService {
             LoTaRError::ValidationError(format!("Unsupported runner '{}'. Expected {}", profile.runner, crate::config::operations::AGENT_RUNNERS.join(", ")))
         })?;
         let storage = Storage::new(tasks_dir);
-        TaskService::get(&storage, &parsed_ticket.canonical(), None)?;
+        let task = TaskService::get(&storage, &parsed_ticket.canonical(), None)?;
+        if let Some(message) = epic_refuses_job(&task) {
+            return Err(LoTaRError::ValidationError(message));
+        }
         Ok(())
     }
 
@@ -527,6 +530,12 @@ impl AgentJobService {
         }
         let is_merge_job = is_merge_job_candidate(&task, req.agent.as_deref());
         if let Some(message) = review_blocks_merge(&task, req.agent.as_deref()) {
+            return Err(LoTaRError::ValidationError(message));
+        }
+        // A commit-only retry still commits the work a job left (DEV-604).
+        if queued.as_ref().is_none_or(|entry| entry.commit_retry.is_none())
+            && let Some(message) = epic_refuses_job(&task)
+        {
             return Err(LoTaRError::ValidationError(message));
         }
 
@@ -8760,6 +8769,12 @@ impl AgentJobService {
                 .and_then(|storage| TaskService::get(&storage, ticket_id, None).ok())
                 .is_some_and(|task| is_merge_job_candidate(&task, agent_profile))
     }
+}
+
+/// Why lotar starts no agent job on `task`, whatever the automation rules
+/// say (DEV-1060): an Epic groups child tickets; it is planned, not worked.
+pub(crate) fn epic_refuses_job(task: &crate::api_types::TaskDTO) -> Option<String> {
+    task.task_type.is_epic().then(|| format!("{} is an Epic: it groups child tickets, and lotar starts no agent job for it.", task.id))
 }
 
 /// The tag a blocking review sets; a rework removes it.

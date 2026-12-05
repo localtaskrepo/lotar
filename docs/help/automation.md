@@ -20,6 +20,8 @@ If a project automation file exists it fully replaces the global/home rules for 
 
 When you assign a ticket to an agent profile (e.g., `@claude-review`), LoTaR automatically starts an agent job. No explicit action is needed in your automation rules—assigning to an agent **is** the trigger.
 
+An Epic is the exception: it groups child tickets, it is planned, not worked, and LoTaR never starts an agent job for one, whatever the rules say (the type name `Epic`, in any case). Assigning an Epic to an agent profile queues no job and comments `No @<agent> job: <ID> is an Epic: it groups child tickets, and lotar starts no agent job for it.` on the ticket; `tell_agent` leaves it unassigned and says the same; `lotar automation simulate` shows "No agent job". A job queued before the ticket became an Epic leaves the queue without starting and says why on the ticket; a commit-only retry of a finished job still makes its commit. `lotar agent run` and the REST API refuse an Epic with that reason.
+
 Automation rules define what happens during the job lifecycle:
 
 ```yaml
@@ -600,7 +602,7 @@ automation:
 
 - `lotar automation run [RULE...] [--select '<query>'] [--dry-run|-n]` runs the `manual` action of the named rules (all rules that have one when no name is given) on every task their conditions match right now, and fires `unblocked` rules on open tickets whose prerequisites are all done ([When prerequisites are done](#when-prerequisites-are-done)). `--select` narrows the tasks with the [search syntax of `lotar list`](list.md#filters-in-the-query); `--dry-run` lists what would change. Each task's own project rules apply, and `--format json` gives a report for scripts. It exits with an error when an action fails.
 - `POST /api/automation/run` (`{ rules?, query?, dry_run? }`) does the same over REST; the web UI's **Run now** previews first, then runs on confirmation.
-- A manual action that assigns an agent profile starts that agent's job also when the ticket is already assigned to it (event rules, and `unblocked` rules the run replays, start one only when the assignee changes; the run and `lotar automation simulate` then show "No agent job" instead of "Queue agent job"). When the job can't start (the ticket already has one, waits for prerequisites, or reached `max_iterations`), the run prints why as a note.
+- A manual action that assigns an agent profile starts that agent's job also when the ticket is already assigned to it (event rules, and `unblocked` rules the run replays, start one only when the assignee changes; the run and `lotar automation simulate` then show "No agent job" instead of "Queue agent job"). When the job can't start (the ticket already has one, waits for prerequisites, reached `max_iterations`, or is an Epic), the run prints why as a note.
 - Manual rules never run on events, and switched-off rules never run at all. Cooldowns apply as usual, so a rule with `cooldown: 1d` skips tasks it already handled within a day.
 - Write conditions so a task stops matching once it is handled (for example, archived tasks drop out of the default task set, and a tag can mark tasks already processed). Then running a rule twice, or from two machines, changes nothing the second time.
 

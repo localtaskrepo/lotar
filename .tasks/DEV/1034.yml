@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T22:51:29.796148+00:00
-modified: 2026-12-05T16:04:43.176533+00:00
+modified: 2026-12-05T16:20:50.297023+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-138
   - DEV-900
@@ -20,6 +22,8 @@ relationships:
   - DEV-955
   - DEV-951
   - DEV-1040
+  - DEV-899
+  - DEV-1044
 comments:
 - date: 2026-12-04T23:28:21.124300+00:00
   author: claude
@@ -82,14 +86,40 @@ comments:
 - date: 2026-12-05T16:04:31.523841+00:00
   author: automation
   text: Waited 38 min for the machine's check lock, held by lotar's merge checks of DEV-951 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-951 (pid 69729), since 14:10 UTC; the merge agent starts now.
+- date: 2026-12-05T16:17:21.714428+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `f3462ed9b` on `main`.
+
+    - `main` had moved on by `eea9232c8` (DEV-899) and `7a37061ed` (DEV-1040). Rebased with no conflicts to `9f34370c8`, ran `npm ci`, then reran all three checks. All passed.
+    - Fast-forwarded the main checkout. Amended the pending `.tasks` ticket files into the commit (`f3462ed9b`), then pushed `7a37061ed..f3462ed9b` to `origin/main`.
+    - No rules or config changed, so `lotar trust` was not needed.
+    - Health check: `lotar agent list-running` shows 6 jobs, none of the five from the ticket. No job log shows "waiting for a free slot" (the only match is this job's own grep command).
+  report:
+    commits:
+    - hash: f3462ed9b
+      what: t3 project add errors read from stdout when stderr is empty, plus ticket files
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-05T16:20:50.297023+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15140ce700c575f043d916455bdfb38938dd7a6335378afe1555e2370ff076de
+releases:
+- 22
 description: |-
   Found 2026-12-03 22:50 UTC (status overview in standards). lotar agent list-running in lotar shows 5 jobs running since 17:02-17:05 UTC (job-20261203T170221.258Z-11 DEV-979, -12 DEV-968, -14 DEV-900, -15 DEV-138, -16 DEV-974), owner process 81900 (lotar agent worker), pid 0. Each log ends minutes after start with 'Runs on this Mac, not on dyson: `t3 project add` failed there: no error output', then 'Waits for a slot on this Mac: waiting for a free slot (5 of DEV's agent.worktree.max_parallel_jobs 4 running)' and nothing since. The jobs counted as running are the waiting jobs themselves, so none ever runs and they block the queue (lotar agent queue: Running 5, Queued 45).
   Check: lotar agent list-running; lotar agent logs <job> | tail -2.
   Done when: a job waiting for a slot does not count against max_parallel_jobs (or the fallback from dyson reserves a slot before it starts), the five jobs either run or go back to the queue, and why `t3 project add` fails on dyson without output is found or filed.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: status-overview:slot-deadlock
 history:
@@ -188,3 +218,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1040"]}'
+- at: 2026-12-05T16:17:21.714428+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T16:17:22.204514+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-899"]}'
+- at: 2026-12-05T16:17:27.996928+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-05T16:17:44.883468+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1044"]}'
+- at: 2026-12-05T16:17:46.429012+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'
+- at: 2026-12-05T16:20:47.828019+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T16:20:50.297023+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -29,6 +29,7 @@ config:
       - Bug
       - Chore
       - Refactor
+      - Epic
     priorities:
       - Low
       - Medium

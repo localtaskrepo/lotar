@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T07:29:38.582170+00:00
-modified: 2026-12-05T11:04:36.688346+00:00
+modified: 2026-12-05T16:17:45.578192+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -130,6 +130,8 @@ comments:
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23d564627fa37832ffc3d6d1993455316712b07a256f5bd7a45bd0f305c9a785
+releases:
+- 22
 description: 'Found 2026-12-05 07:30 UTC by the chief of staff. The machine-wide check lock (127.0.0.1:47586) is free-for-all: whoever polls first after a release takes it. LOCA-785 and LOCA-838 (merge jobs since 03:38), STD-553, STD-476, STD-407, STD-544, QIS-257, QIS-274 and LOCA-799 (since 03:37-03:45) never got it in 4 hours, while jobs started later (DEV-1033 at 06:39) did. About 40 merge jobs count as running meanwhile, and lotar''s one-thread-per-ticket guard interrupts the owner''s chat turns in those tickets'' threads (QIS-115 thread stopped 3 times: 03:06, 07:04, 07:26 UTC). DEV-1033''s review noted waiters start in lock order, not start order, and that this needs its own ticket: this is it. Done when: waiters take the lock in the order they started waiting (FIFO), shown with their place in the job log and on the Agents page; a test with three waiters proves the order. Related: DEV-976, DEV-1046 (waiting jobs shown as running).'
 tags:
 - health
@@ -234,3 +236,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-05T16:17:45.578192+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

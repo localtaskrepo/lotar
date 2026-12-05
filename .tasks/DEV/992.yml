@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T08:31:25.103381+00:00
-modified: 2026-12-05T14:04:16.069542+00:00
+modified: 2026-12-05T16:17:46.576882+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -417,6 +417,8 @@ references:
 - attachment: DEV-992-dialog-light-390.cdad2088cfe53f19ee3daa624e605d18.png
 - attachment: DEV-992-dialog-dark-390.cb8d1edc34a0bdbd1e85c07689f921c5.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abffecbdb6c978857f3df9563fe7ef36d2279721cc14782974286b27e4f65ebb7
+releases:
+- 22
 description: 'Found while fixing DEV-952 (2026-12-02): on main f1cad40c7, `vite build` warns that `assets/index-*.js` is 748.63 kB, above the 520 kB limit DEV-274 set in `vite.config.mts` (it was ~513 kB then). Check: `npx vite build` prints the chunk-size warning (after DEV-952 lands: ''[plugin lotar-chunk-size-guard] ... above the 520 kB limit''). Done when the entry chunk is back under the limit, e.g. by moving more out of the entry with lazy imports, or the owner sets a new limit with a reason.'
 tags:
 - health
@@ -773,3 +775,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1008"]}'
+- at: 2026-12-05T16:17:46.576882+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

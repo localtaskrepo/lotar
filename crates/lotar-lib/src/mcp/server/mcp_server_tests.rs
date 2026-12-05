@@ -728,7 +728,7 @@ custom:
 
     let task_create = tools.iter().find(|tool| tool.get("name").and_then(|v| v.as_str()) == Some("task_create")).expect("task_create tool present");
     assert_eq!(field_values(task_create, "priority"), vec!["Low", "Medium", "High"]);
-    assert_eq!(field_values(task_create, "type"), vec!["Feature", "Bug", "Chore"]);
+    assert_eq!(field_values(task_create, "type"), vec!["Feature", "Bug", "Chore", "Epic"]);
     assert_eq!(field_values(task_create, "project"), vec!["MCP"]);
     assert_eq!(field_values(task_create, "reporter"), vec!["alice", "bob"]);
     assert_eq!(field_values(task_create, "assignee"), vec!["alice", "bob"]);

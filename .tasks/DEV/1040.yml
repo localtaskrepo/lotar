@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T23:27:24.201419+00:00
-modified: 2026-12-05T16:05:39.151873+00:00
+modified: 2026-12-05T16:17:46.707311+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -85,6 +85,8 @@ comments:
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57e0d014cab5639a766b6f2aadb8f0bfed38ff93b4613e56cbb06cc7679d5e2b
+releases:
+- 22
 description: |-
   Found in DEV-1017's review: all four 390 px captures of `.dependencies-page` hid the page title and header buttons under the sticky top bar.
 
@@ -173,3 +175,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T16:17:46.707311+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

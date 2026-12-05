@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:14:48.467664+00:00
-modified: 2026-12-05T06:51:11.106405+00:00
+modified: 2026-12-05T16:17:45.878407+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -2534,6 +2534,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932c9f90a18c048ad07b7cd751ed19eae635f0e22dccc6aaf719f9745b9bbd5e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6432b5626176b3ae2895b71bb491b29271a0b1dca9fc92c7965455c1365565b7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba874d77830addb72a4e1c68be8e31ab2e3fdd6caa54986db941854314a32abc
+releases:
+- 22
 description: |-
   `lotar agent run <id> <prompt> --agent fix --provider claude` queues without complaint, though the profile's runner is t3 and T3 Code knows Claude only as `claudeAgent`. T3 then refuses the launch ("Provider instance \"claude\" is disabled for project ..."). The automatic `@fix-retry` keeps the bad provider and fails the same way, and the ticket lands on the owner as "Retry with which agent, or WontDo?". The fresh-credits session (standards STD-404) hit this on 28 tickets across five repos on 2026-12-01 at 16:12 UTC, and inbox triage filed standards STD-451 for it.
 
@@ -5302,3 +5304,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T16:17:45.878407+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

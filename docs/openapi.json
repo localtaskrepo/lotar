@@ -7202,7 +7202,7 @@
       },
       "TaskType": {
         "type": "string",
-        "description": "Task type. Canonicalized against the project's configured issue_types; default set: Feature, Bug, Chore."
+        "description": "Task type. Canonicalized against the project's configured issue_types; default set: Feature, Bug, Chore, Epic."
       },
       "ConfigSetRequest": {
         "type": "object",

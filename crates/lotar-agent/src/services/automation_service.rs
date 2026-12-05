@@ -1325,6 +1325,10 @@ fn describe_action(
             });
             return actions;
         }
+        if let Some(reason) = crate::services::agent_job_service::epic_refuses_job(current) {
+            actions.push(SimulatedAction { action: "no_agent_job".to_string(), description: format!("No agent job: {reason}") });
+            return actions;
+        }
         let mut description = format!("Queue agent job for profile '{}'", &assignee[1..]);
         if let Some(agent) = action.agent.as_ref() {
             let mut settings: Vec<String> = Vec::new();
@@ -3227,6 +3231,13 @@ fn maybe_queue_agent_on_assignment(
         _ => return None,
     };
 
+    // An Epic gets no job, whatever the rules say (DEV-1060); the ticket says why.
+    if let Some(reason) = crate::services::agent_job_service::epic_refuses_job(task) {
+        let mut storage = Storage::new(tasks_dir);
+        let _ = append_automation_comment(&mut storage, &task.id, &format!("No @{agent_name} job: {reason}"));
+        return Some(reason);
+    }
+
     // Don't queue if there's already an active job for this ticket
     if AgentJobService::has_active_job(&task.id) {
         return Some(format!("{} already has a job; it reads the ticket when it starts", task.id));
@@ -3358,6 +3369,10 @@ fn tell_agent(
     let task = TaskService::get(storage, ticket_id, None)?;
     run.session = Some(crate::config::types::AgentSession::Continue);
     run.prompt = Some(message.to_string());
+    // An Epic gets no agent, nor the assignment (DEV-1060).
+    if let Some(reason) = crate::services::agent_job_service::epic_refuses_job(&task) {
+        return Ok(Some(reason));
+    }
     if let Some(job) = crate::services::agent_active_jobs::for_ticket(&tasks_dir, &task.id) {
         if std::env::var("LOTAR_AGENT_JOB_ID").is_ok_and(|own| own == job.job_id) {
             return Ok(None);
@@ -4077,6 +4092,52 @@ mod dev21_cross_root_dependency_tests {
         let task = TaskService::get(&Storage::new(&tasks), "PX-2", None).unwrap();
         assert_eq!(task.status.as_str(), "Reviewing");
         assert!(task.comments.is_empty(), "{:?}", task.comments);
+    }
+
+    /// DEV-1060: assigning an Epic to an agent queues no job and says why on
+    /// the ticket; `tell_agent` leaves it unassigned; simulate says so. A
+    /// Feature on the same rules still queues its job.
+    #[test]
+    fn an_epic_gets_no_agent_job_whatever_the_rules_say() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks = tmp.path().join(".tasks");
+        std::fs::create_dir_all(tasks.join("PX")).unwrap();
+        std::fs::write(tasks.join("config.yml"), "agents:\n  fix:\n    runner: command\n    command: /usr/bin/true\n").unwrap();
+        for (id, kind) in [(1, "Epic"), (2, "Feature")] {
+            std::fs::write(
+                tasks.join(format!("PX/{id}.yml")),
+                format!("title: t{id}\nstatus: Todo\npriority: medium\ntype: {kind}\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n"),
+            )
+            .unwrap();
+        }
+        // nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        }
+        let mut storage = Storage::new(&tasks);
+        let config = resolve_config_for_project(&tasks, Some("PX")).unwrap();
+        let epic = TaskService::get(&storage, "PX-1", None).unwrap();
+        let reason = "PX-1 is an Epic: it groups child tickets, and lotar starts no agent job for it.";
+
+        let note = maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &epic, &config, AgentRunSettings::default());
+        assert_eq!(note.as_deref(), Some(reason));
+        let said: Vec<_> = TaskService::get(&storage, "PX-1", None).unwrap().comments.into_iter().map(|comment| comment.text).collect();
+        assert_eq!(said, [format!("No @fix job: {reason}")]);
+        assert!(AgentQueueService::list_pending(&tasks).unwrap().is_empty());
+
+        let told = tell_agent(&mut storage, "PX-1", &config, "Work it", Some("fix"), AgentRunSettings::default()).unwrap();
+        assert_eq!(told.as_deref(), Some(reason));
+        assert_eq!(TaskService::get(&storage, "PX-1", None).unwrap().assignee, None, "not assigned to the agent");
+
+        let action: AutomationAction = serde_yaml_ng::from_str("set:\n  assignee: '@fix'\n").unwrap();
+        let described = describe_action(&action, &epic, AutomationEvent::Updated, &config, &mut PreviewContext::new(&epic));
+        assert!(described.iter().any(|action| action.action == "no_agent_job" && action.description == format!("No agent job: {reason}")), "{described:?}");
+
+        let feature = TaskService::get(&storage, "PX-2", None).unwrap();
+        assert_eq!(maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &feature, &config, AgentRunSettings::default()), None);
+        assert_eq!(AgentQueueService::list_pending(&tasks).unwrap().len(), 1, "other types keep their jobs");
+        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     /// A ticket PX-2 that waits for PX-1 (done now) with a parked @review

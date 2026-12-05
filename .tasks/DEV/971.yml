@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T16:38:01.340168+00:00
-modified: 2026-12-05T10:40:43.186202+00:00
+modified: 2026-12-05T16:17:45.958027+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1450,6 +1450,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe9cf372efc8ad2be943bf09eec161098d8ec40f3f6f3373f4516b0511e01803
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8889e0aeebe447fad3576cf0a6cea4dc1dae1b7f56fcc7fc8347cadecbea0827
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4fb3a7f41ede4d4614bb4d651a74249b4b89ad59458948e7502f69316d2e3210
+releases:
+- 22
 description: 'Found in DEV-968: soft delete (`delete_with_receipt`, `crates/lotar-tasks/src/services/task_service.rs`) keeps the deleted ticket''s links and their mirrors (so restore can bring them back), but `lotar task relationships check` reports every link to or from a deleted ticket as a `deleted` error. DEV-699, DEV-834, DEV-851 and DEV-854 left 16 such errors in the DEV backlog; DEV-968 removed them by hand, and `repair` refuses to delete edges. Check: soft-delete a ticket with a `related` link in a scratch workspace, run `lotar task relationships check`. Done: soft delete and check agree (e.g. check ignores or warns on links of tombstones, or repair can drop them), owner decides which.'
 tags:
 - health
@@ -2951,3 +2953,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T16:17:45.958027+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

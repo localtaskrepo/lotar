@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T03:50:39.188519+00:00
-modified: 2026-12-05T13:20:55.788833+00:00
+modified: 2026-12-05T16:17:46.038595+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -300,6 +300,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A972c4694c619f221afc2b2445c087f7e8276f3fbc0e75717c0c46078a18cb002
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af25fefd5bddbfb936c9c8a3163f06acbcfd39bb101a2ddf807260804b50c61e0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31f20f40ef74ae5575987cbae671a5624bbe8d534459e4e2cfdd6acf6ec1915e
+releases:
+- 22
 description: |-
   Owner 2026-12-01 (cos, about reviews waiting for Codex until 12-08): "Why is anything waiting for a week? That's a mistake".
 
@@ -658,3 +660,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1060"]}'
+- at: 2026-12-05T16:17:46.038595+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'

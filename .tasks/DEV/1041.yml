@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T23:53:01.423798+00:00
-modified: 2026-12-05T06:38:04.779042+00:00
+modified: 2026-12-05T16:19:03.355835+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -16,6 +16,7 @@ relationships:
   - DEV-998
   - DEV-962
   - DEV-986
+  - DEV-1071
 comments:
 - date: 2026-12-05T00:29:19.515356+00:00
   author: claude
@@ -92,6 +93,8 @@ comments:
   text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b448fce9d69af8182ec9dfcc5db177dac64cf4d5c0ec147153a0c9fcee306f2
+releases:
+- 22
 description: |-
   Found by local LOCA-839 (2026-12-04): `/Volumes/Builds` (APFS volume, 250 GB quota, the `agent.worktree.build_root`) was down to 2.1 GB free, yet the gate (floor 30 GB on this Mac) never held a job or removed an idle build profile. The serve log's last `disk gate` line is from 2026-11-26.
 
@@ -200,3 +203,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-986"]}'
+- at: 2026-12-05T16:17:45.504285+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#22'
+- at: 2026-12-05T16:19:03.355835+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1071"]}'

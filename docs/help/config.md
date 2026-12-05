@@ -447,7 +447,7 @@ Canonical YAML example:
 ```yaml
 issue:
     states: [Todo, InProgress, NeedsReview, Done]
-    types: [Feature, Bug, Chore]
+    types: [Feature, Bug, Chore, Epic]
     priorities: [Low, Medium, High, Critical]
 auto:
     branch_infer_type: true
