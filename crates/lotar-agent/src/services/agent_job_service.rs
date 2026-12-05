@@ -304,7 +304,10 @@ impl PromptInputs<'_> {
         }
         let earlier = harness_agent(runner_kind).and_then(|_| earlier_sessions_text(tasks_dir, ticket_id, agent));
         let history = PromptHistory { full: profile.full_history.unwrap_or(false), entries: profile.context_entries.unwrap_or(DEFAULT_CONTEXT_ENTRIES) };
-        let mut prompt = build_prompt(task, &user_prompt, context.as_ref(), history, earlier.as_deref(), instructions.as_deref(), Some(&notes));
+        let storage = Storage::new(tasks_dir);
+        let epic = cross_repo_epic_text(tasks_dir, task).or_else(|| epic_text(task, |id| TaskService::get(&storage, id, None).ok()));
+        let parts = PromptParts { earlier_sessions: earlier.as_deref(), instructions: instructions.as_deref(), job_notes: Some(&notes), epic: epic.as_deref() };
+        let mut prompt = build_prompt(task, &user_prompt, context.as_ref(), history, parts);
         prompt.instructions_source = run_inputs::instructions_source(tasks_dir, config, profile);
         Ok((prompt, user_prompt))
     }
@@ -2073,15 +2076,85 @@ fn prompt_comments(task: &crate::api_types::TaskDTO) -> Vec<(&'static str, &crat
     picked.into_iter().map(|(index, label)| (label, comments[index])).collect()
 }
 
+/// Where the epic's description in a child's prompt is cut (DEV-1062).
+const EPIC_DESCRIPTION_CHARS: usize = 2000;
+/// The most siblings a child's prompt lists (DEV-1062); `lotar show` lists the rest.
+const EPIC_SIBLINGS: usize = 30;
+
+/// The epic a child ticket belongs to, for its job's prompt (DEV-1062): the
+/// parent's title, status and description (cut at
+/// [`EPIC_DESCRIPTION_CHARS`]) and the other children's IDs, titles and
+/// status, so the agent sees the whole goal and what the others do. `lookup`
+/// reads a ticket; a parent or sibling it can't read keeps only its ID.
+/// `None` for a ticket without a parent.
+fn epic_text(task: &crate::api_types::TaskDTO, lookup: impl Fn(&str) -> Option<crate::api_types::TaskDTO>) -> Option<String> {
+    let parent_id = task.relationships.parent.as_deref().map(str::trim).filter(|id| !id.is_empty())?;
+    let Some(parent) = lookup(parent_id) else {
+        return Some(format!("- {parent_id}: not found in this tasks root; only its ID is known.\n"));
+    };
+    let mut out = format!("- ID: {}\n- Title: {}\n- Status: {}\n", parent.id, parent.title, parent.status);
+    if let Some(desc) = parent.description.as_deref().map(str::trim).filter(|desc| !desc.is_empty()) {
+        let cut = desc.chars().count() > EPIC_DESCRIPTION_CHARS;
+        out.push_str("- Description");
+        if cut {
+            out.push_str(&format!(" (cut at {EPIC_DESCRIPTION_CHARS} characters; in full: `lotar show {}`)", parent.id));
+        }
+        out.push_str(":\n");
+        out.push_str(&desc.chars().take(EPIC_DESCRIPTION_CHARS).collect::<String>());
+        if cut {
+            out.push_str(" …");
+        }
+        out.push('\n');
+    }
+    let siblings: Vec<&String> = parent.relationships.children.iter().filter(|id| id.trim() != task.id).collect();
+    if !siblings.is_empty() {
+        out.push_str("- Other children:\n");
+        for id in siblings.iter().take(EPIC_SIBLINGS) {
+            match lookup(id) {
+                Some(sibling) => out.push_str(&format!("  - {}: {} ({})\n", sibling.id, sibling.title, sibling.status)),
+                None => out.push_str(&format!("  - {id}: not found\n")),
+            }
+        }
+        if siblings.len() > EPIC_SIBLINGS {
+            out.push_str(&format!("  - and {} more: `lotar show {}`\n", siblings.len() - EPIC_SIBLINGS, parent.id));
+        }
+    }
+    Some(out)
+}
+
+/// [`epic_text`] for a parent in another repository (`repo:ID`, DEV-1063):
+/// its title and status, read with [`crate::services::external_tasks::resolve`],
+/// or why it can't be read. `None` when the parent is local or unset.
+fn cross_repo_epic_text(tasks_dir: &std::path::Path, task: &crate::api_types::TaskDTO) -> Option<String> {
+    use crate::services::external_tasks;
+    let parent = task.relationships.parent.as_deref().filter(|parent| external_tasks::parse(parent).is_some())?;
+    Some(match external_tasks::resolve(tasks_dir, parent) {
+        Ok(epic) => format!(
+            "- ID: {}\n- Title: {}\n- Status: {}\n- In another repository; its description and children: `lotar show {}` there\n",
+            epic.reference, epic.title, epic.status, epic.reference
+        ),
+        Err(reason) => format!("- {}: can't be read ({reason}); only its ID is known.\n", parent.trim()),
+    })
+}
+
+/// The parts of a job's prompt that don't come from the ticket itself.
+#[derive(Default, Clone, Copy)]
+struct PromptParts<'a> {
+    earlier_sessions: Option<&'a str>,
+    instructions: Option<&'a str>,
+    job_notes: Option<&'a str>,
+    /// [`epic_text`]: the ticket's parent and siblings.
+    epic: Option<&'a str>,
+}
+
 fn build_prompt(
     task: &crate::api_types::TaskDTO,
     user_prompt: &str,
     context: Option<&crate::services::agent_context_service::AgentContextFile>,
     history: PromptHistory,
-    earlier_sessions: Option<&str>,
-    instructions: Option<&str>,
-    job_notes: Option<&str>,
+    parts: PromptParts<'_>,
 ) -> JobPrompt {
+    let PromptParts { earlier_sessions, instructions, job_notes, epic } = parts;
     let mut out = JobPrompt::default();
     if let Some(instructions) = instructions {
         let trimmed = instructions.trim();
@@ -2145,6 +2218,13 @@ fn build_prompt(
         if let Some(duplicate_of) = task.relationships.duplicate_of.as_ref() {
             out.push_str(&format!("- Duplicate of: {}\n", duplicate_of));
         }
+    }
+
+    if let Some(epic) = epic {
+        out.push('\n');
+        out.section("Epic");
+        out.push_str("Epic (this ticket's parent; its goal is the whole work, the other children do the rest of it):\n");
+        out.push_str(epic);
     }
 
     let live_count = crate::types::live_comments(&task.comments).count();
@@ -9487,7 +9567,7 @@ mod tests {
             ]
         );
 
-        let prompt = build_prompt(&task, "merge it", None, BRIEF, None, None, None).text;
+        let prompt = build_prompt(&task, "merge it", None, BRIEF, PromptParts::default()).text;
         assert!(prompt.contains("Comments (7 on the ticket;"), "{prompt}");
         assert!(
             prompt.contains("`lotar show TEST-1 --brief`; one in full: `lotar show TEST-1 --comment <N>`") && prompt.contains("`lotar task timeline TEST-1`"),
@@ -9536,7 +9616,7 @@ mod tests {
         task.history = vec![assigned("2026-11-16T02:00:00Z", None, "@fix")];
         assert!(prompt_comments(&task).is_empty());
 
-        let prompt = build_prompt(&task, "go", None, BRIEF, None, None, None).text;
+        let prompt = build_prompt(&task, "go", None, BRIEF, PromptParts::default()).text;
         assert!(prompt.contains("\nComments (2 on the ticket. All of them, each cut to one line: `lotar show TEST-1 --brief`; one in full: `lotar show TEST-1 --comment <N>`; the history: `lotar task timeline TEST-1`)\n"), "{prompt}");
         assert!(!prompt.contains("below the") && !prompt.contains("Note before any job"), "{prompt}");
 
@@ -9561,24 +9641,81 @@ mod tests {
             ],
         };
 
-        let brief = build_prompt(&task, "go", Some(&context), BRIEF, None, None, None).text;
+        let brief = build_prompt(&task, "go", Some(&context), BRIEF, PromptParts::default()).text;
         assert!(brief.contains("Recent context (the newest 2 of 4 prompts and replies"), "{brief}");
         assert!(!brief.contains("oldest prompt") && brief.contains("- user: newest prompt"), "{brief}");
         assert!(brief.contains(&format!("- assistant: {} …\n", "r".repeat(PROMPT_EXCERPT_CHARS))), "{brief}");
 
-        let none = build_prompt(&task, "go", Some(&context), PromptHistory { full: false, entries: 0 }, None, None, None).text;
+        let none = build_prompt(&task, "go", Some(&context), PromptHistory { full: false, entries: 0 }, PromptParts::default()).text;
         assert!(!none.contains("Recent context"), "{none}");
 
-        let full = build_prompt(&task, "go", Some(&context), PromptHistory { full: true, entries: 0 }, None, None, None).text;
+        let full = build_prompt(&task, "go", Some(&context), PromptHistory { full: true, entries: 0 }, PromptParts::default()).text;
         assert!(full.contains("\nRecent context:\n- user: oldest prompt\n"), "{full}");
         assert!(full.contains(&format!("- assistant: {}\n", "r".repeat(3000))), "uncut");
         assert!(!full.contains("Comments ("), "no comment excerpts: {full}");
     }
 
+    /// DEV-1062: a child's prompt carries its epic's title, status and description, cut at
+    /// [`EPIC_DESCRIPTION_CHARS`], and the other children with their titles and status.
+    #[test]
+    fn a_child_prompt_carries_the_epic_and_its_siblings() {
+        let mut task = sample_task();
+        task.relationships.parent = Some("TEST-9".to_string());
+        let mut epic = sample_task();
+        epic.id = "TEST-9".to_string();
+        epic.title = "Redesign the board".to_string();
+        epic.description = Some(format!("Goal: {}", "g".repeat(3000)));
+        epic.relationships.children = vec!["TEST-1".to_string(), "TEST-2".to_string(), "TEST-3".to_string()];
+        let mut sibling = sample_task();
+        sibling.id = "TEST-2".to_string();
+        sibling.title = "Board columns".to_string();
+        sibling.status = crate::types::TaskStatus::from("Done");
+        let lookup = |id: &str| match id {
+            "TEST-9" => Some(epic.clone()),
+            "TEST-2" => Some(sibling.clone()),
+            _ => None,
+        };
+
+        let text = epic_text(&task, lookup).unwrap();
+        assert!(text.starts_with("- ID: TEST-9\n- Title: Redesign the board\n- Status: Todo\n"), "{text}");
+        assert!(text.contains("- Description (cut at 2000 characters; in full: `lotar show TEST-9`):\nGoal: "), "{text}");
+        let description = text.split("):\n").nth(1).unwrap().split(" …\n").next().unwrap();
+        assert_eq!(description.chars().count(), EPIC_DESCRIPTION_CHARS, "bounded");
+        assert!(text.ends_with("- Other children:\n  - TEST-2: Board columns (Done)\n  - TEST-3: not found\n"), "{text}");
+        assert!(!text.contains("- TEST-1:"), "not the ticket itself: {text}");
+
+        let prompt = build_prompt(&task, "go", None, BRIEF, PromptParts { epic: Some(&text), ..PromptParts::default() }).text;
+        assert!(prompt.contains("- Parent: TEST-9\n\nEpic (this ticket's parent"), "{prompt}");
+
+        // A short description is whole; many siblings are capped.
+        epic.description = Some("Short goal".to_string());
+        epic.relationships.children = (1..=40).map(|n| format!("TEST-{}", n + 100)).collect();
+        let text = epic_text(&task, |id| (id == "TEST-9").then(|| epic.clone())).unwrap();
+        assert!(text.contains("- Description:\nShort goal\n"), "{text}");
+        assert!(text.contains("  - TEST-130: not found\n  - and 10 more: `lotar show TEST-9`\n") && !text.contains("TEST-131"), "{text}");
+    }
+
+    /// DEV-1062: a parent that can't be read keeps its ID; a ticket without a parent gets no Epic section.
+    #[test]
+    fn a_missing_parent_keeps_only_its_id() {
+        let mut task = sample_task();
+        assert_eq!(epic_text(&task, |_| panic!("no lookup without a parent")), None);
+        task.relationships.parent = Some("TEST-9".to_string());
+        assert_eq!(epic_text(&task, |_| None).as_deref(), Some("- TEST-9: not found in this tasks root; only its ID is known.\n"));
+
+        // A parent in a repo that isn't registered (DEV-1063's `repo:ID` parents) says why it can't be read.
+        let dir = tempfile::tempdir().unwrap();
+        task.relationships.parent = Some("nosuchrepo:TEST-9".to_string());
+        let text = cross_repo_epic_text(dir.path(), &task).unwrap();
+        assert!(text.starts_with("- nosuchrepo:TEST-9: can't be read (repo 'nosuchrepo' is not registered"), "{text}");
+        task.relationships.parent = Some("TEST-9".to_string());
+        assert_eq!(cross_repo_epic_text(dir.path(), &task), None, "a local parent is read by epic_text");
+    }
+
     #[test]
     fn build_prompt_includes_ticket_and_request() {
         let task = sample_task();
-        let prompt = build_prompt(&task, "ship it", None, BRIEF, None, None, None).text;
+        let prompt = build_prompt(&task, "ship it", None, BRIEF, PromptParts::default()).text;
         assert!(prompt.contains("TEST-1"));
         assert!(prompt.contains("ship it"));
         assert!(!prompt.contains("- Link:"), "no public URL, no link: {prompt}");
@@ -9588,14 +9725,21 @@ mod tests {
     #[test]
     fn build_prompt_links_the_ticket_when_a_public_url_is_set() {
         let task = crate::api_types::TaskDTO { url: Some("https://lotar.example.com/task/TEST-1".to_string()), ..sample_task() };
-        let prompt = build_prompt(&task, "ship it", None, BRIEF, None, None, None).text;
+        let prompt = build_prompt(&task, "ship it", None, BRIEF, PromptParts::default()).text;
         assert!(prompt.contains("- ID: TEST-1\n- Link: https://lotar.example.com/task/TEST-1\n- Title: Test task\n"), "{prompt}");
     }
 
     #[test]
     fn build_prompt_includes_instructions() {
         let task = sample_task();
-        let prompt = build_prompt(&task, "ship it", None, BRIEF, None, Some("Use the tools"), Some("- Commit to the branch.")).text;
+        let prompt = build_prompt(
+            &task,
+            "ship it",
+            None,
+            BRIEF,
+            PromptParts { instructions: Some("Use the tools"), job_notes: Some("- Commit to the branch."), ..PromptParts::default() },
+        )
+        .text;
         assert!(prompt.contains("Agent instructions:"));
         assert!(prompt.contains("Use the tools"));
         let notes_at = prompt.find("This job:\n- Commit to the branch.").unwrap();
@@ -9607,12 +9751,23 @@ mod tests {
     fn build_prompt_splits_the_prompt_at_its_headings() {
         let mut task = churned_task();
         task.relationships.blocks = vec!["TEST-2".to_string()];
-        let prompt = build_prompt(&task, "ship it", None, BRIEF, Some("- a session\n"), Some("Use the tools"), Some("- Commit to the branch."));
+        let prompt = build_prompt(
+            &task,
+            "ship it",
+            None,
+            BRIEF,
+            PromptParts {
+                earlier_sessions: Some("- a session\n"),
+                instructions: Some("Use the tools"),
+                job_notes: Some("- Commit to the branch."),
+                epic: Some("- ID: TEST-9\n"),
+            },
+        );
         let sections = prompt.sections();
         let headings: Vec<&str> = sections.iter().map(|section| section.heading.as_str()).collect();
         assert_eq!(
             headings,
-            ["Agent instructions", "This job", "Ticket context", "Relationships", "Comments", "Earlier agent sessions on this ticket", "User request"]
+            ["Agent instructions", "This job", "Ticket context", "Relationships", "Epic", "Comments", "Earlier agent sessions on this ticket", "User request"]
         );
         let chars: Vec<char> = prompt.text.chars().collect();
         let mut next = 0;

@@ -1,10 +1,11 @@
 title: Dependencies unit tests warn about a missing Vue Router route record
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-03T14:09:53.802626+00:00
-modified: 2026-12-06T19:07:07.639924+00:00
+modified: 2026-12-06T20:10:53.303797+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -187,3 +188,14 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-06T20:10:51.912167+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-06T20:10:53.303797+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

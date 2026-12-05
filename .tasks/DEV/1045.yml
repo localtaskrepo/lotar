@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T03:02:40.295904+00:00
-modified: 2026-12-06T20:00:39.394381+00:00
+modified: 2026-12-06T20:10:52.935646+00:00
 relationships:
   related:
   - DEV-873
@@ -66,6 +66,37 @@ comments:
     - Test-only change, no other files, no stray copies; main hasn't touched the file since.
     - Reran `test:smoke:quick` with `-t 'preserves plot height'` 3 times (build included): 3/3 passed. The 10/10 and full-suite runs are left to the merge.
     - No tickets filed.
+- date: 2026-12-06T20:10:51.429420+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1045` is in `main`.
+
+    - Rebased `agent/DEV-1045` onto `main` (`2a24d4a53e77`): `38479b5a92c8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `38479b5a92c8`: https://github.com/localtaskrepo/lotar/actions/runs/47695206414
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1045` onto `main` (`10e97a065f6d`): `bb5b524a9802`
+    - The CI run passed on `38479b5a92c8`, and the rebase onto `main` was clean: `bb5b524a9802` landed without a new run
+    - Fast-forwarded `main` to `bb5b524a9802`
+    - Amended the pending `.tasks` changes into the merged commit: `da4c06339a4c`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 012535dc1
+      what: DEV-1050 Changes the agent left uncommitted on dyson
+    - hash: 10e97a065
+      what: DEV-1058 Changes the agent left uncommitted on dyson
+    - hash: da4c06339
+      what: DEV-1045 Changes the agent left uncommitted on dyson
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695206414, on `38479b5a92c8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695206414, on `38479b5a92c8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695206414, on `38479b5a92c8` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A11a691f80db65c04bc232f055f3395ffd5ad36b5d416cdcce66efe0649e47017
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8c2beb9643f5d070ad5f7f4918169f3fb11ee3e0784f1263ff233857a366c1d
@@ -82,9 +113,8 @@ description: |-
 tags:
 - health
 - flaky
-- merge-retried
-- fix-retried
 - small-diff
+- live-pending
 history:
 - at: 2026-12-05T03:02:41.494357+00:00
   actor: claude
@@ -217,3 +247,13 @@ history:
   - field: tags
     old: health, flaky, merge-retried, fix-retried, small-diff, review-passed
     new: health, flaky, merge-retried, fix-retried, small-diff
+- at: 2026-12-06T20:10:51.429420+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:10:52.935646+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, flaky, merge-retried, fix-retried, small-diff
+    new: health, flaky, small-diff, live-pending
