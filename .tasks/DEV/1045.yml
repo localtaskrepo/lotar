@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T03:02:40.295904+00:00
-modified: 2026-12-06T17:56:31.619313+00:00
+modified: 2026-12-06T20:00:39.394381+00:00
 relationships:
   related:
   - DEV-873
@@ -27,8 +27,48 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-06T19:57:13.423140+00:00
+  author: automation
+  text: The merge agent's job job-20261206T121701.094Z-105 failed (lotar agent logs job-20261206T121701.094Z-105); the fix agent retries it on branch agent/DEV-1045.
+- date: 2026-12-06T19:57:30.879969+00:00
+  author: automation
+  text: The fix agent's job job-20261206T195707.710Z-1 failed (lotar agent logs job-20261206T195707.710Z-1); @fix-retry retries it on branch agent/DEV-1045.
+- date: 2026-12-06T19:59:15.181719+00:00
+  author: claude
+  text: |-
+    Fix stands; the last failures were job infrastructure, not the test.
+
+    - Branch holds the reviewed fix `fac6f9498` (only `smoke/tests/ui.relationships.smoke.spec.ts`, +17/−1); no new change needed.
+    - Merge job `job-20261206T121701.094Z-105` died when its lotar process exited, before its session started; fix job `job-20261206T195707.710Z-1` failed because the T3 Code server wasn't running.
+    - Lint, `test:agent` and `smoke` passed in all three merge-check runs; `main` only moved on each time.
+    - `git merge-tree` onto main `2a24d4a53`: clean; main hasn't touched the spec file since `853798330`.
+  report:
+    commits:
+    - hash: fac6f9498
+      what: click the link at its center without scrolling, after the point hits it
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: merges cleanly onto main 2a24d4a53
+    - command: npm run -s smoke
+      result: passed
+      reason: '3 full merge-check runs on 2026-12-06 (comment #1)'
+    - command: single test 10x
+      result: not_run
+      reason: done in the review, test file unchanged on main since
+    next: Merge agent rebases onto main and lands it
+- date: 2026-12-06T20:00:34.318456+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `fac6f9498` (only `smoke/tests/ui.relationships.smoke.spec.ts`, +17/−1): waits until the link's center point hits the link, then clicks that point with `page.mouse.click`, so Playwright can't re-scroll and shift page and plot before the 262 px check. It matches the DEV-873 symptom.
+    - Test-only change, no other files, no stray copies; main hasn't touched the file since.
+    - Reran `test:smoke:quick` with `-t 'preserves plot height'` 3 times (build included): 3/3 passed. The 10/10 and full-suite runs are left to the merge.
+    - No tickets filed.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A11a691f80db65c04bc232f055f3395ffd5ad36b5d416cdcce66efe0649e47017
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8c2beb9643f5d070ad5f7f4918169f3fb11ee3e0784f1263ff233857a366c1d
 description: |-
   `smoke/tests/ui.relationships.smoke.spec.ts` "preserves plot height and page/plot scroll through a delayed root reload" fails again with the DEV-873 symptom: `plotTop` moves 262 px (`expected 262 to be less than 2`, line 1346).
 
@@ -42,6 +82,9 @@ description: |-
 tags:
 - health
 - flaky
+- merge-retried
+- fix-retried
+- small-diff
 history:
 - at: 2026-12-05T03:02:41.494357+00:00
   actor: claude
@@ -96,3 +139,81 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:57:07.092749+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, flaky
+    new: health, flaky, merge-retried
+- at: 2026-12-06T19:57:13.423140+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:57:26.474865+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T19:57:28.981393+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, flaky, merge-retried
+    new: health, flaky, merge-retried, fix-retried
+- at: 2026-12-06T19:57:30.879969+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:58:53.633843+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8c2beb9643f5d070ad5f7f4918169f3fb11ee3e0784f1263ff233857a366c1d
+- at: 2026-12-06T19:59:14.970072+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, flaky, merge-retried, fix-retried
+    new: health, flaky, merge-retried, fix-retried, small-diff
+- at: 2026-12-06T19:59:15.181719+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:59:25.829073+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-light-after-claude'
+- at: 2026-12-06T20:00:34.318456+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:00:35.637660+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, flaky, merge-retried, fix-retried, small-diff
+    new: health, flaky, merge-retried, fix-retried, small-diff, review-passed
+- at: 2026-12-06T20:00:39.394381+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, flaky, merge-retried, fix-retried, small-diff, review-passed
+    new: health, flaky, merge-retried, fix-retried, small-diff

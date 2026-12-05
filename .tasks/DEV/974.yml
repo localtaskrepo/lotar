@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-01T19:02:46.412948+00:00
-modified: 2026-12-06T18:54:15.834813+00:00
+modified: 2026-12-06T19:18:19.917902+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2331,6 +2331,17 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:17:41.054934+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): both reviews passed on dyson but could not post the verdict (lotar CLI missing there). STD-603 fixed that (Done 2026-12-06), so a new review can post it.
+  answer:
+    to: 2026-12-06T18:54:15.834813+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): both reviews passed on dyson but could not post the verdict (lotar CLI missing there). STD-603 fixed that (Done 2026-12-06), so a new review can post it.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aab4c4c435145b450d32de6c50cdfeae05530ac401ebe452890515fb693958f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A460778a5a4c83af5f3437e2ba25a5c27482007f84ea0d6a764b6bef401d6d3a4
@@ -2345,6 +2356,8 @@ description: |-
   - [ ] Both file forms do this: the `rules:` map and the bare rule list.
   - [ ] Valid files still load in both forms; saving still writes the `rules:` form.
   - [ ] A test in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers both forms.
+tags:
+- retry-fix
 history:
 - at: 2026-12-01T19:02:47.546083+00:00
   actor: claude
@@ -4881,3 +4894,19 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:17:41.054934+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:17:41.055517+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:18:19.917902+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ''
+    new: retry-fix

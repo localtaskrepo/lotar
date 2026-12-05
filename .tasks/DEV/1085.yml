@@ -1,11 +1,10 @@
 title: 'Agent queue: usage_fallback as an ordered provider list, also used when a provider''s slots are full'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T01:09:05.502804+00:00
-modified: 2026-12-06T19:07:18.333833+00:00
+modified: 2026-12-06T19:46:03.992329+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -119,6 +118,15 @@ comments:
 - date: 2026-12-06T08:11:56.780513+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:45:37.421054+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 641070a00c4bb572c23716b3b60513c1be3f3f13
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d88495c98b6e0ded4f80aeefc313544f522de6a8c99f694f31f64d8f22c3b2
 releases:
@@ -157,7 +165,6 @@ description: |-
   Related: DEV-986 (review fallback), DEV-987 (provider gate), DEV-1010, DEV-1046 (Gemini starts hang; Gemini as a fallback needs it).
 tags:
 - agent-jobs
-- live-pending
 history:
 - at: 2026-12-06T01:09:06.304521+00:00
   actor: claude
@@ -339,3 +346,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1101"]}'
+- at: 2026-12-06T19:45:37.421054+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:45:39.981280+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:46:03.726193+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:46:03.992329+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, live-pending
+    new: agent-jobs

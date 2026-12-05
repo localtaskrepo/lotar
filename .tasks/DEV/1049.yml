@@ -1,11 +1,10 @@
 title: config set --project and a failed comment create projects and config that don't exist
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T06:27:26.302446+00:00
-modified: 2026-12-06T18:37:57.793888+00:00
+modified: 2026-12-06T19:53:50.747941+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -60,6 +59,15 @@ comments:
 - date: 2026-12-06T17:06:09.384545+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:53:24.874730+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 0ca9f32e4a31b148dff6dc8b42f3369881be536d
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ac20a67f7c85e07486e9cbabac748285fed1c2ee3c855dc3e39202f6dd00f810f
 releases:
@@ -70,7 +78,6 @@ description: |-
   Done: config set on an unknown project fails with a hint (create the project explicitly, e.g. a flag or a projects command), and a failed command writes no config.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: project-autocreate:config-set
 history:
@@ -170,3 +177,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:53:24.874730+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:53:26.682025+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:53:49.820946+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:53:50.747941+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

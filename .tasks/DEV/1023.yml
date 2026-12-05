@@ -3,10 +3,12 @@ status: Blocked
 priority: Low
 type: Feature
 reporter: codex
-assignee: mallox
+assignee: unassigned
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-06T19:08:38.182593+00:00
+modified: 2026-12-06T19:10:49.885364+00:00
 relationships:
+  depends_on:
+  - standards:STD-649
   related:
   - DEV-1001
 comments:
@@ -65,6 +67,13 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:09:24.577407+00:00
+  author: triage
+  text: |-
+    Waits for STD-649: review jobs on dyson can't post their verdict.
+
+    - The review of `a59e2e224` passed (job-20261206T185235.219Z-138) but dyson couldn't run lotar, so no tag or comment was set.
+    - Infra, not the work (owner 2026-11-15, docs/decisions/2026-11-15-inbox-triage.md). Continues when STD-649 is done ("Prerequisites done").
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcba06d79b4d7de4a5aad279b62701fe10a3edd3b4ff5e5c36d23f1164e21c4c
 description: |-
@@ -173,3 +182,24 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
+- at: 2026-12-06T19:09:24.577407+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:09:41.859636+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:10:40.338632+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-649"]}'
+- at: 2026-12-06T19:10:49.885364+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: unassigned

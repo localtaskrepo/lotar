@@ -1,11 +1,10 @@
 title: 'Comments draw charts: a chart code block rendered with lotar''s own chart components'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-11-29T21:12:23.803808+00:00
-modified: 2026-12-05T17:51:34.084860+00:00
+modified: 2026-12-06T19:42:07.018829+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -500,6 +499,15 @@ comments:
 - date: 2026-12-05T17:51:34.084860+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:42:00.854792+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 80827449f063ee2911d6e175474893f30d58c8ca
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac94730361fe45a8af2316ab03e5bdd724d737d8d1321db57629e5b39ef041e63
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c9924ae607082d275e534dcaba818598f32732507f181f9a9de39a3abd17455
@@ -567,7 +575,6 @@ description: |-
   - [ ] docs/help/comment.md (or a new charts page) gives the spec with an example agents can copy.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-11-29T21:12:29.526598+00:00
   actor: claude
@@ -1214,3 +1221,24 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:42:00.854792+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:42:01.312822+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:42:06.698588+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:42:07.018829+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

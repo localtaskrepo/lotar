@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-06T01:05:27.707612+00:00
+modified: 2026-12-06T19:59:48.017277+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -604,6 +604,27 @@ comments:
       result: not_run
       reason: the merge runs them (DEV-797)
     next: Review, then merge
+- date: 2026-12-06T19:59:38.397257+00:00
+  author: claude
+  text: |-
+    Review passed at 5d4539f1f.
+
+    Review passed at 5d4539f1f: both findings from #34 are fixed, and the branch merges cleanly with main.
+
+    - Read: rework comment #37, the diff against main, main's `view/utils/chunkLoad.ts` (DEV-992) and DEV-951's chart split in `MarkdownContent.vue`.
+    - `view/main.ts` is main's again: `router.onError` is gone. `import('mermaid')`, `mermaid.parse`/`render` and `utils/mermaid` load through `loadWithInPlaceRecovery` (`view/utils/mermaid.ts:21`, `:66`).
+    - `git merge-tree --write-tree main HEAD`: no conflicts.
+    - Reran: `npm ci` passed. `npm run lint:agent` passed. vitest `mermaid`, `MarkdownContent*`, `chunkLoad`, `TaskPanelHost*` passed (34). `npm run build:smoke` passed. Smoke `ui.mermaid`, `ui.comments`, `ui.task-panel-load` passed (12), including both download failures with no reload.
+    - UI: my own screenshots of the ticket and comment, light and dark at 1920, 1440 and 390 px, with a `mermaid` block, a `chart` block and an invalid block in one comment. All three render; no reloads, no page errors, no visible problem.
+    - No tickets filed: the size overrun is already reported, and DEV-1084 covers main's entry size.
+
+    Findings:
+    - Entry chunk +1.46 kB raw / +0.56 kB gzip (707.92 vs main 706.46), above the 0.39 kB allowance (#21). Reported as triage asked (#36). Main's own entry being over 520 kB is DEV-1084.
+  review:
+    verdict: pass
+    commit: 5d4539f1f
+    findings:
+    - summary: Entry chunk +1.46 kB raw / +0.56 kB gzip (707.92 vs main 706.46), above the 0.39 kB allowance (#21). Reported as triage asked (#36). Main's own entry being over 520 kB is DEV-1084.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
@@ -665,6 +686,7 @@ tags:
 - ui
 - review-returned
 - review-returned-twice
+- review-no-verdict
 history:
 - at: 2026-11-29T21:12:29.526944+00:00
   actor: claude
@@ -1367,3 +1389,13 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T19:59:38.397257+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:59:48.017277+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, review-returned, review-returned-twice
+    new: ui, review-returned, review-returned-twice, review-no-verdict

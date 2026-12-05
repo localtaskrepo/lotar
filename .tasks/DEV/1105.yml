@@ -1,0 +1,262 @@
+title: 'QA on main skips jobs for changes whose own run was cancelled: a green run can leave commits unchecked'
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-06T19:13:02.535442+00:00
+modified: 2026-12-06T20:08:11.898730+00:00
+relationships:
+  related:
+  - DEV-1072
+  - DEV-1102
+  - DEV-493
+  - DEV-973
+  - DEV-1079
+comments:
+- date: 2026-12-06T19:35:01.394781+00:00
+  author: automation
+  text: The fix agent's job job-20261206T193449.802Z-151 failed (lotar agent logs job-20261206T193449.802Z-151); @fix-retry retries it on branch agent/DEV-1105.
+- date: 2026-12-06T19:35:11.737694+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261206T193502.824Z-152 failed again (lotar agent logs job-20261206T193502.824Z-152). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable (recommended)
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-06T19:37:39.866201+00:00
+  author: claude
+  text: |-
+    QA's `Changed paths` now diffs from the last commit on the branch with a successful QA run, not from the previous push.
+
+    - `.github/workflows/ci.yml`: the `changes` job asks `gh api .../workflows/ci.yml/runs?branch=<branch>&event=push&status=success` (job gets `actions: read`), takes the newest of those commits that is an ancestor of `GITHUB_SHA`, and diffs from it. If there is none, or the API fails, every job runs. PRs still diff from their base, and `merge/*` still runs everything.
+    - A run that failed is no base either, so a later green run can't hide a red one.
+    - Contract test `a_push_runs_the_jobs_of_earlier_pushes_whose_runs_were_cancelled` in `crates/lotar-lib/tests/ci_windows_reporting_contract_test.rs` runs the real script against a temporary repo with a fake `gh`. In the ticket's case (src/ run cancelled, scripts/ push) the run still starts Rust.
+    - `docs/developers/testing.md` describes the new base.
+    - `release.yml` is unchanged: a green run now covers everything since the last green one.
+  report:
+    commits:
+    - hash: '978528395'
+      what: Changed paths diffs from the last successful run on the branch
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/ci_windows_reporting_contract_test|dev291/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: actionlint .github/workflows/ci.yml
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; the first push to main after it shows base=<sha> in the Changed paths log
+- date: 2026-12-06T19:38:05.079589+00:00
+  author: claude
+  text: |-
+    The fix is committed on `agent/DEV-1105` (`978528395`), so comment #2's retry question no longer needs an answer.
+
+    - The retry job `job-20261206T193502.824Z-152` failed in 6s before it started work: `t3 thread show` could not read the thread. The fix was done in that same thread.
+    - Nothing changed since comment #3; that comment lists the checks that ran (the targeted nextest tests, `npm run lint` and `actionlint` passed). Next: review, then merge.
+- date: 2026-12-06T19:46:46.212738+00:00
+  author: mallox
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    (answered in INBOX-2888)
+  answer:
+    to: 2026-12-06T19:35:11.737694+00:00
+    choice:
+    - fix-fable
+    note: (answered in INBOX-2888)
+- date: 2026-12-06T20:02:44.629740+00:00
+  author: claude
+  text: |-
+    Fix checked and kept; one guard added. Commit `a33f8668d` on `agent/DEV-1105` replaces `978528395` (amended, not pushed).
+
+    - Kept from the earlier job: `Changed paths` in `.github/workflows/ci.yml` diffs from the newest earlier commit of the branch with a successful QA run, instead of `github.event.before`. No such run, or the API fails: every job runs.
+    - Added: the commit's own green run is no base. Without that, "Re-run all jobs" on a green run would have diffed the commit against itself and skipped every job.
+    - Checked against the real API: `gh api .../workflows/ci.yml/runs?branch=main&event=push&status=success` lists `2a24d4a53` first, then `23502c790`. With this fix the `2a24d4a53` run would have diffed from `23502c790` and run the Rust and smoke jobs for DEV-973.
+    - The green run of `2a24d4a53` (old rule, jobs skipped) is no problem as a base: the merge of this change touches `ci.yml`, so that run starts every job.
+    - Contract test `a_push_runs_the_jobs_of_earlier_pushes_whose_runs_were_cancelled` runs the real script against a temporary repo with a fake `gh`; it now also covers the re-run case. That new case was not run against the script without the guard.
+    - `release.yml` unchanged. Diff is 117 lines, so no `small-diff` tag.
+  report:
+    commits:
+    - hash: a33f8668d
+      what: Changed paths diffs from the last successful run on the branch, not from the previous push
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/ci_windows_reporting_contract_test|dev291/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: actionlint .github/workflows/ci.yml
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; the first push to main after it prints base=<sha> in the Changed paths log and runs every job (it changes ci.yml)
+- date: 2026-12-06T20:08:10.625420+00:00
+  author: claude
+  text: |-
+    Review passed at a33f8668d.
+
+    Review: passed. `a33f8668d` does what "Done when" asks, and the merge can go ahead.
+
+    - **Read:** the diff (`.github/workflows/ci.yml`, the contract test, `docs/developers/testing.md`), the ticket and its fix comments, `release.yml` (`Ensure QA succeeded`, unchanged) and the recent `ci.yml` commits (`c977024b9` DEV-1079: `merge/*` still runs every job).
+    - **Logic holds:** each push now diffs from the newest ancestor commit with a green push run. Every green run checked its changes since the run before it, so a green run covers all changes since the last checked commit. The fix agent picked "the last green run" over the ticket's "the last completed run", which is stricter: a failed run doesn't count as a base either. With no green run, or if the API fails, every job runs.
+    - **First push after the merge:** it changes `ci.yml`, so it runs every job. The old green run of `2a24d4a53`, which skipped jobs, can't hide anything.
+    - **Test failed before the fix:** the old `ci.yml` has `event.before` and no `actions: read`, and the test asserts on both. I also ran the script without the re-run guard in a scratch repo. It gave no jobs, where the guarded version gave `node`, so the re-run assertion fails without the guard. The fix agent hadn't checked that.
+    - **Reran:** `cargo nextest run -p lotar-lib --test integration -E 'test(ci_windows_reporting_contract_test)'` 10/10 passed; `rustfmt --edition 2024 --check` on the test file passed; `cargo clippy -p lotar-lib --test integration -- -D warnings` passed.
+    - **Not run:** `actionlint` is not installed on dyson. There is no `standards/repos.json` here, so I skipped the install step; the Rust checks don't need it. `npm run lint`, `npm test` and smoke are left to the merge.
+    - **STD-390:** this changes a CI check, but the fix comment has no Predicts / Must not change / Check on lines.
+    - **Scope:** no stray files, no second branch, no owner decision taken; `release.yml` is left as it was, which the ticket allowed. No minor findings, so I filed no tickets.
+  review:
+    verdict: pass
+    commit: a33f8668d
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d573e5b3841a908253c13e900325d718205b0ba8e10a7e86e923dbbda37132
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7ce11dc5903ac8340adc83bfa6b158d07b8ebbd4eebf139a21ad4b4eb45f1ab
+description: |-
+  Found 2026-12-06 by the DEV-1072 (Release v0.16.9) release run. ci.yml's 'Changed paths' (DEV-493) diffs github.event.before..GITHUB_SHA, so each push only runs the jobs for its own diff. With cancel-in-progress, a newer push cancels the older run, and the older push's changes are never checked: run 47688758191 (5c7b66e44, DEV-973: view/, smoke/, docs/help/comment.md) was cancelled by 47689608091 (2a24d4a53, DEV-1102: scripts/ only), which went green with Rust Quality Checks and Smoke Tests skipped. release.yml's 'Ensure QA succeeded' accepts that run, so a release could ship Rust and smoke changes no CI run checked. Worked around for v0.16.9 with a full run on merge/DEV-1072-qa (run 47690021925).
+
+  Check: on main, for the commit a green QA run belongs to, every path changed since the last commit whose QA run completed (not cancelled) has had its jobs run. One way: diff from the last main commit with a successful run instead of github.event.before, or make the release check require a full run.
+
+  Done when: a push that cancels an earlier run still runs the jobs the earlier push needed, with a workflow contract test.
+tags:
+- health
+- fix-retried
+- review-passed
+custom_fields:
+  finding: ci:qa-path-filter-cancelled-runs
+history:
+- at: 2026-12-06T19:13:03.364916+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1072","DEV-1102","DEV-493","DEV-973"]}'
+- at: 2026-12-06T19:13:03.946419+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T19:34:53.634969+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T19:34:55.678958+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d573e5b3841a908253c13e900325d718205b0ba8e10a7e86e923dbbda37132
+- at: 2026-12-06T19:35:00.400695+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health
+    new: health, fix-retried
+- at: 2026-12-06T19:35:01.394781+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:35:11.291430+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-06T19:35:11.737694+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:37:39.866201+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:38:05.079589+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:46:46.212738+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:46:46.212759+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-06T20:01:00.676908+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T20:01:10.764779+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7ce11dc5903ac8340adc83bfa6b158d07b8ebbd4eebf139a21ad4b4eb45f1ab
+- at: 2026-12-06T20:02:44.629740+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:02:57.779736+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-claude'
+- at: 2026-12-06T20:08:10.625420+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:08:11.208892+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1079"]}'
+- at: 2026-12-06T20:08:11.898730+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, fix-retried
+    new: health, fix-retried, review-passed

@@ -1,11 +1,10 @@
 title: 'Tests: delete filler specs and merge near-duplicate tests'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T01:10:04.657452+00:00
-modified: 2026-12-06T18:37:59.131391+00:00
+modified: 2026-12-06T19:48:57.220540+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -111,6 +110,15 @@ comments:
 - date: 2026-12-06T16:21:21.924124+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:48:33.057365+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 9b3af006b57d86a948de185c1731cd95689c9f78
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab96d3f3beab9aa3008aea8dbcbc6c6db1b5f2e170488371619410d5e66b739f3
 releases:
@@ -128,8 +136,6 @@ description: |-
   - [ ] `Board.spec.ts` is split into 3-4 spec files with the same tests (count unchanged), shared mocks/helpers in one non-spec module; each file passes alone.
   - [ ] Hand-off comment reports before/after wall time of the full UI run (`vitest`), and the Rust tests removed; full Rust/smoke suites are left to the merge (AGENTS.md, DEV-797).
   - [ ] `npm run lint` passes; targeted vitest (Board files) and nextest (changed Rust test files) pass.
-tags:
-- live-pending
 history:
 - at: 2026-12-06T01:10:05.452198+00:00
   actor: claude
@@ -259,3 +265,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:48:33.057365+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:48:34.415826+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:48:56.800904+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:48:57.220540+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

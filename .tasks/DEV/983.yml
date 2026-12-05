@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-06T19:02:20.254332+00:00
+modified: 2026-12-06T20:02:22.984081+00:00
 relationships:
   depends_on:
   - DEV-988
   blocks:
   - DEV-1018
+  - DEV-1020
   related:
   - DEV-964
   - DEV-962
@@ -21,6 +22,7 @@ relationships:
   - DEV-998
   - DEV-1082
   - DEV-1079
+  - DEV-1101
 comments:
 - date: 2026-12-02T00:32:35.036902+00:00
   author: claude
@@ -3564,3 +3566,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1018"]}'
+- at: 2026-12-06T19:14:15.540216+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1020"]}'
+- at: 2026-12-06T20:02:22.984081+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1101"]}'

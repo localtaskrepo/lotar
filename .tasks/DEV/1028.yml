@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Low
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-03T19:26:17.311405+00:00
-modified: 2026-12-06T18:54:42.481467+00:00
+modified: 2026-12-06T19:18:49.412118+00:00
 relationships:
   related:
   - DEV-1001
@@ -70,6 +70,17 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:18:17.034567+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): two review jobs ended without a verdict; the last review found nothing blocking on 46892e10d but could not add tag review-passed, so a new review job tries again
+  answer:
+    to: 2026-12-06T18:54:42.481467+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): two review jobs ended without a verdict; the last review found nothing blocking on 46892e10d but could not add tag review-passed, so a new review job tries again'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b4bcfa4a15d4738d3c9360a9ff61e8f6381cae115c1a1d1a32ef742b3f7c17
 description: |-
@@ -87,6 +98,8 @@ description: |-
   - [ ] Compacting a ticket's history does not replay its old changes as new activity (audit feed signature, as DEV-1001).
   - [ ] Web Timeline and Activity show the summary as the change value (no UI code change).
   - [ ] `docs/help/task.md` and `docs/help/mcp-tools.md` say what description history stores and that repair compacts it.
+tags:
+- retry-fix
 history:
 - at: 2026-12-03T19:26:17.918277+00:00
   actor: claude
@@ -186,3 +199,19 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:18:17.034567+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:18:17.034664+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:18:49.412118+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ''
+    new: retry-fix

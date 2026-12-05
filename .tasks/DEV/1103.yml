@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T19:02:44.658591+00:00
-modified: 2026-12-06T19:02:47.160463+00:00
+modified: 2026-12-06T20:03:12.053198+00:00
 relationships:
   related:
   - DEV-1102
+  - DEV-997
 description: |-
   Found 2026-12-06 while verifying DEV-1102: crates/lotar-agent/src/services/agent_queue_service.rs test `while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue` fails every time, run alone too (`assertion left == right failed: both start once the gate opens, left: 1, right: 2`), while another process holds the real check lock on 127.0.0.1:47586 (here the QIS-261 merge agent). Its neighbours take a private port with `own_check_lock()`; this test doesn't, so its merge entry waits for the machine's lock. CI has no holder, so QA stays green; local direct `cargo nextest run` and fail-fast full runs stop on it.
   - Check: hold the port (`python3 -c 'import socket,time;s=socket.socket();s.bind(("127.0.0.1",47586));s.listen();time.sleep(60)'`) and run `cargo nextest run -p lotar-agent -E 'test(while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue)'`; with `LOTAR_CHECK_LOCK_PORT=<free port>` it passes.
@@ -28,3 +29,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T20:03:12.053198+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-997"]}'

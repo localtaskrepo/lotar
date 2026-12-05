@@ -1,11 +1,10 @@
 title: Automation status notes go to an event log outside git, shown on the Timeline, not into the ticket file
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T19:26:14.779372+00:00
-modified: 2026-12-06T18:37:57.182608+00:00
+modified: 2026-12-06T19:40:25.236829+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -93,6 +92,15 @@ comments:
 - date: 2026-12-05T22:21:29.625173+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:40:04.819634+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 496db28030190f2a7f843d556867f2407f2681e0
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A701c72ebfac24da3b047a58da2e66cdab377137a319d962f45b07273f31017a4
 - attachment: dev1027-timeline-before-2x.485b8473c7670a73565094a9153fdcf3.webp
@@ -126,7 +134,6 @@ description: |-
   Related: DEV-1025 (repeated identical comments), DEV-1001 (relationship history), STD rules review.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-03T19:26:16.393086+00:00
   actor: claude
@@ -352,3 +359,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:40:04.819634+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:40:05.623563+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:40:24.532350+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:40:25.236829+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

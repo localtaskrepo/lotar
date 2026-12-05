@@ -1,11 +1,11 @@
 title: 'One server serves every repo''s .tasks folder (step 1: read-only hub)'
-status: Merging
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@review-retry-after-claude'
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-06T19:01:53.877127+00:00
+modified: 2026-12-06T20:03:23.745014+00:00
 relationships:
   blocks:
   - DEV-1005
@@ -35,6 +35,9 @@ relationships:
   - DEV-1031
   - DEV-1036
   - DEV-1081
+  - DEV-1001
+  - DEV-1103
+  - DEV-978
 comments:
 - date: 2026-12-02T21:39:13.402365+00:00
   author: claude
@@ -590,6 +593,40 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-997` onto `main` conflicts in `.config/nextest.toml`, `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_queue_service.rs`, `crates/lotar-lib/src/routes/jobs.rs`, `crates/lotar-tasks/src/services/relationships.rs`; lotar aborted the rebase, `agent/DEV-997` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-06T19:57:14.066029+00:00
+  author: automation
+  text: The merge agent's job job-20261206T190143.203Z-148 failed (lotar agent logs job-20261206T190143.203Z-148); the fix agent retries it on branch agent/DEV-997.
+- date: 2026-12-06T19:57:35.881707+00:00
+  author: automation
+  text: The fix agent's job job-20261206T195707.713Z-3 failed (lotar agent logs job-20261206T195707.713Z-3); @fix-retry retries it on branch agent/DEV-997.
+- date: 2026-12-06T20:03:11.479071+00:00
+  author: claude
+  text: |-
+    Rebased onto `main` and resolved the 5 conflicts the merge hit: `fe79cda1b`, no change to what the hub does.
+
+    - The merge job died before its session started (lotar process exited); the rebase conflicted in `.config/nextest.toml`, `agent_job_service.rs`, `agent_queue_service.rs`, `routes/jobs.rs`, `relationships.rs`.
+    - All 5 were both sides adding beside each other: kept main's and the hub's lines. One real join: main's `overview_with_host_checks(check_hosts)` (DEV-1001/DEV-978) and the hub's own-stats overview are now one `overview_with(tasks_dir, own, check_hosts)`. `external_overview` passes `check_hosts=false`, so the hub never asks or wakes another repo's agent hosts.
+    - Main added no new REST routes since; the hub's generic write guard in `Hub::dispatch` covers main's changed handlers.
+    - One test fails here and on `main` alike: `while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue` reads the machine's real check lock (a merge holds it now). It passes with `LOTAR_CHECK_LOCK_HELD=0`. Already filed as [DEV-1103](https://lotar.pyxzl.net/task/DEV-1103).
+    - UI unchanged since the reviewed `d811458ab`, so the attached screenshots still apply.
+  report:
+    commits:
+    - hash: fe79cda1b
+      what: d811458ab rebased onto main 2a24d4a53, conflicts resolved
+    checks:
+    - command: cargo build --all-targets
+      result: passed
+    - command: cargo nextest run -E 'test(hub) | test(/agent_queue_service::/) | test(/relationships/) | test(watcher_reports_config_edits)'
+      result: failed
+      reason: 189 of 190 passed; while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue fails while the machine's check lock is held, passes with its own lock; main's bug, already DEV-1103
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:smoke:agent -- smoke/tests/ui.hub.smoke.spec.ts
+      result: passed
+    - command: full test:agent and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Merge agent lands fe79cda1b
 references:
 - code: crates/lotar-core/src/storage/locator.rs#14-39
 - file: crates/lotar-lib/src/web_server.rs
@@ -627,6 +664,7 @@ references:
 - attachment: dev997-palette-after-1440-light.0f1e78c828526a6ecdeedd3dc60eb85f.png
 - attachment: dev997-palette-after-390-dark.b33d211d26a7075462f244523010e2cd.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A947a67bfbec0105ae8aec004b7b6e35db5c685759a5dbdb0e2bec3e09d692416
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b1301325e38de93e1d221973eafe8ea0366e15b2be055050ae422d76d5833bd
 releases:
 - 21
 description: |
@@ -682,6 +720,8 @@ tags:
 - review-returned
 - review-returned-twice
 - ui
+- merge-retried
+- fix-retried
 history:
 - at: 2026-12-02T21:07:21.039506+00:00
   actor: claude
@@ -1502,3 +1542,58 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:57:06.999030+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: backend, web-ui, review-returned, review-returned-twice, ui
+    new: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried
+- at: 2026-12-06T19:57:14.066029+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:57:31.008340+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T19:57:33.520197+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried
+    new: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried
+- at: 2026-12-06T19:57:35.881707+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:58:50.049542+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b1301325e38de93e1d221973eafe8ea0366e15b2be055050ae422d76d5833bd
+- at: 2026-12-06T20:03:11.479071+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:03:12.058598+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1001","DEV-1103","DEV-978"]}'
+- at: 2026-12-06T20:03:23.745014+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry-after-claude'

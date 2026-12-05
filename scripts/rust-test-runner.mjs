@@ -34,6 +34,7 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { acquireCheckLock, CHECK_LOCK_HELD_ENV } from './check-lock.mjs';
 
 // Windows child processes require these bootstrap variables (crypto/SSL,
@@ -591,6 +592,41 @@ export async function runTestsInFreshTemp(runArgs, childEnv, stderr, run = runTe
     return { exitCode: outcome.exitCode === 0 ? 1 : outcome.exitCode };
 }
 
+// The repository's own tasks folder: tests write only into their temp folders, so a run that adds a project folder
+// or changes a config here (the global one or a project's: a task add records its reporter as a member) leaked into
+// the real backlog (DEV-1050). Dot entries (lock files) are ignored; tickets other sessions edit meanwhile are not
+// compared.
+const REPO_TASKS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tasks');
+
+async function readIfFile(file) {
+    return fs.readFile(file, 'utf8').catch(() => null);
+}
+
+export async function snapshotTasksDir(tasksDir) {
+    const names = existsSync(tasksDir) ? (await fs.readdir(tasksDir)).filter((name) => !name.startsWith('.')) : [];
+    const configs = new Map();
+    for (const name of names) {
+        configs.set(
+            name,
+            await readIfFile(path.join(tasksDir, name === 'config.yml' ? name : path.join(name, 'config.yml'))),
+        );
+    }
+    return configs;
+}
+
+export async function tasksDirChanges(tasksDir, before) {
+    const after = await snapshotTasksDir(tasksDir);
+    const changes = [];
+    for (const [name, config] of [...after].sort(([a], [b]) => a.localeCompare(b))) {
+        if (!before.has(name)) {
+            changes.push(name === 'config.yml' ? 'config.yml added' : name);
+        } else if (before.get(name) !== config) {
+            changes.push(name === 'config.yml' ? 'config.yml changed' : `${name}/config.yml changed`);
+        }
+    }
+    return changes;
+}
+
 export async function main({
     argv = process.argv.slice(2),
     env = process.env,
@@ -666,10 +702,18 @@ export async function main({
           });
     childEnv[CHECK_LOCK_HELD_ENV] = '1';
     let outcome;
+    const tasksBefore = await snapshotTasksDir(REPO_TASKS_DIR);
     try {
         outcome = await runTestsInFreshTemp(runArgs, childEnv, stderr);
     } finally {
         await release();
+    }
+    const leaked = await tasksDirChanges(REPO_TASKS_DIR, tasksBefore);
+    if (leaked.length > 0) {
+        stderr.write(
+            `rust-test-runner: error: tests wrote into this checkout's .tasks (${leaked.join(', ')}); keep them in their temp folder (DEV-1050)\n`,
+        );
+        outcome = { exitCode: outcome.exitCode === 0 ? 1 : outcome.exitCode };
     }
     if (plan.gitlessSelected) {
         stderr.write(

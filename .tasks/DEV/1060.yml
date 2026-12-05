@@ -1,11 +1,10 @@
 title: 'Epics: an Epic type that never starts an agent job'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T12:48:17.371921+00:00
-modified: 2026-12-05T19:41:59.149560+00:00
+modified: 2026-12-06T19:41:58.057479+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -146,6 +145,15 @@ comments:
 - date: 2026-12-05T18:31:35.561017+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:41:50.318766+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 83ef52d58dcb700d0e2876e2eebe36aa1ed9b659
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae829ca77b657774fdb60fa5a4a6bba147e587b02f0f517f270c2fef95db46d6
 releases:
@@ -164,8 +172,6 @@ description: |-
   - [ ] Epic match is case-insensitive on the type name; whatever the automation rules say, the Epic check wins.
   - [ ] Other types: automation unchanged (existing tests pass).
   - [ ] Help (templates, add, agents/automation) and tests updated.
-tags:
-- live-pending
 history:
 - at: 2026-12-05T12:48:18.930312+00:00
   actor: claude
@@ -310,3 +316,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-297"]}'
+- at: 2026-12-06T19:41:50.318766+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:41:51.206511+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:41:57.824977+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:41:58.057479+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

@@ -1,17 +1,81 @@
 title: 'Flaky smoke: relationships ''preserves plot height and page/plot scroll through a delayed root reload'' fails alone about 1 run in 3'
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-05T11:28:42.520100+00:00
-modified: 2026-12-05T21:53:25.101948+00:00
+modified: 2026-12-06T19:59:50.195374+00:00
 relationships:
   related:
   - DEV-138
   - DEV-1017
+comments:
+- date: 2026-12-06T19:57:13.914241+00:00
+  author: automation
+  text: The merge agent's job job-20261206T170323.420Z-115 failed (lotar agent logs job-20261206T170323.420Z-115); the fix agent retries it on branch agent/DEV-1058.
+- date: 2026-12-06T19:57:22.561560+00:00
+  author: automation
+  text: The fix agent's job job-20261206T195707.711Z-2 failed (lotar agent logs job-20261206T195707.711Z-2); @fix-retry retries it on branch agent/DEV-1058.
+- date: 2026-12-06T19:58:32.560888+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261206T195720.684Z-7 failed again (lotar agent logs job-20261206T195720.684Z-7). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable (recommended)
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-06T19:59:50.195374+00:00
+  author: claude
+  text: |-
+    Fix unchanged and still holds; both earlier failures were job infrastructure, not the fix.
+
+    - Merge job `job-20261206T170323.420Z-115` died when its lotar process (pid 83722) exited mid-queue, not on a check.
+    - Fix job `job-20261206T195707.711Z-2` failed because the T3 Code server wasn't running.
+    - Branch `agent/DEV-1058` holds `ebe84a204` (`view/components/DependencyGraph.vue` keeps the accepted layout while a reload is pending); the earlier review passed it.
+    - After `npm run -s build:smoke`: the ticket's check passed 5/5 alone; `DependencyGraph.spec.ts` 69/69.
+    - No new changes in this job.
+  report:
+    commits:
+    - hash: ebe84a204
+      what: DependencyGraph.vue freezes the layout while a reload is pending, plus unit test
+    checks:
+    - command: npx vitest run --config smoke/vitest.config.ts tests/ui.relationships.smoke.spec.ts -t 'delayed root reload' (5x)
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/DependencyGraph.spec.ts
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no file changed in this job; the merge runs it
+    - command: npm run smoke (full)
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: rerun the merge checks'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A7413351fb00b7ecbd0321327823932f397008ba3bf629b589f8719fba15198a6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64df9daa752c5e8ba5f8c4cab9e11c8bf1676ab60e99daac97f83f7659b911f1
 description: |-
   Found by the DEV-138 merge job (2026-12-05) on `agent/DEV-138` rebased onto `365f182c7`; DEV-138 changes no UI or smoke files.
 
@@ -23,6 +87,8 @@ description: |-
   Done when: it passes every run, alone and in the full smoke suite.
 tags:
 - health
+- merge-retried
+- fix-retried
 custom_fields:
   finding: smoke:ui.relationships.delayed-root-reload-scroll
 history:
@@ -70,3 +136,57 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T19:57:06.951215+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health
+    new: health, merge-retried
+- at: 2026-12-06T19:57:13.914241+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:57:17.028148+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T19:57:20.118540+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, merge-retried
+    new: health, merge-retried, fix-retried
+- at: 2026-12-06T19:57:22.561560+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:58:13.121049+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64df9daa752c5e8ba5f8c4cab9e11c8bf1676ab60e99daac97f83f7659b911f1
+- at: 2026-12-06T19:58:31.964634+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-06T19:58:32.560888+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:59:50.195374+00:00
+  actor: claude
+  changes:
+  - field: comment_added

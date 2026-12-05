@@ -1,11 +1,10 @@
 title: 'In an agent job, lotar add in another repo files into the job''s repo: LOTAR_TASKS_DIR wins over that repo''s .tasks'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T20:14:19.850167+00:00
-modified: 2026-12-06T18:37:59.928382+00:00
+modified: 2026-12-06T19:47:27.674231+00:00
 relationships:
   depends_on:
   - DEV-991
@@ -1589,6 +1588,15 @@ comments:
 - date: 2026-12-05T20:21:19.524291+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:46:52.581687+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: ee2fa144e602f084a3ccc11d4c6ad613f7198197
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66cd33ccc6bfcdaffc3ce10dda753884dcb3288a81c2ef6cd6181b2b4ef28909
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af342fdf6fb158a3e3132a47940c81c2d5a67eabbf5e3e19904605eaa69cadbe7
@@ -1599,7 +1607,6 @@ releases:
 description: 'Recurs after DEV-818. Found 2026-12-01 in job job-20261201T201132.126Z-215 (STD-467): `cd ~/Development/staff && lotar add ... --finding notify:cwd-state` created STD-479 in standards instead of a STAF ticket, because the job env sets LOTAR_TASKS_DIR=/Users/mallox/Development/standards/.tasks. The skills tell agents to file findings in the repo they belong to. Check: in an agent job, `lotar add` run in another repo''s checkout (one with its own .tasks) files there, or refuses and names the variable. Done: that, with a test.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: job-env:other-repo-tasks
 history:
@@ -3225,3 +3232,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:46:52.581687+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:46:57.104119+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:47:27.161649+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:47:27.674231+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

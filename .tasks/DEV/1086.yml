@@ -1,11 +1,10 @@
 title: 'Rust tests: shrink the serial wall-clock group and cut built-in waits'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T01:09:59.903289+00:00
-modified: 2026-12-06T18:50:35.165126+00:00
+modified: 2026-12-06T19:45:28.912815+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -23,6 +22,7 @@ relationships:
   - DEV-1089
   - DEV-1049
   - DEV-1102
+  - DEV-1104
 comments:
 - date: 2026-12-06T08:32:14.514641+00:00
   author: claude
@@ -163,6 +163,18 @@ comments:
 - date: 2026-12-06T16:47:59.029435+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:09:09.576895+00:00
+  author: claude
+  text: 'Correction (found in DEV-1102''s review): the line ''check-test-coverage.py counts filter-match: mismatch as not selected, so CI''s manifest check accepts the new default filter'' was wrong. nextest reports a default-filtered binary as suite status skipped-default-filter, which the script rejected; main''s QA was red from 3d3165e8f until DEV-1102. Also: performance_test now runs automatically nowhere (default and gitless profiles exclude it, performance.yml runs only on workflow_dispatch); follow-up filed.'
+- date: 2026-12-06T19:44:49.219844+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 3d3165e8fa844e44dc9940862e1474cbaeb721ac
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A414bba6a1d0d94dd275f45e0cd018f1b8eae42ffdbe7ba3cafd07d1ac370e82d
 releases:
@@ -181,8 +193,6 @@ description: |-
   - [ ] `performance_test` runs only in the perf profile (`npm run test:rust:perf` unchanged); default and gitless profiles leave it out; docs say so.
   - [ ] No other test is dropped: default profile count = before minus performance_test's 19.
   - [ ] Targeted runs of the changed tests and the moved modules pass; one full nextest run timed for the hand-off ("Report before/after wall time of the full run"), before = 245-285 s from the 9 merge reports. If the full run misses ~140 s, the hand-off says by how much and why; a test that fails under load goes back into the group.
-tags:
-- live-pending
 history:
 - at: 2026-12-06T01:10:00.788592+00:00
   actor: claude
@@ -354,3 +364,33 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1102"]}'
+- at: 2026-12-06T19:09:09.576895+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:09:11.862106+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1104"]}'
+- at: 2026-12-06T19:44:49.219844+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:44:51.090125+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:45:28.078355+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:45:28.912815+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

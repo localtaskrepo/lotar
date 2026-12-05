@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 import {
@@ -23,6 +24,8 @@ import {
     parseListTestNames,
     probeGitCapability,
     runTestsInFreshTemp,
+    snapshotTasksDir,
+    tasksDirChanges,
     main,
 } from '../rust-test-runner.mjs';
 
@@ -573,4 +576,31 @@ test('fresh temp: a failing build skips the tests', async () => {
     });
     assert.equal(outcome.exitCode, 101);
     assert.equal(calls.length, 1);
+});
+
+// DEV-1050: a run that adds a project folder to the checkout's .tasks or changes its config leaked into the backlog.
+test('tasks guard: new project folders and a changed config are reported, lock files are not', async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lotar-tasks-guard-'));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    await fs.mkdir(path.join(dir, 'DEV'));
+    await fs.writeFile(path.join(dir, 'config.yml'), 'default:\n  project: DEV\n');
+    const before = await snapshotTasksDir(dir);
+    await fs.writeFile(path.join(dir, 'DEV', '1.yml'), 'title: edit inside a project\n');
+    await fs.writeFile(path.join(dir, '.sprints.lock'), '');
+    assert.deepEqual(await tasksDirChanges(dir, before), []);
+    await fs.mkdir(path.join(dir, 'SAN'));
+    await fs.mkdir(path.join(dir, 'TL'));
+    await fs.appendFile(path.join(dir, 'config.yml'), 'members: [author@example.com]\n');
+    await fs.writeFile(path.join(dir, 'DEV', 'config.yml'), 'members: [agent]\n');
+    assert.deepEqual(await tasksDirChanges(dir, before), ['config.yml changed', 'DEV/config.yml changed', 'SAN', 'TL']);
+});
+
+test('tasks guard: a missing tasks folder that appears is reported', async (t) => {
+    const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'lotar-tasks-guard-'));
+    t.after(() => fs.rm(parent, { recursive: true, force: true }));
+    const dir = path.join(parent, '.tasks');
+    const before = await snapshotTasksDir(dir);
+    await fs.mkdir(path.join(dir, 'TL'), { recursive: true });
+    await fs.writeFile(path.join(dir, 'config.yml'), '');
+    assert.deepEqual(await tasksDirChanges(dir, before), ['config.yml added', 'TL']);
 });

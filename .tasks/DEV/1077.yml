@@ -1,11 +1,11 @@
 title: Merge agent holds the check lock only while a check runs, not for its whole session
-status: Blocked
+status: InProgress
 priority: High
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T19:30:16.335765+00:00
-modified: 2026-12-05T19:30:53.830508+00:00
+modified: 2026-12-06T20:03:34.439394+00:00
 relationships:
   depends_on:
   - DEV-1076
@@ -15,6 +15,8 @@ comments:
 - date: 2026-12-05T19:30:53.830508+00:00
   author: automation
   text: 'The @fix job waits for its open prerequisites: DEV-1076. It starts once they are done.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92d01dd463325b3a40a3ea7a50ad62ee33bb651fecba7c442763c99bc6a805a9
 description: |-
   Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
 
@@ -43,3 +45,20 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:53:14.303055+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-06T20:03:32.210082+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T20:03:34.439394+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92d01dd463325b3a40a3ea7a50ad62ee33bb651fecba7c442763c99bc6a805a9

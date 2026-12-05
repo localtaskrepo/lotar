@@ -1,16 +1,88 @@
 title: Job worktree cleanup runs cargo clean in repos without Cargo.toml
-status: Merging
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@fix-retry'
 created: 2026-12-05T03:15:57.139524+00:00
-modified: 2026-12-05T20:22:02.262455+00:00
+modified: 2026-12-06T19:59:59.189042+00:00
+comments:
+- date: 2026-12-06T19:57:12.629336+00:00
+  author: automation
+  text: The merge agent's job job-20261206T143607.557Z-107 failed (lotar agent logs job-20261206T143607.557Z-107); the fix agent retries it on branch agent/DEV-1047.
+- date: 2026-12-06T19:57:22.643145+00:00
+  author: automation
+  text: The fix agent's job job-20261206T195707.714Z-5 failed (lotar agent logs job-20261206T195707.714Z-5); @fix-retry retries it on branch agent/DEV-1047.
+- date: 2026-12-06T19:58:32.888521+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261206T195720.800Z-8 failed again (lotar agent logs job-20261206T195720.800Z-8). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable (recommended)
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-06T19:59:52.726234+00:00
+  author: claude
+  text: |-
+    Fix stands; the earlier failures were the job runner, not the change. No question for the owner: back to the review step.
+
+    - The 14:36 merge job died with its lotar process; the two fix retries failed on T3 (server down, then `t3 thread show` couldn't read this thread while it ran). That set HelpNeeded on mallox at 19:58; this job was still running.
+    - Branch `agent/DEV-1047` holds `5509baa4c`: `lotar agent worktree run --if-exists Cargo.toml -- cargo clean --workspace` skips worktrees without a Cargo.toml (`crates/lotar-lib/src/cli/handlers/agent.rs`, `.tasks/DEV/automation.yml`, `docs/help/agent.md`, test in `crates/lotar-lib/tests/agent_safety_test.rs`).
+    - Reran `cargo nextest run -E 'test(cli_worktree_run)'` (passed) and `npm run lint` (passed).
+    - The error came from standards' copy of the rule, so it stops there only after it gets the option too: filed [STD-658](https://standards.pyxzl.net/task/STD-658), Blocked, waits for this ticket's release.
+
+    Predicts: no "could not find Cargo.toml" when a non-Rust repo's ticket goes HelpNeeded/Blocked, once STD-658 lands.
+    Must not change: Rust worktrees still get `cargo clean --workspace` on those waits.
+    Check on: STD-658's rollout; a status change of a standards ticket with a left-over worktree.
+  report:
+    commits:
+    - hash: 5509baa4c
+      what: lotar agent worktree run --if-exists <PATH>; the waiting rule passes --if-exists Cargo.toml
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(cli_worktree_run)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; then STD-658 copies the rule to standards
+- date: 2026-12-06T19:59:59.189042+00:00
+  author: automation
+  text: 'The queued @merge job didn''t start: DEV-1047 is assigned to @fix-retry now.'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A62d968c0d8079090cc8a8871ab1b31eda0f5f00054dfaf3467b3b651326b2f1a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaae3242481556d53d55ddc58d56cdb3446688fdf1e5053a5afba855f37e59045
 description: 'Found 2026-12-04: setting standards STD-552 to HelpNeeded printed "cargo clean --workspace failed in ~/Development/.lotar-worktrees/standards/STD-552: could not find Cargo.toml" (standards has no Cargo.toml; the worktree is left from a failed job). Check: the cleanup runs cargo clean only where the worktree has a Cargo.toml. Done: no such error on a status change of a non-Rust repo''s ticket.'
 tags:
 - health
+- merge-retried
+- fix-retried
 custom_fields:
   finding: cleanup:cargo-clean-non-rust
 history:
@@ -48,3 +120,73 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T19:57:07.057945+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health
+    new: health, merge-retried
+- at: 2026-12-06T19:57:12.629336+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:57:17.118918+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T19:57:20.265135+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, merge-retried
+    new: health, merge-retried, fix-retried
+- at: 2026-12-06T19:57:22.643145+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:57:49.740443+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaae3242481556d53d55ddc58d56cdb3446688fdf1e5053a5afba855f37e59045
+- at: 2026-12-06T19:58:32.303304+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-06T19:58:32.888521+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:59:52.726234+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:59:53.397331+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T19:59:57.021843+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-retry'
+- at: 2026-12-06T19:59:59.189042+00:00
+  actor: automation
+  changes:
+  - field: comment_added

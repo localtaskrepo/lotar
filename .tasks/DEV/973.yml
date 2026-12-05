@@ -1,11 +1,10 @@
 title: 'Web UI: show "2 of 3 answered" on a ticket with several questions'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T19:02:44.759737+00:00
-modified: 2026-12-06T19:03:46.114132+00:00
+modified: 2026-12-06T19:44:35.310231+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -16,6 +15,7 @@ relationships:
   - DEV-995
   - DEV-1055
   - DEV-949
+  - DEV-1105
 comments:
 - date: 2026-12-01T19:07:49.522578+00:00
   author: claude
@@ -2994,6 +2994,15 @@ comments:
 - date: 2026-12-06T19:03:46.114132+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:43:58.992640+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 976575076162d07f85e9a46e6e681d56db928b65
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e5dd921eebf1d9ec27ceb2a73cb6527e0764b0374f0244efabe5be5577b5bab
 - attachment: dev973-before-light-1440.ddf79adecd0cdddb2ec26b53335e0db1.png
@@ -3004,6 +3013,8 @@ references:
 - attachment: dev973-after-dark-1440.ef81af420029db0fa9b09174ee74b047.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa7005eed35e725e9c5451d25ffe4719bb901a25140d44ec41cde737b140eef4
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ae42e35bc3013b52fc676689eba9f3e683512a19550260ca76d98099a30d69c9e
+releases:
+- 23
 description: |-
   Left over from DEV-950's proposal: the condition `current: { questions: { open: 0 } }` and `${{ticket.open_questions}}` shipped; the web UI line "2 of 3 answered" on a ticket with several questions did not (not in DEV-950's "Done when").
 
@@ -3016,7 +3027,6 @@ description: |-
   - [ ] Unit test in `view/__tests__/questions.spec.ts`, a smoke test, and a browser check with before/after screenshots.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-01T19:02:46.033698+00:00
   actor: claude
@@ -6497,3 +6507,34 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:09:34.795882+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'
+- at: 2026-12-06T19:13:03.365887+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1105"]}'
+- at: 2026-12-06T19:43:58.992640+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:44:01.230195+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:44:34.732002+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:44:35.310231+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

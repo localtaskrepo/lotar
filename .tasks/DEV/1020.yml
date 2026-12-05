@@ -1,14 +1,14 @@
 title: 'Agent queue: unblocking a dependency loses the fallback retry deadline'
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: codex
-assignee: mallox
 created: 2026-12-03T10:40:41.769043+00:00
-modified: 2026-12-06T18:53:36.149799+00:00
+modified: 2026-12-06T19:16:25.018355+00:00
 relationships:
   depends_on:
   - DEV-963
+  - DEV-983
   related:
   - DEV-963
 comments:
@@ -69,6 +69,20 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:15:05.284834+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-983: review jobs on dyson can't record their verdict, so a third review would end the same way.
+
+    - Job `job-20261206T185316.168Z-141` ended "Review: passed" for `d2647dfe6` but could not edit the ticket (no lotar CLI on dyson), so no `review-passed` tag
+    - That is DEV-983 (hosted review verdict lost); it continues when DEV-983 is done ("Prerequisites done")
+    - Infrastructure failure, not the work (owner 2026-11-15, `docs/decisions/2026-11-15-inbox-triage.md`)
+- date: 2026-12-06T19:15:17.731665+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-983. It starts once they are done.'
+- date: 2026-12-06T19:15:45.048574+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1020 yet. DEV-1020 waits for DEV-983.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e82077e7bb1a4366a2a280b937882a1c3eecedc0af750bfcf60c98777e3b29
 description: A DEV-963 retry that reaches dispatch before the fallback provider resets can be parked if a dependency is open. `prerequisites_allow_start` parks the full entry, but `crates/lotar-agent/src/services/agent_queue_service.rs:572` rebuilds it from `request()` when the dependency closes, dropping `fallback_not_before`. If the usual provider is held again at that point, the retry can run on the fallback before its reset. Found by code review of `07e30bd8b`. Preserve the fallback deadline when unparking, and cover requeue through a dependency closing while the usual provider is held.
@@ -142,3 +156,37 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:14:15.538182+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-983"]}'
+- at: 2026-12-06T19:14:18.753506+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-06T19:15:05.284834+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:15:13.578296+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:15:17.731665+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:15:45.048574+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:16:25.018355+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'

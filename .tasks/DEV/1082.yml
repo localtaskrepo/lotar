@@ -1,11 +1,10 @@
 title: A job on an agent host that rebases its branch can't bring its commits back to the Mac
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T22:31:57.897576+00:00
-modified: 2026-12-06T18:37:58.230223+00:00
+modified: 2026-12-06T19:51:27.781323+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -52,6 +51,15 @@ comments:
 - date: 2026-12-06T09:33:38.155724+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:50:43.403386+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 528f5182b58b8d4b6db3280a0a875af24330c8f0
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A8c4dff9de5c8e8379900216ab49f1cac667cb6927bb7ae6cc1ef1a118131a2d5
 releases:
@@ -60,8 +68,6 @@ description: |-
   Found 2026-12-05 by the chief of staff during the dyson capacity test (STD-555). DEV-983's review asked for a rebase on main; the fix job ran on dyson and rebased agent/DEV-983 there. The return step tries to fast-forward the Mac worktree /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-983 to dyson's branch and fails: 'fatal: Not possible to fast-forward' (automation comment 20:58 UTC). The ticket stalled in HelpNeeded asking the owner to reset or rebase by hand.
 
   Done when: a hosted job's branch that was rewritten on the host (rebase, amend) comes back to the Mac when the Mac copy holds no commits the host doesn't have (reset to the host's branch, keeping the old tip in the reflog or a backup ref); a real divergence (Mac-only commits) still stops and says so. A test covers both. DEV-983's own question stays with the owner.
-tags:
-- live-pending
 history:
 - at: 2026-12-05T22:31:59.613856+00:00
   actor: claude
@@ -144,3 +150,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:50:43.403386+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:50:46.205573+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:51:26.616029+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:51:27.781323+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

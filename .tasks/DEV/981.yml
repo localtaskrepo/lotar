@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Low
 type: Bug
 reporter: codex
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-01T20:44:10.160050+00:00
-modified: 2026-12-06T18:53:25.813816+00:00
+modified: 2026-12-06T19:13:28.454801+00:00
 relationships:
   depends_on:
   - DEV-967
@@ -97,6 +97,17 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:12:50.783428+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): both reviews ran on dyson, passed the branch (f5dd6080f) but couldn't comment or tag there (lotar missing); STD-603 fixed that (Done 2026-12-06 19:04).
+  answer:
+    to: 2026-12-06T18:53:25.813816+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): both reviews ran on dyson, passed the branch (f5dd6080f) but couldn''t comment or tag there (lotar missing); STD-603 fixed that (Done 2026-12-06 19:04).'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ab39d0a96fb890ec580be245845e5beb84efba6dce175da9f427c1037c7c348a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bb29d5ba24cb4c5b72bde5f7046d2c506e8882231d06d7302a1e92de97ea740
@@ -108,6 +119,7 @@ tags:
 - health
 - agents
 - merge-retried
+- retry-fix
 custom_fields:
   finding: tests:dev797-gitless-selection
 history:
@@ -274,3 +286,19 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:12:50.783428+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:12:50.783872+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:13:28.454801+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, agents, merge-retried
+    new: health, agents, merge-retried, retry-fix

@@ -1,11 +1,10 @@
 title: Agent job reuses a half-deleted worktree and its job-end commit commits hundreds of file deletions
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-04T21:17:19.350070+00:00
-modified: 2026-12-06T18:37:57.333895+00:00
+modified: 2026-12-06T19:40:00.366219+00:00
 relationships:
   depends_on:
   - DEV-1057
@@ -228,6 +227,15 @@ comments:
 - date: 2026-12-06T02:41:29.729759+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:39:32.790880+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 81d6ddd7e3e325ac46d758eae0ff1feb0d9420d4
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd20c3ce1fbfc02dbbe5d7b158bb5da1854cf53da8578bea87dc93250e1a583
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A547de5db12f56bed835d01dd9a62a0ecc19df0ad2c3703e9d48580ecea3d6678
@@ -257,8 +265,6 @@ description: |-
   - [ ] Job end, successful job leaves a mass deletion uncommitted: LoTaR commits nothing, the job fails (`The agent left <n> tracked files deleted and uncommitted …`) and `job_failed` rules hand the ticket back (HelpNeeded, reporter). An agent's own commit of a large deletion is unaffected.
   - [ ] `docs/help/agent.md` describes both.
   - [ ] Tests: unit tests for restore / under threshold / refusal; integration test where a job deletes 150 files and the ticket goes HelpNeeded with nothing committed (fails without the fix).
-tags:
-- live-pending
 history:
 - at: 2026-12-04T21:17:20.888743+00:00
   actor: claude
@@ -585,3 +591,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:39:32.790880+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:39:33.922642+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:39:59.912828+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:40:00.366219+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

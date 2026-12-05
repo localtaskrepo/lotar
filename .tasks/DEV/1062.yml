@@ -1,17 +1,83 @@
 title: 'Epics: a child''s agent job prompt includes the epic''s description and goal'
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-05T12:48:21.165845+00:00
-modified: 2026-12-05T22:42:44.763572+00:00
+modified: 2026-12-06T19:59:34.216265+00:00
+comments:
+- date: 2026-12-06T19:57:11.894588+00:00
+  author: automation
+  text: The merge agent's job job-20261206T193544.510Z-153 failed (lotar agent logs job-20261206T193544.510Z-153); the fix agent retries it on branch agent/DEV-1062.
+- date: 2026-12-06T19:57:22.770336+00:00
+  author: automation
+  text: The fix agent's job job-20261206T195707.714Z-4 failed (lotar agent logs job-20261206T195707.714Z-4); @fix-retry retries it on branch agent/DEV-1062.
+- date: 2026-12-06T19:58:32.695483+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261206T195720.933Z-9 failed again (lotar agent logs job-20261206T195720.933Z-9). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable (recommended)
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-06T19:59:34.216265+00:00
+  author: claude
+  text: |-
+    Retry: the work is done and still passes; both failed jobs were infrastructure, not the code.
+
+    - Merge job `job-20261206T193544.510Z-153`: lotar process (pid 83722) exited while waiting for the check lock.
+    - Fix job `job-20261206T195707.714Z-4`: T3 Code server wasn't running (`server-runtime.json` missing).
+    - Branch holds `92dd14b49` on top of main `2a24d4a53`; no new changes needed, review already passed it.
+    - Targeted tests (21), clippy and formatting pass on this branch.
+  report:
+    commits:
+    - hash: 92dd14b49
+      what: Epic section in a child's job prompt (parent title, status, description cut at 2000 chars, up to 30 siblings), docs/help/agent.md
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(epic) | test(build_prompt) | test(missing_parent) | test(comment)'
+      result: passed
+      reason: 21 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check + prettier --check on changed files
+      result: passed
+    - command: npm run lint, test:agent, smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Merge agent lands agent/DEV-1062 (rebased on main 2a24d4a53 already)
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A852d6d223957c28fcdefee337b600e39dd4d875d0b7722d4236a9533021f94d6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeda9c8ef8ae8a914103bee44826b8fdf2bbc67a061a737dbf86c5d698a8a1fc6
 description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
   Today a job prompt names the parent's ID only (crates/lotar-agent/src/services/agent_job_service.rs:1977-1982). Done when a job on a child gets the epic's title, its description (bounded in size) and the siblings' IDs, titles and status, so agents see the whole goal and what the others do. Tests cover the bounded size and a missing parent.
+tags:
+- merge-retried
+- fix-retried
 history:
 - at: 2026-12-05T12:48:21.861391+00:00
   actor: claude
@@ -47,3 +113,57 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T19:57:06.888095+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: ''
+    new: merge-retried
+- at: 2026-12-06T19:57:11.894588+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:57:17.066275+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T19:57:20.378170+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: merge-retried
+    new: merge-retried, fix-retried
+- at: 2026-12-06T19:57:22.770336+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:58:09.554524+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeda9c8ef8ae8a914103bee44826b8fdf2bbc67a061a737dbf86c5d698a8a1fc6
+- at: 2026-12-06T19:58:32.075375+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-06T19:58:32.695483+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:59:34.216265+00:00
+  actor: claude
+  changes:
+  - field: comment_added

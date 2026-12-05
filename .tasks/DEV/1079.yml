@@ -1,11 +1,10 @@
 title: 'Merge checks on GitHub Actions: lotar''s merges test in parallel on CI, not under the Mac''s check lock'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T19:49:41.997678+00:00
-modified: 2026-12-06T18:37:58.087637+00:00
+modified: 2026-12-06T20:08:11.208107+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -17,6 +16,7 @@ relationships:
   - DEV-1098
   - DEV-1087
   - DEV-1046
+  - DEV-1105
 comments:
 - date: 2026-12-05T20:32:23.896162+00:00
   author: automation
@@ -206,6 +206,15 @@ comments:
 - date: 2026-12-06T12:21:08.470419+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:51:41.329612+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: c977024b96e6f691da67ae072ea171ad08e92ba7
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5702a44688e1c4c2beca68311c8df07703c9059566e823367927fe620f6ec643
@@ -223,8 +232,6 @@ description: |-
   - [ ] GitHub unreachable, gh not signed in or Actions down: the merge says so and runs the checks locally under the lock, as today.
   - [ ] The merge comment names the CI run URL and its duration. Docs (docs/help/agent.md, Merge checks) and tests cover it.
   - [ ] Other repos are unchanged unless their config opts in (the standards repos are private: their minutes are metered, owner to decide).
-tags:
-- live-pending
 history:
 - at: 2026-12-05T19:49:43.958883+00:00
   actor: claude
@@ -456,3 +463,29 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:51:41.329612+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:51:44.331706+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:52:19.653161+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:52:20.347769+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-06T20:08:11.208107+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1105"]}'

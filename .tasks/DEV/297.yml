@@ -1,11 +1,10 @@
 title: 'Commit references: link commits that mention a ticket ID'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-06T18:37:59.284697+00:00
+modified: 2026-12-06T19:48:27.246344+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1539,6 +1538,15 @@ comments:
 - date: 2026-12-05T19:47:36.496855+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:48:07.079453+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 8f91ad88c5edd4dff2623fae505601287bc4d830
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aae735f9f3ba76e0f5a61aad34e6c5a8d4b1eff32840c4331e3cbb5f1bdbfb0
@@ -1553,8 +1561,6 @@ description: |-
   - 'lotar git link' (or a shipped post-commit hook) that adds a commit reference to every ticket ID found in the commit message, idempotent (no-op if already present, so no history entry or modified bump);
   - 'lotar task commits <ID>' listing both kinds: commits touching the file and commits referencing the ID.
   Workaround today: a post-commit hook calling 'lotar task reference add link <ID> <github commit URL>'.
-tags:
-- live-pending
 history:
 - at: 2026-11-11T23:37:13.269882+00:00
   actor: claude
@@ -3100,3 +3106,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:48:07.079453+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:48:08.628669+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:48:26.734416+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:48:27.246344+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

@@ -1,0 +1,23 @@
+title: 'Provider gate: a job back from its agent host claims its Mac slot without a ledger reservation'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T20:04:42.326983+00:00
+modified: 2026-12-06T20:04:44.160412+00:00
+relationships:
+  related:
+  - DEV-1101
+description: |-
+  Found (review of DEV-1101, 2026-12-06): `mac_wait_reason` in `crates/lotar-agent/src/services/agent_job_service.rs` (around line 5500) reads the provider gate with `provider_slot_wait_reason` and then counts the job from its active record. It takes no slot in `provider-slots.json` under the ledger lock, so a worker in another tasks folder that admits at the same moment can start one job over `agent.provider_gate.max_parallel_jobs`. `docs/help/agent.md` says every job takes its slot in the ledger before it starts.
+
+  ## Done when
+  - [ ] A job back from its host reserves its provider slot in the ledger when it claims its Mac slot, and gives it back if it doesn't start.
+  - [ ] Test: two claimers in separate tasks folders at a gate with one free slot start one job.
+history:
+- at: 2026-12-06T20:04:44.160412+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

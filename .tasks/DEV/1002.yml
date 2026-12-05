@@ -1,11 +1,10 @@
 title: 'Status feed: a light 24 h job summary, agent hosts with their hours, repeated questions per ticket'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-06T18:37:56.575735+00:00
+modified: 2026-12-06T19:41:45.564128+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -432,6 +431,15 @@ comments:
 - date: 2026-12-06T14:43:26.942152+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:41:24.314927+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 5585548eafdd0649b7001189cacf1727f396569e
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
@@ -449,8 +457,6 @@ description: |-
   - [ ] `hosts` lists each configured `agent.hosts` name, hours, effective timezone, whether its schedule is open now, and its running job IDs from actual placement. Recent observed reachability is separate from the schedule and unknown when no usable check exists. Polling does not contact or wake hosts.
   - [ ] `questions_24h` counts structured, non-deleted question comments by ticket, including answered questions and tickets that no longer wait. Plain comments and answers do not add to the count. The window rolls even when nothing is edited.
   - [ ] `docs/help/serve.md`, the Rust and TypeScript types, and OpenAPI document the additions so STAF-37 can replace its `/api/jobs` polling once the feed is installed. Existing clients can ignore new fields. The feed does not call the full job-list path or return job logs, summaries or question text.
-tags:
-- live-pending
 history:
 - at: 2026-12-02T21:37:06.279317+00:00
   actor: claude
@@ -864,3 +870,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:41:24.314927+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:41:25.293916+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:41:45.140460+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:41:45.564128+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

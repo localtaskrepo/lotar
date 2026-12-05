@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-02T21:29:49.539351+00:00
-modified: 2026-12-05T02:31:07.299438+00:00
+modified: 2026-12-06T20:03:12.052205+00:00
 relationships:
   depends_on:
   - DEV-1026
@@ -26,6 +26,7 @@ relationships:
   - DEV-1036
   - DEV-815
   - DEV-970
+  - DEV-997
 comments:
 - date: 2026-12-02T22:32:20.383147+00:00
   author: codex
@@ -587,3 +588,8 @@ history:
   - field: tags
     old: health, live-pending
     new: health
+- at: 2026-12-06T20:03:12.052205+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-997"]}'

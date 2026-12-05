@@ -1,14 +1,14 @@
 title: Merge check-lock tests can leave their scratch directory behind
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: codex
-assignee: mallox
 created: 2026-12-01T20:48:26.928096+00:00
-modified: 2026-12-06T18:53:25.075059+00:00
+modified: 2026-12-06T19:12:53.334363+00:00
 relationships:
   depends_on:
   - DEV-988
+  - standards:STD-649
   related:
   - DEV-967
   - DEV-950
@@ -1248,6 +1248,19 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:11:23.928188+00:00
+  author: triage
+  text: |-
+    Blocked on STD-649; continues when it is done ("Prerequisites done"). No question for the owner here.
+
+    - Both review jobs ran on dyson. The last, `job-20261206T185310.270Z-140`, reported "Review: passed" for `2c27c24ce` but couldn't tag or comment: dyson has no lotar CLI
+    - That is infrastructure, not the work: STD-649 (review jobs on dyson still can't tag a verdict after STD-603)
+- date: 2026-12-06T19:11:50.660709+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-649. It starts once they are done.'
+- date: 2026-12-06T19:12:27.939878+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-982 yet. DEV-982 waits for standards:STD-649.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a485cb130ab121177a498a83097c380010847851f4a90bf9a90a93ae09b6658
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9d01f7072018101ce407089db0f5eeefe8c0ff80d29a90036fcc8de0156ced4
@@ -2616,3 +2629,37 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:10:07.924678+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-649"]}'
+- at: 2026-12-06T19:10:15.789855+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-06T19:11:23.928188+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:11:38.421338+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:11:50.660709+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:12:27.939878+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:12:53.334363+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'

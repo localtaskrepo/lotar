@@ -1,11 +1,11 @@
 title: Release v0.16.9
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-05T17:22:59.573292+00:00
-modified: 2026-12-06T19:03:42.709288+00:00
+modified: 2026-12-06T19:39:12.814899+00:00
 relationships:
   blocks:
   - DEV-951
@@ -38,6 +38,7 @@ relationships:
   - DEV-968
   - DEV-1044
   - DEV-1102
+  - DEV-1105
 comments:
 - date: 2026-12-06T18:38:04.323866+00:00
   author: claude
@@ -62,6 +63,17 @@ comments:
 - date: 2026-12-06T18:50:49.435816+00:00
   author: claude
   text: 'Correction to the comment above: the fix ticket is DEV-1102 (the ID dropped out). Next step: once DEV-1102 is on main and QA is green on main''s head, tag that commit `v0.16.9` (release skill steps 4-8).'
+- date: 2026-12-06T19:20:05.018344+00:00
+  author: claude
+  text: 'QA: run 47689608091 on main''s 2a24d4a53 went green, but its path filter skipped Rust Quality Checks and Smoke Tests: the DEV-973 push''s run 47688758191 was cancelled, so those changes never ran in CI (filed DEV-1105). A full run 47690021925 on a temporary merge/DEV-1072-qa branch at 2a24d4a53 passed every job, including full-suite coverage (2900 tests) and smoke; branch deleted. Release record: added DEV-1102 and DEV-973. Tagged 2a24d4a53 as signed v0.16.9 and pushed; lotar release release 0.16.9 done. Release run 47690744413 in progress.'
+- date: 2026-12-06T19:39:12.692089+00:00
+  author: claude
+  text: |-
+    Released v0.16.9 (tag on `2a24d4a53`).
+    - Release run 47690744413: every job passed; GitHub shows v0.16.9 as Latest.
+    - `brew upgrade lotar`: `lotar --version` prints 0.16.9; codesign shows Developer ID Ravi Gairola (3HKD37M482), Identifier=net.pyxzl.lotar, TeamIdentifier=3HKD37M482.
+    - lotar's queue worker handed over to 0.16.9 (pid 46817); the 0.16.8 worker finishes its running jobs.
+    - The merged tickets that wait for this release are closed by standards' live check once it sees 0.16.9 installed.
 releases:
 - 23
 description: |-
@@ -236,3 +248,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-973"]}'
+- at: 2026-12-06T19:13:03.363967+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1105"]}'
+- at: 2026-12-06T19:20:05.018344+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:39:12.692089+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:39:12.814899+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done

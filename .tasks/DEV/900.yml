@@ -1,14 +1,14 @@
 title: 'Two integration tests commit with the developer''s git signing: they fail while opgate is down'
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
 created: 2026-11-26T16:00:51.765811+00:00
-modified: 2026-12-06T18:54:05.569454+00:00
+modified: 2026-12-06T19:18:05.324531+00:00
 relationships:
   depends_on:
   - DEV-988
+  - standards:STD-649
   related:
   - DEV-871
   - DEV-950
@@ -1075,6 +1075,20 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:16:29.441511+00:00
+  author: triage
+  text: |-
+    Blocked on STD-649; continues when it is done (Prerequisites done). Needs nothing from the owner.
+
+    - The review itself passed (job `job-20261206T185334.011Z-142`): one-line fix `b9814b95e`, 16/16 tests pass with signing broken
+    - Its verdict was lost: the review job on dyson has no lotar CLI and could not comment or tag `review-passed` (infrastructure, `docs/decisions/2026-11-15-inbox-triage.md`)
+    - Open fix: STD-649 (https://standards.pyxzl.net/task/STD-649), after STD-603
+- date: 2026-12-06T19:16:55.951079+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-649. It starts once they are done.'
+- date: 2026-12-06T19:17:10.729720+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-900 yet. DEV-900 waits for standards:STD-649.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73c872e23eadfb0ab99660c83be18f9728c4e10810f095e86449e990b2439c39
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72cd82de7670d40d75665f2cc370c578b5e0a26f8fea483927f4238d16605bcc
@@ -2235,3 +2249,37 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:15:44.215374+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-649"]}'
+- at: 2026-12-06T19:15:51.181573+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-06T19:16:29.441511+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:16:49.650867+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:16:55.951079+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:17:10.729720+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:18:05.324531+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'

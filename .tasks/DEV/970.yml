@@ -1,11 +1,10 @@
 title: Mention linking links tracked tickets to local untracked scenario projects (TEST-1)
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-01T16:37:58.761934+00:00
-modified: 2026-12-06T18:37:59.775097+00:00
+modified: 2026-12-06T19:48:00.977126+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1185,6 +1184,15 @@ comments:
 - date: 2026-12-06T01:07:00.954432+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:47:33.693040+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 3251353ed3687eabb67661c2dab8b7f84a574381
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e6f2b74f2057c907752b266a682f72f407814318ba7a5576d0bfa79f7a121ed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A441f9e892841dcdceb397e0a6fb83716c2365d209423da7c81363bc4b6b5e2a2
@@ -1194,7 +1202,6 @@ releases:
 description: 'Found in DEV-968: a DEV comment or description that writes `TEST-1` gets a `related` link to TEST-1, because `link_mentions` (`crates/lotar-tasks/src/services/relationships.rs`) links any existing ticket, and the main checkout holds the git-ignored scenario project TEST (`npm run seed:test-tasks`). Clones and worktrees lack TEST, so `lotar task relationships check` reports `missing` errors there. DEV-968 removed 26 such links, and filing DEV-968 itself linked it and DEV-138 again. Check: mention `TEST-1` in a DEV comment in the main checkout; `grep -c "  - TEST-" .tasks/DEV/*.yml` stays 0. Done: mention linking skips targets a clone would not have (git-ignored project dirs, or projects outside the source project''s tracked set), or the owner decides otherwise.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: relationships:mention-links-untracked-projects
 history:
@@ -2512,3 +2519,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:47:33.693040+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:47:34.929540+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:48:00.045726+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:48:00.977126+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

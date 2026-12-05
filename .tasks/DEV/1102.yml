@@ -1,16 +1,18 @@
 title: 'Main''s QA is red since 3d3165e8f: check-test-coverage.py rejects nextest''s skipped-default-filter suite status'
-status: InProgress
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-06T18:50:33.408331+00:00
-modified: 2026-12-06T19:06:10.517576+00:00
+modified: 2026-12-06T20:02:22.983747+00:00
 relationships:
   related:
   - DEV-1072
   - DEV-1086
   - DEV-1103
+  - DEV-1104
+  - DEV-1105
+  - DEV-1101
 comments:
 - date: 2026-12-06T18:57:36.329040+00:00
   author: claude
@@ -25,6 +27,14 @@ comments:
     - Not run: test:ui and `npm run smoke`. Both take the machine's check lock, which the QIS-261 merge agent has held since 16:48 UTC with 14 runs queued. Neither touches the Python script.
     - Found on the way: a queue test fails locally while the real check lock is held, so I ran the full suite on a private LOTAR_CHECK_LOCK_PORT. Filed as DEV-1103. CI isn't affected.
     - Still to do after the merge: a green QA run on main.
+- date: 2026-12-06T19:09:08.978363+00:00
+  author: claude
+  text: Reviewed by an independent agent (verdict merge; checked against CI's real manifest and JUnit from run 47686634827, nextest 0.9.152 has the same three suite statuses). Nit fixed (the version note in the test comment). Rebased on main and merged as 2a24d4a53, pushed. Closes once QA on main is green; the release child continues DEV-1072 from there.
+- date: 2026-12-06T19:39:25.753110+00:00
+  author: claude
+  text: 'Main''s QA is green again: run 47689608091 on `2a24d4a53` passed. That run skipped Rust and smoke (its path filter, DEV-1105), so a full run 47690021925 at the same commit checked it: ''Enforce full-suite coverage'' passed with 2900 tests across 11 binaries. Shipped in v0.16.9.'
+releases:
+- 23
 description: |-
   Found 2026-12-06 by the DEV-1072 (Release v0.16.9) release run: QA 47686634827 on b44b52e92, job Rust Quality Checks, step 'Enforce full-suite coverage (manifest vs JUnit)':
   `[linux full suite] FAIL: unknown manifest schema: suite 'lotar-lib::performance_test' has unrecognized status 'skipped-default-filter' (known: ['listed', 'skipped'])`
@@ -63,3 +73,42 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-06T19:09:08.978363+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:09:11.862887+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1104"]}'
+- at: 2026-12-06T19:09:34.695894+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'
+- at: 2026-12-06T19:13:03.364613+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1105"]}'
+- at: 2026-12-06T19:39:25.753110+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:39:26.375717+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-06T19:39:26.953187+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-06T20:02:22.983747+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1101"]}'

@@ -1,11 +1,10 @@
 title: 'Job list cache: the unreadable-log test passes without the retry it guards'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T01:25:25.111929+00:00
-modified: 2026-12-06T18:37:57.487274+00:00
+modified: 2026-12-06T19:54:37.072256+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -55,6 +54,15 @@ comments:
 - date: 2026-12-06T06:32:41.874287+00:00
   author: automation
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-06T19:54:18.842963+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: bed117e1903a65b9b2176af54d8042226e190e19
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A9969c6963d14277eaf81d94c689df536348bf5dccd1d1e4e6574f943996af430
 releases:
@@ -65,8 +73,6 @@ description: |-
   Check: change `load_job_summaries` to cache every read, regardless of `whole`, and run `cargo nextest run -p lotar-agent agent_log_service`.
 
   Done when: a test fails without the `whole` handling, for example by making the first read fail without changing the log's metadata.
-tags:
-- live-pending
 history:
 - at: 2026-12-05T01:25:31.696063+00:00
   actor: claude
@@ -143,3 +149,24 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T19:54:18.842963+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:54:19.917593+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T19:54:36.365730+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T19:54:37.072256+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

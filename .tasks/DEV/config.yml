@@ -27,6 +27,7 @@ issue:
   - Bug
   - Chore
   - Research
+  - Epic
 attachments:
   dir: DEV/@attachments
 agent:

@@ -1,0 +1,38 @@
+title: 't3 job runner exits 1 again: t3 thread show ServerOwnsDatabaseError (recurs after DEV-872)'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T19:28:03.072113+00:00
+modified: 2026-12-06T19:44:14.670797+00:00
+relationships:
+  related:
+  - DEV-872
+comments:
+- date: 2026-12-06T19:44:14.670797+00:00
+  author: claude
+  text: |-
+    Related: `local:LOCA-920` (live finding `t3:server`, T3 Code needs a restart after its update) and standards STD-646/STD-652 are the same fault seen from the job side.
+
+    - STD-653 found these t3 runner failures behind about 35 triage runs in an hour on 2026-12-06. This ticket stays open for the runner side (a job whose work is done shouldn't fail at `t3 thread show`).
+description: 'Found: STD-648 fix jobs job-20261206T191952.024Z-164, job-20261206T192250.071Z-167 and job-20261206T192623.747Z-174 failed with ''could not read the T3 Code thread ... with t3 thread show'' then ''The t3 runner exited with code 1'', although the agent finished its work and commented (commit 30d4c0f6 on agent/STD-648). Each failure sent the ticket to the owner as HelpNeeded. Check: /opt/homebrew/bin/t3 (v0.1.14) thread show <thread> prints ServerOwnsDatabaseError: another T3 Code process owns ~/.t3/userdata and this CLI would change its database schema. Recurs after DEV-872 (Done): read its fix and find out why it didn''t hold (CLI on PATH vs the app''s bundled one, an app update). Done when: t3 thread show on a live job thread prints the thread, and a t3 job gets past start and ends as finished.'
+tags:
+- health
+custom_fields:
+  finding: t3-runner:thread-show
+history:
+- at: 2026-12-06T19:28:04.811669+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-872"]}'
+- at: 2026-12-06T19:28:05.458495+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T19:44:14.670797+00:00
+  actor: claude
+  changes:
+  - field: comment_added

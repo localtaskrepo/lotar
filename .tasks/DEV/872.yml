@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: triage
 created: 2026-11-25T17:09:40.877284+00:00
-modified: 2026-11-26T03:32:05.952505+00:00
+modified: 2026-12-06T19:28:04.812313+00:00
 relationships:
   blocks:
   - DEV-858
@@ -16,6 +16,7 @@ relationships:
   - DEV-808
   - DEV-873
   - DEV-889
+  - DEV-1106
 comments:
 - date: 2026-11-25T18:15:15.542511+00:00
   author: claude
@@ -117,3 +118,8 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858","DEV-860","DEV-887","DEV-808","DEV-873"]}'
     new: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858","DEV-860","DEV-887","DEV-808","DEV-873","DEV-889"]}'
+- at: 2026-12-06T19:28:04.812313+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1106"]}'
