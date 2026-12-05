@@ -26,7 +26,8 @@ description: Choose meaningful behavior checks and run targeted Rust, UI, or smo
 - One full run per machine at a time (DEV-784): a full Rust, UI or smoke run
   and lotar's merge checks take the machine's check lock, port 47586
   (`scripts/check-lock.mjs`), and print `Waiting for the machine's check lock
-  ..., held by <run>` while another holds it. That wait is not a hang. Runs
+  ..., held by <run>; 3rd in line` while another holds it; waiters go in the
+  order they came (DEV-1053). That wait is not a hang. Runs
   filtered by file, test name or nextest filter don't wait, so iterate with them.
 - Wall-clock tests run serially (DEV-785): the nextest `wall-clock` test-group
   (`.config/nextest.toml`, `max-threads = 1`, started first) and the

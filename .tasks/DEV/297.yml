@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-04T23:26:05.065145+00:00
+modified: 2026-12-05T08:13:02.899552+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1401,6 +1401,9 @@ comments:
       result: not_run
       reason: no new change; the merge runs the full suites
     next: Merge agent rebases agent/DEV-297 onto main and lands it
+- date: 2026-12-05T08:13:02.899552+00:00
+  author: claude
+  text: 'Chief of staff 2026-12-05 00:20 PST: the 12-04 23:26 UTC fix job ended with "ready to merge, left the status for automation", but the ticket stayed InProgress @fix and a new fix job was queued at 00:02 UTC (place 18). Lotar refused commands for a few minutes then (agents.fix.host ''dyson'' not in agent.hosts), which may have stopped the end automation. The next fix job only needs to confirm and hand on to merge.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aae735f9f3ba76e0f5a61aad34e6c5a8d4b1eff32840c4331e3cbb5f1bdbfb0
@@ -2885,6 +2888,10 @@ history:
     old: mallox
     new: '@fix'
 - at: 2026-12-04T23:26:05.065145+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T08:13:02.899552+00:00
   actor: claude
   changes:
   - field: comment_added

@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:59:31.307513+00:00
-modified: 2026-12-05T07:39:20.205489+00:00
+modified: 2026-12-05T07:55:50.360461+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   related:
   - DEV-138
   - DEV-900
@@ -17,6 +19,8 @@ relationships:
   - DEV-1034
   - DEV-978
   - DEV-1053
+  - DEV-986
+  - DEV-995
 comments:
 - date: 2026-12-04T04:15:10.820525+00:00
   author: claude
@@ -181,6 +185,31 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-05T07:51:50.190803+00:00
+  author: claude
+  text: |-
+    Merged: main fast-forwarded to `7cc126fc8`. Not pushed.
+
+    - **Rebase:** main had moved on (DEV-986 ×2, and DEV-995 amended to `bf7750965`). The branch's `3cb340497` holds the same code as main's DEV-995, so I ran `git rebase --onto main 3cb340497`. One commit left: 46 lines in `agent_job_service.rs`. No conflicts.
+    - **Install:** `npm ci` passed.
+    - **Checks (rebased `b2075dec1`):** `npm run -s lint:agent`, `npm run -s test:agent` and `npm run -s smoke` all passed. Smoke ran 418/418. The two `ui.relationships` failures from lotar's earlier run didn't happen again. This branch touches no UI, so they came from load or flakiness, not from this work.
+    - **.tasks:** amended into the merged commit (`7cc126fc8`).
+    - **Trust:** no rule or config files changed, so no `lotar trust` was needed.
+    - **Push:** skipped. The main checkout has someone else's uncommitted work (`view/components/QuestionPrompt.vue`, `view/__tests__/QuestionPrompt.spec.ts`). 11 commits wait in `@{u}..`.
+  report:
+    commits:
+    - hash: 7cc126fc8
+      what: regression test five_jobs_back_from_their_host_at_four_slots_start_four (plus .tasks)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-05T07:55:50.360461+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03aeb66331fd4d4d214716e2b5ed48ba134920b65a95ce916288475c69b8f2d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4067b7e750d0623d5dd38dd10f8b033db98cb2a8f1abe30fb0329dcdb81fd863
@@ -200,8 +229,7 @@ description: |-
   - [x] A regression test covers it: `five_jobs_back_from_their_host_at_four_slots_start_four`.
   - [x] The five tickets moved on: done 2026-12-04 by `lotar agent cancel` (comment 1); their fix threads ran 03:33 UTC.
 tags:
-- merge-retried
-- review-returned
+- live-pending
 history:
 - at: 2026-12-03T19:59:31.843270+00:00
   actor: claude
@@ -434,6 +462,30 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1053"]}'
 - at: 2026-12-05T07:39:20.205489+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:51:50.190803+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:51:50.626949+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-986","DEV-995"]}'
+- at: 2026-12-05T07:51:56.956830+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: merge-retried, review-returned
+    new: live-pending
+- at: 2026-12-05T07:55:48.712154+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T07:55:50.360461+00:00
   actor: automation
   changes:
   - field: comment_added

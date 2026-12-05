@@ -13,14 +13,17 @@
 //! checks, and a merge agent from before it starts until its run ends (not
 //! the job's end rules after it, DEV-967), also when lotar's merge hands off
 //! to it in the middle of its checks.
+//!
+//! Waiters take it in the order they started waiting (DEV-1053), through a
+//! queue of files in [`queue_dir`] that `scripts/check-lock.mjs` shares.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// The port DEV-586's smoke lock held, so older smoke runs wait as well.
 pub(super) const PORT: u16 = 47_586;
@@ -32,6 +35,8 @@ pub(super) const HELD_ENV: &str = "LOTAR_CHECK_LOCK_HELD";
 const RETRY: Duration = Duration::from_millis(500);
 /// How long a waiting run waits for the holder's line.
 const HOLDER_TIMEOUT: Duration = Duration::from_secs(1);
+/// A queue entry no waiting run touched for this long belongs to a run that ended.
+const STALE: Duration = Duration::from_secs(30);
 
 /// The held lock; dropping it frees the port.
 pub(super) struct CheckLock {
@@ -76,19 +81,23 @@ pub(super) enum ForJob {
 }
 
 /// Take the lock for job `job_id` as `holder`, waiting while another run
-/// holds it; `progress` logs the wait. Cancelling the job ends the wait,
-/// also `lotar agent cancel` from another process.
+/// holds it; `progress` logs the wait and each step up in line. Cancelling
+/// the job ends the wait, also `lotar agent cancel` from another process.
 pub(super) fn for_job(job_id: &str, tasks_dir: &Path, holder: &str, progress: impl Fn(&str)) -> ForJob {
     if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
         return ForJob::HeldAbove;
     }
     let port = port();
     let mut held_by = String::new();
-    let waiting = |line: &str| {
-        progress(&format!("Waiting for the machine's check lock (port {port}), held by {line}"));
-        held_by = line.to_string();
+    let waiting = |wait: Waiting| match wait {
+        Waiting::Started { holder, place } => {
+            let place = place.map(|place| format!("; {} in line", in_line(place))).unwrap_or_default();
+            progress(&format!("Waiting for the machine's check lock (port {port}), held by {holder}{place}"));
+            held_by = holder.to_string();
+        }
+        Waiting::Moved(place) => progress(&format!("Now {} in line for the machine's check lock", in_line(place))),
     };
-    match acquire(port, holder, waiting, || super::wait_cancelled(job_id, tasks_dir)) {
+    match acquire(port, &queue_dir(port), holder, waiting, || super::wait_cancelled(job_id, tasks_dir)) {
         Acquired::Held(lock) => {
             let waited = lock.waited.map(|waited| {
                 progress(&format!("Took the check lock after {}", duration_text(waited)));
@@ -101,29 +110,129 @@ pub(super) fn for_job(job_id: &str, tasks_dir: &Path, holder: &str, progress: im
     }
 }
 
-/// Take the lock on `port`, waiting while another run holds it.
-/// `waiting` gets the holder's line once; `cancelled` ends the wait.
-pub(super) fn acquire(port: u16, holder: &str, mut waiting: impl FnMut(&str), mut cancelled: impl FnMut() -> bool) -> Acquired {
+/// A place in line: `next`, `2nd`, `3rd`.
+fn in_line(place: usize) -> String {
+    if place <= 1 {
+        return "next".to_string();
+    }
+    let suffix = match (place % 10, place % 100) {
+        (_, 11..=13) => "th",
+        (1, _) => "st",
+        (2, _) => "nd",
+        (3, _) => "rd",
+        _ => "th",
+    };
+    format!("{place}{suffix}")
+}
+
+/// What a waiting run hears while it waits.
+pub(super) enum Waiting<'a> {
+    /// Once, when the wait starts: the holder's line, and the run's place in
+    /// line (`1`: next) when it could join the queue.
+    Started { holder: &'a str, place: Option<usize> },
+    /// The run moved up to this place in line.
+    Moved(usize),
+}
+
+/// Take the lock on `port`, waiting while another run holds it. Waiters
+/// take it in the order they started waiting (DEV-1053): each joins the
+/// queue in `queue`, and only the first one tries the port. `waiting` hears
+/// the wait start and each step up in line; `cancelled` ends the wait.
+pub(super) fn acquire(port: u16, queue: &Path, holder: &str, mut waiting: impl FnMut(Waiting), mut cancelled: impl FnMut() -> bool) -> Acquired {
     let addr = SocketAddrV4::new(Ipv4Addr::LOCALHOST, port);
     let started = Instant::now();
-    let mut told = false;
+    let entry = Entry::join(queue, holder);
+    let (mut told, mut last_place) = (false, None);
     loop {
-        match TcpListener::bind(addr) {
-            Ok(listener) => {
-                let waited = told.then(|| started.elapsed());
-                return Acquired::Held(serve(listener, format!("{holder}\n"), waited));
+        // Without a queue (its folder can't be written) a run tries the port each time.
+        let place = entry.as_ref().and_then(Entry::place);
+        if place.is_none_or(|place| place <= 1) {
+            match TcpListener::bind(addr) {
+                Ok(listener) => {
+                    let waited = told.then(|| started.elapsed());
+                    return Acquired::Held(serve(listener, format!("{holder}\n"), waited));
+                }
+                Err(err) if err.kind() == ErrorKind::AddrInUse => {}
+                Err(err) => return Acquired::Unavailable(err.to_string()),
             }
-            Err(err) if err.kind() == ErrorKind::AddrInUse => {}
-            Err(err) => return Acquired::Unavailable(err.to_string()),
         }
         if !told {
-            waiting(&holder_of(addr.into()));
+            waiting(Waiting::Started { holder: &holder_of(addr.into()), place });
             told = true;
+        } else if let (Some(now), Some(before)) = (place, last_place)
+            && now < before
+        {
+            waiting(Waiting::Moved(now));
         }
+        last_place = place.or(last_place);
         if cancelled() {
             return Acquired::Cancelled;
         }
         std::thread::sleep(RETRY);
+    }
+}
+
+/// The machine's queue of runs waiting for the lock on `port`: a folder
+/// every process sees, also `scripts/check-lock.mjs`.
+pub(super) fn queue_dir(port: u16) -> PathBuf {
+    let base = if cfg!(unix) { PathBuf::from("/tmp") } else { std::env::temp_dir() };
+    base.join(format!("lotar-check-lock-{port}"))
+}
+
+/// A waiting run's file in the queue, named by when it started waiting so
+/// names sort in line; removed when the run takes the lock or gives up,
+/// with the folder when it is empty then.
+/// A run touches it each time it looks, so a file no run touched for
+/// [`STALE`] is a run that ended without removing it.
+struct Entry {
+    path: PathBuf,
+    name: String,
+    line: String,
+}
+
+impl Entry {
+    fn join(queue: &Path, holder: &str) -> Option<Self> {
+        static SEQUENCE: AtomicU32 = AtomicU32::new(0);
+        let millis = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_millis();
+        let name = format!("{millis:015}-{:010}-{:04}", std::process::id(), SEQUENCE.fetch_add(1, Ordering::Relaxed) % 10_000);
+        let entry = Self { path: queue.join(&name), name, line: holder.to_string() };
+        // A run that leaves an empty queue removes its folder; another try makes it again.
+        (0..3).any(|_| std::fs::create_dir_all(queue).and_then(|()| std::fs::write(&entry.path, &entry.line)).is_ok()).then_some(entry)
+    }
+
+    /// This run's place in line, `1` when no live run waits before it;
+    /// `None` when the queue can't be read.
+    fn place(&self) -> Option<usize> {
+        let touched = std::fs::File::options().write(true).open(&self.path).and_then(|file| file.set_modified(SystemTime::now()));
+        if touched.is_err() {
+            // Another run took it for stale (the machine slept): back in the same place.
+            std::fs::create_dir_all(self.path.parent()?).and_then(|()| std::fs::write(&self.path, &self.line)).ok()?;
+        }
+        let now = SystemTime::now();
+        let mut ahead = 0;
+        for item in std::fs::read_dir(self.path.parent()?).ok()?.flatten() {
+            let name = item.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if !name.starts_with(|c: char| c.is_ascii_digit()) || name >= self.name.as_str() {
+                continue;
+            }
+            let fresh = item.metadata().and_then(|meta| meta.modified()).is_ok_and(|at| now.duration_since(at).unwrap_or_default() < STALE);
+            if fresh {
+                ahead += 1;
+            } else {
+                let _ = std::fs::remove_file(item.path());
+            }
+        }
+        Some(ahead + 1)
+    }
+}
+
+impl Drop for Entry {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+        if let Some(queue) = self.path.parent() {
+            let _ = std::fs::remove_dir(queue);
+        }
     }
 }
 
@@ -177,17 +286,29 @@ mod tests {
         TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|listener| listener.local_addr()).map(|addr| addr.port()).expect("a free port")
     }
 
+    fn queue() -> tempfile::TempDir {
+        tempfile::tempdir().expect("a queue folder")
+    }
+
+    /// The holder's line when the wait started.
+    fn started(wait: &Waiting) -> Option<String> {
+        match wait {
+            Waiting::Started { holder, .. } => Some(holder.to_string()),
+            Waiting::Moved(_) => None,
+        }
+    }
+
     #[test]
     fn two_runs_never_hold_the_lock_at_once() {
-        let port = free_port();
+        let (port, queue) = (free_port(), queue());
         let spans = Arc::new(Mutex::new(Vec::<(Instant, Instant)>::new()));
         let waits = Arc::new(Mutex::new(Vec::<String>::new()));
         let runs: Vec<_> = (0..3)
             .map(|run| {
-                let (spans, waits) = (Arc::clone(&spans), Arc::clone(&waits));
+                let (spans, waits, queue) = (Arc::clone(&spans), Arc::clone(&waits), queue.path().to_path_buf());
                 std::thread::spawn(move || {
                     let holder = format!("run {run} (pid 1)");
-                    let Acquired::Held(lock) = acquire(port, &holder, |line| waits.lock().expect("waits").push(line.to_string()), || false) else {
+                    let Acquired::Held(lock) = acquire(port, &queue, &holder, |wait| waits.lock().expect("waits").extend(started(&wait)), || false) else {
                         panic!("run {run} didn't get the lock");
                     };
                     let start = Instant::now();
@@ -208,27 +329,89 @@ mod tests {
         let waits = waits.lock().expect("waits");
         assert!(!waits.is_empty(), "a run waited");
         assert!(waits.iter().all(|line| line.starts_with("run ") && line.ends_with("(pid 1)")), "the waiting runs name the holder: {waits:?}");
+        assert!(!queue.path().exists(), "the runs left the queue and removed its folder");
+    }
+
+    #[test]
+    fn three_waiters_take_the_lock_in_the_order_they_started_waiting() {
+        let (port, queue) = (free_port(), queue());
+        let Acquired::Held(holder) = acquire(port, queue.path(), "holder", |_| {}, || false) else { panic!("the free lock") };
+        let order = Arc::new(Mutex::new(Vec::<&str>::new()));
+        let (places_tx, places) = std::sync::mpsc::channel::<(&str, Option<usize>)>();
+        let mut waiters = Vec::new();
+        for (place, name) in [(1, "first"), (2, "second"), (3, "third")] {
+            let (order, queue, places_tx) = (Arc::clone(&order), queue.path().to_path_buf(), places_tx.clone());
+            waiters.push(std::thread::spawn(move || {
+                let tell = |wait: Waiting| {
+                    let place = match wait {
+                        Waiting::Started { place, .. } => place,
+                        Waiting::Moved(place) => Some(place),
+                    };
+                    let _ = places_tx.send((name, place));
+                };
+                let Acquired::Held(lock) = acquire(port, &queue, name, tell, || false) else { panic!("{name} didn't get the lock") };
+                order.lock().expect("order").push(name);
+                std::thread::sleep(Duration::from_millis(50));
+                drop(lock);
+            }));
+            // The next one starts waiting once this one is in line.
+            assert_eq!(places.recv_timeout(Duration::from_secs(5)), Ok((name, Some(place))), "{name} joined the line");
+        }
+        drop(holder);
+        for waiter in waiters {
+            waiter.join().expect("waiter");
+        }
+        assert_eq!(*order.lock().expect("order"), ["first", "second", "third"]);
+        assert!(places.try_iter().all(|(name, _)| name != "first"), "only those behind move up in line");
+    }
+
+    #[test]
+    fn a_stale_entry_does_not_hold_up_the_line() {
+        let (port, queue) = (free_port(), queue());
+        let stale = queue.path().join("000000000000001-0000000001-0000");
+        std::fs::write(&stale, "a run that ended").expect("stale entry");
+        let file = std::fs::File::options().write(true).open(&stale).expect("open");
+        file.set_modified(SystemTime::now() - STALE * 2).expect("age it");
+        let mut told = None;
+        let Acquired::Held(_lock) = acquire(port, queue.path(), "me", |wait| told = started(&wait), || false) else { panic!("the lock") };
+        assert_eq!(told, None, "the run didn't wait");
+        assert!(!stale.exists(), "the stale entry is gone");
     }
 
     #[test]
     fn a_cancelled_wait_gives_up_and_a_dropped_lock_is_free_again() {
-        let port = free_port();
-        let Acquired::Held(lock) = acquire(port, "first", |_| {}, || false) else { panic!("the free lock") };
+        let (port, queue) = (free_port(), queue());
+        let Acquired::Held(lock) = acquire(port, queue.path(), "first", |_| {}, || false) else { panic!("the free lock") };
         assert_eq!(lock.waited, None);
         let mut told = None;
-        assert!(matches!(acquire(port, "second", |line| told = Some(line.to_string()), || true), Acquired::Cancelled));
+        assert!(matches!(acquire(port, queue.path(), "second", |wait| told = started(&wait), || true), Acquired::Cancelled));
         assert_eq!(told.as_deref(), Some("first"));
+        assert!(!queue.path().exists(), "the cancelled run left the queue");
         drop(lock);
-        assert!(matches!(acquire(port, "third", |_| {}, || false), Acquired::Held(_)));
+        assert!(matches!(acquire(port, queue.path(), "third", |_| {}, || false), Acquired::Held(_)));
+    }
+
+    #[test]
+    fn a_run_without_a_queue_still_takes_the_lock() {
+        let port = free_port();
+        let file = tempfile::NamedTempFile::new().expect("a file where the queue folder would be");
+        assert!(matches!(acquire(port, file.path(), "me", |_| {}, || false), Acquired::Held(_)));
     }
 
     #[test]
     fn a_holder_that_sends_no_line_is_another_check_run() {
+        let queue = queue();
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind");
         let addr = listener.local_addr().expect("addr");
         let mut told = None;
-        assert!(matches!(acquire(addr.port(), "me", |line| told = Some(line.to_string()), || true), Acquired::Cancelled));
+        assert!(matches!(acquire(addr.port(), queue.path(), "me", |wait| told = started(&wait), || true), Acquired::Cancelled));
         assert_eq!(told.as_deref(), Some("another check run"));
+    }
+
+    #[test]
+    fn places_read_as_ordinals() {
+        let places: Vec<_> = [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 111].into_iter().map(in_line).collect();
+        assert_eq!(places, ["next", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "111th"]);
     }
 
     #[test]

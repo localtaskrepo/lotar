@@ -188,7 +188,10 @@ fn lotars_merge_waits_for_another_merges_checks() {
 
     let job = start_merge(&fixtures, "ONE-1");
     let waiting = wait_for_the_lock(&job);
-    assert!(waiting.ends_with("held by OTHER-9's merge checks (pid 1), since 10:00 UTC"), "it names the merge it waits for: {waiting}");
+    assert!(
+        waiting.ends_with("held by OTHER-9's merge checks (pid 1), since 10:00 UTC; next in line"),
+        "it names the merge it waits for and its place in line: {waiting}"
+    );
     std::thread::sleep(Duration::from_millis(1200));
     assert!(!log.exists(), "it ran its checks while the other merge held the lock");
     assert_eq!(AgentJobService::get_job(&job).map(|job| job.status).as_deref(), Some("running"), "a waiting merge runs");

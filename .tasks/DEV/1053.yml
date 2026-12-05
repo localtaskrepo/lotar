@@ -1,16 +1,73 @@
 title: 'Check lock has no queue order: merge jobs waiting since 03:38 UTC never got it while later jobs did'
-status: Todo
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T07:29:38.582170+00:00
-modified: 2026-12-05T07:29:40.994622+00:00
+modified: 2026-12-05T08:05:20.730079+00:00
 relationships:
+  blocks:
+  - DEV-1054
   related:
   - DEV-1033
   - DEV-1046
   - DEV-976
+  - DEV-1054
+comments:
+- date: 2026-12-05T08:02:34.851776+00:00
+  author: claude
+  text: |-
+    Check lock waiters now take it in the order they started waiting, and log their place in line.
+
+    - **Cause:** every waiter retried the port on its own timer; whoever polled first after a release won.
+    - **Fix:** a queue of files in `/tmp/lotar-check-lock-<port>/`, one per waiter, named by its start time. Only the first live waiter tries the port. A waiter touches its file each poll; a file untouched for 30 s is a run that ended and is removed. `check_lock.rs` and `scripts/check-lock.mjs` share it.
+    - **Shown:** the log says `Waiting for the machine's check lock (port 47586), held by <holder>; 3rd in line`, then `Now 2nd in line for the machine's check lock`. The Agents page shows the job's latest line, so the place shows there too (no UI change).
+    - **Limits:** a run that can't write `/tmp` (some sandboxes) and older lotar builds still try the port out of line.
+    - **Tests:** `three_waiters_take_the_lock_in_the_order_they_started_waiting` (Rust) and `three waiters take the lock in the order they started waiting` (Node); also stale entries, cancel, no queue folder.
+    - **Docs:** `docs/help/agent.md`, `smoke/README.md`, `.github/skills/testing-strategy/SKILL.md`.
+    - **Predicts:** merge jobs waiting for the lock no longer starve; their logs show places counting down, and `Took the check lock` follows `Waiting` order.
+    - **Must not change:** one check run at a time; `LOTAR_CHECK_LOCK_HELD=1` runs and filtered runs still don't wait; cancel still ends a wait.
+    - **Check on:** the first burst of waiting merges after install: [DEV-1054](https://lotar.pyxzl.net/task/DEV-1054) (Blocked, waits, due 2026-12-09).
+  report:
+    commits:
+    - hash: 55367b4c3
+      what: check lock waiters take it first come, first served, with their place in line
+    checks:
+    - command: cargo nextest run -p lotar-agent check_lock
+      result: passed
+      reason: 8 tests, incl. three waiters in order
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 8 tests, incl. three waiters in order
+    - command: cargo nextest run -p lotar-lib --test integration -E test(/dev797|a_taken_over_merge_job_waits/)
+      result: passed
+      reason: 8 tests
+    - command: node --test scripts/tests/rust-test-runner.test.mjs
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge; DEV-1054 checks the order live once installed
+- date: 2026-12-05T08:05:09.835333+00:00
+  author: claude
+  text: |-
+    Review: passed. Waiters now queue first come, first served, and log their place in line. Every "Done when" item is covered; targeted checks pass.
+
+    - **Reviewed:** `55367b4c3`, the only commit on `main..HEAD`. The branch starts at the tip of main (`7cc126fc8`), so no newer main commits touch `check_lock.rs` or `check-lock.mjs`.
+    - **FIFO:** `acquire` in `crates/lotar-agent/src/services/agent_job_service/check_lock.rs` and `acquireCheckLock` in `scripts/check-lock.mjs` use the same entry names (`<millis>-<pid>-<seq>`), the same 30 s stale rule and the same `/tmp/lotar-check-lock-<port>` folder. Only the waiter at place 1 tries the port. Lotar and the scripts compare entry names the same way, so their places agree.
+    - **Log and Agents page:** the job logs `…; 3rd in line`, then `Now 2nd in line…` as progress events. Those events become `last_message`, which `view/pages/AgentJobs.vue:282` shows. No UI change was needed, so I skipped the ui-review step.
+    - **Three-waiter test:** present in both Rust and Node. It can't run against the old code because `acquire`'s signature changed. The old code had every waiter poll the port on its own timer, so the order was random and the test would mostly have failed.
+    - **Must not change, still holds:** `LOTAR_CHECK_LOCK_HELD=1` returns before a run joins the queue, cancelling a wait removes its entry, and a run without a queue folder still takes the lock (all tested). The Predicts, Must not change and Check on lines are all in the fix comment.
+    - **Limits, as the fix comment says:** runs that can't write `/tmp`, and installed lotar builds older than this fix, still try the port out of turn. The live check is DEV-1054.
+    - **Reran:** `npm ci` (ok), `cargo nextest run -p lotar-agent check_lock` (8 passed), `cargo nextest run -p lotar-lib --test integration -E 'test(/dev797_one_merge_checks_at_a_time_test::/) | test(a_taken_over_merge_job_waits_for_the_check_lock)'` (8 passed), `node --test scripts/tests/check-lock.test.mjs` (8 passed), `cargo clippy -p lotar-agent --all-targets -- -D warnings`, `rustfmt --check` and `oxlint` on the changed files (all clean).
+    - **Formatting:** `prettier --check` flags `.github/skills/testing-strategy/SKILL.md`. Main's version is flagged too, and `npm run lint` doesn't check markdown, so this isn't new.
+    - **Not rerun:** `npm test` and `npm run smoke`, because the merge runs them.
+    - **Tickets filed:** none.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23d564627fa37832ffc3d6d1993455316712b07a256f5bd7a45bd0f305c9a785
 description: 'Found 2026-12-05 07:30 UTC by the chief of staff. The machine-wide check lock (127.0.0.1:47586) is free-for-all: whoever polls first after a release takes it. LOCA-785 and LOCA-838 (merge jobs since 03:38), STD-553, STD-476, STD-407, STD-544, QIS-257, QIS-274 and LOCA-799 (since 03:37-03:45) never got it in 4 hours, while jobs started later (DEV-1033 at 06:39) did. About 40 merge jobs count as running meanwhile, and lotar''s one-thread-per-ticket guard interrupts the owner''s chat turns in those tickets'' threads (QIS-115 thread stopped 3 times: 03:06, 07:04, 07:26 UTC). DEV-1033''s review noted waiters start in lock order, not start order, and that this needs its own ticket: this is it. Done when: waiters take the lock in the order they started waiting (FIFO), shown with their place in the job log and on the Agents page; a test with three waiters proves the order. Related: DEV-976, DEV-1046 (waiting jobs shown as running).'
 tags:
 - health
@@ -25,3 +82,50 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-05T07:52:01.876403+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-05T07:52:03.442516+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23d564627fa37832ffc3d6d1993455316712b07a256f5bd7a45bd0f305c9a785
+- at: 2026-12-05T08:02:19.657350+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1054"]}'
+- at: 2026-12-05T08:02:34.308548+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1054"]}'
+- at: 2026-12-05T08:02:34.851776+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T08:02:52.180310+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-05T08:05:09.835333+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T08:05:20.730079+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

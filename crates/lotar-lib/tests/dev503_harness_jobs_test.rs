@@ -3150,7 +3150,7 @@ fn a_taken_over_merge_job_waits_for_the_check_lock_before_it_resumes_its_session
     };
     wait_for("the takeover's wait for the lock", || progress().iter().any(|line| line.starts_with("Waiting for the machine's check lock")));
     let waiting = progress().into_iter().find(|line| line.starts_with("Waiting for the machine's check lock")).unwrap();
-    assert!(waiting.ends_with("held by OTHER-9's merge checks (pid 1), since 10:00 UTC"), "{waiting}");
+    assert!(waiting.ends_with("held by OTHER-9's merge checks (pid 1), since 10:00 UTC; next in line"), "{waiting}");
     std::thread::sleep(Duration::from_millis(1200));
     assert_eq!(status(job), "running", "a waiting takeover runs");
     assert!(!harness.log().contains("\"method\":\"session/resume\""), "it resumed the session while another merge held the lock: {}", harness.log());

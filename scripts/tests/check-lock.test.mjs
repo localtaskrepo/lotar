@@ -1,10 +1,20 @@
-// The machine's check lock (DEV-784): full runs never overlap, a run under it doesn't wait again, filtered Vitest runs
-// don't take it.
+// The machine's check lock (DEV-784): full runs never overlap, waiters take it in the order they started waiting
+// (DEV-1053), a run under it doesn't wait again, filtered Vitest runs don't take it.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { acquireCheckLock, CHECK_LOCK_HELD_ENV, isFilteredRun } from '../check-lock.mjs';
+import { acquireCheckLock, CHECK_LOCK_HELD_ENV, inLine, isFilteredRun } from '../check-lock.mjs';
+
+/** A queue folder of the test's own, removed after it. */
+function queueDir(t) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-lock-queue-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    return dir;
+}
 
 function freePort() {
     return new Promise((resolve, reject) => {
@@ -17,13 +27,21 @@ function freePort() {
     });
 }
 
-test('two runs never hold the lock at once, and the waiting one names the holder', async () => {
+test('two runs never hold the lock at once, and the waiting one names the holder', async (t) => {
     const port = await freePort();
+    const queue = queueDir(t);
     const logs = [];
     const spans = [];
     const run = async (label) => {
         const env = {};
-        const release = await acquireCheckLock({ label, port, env, log: (line) => logs.push(line), retryMs: 50 });
+        const release = await acquireCheckLock({
+            label,
+            port,
+            queueDir: queue,
+            env,
+            log: (line) => logs.push(line),
+            retryMs: 50,
+        });
         assert.equal(env[CHECK_LOCK_HELD_ENV], '1', 'the run tells its processes it holds the lock');
         const start = Date.now();
         await sleep(300);
@@ -38,18 +56,97 @@ test('two runs never hold the lock at once, and the waiting one names the holder
     const waits = logs.filter((line) => line.startsWith('Waiting for the machine'));
     assert.ok(waits.length > 0, 'a run waited');
     assert.ok(
-        waits.every((line) => /held by (first|second|third) run in .+ \(pid \d+\), since \d\d:\d\d UTC$/.test(line)),
+        waits.every((line) =>
+            /held by (first|second|third) run in .+ \(pid \d+\), since \d\d:\d\d UTC; (next|2nd|3rd) in line$/.test(
+                line,
+            ),
+        ),
         waits.join('\n'),
     );
     assert.ok(
         logs.some((line) => line.startsWith('Took the check lock after')),
         logs.join('\n'),
     );
+    assert.equal(fs.existsSync(queue), false, 'the runs left the queue and removed its folder');
 });
 
-test('a run under a holder does not wait for the lock again', async () => {
+test('three waiters take the lock in the order they started waiting', async (t) => {
     const port = await freePort();
-    const release = await acquireCheckLock({ label: 'outer', port, env: {}, log: () => {} });
+    const queue = queueDir(t);
+    const options = { port, queueDir: queue, retryMs: 20 };
+    const release = await acquireCheckLock({ ...options, label: 'holder', env: {}, log: () => {} });
+    const order = [];
+    const logs = [];
+    const waiters = [];
+    for (const label of ['first', 'second', 'third']) {
+        let queued;
+        const inQueue = new Promise((resolve) => {
+            queued = resolve;
+        });
+        const log = (line) => {
+            logs.push(`${label}: ${line}`);
+            if (line.startsWith('Waiting for')) queued();
+        };
+        waiters.push(
+            acquireCheckLock({ ...options, label, env: {}, log }).then(async (free) => {
+                order.push(label);
+                // Longer than a few retries, so the one behind sees its place change.
+                await sleep(200);
+                await free();
+            }),
+        );
+        // The next one starts waiting once this one is in line.
+        await inQueue;
+    }
+    await release();
+    await Promise.all(waiters);
+    assert.deepEqual(order, ['first', 'second', 'third']);
+    assert.ok(
+        logs.some((line) => /^third: Waiting for .*; 3rd in line$/.test(line)),
+        logs.join('\n'),
+    );
+    assert.ok(logs.includes("third: Now next in line for the machine's check lock"), logs.join('\n'));
+});
+
+test('a stale entry does not hold up the line', async (t) => {
+    const port = await freePort();
+    const queue = queueDir(t);
+    const stale = path.join(queue, '000000000000001-0000000001-0000');
+    fs.writeFileSync(stale, 'a run that ended');
+    const old = new Date(Date.now() - 120_000);
+    fs.utimesSync(stale, old, old);
+    const logs = [];
+    const release = await acquireCheckLock({
+        label: 'me',
+        port,
+        queueDir: queue,
+        env: {},
+        log: (line) => logs.push(line),
+    });
+    await release();
+    assert.deepEqual(logs, [], 'the run did not wait');
+    assert.equal(fs.existsSync(stale), false, 'the stale entry is gone');
+});
+
+test('places read as ordinals', () => {
+    assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 111].map(inLine), [
+        'next',
+        '2nd',
+        '3rd',
+        '4th',
+        '11th',
+        '12th',
+        '13th',
+        '21st',
+        '22nd',
+        '23rd',
+        '111th',
+    ]);
+});
+
+test('a run under a holder does not wait for the lock again', async (t) => {
+    const port = await freePort();
+    const release = await acquireCheckLock({ label: 'outer', port, queueDir: queueDir(t), env: {}, log: () => {} });
     try {
         const logs = [];
         const inner = await acquireCheckLock({
@@ -66,29 +163,48 @@ test('a run under a holder does not wait for the lock again', async () => {
     }
 });
 
-test('a run that waits too long fails naming the holder', async () => {
+test('a run that waits too long fails naming the holder, and leaves the line', async (t) => {
     const port = await freePort();
-    const release = await acquireCheckLock({ label: 'the long run', port, env: {}, log: () => {} });
+    const queue = queueDir(t);
+    const release = await acquireCheckLock({ label: 'the long run', port, queueDir: queue, env: {}, log: () => {} });
     try {
         await assert.rejects(
-            acquireCheckLock({ label: 'waiting', port, env: {}, log: () => {}, maxWaitMs: 100, retryMs: 50 }),
+            acquireCheckLock({
+                label: 'waiting',
+                port,
+                queueDir: queue,
+                env: {},
+                log: () => {},
+                maxWaitMs: 100,
+                retryMs: 50,
+            }),
             /stayed held .* by the long run in .*lsof -i :\d+/,
         );
+        assert.equal(fs.existsSync(queue), false, 'the run left the queue');
     } finally {
         await release();
     }
 });
 
-test('a holder that sends no line is another check run', async () => {
+test('a holder that sends no line is another check run', async (t) => {
     const silent = createServer(() => {});
     await new Promise((resolve) => silent.listen({ port: 0, host: '127.0.0.1' }, resolve));
     const { port } = silent.address();
     const logs = [];
     try {
         await assert.rejects(
-            acquireCheckLock({ label: 'waiting', port, env: {}, log: (line) => logs.push(line), maxWaitMs: 0 }),
+            acquireCheckLock({
+                label: 'waiting',
+                port,
+                queueDir: queueDir(t),
+                env: {},
+                log: (line) => logs.push(line),
+                maxWaitMs: 0,
+            }),
         );
-        assert.deepEqual(logs, [`Waiting for the machine's check lock (port ${port}), held by another check run`]);
+        assert.deepEqual(logs, [
+            `Waiting for the machine's check lock (port ${port}), held by another check run; next in line`,
+        ]);
     } finally {
         silent.close();
         silent.unref();
