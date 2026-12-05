@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T19:13:02.535442+00:00
-modified: 2026-12-06T20:08:20.695534+00:00
+modified: 2026-12-06T20:21:24.604650+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-1072
   - DEV-1102
@@ -140,6 +142,45 @@ comments:
   review:
     verdict: pass
     commit: a33f8668d
+- date: 2026-12-06T20:18:27.454846+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1105` is in `main`.
+
+    - Rebased `agent/DEV-1105` onto `main` (`10e97a065f6d`): `a2e5078ba8cb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `a2e5078ba8cb`: https://github.com/localtaskrepo/lotar/actions/runs/47695922701
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1105` onto `main` (`9e4f0ad5bc04`): `899a3dbbb87b`
+    - The CI run passed on `a2e5078ba8cb`, and the rebase onto `main` was clean: `899a3dbbb87b` landed without a new run
+    - Fast-forwarded `main` to `899a3dbbb87b`
+    - Amended the pending `.tasks` changes into the merged commit: `177f981a8a7f`
+    - Pushed 4 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ci:qa-path-filter-cancelled-runs]`
+  report:
+    commits:
+    - hash: da4c06339
+      what: DEV-1045 Changes the agent left uncommitted on dyson
+    - hash: 5afa056c2
+      what: DEV-1062 Changes the agent left uncommitted on dyson
+    - hash: 9e4f0ad5b
+      what: 'DEV-1101 Provider gate: an agent host''s jobs count against its own limit, not the machine-wide cap'
+    - hash: 177f981a8
+      what: 'DEV-1105 QA on main skips jobs for changes whose own run was cancelled: a green run can leave commits unchecked'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695922701, on `a2e5078ba8cb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695922701, on `a2e5078ba8cb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695922701, on `a2e5078ba8cb` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-06T20:21:24.604650+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d573e5b3841a908253c13e900325d718205b0ba8e10a7e86e923dbbda37132
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7ce11dc5903ac8340adc83bfa6b158d07b8ebbd4eebf139a21ad4b4eb45f1ab
@@ -151,7 +192,7 @@ description: |-
   Done when: a push that cancels an earlier run still runs the jobs the earlier push needed, with a workflow contract test.
 tags:
 - health
-- fix-retried
+- live-pending
 custom_fields:
   finding: ci:qa-path-filter-cancelled-runs
 history:
@@ -271,3 +312,22 @@ history:
   - field: tags
     old: health, fix-retried, review-passed
     new: health, fix-retried
+- at: 2026-12-06T20:18:27.454846+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:18:28.924814+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, fix-retried
+    new: health, live-pending
+- at: 2026-12-06T20:21:18.206400+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T20:21:24.604650+00:00
+  actor: automation
+  changes:
+  - field: comment_added

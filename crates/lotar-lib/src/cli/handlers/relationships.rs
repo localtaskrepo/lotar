@@ -75,7 +75,8 @@ pub fn execute_action(
             let source = resolve_id(&id, project.as_deref(), resolver)?;
             let source_project = crate::storage::TaskId::parse(&source).map_err(|e| e.to_string())?.project;
             let target = resolve_target(&target, &source_project, resolver)?;
-            let expected_current = expected.map(|id| resolve_id(&id, Some(&source_project), resolver)).transpose()?;
+            // A parent in another repo (DEV-1063) is named as repo:ID here too.
+            let expected_current = expected.map(|id| resolve_target(&id, &source_project, resolver)).transpose()?;
             let report = relationships::mutate(
                 &storage,
                 &RelationshipMutationRequest {
@@ -387,7 +388,7 @@ fn render_relationships(
             root.insert("relationships".to_string(), JsonValue::Object(rel_map));
             // Tasks in other repos (DEV-386), resolved now.
             let mut cross_repo = JsonMap::new();
-            for raw in relationships.depends_on.iter().chain(&relationships.related) {
+            for raw in relationships.depends_on.iter().chain(&relationships.related).chain(&relationships.children).chain(&relationships.parent) {
                 let Some(reference) = crate::services::external_tasks::canonical(raw) else {
                     continue;
                 };

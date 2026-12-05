@@ -350,7 +350,7 @@ describe('Tasks in another repo (DEV-389)', () => {
         expect(mutate).toHaveBeenCalledWith({ action: 'add', kind: 'related', target: 'lotar:DEV-1' })
         await drag(wrapper, 'Fixes')
         expect(mutate).toHaveBeenCalledTimes(1)
-        expect(wrapper.get('[role="alert"]').text()).toContain('only be in Depends on or Related')
+        expect(wrapper.get('[role="alert"]').text()).toContain('only be in Depends on, Related, Parent or Children')
     })
 })
 

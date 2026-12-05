@@ -5,6 +5,14 @@
 //! whose `parent` names it, so both sides count when reciprocal links are
 //! off. A child is finished in a done state of its own project or in a
 //! won't-do state.
+//!
+//! The `children` list may name a ticket in another repo as `repo:ID`
+//! (DEV-1063). It is read from that repo now; one that cannot be read
+//! counts as open, so an unavailable repo never closes an epic. Tasks in
+//! other repos whose `parent` names this one are not looked for: the epic
+//! lists them. Such a child finishing tells this repo nothing, so
+//! `lotar automation run` closes the epics whose children are all finished
+//! ([`close_if_all_finished`]).
 
 use crate::api_types::{ChildProgressDTO, ChildStatusDTO, TaskDTO, TaskUpdate};
 use crate::config::types::ResolvedConfig;
@@ -48,6 +56,9 @@ impl ConfigCache {
 /// The child `raw` names: its current ID, title and status, or `None` when
 /// it is missing, deleted or unreadable.
 fn child_status(storage: &Storage, raw: &str, configs: &mut ConfigCache) -> Option<ChildStatusDTO> {
+    if let Some(reference) = crate::services::external_tasks::canonical(raw) {
+        return Some(external_child(&storage.root_path, &reference));
+    }
     let id = crate::storage::moves::follow(&storage.root_path, raw).ok()?.unwrap_or_else(|| raw.to_string());
     let parsed = TaskId::parse(&id).ok()?;
     let task = storage.get(&id, &parsed.project)?;
@@ -58,7 +69,26 @@ fn child_status(storage: &Storage, raw: &str, configs: &mut ConfigCache) -> Opti
     let config = configs.get(root, &parsed.project);
     let done =
         crate::services::completion::effective_done_statuses(config).contains(&task.status.as_str().to_ascii_lowercase()) || is_wont_do(task.status.as_str());
-    Some(ChildStatusDTO { id: parsed.canonical(), title: task.title, status: task.status, done })
+    Some(ChildStatusDTO { id: parsed.canonical(), title: task.title, status: task.status, done, url: None, unresolved: None })
+}
+
+/// A child in another repo, as that repo has it now: finished in a done
+/// state of its project there or in a won't-do state. Unresolved, it is
+/// listed and open, with the reason.
+fn external_child(local_root: &std::path::Path, reference: &str) -> ChildStatusDTO {
+    match crate::services::external_tasks::resolve(local_root, reference) {
+        Ok(task) => ChildStatusDTO {
+            done: task.done || is_wont_do(&task.status),
+            id: task.reference,
+            title: task.title,
+            status: task.status.into(),
+            url: task.url,
+            unresolved: None,
+        },
+        Err(reason) => {
+            ChildStatusDTO { id: reference.to_string(), title: String::new(), status: String::new().into(), done: false, url: None, unresolved: Some(reason) }
+        }
+    }
 }
 
 /// Tasks by the parent their own `parent` names (its current, canonical
@@ -124,7 +154,7 @@ pub fn close_finished_parents(storage: &mut Storage, previous: &TaskDTO, task: &
         return;
     }
     for parent_id in parents_of(storage, task) {
-        if let Err(message) = close_if_finished(storage, &parent_id) {
+        if let Err(message) = close_if_all_finished(storage, &parent_id) {
             report_failure(&parent_id, &message);
         }
     }
@@ -134,7 +164,9 @@ pub fn close_finished_parents(storage: &mut Storage, previous: &TaskDTO, task: &
 /// `children` (both, since reciprocal links may be off). A close is rare, so
 /// the scan is cheap.
 fn parents_of(storage: &Storage, task: &TaskDTO) -> Vec<String> {
-    let mut parents: Vec<String> = task.relationships.parent.iter().cloned().collect();
+    // A parent in another repo is never written from here (DEV-1063).
+    let mut parents: Vec<String> =
+        task.relationships.parent.iter().filter(|parent| crate::services::external_tasks::parse(parent).is_none()).cloned().collect();
     for (id, candidate, _) in storage.search_located(&crate::storage::TaskFilter::default()) {
         let lists_it =
             candidate.moved_to.is_none() && candidate.relationships.children.iter().any(|child| crate::storage::identity::aliases_match(child, &task.id));
@@ -145,16 +177,21 @@ fn parents_of(storage: &Storage, task: &TaskDTO) -> Vec<String> {
     parents
 }
 
-fn close_if_finished(storage: &mut Storage, parent_id: &str) -> Result<(), String> {
+/// Close the open Epic `parent_id` when every child, in this repo or
+/// another, is finished, with a comment naming them (DEV-1063): what
+/// `lotar automation run` does for the children in other repos, which
+/// never tell this repo they finished. `Ok(true)` when it closed it; an
+/// `Err` leaves it as it was.
+pub fn close_if_all_finished(storage: &mut Storage, parent_id: &str) -> Result<bool, String> {
     let Ok(parent) = TaskService::get(storage, parent_id, None) else {
         // A parent that no longer exists has nothing to close.
-        return Ok(());
+        return Ok(false);
     };
     if !is_epic(&parent) || is_finished(&parent) {
-        return Ok(());
+        return Ok(false);
     }
     let Some(progress) = parent.child_progress.as_ref().filter(|progress| progress.done == progress.total) else {
-        return Ok(());
+        return Ok(false);
     };
     let project = TaskId::parse(&parent.id).map(|parsed| parsed.project).unwrap_or_default();
     let config = TaskService::resolve_config_for_project(&storage.root_path, &project);
@@ -180,7 +217,7 @@ fn close_if_finished(storage: &mut Storage, parent_id: &str) -> Result<(), Strin
     let comment = format!("All children are finished, so this epic is {done}: {}.", named.join(", "));
     TaskService::add_comment_with_context(storage, &parent.id, &comment, CommentContext::automation())
         .map_err(|err| format!("{} is {done}, but its comment could not be written: {err}", parent.id))?;
-    Ok(())
+    Ok(true)
 }
 
 fn report_failure(ticket: &str, message: &str) {

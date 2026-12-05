@@ -1136,13 +1136,13 @@ fn cross_repo_issues(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> L
         };
         for (field, values) in field_values(&task.relationships) {
             for reference in values.into_iter().filter_map(|raw| crate::services::external_tasks::canonical(raw)) {
-                let problem = if matches!(field, "depends_on" | "related") {
+                let problem = if CROSS_REPO_FIELDS.contains(&field) {
                     resolver
                         .resolve(root, &reference)?
                         .err()
                         .map(|reason| ("external_unresolved", format!("{id}.{field} = {reference} is unresolved: {reason}")))
                 } else {
-                    Some(("external_field", format!("{id}.{field} = {reference}: a task in another repo can only be in depends_on or related")))
+                    Some(("external_field", format!("{id}.{field} = {reference}: a task in another repo can only be in {CROSS_REPO_FIELD_NAMES}")))
                 };
                 if let Some((code, message)) = problem {
                     let mut finding = issue(code, vec![id.clone()], false, message);
@@ -1698,7 +1698,13 @@ fn plan_task_change(
     Ok((inventory, old, new))
 }
 
-/// Cross-repo references (DEV-386) go only in `depends_on` and `related`,
+/// The fields that may name a task in another repo: `depends_on` and
+/// `related` (DEV-386), `parent` and `children` for epics across repos
+/// (DEV-1063).
+const CROSS_REPO_FIELDS: [&str; 4] = ["depends_on", "related", "parent", "children"];
+const CROSS_REPO_FIELD_NAMES: &str = "depends_on, related, parent or children";
+
+/// Cross-repo references (DEV-386) go only in [`CROSS_REPO_FIELDS`],
 /// and a new one must name a task that resolves. Existing ones stay as
 /// they are, resolved or not, so they never block unrelated edits. Under
 /// the storage locks they come from what was resolved before (DEV-815).
@@ -1710,8 +1716,8 @@ fn validate_cross_repo(local_root: &Path, previous: &TaskRelationships, candidat
     for ((field, old), (_, new)) in field_values(previous).into_iter().zip(field_values(candidate)) {
         let old = external(old);
         for reference in external(new).difference(&old) {
-            if !matches!(field, "depends_on" | "related") {
-                return Err(invalid(format!("Task '{reference}' in another repo can only be in depends_on or related, not {field}")));
+            if !CROSS_REPO_FIELDS.contains(&field) {
+                return Err(invalid(format!("Task '{reference}' in another repo can only be in {CROSS_REPO_FIELD_NAMES}, not {field}")));
             }
             match resolver.resolve(local_root, reference) {
                 Ok(found) => found.map_err(|reason| invalid(format!("Cross-repo task '{reference}' is unresolved: {reason}")))?,
@@ -1728,7 +1734,9 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
     let field_name = |field: RelationshipField| match field {
         RelationshipField::DependsOn => Ok("depends_on"),
         RelationshipField::Related => Ok("related"),
-        _ => Err(invalid(format!("Task '{reference}' in another repo can only be in depends_on or related"))),
+        RelationshipField::Parent => Ok("parent"),
+        RelationshipField::Children => Ok("children"),
+        _ => Err(invalid(format!("Task '{reference}' in another repo can only be in {CROSS_REPO_FIELD_NAMES}"))),
     };
     let field = field_name(request.kind)?;
     let from = match (request.operation, request.from_kind) {
@@ -1738,7 +1746,7 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
         (_, Some(_)) => return Err(invalid("from_kind is only valid for change_kind")),
         (_, None) => None,
     };
-    if request.expected_current.is_some() {
+    if request.expected_current.is_some() && field != "parent" {
         return Err(invalid("expected_current is only valid for parent, children, or duplicate_of"));
     }
     if request.operation != RelationshipOperation::Remove {
@@ -1751,22 +1759,44 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
         let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
         let inventory = external.load(storage)?;
         let source = inventory.active_local(&storage.root_path, &request.source)?;
-        let mut task = inventory.active_task(&source)?;
+        let mut tasks = BTreeMap::new();
         let same = |raw: &String| crate::services::external_tasks::canonical(raw).as_deref() == Some(reference);
-        if let Some(from) = from {
-            let old = cross_repo_values(&mut task.relationships, from);
-            if !old.iter().any(same) {
-                return Err(invalid("The relationship to change no longer exists"));
+        if field == "parent" && request.operation != RelationshipOperation::Remove {
+            let current = inventory.active_task(&source)?.relationships.parent.filter(|current| !same(current));
+            if let Some(current) = current {
+                let local = crate::services::external_tasks::canonical(&current).is_none();
+                let current_key = crate::services::external_tasks::canonical(&current).unwrap_or_else(|| inventory.key(&current));
+                let expected =
+                    request.expected_current.as_deref().map(|raw| crate::services::external_tasks::canonical(raw).unwrap_or_else(|| inventory.key(raw)));
+                match expected {
+                    None => return Err(invalid("Scalar relationship replacement requires expected_current")),
+                    Some(expected) if expected != current_key => return Err(invalid("Expected current relationship is stale or conflicting")),
+                    Some(_) => {}
+                }
+                // A parent in this repo also loses the child from its
+                // `children`, as when one local parent replaces another.
+                if local {
+                    apply_edge(&inventory, &storage.root_path, &mut tasks, &field_edge(source.clone(), current_key, RelationshipField::Parent), false, None)?;
+                }
             }
-            old.retain(|raw| !same(raw));
         }
-        let list = cross_repo_values(&mut task.relationships, field);
+        let task = edited_task(&mut tasks, &inventory, &source)?;
+        if let Some(from) = from
+            && !cross_repo_remove(&mut task.relationships, from, &same)
+        {
+            return Err(invalid("The relationship to change no longer exists"));
+        }
         if request.operation == RelationshipOperation::Remove {
-            list.retain(|raw| !same(raw));
-        } else if !list.iter().any(same) {
-            list.push(reference.to_string());
+            cross_repo_remove(&mut task.relationships, field, &same);
+        } else if field == "parent" {
+            task.relationships.parent = Some(reference.to_string());
+        } else {
+            let list = cross_repo_values(&mut task.relationships, field);
+            if !list.iter().any(same) {
+                list.push(reference.to_string());
+            }
         }
-        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, BTreeMap::from([(source, task)]))?;
+        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
         let changed = !changed_tasks.is_empty();
         let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
         let revision = external.scan(storage)?.inventory.revision;
@@ -1778,7 +1808,26 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
 }
 
 fn cross_repo_values<'a>(rel: &'a mut TaskRelationships, field: &str) -> &'a mut Vec<String> {
-    if field == "depends_on" { &mut rel.depends_on } else { &mut rel.related }
+    match field {
+        "depends_on" => &mut rel.depends_on,
+        "children" => &mut rel.children,
+        _ => &mut rel.related,
+    }
+}
+
+/// Drop the cross-repo reference `same` matches from `field`; whether it was there.
+fn cross_repo_remove(rel: &mut TaskRelationships, field: &str, same: &dyn Fn(&String) -> bool) -> bool {
+    if field == "parent" {
+        let found = rel.parent.as_ref().is_some_and(same);
+        if found {
+            rel.parent = None;
+        }
+        return found;
+    }
+    let list = cross_repo_values(rel, field);
+    let before = list.len();
+    list.retain(|raw| !same(raw));
+    list.len() != before
 }
 
 fn stage_tasks(txn: &mut MultiFileTransaction, storage: &Storage, inventory: &Inventory, tasks: BTreeMap<String, Task>) -> LoTaRResult<Vec<String>> {
@@ -1880,6 +1929,17 @@ pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaR
             after.remove(&e);
             removals.push(e.clone());
         } else {
+            // The graph leaves out a parent in another repo (DEV-1063), so
+            // it would be overwritten unseen: it is removed first instead.
+            if e.2 == RelationshipKind::Hierarchy
+                && let Some(external) = inventory
+                    .unique(&e.1)
+                    .and_then(|record| record.task.as_ref())
+                    .and_then(|task| task.relationships.parent.as_deref())
+                    .and_then(crate::services::external_tasks::canonical)
+            {
+                return Err(invalid(format!("{} has the parent {external} in another repo; remove it first", e.1)));
+            }
             if matches!(e.2, RelationshipKind::Hierarchy | RelationshipKind::Duplicate) {
                 let current: Vec<_> = after
                     .iter()

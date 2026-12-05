@@ -329,6 +329,14 @@ pub struct ChildStatusDTO {
     pub status: crate::types::TaskStatus,
     /// Whether it counts as finished: a done state or a won't-do state.
     pub done: bool,
+    /// A child in another repo (`repo:ID`, DEV-1063): its web link from
+    /// that repo's `server.public_url`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// A child in another repo that cannot be read now, and why; it counts
+    /// as not finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unresolved: Option<String>,
 }
 
 /// Response from `POST /api/tasks/comment`.

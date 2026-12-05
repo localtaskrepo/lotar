@@ -351,7 +351,7 @@ function choose(kind: RelationshipCategory, raw: string, from_kind?: Relationshi
     return
   }
   if (crossRepoReference(target) && !crossRepoKind(kind)) {
-    error.value = 'A task in another repo can only be in Depends on or Related.'
+    error.value = 'A task in another repo can only be in Depends on, Related, Parent or Children.'
     return
   }
   dismiss(kind)

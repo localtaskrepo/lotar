@@ -57,7 +57,7 @@ describe('UI tasks in another repo (DEV-389)', () => {
                     // The other repo is never written.
                     expect(await other.readTaskYaml('EXT-2')).not.toContain('related');
 
-                    // Only Depends on and Related take a task in another repo.
+                    // Only Depends on, Related, Parent and Children take a task in another repo.
                     const posts: string[] = [];
                     page.on('request', (request) => {
                         if (request.method() === 'POST') posts.push(new URL(request.url()).pathname);
@@ -73,7 +73,10 @@ describe('UI tasks in another repo (DEV-389)', () => {
                     // Chromium needs a second move over the target before it drops.
                     await page.mouse.move(blocks.x + 12, blocks.y + 12);
                     await page.mouse.up();
-                    await page.getByRole('alert').getByText('only be in Depends on or Related').waitFor();
+                    await page
+                        .getByRole('alert')
+                        .getByText('only be in Depends on, Related, Parent or Children')
+                        .waitFor();
                     expect(posts).toEqual([]);
 
                     // The other repo's status is read again on the next visit.

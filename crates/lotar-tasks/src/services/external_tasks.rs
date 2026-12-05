@@ -1,6 +1,7 @@
 //! Tasks in another repository's LoTaR (DEV-386): `lotar:DEV-374` names
 //! task DEV-374 in the repo registered as `lotar` under the global `repos`
-//! setting. Only `depends_on` and `related` may hold such references. They
+//! setting. Only `depends_on`, `related`, `parent` and `children` (epics
+//! across repos, DEV-1063) may hold such references. They
 //! stay one-sided (the other repo is never written) and outside the local
 //! relationship graph. A reference that cannot be read, for a repo that is
 //! not registered, missing, or without the task, is unresolved: a

@@ -1,10 +1,11 @@
 title: 'Two integration tests commit with the developer''s git signing: they fail while opgate is down'
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-11-26T16:00:51.765811+00:00
-modified: 2026-12-06T19:18:05.324531+00:00
+modified: 2026-12-06T20:21:22.556005+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2283,3 +2284,14 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-06T20:21:21.797955+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-06T20:21:22.556005+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

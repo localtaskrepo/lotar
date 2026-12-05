@@ -5176,7 +5176,9 @@
           "id": { "type": "string", "description": "The child's current ID, after moves." },
           "title": { "type": "string" },
           "status": { "type": "string" },
-          "done": { "type": "boolean", "description": "Finished: a done state of its project, or won't do." }
+          "done": { "type": "boolean", "description": "Finished: a done state of its project, or won't do." },
+          "url": { "type": "string", "description": "A child in another repo (repo:ID, DEV-1063): its web link from that repo's server.public_url." },
+          "unresolved": { "type": "string", "description": "A child in another repo that cannot be read now, and why; it counts as not finished." }
         },
         "required": ["id", "title", "status", "done"]
       },

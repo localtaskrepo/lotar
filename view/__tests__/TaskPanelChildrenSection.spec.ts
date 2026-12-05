@@ -34,6 +34,47 @@ describe('TaskPanelChildrenSection (DEV-1061)', () => {
         await wrapper.findAll('.task-panel-children__row')[1]!.trigger('click')
         expect(navigateTask).toHaveBeenCalledWith('SHOP-4')
     })
+
+    it('links a child in another repo to its own LoTaR, and says why one is unresolved (DEV-1063)', async () => {
+        navigateTask.mockClear()
+        const wrapper = mount(TaskPanelChildrenSection, {
+            props: {
+                progress: {
+                    done: 1,
+                    total: 2,
+                    children: [
+                        {
+                            id: 'lotar:DEV-1',
+                            title: 'Release',
+                            status: 'Done',
+                            done: true,
+                            url: 'https://lotar.example/task/DEV-1',
+                        },
+                        {
+                            id: 'gone:DEV-2',
+                            title: '',
+                            status: '',
+                            done: false,
+                            unresolved: "repo 'gone' is not registered",
+                        },
+                    ],
+                },
+            },
+        })
+        const [linked, unresolved] = wrapper.findAll('.task-panel-children__row')
+        expect(linked!.element.tagName).toBe('A')
+        expect(linked!.attributes('href')).toBe('https://lotar.example/task/DEV-1')
+        expect(linked!.attributes('target')).toBe('_blank')
+        await linked!.trigger('click')
+        expect(navigateTask).not.toHaveBeenCalled()
+        expect(unresolved!.element.tagName).toBe('SPAN')
+        expect(unresolved!.findAll('span').map((span) => span.text())).toEqual([
+            'gone:DEV-2',
+            'unresolved',
+            "repo 'gone' is not registered",
+        ])
+        expect(unresolved!.classes()).toContain('task-panel-children__row--unresolved')
+    })
 })
 
 describe('ChildProgressCount (DEV-1061)', () => {

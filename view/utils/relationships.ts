@@ -33,9 +33,9 @@ export function relationshipMutation(task: string, intent: RelationshipIntent): 
 export function crossRepoReference(value: string) {
     return /^[A-Za-z0-9][A-Za-z0-9._-]*:[^\s:]+-\d+$/.test(value.trim())
 }
-/** The only kinds that may hold a task in another repo. */
+/** The only kinds that may hold a task in another repo (DEV-386; parent and children: DEV-1063). */
 export function crossRepoKind(kind: RelationshipCategory) {
-    return kind === 'depends_on' || kind === 'related'
+    return kind === 'depends_on' || kind === 'related' || kind === 'parent' || kind === 'children'
 }
 export function singletonRelationship(kind: string) {
     return kind === 'parent' || kind === 'duplicate_of'

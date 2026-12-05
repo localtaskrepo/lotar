@@ -221,6 +221,10 @@ export interface ChildStatus {
     status: string
     /** Finished: a done state of its project, or won't do. */
     done: boolean
+    /** A child in another repo (`repo:ID`, DEV-1063): its web link there. */
+    url?: string
+    /** A child in another repo that cannot be read now, and why; it counts as open. */
+    unresolved?: string
 }
 
 /** A `GET /api/tasks/list` row (DEV-692) rather than a whole task. */

@@ -1,11 +1,11 @@
 title: 'T3 calls drop the t3 command''s arguments: an agent table or profile command such as env t3 can''t reach T3 Code'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T10:50:54.250361+00:00
-modified: 2026-12-06T20:13:27.654336+00:00
+modified: 2026-12-06T20:20:45.984836+00:00
 relationships:
   related:
   - DEV-963
@@ -13,6 +13,8 @@ relationships:
   - DEV-941
   - DEV-990
   - DEV-969
+  - DEV-899
+  - DEV-998
 comments:
 - date: 2026-12-03T13:26:47.541057+00:00
   author: claude
@@ -246,6 +248,40 @@ comments:
     choice:
     - rework
     note: (answered in INBOX-2771)
+- date: 2026-12-06T20:20:31.920867+00:00
+  author: claude
+  text: |-
+    Rebased onto main (`9e4f0ad5b`), keeping both sides: now `76515643e`, signed.
+
+    - `resumed.rs`: one `Listing { threads, unknown, unreachable }`. `list_threads(clis, …)` lists per `T3Cli`, then asks hosts with DEV-990's `hosts_to_ask` / `note_listed` / `note_pending`; the `t3 thread list` fallback goes through `cli.command()` with DEV-969's 120s `output_within` limit
+    - `kept.rs`: main's `settle(…, deadline)` and `due` plus the branch's `lists_job` filter; both test modules kept (DEV-990 `due_ids` test gets `unreachable: Vec::new()`)
+    - `t3_thread_api.rs`: `t3(cli, …)` → `t3_within(cli, …, t3_limit(CLI_TIMEOUT))`, so DEV-969's limit and storage-lock check stay on every `T3Cli` call; DEV-969's tests use `T3Cli`
+    - `agent_job_service.rs`: `t3_thread_show(cli, …)` keeps `check_no_storage_lock`. Main's new callers moved to `T3Cli`: DEV-899's `stop_cancelled_thread` uses the job's profile (`job_t3_cli`), DEV-998's `stop_host_thread` uses `T3Cli::routed()`
+    - `round_kind: None` added to the branch's test `JobStatusLine`s (new field on main)
+    - One unrelated failure: `agent_queue_service::…while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue` fails alone as well. This branch doesn't touch that file (main's queue gate), so the merge's `test:agent` may hit it too
+  report:
+    commits:
+    - hash: 76515643e
+      what: DEV-1021 rebased onto main 9e4f0ad5b, keeping DEV-990 host listing and DEV-969 time limits
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(/kept::|resumed|t3_thread_api|t3_state|t3_cli|thread_show|cancel|hosted|worktree_check|settle/)'
+      result: passed
+      reason: 77 tests
+    - command: cargo nextest run -E 'binary(integration) & test(/dev510|dev626|dev503|t3|agent_automation/)'
+      result: passed
+      reason: 190 tests
+    - command: cargo nextest run -p lotar-agent
+      result: failed
+      reason: 480/481; agent_queue_service while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue fails alone too (1 started, 2 expected); file untouched by this branch
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run -s smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge agent: fast-forward agent/DEV-1021 after the full suites'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea43f43b056ebfa37630b5c13919c74a5a518a5393f6bd6b841e485be349b1e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af11012151177a5586be2cb3fb75a4705f6b1c632a2eb3e0a14243ebb4329c8af
@@ -483,3 +519,21 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb89986e2040dca9344ddaadab953cc60e2cb14155fb47d80dbfca6e086dcc76
+- at: 2026-12-06T20:20:31.920867+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:20:32.414047+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-899","DEV-998"]}'
+- at: 2026-12-06T20:20:45.984836+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

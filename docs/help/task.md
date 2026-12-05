@@ -236,8 +236,9 @@ lotar task relationships STD-54
 A ticket can depend on, or be related to, a ticket in another repository's
 LoTaR: write `<repo>:<ID>`, where `<repo>` is a name in the global
 [`repos`](./config-reference.md) setting (`repos: { lotar: ~/Development/lotar }`).
-Only `depends_on` and `related` hold such references, and only the focused
-task changes: the other repo is never written and does not know the dependent.
+Only `depends_on`, `related`, `parent` and `children` hold such references
+(for epics across repos, see [Epics and child progress](#epics-and-child-progress)),
+and only the focused task changes: the other repo is never written and does not know the dependent.
 Adding one checks that the task exists there. A plain ID such as `DEV-374`
 works too when its project is in no tasks folder of this repo but in exactly
 one registered repo: it is stored as `lotar:DEV-374`. `task relationships`, `show`
@@ -367,6 +368,8 @@ when it finds something; a normal `scan` writes files.
 A task's children are the IDs in its `children` list plus every task whose `parent` names it, so both count when [`auto.reciprocal_relationships`](./config-reference.md) is off. A child counts as finished in a done state of its own project or in a won't-do state (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`). `lotar show`, `lotar list`, the task list, board cards and the task panel show how many children are finished; the board can group by parent.
 
 When the last unfinished child of a task of type `Epic` finishes, the epic is set to its project's `Done` state (or its first done state) and gets an automation comment naming each child and its status. The epic keeps its assignee. Reopening a child afterwards leaves the epic as it is, and other types, such as a Feature with children, never close by themselves. A close that fails is reported as an `automation_failed` event and leaves the child's change in place.
+
+An epic's `children` may name a ticket in another repo as `<repo>:<ID>` (see [Tasks in another repo](#tasks-in-another-repo)): `lotar task relationships add STD-521 gairola:G-48 --kind children`. It is read from that repo each time and counts in the progress by that repo's done states (or a won't-do state); `show`, `--format json` (`child_progress.children[].url`) and the task panel show its status, title and link. One that cannot be read (repo not registered, folder missing, ticket deleted) is listed as unresolved, with the reason, and counts as not finished, so an unavailable repo never closes an epic. A ticket in another repo finishing never tells this repo, so [`lotar automation run`](./automation.md#running-rules-on-a-schedule) closes each open Epic whose children, in every repo, are all finished, reported as `epic-close` (`lotar automation run epic-close` runs only that). A task's `parent` may name an epic in another repo too; it shows that epic's status and title, but the epic counts it only when its own `children` lists it, since the other repo is never written. Replacing a parent needs `--expected-current`, and a parent in another repo is removed before a local one is set.
 
 ### effort
 

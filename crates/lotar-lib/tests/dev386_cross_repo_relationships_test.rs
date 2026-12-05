@@ -173,7 +173,10 @@ fn unresolved_cross_repo_tasks_are_refused_on_write_and_stay_open() {
     assert!(failure(run(&standards, &["task", "relationships", "add", "STD-1", "nope:DEV-1", "--kind", "depends-on"])).contains("not registered"));
     assert!(failure(run(&standards, &["task", "relationships", "add", "STD-1", "gone:DEV-1", "--kind", "depends-on"])).contains("no tasks folder"));
     assert!(failure(run(&standards, &["task", "relationships", "add", "STD-1", "lotar:DEV-9", "--kind", "depends-on"])).contains("does not exist"));
-    assert!(failure(run(&standards, &["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "blocks"])).contains("depends_on or related"));
+    assert!(
+        failure(run(&standards, &["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "blocks"]))
+            .contains("depends_on, related, parent or children")
+    );
     ok(run(&standards, &["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "related"]));
 
     // Written by hand, or the other repo went away later: unresolved, so

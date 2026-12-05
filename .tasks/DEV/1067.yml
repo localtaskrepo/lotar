@@ -1,14 +1,51 @@
 title: 'Epic auto-close: no test covers a failed close (DEV-1061)'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T13:29:50.563875+00:00
-modified: 2026-12-06T20:16:40.679887+00:00
+modified: 2026-12-06T20:19:53.458797+00:00
 relationships:
   related:
   - DEV-1061
+comments:
+- date: 2026-12-06T20:18:39.617261+00:00
+  author: claude
+  text: |-
+    Added a test for an epic close that fails.
+
+    - `crates/lotar-lib/tests/dev1061_epic_progress_test.rs`: `a_refused_close_keeps_the_childs_change_and_warns` puts the epic `OP-1` in a read-only project folder, so its update fails at the storage lock
+    - Checks: the child `EP-7` stays `Done`, output has `[lotar][warn] OP-1: Could not set OP-1 to Done`, the epic stays `Todo` with no comment
+    - A missing done state can't trigger the failure: the last state always counts as done and `issue.done_states` must name configured states, so I used a read-only folder instead
+    - Unix only (`#[cfg(unix)]`); a drop guard makes the folder writable again so the temp workspace can be removed
+  report:
+    commits:
+    - hash: 21708c96c
+      what: test for a refused epic close
+    checks:
+    - command: cargo nextest run -p lotar-lib -E 'test(/dev1061|refused_close/)'
+      result: passed
+      reason: 5 tests
+    - command: cargo clippy -p lotar-lib --tests -- -D warnings
+      result: passed
+    - command: rustfmt --check on the test file
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: Rust-only test change, clippy and rustfmt ran
+    next: Review, then merge
+- date: 2026-12-06T20:19:45.140132+00:00
+  author: claude
+  text: |-
+    Review: passed. The new test covers a refused epic close as "Done when" asks.
+
+    - Read: commit `21708c96c` (one test in `crates/lotar-lib/tests/dev1061_epic_progress_test.rs`), the ticket, DEV-1061, and `close_finished_parents`/`report_failure` in `crates/lotar-tasks/src/services/epic.rs:122-192`
+    - The test makes the `OP` folder read-only, so the update fails. Then it checks that the child `EP-7` stays `Done`, the warn line `[lotar][warn] OP-1: Could not set OP-1 to Done` appears, and the epic stays `Todo` with no comment. The "Could not set" text shows that the update failed, not the comment write.
+    - The fix agent's reason for not using "no done state" holds: `effective_done_status_values` always yields a state.
+    - The test reads stdout and stderr together. The warning comes from `eprintln!`, so it does land on stderr. Minor, no ticket.
+    - Reran: `cargo nextest run -p lotar-lib dev1061` (5 passed), `cargo clippy -p lotar-lib --tests -- -D warnings` (clean), `rustfmt --edition 2024 --check` on the file (clean)
+    - No stray files. No UI change. No owner decision touched.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f26db4d1f59214395de44de757f533ad9687c1c956018ae3ea8f4a76e00b885
 description: |-
@@ -35,3 +72,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f26db4d1f59214395de44de757f533ad9687c1c956018ae3ea8f4a76e00b885
+- at: 2026-12-06T20:18:39.617261+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:18:51.167419+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T20:19:45.140132+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:19:45.772360+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: tests
+    new: tests, review-passed
+- at: 2026-12-06T20:19:53.458797+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: tests, review-passed
+    new: tests

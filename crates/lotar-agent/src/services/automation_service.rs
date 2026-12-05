@@ -907,6 +907,8 @@ pub struct ManualRunReport {
     pub dry_run: bool,
     /// Rules with an `on.manual` action that were considered, and
     /// `unblocked` rules run on tickets whose prerequisites are done (DEV-388, DEV-663).
+    /// Epics closed because all their children are finished report as
+    /// `epic-close` (DEV-1063).
     pub rules: Vec<String>,
     /// How many tasks were checked against them.
     pub checked: usize,
@@ -1023,6 +1025,10 @@ impl AutomationService {
                 entries.push(entry);
             }
             entries.extend(Self::run_unblocked(storage, &task, changed, &config, &file, &wanted, dry_run));
+            if wanted.is_empty() || wanted.iter().any(|name| name == EPIC_CLOSE) {
+                found.insert(EPIC_CLOSE.into());
+                entries.extend(Self::run_epic_close(storage, &task, changed, dry_run));
+            }
         }
 
         if let Some(missing) = wanted.iter().find(|name| checked > 0 && !found.contains(*name)) {
@@ -1034,7 +1040,43 @@ impl AutomationService {
     }
 }
 
+/// The name a manual run reports epic closes under, and selects them by.
+const EPIC_CLOSE: &str = "epic-close";
+
 impl AutomationService {
+    /// A child in another repo never tells this one it finished (DEV-1063),
+    /// so a manual run closes each open Epic whose children, in every repo,
+    /// are all finished, as the last local child finishing does.
+    fn run_epic_close(storage: &mut Storage, task: &TaskDTO, changed: bool, dry_run: bool) -> Option<ManualRunEntry> {
+        let ready = |task: &TaskDTO| {
+            crate::services::epic::is_epic(task)
+                && !crate::services::epic::is_finished(task)
+                && task.child_progress.as_ref().is_some_and(|progress| progress.total > 0 && progress.done == progress.total)
+        };
+        if !ready(task) {
+            return None;
+        }
+        let entry = |error: Option<String>| ManualRunEntry {
+            rule: EPIC_CLOSE.into(),
+            task: task.id.clone(),
+            actions: vec![SimulatedAction { action: "set_status".into(), description: "Close the epic: all its children are finished".into() }],
+            warnings: Vec::new(),
+            error,
+        };
+        if dry_run {
+            return Some(entry(None));
+        }
+        // A rule that just changed it may have closed it or its children.
+        if changed && !TaskService::get(storage, &task.id, None).is_ok_and(|current| ready(&current)) {
+            return None;
+        }
+        match crate::services::epic::close_if_all_finished(storage, &task.id) {
+            Ok(true) => Some(entry(None)),
+            Ok(false) => None,
+            Err(message) => Some(entry(Some(message))),
+        }
+    }
+
     /// A prerequisite in another repo never tells this one it closed
     /// (DEV-388), and an in-repo close can lose its event (DEV-663), so a
     /// manual run fires `unblocked` on each open ticket that has

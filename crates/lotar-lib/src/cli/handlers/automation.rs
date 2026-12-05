@@ -36,7 +36,8 @@ impl AutomationHandler {
                 "report": report,
             }));
         } else {
-            if report.rules.is_empty() {
+            // An epic closed by the run (DEV-1063) is an entry without a rule.
+            if report.rules.is_empty() && report.entries.is_empty() {
                 renderer.emit_info(format_args!("No enabled rule has a manual action (on.manual) or an unblocked one; nothing to run."));
             } else if report.entries.is_empty() {
                 renderer.emit_info(format_args!("Checked {} task(s) against {}: none match.", report.checked, report.rules.join(", ")));

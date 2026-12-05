@@ -154,8 +154,15 @@ pub fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, brief: boo
     if let Some(progress) = &task.child_progress {
         out.push_str(&format!("\nChildren ({} of {} done)\n", progress.done, progress.total));
         let width = progress.children.iter().map(|child| child.status.as_str().chars().count()).max().unwrap_or(0);
+        let id_width = progress.children.iter().map(|child| child.id.chars().count()).max().unwrap_or(0);
         for child in &progress.children {
-            out.push_str(&format!("  {}  {:<width$}  {}\n", child.id, child.status.as_str(), child.title));
+            // A child in another repo (DEV-1063) that cannot be read says why.
+            if let Some(reason) = &child.unresolved {
+                out.push_str(&format!("  {:<id_width$}  (unresolved: {reason})\n", child.id));
+                continue;
+            }
+            let url = child.url.as_deref().map(|url| format!(" {url}")).unwrap_or_default();
+            out.push_str(&format!("  {:<id_width$}  {:<width$}  {}{url}\n", child.id, child.status.as_str(), child.title));
         }
     }
 

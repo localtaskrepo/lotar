@@ -12,29 +12,42 @@
     </header>
     <ul class="task-panel-children__list">
       <li v-for="child in progress.children" :key="child.id">
-        <a
+        <!-- DEV-1063: a child in another repo (repo:ID) opens its own LoTaR, when it has a link. -->
+        <component
+          :is="external(child) && !child.url ? 'span' : 'a'"
           class="task-panel-children__row"
-          :class="{ 'task-panel-children__row--done': child.done }"
-          :href="`/task/${encodeURIComponent(child.id)}`"
-          @click="open($event, child.id)"
+          :class="{
+            'task-panel-children__row--done': child.done,
+            'task-panel-children__row--unresolved': child.unresolved,
+          }"
+          :href="external(child) ? child.url : `/task/${encodeURIComponent(child.id)}`"
+          :target="external(child) && child.url ? '_blank' : undefined"
+          :rel="external(child) && child.url ? 'noopener noreferrer' : undefined"
+          :title="child.unresolved"
+          @click="external(child) || open($event, child.id)"
         >
           <span class="task-panel-children__id">{{ child.id }}</span>
-          <span class="task-panel-children__status">{{ child.status }}</span>
-          <span class="task-panel-children__title">{{ child.title }}</span>
-        </a>
+          <span class="task-panel-children__status">{{ child.unresolved ? 'unresolved' : child.status }}</span>
+          <span class="task-panel-children__title">{{ child.unresolved || child.title }}</span>
+        </component>
       </li>
     </ul>
   </section>
 </template>
 
 <script setup lang="ts">
-import type { ChildProgress } from '../../api/types'
+import type { ChildProgress, ChildStatus } from '../../api/types'
+import { crossRepoReference } from '../../utils/relationships'
 import { useTaskPanelController } from '../../composables/useTaskPanelController'
 
 /** DEV-1061: a parent's children with their status; a child opens on click. */
 defineProps<{ progress: ChildProgress }>()
 
 const { navigateTask } = useTaskPanelController()
+
+function external(child: ChildStatus) {
+  return crossRepoReference(child.id)
+}
 
 function open(event: MouseEvent, id: string) {
   if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -67,17 +80,25 @@ function open(event: MouseEvent, id: string) {
   font-variant-numeric: tabular-nums;
 }
 
+/* One grid for all rows, so IDs of different lengths (repo:ID, DEV-1063) keep the columns aligned. */
 .task-panel-children__list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 7.5rem) minmax(0, 1fr);
+}
+
+.task-panel-children__list > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 .task-panel-children__row {
   display: grid;
-  grid-template-columns: max-content 7.5rem minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   gap: var(--space-2, 0.5rem);
   align-items: baseline;
   padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
@@ -106,6 +127,10 @@ function open(event: MouseEvent, id: string) {
 
 .task-panel-children__row--done .task-panel-children__status {
   color: var(--color-success-strong);
+}
+
+.task-panel-children__row--unresolved .task-panel-children__status {
+  color: var(--color-warning-strong);
 }
 
 .task-panel-children__title {

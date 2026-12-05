@@ -84,6 +84,7 @@ mod dev102_noop_rest_test;
 mod dev102_sprint_noop_test;
 mod dev1049_no_stray_project_config_test;
 mod dev1061_epic_progress_test;
+mod dev1063_cross_repo_epic_test;
 mod dev111_sprint_default_durations_test;
 mod dev152_retired_agent_automation_test;
 mod dev153_worktree_settings_test;
