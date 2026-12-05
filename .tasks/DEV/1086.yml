@@ -1,19 +1,72 @@
 title: 'Rust tests: shrink the serial wall-clock group and cut built-in waits'
-status: Todo
+status: InProgress
 priority: High
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T01:09:59.903289+00:00
-modified: 2026-12-06T01:10:00.788592+00:00
+modified: 2026-12-06T04:38:59.115840+00:00
+relationships:
+  related:
+  - DEV-741
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A414bba6a1d0d94dd275f45e0cd018f1b8eae42ffdbe7ba3cafd07d1ac370e82d
 description: |-
   Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
   Found (9 merge-run junit reports 2026-12-05): full nextest run 245-285 s idle; parallel tests done at 123-145 s, then the serial wall-clock group (178 tests, 282 s) runs alone. .config/nextest.toml puts three whole modules there: agent_automation_integration_test (64 tests, 86 s), agent_safety_test (45, 68 s), dev605_merge_without_agent_test (31, 68 s); 72 of those 140 take under 1 s.
   Do: keep only tests that really wait on timers in the group (per-test filters). Cut waits: dev510_t3_session_test.rs:241 take_over uses harness(0, 30), a 30 s fake t3 sleep (34.7 s test); memory_gate.rs:844 writes HISTORY_LIMIT=1000 entries with an atomic rewrite each (make the limit a parameter, 19.7 s); dev15_relationship_cases.rs:1523 relationship_history_stays_under_200_kb_after_500_links (39.8 s, ~100 links show the same growth). Run performance_test.rs only in the perf profile (34 s CPU; with budgets off it only checks list works on big data).
   Done: full run about 140 s idle, no test lost except the perf move.
+
+  ## Done when
+  - [ ] `.config/nextest.toml` wall-clock group names tests one by one, no whole module of agent_automation_integration_test, agent_safety_test or dev605_merge_without_agent_test. A test stays when it waits with a budget load can blow (seconds: a 15 s worker wait, a 3 s failure window, a fixed sleep before an assertion) or flaked under load before (DEV-741..773); a wait that only catches a hang (120 s, 300 s, 60 s) doesn't keep it. When in doubt, it stays.
+  - [ ] dev510 take-over test that can't list threads no longer waits lotar's 30 s thread lookup (a test-only override, as the other `LOTAR_TEST_*_MS`); same assertions.
+  - [ ] memory_gate history test passes its limit as a parameter (10, not 1000); same assertions.
+  - [ ] Relationship history test uses 100 links with a proportional size cap (40 KB) and still checks each entry records only the added link.
+  - [ ] `performance_test` runs only in the perf profile (`npm run test:rust:perf` unchanged); default and gitless profiles leave it out; docs say so.
+  - [ ] No other test is dropped: default profile count = before minus performance_test's 19.
+  - [ ] Targeted runs of the changed tests and the moved modules pass; one full nextest run timed for the hand-off ("Report before/after wall time of the full run"), before = 245-285 s from the 9 merge reports. If the full run misses ~140 s, the hand-off says by how much and why; a test that fails under load goes back into the group.
 history:
 - at: 2026-12-06T01:10:00.788592+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T04:28:22.570004+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T04:28:23.909893+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A414bba6a1d0d94dd275f45e0cd018f1b8eae42ffdbe7ba3cafd07d1ac370e82d
+- at: 2026-12-06T04:38:58.628239+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
+      Found (9 merge-run junit reports 2026-12-05): full nextest run 245-285 s idle; parallel tests done at 123-145 s, then the serial wall-clock group (178 tests, 282 s) runs alone. .config/nextest.toml puts three whole modules there: agent_automation_integration_test (64 tests, 86 s), agent_safety_test (45, 68 s), dev605_merge_without_agent_test (31, 68 s); 72 of those 140 take under 1 s.
+      Do: keep only tests that really wait on timers in the group (per-test filters). Cut waits: dev510_t3_session_test.rs:241 take_over uses harness(0, 30), a 30 s fake t3 sleep (34.7 s test); memory_gate.rs:844 writes HISTORY_LIMIT=1000 entries with an atomic rewrite each (make the limit a parameter, 19.7 s); dev15_relationship_cases.rs:1523 relationship_history_stays_under_200_kb_after_500_links (39.8 s, ~100 links show the same growth). Run performance_test.rs only in the perf profile (34 s CPU; with budgets off it only checks list works on big data).
+      Done: full run about 140 s idle, no test lost except the perf move.
+    new: |-
+      Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
+      Found (9 merge-run junit reports 2026-12-05): full nextest run 245-285 s idle; parallel tests done at 123-145 s, then the serial wall-clock group (178 tests, 282 s) runs alone. .config/nextest.toml puts three whole modules there: agent_automation_integration_test (64 tests, 86 s), agent_safety_test (45, 68 s), dev605_merge_without_agent_test (31, 68 s); 72 of those 140 take under 1 s.
+      Do: keep only tests that really wait on timers in the group (per-test filters). Cut waits: dev510_t3_session_test.rs:241 take_over uses harness(0, 30), a 30 s fake t3 sleep (34.7 s test); memory_gate.rs:844 writes HISTORY_LIMIT=1000 entries with an atomic rewrite each (make the limit a parameter, 19.7 s); dev15_relationship_cases.rs:1523 relationship_history_stays_under_200_kb_after_500_links (39.8 s, ~100 links show the same growth). Run performance_test.rs only in the perf profile (34 s CPU; with budgets off it only checks list works on big data).
+      Done: full run about 140 s idle, no test lost except the perf move.
+
+      ## Done when
+      - [ ] `.config/nextest.toml` wall-clock group names tests one by one, no whole module of agent_automation_integration_test, agent_safety_test or dev605_merge_without_agent_test. A test stays when it waits with a budget load can blow (seconds: a 15 s worker wait, a 3 s failure window, a fixed sleep before an assertion) or flaked under load before (DEV-741..773); a wait that only catches a hang (120 s, 300 s, 60 s) doesn't keep it. When in doubt, it stays.
+      - [ ] dev510 take-over test that can't list threads no longer waits lotar's 30 s thread lookup (a test-only override, as the other `LOTAR_TEST_*_MS`); same assertions.
+      - [ ] memory_gate history test passes its limit as a parameter (10, not 1000); same assertions.
+      - [ ] Relationship history test uses 100 links with a proportional size cap (40 KB) and still checks each entry records only the added link.
+      - [ ] `performance_test` runs only in the perf profile (`npm run test:rust:perf` unchanged); default and gitless profiles leave it out; docs say so.
+      - [ ] No other test is dropped: default profile count = before minus performance_test's 19.
+      - [ ] Targeted runs of the changed tests and the moved modules pass; one full nextest run timed for the hand-off ("Report before/after wall time of the full run"), before = 245-285 s from the 9 merge reports. If the full run misses ~140 s, the hand-off says by how much and why; a test that fails under load goes back into the group.
+- at: 2026-12-06T04:38:59.115840+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-741"]}'

@@ -456,6 +456,12 @@ impl AgentLogService {
     /// in full is read again on the next list. A list re-read every log in full on every request, slow on a busy
     /// machine with many logs.
     pub fn load_job_summaries(workspace_root: &Path, logs_dir: &str) -> Vec<SavedJob> {
+        Self::summaries_read_with(workspace_root, logs_dir, read_log)
+    }
+
+    /// [`Self::load_job_summaries`] with `read` reading each log, so a test can fail a read without changing the
+    /// log's metadata (DEV-1043).
+    fn summaries_read_with(workspace_root: &Path, logs_dir: &str, read: impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Vec<SavedJob> {
         let dir = resolve_logs_dir(workspace_root, logs_dir);
         let Ok(entries) = fs::read_dir(&dir) else {
             return Vec::new();
@@ -472,7 +478,7 @@ impl AgentLogService {
             let job = match fresh {
                 Some(job) => job,
                 None => {
-                    let (job, whole) = read_log(&path);
+                    let (job, whole) = read(&path);
                     let job = job.map(SavedJob::for_list);
                     if whole {
                         cache.insert(path.clone(), (stamp, job.clone()));
@@ -937,7 +943,6 @@ mod tests {
     }
 
     /// A job log with one message, as [`AgentLogService::load_job_summaries`] reads it.
-    #[cfg(unix)]
     fn log_with_message(message: &str) -> String {
         format!(
             "{{\"type\":\"header\",\"job_id\":\"job-a\",\"ticket_id\":\"T-1\",\"runner\":\"claude\",\"created_at\":\"2026-01-01T00:00:00Z\"}}\n\
@@ -945,7 +950,6 @@ mod tests {
         )
     }
 
-    #[cfg(unix)]
     fn listed_message(root: &Path) -> Option<String> {
         let jobs = AgentLogService::load_job_summaries(root, "logs");
         jobs.into_iter().find(|job| job.header.job_id == "job-a")?.events.last()?.message.clone()
@@ -991,6 +995,22 @@ mod tests {
         assert_eq!(listed_message(root), None);
 
         fs::set_permissions(&log, readable).unwrap();
+        assert_eq!(listed_message(root).as_deref(), Some("hello"));
+    }
+
+    /// A read that fails without changing the log, such as too many open files on a busy machine, isn't kept:
+    /// the next list reads the log again (DEV-1043).
+    #[test]
+    fn job_summaries_read_a_log_again_after_a_failed_read() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        let logs = root.join("logs");
+        fs::create_dir_all(&logs).unwrap();
+        fs::write(logs.join("job-a.jsonl"), log_with_message("hello")).unwrap();
+
+        let failed = AgentLogService::summaries_read_with(root, "logs", |_| (None, false));
+        assert!(failed.is_empty());
+
         assert_eq!(listed_message(root).as_deref(), Some("hello"));
     }
 

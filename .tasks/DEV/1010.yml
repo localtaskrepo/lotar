@@ -5,15 +5,17 @@ type: Feature
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T23:13:23.225261+00:00
-modified: 2026-12-06T03:44:21.126043+00:00
+modified: 2026-12-06T03:58:50.430500+00:00
 relationships:
   depends_on:
   - DEV-987
+  - DEV-1072
   related:
   - DEV-987
   - DEV-970
   - DEV-949
   - DEV-1085
+  - DEV-1037
 comments:
 - date: 2026-12-05T18:36:03.686820+00:00
   author: claude
@@ -152,6 +154,34 @@ comments:
 - date: 2026-12-06T03:44:21.126043+00:00
   author: automation
   text: Waited 157 min for the machine's check lock, held by lotar's merge checks of QIS-291 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-291 (pid 95057), since 22:38 UTC; the merge agent starts now.
+- date: 2026-12-06T03:51:50.453493+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `b24776122` is on `main` and `origin/main`.
+
+    - `main` had moved on (`81d6ddd7e`, DEV-1037 and DEV-970 changed agent job code), so I rebased again without conflicts and got `4c19f33ce`.
+    - Ran `npm ci`, then the full checks on the rebased commit, and all passed: `lint:agent`, `test:agent` (nextest 2911 tests, vitest 1692) and `smoke` (421 tests).
+    - `git merge --ff-only` worked; the pending `.tasks` ticket edits were amended into the commit, giving `b24776122`.
+    - No rules or config files changed, so `lotar trust` wasn't needed.
+    - The main checkout was clean and this was the only unpushed commit, so I pushed it (the pre-push hook passed).
+  report:
+    commits:
+    - hash: b24776122
+      what: 'DEV-1010 Agent queue: hold Claude jobs by quota function'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T03:52:01.157241+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-1010` is in `main` already.
+- date: 2026-12-06T03:58:50.430500+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://standards.pyxzl.net/task/STD-502
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A5e3e5df9240af0b7ec143e4c597e045dd8cf3b4a169c7a3e95a1d7b9ad5c767b
@@ -180,8 +210,7 @@ description: |-
   - [ ] Record the first released CLI version supporting the command for standards consumers.
 tags:
 - finance
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-12-02T23:13:24.706588+00:00
   actor: codex
@@ -402,6 +431,34 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1085"]}'
 - at: 2026-12-06T03:44:21.126043+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T03:51:50.453493+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T03:51:50.928854+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-06T03:51:56.255584+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: finance, review-returned, review-returned-twice
+    new: finance, live-pending
+- at: 2026-12-06T03:52:01.157241+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T03:58:44.366921+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T03:58:50.430500+00:00
   actor: automation
   changes:
   - field: comment_added

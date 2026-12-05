@@ -1,0 +1,25 @@
+title: 'Agent queue: after a usage_fallback entry hits its usage limit, the retry skips every entry until that one resets'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T04:15:55.660880+00:00
+modified: 2026-12-06T04:15:57.418739+00:00
+relationships:
+  related:
+  - DEV-1085
+description: |-
+  Found in the review of DEV-1085. A job on a fallback that stops on that provider's usage limit retries with `fallback_not_before` set to that provider's reset. `entry_route` (`agent_queue_service.rs:2265`) and `process_pending_queue` (`agent_job_service.rs:8539`) then allow no fallback at all until then, so with `usage_fallback: [gemini, codex]` a job that hit Gemini's limit waits on its held own provider instead of moving to Codex. The ticket asked: "A held fallback is skipped instead of making the job wait, unless every entry is held or full."
+
+  ## Done when
+  - [ ] After a fallback entry's usage limit, the retry skips only that entry (its provider) until its reset; later entries that are neither held nor full still take the job.
+  - [ ] A test covers a two-entry list where the first entry hit its limit.
+tags:
+- agent-jobs
+history:
+- at: 2026-12-06T04:15:57.418739+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

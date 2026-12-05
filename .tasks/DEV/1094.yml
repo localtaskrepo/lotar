@@ -1,0 +1,28 @@
+title: 'Test: ${{agent.provider}} after a usage fallback, and a manual job''s empty profile, in job rules'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T04:57:22.410960+00:00
+modified: 2026-12-06T04:57:24.622973+00:00
+relationships:
+  related:
+  - standards:STD-624
+description: |-
+  From standards STD-624 (owner 2026-12-05, STD-619: move the lotar-worker tests out of standards' scripts/automation.test.ts). Standards' rules depend on two job-rule contracts no lotar test pins down; standards now checks only its side in the simulator.
+
+  Found: dev584_usage_limit_pause_test.rs covers pauses on t3 usage and rate limits and job_paused vs job_failed rules; dev503_harness_jobs_test.rs covers usage_fallback dispatch (t3_usage_hold_dispatches_the_same_work_on_its_fallback). Not covered:
+  1. A job_completed rule action `set: { assignee: "@review-after-${{agent.provider}}" }` gets the provider the job actually ran on: `codex` when the profile is `claudeAgent` with `usage_fallback: { provider: codex }` and Claude is held; `claude` otherwise. The assigned profile then queues and waits for its own provider's hold (standards: Fix done: review on the other provider, STD-418).
+  2. A manual `lotar agent run <ID> <prompt> --runner t3 --provider claudeAgent --model ...` job (no --agent) runs rules with `${{agent.profile}}` empty, and `lotar --format json agent list-jobs` shows no `agent` for it (standards' repos.ts --review-author ignores such a job).
+
+  ## Done when
+  - [ ] An integration test in crates/lotar-lib/tests (no fixed sleeps) runs a fix job held to its usage fallback and asserts the job_completed rule's templated assignee is `@review-after-codex`, and without the hold `@review-after-claude`.
+  - [ ] A test asserts a job started without --agent expands `${{agent.profile}}` to an empty string in a run action and has no `agent` field in list-jobs json.
+  - [ ] If either behaviour differs, the help (docs/help/automation.md placeholders) says what it is and standards STD-624 gets a comment.
+history:
+- at: 2026-12-06T04:57:24.622973+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

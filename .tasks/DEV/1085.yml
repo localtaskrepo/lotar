@@ -1,21 +1,76 @@
 title: 'Agent queue: usage_fallback as an ordered provider list, also used when a provider''s slots are full'
-status: Todo
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T01:09:05.502804+00:00
-modified: 2026-12-06T01:09:51.465409+00:00
+modified: 2026-12-06T04:16:46.823366+00:00
 relationships:
   related:
   - DEV-1010
   - DEV-1046
   - DEV-986
   - DEV-987
+  - DEV-1091
+  - DEV-1092
 comments:
 - date: 2026-12-06T01:09:51.465409+00:00
   author: claude
   text: 'Also needed (from STD-491): today `usage_fallback` on a headless profile may only name the other of claude/codex, and lotar rejects it on an antigravity profile ("usage_fallback requires the t3, claude or codex runner", agent_job_service.rs). The list must allow any runner, Gemini (antigravity) included, both as an entry and as the profile''s own runner.'
+- date: 2026-12-06T04:12:34.414779+00:00
+  author: claude
+  text: |-
+    `usage_fallback` is now an ordered list, and jobs also move to it when their provider has no free slot.
+
+    - Config: one entry or a list; `runner` works in place of `provider`. Any headless runner (claude, codex, antigravity, …) may be the profile's runner or an entry; `command` profiles, empty lists and non-headless entries are refused at load.
+    - Dispatch (queue worker and `lotar serve`): the job leaves its provider when it's held or full, and takes the first entry that is neither held nor full and isn't its own provider. All skipped: it waits and starts on whichever frees first.
+    - Reviews keep the one-day rule for holds but move on full slots.
+    - `waits_for` ends with `; usage_fallback skipped <entry> <why>, …`; the job log says `Runs on @x's usage fallback, P with M, …: <why>; skipped …`.
+    - Tests: list parsing, headless validation, first free entry on a hold, next entry on full slots.
+    - Docs: `docs/help/agent.md` (Provider usage holds, Quota function holds, Provider gate), `docs/help/config-reference.md` (new `usage_fallback` key).
+    - Limit: the in-process registry's wait reason (`AgentJobService::waiting_reason`) doesn't list skipped entries.
+    - Outside this repo: standards `scripts/repos.ts` `profileProviders` reads only the one-entry form.
+  report:
+    commits:
+    - hash: a9c7bba9b
+      what: usage_fallback list, full-slot move, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 464 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test|dev584_usage_limit_pause_test/)'
+      result: passed
+      reason: 100 tests
+    - command: cargo nextest run -p lotar-core -E 'test(usage_fallback_is_one_entry)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge a9c7bba9b; optionally teach standards scripts/repos.ts profileProviders the list form
+- date: 2026-12-06T04:16:38.392333+00:00
+  author: claude
+  text: |-
+    Review: passed. `a9c7bba9b` does what "Done when" asks; three minor gaps filed as tickets.
+
+    - Read: the diff of `main..HEAD` (one commit, no rework branch), the ticket and its fix comment, DEV-986/987/1010, AGENTS.md, and the standards `configs/lotar/agents.yml` and `scripts/repos.ts`.
+    - Config: the one-entry form and lists both parse (`AgentUsageFallbacks`, untagged), and `runner` is an alias. The live DEV backlog config (standards one-entry form with YAML anchors) loads with this build. `./target/debug/lotar agent queue` shows 27 entries like `waiting for a free claude slot (20 of … 20 running); usage_fallback skipped codex (gpt-6.2-sol) held until 2026-12-10T10:13:23+00:00`.
+    - Dispatch: `provider_fallback` handles held or full (own provider first, then entries in list order, skipping its own provider, held/login/function-held and full entries). The queue worker (`dequeue_startable`) and `lotar serve` (`process_pending_queue`) both pass the slot ledger, and an explicit `--provider` still keeps the job where it is. Reviews keep the one-day rule for holds and move on full slots, as the owner's words say.
+    - Tests: `dev1085_a_held_providers_job_takes_the_first_free_fallback_entry` covers held → Gemini → Codex → all held waits, then whichever frees first. `dev1085_a_full_providers_job_takes_the_next_entry_with_a_free_slot` covers the full-slot case. The earlier gate tests were moved to the `review` profile, which has no fallback, so they still test waiting.
+    - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent -p lotar-core` passed 664/664. `cargo nextest run -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test|dev584_usage_limit_pause_test|dev987|dev986|dev1010/)'` passed 101/101. `npm run lint` passed. Smoke and the full suites didn't run; the merge runs them.
+    - UI: there's no UI change (no pages, components or styles), so I did no screenshot review.
+    - Minor, filed:
+      - [DEV-1091](https://lotar.pyxzl.net/task/DEV-1091): `AgentJobService::waiting_reason` (automation's "Agent job … is queued" note) doesn't name the skipped entries. The fix agent noted this as a limit.
+      - [DEV-1092](https://lotar.pyxzl.net/task/DEV-1092): after a fallback entry hits its usage limit, `fallback_not_before` blocks every entry until that one resets, not only that entry.
+      - [STD-630](https://standards.pyxzl.net/task/STD-630): `scripts/repos.ts` `profileProviders` reads only the one-entry form.
+    - Housekeeping: I filed the STD ticket as DEV-1093 by mistake (`LOTAR_TASKS_DIR` won), then removed its link and soft-deleted it.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d88495c98b6e0ded4f80aeefc313544f522de6a8c99f694f31f64d8f22c3b2
 description: |-
   A job should never wait because one provider is unavailable while another has room. Today `usage_fallback` names one provider and only applies while the profile's provider is held for usage. Owner 2026-12-05 (staff thread): "we should try not to block any steps just because one provider isn't available. We want to fallback to other providers, for any of the tasks we're running."
 
@@ -41,6 +96,12 @@ description: |-
   - [ ] docs/help/agent.md (Provider usage holds, Provider gate) and config-reference describe the list.
   - [ ] Tests cover the hold, full-slot and all-held cases.
 
+  - [ ] Any headless runner (claude, codex, gemini, antigravity, ...) may have the list and may be an entry, as `{runner: antigravity, model: ...}` (comment 1, STD-491); `runner` is another name for `provider` in an entry. A t3 profile's entries name T3 provider instances.
+  - [ ] Which wins: the profile's own provider first, then the entries in list order. An entry on the profile's own provider is skipped. A run's own `--provider` keeps the job on it (no fallback), as today.
+  - [ ] An entry is skipped when a usage or login hold (also one for the job's quota function, DEV-1010) holds its provider, or its provider has no free `provider_gate` slot. Every entry skipped: the job waits on its own provider and starts on whichever provider frees first.
+  - [ ] Reviews: holds as today (they move only for a hold ending more than a day out). Full slots: reviews move too, by the owner's "for any of the tasks we're running".
+  - [ ] A waiting job's `waits_for` names each entry and why it was skipped; the job log's note names the chosen entry and why the profile's provider and the earlier entries were skipped.
+
   Related: DEV-986 (review fallback), DEV-987 (provider gate), DEV-1010, DEV-1046 (Gemini starts hang; Gemini as a fallback needs it).
 tags:
 - agent-jobs
@@ -59,3 +120,122 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T04:01:17.796131+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T04:01:19.128621+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d88495c98b6e0ded4f80aeefc313544f522de6a8c99f694f31f64d8f22c3b2
+- at: 2026-12-06T04:02:49.358207+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      A job should never wait because one provider is unavailable while another has room. Today `usage_fallback` names one provider and only applies while the profile's provider is held for usage. Owner 2026-12-05 (staff thread): "we should try not to block any steps just because one provider isn't available. We want to fallback to other providers, for any of the tasks we're running."
+
+      ## Context (2026-12-05 ~12:30 PST)
+
+      - Codex is held until 2026-12-10 (seven_day 100%). Every fix profile's `usage_fallback` is Codex, so it does nothing while Codex is held. `@triage-codex` (the failed-triage retry) would wait until then.
+      - Claude: 20 of 20 slots taken (`agent.provider_gate.max_parallel_jobs: 20`), about 95 jobs queued across DEV, STD, QIS and LOCA, all `waiting for a free claude slot`.
+      - Gemini (antigravity) is at 38% of its seven-day window and runs nothing: Gemini reviews were paused because of DEV-1046.
+
+      ## Wanted
+
+      - `usage_fallback` takes an ordered list of `{provider, model}` (or `{runner, model}` for headless profiles); the single-object form stays valid as a one-entry list.
+      - A queued job moves to the first entry whose provider is neither held nor out of free `provider_gate` slots, when its own provider is held **or** has no free slot. It keeps its place, prompt, priority and attempts, as the single fallback does now.
+      - A held fallback is skipped instead of making the job wait, unless every entry is held or full.
+      - Reviews keep their current rule (they wait for a hold that ends within a day) for holds; for full slots, say in the docs whether they wait or move.
+      - `waits_for` and the job log name the chosen fallback and why the earlier entries were skipped.
+
+      ## Done when
+
+      - [ ] A profile with `usage_fallback: [gemini, codex]` and its own provider held runs on Gemini; with Gemini also held, on Codex; with all held, it waits for the earliest reset.
+      - [ ] A job whose provider has no free slot runs on the next entry with a free slot.
+      - [ ] The one-object form still works (existing configs in standards `configs/lotar/agents.yml`).
+      - [ ] docs/help/agent.md (Provider usage holds, Provider gate) and config-reference describe the list.
+      - [ ] Tests cover the hold, full-slot and all-held cases.
+
+      Related: DEV-986 (review fallback), DEV-987 (provider gate), DEV-1010, DEV-1046 (Gemini starts hang; Gemini as a fallback needs it).
+    new: |-
+      A job should never wait because one provider is unavailable while another has room. Today `usage_fallback` names one provider and only applies while the profile's provider is held for usage. Owner 2026-12-05 (staff thread): "we should try not to block any steps just because one provider isn't available. We want to fallback to other providers, for any of the tasks we're running."
+
+      ## Context (2026-12-05 ~12:30 PST)
+
+      - Codex is held until 2026-12-10 (seven_day 100%). Every fix profile's `usage_fallback` is Codex, so it does nothing while Codex is held. `@triage-codex` (the failed-triage retry) would wait until then.
+      - Claude: 20 of 20 slots taken (`agent.provider_gate.max_parallel_jobs: 20`), about 95 jobs queued across DEV, STD, QIS and LOCA, all `waiting for a free claude slot`.
+      - Gemini (antigravity) is at 38% of its seven-day window and runs nothing: Gemini reviews were paused because of DEV-1046.
+
+      ## Wanted
+
+      - `usage_fallback` takes an ordered list of `{provider, model}` (or `{runner, model}` for headless profiles); the single-object form stays valid as a one-entry list.
+      - A queued job moves to the first entry whose provider is neither held nor out of free `provider_gate` slots, when its own provider is held **or** has no free slot. It keeps its place, prompt, priority and attempts, as the single fallback does now.
+      - A held fallback is skipped instead of making the job wait, unless every entry is held or full.
+      - Reviews keep their current rule (they wait for a hold that ends within a day) for holds; for full slots, say in the docs whether they wait or move.
+      - `waits_for` and the job log name the chosen fallback and why the earlier entries were skipped.
+
+      ## Done when
+
+      - [ ] A profile with `usage_fallback: [gemini, codex]` and its own provider held runs on Gemini; with Gemini also held, on Codex; with all held, it waits for the earliest reset.
+      - [ ] A job whose provider has no free slot runs on the next entry with a free slot.
+      - [ ] The one-object form still works (existing configs in standards `configs/lotar/agents.yml`).
+      - [ ] docs/help/agent.md (Provider usage holds, Provider gate) and config-reference describe the list.
+      - [ ] Tests cover the hold, full-slot and all-held cases.
+
+      - [ ] Any headless runner (claude, codex, gemini, antigravity, ...) may have the list and may be an entry, as `{runner: antigravity, model: ...}` (comment 1, STD-491); `runner` is another name for `provider` in an entry. A t3 profile's entries name T3 provider instances.
+      - [ ] Which wins: the profile's own provider first, then the entries in list order. An entry on the profile's own provider is skipped. A run's own `--provider` keeps the job on it (no fallback), as today.
+      - [ ] An entry is skipped when a usage or login hold (also one for the job's quota function, DEV-1010) holds its provider, or its provider has no free `provider_gate` slot. Every entry skipped: the job waits on its own provider and starts on whichever provider frees first.
+      - [ ] Reviews: holds as today (they move only for a hold ending more than a day out). Full slots: reviews move too, by the owner's "for any of the tasks we're running".
+      - [ ] A waiting job's `waits_for` names each entry and why it was skipped; the job log's note names the chosen entry and why the profile's provider and the earlier entries were skipped.
+
+      Related: DEV-986 (review fallback), DEV-987 (provider gate), DEV-1010, DEV-1046 (Gemini starts hang; Gemini as a fallback needs it).
+- at: 2026-12-06T04:12:34.414779+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T04:12:46.919407+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T04:15:54.053538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1091"]}'
+- at: 2026-12-06T04:15:56.418994+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1092"]}'
+- at: 2026-12-06T04:16:04.157512+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1093"]}'
+- at: 2026-12-06T04:16:27.440602+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-1093"]}'
+- at: 2026-12-06T04:16:38.392333+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T04:16:46.823366+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'

@@ -1,0 +1,25 @@
+title: 'Agent queue: the in-process wait reason doesn''t name skipped usage_fallback entries'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T04:15:52.788245+00:00
+modified: 2026-12-06T04:15:55.067803+00:00
+relationships:
+  related:
+  - DEV-1085
+description: |-
+  Found in the review of DEV-1085. The shared queue's `waits_for` ends with `; usage_fallback skipped <entry> <why>, …`, but `AgentJobService::waiting_reason` (`crates/lotar-agent/src/services/agent_job_service.rs:935`), which feeds automation's "Agent job X is queued: <reason>" note (`automation_service.rs:3366`, `:3441`), doesn't list the skipped entries. The fix agent named this as a limit.
+
+  ## Done when
+  - [ ] A job in `lotar serve`'s in-process queue whose provider is held or full and whose usage_fallback entries are all skipped gets a wait reason that names each entry and why, as `waits_for` does.
+  - [ ] A test covers it.
+tags:
+- agent-jobs
+history:
+- at: 2026-12-06T04:15:55.067803+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

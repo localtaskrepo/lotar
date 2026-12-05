@@ -1,0 +1,49 @@
+title: repos.ts profileProviders reads only the one-entry usage_fallback form
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T04:16:03.021723+00:00
+modified: 2026-12-06T04:16:27.442880+00:00
+deleted_at: 2026-12-06T04:16:28.071475+00:00
+relationships:
+  related:
+  - lotar:DEV-1085
+description: |-
+  Found in the review of lotar DEV-1085, which lets `usage_fallback` be an ordered list (`- provider: gemini` …, `runner` as another name for `provider`). `profileProviders` in `scripts/repos.ts:2820` matches only `usage_fallback:` followed by an indented `provider:` line (or an alias), so a profile with the list form in `configs/lotar/agents.yml` would have its fallback providers missed.
+
+  ## Done when
+  - [ ] `profileProviders` reads every entry of a list-form `usage_fallback`, and `runner:` as well as `provider:`; the one-entry form and aliases still work.
+  - [ ] A test covers both forms.
+history:
+- at: 2026-12-06T04:16:04.158102+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1085"]}'
+- at: 2026-12-06T04:16:04.696388+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T04:16:14.418803+00:00
+  actor: claude
+  changes:
+  - field: deleted
+    new: 2026-12-06T04:16:14.418803+00:00
+- at: 2026-12-06T04:16:26.934514+00:00
+  actor: claude
+  changes:
+  - field: restored
+    old: 2026-12-06T04:16:14.418803+00:00
+- at: 2026-12-06T04:16:27.442880+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-1085"]}'
+- at: 2026-12-06T04:16:28.071475+00:00
+  actor: claude
+  changes:
+  - field: deleted
+    new: 2026-12-06T04:16:28.071475+00:00
