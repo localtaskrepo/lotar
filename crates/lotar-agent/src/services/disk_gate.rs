@@ -408,7 +408,9 @@ struct Free {
 /// On macOS the space available for important use, which counts purgeable
 /// space (local Time Machine snapshots, caches) that macOS frees by itself
 /// when space runs short (DEV-937); statvfs's available space elsewhere, or
-/// when macOS gives no such reading. `LOTAR_DISK_FREE_GB` replaces the
+/// when macOS gives no such reading. On a volume with a quota, important use
+/// reports its APFS container's free space, so there the reading is at most
+/// statvfs's, which counts the quota (DEV-1041). `LOTAR_DISK_FREE_GB` replaces the
 /// reading, for tests: free GB, as `12.5`.
 fn read_free(volume: &Path) -> Result<Free, String> {
     if let Ok(fake) = std::env::var("LOTAR_DISK_FREE_GB") {
@@ -421,16 +423,27 @@ fn read_free(volume: &Path) -> Result<Free, String> {
 fn read_volume(volume: &Path) -> Result<Free, String> {
     // The volume folder may not exist yet: its nearest existing parent is on the same disk.
     let existing = volume.ancestors().find(|dir| dir.is_dir()).unwrap_or(volume);
+    let statvfs = fs2::available_space(existing).map_err(|err| format!("free space of {}: {err}", existing.display()))?;
     #[cfg(target_os = "macos")]
-    if let Some(bytes) = important_usage::available(existing) {
-        return Ok(Free { bytes, reading: IMPORTANT_USAGE });
+    if let Some(important) = important_usage::available(existing) {
+        return Ok(choose(important, statvfs, important_usage::has_quota(existing)));
     }
-    let bytes = fs2::available_space(existing).map_err(|err| format!("free space of {}: {err}", existing.display()))?;
-    Ok(Free { bytes, reading: "statvfs" })
+    Ok(Free { bytes: statvfs, reading: "statvfs" })
 }
 
-#[cfg(target_os = "macos")]
 const IMPORTANT_USAGE: &str = "available for important use, purgeable included";
+
+/// The important-use reading, but never more than statvfs's on a volume with
+/// a quota: there important use counts the container's free space, not what
+/// the quota leaves.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn choose(important: u64, statvfs: u64, quota: bool) -> Free {
+    if quota && statvfs < important {
+        Free { bytes: statvfs, reading: "statvfs, the volume's quota" }
+    } else {
+        Free { bytes: important, reading: IMPORTANT_USAGE }
+    }
+}
 
 /// `NSURLVolumeAvailableCapacityForImportantUsageKey`, through CoreFoundation.
 #[cfg(target_os = "macos")]
@@ -476,6 +489,45 @@ mod important_usage {
             let read = CFGetTypeID(value) == CFNumberGetTypeID() && CFNumberGetValue(value, SINT64, (&raw mut bytes).cast()) != 0;
             CFRelease(value);
             if read { u64::try_from(bytes).ok() } else { None }
+        }
+    }
+
+    /// Whether the APFS volume holding `dir` has a quota
+    /// (`ATTR_VOL_QUOTA_SIZE`); `true` when that can't be read, so the
+    /// reading stays at most statvfs's.
+    pub fn has_quota(dir: &Path) -> bool {
+        quota_size(dir).is_none_or(|size| size > 0)
+    }
+
+    pub(super) fn quota_size(dir: &Path) -> Option<i64> {
+        #[repr(C, packed(4))]
+        struct Reply {
+            length: u32,
+            quota: libc::off_t,
+        }
+        let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+        // SAFETY: `fs` and `reply` are written by the kernel within the sizes
+        // passed; the mount point is NUL-terminated by statfs.
+        unsafe {
+            let mut fs: libc::statfs = std::mem::zeroed();
+            if libc::statfs(path.as_ptr(), &raw mut fs) != 0 {
+                return None;
+            }
+            let mut request = libc::attrlist {
+                bitmapcount: libc::ATTR_BIT_MAP_COUNT,
+                reserved: 0,
+                commonattr: 0,
+                volattr: libc::ATTR_VOL_INFO | libc::ATTR_VOL_QUOTA_SIZE,
+                dirattr: 0,
+                fileattr: 0,
+                forkattr: 0,
+            };
+            let mut reply: Reply = std::mem::zeroed();
+            let read = libc::getattrlist(fs.f_mntonname.as_ptr(), (&raw mut request).cast(), (&raw mut reply).cast(), std::mem::size_of::<Reply>(), 0);
+            if read != 0 || (reply.length as usize) < std::mem::size_of::<Reply>() {
+                return None;
+            }
+            Some(reply.quota)
         }
     }
 }
@@ -560,6 +612,25 @@ mod tests {
             assert!(free.bytes.abs_diff(statvfs) < 1 << 30, "{free:?}, statvfs {statvfs}");
         }
         assert_eq!(read_free(dir.path()).unwrap().reading, "LOTAR_DISK_FREE_GB");
+    }
+
+    /// A full quota volume holds jobs; purgeable space on one without a quota
+    /// still counts (DEV-937).
+    #[test]
+    fn on_a_quota_volume_the_reading_is_at_most_statvfs() {
+        let gib = 1u64 << 30;
+        let quota = choose(182 * gib, 2 * gib, true);
+        assert_eq!((quota.bytes, quota.reading), (2 * gib, "statvfs, the volume's quota"));
+        let snapshots = choose(182 * gib, 2 * gib, false);
+        assert_eq!((snapshots.bytes, snapshots.reading), (182 * gib, IMPORTANT_USAGE));
+        let tighter = choose(20 * gib, 25 * gib, true);
+        assert_eq!((tighter.bytes, tighter.reading), (20 * gib, IMPORTANT_USAGE));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_boot_volume_has_no_quota() {
+        assert_eq!(important_usage::quota_size(Path::new("/")), Some(0));
     }
 
     #[test]

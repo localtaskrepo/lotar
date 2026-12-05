@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T03:50:40.507697+00:00
-modified: 2026-12-05T04:26:46.922050+00:00
+modified: 2026-12-05T04:45:52.525578+00:00
 relationships:
+  depends_on:
+  - DEV-1044
   blocks:
   - DEV-1010
   related:
@@ -571,6 +573,38 @@ comments:
 - date: 2026-12-05T04:26:46.463203+00:00
   author: automation
   text: Waited 49 min for the machine's check lock, held by lotar's merge checks of DEV-962 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-962 (pid 73997), since 03:21 UTC; the merge agent starts now.
+- date: 2026-12-05T04:41:15.062384+00:00
+  author: claude
+  text: |-
+    Merged: `110707444` on main (fast-forward, `.tasks` amended in). Not pushed: the main checkout holds another session's uncommitted work.
+
+    - Rebase conflicts resolved, both sides kept:
+      - `agent_job_service.rs` `process_pending_queue`: main's `locked` filter and `mac_held`/`host_while_held` placement, plus DEV-987's provider slot reserved before the held try and released when the job doesn't start.
+      - `start_job_inner`: main's new memory-hold → agent host arm now also checks the provider slot first (host jobs count against the provider limit).
+      - `agent_queue_service.rs` `entries_wait_for`: DEV-977's busy-ticket wait before the slot checks, DEV-987's provider wait; `placement.name` from main. The memory-held listing names no host start while the provider is full.
+      - `dequeue_startable`: main's `memory_held` parameter kept; DEV-987's tests updated to the 3-arg call; `provider: None` added to main's new fixtures.
+      - DEV-771 listing test keeps DEV-987's expectation (a starting entry holds its slot).
+      - `config-reference.md`: both provider_gate lines plus main's `agent.hosts` line (with `repos`).
+    - Checks on `6a6079ab4` (now `110707444`): `npm ci`, `lint:agent`, `test:agent` (nextest 2849/2849), `smoke` (417/417) passed.
+    - No rules or config changed: no `lotar trust` needed.
+    - Not pushed: `git -C <root> status --short` lists `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts` (another session's work).
+  report:
+    commits:
+    - hash: '110707444'
+      what: DEV-987 provider gate, rebased onto main (DEV-977, DEV-978, DEV-961, DEV-966, DEV-962, DEV-996)
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Push main once the main checkout is clean (another session's view/components/QuestionPrompt.vue is uncommitted)
+- date: 2026-12-05T04:45:52.525578+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeffa743185c73bd3a45f2ecbac129b9676ea91af3558dddd74989be5d1e28255
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30476ffcbb289b7b7f99ab11f179ef04e8713420e44f388e1726d649ab05cfa6
@@ -594,9 +628,7 @@ description: |-
   - [x] A usage file that can't be read holds nothing.
   - [x] Tests: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude; a rejected or stale reading holds nothing.
 tags:
-- review-returned
-- review-returned-twice
-- merge-retried
+- live-pending
 history:
 - at: 2026-12-02T03:50:40.973604+00:00
   actor: claude
@@ -1115,3 +1147,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-962"]}'
+- at: 2026-12-05T04:41:15.062384+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T04:41:24.427733+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, merge-retried
+    new: live-pending
+- at: 2026-12-05T04:45:50.419149+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T04:45:52.525578+00:00
+  actor: automation
+  changes:
+  - field: comment_added
