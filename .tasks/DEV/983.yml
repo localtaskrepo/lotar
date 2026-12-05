@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-codex'
+assignee: '@fix'
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-05T06:47:38.895838+00:00
+modified: 2026-12-05T07:20:44.614517+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -16,6 +16,7 @@ relationships:
   - DEV-972
   - DEV-978
   - DEV-988
+  - DEV-998
 comments:
 - date: 2026-12-02T00:32:35.036902+00:00
   author: claude
@@ -1624,6 +1625,18 @@ comments:
 - date: 2026-12-05T06:47:38.895838+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-983 is assigned to @review-after-codex now.'
+- date: 2026-12-05T07:20:34.061240+00:00
+  author: claude
+  text: |-
+    Review: blocking. The fix works in its own tree, but on current `main` it doesn't build, and a resumed hosted review still loses its verdict.
+
+    - **Doesn't build on `main` (must fix):** `git merge-tree main HEAD` merges the Rust files cleanly, but `cargo nextest run -p lotar-agent` then fails with E0560 at `crates/lotar-agent/src/services/agent_job_service/hosted.rs:1817`. That line is a test from DEV-998 (`8bf56e788`) that still sets `ThreadSettings { …, lotar_mcp: false }`. `docs/help/agent.md` also conflicts with DEV-998/DEV-978 in the Agent hosts Tickets and Claude and Codex bullets. The claim in #171 that it "merges without conflicts" no longer holds. Fix: rebase on `main`, drop `lotar_mcp` from that test and resolve the docs bullets.
+    - **Resumed hosted job still loses its verdict (must fix):** a `claude`/`codex` job that lotar takes over after a restart runs through `resumed_on_host` and `Hosted::attach` (`agent_job_service.rs:2915`, `hosted.rs:362`). That job has no bridge, so it has no MCP tools and no CLI. `hosted.lost()` is `None`, so in `finish_on_host` `Exited(Some(0))` still counts as done and the ticket goes to the merge. That is the ticket's own Check ("lotar CLI or MCP is unavailable … or the job fails instead of completing"). Fix: in `finish_on_host`, fail a headless job that had no MCP connection (no bridge), or one that ended its turn after the break. Add a test next to `a_headless_job_whose_mcp_connection_broke_fails`.
+    - **Otherwise OK:** a new hosted job now always gets the MCP forward (`set_up` always gets `host_mcp_server`, see `agent_job_service.rs:4666`), and a broken forward turns `Exited(0)` into `Failed`. The docs match the code.
+    - **Reran on a scratch copy (`main` plus `ea4f98e1e`, with only line 1817 patched):** `cargo nextest run -p lotar-agent -E 'test(/hosted/) | test(/host/)'` passed, 66 tests including the two new ones. Scratch copy removed.
+    - **Ran:** `npm ci` in the worktree, which passed. I did not rerun lint or the full suites.
+    - **Minor, no ticket:** `job_notes` (`agent_job_service.rs:287`) still gives a hosted job the Mac's CLI path, but `host_note` says to use only MCP, so the agent is told which one wins.
+    - **Must not change / Predicts:** not applicable (code change).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c0a1b7f4c4f9d411bc945ed24b7def8cf6fe346bb6b227d7279718da68a32c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf46f7c64f7febdd52b34dd49ee5a991d4b6b94cb63c4c4f6ebdf5833b8bec0d
@@ -1636,6 +1649,7 @@ description: |-
   Done: a hosted review either gets a working lotar (CLI or MCP forward) or its final reply is posted to the ticket, and a blocking verdict blocks the merge.
 tags:
 - health
+- review-returned
 custom_fields:
   finding: review-verdict:hosted-review-no-cli
 history:
@@ -3421,3 +3435,27 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T07:20:34.061240+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:20:34.834971+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-998"]}'
+- at: 2026-12-05T07:20:35.531947+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-05T07:20:44.614517+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned

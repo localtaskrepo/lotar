@@ -5,13 +5,14 @@ type: Bug
 reporter: codex
 assignee: '@review-light-after-codex'
 created: 2026-12-01T19:25:26.294693+00:00
-modified: 2026-12-04T22:36:25.922108+00:00
+modified: 2026-12-05T07:29:40.460732+00:00
 relationships:
   depends_on:
   - DEV-967
   related:
   - DEV-967
   - DEV-867
+  - DEV-1053
 comments:
 - date: 2026-12-01T19:33:07.012829+00:00
   author: automation
@@ -118,3 +119,8 @@ history:
   - field: assignee
     old: '@review-light-after-claude'
     new: '@review-light-after-codex'
+- at: 2026-12-05T07:29:40.460732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1053"]}'

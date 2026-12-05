@@ -9487,6 +9487,52 @@ mod tests {
         assert!(crate::services::agent_active_jobs::mac_waiting(&tasks_dir).is_empty());
     }
 
+    /// DEV-1033: five jobs back from their host at a four-slot limit don't
+    /// hold each other's slots: four start, the fifth waits for one of them.
+    #[test]
+    fn five_jobs_back_from_their_host_at_four_slots_start_four() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join("main").join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let config = crate::utils::paths::global_config_path(&tasks_dir);
+        std::fs::write(&config, "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n    max_parallel_jobs: 4\n").unwrap();
+        // SAFETY: test-local override of the queue directory (nextest runs
+        // each test in its own process).
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+        for n in 1..=5 {
+            let (job, ticket) = (format!("job-{n}"), format!("AJB-{n}"));
+            let record = crate::services::agent_active_jobs::ActiveJob {
+                job_id: job.clone(),
+                ticket_id: ticket.clone(),
+                runner: "t3".to_string(),
+                agent: None,
+                owner_pid: std::process::id(),
+                child_pid: 0,
+                started_at: time::now_rfc3339(),
+                session_id: None,
+                merge: false,
+                assignee_at_start: None,
+                in_setup: false,
+                request: None,
+                unrouted_request: None,
+                host: None,
+                provider: None,
+            };
+            crate::services::agent_active_jobs::register(&tasks_dir, &record);
+            crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, &job, &ticket);
+        }
+
+        for n in 1..=4 {
+            assert_eq!(claim_mac_slot(&format!("job-{n}"), &tasks_dir, &format!("AJB-{n}"), false), None, "job-{n} starts");
+        }
+        let why = claim_mac_slot("job-5", &tasks_dir, "AJB-5", false).unwrap();
+        assert!(why.starts_with("waits for a slot on this Mac") && why.contains("4 of"), "{why}");
+
+        crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
+        assert_eq!(claim_mac_slot("job-5", &tasks_dir, "AJB-5", false), None, "a freed slot goes to the fifth");
+        assert!(crate::services::agent_active_jobs::mac_waiting(&tasks_dir).is_empty());
+    }
+
     /// DEV-978: memory or CPU send a held job to its agent host; a held disk
     /// doesn't, as the hosted job sets up its worktree here first. A merge
     /// job passes the disk gate.

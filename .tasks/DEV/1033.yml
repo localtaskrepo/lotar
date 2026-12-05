@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:59:31.307513+00:00
-modified: 2026-12-05T06:39:54.830602+00:00
+modified: 2026-12-05T07:39:20.205489+00:00
 relationships:
   related:
   - DEV-138
@@ -16,6 +16,7 @@ relationships:
   - DEV-987
   - DEV-1034
   - DEV-978
+  - DEV-1053
 comments:
 - date: 2026-12-04T04:15:10.820525+00:00
   author: claude
@@ -126,6 +127,60 @@ comments:
     - **Not a duplicate:** the DEV-978 test `two_jobs_back_from_their_host_take_the_one_slot_in_turn` covers 2 jobs at 1 slot behind the memory gate. This one covers the ticket's 5 jobs at 4 slots without a gate.
     - **Reran:** `cargo nextest run -p lotar-agent --lib` (both tests passed), `cargo clippy -p lotar-agent --all-targets -- -D warnings` (clean), and `rustfmt --edition 2024 --check` on the file (clean).
     - **Owner decisions:** none needed. The rewritten Done when follows DEV-978 and `docs/help/agent.md` on main. Not UI work, no stray files, no tickets filed.
+- date: 2026-12-05T07:39:20.205489+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s smoke` failed, and again when rerun on its own:
+    ```
+        765|                         expect(await page.locator('input[type="text"]'…
+           |                                                                                  ^
+        766|                         expect(
+        767|                             await page.getByRole('button', { name: 'Sh…
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:761:21
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+     FAIL  |wall-clock| tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > preserves plot height and page/plot scroll through a delayed root reload
+    AssertionError: {"before":{"windowY":349,"top":2196,"left":2194,"height":820,"plotTop":79.859375,"documentHeight":1370},"pending":{"windowY":136,"top":0,"left":2167,"height":820,"plotTop":341.859375,"documentHeight":1517}}: expected 262 to be less than 2
+     ❯ tests/ui.relationships.smoke.spec.ts:1346:27
+        1344|                             Math.abs(pending.plotTop - before.plotTop),
+        1345|                             JSON.stringify({ before, pending }),
+        1346|                         ).toBeLessThan(2);
+           |                           ^
+        1347|                         expect(pending.windowY).toBeGreaterThanOrEqual…
+        1348|                         expect(Math.abs(pending.top - before.top)).toB…
+     ❯ helpers/ui.ts:112:20
+     ❯ withBrowser helpers/ui.ts:92:20
+     ❯ tests/ui.relationships.smoke.spec.ts:1271:17
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+     Test Files  1 failed | 118 passed (119)
+          Tests  2 failed | 416 passed (418)
+       Start at  23:36:55
+       Duration  144.18s (tests 95%, import 4%)
+    ```.
+
+    - Rebase onto `main` changed nothing (`d3d5f6370d2f`)
+    - Waited 45 min for the machine's check lock, held by the merge agent of STAF-48 (job job-20261205T062941.579Z-30, pid 69747), since 06:29 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: failed
+      reason: first run
+    - command: npm run -s smoke
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03aeb66331fd4d4d214716e2b5ed48ba134920b65a95ce916288475c69b8f2d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4067b7e750d0623d5dd38dd10f8b033db98cb2a8f1abe30fb0329dcdb81fd863
@@ -373,3 +428,12 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-05T07:29:40.459488+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1053"]}'
+- at: 2026-12-05T07:39:20.205489+00:00
+  actor: automation
+  changes:
+  - field: comment_added

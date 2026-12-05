@@ -1,11 +1,11 @@
 title: 'Agent queue: a job already starting when a provider hold is set still launches on that provider'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-codex'
+assignee: '@merge'
 created: 2026-12-01T16:02:11.779875+00:00
-modified: 2026-12-05T06:47:37.968523+00:00
+modified: 2026-12-05T07:20:04.785179+00:00
 relationships:
   related:
   - DEV-983
@@ -14,6 +14,11 @@ relationships:
   - DEV-797
   - DEV-963
   - DEV-1022
+  - DEV-1051
+  - DEV-1052
+  - DEV-901
+  - DEV-967
+  - DEV-987
 comments:
 - date: 2026-12-01T16:08:18.472536+00:00
   author: claude
@@ -323,6 +328,48 @@ comments:
 - date: 2026-12-05T06:47:37.968523+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-964 is assigned to @review-after-codex now.'
+- date: 2026-12-05T07:19:42.223332+00:00
+  author: claude
+  text: |-
+    Review: passed. `5f8104e85` (HEAD) fixes all three earlier findings. I filed two minor follow-ups.
+
+    - **Hold during the T3 model lookup:** `launch_gate` now runs in `run_session` after `resolve_t3_effort` and right before `open_session` (`agent_job_service.rs:5541`). `run_command` and commit retries are checked too. I removed the gate for a moment and the new test `a_hold_set_during_the_t3_model_lookup_keeps_the_thread_from_launching` failed. With the gate back it passes.
+    - **Entry kept until launch:** the worker settles a taken entry only when no job started from it (`agent_queue_service.rs:1104`). The job removes the entry when its runner launches, puts it back when a hold takes it, or removes it on `RunningJobSlot` drop or cancel. If the queue write fails, the entry stays taken, and `restore_taken` queues the same request again on the worker's next pass. A unit test covers this.
+    - **Mixed pinned and unpinned order:** `place` uses the entries before and after the taken one. I traced the earlier counterexample (unpinned A, pinned B moved last) for both return orders, and both give `A B`. A test covers it.
+    - Done when: the hold is rechecked after the slow T3 lookups, and the job goes back to the queue with its place, prompt and settings. `docs/help/agent.md` describes this. No stray files, and no owner decision is involved.
+    - **Merge note:** `git merge-tree main HEAD` conflicts in `agent_job_service.rs` (struct fields from DEV-901/998, DEV-963 fallback fields, DEV-967 `drop(held_lock)` next to the new `RunEnd::Held` return) and in `resumed.rs`. Keep both sides. Also check that DEV-987's `trying` pause still works now that entries stay taken until launch.
+    - **Filed (minor):** [DEV-1051](https://lotar.pyxzl.net/task/DEV-1051): while a job starts, the queue counts it both as running and as queued. [DEV-1052](https://lotar.pyxzl.net/task/DEV-1052): if another process reuses the old worker's pid, a taken entry stays "starting" for good.
+  report:
+    commits:
+    - hash: 5f8104e85
+      what: reviewed
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 359 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-lib) & test(/queue|hold|pause|pinned|taken|dev503/)'
+      result: passed
+      reason: 154 tests, after cargo build --bin lotar
+    - command: a_hold_set_during_the_t3_model_lookup without the run_session gate
+      result: failed
+      reason: as expected, gate restored
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge (DEV-797)
+    next: 'Merge: resolve the conflicts with main in agent_job_service.rs and resumed.rs'
+- date: 2026-12-05T07:20:04.785179+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-964` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_job_service/resumed.rs`, `crates/lotar-agent/src/services/agent_queue_service.rs`, `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`; lotar aborted the rebase, `agent/DEV-964` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f067423b1a040fbfdcdaddb173419cdc6dae54c049e61b2a43f18e3ba8d7dc5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74c5a45fc8df0b465b7e4be30be2f1b0976beb3e5993b592ffe1f694e61894e0
@@ -569,6 +616,38 @@ history:
     old: '@review-after-claude'
     new: '@review-after-codex'
 - at: 2026-12-05T06:47:37.968523+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:19:22.390577+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1051"]}'
+- at: 2026-12-05T07:19:24.483952+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1052"]}'
+- at: 2026-12-05T07:19:42.223332+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:19:42.695878+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-901","DEV-967","DEV-987"]}'
+- at: 2026-12-05T07:19:49.828978+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-codex'
+    new: '@merge'
+- at: 2026-12-05T07:20:04.785179+00:00
   actor: automation
   changes:
   - field: comment_added

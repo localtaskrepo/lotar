@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-01T19:57:12.620125+00:00
-modified: 2026-12-05T06:47:30.430775+00:00
+modified: 2026-12-05T07:14:01.100744+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -37,6 +37,7 @@ relationships:
   - DEV-1033
   - DEV-987
   - DEV-1041
+  - DEV-986
 comments:
 - date: 2026-12-01T20:08:43.722045+00:00
   author: claude
@@ -4584,3 +4585,8 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-05T07:14:01.100744+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-986"]}'

@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-01T16:34:33.223475+00:00
-modified: 2026-12-05T06:51:06.137495+00:00
+modified: 2026-12-05T07:17:35.066596+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -33,6 +33,7 @@ relationships:
   - DEV-961
   - DEV-1026
   - DEV-990
+  - DEV-1021
 comments:
 - date: 2026-12-01T16:50:03.125629+00:00
   author: claude
@@ -5301,3 +5302,8 @@ history:
   - field: tags
     old: health, agents, live-pending
     new: health, agents
+- at: 2026-12-05T07:17:35.066596+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1021"]}'

@@ -1,0 +1,23 @@
+title: 'Agent queue: an entry taken by a process whose pid is reused stays ''starting'' for good'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T07:19:23.836642+00:00
+modified: 2026-12-05T07:19:25.451620+00:00
+relationships:
+  related:
+  - DEV-964
+description: |-
+  Found reviewing DEV-964: `restore_taken` (`agent_queue_service.rs`) now leaves a taken entry alone while `process_alive(taken_by)` is true. Before DEV-964 a worker restored every taken entry when it started. After a crash or reboot, an unrelated process can reuse the old worker's pid. The entry then stays taken and shows as starting until that process exits, and no job runs it.
+
+  Check: a taken entry with `taken_by` set to a live pid that isn't a lotar worker is queued again by the next worker.
+
+  Done: `taken_by` also identifies the worker, such as its start time or the worker lock, and a test covers the reused pid.
+history:
+- at: 2026-12-05T07:19:25.451620+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,17 +1,18 @@
 title: 'T3 calls drop the t3 command''s arguments: an agent table or profile command such as env t3 can''t reach T3 Code'
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-03T10:50:54.250361+00:00
-modified: 2026-12-05T06:51:36.610691+00:00
+modified: 2026-12-05T07:17:45.679293+00:00
 relationships:
   related:
   - DEV-963
   - DEV-797
   - DEV-941
   - DEV-990
+  - DEV-969
 comments:
 - date: 2026-12-03T13:26:47.541057+00:00
   author: claude
@@ -206,6 +207,34 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1021` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_job_service/kept.rs`, `crates/lotar-agent/src/services/agent_job_service/resumed.rs`, `crates/lotar-agent/src/services/t3_thread_api.rs`; lotar aborted the rebase, `agent/DEV-1021` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-05T07:17:03.623772+00:00
+  author: automation
+  text: Waited 26 min for the machine's check lock, held by lotar's merge checks of STD-564 in /Users/mallox/Development/.lotar-worktrees/standards/STD-564 (pid 69701), since 03:43 UTC; the merge agent starts now.
+- date: 2026-12-05T07:17:34.622867+00:00
+  author: claude
+  text: |-
+    Merge stopped: the rebase onto `main` (`2faa24f50`) needs a design merge, not a hunk merge. Rebase aborted, `agent/DEV-1021` unchanged at `20d00be05`.
+
+    - `resumed.rs`: main's DEV-990 (`bd05ebfae`) adds `Listing { threads, unknown }`, host-list notes (`hosts_to_ask`, `note_pending`, `KNOWN_SETTLED`) and a time limit on `t3 thread list` (DEV-969). This branch adds its own `Listing { threads, unreachable }`, lists per `T3Cli` and drops the timeout. A merge needs one `Listing` with both `unknown` and `unreachable`.
+    - `kept.rs`: main reworks `settle` (`due`, `deadline`, `host` on `Thread`, new tests). The branch adds the `lists_job` filter and its own test. Both need to go into the new `settle`.
+    - `t3_thread_api.rs`: main runs every t3 call through `t3_within`/`output_within` with `t3_limit` (DEV-969). The branch's `T3Cli::command()` path uses plain `.output()`, so a straight merge would remove those time limits.
+    - `agent_job_service.rs`: `t3_thread_show` and the project-default lookup. Main adds `check_no_storage_lock`, the branch adds `T3Cli`.
+    - Checks: not run (nothing rebased).
+- date: 2026-12-05T07:17:35.741307+00:00
+  author: claude
+  text: |-
+    Rebasing DEV-1021 onto main needs a design merge with DEV-990's host listing and DEV-969's T3 time limits. Who does it?
+
+    Options:
+    - rework: Send it back to a fix agent to rebase it onto main, keeping both sides (recommended)
+    - drop: Close the branch and redo DEV-1021 from main
+  question:
+    options:
+    - key: rework
+      label: Send it back to a fix agent to rebase it onto main, keeping both sides
+    - key: drop
+      label: Close the branch and redo DEV-1021 from main
+    recommended: rework
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea43f43b056ebfa37630b5c13919c74a5a518a5393f6bd6b841e485be349b1e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af11012151177a5586be2cb3fb75a4705f6b1c632a2eb3e0a14243ebb4329c8af
@@ -220,8 +249,6 @@ description: |-
   Done: every lotar T3 CLI call passes the command's args before the subcommand (`T3Cli` carries them), and harnessmux's `thread show` does too (filed there or updated).
 tags:
 - health
-- review-returned
-- review-returned-twice
 custom_fields:
   finding: t3-command-args:t3-calls-drop-args
 history:
@@ -385,3 +412,41 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T07:17:03.623772+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:17:34.622867+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:17:35.065965+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-969"]}'
+- at: 2026-12-05T07:17:35.741307+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:17:45.491156+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, live-pending
+- at: 2026-12-05T07:17:45.603450+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-05T07:17:45.679293+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

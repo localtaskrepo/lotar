@@ -1,0 +1,23 @@
+title: 'Agent queue: a job that is still starting counts as running and as queued'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-05T07:19:17.026138+00:00
+modified: 2026-12-05T07:19:23.359973+00:00
+relationships:
+  related:
+  - DEV-964
+description: |-
+  Found reviewing DEV-964: the queue entry now stays in `taken` until the runner launches, which can take minutes (STD-441). `AgentQueueService::list_pending` includes `taken`, so `queue_stats` (`combined_stats`, `agent_queue_service.rs`) adds the entry to `queued` while `AgentJobService::queue_stats` already counts the job in `running_count`. `lotar agent queue` and the Agents page show one starting job twice in the counts.
+
+  Check: start a queued job whose start is slow (fake T3 that waits in `server.getConfig`); `lotar agent queue` shows running 1, queued 0.
+
+  Done: a taken entry whose job this or another live process holds isn't counted as queued, and a test covers it.
+history:
+- at: 2026-12-05T07:19:23.359973+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

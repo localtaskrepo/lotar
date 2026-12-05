@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T03:50:39.188519+00:00
-modified: 2026-12-05T06:58:54.297278+00:00
+modified: 2026-12-05T07:15:30.614573+00:00
 relationships:
   depends_on:
   - DEV-963
+  - DEV-1044
   related:
   - DEV-833
   - DEV-797
@@ -18,6 +19,7 @@ relationships:
   - DEV-1041
   - DEV-966
   - DEV-987
+  - DEV-978
 comments:
 - date: 2026-12-02T04:02:52.691402+00:00
   author: claude
@@ -260,6 +262,38 @@ comments:
 - date: 2026-12-05T06:58:54.297278+00:00
   author: automation
   text: Waited 21 min for the machine's check lock, held by lotar's merge checks of STD-563 in /Users/mallox/Development/.lotar-worktrees/standards/STD-563 (pid 69701), since 03:55 UTC; the merge agent starts now.
+- date: 2026-12-05T07:14:00.650868+00:00
+  author: claude
+  text: |-
+    Merged into main as `ee2228cd6` and `2faa24f50` after rebasing onto `bf7750965`. Not pushed.
+
+    - **Conflicts resolved:** `agent_job_service.rs` and `agent_queue_service.rs`.
+      - DEV-966's `t3_provider_instance` and DEV-986's `headless_runner`/`switch_headless_runner` are both kept. Both tickets' new tests are kept too.
+      - `entry_route` keeps DEV-987's `provider` argument and DEV-986's `waiting_until` check. Its callers pass `provider_slots.limited()`.
+      - `dequeue_startable`: an entry waiting on a usage limit still stays unless it has a fallback (DEV-986). This check now comes after DEV-987's route lookup. DEV-978's disk comment is kept.
+      - `process_pending_queue`: DEV-987's version, with DEV-986's `None` own-wait argument added to `provider_fallback`.
+      - DEV-986's queue test calls `dequeue_startable(.., false, false)`, matching main's new memory argument.
+    - **Changed a test:** DEV-966's `a_t3_jobs_claude_provider_is_t3s_claude_agent` expected a headless profile to keep `provider: claude`. Since DEV-986, a headless runner is its own provider (`provider: None`). The test now checks runner `claude`, provider `None` and `job_provider` `claude`. DEV-966's intent still holds: there is no `claudeAgent` rename off `t3`.
+    - **Checks:** `npm ci` ran first. `lint:agent`, `test:agent` (nextest 2863/2863) and `smoke` (418/418) all passed.
+    - **Trust:** not needed. No rule or config files changed.
+    - **Push:** skipped. The main checkout isn't clean: another session has uncommitted `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts`.
+  report:
+    commits:
+    - hash: ee2228cd6
+      what: review falls back to its usage_fallback when its provider is held over a day
+    - hash: 2faa24f50
+      what: test for a headless review's fallback that hits its limit (amended with the .tasks files)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Push main once the main checkout is clean (another session's QuestionPrompt.vue changes are uncommitted there)
+- date: 2026-12-05T07:15:30.614573+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1044 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A972c4694c619f221afc2b2445c087f7e8276f3fbc0e75717c0c46078a18cb002
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af25fefd5bddbfb936c9c8a3163f06acbcfd39bb101a2ddf807260804b50c61e0
@@ -282,9 +316,7 @@ description: |-
   - [ ] docs/help/agent.md (Provider usage holds) describes the above.
   - [ ] Standards `configs/lotar/agents.yml` fallbacks: a STD ticket, after a lotar release with this (older lotar refuses `usage_fallback` on headless profiles).
 tags:
-- review-returned
-- job-paused
-- merge-retried
+- live-pending
 history:
 - at: 2026-12-02T03:50:39.754950+00:00
   actor: claude
@@ -587,6 +619,30 @@ history:
   changes:
   - field: comment_added
 - at: 2026-12-05T06:58:54.297278+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:14:00.650868+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:14:01.105478+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-978"]}'
+- at: 2026-12-05T07:14:08.975067+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned, job-paused, merge-retried
+    new: live-pending
+- at: 2026-12-05T07:15:29.175184+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1044"]}'
+- at: 2026-12-05T07:15:30.614573+00:00
   actor: automation
   changes:
   - field: comment_added

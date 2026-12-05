@@ -1,11 +1,11 @@
 title: SSE filesystem-change test can pass on a startup snapshot
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@review-light-after-codex'
+assignee: '@merge'
 created: 2026-12-02T22:15:23.890094+00:00
-modified: 2026-12-05T06:47:39.753807+00:00
+modified: 2026-12-05T07:21:06.386501+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -241,6 +241,16 @@ comments:
 - date: 2026-12-05T06:47:39.753807+00:00
   author: automation
   text: 'The queued @review-light-after-claude job didn''t start: DEV-1008 is assigned to @review-light-after-codex now.'
+- date: 2026-12-05T07:21:02.679955+00:00
+  author: claude
+  text: |-
+    Review: passed. The test needs a watcher-generated DEMO event; a startup snapshot can't satisfy it.
+
+    - Read `65463b0e1`: only `crates/lotar-lib/tests/web_api_integration_test.rs` (3+/2-). It drops `project=DEMO`, so `web_server.rs:762` emits no synthetic `project_changed`. It keeps `ready=1`, DEV-989's ready wait and the `name == "DEMO"` payload check.
+    - Matches "Done when". Nothing extra, no stray files.
+    - Reran `cargo nextest run -p lotar-lib --test integration sse_project_changed` with `RUSTC_WRAPPER=`: passed. Worktree clean.
+    - Mutation check (writes removed) was done in the earlier review at `0920cba05`: it failed at the watcher assertion. The rebase only merged DEV-989's ready wait, so I didn't repeat it.
+    - Not run: lint, full suites (the merge runs them). No minor tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d7ec7e9391a0d5602bff2227513a8dec1b9cfedece59ed9c6766c7f73aa7ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a8816c63dcbaacc47ab700a09fa1adc9dd2bdb247db594a1a2710adb1f9897e
@@ -486,3 +496,16 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-05T07:21:02.679955+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-05T07:21:06.386501+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-codex'
+    new: '@merge'
