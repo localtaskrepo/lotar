@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:09:59.903289+00:00
-modified: 2026-12-06T18:37:58.672724+00:00
+modified: 2026-12-06T18:50:35.165126+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -22,6 +22,7 @@ relationships:
   - DEV-1046
   - DEV-1089
   - DEV-1049
+  - DEV-1102
 comments:
 - date: 2026-12-06T08:32:14.514641+00:00
   author: claude
@@ -348,3 +349,8 @@ history:
   changes:
   - field: releases
     new: '#23'
+- at: 2026-12-06T18:50:35.165126+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1102"]}'

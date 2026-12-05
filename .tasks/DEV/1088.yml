@@ -1,11 +1,10 @@
 title: 'Smoke: serial group, real-time waits and sleeps'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T01:10:03.179958+00:00
-modified: 2026-12-06T17:03:06.831911+00:00
+modified: 2026-12-06T18:38:04.809062+00:00
 relationships:
   related:
   - DEV-1014
@@ -13,6 +12,7 @@ relationships:
   - DEV-781
   - DEV-1046
   - DEV-1049
+  - DEV-1072
 comments:
 - date: 2026-12-06T06:33:47.784821+00:00
   author: claude
@@ -132,8 +132,34 @@ comments:
 - date: 2026-12-06T17:03:06.831911+00:00
   author: automation
   text: Waited 105 min for the machine's check lock, held by lotar's merge checks of STD-629 in /Users/mallox/Development/.lotar-worktrees/standards/STD-629 (pid 95531), since 13:33 UTC; the merge agent starts now.
+- date: 2026-12-06T17:08:13.131358+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `23502c790` on `main`.
+
+    - Main had moved on again (5 commits up to `0ca9f32e4`): rebased cleanly to `b01257aa5`, then `npm ci`.
+    - Checks reran on the rebased commit under the check lock: lint, `test:agent`, smoke all passed; full smoke 52 s wall (120 files, 421 tests).
+    - Fast-forwarded main; the main checkout's `.tasks` changes amended into the commit (`23502c790`), pushed to origin.
+    - No rules or config changed: no `lotar trust` needed.
+  report:
+    commits:
+    - hash: 23502c790
+      what: 'DEV-1088 Smoke: serial group, real-time waits and sleeps'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+      reason: 421/421, 52 s
+- date: 2026-12-06T17:12:32.222759+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97a1a9924e2f04903061e73a604d2ab27f0194cecbcf5ce80bf0c1e2f025f8fe
+releases:
+- 23
 description: |-
   Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
   Found (CI run 47567240171, last 100 ci.yml runs): smoke test run 206 s in CI, 150 s median locally; the serial wall-clock project is 42% of CI smoke (18 files, 82 s); only ui.agent-jobs and ui.relationships of its 13 browser specs actually measure time, the rest joined after flaking under load.
@@ -148,8 +174,6 @@ description: |-
   - [ ] `SmokeWorkspace.addTask` takes `fileTimeoutMs` (default 5 s); `harness.workspace` uses 200 ms.
   - [ ] `ui.reference-kinds` and `ui.query-isolation` are `describe.concurrent`.
   - [ ] Hand-off reports the full smoke run's wall time before and after, both taken under the machine's check lock. A failed full run is reported with its failing tests, not hidden.
-tags:
-- review-returned
 history:
 - at: 2026-12-06T01:10:04.053859+00:00
   actor: claude
@@ -304,3 +328,44 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T17:08:13.131358+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T17:08:18.151842+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending
+- at: 2026-12-06T17:12:32.222759+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T17:12:33.243371+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-06T17:12:48.859898+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T17:12:49.262750+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-06T18:37:58.974570+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'
+- at: 2026-12-06T18:38:04.809062+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1072"]}'

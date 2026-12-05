@@ -1,0 +1,28 @@
+title: 'Provider gate: an agent host''s jobs count against its own limit, not the machine-wide cap'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T18:33:05.714038+00:00
+modified: 2026-12-06T18:33:07.638735+00:00
+relationships:
+  related:
+  - DEV-1076
+description: |-
+  Found (chief of staff, 2026-12-06): dyson (agent.hosts.dyson, max_jobs 3) sat idle 12-05 14:39 to 12-06 10:24 while the Mac filled agent.provider_gate.max_parallel_jobs 20 for claude, mostly merge jobs waiting for the check lock (DEV-1076). On 12-06 at 10:30 it ran 2 jobs, with 18 on the Mac.
+
+  Owner 2026-12-06 (chief of staff thread, picker on dyson's share): "We need a separate limit for Dyson".
+
+  Done when: a host's jobs count against that host's own limit (max_jobs, optionally its own per-provider cap) and not against the provider gate's machine-wide count, so the Mac filling the gate never keeps a host idle; documented in the agent docs; a test covers a full Mac gate with a free host slot starting a job on the host. The account-wide usage limits (credit holds) still apply to host jobs.
+history:
+- at: 2026-12-06T18:33:07.127875+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1076"]}'
+- at: 2026-12-06T18:33:07.638735+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

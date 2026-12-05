@@ -1,11 +1,11 @@
 title: Description history stores the full old and new text on every edit
-status: Reviewing
+status: HelpNeeded
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-03T19:26:17.311405+00:00
-modified: 2026-12-05T00:11:19.170767+00:00
+modified: 2026-12-06T18:54:42.481467+00:00
 relationships:
   related:
   - DEV-1001
@@ -45,6 +45,31 @@ comments:
       result: not_run
       reason: merge runs it; no UI change
     next: Review, then merge
+- date: 2026-12-06T18:54:42.481467+00:00
+  author: automation
+  text: |-
+    Two review jobs ended without a verdict (the last: job-20261206T185423.669Z-145), so the work on branch agent/DEV-1028 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b4bcfa4a15d4738d3c9360a9ff61e8f6381cae115c1a1d1a32ef742b3f7c17
 description: |-
@@ -139,3 +164,25 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-06T18:47:39.829383+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-no-verdict
+- at: 2026-12-06T18:54:42.030618+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: review-no-verdict
+    new: ''
+- at: 2026-12-06T18:54:42.481467+00:00
+  actor: automation
+  changes:
+  - field: comment_added

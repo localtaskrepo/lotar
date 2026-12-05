@@ -1,0 +1,39 @@
+title: 'Main''s QA is red since 3d3165e8f: check-test-coverage.py rejects nextest''s skipped-default-filter suite status'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T18:50:33.408331+00:00
+modified: 2026-12-06T18:57:36.329040+00:00
+relationships:
+  related:
+  - DEV-1072
+  - DEV-1086
+comments:
+- date: 2026-12-06T18:57:36.329040+00:00
+  author: claude
+  text: 'Taken out of the queue (owner 2026-12-06, "Fix it outside"): a T3 child thread fixes it in its own worktree, failing test first, a second agent reviews it, then the chief of staff merges it and the v0.16.9 release (DEV-1072) continues from tagging.'
+description: |-
+  Found 2026-12-06 by the DEV-1072 (Release v0.16.9) release run: QA 47686634827 on b44b52e92, job Rust Quality Checks, step 'Enforce full-suite coverage (manifest vs JUnit)':
+  `[linux full suite] FAIL: unknown manifest schema: suite 'lotar-lib::performance_test' has unrecognized status 'skipped-default-filter' (known: ['listed', 'skipped'])`
+
+  - Cause: DEV-1086 (3d3165e8f) added `profile.default.default-filter = "not binary(performance_test)"` to .config/nextest.toml. `cargo nextest list ... --run-ignored all --message-format json` then gives that binary the suite status `skipped-default-filter`, which scripts/check-test-coverage.py (KNOWN_SUITE_STATUSES = listed, skipped) rejects. Deterministic, not load.
+  - Red since QA 47674884956 (3d3165e8f, 16:44 UTC); the Rust job passed last on 9b3af006b. Later QA runs skipped the Rust job (changed paths) or were cancelled.
+  - Check: `cargo nextest list --cargo-profile ci --all-features --lib --bins --tests --run-ignored all --message-format json > /tmp/m.json` then `python3 scripts/check-test-coverage.py --manifest /tmp/m.json --junit <junit.xml>` (see .github/workflows/ci.yml ~line 296), and `python3 -m unittest scripts/tests/test_check_test_coverage.py`.
+  - Done when: the coverage check accepts a suite the default filter skipped (its tests are not selected), with a unit test, and QA's Rust Quality Checks is green on main. It blocks the v0.16.9 tag (DEV-1072): the release needs a green QA run.
+history:
+- at: 2026-12-06T18:50:35.165680+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1072","DEV-1086"]}'
+- at: 2026-12-06T18:50:35.721753+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T18:57:36.329040+00:00
+  actor: claude
+  changes:
+  - field: comment_added

@@ -1,11 +1,11 @@
 title: 'Two integration tests commit with the developer''s git signing: they fail while opgate is down'
-status: Reviewing
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-light-after-codex'
+assignee: mallox
 created: 2026-11-26T16:00:51.765811+00:00
-modified: 2026-12-04T22:36:28.158706+00:00
+modified: 2026-12-06T18:54:05.569454+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1047,6 +1047,34 @@ comments:
       result: not_run
       reason: no files changed in this job
     next: Merge agent rebases agent/DEV-900 onto main and runs the full suites
+- date: 2026-12-06T17:57:42.579674+00:00
+  author: automation
+  text: 'The queued @review-light-after-claude job didn''t start: DEV-900 is assigned to @review-light-after-codex now.'
+- date: 2026-12-06T18:54:05.569454+00:00
+  author: automation
+  text: |-
+    Two review jobs ended without a verdict (the last: job-20261206T185334.011Z-142), so the work on branch agent/DEV-900 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73c872e23eadfb0ab99660c83be18f9728c4e10810f095e86449e990b2439c39
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72cd82de7670d40d75665f2cc370c578b5e0a26f8fea483927f4238d16605bcc
@@ -2181,3 +2209,29 @@ history:
   - field: assignee
     old: '@review-light-after-claude'
     new: '@review-light-after-codex'
+- at: 2026-12-06T17:57:42.579674+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T18:34:32.051094+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-no-verdict
+- at: 2026-12-06T18:54:05.078877+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-light-after-codex'
+    new: mallox
+  - field: tags
+    old: health, small-diff, review-no-verdict
+    new: health, small-diff
+- at: 2026-12-06T18:54:05.569454+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -1,11 +1,11 @@
 title: Document relationship history compaction in repair API schemas
-status: Reviewing
+status: HelpNeeded
 priority: Low
 type: Feature
 reporter: codex
-assignee: '@review-light-after-codex'
+assignee: mallox
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-05T18:10:58.503471+00:00
+modified: 2026-12-06T18:52:51.528081+00:00
 relationships:
   related:
   - DEV-1001
@@ -40,6 +40,31 @@ comments:
 - date: 2026-12-05T18:10:58.503471+00:00
   author: automation
   text: 'The queued @review-light-after-claude job didn''t start: DEV-1023 is assigned to @review-light-after-codex now.'
+- date: 2026-12-06T18:52:51.528081+00:00
+  author: automation
+  text: |-
+    Two review jobs ended without a verdict (the last: job-20261206T185235.219Z-138), so the work on branch agent/DEV-1023 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcba06d79b4d7de4a5aad279b62701fe10a3edd3b4ff5e5c36d23f1164e21c4c
 description: |-
@@ -117,6 +142,28 @@ history:
     old: '@review-light-after-claude'
     new: '@review-light-after-codex'
 - at: 2026-12-05T18:10:58.503471+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T18:17:18.530313+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, review-no-verdict
+- at: 2026-12-06T18:52:50.546621+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-light-after-codex'
+    new: mallox
+  - field: tags
+    old: small-diff, review-no-verdict
+    new: small-diff
+- at: 2026-12-06T18:52:51.528081+00:00
   actor: automation
   changes:
   - field: comment_added

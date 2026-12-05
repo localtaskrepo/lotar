@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T19:00:02.109085+00:00
-modified: 2026-12-06T10:19:52.758178+00:00
+modified: 2026-12-06T18:37:57.934940+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -20,6 +20,7 @@ relationships:
   - DEV-1079
   - DEV-1085
   - DEV-1087
+  - DEV-1101
 comments:
 - date: 2026-12-05T19:30:21.701414+00:00
   author: claude
@@ -68,6 +69,8 @@ comments:
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aeec11e527f6f49897f5ba5a2ba83c4121647a4c8db968e89048561a9f6b4115e
+releases:
+- 23
 description: |-
   Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
 
@@ -194,3 +197,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1087"]}'
+- at: 2026-12-06T18:33:07.127291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1101"]}'
+- at: 2026-12-06T18:37:57.934940+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

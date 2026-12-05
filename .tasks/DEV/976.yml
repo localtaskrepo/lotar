@@ -1,11 +1,11 @@
 title: Document when a merge agent releases the check lock
-status: Reviewing
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@review-light-after-codex'
+assignee: mallox
 created: 2026-12-01T19:25:26.294693+00:00
-modified: 2026-12-05T23:56:24.153243+00:00
+modified: 2026-12-06T18:52:28.740321+00:00
 relationships:
   depends_on:
   - DEV-967
@@ -43,6 +43,31 @@ comments:
 - date: 2026-12-05T23:56:24.153243+00:00
   author: automation
   text: 'The queued @review-light-after-claude job didn''t start: DEV-976 is assigned to @review-light-after-codex now.'
+- date: 2026-12-06T18:52:28.740321+00:00
+  author: automation
+  text: |-
+    Two review jobs ended without a verdict (the last: job-20261206T185216.768Z-137), so the work on branch agent/DEV-976 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A876e871a1c42150c2383aa5c93b1bd4b038e75454b1539b1d42392ecaf3b76b3
 description: 'Found during review of DEV-967: `docs/help/agent.md:526` and `:527` say normal and resumed merge agents hold the check lock until the job ends. DEV-967 releases it after the run and host hand-back, before end rules. Once DEV-967 lands, update both bullets. Check the contract against `run_job` and `resume_session_to_end` in `agent_job_service.rs`, keeping the hand-off and takeover guarantees.'
@@ -128,6 +153,28 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1053"]}'
 - at: 2026-12-05T23:56:24.153243+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T18:17:09.171758+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents, small-diff
+    new: health, agents, small-diff, review-no-verdict
+- at: 2026-12-06T18:52:28.277+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-light-after-codex'
+    new: mallox
+  - field: tags
+    old: health, agents, small-diff, review-no-verdict
+    new: health, agents, small-diff
+- at: 2026-12-06T18:52:28.740321+00:00
   actor: automation
   changes:
   - field: comment_added

@@ -1,11 +1,11 @@
 title: Jobs snapshots use takeover and stall notes as last_message
-status: Reviewing
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@review-after-codex'
+assignee: mallox
 created: 2026-12-03T12:45:40.401441+00:00
-modified: 2026-12-05T22:32:09.488936+00:00
+modified: 2026-12-06T18:50:38.580152+00:00
 relationships:
   related:
   - DEV-1013
@@ -38,6 +38,31 @@ comments:
 - date: 2026-12-05T22:32:09.488936+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-1022 is assigned to @review-after-codex now.'
+- date: 2026-12-06T18:50:38.580152+00:00
+  author: automation
+  text: |-
+    Two review jobs ended without a verdict (the last: job-20261206T185006.168Z-134), so the work on branch agent/DEV-1022 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
 description: |-
@@ -96,6 +121,28 @@ history:
     old: '@review-after-claude'
     new: '@review-after-codex'
 - at: 2026-12-05T22:32:09.488936+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T18:11:48.567309+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-no-verdict
+- at: 2026-12-06T18:50:38.140248+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-codex'
+    new: mallox
+  - field: tags
+    old: backend, agent, review-no-verdict
+    new: backend, agent
+- at: 2026-12-06T18:50:38.580152+00:00
   actor: automation
   changes:
   - field: comment_added

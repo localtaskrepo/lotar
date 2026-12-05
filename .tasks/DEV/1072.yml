@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-05T17:22:59.573292+00:00
-modified: 2026-12-06T18:38:04.808759+00:00
+modified: 2026-12-06T18:50:49.435816+00:00
 relationships:
   blocks:
   - DEV-951
@@ -35,6 +35,8 @@ relationships:
   - DEV-1017
   - DEV-1088
   - DEV-968
+  - DEV-1044
+  - DEV-1102
 comments:
 - date: 2026-12-06T18:38:04.323866+00:00
   author: claude
@@ -42,6 +44,23 @@ comments:
     Step 1 (fixes on main): all 22 waiting tickets have their commits on main since v0.16.8 (`git log v0.16.8..main --grep`), e.g. DEV-1076 `7503d12d5`, DEV-1079 `c977024b9`.
     - Release record 0.16.9: added the 23 tickets merged since v0.16.8 that were in no release (incl. DEV-1017, DEV-968, DEV-1088). `lotar release list`: 26 tickets, 3 done; the rest are Merging + live-pending, waiting for this release.
     - Started directly by an implementation agent for the chief of staff (owner 2026-12-06 ~10:45 PST: move DEV-1076/DEV-1079 ahead so the queue clears).
+- date: 2026-12-06T18:39:51.207373+00:00
+  author: claude
+  text: |-
+    Step 2 (version bump): `b44b52e92` on main, pushed: Cargo.toml/Cargo.lock 0.16.8 → 0.16.9, plus the release record's ticket files.
+    - Local: `npm run lint` passed, `npm run test:release` 60/60, pre-push hook (fmt, clippy) passed.
+    - Not run locally: full `npm test` and `npm run smoke`. The machine's check lock had 16 runs waiting (`/tmp/lotar-check-lock-47586`), hours of queue; the bump changes only version strings. As for v0.16.8 (DEV-1044), CI's Quality Assurance run on `b44b52e92` runs the full suites and gates the tag (step 3).
+    - DEV-1076.yml and DEV-1088.yml have others' uncommitted changes, so their release entry stays uncommitted.
+- date: 2026-12-06T18:50:41.546664+00:00
+  author: claude
+  text: |-
+    Step 3 (QA) stopped: QA 47686634827 on `b44b52e92` failed, Rust Quality Checks. A real failure, not load:
+    - `[linux full suite] FAIL: unknown manifest schema: suite 'lotar-lib::performance_test' has unrecognized status 'skipped-default-filter'`: DEV-1086 (`3d3165e8f`) added a nextest default-filter that scripts/check-test-coverage.py doesn't accept. Main's QA is red since 16:44 UTC (run 47674884956); not caused by the bump.
+    - Filed  for the fix. No tag pushed, nothing published.
+    - Next step: once  is on main and QA is green on main's head, tag that commit `v0.16.9` (steps 4-8 of the release skill); the bump `b44b52e92` stays.
+- date: 2026-12-06T18:50:49.435816+00:00
+  author: claude
+  text: 'Correction to the comment above: the fix ticket is DEV-1102 (the ID dropped out). Next step: once DEV-1102 is on main and QA is green on main''s head, tag that commit `v0.16.9` (release skill steps 4-8).'
 releases:
 - 23
 description: |-
@@ -189,3 +208,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1017","DEV-1088","DEV-968"]}'
+- at: 2026-12-06T18:39:51.207373+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T18:39:51.714879+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1044"]}'
+- at: 2026-12-06T18:50:35.164585+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1102"]}'
+- at: 2026-12-06T18:50:41.546664+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T18:50:49.435816+00:00
+  actor: claude
+  changes:
+  - field: comment_added

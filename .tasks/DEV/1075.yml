@@ -5,11 +5,30 @@ type: Chore
 reporter: claude
 assignee: '@fix-light'
 created: 2026-12-05T18:14:28.294117+00:00
-modified: 2026-12-05T18:14:36.746660+00:00
+modified: 2026-12-06T18:18:04.540063+00:00
 relationships:
   related:
   - DEV-664
   - DEV-830
+comments:
+- date: 2026-12-06T18:18:04.540063+00:00
+  author: claude
+  text: |-
+    Reported again by claude on 2026-12-06.
+
+    4 commits on no remote, only on this Mac: backup/DEV-1002-mac-31ed6c62f 1, backup/DEV-978-pre-rework-d7216cde4 3 (git log <branch> --not --remotes)
+
+    Recurs after DEV-830 (closed 2026-12-01, no commit reported): read that fix first and why it didn't hold.
+
+    Filed by the daily repo-health run (`repos.ts --report`, finding `unpushed:branches`).
+
+    ## Check
+
+    `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[unpushed:branches]` while the problem is there.
+
+    ## Done when
+
+    git log <branch> --not --remotes is empty for each branch it lists: the commits are pushed, merged or on a branch with its worktree.
 description: |-
   3 commits on no remote, only on this Mac: backup/DEV-978-pre-rework-d7216cde4 3 (git log <branch> --not --remotes)
 
@@ -41,3 +60,7 @@ history:
   changes:
   - field: assignee
     new: '@fix-light'
+- at: 2026-12-06T18:18:04.540063+00:00
+  actor: claude
+  changes:
+  - field: comment_added
