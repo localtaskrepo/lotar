@@ -190,10 +190,6 @@ describe.concurrent('DEV-92 soft deletion (actual backend/browser)', () => {
                     expect(rejectedEdit.status).toBeGreaterThanOrEqual(400);
                     expect(rejectedEdit.status).toBeLessThan(500);
                     expect(await panel.locator('button[aria-label="Remove attachment"]').count()).toBe(0);
-                    await page.screenshot({
-                        path: path.join(process.cwd(), 'target/smoke-artifacts/soft-delete/trash-desktop.png'),
-                        animations: 'disabled',
-                    });
                     await restore.click();
                     await expect
                         .poll(
@@ -220,11 +216,6 @@ describe.concurrent('DEV-92 soft deletion (actual backend/browser)', () => {
                     expect(box).not.toBeNull();
                     expect(box!.x).toBeGreaterThanOrEqual(0);
                     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
-                    await page.screenshot({
-                        path: path.join(process.cwd(), 'target/smoke-artifacts/soft-delete/visibility-mobile.png'),
-                        animations: 'disabled',
-                        mask: [page.locator('.session-touch > span:nth-child(3)')],
-                    });
                 });
             } finally {
                 await server.stop();

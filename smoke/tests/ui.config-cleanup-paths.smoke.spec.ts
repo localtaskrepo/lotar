@@ -27,9 +27,6 @@ describe.concurrent('UI config cleanup paths', () => {
                     await input.fill('target');
                     await input.press('Enter');
                     await field.getByText('target', { exact: true }).waitFor();
-                    const artifacts = path.resolve('target/smoke-artifacts/config-cleanup-paths');
-                    await fs.ensureDir(artifacts);
-                    await field.screenshot({ path: path.join(artifacts, 'field.png') });
                     await page.getByRole('button', { name: 'Save changes' }).click();
 
                     const configPath = path.join(workspace.tasksDir, 'config.yml');

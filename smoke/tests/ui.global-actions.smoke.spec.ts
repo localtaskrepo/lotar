@@ -1,5 +1,3 @@
-import fs from 'fs-extra';
-import path from 'node:path';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
@@ -38,8 +36,6 @@ describe.concurrent('Global task action and compact toolbars (DEV-98)', () => {
                     }),
                 },
             });
-            const artifacts = path.resolve('target/smoke-artifacts/actions');
-            await fs.ensureDir(artifacts);
             try {
                 const server = await startLotarServer(workspace);
                 try {
@@ -73,10 +69,6 @@ describe.concurrent('Global task action and compact toolbars (DEV-98)', () => {
                         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
                             true,
                         );
-                        await page.screenshot({
-                            path: path.join(artifacts, `toolbar-${viewport.name}.png`),
-                            animations: 'disabled',
-                        });
                         const bulk = page.getByRole('button', { name: 'Bulk select', exact: true });
                         await bulk.click();
                         expect(await bulk.getAttribute('aria-pressed')).toBe('true');
@@ -91,10 +83,6 @@ describe.concurrent('Global task action and compact toolbars (DEV-98)', () => {
                         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
                             true,
                         );
-                        await page.screenshot({
-                            path: path.join(artifacts, `bulk-${viewport.name}.png`),
-                            animations: 'disabled',
-                        });
                         await bulk.click();
                         expect(await bulk.getAttribute('aria-pressed')).toBe('false');
 

@@ -3,6 +3,14 @@
 //! files that still have the block keep loading and keep it as written, but
 //! validation warns and shows the equivalent rule; the `agent_on_*` keys of
 //! `config set` are gone with a hint.
+//!
+//! These tests go together with the compatibility code they guard (the
+//! `agent_automation` field kept as written in `lotar-core/src/config/types.rs`
+//! and `normalization.rs`, the warning and `legacy_agent_automation_rule` in
+//! `config/validation/validator.rs`, `retired_field_hint` in
+//! `config/operations.rs`), once lotar refuses the retired block instead of
+//! warning, i.e. when no config still carries it. None of the owner's
+//! checkouts' `.tasks/config.yml` carries it (checked 2026-12-06).
 
 use std::path::{Path, PathBuf};
 

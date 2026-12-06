@@ -5,7 +5,6 @@ import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
-const ARTIFACTS = path.join(process.cwd(), 'target/smoke-artifacts/task-timeline-conversation');
 const T3_LINK = 'https://t3.test/threads/env-1/thread-1';
 
 type Line = Record<string, unknown>;
@@ -244,33 +243,11 @@ describe.concurrent('Task timeline conversation (DEV-909)', () => {
                         await expect.poll(() => panel.isVisible()).toBe(true);
                         return panel;
                     };
-                    /**
-                     * The job's whole entry in light and dark at 1920, 1440 and 390 px; the Timeline scrolls
-                     * within 520px, which would cut it off. Ends back at phone width in light mode.
-                     */
-                    const shot = async (name: string, run: ReturnType<Page['getByTestId']>) => {
-                        const unclipped = await page.addStyleTag({
-                            content: '.task-panel__history-scroll { max-height: none !important; }',
-                        });
-                        for (const colorScheme of ['light', 'dark'] as const) {
-                            await page.emulateMedia({ colorScheme });
-                            for (const width of [1920, 1440, 390]) {
-                                await page.setViewportSize({ width, height: 844 });
-                                await run.screenshot({
-                                    path: path.join(ARTIFACTS, `${name}-${colorScheme}-${width}.png`),
-                                    animations: 'disabled',
-                                });
-                            }
-                        }
-                        await page.emulateMedia({ colorScheme: 'light' });
-                        await unclipped.evaluate((style) => (style as Element).remove());
-                    };
 
                     // A Claude turn: the thread opens without asking for the conversation.
                     const first = await openThread(claude.id, 0);
                     await page.waitForLoadState('networkidle');
                     expect(transcriptRequests).toEqual([]);
-                    await shot('before-thread', first);
                     const panel = await openConversation(first);
                     await expect.poll(() => panel.textContent()).toContain('Fixed the parser and added a test.');
                     const text = (await panel.textContent()) ?? '';
@@ -283,7 +260,6 @@ describe.concurrent('Task timeline conversation (DEV-909)', () => {
                     }
                     expect(text).not.toContain('Tool calls are in T3');
                     expect(transcriptRequests).toHaveLength(1);
-                    await shot('after-claude', first);
 
                     // A reused session: the rework job reads turn 2 only, the review job turn 1.
                     const rework = await openThread(reused.id, 0);
@@ -291,7 +267,6 @@ describe.concurrent('Task timeline conversation (DEV-909)', () => {
                     await expect.poll(() => second.textContent()).toContain('Added the test.');
                     expect(await second.textContent()).toContain('Turn 2 of 2');
                     expect(await second.textContent()).not.toContain('The test is missing.');
-                    await shot('after-reused', rework);
 
                     // T3 Code: both link to the thread; the one without tool events says where they are.
                     const plain = await openThread(t3.id, 0);
@@ -301,7 +276,6 @@ describe.concurrent('Task timeline conversation (DEV-909)', () => {
                     expect(await plainPanel.getByRole('link', { name: 'Open in T3' }).getAttribute('href')).toBe(
                         T3_LINK,
                     );
-                    await shot('after-t3-without-tools', plain);
                     const withTools = page.getByTestId('timeline-job').nth(1);
                     await withTools.getByRole('button', { name: 'Show thread' }).click();
                     const toolsPanel = await openConversation(withTools);
@@ -315,7 +289,6 @@ describe.concurrent('Task timeline conversation (DEV-909)', () => {
                     await expect
                         .poll(() => expired.textContent())
                         .toContain('The conversation is no longer on this machine.');
-                    await shot('after-expired', old);
                 });
             } finally {
                 await server.stop();

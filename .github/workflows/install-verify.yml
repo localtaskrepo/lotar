@@ -256,7 +256,7 @@ jobs:
           npm install --global "$spec"
           lotar --version
           if [ -n "${LOTAR_VERSION:-}" ]; then
-            lotar --version | grep -q "${LOTAR_VERSION#v}"
+            grep -q "${LOTAR_VERSION#v}" <<<"$(lotar --version)"
           fi
           # Only the package for this platform is installed.
           ls "$(npm root --global)/@localtaskrepo/lotar/node_modules/@localtaskrepo"

@@ -405,69 +405,30 @@ fn rest_create_task_and_sprint(_fixture: &RestFixture) -> (String, u32) {
     (task_id, sprint_id)
 }
 
+/// One REST check: same-value and empty bodies keep the file, and the
+/// JSON tri-state (`""` and `null` clear) still reaches the patch as a
+/// genuine change. The no-op cases are covered at the service level above.
 #[test]
-fn rest_noop_update_preserves_file_and_members() {
+fn rest_noop_update_preserves_file_and_members_and_clears_still_write() {
     let fixture = rest_workspace();
     let (task_id, sprint_id) = rest_create_task_and_sprint(&fixture);
-    let path = sprint_path(&fixture.tasks_dir, sprint_id);
-
-    let (bytes_before, mtime_before) = file_state(&path);
-    let api = rest_server();
-    let resp = api.handle_request(&rest_req("POST", "/api/sprints/update", serde_json::json!({"sprint": sprint_id, "label": "Alpha"})));
-    assert_eq!(resp.status, 200, "no-op update failed: {:?}", resp.body);
-    assert_eq!(rest_body(&resp)["data"]["status"].as_str(), Some("ok"), "response contract preserved");
-
-    assert_eq!(file_state(&path), (bytes_before, mtime_before));
-    let storage = Storage::new(&fixture.tasks_dir);
-    assert_eq!(member_ids(&storage, sprint_id), vec![task_id]);
-}
-
-#[test]
-fn rest_empty_update_body_is_a_noop() {
-    let fixture = rest_workspace();
-    let (_, sprint_id) = rest_create_task_and_sprint(&fixture);
     let path = sprint_path(&fixture.tasks_dir, sprint_id);
 
     let before = file_state(&path);
     let api = rest_server();
+    let resp = api.handle_request(&rest_req("POST", "/api/sprints/update", serde_json::json!({"sprint": sprint_id, "label": "Alpha"})));
+    assert_eq!(resp.status, 200, "no-op update failed: {:?}", resp.body);
+    assert_eq!(rest_body(&resp)["data"]["status"].as_str(), Some("ok"), "response contract preserved");
     let resp = api.handle_request(&rest_req("POST", "/api/sprints/update", serde_json::json!({"sprint": sprint_id})));
     assert_eq!(resp.status, 200, "empty update failed: {:?}", resp.body);
+
     assert_eq!(file_state(&path), before);
-}
-
-#[test]
-fn rest_real_update_changes_bytes_and_keeps_members() {
-    let fixture = rest_workspace();
-    let (task_id, sprint_id) = rest_create_task_and_sprint(&fixture);
-    let path = sprint_path(&fixture.tasks_dir, sprint_id);
-
-    let (bytes_before, _) = file_state(&path);
-    let api = rest_server();
-    let resp = api.handle_request(&rest_req("POST", "/api/sprints/update", serde_json::json!({"sprint": sprint_id, "goal": "New horizon"})));
-    assert_eq!(resp.status, 200, "real update failed: {:?}", resp.body);
-    let body = rest_body(&resp);
-    assert_eq!(body["data"]["sprint"]["goal"].as_str(), Some("New horizon"));
-
-    let (bytes_after, _) = file_state(&path);
-    assert_ne!(bytes_after, bytes_before);
-    let raw = std::fs::read_to_string(&path).unwrap();
-    assert!(raw.contains("New horizon"));
     let storage = Storage::new(&fixture.tasks_dir);
-    assert_eq!(member_ids(&storage, sprint_id), vec![task_id]);
-}
+    assert_eq!(member_ids(&storage, sprint_id), vec![task_id.clone()]);
 
-#[test]
-fn rest_null_and_empty_string_clears_still_write() {
-    let fixture = rest_workspace();
-    let (_, sprint_id) = rest_create_task_and_sprint(&fixture);
-    let path = sprint_path(&fixture.tasks_dir, sprint_id);
-
-    let (bytes_before, _) = file_state(&path);
-    let api = rest_server();
     let resp = api.handle_request(&rest_req("POST", "/api/sprints/update", serde_json::json!({"sprint": sprint_id, "goal": ""})));
     assert_eq!(resp.status, 200, "text clear failed: {:?}", resp.body);
-    let (bytes_after, _) = file_state(&path);
-    assert_ne!(bytes_after, bytes_before);
+    assert_ne!(file_state(&path).0, before.0);
     let raw = std::fs::read_to_string(&path).unwrap();
     assert!(!raw.contains("Ship it"), "goal cleared on disk");
 
@@ -477,6 +438,7 @@ fn rest_null_and_empty_string_clears_still_write() {
     let raw = std::fs::read_to_string(&path).unwrap();
     assert!(raw.contains("hours: 3"), "capacity hours written");
     assert!(!raw.contains("points:"), "null cleared capacity points");
+    assert_eq!(member_ids(&storage, sprint_id), vec![task_id]);
 }
 
 // MCP surface
@@ -497,45 +459,27 @@ fn mcp_payload(resp: &serde_json::Value) -> serde_json::Value {
     serde_json::from_str(text).unwrap()
 }
 
+/// One MCP check: a same-value call keeps the file, a real one writes, and
+/// an unknown sprint is a tool error rather than a protocol error.
 #[test]
-fn mcp_noop_update_preserves_file_and_members() {
+fn mcp_noop_update_preserves_file_real_update_writes_unknown_is_tool_error() {
     let (ws, id) = create_sprint_with_member("Alpha", "mcp member");
     let path = sprint_path(&ws.tasks_dir, id);
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
 
-    let (bytes_before, mtime_before) = file_state(&path);
+    let before = file_state(&path);
     let resp = mcp_call(serde_json::json!({"sprint_id": id, "label": "Alpha"}));
     assert!(resp.get("error").is_none(), "sprint_update failed: {resp}");
-    let payload = mcp_payload(&resp);
-    assert_eq!(payload["status"].as_str(), Some("ok"));
+    assert_eq!(mcp_payload(&resp)["status"].as_str(), Some("ok"));
+    assert_eq!(file_state(&path), before);
 
-    assert_eq!(file_state(&path), (bytes_before, mtime_before));
-    let storage = Storage::new(&ws.tasks_dir);
-    assert_eq!(member_ids(&storage, id).len(), 1);
-}
-
-#[test]
-fn mcp_real_update_changes_bytes_and_keeps_members() {
-    let (ws, id) = create_sprint_with_member("Alpha", "mcp member");
-    let path = sprint_path(&ws.tasks_dir, id);
-    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
-
-    let (bytes_before, _) = file_state(&path);
     let resp = mcp_call(serde_json::json!({"sprint_id": id, "goal": "New horizon"}));
     assert!(resp.get("error").is_none(), "sprint_update failed: {resp}");
-    let payload = mcp_payload(&resp);
-    assert_eq!(payload["sprint"]["goal"].as_str(), Some("New horizon"));
-
-    let (bytes_after, _) = file_state(&path);
-    assert_ne!(bytes_after, bytes_before);
+    assert_eq!(mcp_payload(&resp)["sprint"]["goal"].as_str(), Some("New horizon"));
+    assert_ne!(file_state(&path).0, before.0);
     let storage = Storage::new(&ws.tasks_dir);
     assert_eq!(member_ids(&storage, id).len(), 1);
-}
 
-#[test]
-fn mcp_unknown_sprint_is_tool_error() {
-    let ws = workspace();
-    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
     let resp = mcp_call(serde_json::json!({"sprint_id": 999, "label": "X"}));
     assert!(resp.get("error").is_none(), "domain failure is a tool result: {resp}");
     assert_eq!(resp["result"]["isError"].as_bool(), Some(true), "unknown sprint must surface as isError: {resp}");
@@ -545,52 +489,22 @@ fn mcp_unknown_sprint_is_tool_error() {
 
 // CLI surface
 
+/// One CLI check: a same-value update keeps the file, an update without
+/// flags is refused, and a real update writes.
 #[test]
-fn cli_noop_update_preserves_file() {
-    let (ws, id) = create_sprint_with_member("Alpha", "cli member");
-    let path = sprint_path(&ws.tasks_dir, id);
-
-    let (bytes_before, mtime_before) = file_state(&path);
-    let mut cmd = common::lotar_cmd().unwrap();
-    cmd.args(["sprint", "update", &id.to_string(), "--label", "Alpha"]).current_dir(ws._tmp.path()).assert().success();
-
-    assert_eq!(file_state(&path), (bytes_before, mtime_before));
-}
-
-#[test]
-fn cli_real_update_changes_file() {
-    let (ws, id) = create_sprint_with_member("Alpha", "cli member");
-    let path = sprint_path(&ws.tasks_dir, id);
-
-    let (bytes_before, _) = file_state(&path);
-    let mut cmd = common::lotar_cmd().unwrap();
-    cmd.args(["sprint", "update", &id.to_string(), "--goal", "New horizon"]).current_dir(ws._tmp.path()).assert().success();
-
-    let (bytes_after, _) = file_state(&path);
-    assert_ne!(bytes_after, bytes_before);
-    let raw = std::fs::read_to_string(&path).unwrap();
-    assert!(raw.contains("New horizon"));
-}
-
-#[test]
-fn cli_update_without_mutations_is_refused() {
+fn cli_noop_update_preserves_file_empty_update_refused_real_update_writes() {
     let (ws, id) = create_sprint_with_member("Alpha", "cli member");
     let path = sprint_path(&ws.tasks_dir, id);
     let before = file_state(&path);
 
     let mut cmd = common::lotar_cmd().unwrap();
-    cmd.args(["sprint", "update", &id.to_string()]).current_dir(ws._tmp.path()).assert().failure().stderr(predicate::str::contains("No updates provided"));
-
-    assert_eq!(file_state(&path), before);
-}
-
-#[test]
-fn cli_update_unknown_sprint_reports_not_found() {
-    let ws = workspace();
+    cmd.args(["sprint", "update", &id.to_string(), "--label", "Alpha"]).current_dir(ws._tmp.path()).assert().success();
     let mut cmd = common::lotar_cmd().unwrap();
-    cmd.args(["sprint", "update", "999", "--label", "X"])
-        .current_dir(ws._tmp.path())
-        .assert()
-        .failure()
-        .stderr(predicate::str::contains("Sprint not found: 999"));
+    cmd.args(["sprint", "update", &id.to_string()]).current_dir(ws._tmp.path()).assert().failure().stderr(predicate::str::contains("No updates provided"));
+    assert_eq!(file_state(&path), before);
+
+    let mut cmd = common::lotar_cmd().unwrap();
+    cmd.args(["sprint", "update", &id.to_string(), "--goal", "New horizon"]).current_dir(ws._tmp.path()).assert().success();
+    assert_ne!(file_state(&path).0, before.0);
+    assert!(std::fs::read_to_string(&path).unwrap().contains("New horizon"));
 }

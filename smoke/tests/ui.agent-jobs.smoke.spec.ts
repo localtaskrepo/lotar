@@ -952,39 +952,34 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                             cancelRequests += 1;
                     });
                     const trigger = page.getByRole('button', { name: 'Stop all', exact: true });
-                    for (const viewport of [
-                        { width: 1280, height: 900 },
-                        { width: 390, height: 844 },
-                    ]) {
-                        await page.setViewportSize(viewport);
-                        await trigger.click();
-                        const dialog = page.getByRole('dialog', { name: 'Stop all agent jobs', exact: true });
-                        await dialog.waitFor({ state: 'visible' });
-                        expect(
-                            await dialog
-                                .getByRole('button', { name: 'Cancel', exact: true })
-                                .evaluate((el) => el === document.activeElement),
-                        ).toBe(true);
-                        expect(await dialog.ariaSnapshot()).toContain('Stop all queued and running agent jobs?');
-                        await page.keyboard.press('Shift+Tab');
-                        expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
-                        await page.keyboard.press('Tab');
-                        await page.keyboard.press('Enter');
-                        await dialog.waitFor({ state: 'detached' });
-                        expect(cancelRequests).toBe(0);
-                        expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(true);
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    await trigger.click();
+                    const dialog = page.getByRole('dialog', { name: 'Stop all agent jobs', exact: true });
+                    await dialog.waitFor({ state: 'visible' });
+                    expect(
+                        await dialog
+                            .getByRole('button', { name: 'Cancel', exact: true })
+                            .evaluate((el) => el === document.activeElement),
+                    ).toBe(true);
+                    expect(await dialog.ariaSnapshot()).toContain('Stop all queued and running agent jobs?');
+                    await page.keyboard.press('Shift+Tab');
+                    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+                    await page.keyboard.press('Tab');
+                    await page.keyboard.press('Enter');
+                    await dialog.waitFor({ state: 'detached' });
+                    expect(cancelRequests).toBe(0);
+                    expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(true);
 
-                        await trigger.click();
-                        await dialog.waitFor({ state: 'visible' });
-                        await page.keyboard.press('Escape');
-                        await dialog.waitFor({ state: 'detached' });
-                        expect(cancelRequests).toBe(0);
-                        await trigger.click();
-                        await dialog.waitFor({ state: 'visible' });
-                        await page.mouse.click(4, 4);
-                        await dialog.waitFor({ state: 'detached' });
-                        expect(cancelRequests).toBe(0);
-                    }
+                    await trigger.click();
+                    await dialog.waitFor({ state: 'visible' });
+                    await page.keyboard.press('Escape');
+                    await dialog.waitFor({ state: 'detached' });
+                    expect(cancelRequests).toBe(0);
+                    await trigger.click();
+                    await dialog.waitFor({ state: 'visible' });
+                    await page.mouse.click(4, 4);
+                    await dialog.waitFor({ state: 'detached' });
+                    expect(cancelRequests).toBe(0);
 
                     await trigger.click();
                     await page

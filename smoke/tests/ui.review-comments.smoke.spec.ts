@@ -1,10 +1,7 @@
-import path from 'node:path';
 import { describe, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
-
-const ARTIFACTS = path.join(process.cwd(), 'target/smoke-artifacts/review-comments');
 
 describe('DEV-489 review comments (actual backend/browser)', () => {
     it('shows the verdict badge with the commit, the findings, and the newest verdict on the panel', async ({
@@ -65,20 +62,6 @@ describe('DEV-489 review comments (actual backend/browser)', () => {
 
                     // The Type chips offer reviews.
                     expect(await panel.getByRole('button', { name: 'Review', exact: true }).count()).toBe(1);
-
-                    await blocked.screenshot({
-                        path: path.join(ARTIFACTS, 'review-blocked.png'),
-                        animations: 'disabled',
-                    });
-                    await panel
-                        .locator('.task-panel__header')
-                        .screenshot({ path: path.join(ARTIFACTS, 'panel-header.png'), animations: 'disabled' });
-                    await page.emulateMedia({ colorScheme: 'dark' });
-                    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
-                    await blocked.screenshot({
-                        path: path.join(ARTIFACTS, 'review-blocked-dark.png'),
-                        animations: 'disabled',
-                    });
                 });
             } finally {
                 await server.stop();

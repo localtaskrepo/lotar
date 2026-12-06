@@ -1,5 +1,3 @@
-import fs from 'fs-extra';
-import path from 'node:path';
 import { describe, it } from 'vitest';
 import { createFixtureAgents, createGateFixture } from '../helpers/agent-fixtures.js';
 import { startLotarServer } from '../helpers/server.js';
@@ -48,9 +46,6 @@ describe.concurrent('UI agent activity indicator', () => {
                         await page.locator('tr', { hasText: 'Quiet task' }).getByTestId('agent-activity').count(),
                     ).toBe(0);
 
-                    const artifacts = path.resolve('target/smoke-artifacts/agent-activity');
-                    await fs.ensureDir(artifacts);
-                    await row.screenshot({ path: path.join(artifacts, 'task-row.png') });
                     await page.goto(`${server.url}/boards?project=ACT`);
                     await page
                         .locator('[data-board-card]', { hasText: 'Agent activity target' })
@@ -63,9 +58,6 @@ describe.concurrent('UI agent activity indicator', () => {
                     const panelIndicator = page.locator('.task-panel__title').getByTestId('agent-activity');
                     await panelIndicator.waitFor({ timeout: 15_000 });
                     expect(await panelIndicator.textContent()).toContain('Working');
-                    await page
-                        .locator('.task-panel__header')
-                        .screenshot({ path: path.join(artifacts, 'panel-header.png') });
 
                     await gate.release();
                     await gate.waitForCompleted('activity', 20_000);

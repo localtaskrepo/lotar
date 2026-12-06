@@ -184,6 +184,22 @@ fn task_yaml_has_reference_key(tasks_dir: &Path, project: &str, number: &str, ke
     yaml.lines().any(|line| line.trim_start().trim_start_matches("- ").starts_with(&format!("{key}:")))
 }
 
+/// The `old` values of the task's `reference_removed` history entries, read
+/// from its YAML (the DEV-60 audit trail).
+fn removed_reference_history(tasks_dir: &Path, project: &str, number: &str) -> Vec<String> {
+    let yaml = std::fs::read_to_string(tasks_dir.join(project).join(format!("{number}.yml"))).unwrap();
+    let task = lotar::storage::task::parse_task_yaml_tolerant(&yaml).expect("parse task yaml");
+    task.history
+        .iter()
+        .flat_map(|entry| entry.changes.iter())
+        .filter(|change| change.field == "reference_removed")
+        .map(|change| {
+            assert_eq!(change.new, None, "a removal has no new value");
+            change.old.clone().unwrap_or_default()
+        })
+        .collect()
+}
+
 // ---------------------------------------------------------------------------
 // REST repository-file references
 // ---------------------------------------------------------------------------
@@ -212,12 +228,22 @@ fn rest_file_reference_add_and_remove_roundtrip() {
     assert_eq!(resp.status, 200);
     assert_eq!(body_of(&resp)["data"]["added"], false);
 
+    // The hover preview resolves a GitHub-style `#L<n>` anchor.
+    let anchored = format!("{example}#L1");
+    let resp = api.handle_request(&mk_req_query("GET", "/api/references/snippet", &[("code", anchored.as_str()), ("before", "6"), ("after", "6")], json!({})));
+    assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+    let snippet = body_of(&resp)["data"].clone();
+    assert_eq!(snippet["path"], example.as_str());
+    assert_eq!(snippet["highlight_start"], 1);
+    assert_eq!(snippet["highlight_end"], 1);
+
     let resp = api.handle_request(&mk_req("POST", "/api/tasks/references/file/remove", json!({"id": id, "path": example})));
     assert_eq!(resp.status, 200);
     let removed_body = body_of(&resp);
     assert_eq!(removed_body["data"]["removed"], true);
     let refs = removed_body["data"]["task"]["references"].as_array().cloned().unwrap_or_default();
     assert!(refs.iter().all(|r| r.get("file").is_none() && r.get("attachment").is_none()), "{refs:?}");
+    assert_eq!(removed_reference_history(&_fx.tasks_dir, "TP", "1"), vec![format!("file:{example}")]);
 
     // Repository file is untouched by reference detach.
     assert!(_fx.workspace.join("src/example.rs").exists());
@@ -238,6 +264,8 @@ fn rest_file_reference_rejects_attachment_store_paths() {
     for value in [fx.rel(&format!(".tasks/@attachments/{stored}")), fx.attachments().join(&stored).to_string_lossy().to_string()] {
         let resp = api.handle_request(&mk_req("POST", "/api/tasks/references/file/add", json!({"id": id, "path": value})));
         assert_eq!(resp.status, 400, "store path must be rejected as a file reference: {value}");
+        let message = body_of(&resp)["error"]["message"].as_str().unwrap_or_default().to_string();
+        assert!(message.contains("inside the managed attachments store"), "{message}");
     }
 
     // A symlink at the repo root pointing into the store is rejected too
@@ -299,6 +327,8 @@ fn attachment_remove_requires_typed_membership_fail_closed() {
     // Wrong task: no managed membership -> fail closed, blob untouched.
     let resp = api.handle_request(&mk_req("POST", "/api/tasks/attachments/remove", json!({"id": other, "stored_path": stored})));
     assert_eq!(resp.status, 400, "missing managed ref must fail closed");
+    let message = body_of(&resp)["error"]["message"].as_str().unwrap_or_default().to_string();
+    assert!(message.contains("does not reference attachment"), "{message}");
     assert_eq!(fx.blob_count(), 1, "blob survives failed membership gate");
 
     // Owner remove succeeds and reclaims the blob.
@@ -308,6 +338,7 @@ fn attachment_remove_requires_typed_membership_fail_closed() {
     assert_eq!(data["deleted"], true);
     assert_eq!(data["still_referenced"], false);
     assert_eq!(fx.blob_count(), 0, "blob reclaimed");
+    assert_eq!(removed_reference_history(&fx.tasks_dir, "TP", "1"), vec![format!("attachment:{stored}")]);
 
     // Second remove from the same task: membership gone -> fail closed.
     let resp = api.handle_request(&mk_req("POST", "/api/tasks/attachments/remove", json!({"id": owner, "stored_path": stored})));
@@ -894,6 +925,31 @@ fn hash_prefix_route_downloads_blob_contract() {
         introspected.registered_routes().iter().any(|(method, path)| method == "GET" && path == "/api/attachments/h/{hash}/{filename}"),
         "prefix template must be visible in registered_routes"
     );
+}
+
+#[test]
+fn hash_route_serves_a_projects_custom_store() {
+    // A project with its own `attachments.dir` stores uploads there, and the
+    // task panel's `?project=` download link resolves them from that store.
+    let fx = isolated_workspace();
+    seed_project_store_override(&fx, "STORE", "@vault");
+    let api = server();
+    let id = rest_create(&api, "STORE", "Custom store task");
+    let content = b"vault store payload";
+    let stored = upload(&api, &id, "vault-notes.txt", content);
+    assert!(fx.tasks_dir.join("@vault").join(&stored).exists(), "upload lands in the project's store");
+    assert!(!fx.attachments().join(&stored).exists(), "default store stays empty");
+    let hash = lotar::services::attachment_service::AttachmentService::extract_hash_tag(&stored).expect("stored leaf carries a hash tag");
+    let path = format!("/api/attachments/h/{hash}/vault-notes.txt");
+
+    let resp = api.handle_request(&mk_req_query("GET", &path, &[("project", "STORE")], json!({})));
+    assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+    assert_eq!(resp.body, content.to_vec());
+
+    let resp = api.handle_request(&mk_req_query("GET", &path, &[("project", "STORE"), ("download", "1")], json!({})));
+    assert_eq!(resp.status, 200);
+    assert_eq!(resp.body, content.to_vec());
+    assert!(header(&resp, "content-disposition").unwrap_or_default().starts_with("attachment;"), "download flag forces a download");
 }
 
 fn header<'a>(resp: &'a lotar::api_server::HttpResponse, name: &str) -> Option<&'a str> {

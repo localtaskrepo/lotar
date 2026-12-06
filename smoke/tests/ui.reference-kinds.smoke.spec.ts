@@ -13,20 +13,23 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 
 // DEV-61 durable browser coverage for typed reference kinds:
-// - managed attachments (`attachment` key) upload, view, download, and remove
-//   through the managed `/api/attachments` routes only,
+// - managed attachments (`attachment` key) upload and remove through the
+//   managed `/api/attachments` routes only,
 // - repository file references (`file` key) add, link only to the file viewer
 //   (DEV-549), preview through
 //   `/api/references/snippet?code=<path>`, and detach without ever hitting the
 //   managed attachment routes or deleting the repository file,
-// - same-basename managed and repository entries stay distinct kinds, a
-//   wrong-kind attachment removal fails closed with 400 leaving the blob
-//   alone, and file references into the managed store are denied,
-// - per-project custom attachment stores resolve downloads for their project,
-//   and an eager drop that lands while the task panel is still initializing
-//   (per-project config held at an ordered route barrier until after the
-//   drop) is buffered for that task and uploaded through that custom store
-//   once it finishes loading.
+// - same-basename managed and repository entries stay distinct kinds,
+// - per-project custom attachment stores get the uploads and download links
+//   for their project, and an eager drop that lands while the task panel is
+//   still initializing (per-project config held at an ordered route barrier
+//   until after the drop) is buffered for that task and uploaded through that
+//   custom store once it finishes loading.
+//
+// The REST contracts behind these flows (400s for wrong-kind removals and
+// store paths, view/download responses, the reference_removed history, the
+// `#L<n>` snippet anchor) are covered in
+// crates/lotar-lib/tests/dev61_reference_kinds_test.rs (DEV-1090).
 //
 // Repository-only endpoints resolve the repo root by walking up from the tasks
 // directory until a `.git` entry exists (backend `find_repo_root`). This suite
@@ -116,12 +119,6 @@ function repoFileLine(line: number): string {
 // the raw text legitimately keeps containing the kind prefix afterwards.
 function typedReferences(task: Record<string, any>): Array<Record<string, any>> {
     return Array.isArray(task.references) ? task.references : [];
-}
-
-function historyChanges(task: Record<string, any>): Array<Record<string, any>> {
-    return (Array.isArray(task.history) ? task.history : []).flatMap((entry: any) =>
-        Array.isArray(entry?.changes) ? entry.changes : [],
-    );
 }
 
 async function readParsedTask(workspace: SmokeWorkspace, taskId: string): Promise<any> {
@@ -222,7 +219,7 @@ async function addRepoFileReference(page: Page, repoPath: string): Promise<void>
 const UNDO_WINDOW_MS = 6_000;
 
 describe.concurrent('UI reference kinds (DEV-61)', () => {
-    it('manages a managed attachment end to end: upload, view, download, remove', async () => {
+    it('manages a managed attachment end to end: upload and remove', async () => {
         const workspace = await SmokeWorkspace.create({ name: 'lotar-ref-kinds-' });
         try {
             await workspace.write('.tasks/REF/.seed', '');
@@ -264,24 +261,13 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                     });
                     expect(typeof uploadCall?.body?.content_base64).toBe('string');
 
-                    const view = await page.request.get(new URL(href, server.url).toString());
-                    expect(view.status()).toBe(200);
-                    expect((await view.text()).trim()).toBe(MANAGED_CONTENT);
-                    expect(view.headers()['content-type'] ?? '').toContain('text/plain');
-
-                    const download = await page.request.get(`${new URL(href, server.url).toString()}&download=1`);
-                    expect(download.status()).toBe(200);
-                    expect((download.headers()['content-disposition'] ?? '').startsWith('attachment;')).toBe(true);
-
                     await page.clock.install();
                     await panel.locator('.task-panel__attachments button[aria-label="Remove attachment"]').click();
                     await chip.waitFor({ state: 'detached', timeout: 15_000 });
                     await page.clock.fastForward(UNDO_WINDOW_MS);
                     await expect.poll(() => fs.pathExists(blobPath), { timeout: 15_000 }).toBe(false);
                     // Detach proves out through typed membership on the parsed
-                    // YAML (never a whole-file substring), and the DEV-60 audit
-                    // trail records exactly one reference_removed entry with
-                    // the managed kind/value as its old state.
+                    // YAML (never a whole-file substring).
                     await expect
                         .poll(
                             async () =>
@@ -291,12 +277,6 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                             { timeout: 15_000 },
                         )
                         .toBe(false);
-                    const detached = await readParsedTask(workspace, task.id);
-                    expect(typedReferences(detached)).toHaveLength(0);
-                    const removals = historyChanges(detached).filter((change) => change.field === 'reference_removed');
-                    expect(removals).toHaveLength(1);
-                    expect(removals[0]!.old).toBe(`attachment:${storedPath}`);
-                    expect(removals[0]!.new ?? null).toBe(null);
 
                     const removeCall = apiCalls.find((call) => call.path === '/api/tasks/attachments/remove');
                     expect(removeCall?.body).toMatchObject({
@@ -358,17 +338,6 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                     expect(snippetQuery.get('before')).toBe('6');
                     expect(snippetQuery.get('after')).toBe('6');
 
-                    const anchored = await page.request.get(
-                        `${server.url}/api/references/snippet?code=${encodeURIComponent(
-                            `${repoFile}#L3`,
-                        )}&before=6&after=6`,
-                    );
-                    expect(anchored.status()).toBe(200);
-                    const anchoredData = (await anchored.json())?.data ?? {};
-                    expect(anchoredData.path).toBe(repoFile);
-                    expect(anchoredData.highlight_start).toBe(3);
-                    expect(anchoredData.highlight_end).toBe(3);
-
                     await page.mouse.move(0, 0);
                     await fileRow.locator('button[aria-label="Remove repository file"]').click();
                     await fileRow.waitFor({ state: 'detached', timeout: 15_000 });
@@ -379,7 +348,7 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                     // Same typed-membership discipline: absence must be
                     // judged on parsed references, not raw text (the
                     // reference_removed history keeps `file:<repoFile>` in
-                    // the file), plus the audit entry for the removal.
+                    // the file).
                     await expect
                         .poll(
                             async () =>
@@ -389,11 +358,6 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                             { timeout: 15_000 },
                         )
                         .toBe(false);
-                    const detached = await readParsedTask(workspace, task.id);
-                    expect(typedReferences(detached)).toHaveLength(0);
-                    const removals = historyChanges(detached).filter((change) => change.field === 'reference_removed');
-                    expect(removals).toHaveLength(1);
-                    expect(removals[0]!.old).toBe(`file:${repoFile}`);
                     const preserved = await workspace.read(SCRATCH_FILE);
                     expect(preserved).toContain(ANCHOR_LINE_TEXT);
                     expect(preserved.split('\n').length).toBeGreaterThanOrEqual(REPO_FILE_LINES);
@@ -473,38 +437,6 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                         .poll(() => workspace.readTaskYaml(task.id), { timeout: 15_000 })
                         .toContain(`file: ${repoFile}`);
 
-                    // Wrong-kind removal fails closed with 400 and leaves the
-                    // managed blob untouched. The probe is a stored-file-shaped
-                    // name (no path separators, parseable hash tag) sharing the
-                    // display basename but not referenced by the task, so the
-                    // typed-membership gate is what rejects it.
-                    const wrongKind = await page.request.post(`${server.url}/api/tasks/attachments/remove`, {
-                        data: {
-                            id: task.id,
-                            stored_path: `notes.${'0123456789abcdef'.repeat(2)}.txt`,
-                        },
-                    });
-                    expect(wrongKind.status()).toBe(400);
-                    const wrongKindBody = await wrongKind.json();
-                    expect(String(wrongKindBody?.error?.message ?? '')).toContain('does not reference attachment');
-                    expect(await fs.pathExists(blobPath)).toBe(true);
-
-                    // The managed-store guard denies repository file references
-                    // that target the attachments store, failing closed.
-                    const storeGuard = await page.request.post(`${server.url}/api/tasks/references/file/add`, {
-                        data: {
-                            id: task.id,
-                            path: repoRelPath(workspace, path.join('.tasks', '@attachments', storedPath)),
-                        },
-                    });
-                    expect(storeGuard.status()).toBe(400);
-                    const storeGuardBody = await storeGuard.json();
-                    expect(String(storeGuardBody?.error?.message ?? '')).toContain(
-                        'inside the managed attachments store',
-                    );
-                    expect(await fs.pathExists(blobPath)).toBe(true);
-                    await expect(chipNames).toHaveCount(1);
-
                     await fileRow.locator('button[aria-label="Remove repository file"]').click();
                     await fileRow.waitFor({ state: 'detached', timeout: 15_000 });
                     await expect(chipNames).toHaveCount(1);
@@ -528,7 +460,7 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
         }
     });
 
-    it('routes uploads and downloads through a per-project custom attachments store', async () => {
+    it('routes uploads and download links through a per-project custom attachments store', async () => {
         const workspace = await SmokeWorkspace.create({ name: 'lotar-ref-kinds-' });
         try {
             await workspace.write('.tasks/STORE/config.yml', 'attachments:\n  dir: "@vault"\n');
@@ -564,15 +496,6 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                     const vaultPath = path.join(workspace.tasksDir, '@vault', storedPath);
                     await expect.poll(() => fs.pathExists(vaultPath), { timeout: 15_000 }).toBe(true);
                     expect(await fs.pathExists(path.join(workspace.tasksDir, '@attachments', storedPath))).toBe(false);
-
-                    const view = await page.request.get(new URL(href, server.url).toString());
-                    expect(view.status()).toBe(200);
-                    expect((await view.text()).trim()).toBe('vault store payload');
-
-                    const download = await page.request.get(`${new URL(href, server.url).toString()}&download=1`);
-                    expect(download.status()).toBe(200);
-                    expect((download.headers()['content-disposition'] ?? '').startsWith('attachment;')).toBe(true);
-                    expect((await download.text()).trim()).toBe('vault store payload');
                 });
             } finally {
                 await server.stop();
@@ -737,15 +660,6 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                                 { timeout: 15_000 },
                             )
                             .toBe(true);
-
-                        const view = await page.request.get(new URL(href, server.url).toString());
-                        expect(view.status()).toBe(200);
-                        expect((await view.text()).trim()).toBe('vault store payload');
-
-                        const download = await page.request.get(`${new URL(href, server.url).toString()}&download=1`);
-                        expect(download.status()).toBe(200);
-                        expect((download.headers()['content-disposition'] ?? '').startsWith('attachment;')).toBe(true);
-                        expect((await download.text()).trim()).toBe('vault store payload');
                     } finally {
                         // Release any still-held routes before unrouting so a
                         // failed assertion can never leave a deferred fetch

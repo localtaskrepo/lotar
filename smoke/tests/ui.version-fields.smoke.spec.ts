@@ -1,5 +1,3 @@
-import fs from 'fs-extra';
-import path from 'node:path';
 import { parse, stringify } from 'yaml';
 import type { Route } from '@playwright/test';
 import { describe, it } from 'vitest';
@@ -12,8 +10,6 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
 // versions, and the Config page lists the version fields.
 // DEV-394: the Tasks list sets or clears a field on many tasks at once, and
 // the Board groups by a custom field, version lanes in version order.
-
-const artifacts = path.resolve('target/smoke-artifacts/version-fields');
 
 function seed(): Record<string, string> {
     const files: Record<string, string> = {
@@ -122,7 +118,6 @@ describe.concurrent('UI version fields (DEV-373)', () => {
     });
 
     it('sets and clears a field on the selected tasks and keeps their other fields', async ({ expect }) => {
-        await fs.ensureDir(artifacts);
         const workspace = await SmokeWorkspace.create({ name: 'dev394-bulk-field-', seedFiles: seed() });
         try {
             const server = await startLotarServer(workspace);
@@ -151,7 +146,6 @@ describe.concurrent('UI version fields (DEV-373)', () => {
                         .poll(() => dialog.getByRole('alert').textContent())
                         .toContain('"soon" is not a version');
                     expect(await page.getByTestId('bulk-field-submit').isDisabled()).toBe(true);
-                    await page.screenshot({ path: path.join(artifacts, 'bulk-set-field.png'), animations: 'disabled' });
                     // The update makes the list refresh in the background. Hold that
                     // refresh: the selection stays usable meanwhile (DEV-484).
                     const held: Route[] = [];
@@ -189,7 +183,6 @@ describe.concurrent('UI version fields (DEV-373)', () => {
     });
 
     it('groups the Board by a custom field, version lanes in version order', async ({ expect }) => {
-        await fs.ensureDir(artifacts);
         const workspace = await SmokeWorkspace.create({ name: 'dev394-board-field-', seedFiles: seed() });
         try {
             const server = await startLotarServer(workspace);
@@ -204,10 +197,6 @@ describe.concurrent('UI version fields (DEV-373)', () => {
                     await expect.poll(labels).toEqual(['0.9.1', '0.12.4', '0.13', '1.0.0-rc.1', '1.0.0', '(none)']);
                     expect(await counts()).toEqual(['1', '1', '1', '1', '1', '1']);
                     expect(await page.locator('article.task', { hasText: 'Listed crash' }).count()).toBe(2);
-                    await page.screenshot({
-                        path: path.join(artifacts, 'board-by-version.png'),
-                        animations: 'disabled',
-                    });
                     await group.selectOption('field:product');
                     await expect.poll(labels).toEqual(['cli', 'web', '(none)']);
                     expect(await counts()).toEqual(['1', '3', '1']);

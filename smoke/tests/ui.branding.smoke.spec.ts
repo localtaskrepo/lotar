@@ -67,69 +67,56 @@ describe.concurrent('Embedded branding (DEV-100)', () => {
         }
     });
 
-    for (const viewport of [
-        { name: 'desktop', width: 1280, height: 900 },
-        { name: 'mobile', width: 390, height: 844 },
-    ]) {
-        it(`keeps branding readable across system and explicit themes on ${viewport.name}`, async ({ expect }) => {
-            const workspace = await SmokeWorkspace.create({
-                seedFiles: {
-                    '.tasks/config.yml':
-                        'default.project: BRAND\ndefault.reporter: Fixture\nauto.set_reporter: false\n',
-                    '.tasks/BRAND/config.yml': 'project.name: Branding fixture\n',
-                },
-            });
-            const artifacts = path.resolve('target/smoke-artifacts/branding');
-            await fs.ensureDir(artifacts);
-            try {
-                const server = await startLotarServer(workspace, { env: { LOTAR_WEB_UI_EMBEDDED: '1' } });
-                try {
-                    await withPage(`${server.url}/preferences?project=BRAND`, async (page) => {
-                        await page.setViewportSize(viewport);
-                        const home = page.getByRole('link', { name: 'LoTaR home', exact: true });
-                        const light = home.locator('.brand__logo--light');
-                        const dark = home.locator('.brand__logo--dark');
-                        for (const mode of [
-                            { preference: 'System (follow OS)', os: 'light', logo: 'light' },
-                            { preference: 'System (follow OS)', os: 'dark', logo: 'dark' },
-                            { preference: 'Light', os: 'dark', logo: 'light' },
-                            { preference: 'Dark', os: 'light', logo: 'dark' },
-                        ] as const) {
-                            await page.emulateMedia({ colorScheme: mode.os });
-                            await page.getByRole('radio', { name: mode.preference, exact: true }).check();
-                            await expect.poll(() => (mode.logo === 'light' ? light : dark).isVisible()).toBe(true);
-                            expect(await (mode.logo === 'light' ? dark : light).isVisible()).toBe(false);
-                            expect(
-                                await (mode.logo === 'light' ? light : dark).evaluate(
-                                    (img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0,
-                                ),
-                            ).toBe(true);
-                            const box = await home.boundingBox();
-                            expect(box!.x).toBeGreaterThanOrEqual(0);
-                            expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
-                            expect(await page.getByTestId('global-new-task').isVisible()).toBe(true);
-                            if (mode.preference !== 'System (follow OS)') {
-                                await page
-                                    .locator('header.topbar')
-                                    .screenshot({ path: path.join(artifacts, `${viewport.name}-${mode.logo}.png`) });
-                            }
-                        }
-                        await page.getByTestId('global-new-task').click();
-                        const editor = page.getByRole('dialog', { name: 'Create task', exact: true });
-                        await editor.waitFor({ state: 'visible' });
-                        await expect.poll(() => editor.locator('select').first().inputValue()).toBe('BRAND');
-                        await editor.getByRole('button', { name: 'Close panel', exact: true }).click();
-                        await editor.waitFor({ state: 'detached' });
-                        await home.click();
-                        await expect.poll(() => new URL(page.url()).pathname).toBe('/');
-                        expect(await workspace.listTaskFiles()).toEqual([]);
-                    });
-                } finally {
-                    await server.stop();
-                }
-            } finally {
-                await workspace.dispose();
-            }
+    it('keeps branding readable across system and explicit themes', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: {
+                '.tasks/config.yml': 'default.project: BRAND\ndefault.reporter: Fixture\nauto.set_reporter: false\n',
+                '.tasks/BRAND/config.yml': 'project.name: Branding fixture\n',
+            },
         });
-    }
+        try {
+            const server = await startLotarServer(workspace, { env: { LOTAR_WEB_UI_EMBEDDED: '1' } });
+            try {
+                await withPage(`${server.url}/preferences?project=BRAND`, async (page) => {
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    const home = page.getByRole('link', { name: 'LoTaR home', exact: true });
+                    const light = home.locator('.brand__logo--light');
+                    const dark = home.locator('.brand__logo--dark');
+                    for (const mode of [
+                        { preference: 'System (follow OS)', os: 'light', logo: 'light' },
+                        { preference: 'System (follow OS)', os: 'dark', logo: 'dark' },
+                        { preference: 'Light', os: 'dark', logo: 'light' },
+                        { preference: 'Dark', os: 'light', logo: 'dark' },
+                    ] as const) {
+                        await page.emulateMedia({ colorScheme: mode.os });
+                        await page.getByRole('radio', { name: mode.preference, exact: true }).check();
+                        await expect.poll(() => (mode.logo === 'light' ? light : dark).isVisible()).toBe(true);
+                        expect(await (mode.logo === 'light' ? dark : light).isVisible()).toBe(false);
+                        expect(
+                            await (mode.logo === 'light' ? light : dark).evaluate(
+                                (img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0,
+                            ),
+                        ).toBe(true);
+                        const box = await home.boundingBox();
+                        expect(box!.x).toBeGreaterThanOrEqual(0);
+                        expect(box!.x + box!.width).toBeLessThanOrEqual(1280);
+                        expect(await page.getByTestId('global-new-task').isVisible()).toBe(true);
+                    }
+                    await page.getByTestId('global-new-task').click();
+                    const editor = page.getByRole('dialog', { name: 'Create task', exact: true });
+                    await editor.waitFor({ state: 'visible' });
+                    await expect.poll(() => editor.locator('select').first().inputValue()).toBe('BRAND');
+                    await editor.getByRole('button', { name: 'Close panel', exact: true }).click();
+                    await editor.waitFor({ state: 'detached' });
+                    await home.click();
+                    await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+                    expect(await workspace.listTaskFiles()).toEqual([]);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

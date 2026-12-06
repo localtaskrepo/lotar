@@ -1,5 +1,3 @@
-import fs from 'fs-extra';
-import path from 'node:path';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
@@ -62,8 +60,6 @@ describe.concurrent('Unified filter search and panel (DEV-98)', () => {
         it(`uses one search input and preserves scoped filters on ${viewport.label}`, async ({ expect }) => {
             const workspace = await SmokeWorkspace.create({ seedFiles: seed() });
             const before = await workspace.readTaskYaml('FIL-2');
-            const artifacts = path.resolve('target/smoke-artifacts/filters');
-            await fs.ensureDir(artifacts);
             try {
                 const server = await startLotarServer(workspace);
                 try {
@@ -210,10 +206,6 @@ describe.concurrent('Unified filter search and panel (DEV-98)', () => {
                         await search.press('Escape');
                         if (!(await panel.isVisible())) await toggle.click();
                         await expect.poll(() => customFieldPicker.count()).toBe(1);
-                        await page.screenshot({
-                            path: path.join(artifacts, `tasks-${viewport.label}.png`),
-                            animations: 'disabled',
-                        });
 
                         await search.fill('status:Done field:iteration=');
                         // Keep this a raw incomplete draft rather than accepting a known value.

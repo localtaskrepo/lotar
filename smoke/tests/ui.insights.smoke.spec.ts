@@ -1,5 +1,4 @@
 import fs from 'fs-extra';
-import path from 'node:path';
 import type { Page, Route } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { parse, stringify } from 'yaml';
@@ -114,10 +113,6 @@ describe.concurrent('UI Insights (DEV-91)', () => {
                         await page.getByTestId(`insights-tab-${lens}`).click();
                         await page.locator(`#insights-panel-${lens}`).waitFor();
                     }
-                    const artifacts = path.resolve('target/smoke-artifacts/insights');
-                    await fs.ensureDir(artifacts);
-                    await page.getByTestId('insights-tab-overview').click();
-                    await page.screenshot({ path: path.join(artifacts, 'overview.png'), fullPage: true });
                 });
             } finally {
                 await server.stop();

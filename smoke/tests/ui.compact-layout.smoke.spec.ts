@@ -1,5 +1,3 @@
-import fs from 'fs-extra';
-import path from 'node:path';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
@@ -37,8 +35,6 @@ function seed(): Record<string, string> {
 describe.concurrent('Compact phone layout (DEV-419)', () => {
     it('shows one board column at a time, moves cards from a sheet, and lists tasks as rows', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({ seedFiles: seed() });
-        const artifacts = path.resolve('target/smoke-artifacts/compact-layout');
-        await fs.ensureDir(artifacts);
         try {
             const server = await startLotarServer(workspace);
             try {
@@ -51,7 +47,6 @@ describe.concurrent('Compact phone layout (DEV-419)', () => {
                     await expect.poll(() => tabs.allTextContents()).toEqual(['Todo2', 'InProgress1', 'Done0']);
                     await expect.poll(ids).toEqual(['CMP-2', 'CMP-1']);
                     expect(await pageWidth()).toBeLessThanOrEqual(390);
-                    await page.screenshot({ path: path.join(artifacts, 'board.png') });
 
                     // A tab, the arrow keys and a sideways swipe each change the column.
                     await tabs.filter({ hasText: 'InProgress' }).click();
@@ -76,7 +71,6 @@ describe.concurrent('Compact phone layout (DEV-419)', () => {
                         .click();
                     const sheet = page.getByTestId('board-card-actions-dialog');
                     await sheet.waitFor({ state: 'visible' });
-                    await page.screenshot({ path: path.join(artifacts, 'card-actions.png') });
                     await sheet.getByRole('button', { name: 'Done' }).click();
                     await expect.poll(() => tabs.allTextContents()).toEqual(['Todo1', 'InProgress1', 'Done1']);
                     await expect.poll(ids).toEqual(['CMP-2']);
@@ -103,7 +97,6 @@ describe.concurrent('Compact phone layout (DEV-419)', () => {
                             'Alpha card',
                         ]);
                     expect(await pageWidth()).toBeLessThanOrEqual(390);
-                    await page.screenshot({ path: path.join(artifacts, 'tasks.png') });
 
                     // Classic keeps the wide layouts on a phone.
                     await page.evaluate(() => localStorage.setItem('lotar.preferences.layout.narrow', 'classic'));

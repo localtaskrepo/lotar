@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T08:45:31.179673+00:00
-modified: 2026-12-06T21:32:09.810556+00:00
+modified: 2026-12-06T21:35:28.223652+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-1079
   - DEV-1081
@@ -78,6 +80,9 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47703491283, on `6d95365db2df` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-06T21:35:28.223652+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14aed5a8d0f53618a5245b03eea6ae82f266063ae5cb8bc5beeda17df37ef392
 description: |-
@@ -158,3 +163,12 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-06T21:35:14.446005+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T21:35:28.223652+00:00
+  actor: automation
+  changes:
+  - field: comment_added

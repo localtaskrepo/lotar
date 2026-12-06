@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { describe, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
@@ -40,10 +39,6 @@ describe('DEV-6 task references in markdown (actual backend/browser)', () => {
                         await expect.poll(() => card.isVisible()).toBe(true);
                         expect(await card.textContent()).toContain('Paginate the notes API');
                         expect(await card.textContent()).toContain('High');
-                        await page.screenshot({
-                            path: path.join(process.cwd(), 'target/smoke-artifacts/task-references/hover-card.png'),
-                            animations: 'disabled',
-                        });
 
                         await link.click();
                         await expect.poll(() => new URL(page.url()).searchParams.get('taskPanel')).toBe(target.id);

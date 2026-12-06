@@ -1,11 +1,8 @@
-import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
-
-const ARTIFACTS = path.join(process.cwd(), 'target/smoke-artifacts/task-view');
 
 async function panelBox(page: Page) {
     const box = await page.locator('aside.task-panel').boundingBox();
@@ -101,14 +98,12 @@ describe('DEV-239 large task view (actual backend/browser)', () => {
                         await expect
                             .poll(() => sideColumn.locator('#task-panel-reporter-select').getAttribute('data-value'))
                             .toBe('Smoke');
-                        await page.screenshot({ path: path.join(ARTIFACTS, 'large-1440.png'), animations: 'disabled' });
 
                         // Narrower screens keep the large view in one column.
                         await page.setViewportSize({ width: 820, height: 900 });
                         await expect
                             .poll(async () => (await panel.locator('.task-panel__side').boundingBox())?.width ?? 0)
                             .toBe(0);
-                        await page.screenshot({ path: path.join(ARTIFACTS, 'large-820.png'), animations: 'disabled' });
 
                         // Moving to another view and back keeps the choice until the panel closes.
                         // The command palette switches views too.
@@ -143,10 +138,6 @@ describe('DEV-239 large task view (actual backend/browser)', () => {
                         await page.goto(`${server.url}/?project=VIEW`, { waitUntil: 'domcontentloaded' });
                         await page.getByTestId('global-new-task').click();
                         await expect.poll(async () => (await panelBox(page)).width).toBeGreaterThan(1200);
-                        await page.screenshot({
-                            path: path.join(ARTIFACTS, 'new-large-1440.png'),
-                            animations: 'disabled',
-                        });
                         await page.getByRole('button', { name: 'Close panel' }).click();
 
                         // Phones: both views fill the screen, so the switch is hidden.
@@ -163,7 +154,6 @@ describe('DEV-239 large task view (actual backend/browser)', () => {
                             () => document.documentElement.scrollWidth - window.innerWidth,
                         );
                         expect(overflow).toBeLessThanOrEqual(0);
-                        await page.screenshot({ path: path.join(ARTIFACTS, 'large-390.png'), animations: 'disabled' });
                     } finally {
                         await page.close();
                     }

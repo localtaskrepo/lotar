@@ -93,11 +93,6 @@ describe.concurrent('Board Other across supported rendering modes', () => {
                         expect(await page.locator('.board-col-header[data-column-kind="other"]').count()).toBe(1);
                         expect(await page.locator('article.task').count()).toBe(34);
                     }
-                    await page.evaluate(() => window.scrollTo(0, 0));
-                    await page.screenshot({
-                        path: path.join(process.cwd(), 'target/smoke-artifacts/board-other/grouped-desktop.png'),
-                        animations: 'disabled',
-                    });
                     // DEV-419: a phone shows one column at a time; Group by sits in the filter panel.
                     await page.setViewportSize({ width: 375, height: 812 });
                     await page.getByTestId('filter-toggle').click();
@@ -112,11 +107,6 @@ describe.concurrent('Board Other across supported rendering modes', () => {
                     await expect
                         .poll(() => page.locator('[role="tabpanel"][data-column-kind="other"] article.task').count())
                         .toBeGreaterThan(0);
-                    await page.evaluate(() => window.scrollTo(0, 0));
-                    await page.screenshot({
-                        path: path.join(process.cwd(), 'target/smoke-artifacts/board-other/grouped-mobile.png'),
-                        animations: 'disabled',
-                    });
 
                     await page.setViewportSize({ width: 1280, height: 900 });
                     await page.goto(`${server.url}/boards?project=ALT`);

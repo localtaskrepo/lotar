@@ -1,5 +1,3 @@
-import fs from 'fs-extra';
-import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
@@ -157,8 +155,6 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
         }) => {
             const workspace = await SmokeWorkspace.create({ seedFiles: seed() });
             const before = await workspace.readTaskYaml('ALPHA-1');
-            const artifacts = path.resolve('target/smoke-artifacts/filters');
-            await fs.ensureDir(artifacts);
             try {
                 const server = await startLotarServer(workspace);
                 try {
@@ -234,10 +230,6 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                         expect(
                             await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
                         ).toBe(true);
-                        await page.screenshot({
-                            path: path.join(artifacts, `help-${viewport.label}.png`),
-                            animations: 'disabled',
-                        });
                         await helpRegion.focus();
                         await page.keyboard.press('Escape');
                         await help.waitFor({ state: 'detached' });
@@ -256,10 +248,6 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                         let labels = await suggestionLabels(page);
                         expect(labels).toContain('ui');
                         expect(labels).toContain('release candidate');
-                        await page.screenshot({
-                            path: path.join(artifacts, `autocomplete-${viewport.label}.png`),
-                            animations: 'disabled',
-                        });
                         await search.fill('tags:release');
                         await pickTag(page, search, 'release candidate');
                         await expect.poll(() => alphaUi.count()).toBe(1);

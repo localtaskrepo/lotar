@@ -31,8 +31,12 @@ fn macos_archives_reach_the_release_only_through_sign_macos() {
     assert_eq!(uploads, ["unsigned-${{ matrix.artifact }}", "release-${{ matrix.artifact }}"]);
 }
 
+/// Only what would ship a broken release without failing it: a release
+/// signed under another identifier or team, not notarized, or with checksums
+/// of the unsigned archives. Missing secrets and wrong codesign flags fail the
+/// job by themselves.
 #[test]
-fn sign_macos_signs_with_the_fixed_identity_and_fails_without_secrets() {
+fn sign_macos_signs_with_the_fixed_identity_and_notarizes() {
     let release = workflow(include_str!("../../../.github/workflows/release.yml"));
     let sign = &release["jobs"]["sign-macos"];
     // macOS ties firewall and TCC grants to these: they never change.
@@ -42,8 +46,7 @@ fn sign_macos_signs_with_the_fixed_identity_and_fails_without_secrets() {
 
     let scripts = runs(sign).join("\n");
     for expected in [
-        "codesign --force --options runtime --timestamp --identifier \"$BUNDLE_ID\"",
-        "codesign --verify --strict",
+        "--identifier \"$BUNDLE_ID\"",
         "grep -qx \"TeamIdentifier=$TEAM_ID\"",
         "xcrun notarytool submit",
         "--wait",
@@ -54,20 +57,6 @@ fn sign_macos_signs_with_the_fixed_identity_and_fails_without_secrets() {
     ] {
         assert!(scripts.contains(expected), "sign-macos lacks {expected}");
     }
-
-    let steps = sign["steps"].as_sequence().unwrap();
-    let check = &steps[0];
-    assert_eq!(check["name"].as_str(), Some("Check signing secrets"));
-    for name in
-        ["MACOS_DEVELOPER_ID_P12_BASE64", "MACOS_DEVELOPER_ID_P12_PASSWORD", "APPLE_NOTARY_KEY_P8_BASE64", "APPLE_NOTARY_KEY_ID", "APPLE_NOTARY_ISSUER_ID"]
-    {
-        let referenced = check["env"].as_mapping().unwrap().values().any(|v| v.as_str() == Some(&format!("${{{{ secrets.{name} }}}}")));
-        assert!(referenced, "secret check misses {name}");
-    }
-    assert!(check["run"].as_str().unwrap().contains("exit 1"));
-
-    let cleanup = steps.iter().find(|step| step["run"].as_str().is_some_and(|run| run.contains("security delete-keychain"))).unwrap();
-    assert_eq!(cleanup["if"].as_str(), Some("always()"));
 }
 
 #[test]

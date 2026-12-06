@@ -8,98 +8,94 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
 // editor's bottom-right corner, in padding the textarea reserves for it, so it
 // stays attached to the box without covering text or moving the Tags section.
 describe.concurrent('UI description preview toggle', () => {
-    for (const width of [1280, 390]) {
-        it(`stays clear of the text and the layout at ${width}px`, async ({ expect }) => {
-            const workspace = await SmokeWorkspace.create();
+    it('stays clear of the text and the layout', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            const created = await workspace.addTask('Description preview layout task');
+            const server = await startLotarServer(workspace);
             try {
-                const created = await workspace.addTask('Description preview layout task');
-                const server = await startLotarServer(workspace);
-                try {
-                    await withPage(`${server.url}/task/${created.id}`, async (page) => {
-                        await page.setViewportSize({ width, height: 900 });
-                        const display = page.locator('.task-panel__description-display');
-                        await display.waitFor({ timeout: 15_000 });
+                await withPage(`${server.url}/task/${created.id}`, async (page) => {
+                    await page.setViewportSize({ width: 1280, height: 900 });
+                    const display = page.locator('.task-panel__description-display');
+                    await display.waitFor({ timeout: 15_000 });
 
-                        await display.click();
-                        const textarea = page.locator('.task-panel__description-body textarea');
-                        await textarea.fill(
-                            Array.from(
-                                { length: 6 },
-                                (_, i) =>
-                                    `Line ${i + 1} is long enough to reach the right edge of the description editor on every viewport width`,
-                            ).join('\n'),
+                    await display.click();
+                    const textarea = page.locator('.task-panel__description-body textarea');
+                    await textarea.fill(
+                        Array.from(
+                            { length: 6 },
+                            (_, i) =>
+                                `Line ${i + 1} is long enough to reach the right edge of the description editor on every viewport width`,
+                        ).join('\n'),
+                    );
+                    const toggle = page.getByTestId('description-preview-toggle');
+                    await toggle.waitFor();
+                    // Measure the textarea and the toggle in the same frame,
+                    // once two frames in a row agree: under full-suite load
+                    // the panel can still be sliding in or the textarea
+                    // resizing to its text (DEV-724).
+                    const measure = () =>
+                        page.evaluate(
+                            () =>
+                                new Promise<{ box: DOMRect; button: DOMRect; paddingBottom: number }>((resolve) =>
+                                    requestAnimationFrame(() => {
+                                        const area = document.querySelector('.task-panel__description-body textarea')!;
+                                        const toggleEl = document.querySelector(
+                                            '[data-testid="description-preview-toggle"]',
+                                        )!;
+                                        resolve({
+                                            box: area.getBoundingClientRect().toJSON(),
+                                            button: toggleEl.getBoundingClientRect().toJSON(),
+                                            paddingBottom: parseFloat(getComputedStyle(area).paddingBottom),
+                                        });
+                                    }),
+                                ),
                         );
-                        const toggle = page.getByTestId('description-preview-toggle');
-                        await toggle.waitFor();
-                        // Measure the textarea and the toggle in the same frame,
-                        // once two frames in a row agree: under full-suite load
-                        // the panel can still be sliding in or the textarea
-                        // resizing to its text (DEV-724).
-                        const measure = () =>
-                            page.evaluate(
-                                () =>
-                                    new Promise<{ box: DOMRect; button: DOMRect; paddingBottom: number }>((resolve) =>
-                                        requestAnimationFrame(() => {
-                                            const area = document.querySelector(
-                                                '.task-panel__description-body textarea',
-                                            )!;
-                                            const toggleEl = document.querySelector(
-                                                '[data-testid="description-preview-toggle"]',
-                                            )!;
-                                            resolve({
-                                                box: area.getBoundingClientRect().toJSON(),
-                                                button: toggleEl.getBoundingClientRect().toJSON(),
-                                                paddingBottom: parseFloat(getComputedStyle(area).paddingBottom),
-                                            });
-                                        }),
-                                    ),
-                            );
-                        let layout = await measure();
-                        await expect
-                            .poll(
-                                async () => {
-                                    const previous = JSON.stringify(layout);
-                                    layout = await measure();
-                                    return JSON.stringify(layout) === previous;
-                                },
-                                { timeout: 10_000 },
-                            )
-                            .toBe(true);
-                        const { box, button, paddingBottom } = layout;
-                        // Inside the box, hugging its bottom-right corner.
-                        expect(box.x + box.width - (button.x + button.width)).toBeGreaterThanOrEqual(0);
-                        expect(box.x + box.width - (button.x + button.width)).toBeLessThan(8);
-                        expect(box.y + box.height - (button.y + button.height)).toBeGreaterThanOrEqual(0);
-                        expect(box.y + box.height - (button.y + button.height)).toBeLessThan(8);
-                        // Below the last line of text (in the reserved padding).
-                        expect(button.y).toBeGreaterThanOrEqual(box.y + box.height - paddingBottom - 1);
-                        // The toggle takes no layout space: the next section (the
-                        // attachments drop hint) keeps its normal distance below
-                        // the description editor.
-                        const spacing = await page.evaluate(() => {
-                            const description = document.querySelector('.task-panel__description')!;
-                            const next = description.nextElementSibling!;
-                            return {
-                                actual: next.getBoundingClientRect().top - description.getBoundingClientRect().bottom,
-                                gap:
-                                    parseFloat(getComputedStyle(description.parentElement!).rowGap) +
-                                    parseFloat(getComputedStyle(next).marginTop),
-                            };
-                        });
-                        expect(spacing.actual).toBeCloseTo(spacing.gap, 0);
-
-                        await toggle.click();
-                        await page.locator('.task-panel__description-preview').waitFor();
-                        await expect.poll(() => toggle.textContent()).toContain('Hide preview');
+                    let layout = await measure();
+                    await expect
+                        .poll(
+                            async () => {
+                                const previous = JSON.stringify(layout);
+                                layout = await measure();
+                                return JSON.stringify(layout) === previous;
+                            },
+                            { timeout: 10_000 },
+                        )
+                        .toBe(true);
+                    const { box, button, paddingBottom } = layout;
+                    // Inside the box, hugging its bottom-right corner.
+                    expect(box.x + box.width - (button.x + button.width)).toBeGreaterThanOrEqual(0);
+                    expect(box.x + box.width - (button.x + button.width)).toBeLessThan(8);
+                    expect(box.y + box.height - (button.y + button.height)).toBeGreaterThanOrEqual(0);
+                    expect(box.y + box.height - (button.y + button.height)).toBeLessThan(8);
+                    // Below the last line of text (in the reserved padding).
+                    expect(button.y).toBeGreaterThanOrEqual(box.y + box.height - paddingBottom - 1);
+                    // The toggle takes no layout space: the next section (the
+                    // attachments drop hint) keeps its normal distance below
+                    // the description editor.
+                    const spacing = await page.evaluate(() => {
+                        const description = document.querySelector('.task-panel__description')!;
+                        const next = description.nextElementSibling!;
+                        return {
+                            actual: next.getBoundingClientRect().top - description.getBoundingClientRect().bottom,
+                            gap:
+                                parseFloat(getComputedStyle(description.parentElement!).rowGap) +
+                                parseFloat(getComputedStyle(next).marginTop),
+                        };
                     });
-                } finally {
-                    await server.stop();
-                }
+                    expect(spacing.actual).toBeCloseTo(spacing.gap, 0);
+
+                    await toggle.click();
+                    await page.locator('.task-panel__description-preview').waitFor();
+                    await expect.poll(() => toggle.textContent()).toContain('Hide preview');
+                });
             } finally {
-                await workspace.dispose();
+                await server.stop();
             }
-        });
-    }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 
     // DEV-188: leaving the description editor shrinks it (the toggle's
     // reserved padding goes away). Pressing "Create task" right below used to

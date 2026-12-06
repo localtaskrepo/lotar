@@ -1,5 +1,3 @@
-import fs from 'fs-extra';
-import path from 'node:path';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
@@ -43,8 +41,6 @@ function seed(): Record<string, string> {
 describe.concurrent('Board card sorting (DEV-180)', () => {
     it('sorts by field and direction, remembers it, and follows sprint order for one sprint', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({ seedFiles: seed() });
-        const artifacts = path.resolve('target/smoke-artifacts/board-sort');
-        await fs.ensureDir(artifacts);
         try {
             const server = await startLotarServer(workspace);
             try {
@@ -72,12 +68,6 @@ describe.concurrent('Board card sorting (DEV-180)', () => {
                     await direction.click();
                     await expect.poll(ids).toEqual(['SRT-3', 'SRT-1', 'SRT-2']);
 
-                    // Disabled animations end the card move before the capture.
-                    await page.screenshot({ path: path.join(artifacts, 'priority-asc.png'), animations: 'disabled' });
-                    await page.setViewportSize({ width: 390, height: 844 });
-                    await page.screenshot({ path: path.join(artifacts, 'mobile.png') });
-                    await page.setViewportSize({ width: 1280, height: 900 });
-
                     await sortBy.selectOption('title');
                     await expect.poll(ids).toEqual(['SRT-3', 'SRT-1', 'SRT-2']);
 
@@ -96,7 +86,6 @@ describe.concurrent('Board card sorting (DEV-180)', () => {
                     await sortBy.selectOption('sprint');
                     await expect.poll(ids).toEqual(['SRT-2', 'SRT-3', 'SRT-1']);
                     expect(await direction.isDisabled()).toBe(true);
-                    await page.screenshot({ path: path.join(artifacts, 'sprint-order.png') });
 
                     // Sorting never writes tasks or sprints.
                     expect(writes).toEqual([]);

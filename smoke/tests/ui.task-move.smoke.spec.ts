@@ -1,5 +1,4 @@
 import fs from 'fs-extra';
-import path from 'node:path';
 import { describe, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
@@ -38,10 +37,6 @@ describe('DEV-183 move a task to another project (actual backend/browser)', () =
                             .poll(() => dialog.getByTestId('task-move-new-id').textContent())
                             .toContain('WEB-2');
                         expect(await projectSelect.inputValue()).toBe('APP');
-                        await page.screenshot({
-                            path: path.join(process.cwd(), 'target/smoke-artifacts/task-move/dialog.png'),
-                            animations: 'disabled',
-                        });
 
                         await dialog.getByTestId('task-move-submit').click();
                         await expect.poll(() => new URL(page.url()).searchParams.get('taskPanel')).toBe('WEB-2');

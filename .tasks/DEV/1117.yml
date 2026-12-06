@@ -1,0 +1,27 @@
+title: 'automation run rebuilds the whole relationship inventory once per ticket with prerequisites: 22 s dry run on the DEV backlog'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T21:35:17.409865+00:00
+modified: 2026-12-06T21:35:18.827382+00:00
+relationships:
+  related:
+  - DEV-1099
+description: 'Found (DEV-1099): `lotar automation run --dry-run` in the main checkout takes 22.5 s (lotar 0.16.9, 1100 tickets). A sample shows `AutomationService::run_unblocked` -> `find_blocked_dependencies` -> `relationships::blocked_dependencies` -> `snapshot_inventory`, which parses every ticket again for each open ticket with `depends_on` (quadratic). It also runs when no rule has `on.unblocked`, since parked jobs resume from the same check. Check: `time lotar automation run --dry-run` in the lotar checkout. Done: one inventory per run, rebuilt only after the run wrote a ticket (`WriteLog`), and the dry run takes about as long as `lotar list`.'
+tags:
+- health
+custom_fields:
+  finding: perf:automation-run-unblocked-inventory
+history:
+- at: 2026-12-06T21:35:18.239323+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1099"]}'
+- at: 2026-12-06T21:35:18.827382+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

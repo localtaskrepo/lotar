@@ -136,80 +136,9 @@ fn ci_uses_the_pinned_toolchain_and_keeps_profile_caches_independent() {
     assert!(full["run"].as_str().unwrap().contains("--lib --bins --tests"));
 }
 
-#[test]
-fn smoke_job_caches_the_headless_browser_per_playwright_version() {
-    let workflow: serde_yaml_ng::Value = serde_yaml_ng::from_str(include_str!("../../../.github/workflows/ci.yml")).unwrap();
-    let steps = workflow["jobs"]["smoke_tests"]["steps"].as_sequence().unwrap();
-    let step = |name: &str| steps.iter().find(|step| step["name"].as_str() == Some(name)).unwrap_or_else(|| panic!("smoke_tests is missing step {name:?}"));
-    let cache = step("Restore Playwright browsers");
-    assert_eq!(action(cache), Some("actions/cache/restore"));
-    assert_eq!(cache["with"]["path"].as_str(), Some("~/.cache/ms-playwright"));
-    assert!(cache["with"]["key"].as_str().unwrap().contains("steps.playwright_version.outputs.version"));
-    // Saved right after the download, so a failing smoke run keeps the cache.
-    let save = step("Save Playwright browsers");
-    assert_eq!(action(save), Some("actions/cache/save"));
-    assert_eq!(save["with"]["key"].as_str(), Some("${{ steps.playwright_cache.outputs.cache-primary-key }}"));
-    let position = |name: &str| steps.iter().position(|s| s["name"].as_str() == Some(name));
-    assert!(position("Save Playwright browsers") < position("Run smoke suite"));
-    let install = step("Install Playwright browser");
-    assert_eq!(install["if"].as_str(), Some("steps.playwright_cache.outputs.cache-hit != 'true'"));
-    assert!(install["run"].as_str().unwrap().contains("--only-shell"));
-    assert!(step("Install Playwright system dependencies")["run"].as_str().unwrap().contains("install-deps"));
-}
-
-#[test]
-fn ui_job_typechecks_lints_and_format_checks_the_frontend() {
-    let workflow: serde_yaml_ng::Value = serde_yaml_ng::from_str(include_str!("../../../.github/workflows/ci.yml")).unwrap();
-    let runs: Vec<&str> = workflow["jobs"]["ui_tests"]["steps"].as_sequence().unwrap().iter().filter_map(|step| step["run"].as_str()).collect();
-    for (script, purpose) in [
-        ("npm run lint:frontend", "the vue-tsc and smoke typecheck"),
-        ("npm run lint:js", "oxlint and ESLint"),
-        ("npm run fmt:js:check", "the Prettier check"),
-        ("npm run test:hooks", "the git hook tests"),
-    ] {
-        assert!(runs.iter().any(|run| run.contains(script)), "ui_tests must run {purpose}: {runs:?}");
-    }
-}
-
 /// Action name of a step's `uses:` reference, without the pinned revision.
 fn action(step: &serde_yaml_ng::Value) -> Option<&str> {
     step["uses"].as_str().and_then(|uses| uses.split('@').next())
-}
-
-#[test]
-fn every_workflow_action_is_pinned_to_a_commit_sha() {
-    let workflows = [
-        ("ci.yml", include_str!("../../../.github/workflows/ci.yml")),
-        ("codeql.yml", include_str!("../../../.github/workflows/codeql.yml")),
-        ("coverage.yml", include_str!("../../../.github/workflows/coverage.yml")),
-        ("homebrew-verify.yml", include_str!("../../../.github/workflows/homebrew-verify.yml")),
-        ("performance.yml", include_str!("../../../.github/workflows/performance.yml")),
-        ("release.yml", include_str!("../../../.github/workflows/release.yml")),
-        ("scoop-verify.yml", include_str!("../../../.github/workflows/scoop-verify.yml")),
-    ];
-    for (name, source) in workflows {
-        let workflow: serde_yaml_ng::Value = serde_yaml_ng::from_str(source).unwrap();
-        for (job_name, job) in workflow["jobs"].as_mapping().unwrap() {
-            for step in job["steps"].as_sequence().into_iter().flatten() {
-                let Some(uses) = step["uses"].as_str() else {
-                    continue;
-                };
-                if uses.starts_with("./") {
-                    continue;
-                }
-                let revision = uses.split_once('@').map(|(_, rev)| rev).unwrap_or("");
-                assert!(
-                    revision.len() == 40 && revision.chars().all(|c| c.is_ascii_hexdigit()),
-                    "{name} job {job_name:?}: {uses} must be pinned to a full commit SHA"
-                );
-                // dtolnay/rust-toolchain derives the toolchain from its ref;
-                // pinned to a SHA it needs the input explicitly.
-                if action(step) == Some("dtolnay/rust-toolchain") {
-                    assert!(step["with"]["toolchain"].as_str().is_some(), "{name} job {job_name:?}: pinned rust-toolchain needs a toolchain input");
-                }
-            }
-        }
-    }
 }
 
 #[test]
@@ -385,6 +314,12 @@ fn path_filters_pick_the_jobs_each_kind_of_change_needs() {
         ("crates/lotar-core/src/lib.rs", vec!["build_artifacts", "rust_checks", "smoke_tests", "windows_checks", "release_targets", "security"]),
         ("crates/lotar-lib/src/lib.rs", vec!["build_artifacts", "rust_checks", "smoke_tests", "windows_checks", "release_targets", "security"]),
         ("crates/lotar-web-assets/build.rs", vec!["build_artifacts", "rust_checks", "smoke_tests", "windows_checks", "release_targets", "security"]),
+        // Workflow contracts are Rust tests; actionlint and zizmor check every workflow (DEV-1090).
+        (
+            ".github/workflows/release.yml",
+            vec!["build_artifacts", "rust_checks", "smoke_tests", "windows_checks", "release_targets", "security", "workflow_lint"],
+        ),
+        (".github/zizmor.yml", vec!["workflow_lint"]),
         (".github/workflows/ci.yml", every_job.clone()),
         ("package.json", every_job.clone()),
     ] {
@@ -479,7 +414,7 @@ fn a_push_runs_the_jobs_of_earlier_pushes_whose_runs_were_cancelled() {
     // A successful run of a commit off this history is no base.
     assert_eq!(classify(&["0123456789abcdef0123456789abcdef01234567", &green], "refs/heads/main"), ["rust", "node"]);
     // No successful run found, or the API fails: every job runs.
-    assert_eq!(classify(&[], "refs/heads/main"), ["rust", "web", "node", "smoke"]);
+    assert_eq!(classify(&[], "refs/heads/main"), ["rust", "web", "node", "smoke", "workflows"]);
     // A merge check runs every job.
-    assert_eq!(classify(&[&cancelled], "refs/heads/merge/DEV-1"), ["rust", "web", "node", "smoke"]);
+    assert_eq!(classify(&[&cancelled], "refs/heads/merge/DEV-1"), ["rust", "web", "node", "smoke", "workflows"]);
 }

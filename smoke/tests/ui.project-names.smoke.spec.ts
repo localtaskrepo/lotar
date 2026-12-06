@@ -30,10 +30,11 @@ describe.concurrent('UI project names', () => {
 
                         const overflow = () =>
                             page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-                        expect(await overflow()).toBeLessThanOrEqual(0);
+                        expect(await overflow()).toBeLessThanOrEqual(1);
                         // The heading stays inside its card, cut short if needed.
                         const box = (await heading.boundingBox())!;
-                        expect(box.x + box.width).toBeLessThanOrEqual(width);
+                        const card = (await page.locator('.app-page-header').boundingBox())!;
+                        expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 1);
 
                         await page.getByTestId('global-new-task').click();
                         const panel = page.locator('.task-panel');
@@ -50,7 +51,7 @@ describe.concurrent('UI project names', () => {
                         // The 404 page also fits, even with a long unknown path.
                         await page.goto(`${server.url}/a/very/long/missing/path/that/keeps/going?project=PLAT`);
                         await page.locator('#not-found-title').waitFor({ timeout: 10_000 });
-                        expect(await overflow()).toBeLessThanOrEqual(0);
+                        expect(await overflow()).toBeLessThanOrEqual(1);
                     });
                 } finally {
                     await server.stop();

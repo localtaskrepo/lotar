@@ -116,15 +116,6 @@ export async function withPage<T>(
     });
 }
 
-/**
- * Phones get the compact Board and Tasks layout (DEV-419). A test of the wide
- * layout at phone width chooses Classic, as Preferences would, and reloads.
- */
-export async function chooseClassicLayout(page: Page): Promise<void> {
-    await page.evaluate(() => localStorage.setItem('lotar.preferences.layout.narrow', 'classic'));
-    await page.reload();
-}
-
 /** The values an assignee picker (DEV-768) offers, in list order; it is closed again afterwards. */
 export async function assigneePickerValues(page: Page, triggerSelector: string): Promise<string[]> {
     await page.locator(triggerSelector).click();

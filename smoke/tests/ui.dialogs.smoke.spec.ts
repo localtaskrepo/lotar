@@ -1,5 +1,3 @@
-import fs from 'fs-extra';
-import path from 'node:path';
 import type { Locator } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
@@ -24,8 +22,6 @@ describe.concurrent('Accessible shared dialogs (DEV-69)', { timeout: 300_000 }, 
                 },
             });
             const configBefore = await workspace.read('.tasks/config.yml');
-            const artifacts = path.resolve('target/smoke-artifacts/dialogs');
-            await fs.ensureDir(artifacts);
             try {
                 const server = await startLotarServer(workspace);
                 try {
@@ -46,12 +42,7 @@ describe.concurrent('Accessible shared dialogs (DEV-69)', { timeout: 300_000 }, 
                                 mutations.push(pathname);
                         });
 
-                        async function exercise(
-                            trigger: Locator,
-                            title: string,
-                            screenshot: string,
-                            safeCancel = false,
-                        ) {
+                        async function exercise(trigger: Locator, title: string, safeCancel = false) {
                             await trigger.click();
                             const dialog = page.getByRole('dialog', { name: title, exact: true });
                             await dialog.waitFor({ state: 'visible' });
@@ -79,9 +70,6 @@ describe.concurrent('Accessible shared dialogs (DEV-69)', { timeout: 300_000 }, 
                                 exact: true,
                             });
                             await close.focus();
-                            await dialog.evaluate((el) => {
-                                el.scrollTop = 0;
-                            });
                             const box = await dialog.boundingBox();
                             expect(box).not.toBeNull();
                             const inset = viewport.width <= 640 ? 12 : 24;
@@ -104,9 +92,6 @@ describe.concurrent('Accessible shared dialogs (DEV-69)', { timeout: 300_000 }, 
                             expect(box!.height, JSON.stringify(sizing)).toBeLessThanOrEqual(
                                 viewport.height - 2 * inset,
                             );
-                            await dialog.screenshot({
-                                path: path.join(artifacts, `${screenshot}-${viewport.label}.png`),
-                            });
                             await page.keyboard.press('Escape');
                             await dialog.waitFor({ state: 'detached' });
                             expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(true);
@@ -130,32 +115,20 @@ describe.concurrent('Accessible shared dialogs (DEV-69)', { timeout: 300_000 }, 
                         await exercise(
                             page.getByRole('button', { name: 'Open help', exact: true }),
                             'Configuration help',
-                            'config-help',
                         );
                         await exercise(
                             page.getByRole('button', { name: 'New project', exact: true }),
                             'Create a project',
-                            'config-create',
                         );
                         await page.goto(`${server.url}/scan`);
-                        await exercise(
-                            page.getByRole('button', { name: 'Run', exact: true }),
-                            'Run scan?',
-                            'scan-confirm',
-                            true,
-                        );
+                        await exercise(page.getByRole('button', { name: 'Run', exact: true }), 'Run scan?', true);
                         await page.goto(`${server.url}/automations`);
                         await exercise(
                             page.getByRole('button', { name: 'New rule', exact: true }),
                             'New automation rule',
-                            'automation',
                         );
                         await page.goto(`${server.url}/sync`);
-                        await exercise(
-                            page.getByRole('button', { name: 'Add remote', exact: true }),
-                            'Add remote',
-                            'sync-remote',
-                        );
+                        await exercise(page.getByRole('button', { name: 'Add remote', exact: true }), 'Add remote');
                         expect(mutations).toEqual([]);
                         expect(await workspace.read('.tasks/config.yml')).toBe(configBefore);
                         expect(await workspace.listTaskFiles()).toEqual([]);

@@ -72,10 +72,16 @@ fn task_events(receiver: &mpsc::Receiver<ApiEvent>) -> Vec<ApiEvent> {
     receiver.try_iter().filter(|event| event.kind.starts_with("task_")).collect()
 }
 
+/// The REST task routes skip the write and stay off the event bus for
+/// no-op patches, same status, same-text comment edits, and repeated
+/// lifecycle calls; a genuine change emits exactly one `task_updated`. The
+/// no-op cases themselves are covered at the service level in
+/// tests/task_noop_update_test.rs.
 #[test]
-fn rest_empty_repeated_clear_and_same_status_patches_are_silent() {
+fn rest_task_noops_are_silent_and_real_changes_emit() {
     let fixture = Fixture::new();
     let (id, file) = fixture.create();
+    fixture.post("/api/tasks/comment", json!({"id":id,"text":"Same explicit comment"}));
     let before = pin_file(&file);
     let events = api_events::subscribe();
     for patch in [
@@ -89,53 +95,23 @@ fn rest_empty_repeated_clear_and_same_status_patches_are_silent() {
         assert!(task_events(&events).is_empty());
     }
     fixture.post("/api/tasks/status", json!({"id":id,"status":"Todo"}));
+    fixture.post("/api/tasks/comment/update", json!({"id":id,"index":0,"text":"Same explicit comment"}));
+    let restored = fixture.post("/api/tasks/restore", json!({"id":id}));
+    assert_eq!(restored["id"], id);
     assert_stable(&file, &before);
     assert!(task_events(&events).is_empty());
+
     fixture.post("/api/tasks/status", json!({"id":id,"status":"InProgress"}));
     assert_ne!(std::fs::read(&file).unwrap(), before.0);
     let emitted = task_events(&events);
     assert_eq!(emitted.len(), 1);
     assert_eq!(emitted[0].kind, "task_updated");
     assert_eq!(emitted[0].data["status"], "InProgress");
-}
 
-#[test]
-fn rest_same_comment_edit_is_silent_but_duplicate_append_is_real() {
-    let fixture = Fixture::new();
-    let (id, file) = fixture.create();
-    fixture.post("/api/tasks/comment", json!({"id":id,"text":"Same explicit comment"}));
-    let before = pin_file(&file);
-    let events = api_events::subscribe();
-    fixture.post("/api/tasks/comment/update", json!({"id":id,"index":0,"text":"Same explicit comment"}));
-    assert_stable(&file, &before);
-    assert!(task_events(&events).is_empty());
-    let after = fixture.post("/api/tasks/comment", json!({"id":id,"text":"Same explicit comment"}));
-    assert_eq!(after["comments"].as_array().unwrap().len(), 2);
-    assert_ne!(std::fs::read(&file).unwrap(), before.0);
-    assert_eq!(task_events(&events).len(), 1);
-}
-
-#[test]
-fn rest_lifecycle_repeats_are_silent_and_real_transitions_preserve_modified() {
-    let fixture = Fixture::new();
-    let (id, file) = fixture.create();
-    let before = pin_file(&file);
-    let events = api_events::subscribe();
-    let restored = fixture.post("/api/tasks/restore", json!({"id":id}));
-    let modified = restored["modified"].clone();
-    assert_stable(&file, &before);
-    assert!(task_events(&events).is_empty());
     fixture.post("/api/tasks/delete", json!({"id":id}));
     let deleted = pin_file(&file);
     assert_eq!(task_events(&events).len(), 1);
     fixture.post("/api/tasks/delete", json!({"id":id}));
     assert_stable(&file, &deleted);
-    assert!(task_events(&events).is_empty());
-    let restored = fixture.post("/api/tasks/restore", json!({"id":id}));
-    assert_eq!(restored["modified"], modified);
-    assert_eq!(task_events(&events).len(), 1);
-    let active = pin_file(&file);
-    fixture.post("/api/tasks/restore", json!({"id":id}));
-    assert_stable(&file, &active);
     assert!(task_events(&events).is_empty());
 }

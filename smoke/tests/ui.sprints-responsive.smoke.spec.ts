@@ -1,5 +1,3 @@
-import fs from 'fs-extra';
-import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
@@ -100,11 +98,6 @@ describe.concurrent('Responsive sprint controls and standardized pagination (DEV
                 try {
                     await withPage(server.url, async (page) => {
                         await initializePage(page, server.url, viewport.width, viewport.height);
-                        const phase = process.env.LOTAR_LAYOUT_PHASE === 'before' ? 'before' : 'after';
-                        const artifacts = path.resolve(
-                            `target/smoke-artifacts/sprint-layout/${phase}/${viewport.width}`,
-                        );
-                        await fs.ensureDir(artifacts);
                         const headerButtons = await page
                             .locator('.group-actions .btn, .create-sprint-button, .collapse-btn')
                             .evaluateAll((buttons) =>
@@ -139,9 +132,6 @@ describe.concurrent('Responsive sprint controls and standardized pagination (DEV
                                     .map((row) => row.getAttribute('data-task-id')),
                             );
                         expect(unevenRows).toEqual([]);
-                        const rootFontSize = await page.evaluate(
-                            () => getComputedStyle(document.documentElement).fontSize,
-                        );
                         const headerMetadata = await page
                             .locator('[data-sprint-id="1"] .group-header .meta-item')
                             .evaluateAll((items) =>
@@ -155,34 +145,17 @@ describe.concurrent('Responsive sprint controls and standardized pagination (DEV
                                     };
                                 }),
                             );
-                        await page.screenshot({ path: path.join(artifacts, 'sections.png'), animations: 'disabled' });
-                        const sprintPager = page.locator('[data-sprint-id="1"]').getByRole('navigation');
-                        if (await sprintPager.count()) {
-                            await sprintPager.scrollIntoViewIfNeeded();
-                            await page.screenshot({
-                                path: path.join(artifacts, 'pagination.png'),
-                                animations: 'disabled',
-                            });
-                        }
 
                         await page.getByRole('button', { name: 'Create sprint', exact: true }).click();
                         const create = page.getByRole('dialog', { name: 'Create sprint', exact: true });
                         await create.waitFor({ state: 'visible' });
                         const createGeometry = await geometry(create);
-                        await page.screenshot({
-                            path: path.join(artifacts, 'create-sprint.png'),
-                            animations: 'disabled',
-                        });
                         const createSubmit = create.getByRole('button', { name: 'Create sprint', exact: true });
                         await createSubmit.scrollIntoViewIfNeeded();
                         const submitBounds = await createSubmit.boundingBox();
                         expect(submitBounds).not.toBeNull();
                         expect(submitBounds!.y).toBeGreaterThanOrEqual(0);
                         expect(submitBounds!.y + submitBounds!.height).toBeLessThanOrEqual(viewport.height + 1);
-                        await page.screenshot({
-                            path: path.join(artifacts, 'create-sprint-footer.png'),
-                            animations: 'disabled',
-                        });
                         await create.getByRole('button', { name: 'Close dialog', exact: true }).click();
                         await create.waitFor({ state: 'detached' });
 
@@ -196,10 +169,6 @@ describe.concurrent('Responsive sprint controls and standardized pagination (DEV
                             .poll(() => edit.getByPlaceholder('Sprint name', { exact: true }).inputValue())
                             .toContain('Responsive sprint 1');
                         const editGeometry = await geometry(edit);
-                        await page.screenshot({
-                            path: path.join(artifacts, 'edit-sprint.png'),
-                            animations: 'disabled',
-                        });
                         await edit.getByRole('button', { name: 'Save changes', exact: true }).scrollIntoViewIfNeeded();
                         await edit.getByRole('button', { name: 'Close dialog', exact: true }).click();
                         await edit.waitFor({ state: 'detached' });
@@ -213,24 +182,6 @@ describe.concurrent('Responsive sprint controls and standardized pagination (DEV
                         const assign = page.getByRole('dialog', { name: 'Assign to sprint', exact: true });
                         await assign.waitFor({ state: 'visible' });
                         const assignGeometry = await geometry(assign);
-                        await page.screenshot({
-                            path: path.join(artifacts, 'assign-sprint.png'),
-                            animations: 'disabled',
-                        });
-                        await fs.writeJson(
-                            path.join(artifacts, 'geometry.json'),
-                            {
-                                viewport,
-                                rootFontSize,
-                                pageWidth,
-                                headerButtons,
-                                headerMetadata,
-                                create: createGeometry,
-                                edit: editGeometry,
-                                assign: assignGeometry,
-                            },
-                            { spaces: 2 },
-                        );
 
                         expect(pageWidth).toBeLessThanOrEqual(viewport.width + 1);
                         for (const item of headerMetadata)

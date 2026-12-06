@@ -409,13 +409,17 @@ fn pending_journal_refusal_survives_noop_detection() {
 fn comment_append_is_genuine_and_same_text_comment_edit_is_a_noop() {
     let (_tmp, tasks_dir) = workspace("");
     let task_path = seed_task(&tasks_dir, "1.yml", RAW_TASK);
+    set_automation(&tasks_dir, "    - name: stamp\n      on: {updated: {add: {tags: [stamped]}}}\n");
     let mut storage = Storage::new(&tasks_dir);
 
-    // Appending the same text twice is intentional and genuine both times.
+    // Appending the same text twice is intentional and genuine both times,
+    // and a comment append is not an `on.updated` event.
     TaskService::add_comment(&mut storage, "TEST-1", "note").expect("first comment");
     let dto = TaskService::add_comment(&mut storage, "TEST-1", "note").expect("second comment");
     assert_eq!(dto.comments.len(), 2);
     assert_eq!(dto.comments.iter().filter(|c| c.text == "note").count(), 2);
+    let stored = TaskService::get(&storage, "TEST-1", None).expect("get");
+    assert!(!stored.tags.contains(&"stamped".to_string()), "comment appends must not fire on.updated");
 
     // Editing a comment to its existing text writes nothing.
     let (task_before, task_mtime) = (std::fs::read(&task_path).unwrap(), mtime(&task_path));

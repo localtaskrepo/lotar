@@ -4,8 +4,10 @@ import { withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 // DEV-186: every page uses the shared header. Title-row controls line up with
-// the title, second-row controls share the control height and label style,
-// and nothing spills out of the page card on desktop or phone widths.
+// the title, second-row controls share one height and label style, and nothing
+// spills out of the page card or the screen on desktop or phone widths. The
+// checks allow a few pixels: they catch what a user would notice, not exact
+// sizes (DEV-1090).
 const PAGES = [
     '/',
     '/sprints',
@@ -27,6 +29,7 @@ interface HeaderReport {
     heights: number[];
     labelColors: string[];
     outside: number;
+    pageOverflow: number;
 }
 
 /** Runs in the page: where the header's title and controls sit. */
@@ -52,6 +55,7 @@ function measureHeader(): HeaderReport {
             ...new Set([...document.querySelectorAll('.toolbar-field__label')].map((el) => getComputedStyle(el).color)),
         ],
         outside: outside.length,
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
     };
 }
 
@@ -59,9 +63,12 @@ function measureHeader(): HeaderReport {
 function headerProblems(report: HeaderReport, width: number): string[] {
     const problems: string[] = [];
     if (report.outside !== 0) problems.push(`overflow: ${report.outside}`);
-    if (!report.heights.every((h) => h === 36)) problems.push(`heights ${report.heights.join(',')}`);
+    if (report.pageOverflow > 1) problems.push(`page scrolls sideways by ${report.pageOverflow}px`);
+    if (report.heights.length && Math.max(...report.heights) - Math.min(...report.heights) > 2) {
+        problems.push(`heights ${report.heights.join(',')}`);
+    }
     if (report.labelColors.length > 1) problems.push(`label colours ${report.labelColors.join(', ')}`);
-    if (width > 640 && report.controlTop !== null && report.controlTop !== report.titleTop) {
+    if (width > 640 && report.controlTop !== null && Math.abs(report.controlTop - report.titleTop) > 4) {
         problems.push(`control alignment ${report.controlTop} vs ${report.titleTop}`);
     }
     return problems;

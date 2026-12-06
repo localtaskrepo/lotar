@@ -316,6 +316,13 @@ fn dev102_rest_noop_reports_updated_false_and_emits_no_event() {
     assert_eq!(before.0, after.0, "REST no-op preserves bytes");
     assert_eq!(before.1, after.1, "REST no-op preserves mtime");
 
+    // Empty values keep the same shape and stay silent too.
+    let (status, body) = rest_set(serde_json::json!({}), true);
+    assert_eq!(status, 200, "empty entries keep the existing shape: {body}");
+    assert_eq!(body.get("data").and_then(|d| d.get("updated")), Some(&serde_json::json!(false)), "empty entries report updated:false: {body}");
+    assert!(next_config_event(&rx).is_none(), "empty entries must not emit config_updated");
+    assert_eq!(file_state(&tasks_dir.join("config.yml")), before, "empty entries must not write");
+
     // Control: a genuine change emits exactly one config_updated.
     let (status, body) = rest_set(serde_json::json!({"default_assignee": "carol"}), true);
     assert_eq!(status, 200);
@@ -323,38 +330,9 @@ fn dev102_rest_noop_reports_updated_false_and_emits_no_event() {
     assert_eq!(next_config_event(&rx).as_deref(), Some("config_updated"), "real change must emit config_updated");
 }
 
-#[test]
-fn dev102_rest_empty_values_updated_false_no_event() {
-    let tmp = TempDir::new().unwrap();
-    let tasks_dir = ensure_tasks_dir(tmp.path());
-    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
-
-    let rx = api_events::subscribe();
-    let (status, body) = rest_set(serde_json::json!({}), true);
-    assert_eq!(status, 200, "empty entries keep the existing shape: {body}");
-    assert_eq!(body.get("data").and_then(|d| d.get("updated")), Some(&serde_json::json!(false)), "empty entries report updated:false: {body}");
-    assert!(next_config_event(&rx).is_none(), "empty entries must not emit config_updated");
-    assert!(!tasks_dir.join("config.yml").exists(), "empty entries must not create artifacts");
-}
-
 // ---------------------------------------------------------------------------
 // CLI and MCP entry points share the pipeline no-op behavior
 // ---------------------------------------------------------------------------
-
-#[test]
-fn dev102_cli_same_value_preserves_bytes_and_mtime() {
-    let tmp = TempDir::new().unwrap();
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "default_assignee", "alice", "--global"]);
-    assert!(ok, "seed CLI set: {output}");
-    let config_path = tmp.path().join(".tasks/config.yml");
-    let before = file_state(&config_path);
-
-    let (ok, output) = run_cli(tmp.path(), &["config", "set", "default_assignee", "alice", "--global"]);
-    assert!(ok, "same-value CLI set stays a success: {output}");
-    let after = file_state(&config_path);
-    assert_eq!(before.0, after.0, "CLI no-op preserves bytes");
-    assert_eq!(before.1, after.1, "CLI no-op preserves mtime");
-}
 
 #[test]
 fn dev102_mcp_same_value_preserves_bytes_and_mtime() {

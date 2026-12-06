@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-06T21:23:07.431075+00:00
+modified: 2026-12-06T21:35:29.508453+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1718,6 +1718,40 @@ comments:
     - **Flaky under load (not this change):** `a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host` failed once at `hosted.rs:2083` ("the leftover stays on dyson"), then passed both reruns. The code it tests takes the stop path, which this change skips. It isn't in the `wall-clock` group yet.
     - **Minor, filed:** DEV-1115. The new check skips `hosted.thread`, so a `t3` thread taken over after a restart still runs without MCP and counts as done. Reviews run as claude/codex, so this ticket's case is covered.
     - **Must not change / Predicts:** don't apply (code change).
+- date: 2026-12-06T21:35:27.639828+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-983` is in `main`.
+
+    - Rebase onto `main` changed nothing (`490f46687294`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `490f46687294`: https://github.com/localtaskrepo/lotar/actions/runs/47703619763
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-983` onto `main` (`1d9749e633dd`): `af2038327963`
+    - The CI run passed on `490f46687294`, and the rebase onto `main` was clean: `af2038327963` landed without a new run
+    - Fast-forwarded `main` to `af2038327963`
+    - Amended the pending `.tasks` changes into the merged commit: `7fd0a134ff50`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[review-verdict:hosted-review-no-cli]`
+  report:
+    commits:
+    - hash: 9aea17a6a
+      what: DEV-1077 Merge agent holds the check lock only while a check runs, not for its whole session
+    - hash: 1d9749e63
+      what: DEV-1098 A cancelled CI merge leaves merge/<ticket> on GitHub
+    - hash: 7fd0a134f
+      what: DEV-983 A review job on dyson without the lotar CLI loses its blocking verdict, and the ticket moves on to merge
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47703619763, on `490f46687294` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47703619763, on `490f46687294` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47703619763, on `490f46687294` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c0a1b7f4c4f9d411bc945ed24b7def8cf6fe346bb6b227d7279718da68a32c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf46f7c64f7febdd52b34dd49ee5a991d4b6b94cb63c4c4f6ebdf5833b8bec0d
@@ -1732,7 +1766,7 @@ description: |-
   Done: a hosted review either gets a working lotar (CLI or MCP forward) or its final reply is posted to the ticket, and a blocking verdict blocks the merge.
 tags:
 - health
-- review-returned
+- live-pending
 custom_fields:
   finding: review-verdict:hosted-review-no-cli
 history:
@@ -3671,3 +3705,13 @@ history:
   - field: tags
     old: health, review-returned, review-passed
     new: health, review-returned
+- at: 2026-12-06T21:35:27.639828+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:35:29.508453+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, live-pending

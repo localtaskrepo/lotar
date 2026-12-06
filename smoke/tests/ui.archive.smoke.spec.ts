@@ -67,10 +67,6 @@ describe('DEV-4 archive (actual backend/browser)', () => {
                             body: JSON.stringify({ id: task.id, title: 'Must not change an archived task' }),
                         });
                         expect(rejected.status).toBe(400);
-                        await page.screenshot({
-                            path: path.join(process.cwd(), 'target/smoke-artifacts/archive/archived-panel.png'),
-                            animations: 'disabled',
-                        });
 
                         await page.press('body', 'Escape');
                         await expect.poll(() => panel.count()).toBe(0);

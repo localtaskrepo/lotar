@@ -1,10 +1,7 @@
-import path from 'node:path';
 import { describe, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
-
-const ARTIFACTS = path.join(process.cwd(), 'target/smoke-artifacts/report-comments');
 
 describe('DEV-490 hand-off report comments (actual backend/browser)', () => {
     it('shows commits as links and checks with pass, fail and not-run marks', async ({ expect }) => {
@@ -59,9 +56,6 @@ describe('DEV-490 hand-off report comments (actual backend/browser)', () => {
                         expect(await reports.nth(1).getByTestId('comment-report-missing').textContent()).toBe(
                             'No check marked not run',
                         );
-                        await page
-                            .locator('.task-panel__comments')
-                            .screenshot({ path: path.join(ARTIFACTS, 'comments.png') });
                     } finally {
                         await page.close();
                     }
