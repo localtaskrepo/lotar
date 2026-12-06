@@ -5,8 +5,10 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T20:32:14.059209+00:00
-modified: 2026-12-06T21:59:16.315972+00:00
+modified: 2026-12-06T22:15:27.084870+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-1068
 comments:
@@ -45,6 +47,42 @@ comments:
     - `npx prettier --check` and `npx oxlint` on the spec: clean
     - UI tag, but test-only: no page changed, so no screenshots or app run needed
     - No findings, no tickets filed
+- date: 2026-12-06T22:09:19.338048+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1109` is in `main`.
+
+    - Rebase onto `main` changed nothing (`523eb82c0cdd`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `523eb82c0cdd`: https://github.com/localtaskrepo/lotar/actions/runs/47707278656
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1109` onto `main` (`c9a06dfdcbd7`): `ee4b5b0fb267`
+    - The CI run passed on `523eb82c0cdd`, and the rebase onto `main` was clean: `ee4b5b0fb267` landed without a new run
+    - Fast-forwarded `main` to `ee4b5b0fb267`
+    - Amended the pending `.tasks` changes into the merged commit: `eb8c5415dcb9`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 756337fb9
+      what: DEV-952 Comments render Mermaid diagrams
+    - hash: 8a977155b
+      what: DEV-1104 performance_test runs automatically nowhere since DEV-1086
+    - hash: c9a06dfdc
+      what: DEV-1047 Job worktree cleanup runs cargo clean in repos without Cargo.toml
+    - hash: eb8c5415d
+      what: 'DEV-1109 Board Group by Parent: no test for a parent-less card listed in two parents'' children'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47707278656, on `523eb82c0cdd` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47707278656, on `523eb82c0cdd` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47707278656, on `523eb82c0cdd` before a clean rebase'
+- date: 2026-12-06T22:15:27.084870+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68a07503ce7f88f49c4e3bd4b69cf6394b68b5272dce6b85ec491fc4843bd973
 description: |-
@@ -54,6 +92,7 @@ description: |-
   - [ ] `view/__tests__/Board.spec.ts` has a test where two loaded tasks list the same parent-less card in `children`, and the card shows in both lanes once each.
 tags:
 - ui
+- live-pending
 history:
 - at: 2026-12-06T20:32:18.796959+00:00
   actor: claude
@@ -106,3 +145,22 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
+- at: 2026-12-06T22:09:19.338048+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:09:20.454208+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-06T22:15:22.797100+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T22:15:27.084870+00:00
+  actor: automation
+  changes:
+  - field: comment_added

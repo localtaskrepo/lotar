@@ -1,17 +1,8 @@
 # zizmor checks that every action in .github/workflows is pinned to a full
-# commit SHA (DEV-1090). The audits below report findings in the current
-# workflows that nobody has worked through yet; they stay off until a
-# follow-up does.
+# commit SHA (DEV-1090). Intended findings carry an inline
+# `# zizmor: ignore[<audit>]` with the reason (DEV-1114).
 rules:
   unpinned-uses:
     config:
       policies:
         "*": hash-pin
-  artipacked:
-    disable: true
-  cache-poisoning:
-    disable: true
-  adhoc-packages:
-    disable: true
-  superfluous-actions:
-    disable: true

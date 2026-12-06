@@ -44,6 +44,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Verify tag matches Cargo.toml version
         shell: bash
@@ -66,7 +67,9 @@ jobs:
       # `latest` tag, the Homebrew tap, and the Scoop bucket below. npm uses the
       # same rule for its `next` dist-tag (scripts/npm-packages.mjs, DEV-290).
       - name: Create or update release (no assets yet)
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        # Kept over `gh release`: it creates or updates the release in one step,
+        # and a rewrite can only be tested by a real release.
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4 # zizmor: ignore[superfluous-actions]
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
@@ -147,12 +150,6 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Rust cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          cache-on-failure: true
-          shared-key: release-${{ matrix.os }}-${{ matrix.rust_target }}
-
       - name: Write Node version file
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -170,10 +167,9 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: '.node-version'
-          cache: 'npm'
-          cache-dependency-path: |
-            package-lock.json
-            **/package-lock.json
+          # A release builds without caches: a cache another workflow wrote
+          # could poison the published artifacts (zizmor cache-poisoning).
+          package-manager-cache: false
 
       - name: Install musl toolchain (linux-musl)
         if: matrix.target == 'linux-musl'
@@ -512,7 +508,9 @@ jobs:
           ls -l
 
       - name: Create GitHub Release (append assets)
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        # Kept over `gh release`: it creates or updates the release in one step,
+        # and a rewrite can only be tested by a real release.
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4 # zizmor: ignore[superfluous-actions]
         with:
           tag_name: ${{ github.ref_name }}
           prerelease: ${{ contains(github.ref_name, '-') }}
@@ -639,10 +637,12 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+          package-manager-cache: false
 
       - name: Check npm supports trusted publishing
         shell: bash
-        run: |
+        # Upgrades the runner's own npm, not a project dependency.
+        run: | # zizmor: ignore[adhoc-packages]
           set -euo pipefail
           version="$(npm --version)"
           echo "npm ${version}"
@@ -735,10 +735,9 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: '.node-version'
-          cache: 'npm'
-          cache-dependency-path: |
-            package-lock.json
-            **/package-lock.json
+          # A release builds without caches: a cache another workflow wrote
+          # could poison the published artifacts (zizmor cache-poisoning).
+          package-manager-cache: false
 
       # The packaged crates carry docs/ and the web UI as copies inside their
       # folders (scripts/stage-crates.mjs); those copies are gitignored, hence
@@ -932,6 +931,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Collect release metadata
         id: release_meta
@@ -983,8 +984,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The job pushes the updated formula with this token.
       - name: Checkout tap repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
         with:
           repository: localtaskrepo/homebrew-lotar
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -1102,8 +1104,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The job pushes the updated manifest with this token.
       - name: Checkout scoop bucket repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
         with:
           repository: localtaskrepo/scoop-lotar
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}

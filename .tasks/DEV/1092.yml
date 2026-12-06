@@ -1,15 +1,16 @@
 title: 'Agent queue: after a usage_fallback entry hits its usage limit, the retry skips every entry until that one resets'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T04:15:55.660880+00:00
-modified: 2026-12-06T22:07:28.131034+00:00
+modified: 2026-12-06T22:14:21.501019+00:00
 relationships:
   related:
   - DEV-1085
   - DEV-963
+  - DEV-1103
 comments:
 - date: 2026-12-06T21:11:18.910797+00:00
   author: claude
@@ -60,6 +61,50 @@ comments:
       - `cargo nextest run -p lotar-lib --test integration -E 'test(dev963) | test(fallback) | test(dev584)'`: 26 passed
       - `rustfmt --check` on the changed files: clean
     - **Not run:** `npm run lint`. UI review skipped: no pages, components or styles changed.
+- date: 2026-12-06T22:11:35.666864+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: a retry keeps off every fallback provider whose limit it hit, each until its own reset, so it no longer bounces between two limited fallbacks.
+
+    - The review read HEAD `b21a7bdd2`.
+    - `fallback_limited` is now a list of `{provider, until}` (`FallbackLimit`, `agent_queue_service.rs`). `usage_limit_pause` merges the new limit with the carried ones that haven't reset yet (`FallbackLimit::add`).
+    - `fallback_not_before` holds the latest of those resets, so an older lotar keeps off every entry. A retry without the list still keeps off every entry, as before.
+    - `FallbackKeptOff::Limits` skips each limited entry until its own reset.
+    - Tests: `dev1092_a_fallback_limit_retry_skips_only_that_entry` checks `[gemini, codex]` with both limited (the job waits) and with Gemini reset (only Gemini is free). `dev1092_a_second_fallback_limit_keeps_the_first` checks the merge. The DEV-963 integration tests now use the list.
+    - Also fixed a test that depended on the machine: `while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue` waited on the real check lock while another merge held it. It now takes `own_check_lock()`, like the test next to it.
+    - `docs/help/agent.md`: the job waits when every entry is limited, held or full.
+  report:
+    commits:
+    - hash: 58bcd28b6
+      what: retries keep every limited fallback provider, each until its own reset
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_queue_service
+      result: passed
+      reason: 67 tests
+    - command: cargo nextest run -p lotar-lib --test integration dev963 dev584 dev1085 dev986
+      result: passed
+      reason: 18 tests, after cargo build -p lotar
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again
+- date: 2026-12-06T22:14:15.131574+00:00
+  author: claude
+  text: |-
+    Review: passed. A retry now keeps off each limited fallback provider until its own reset, and the job no longer bounces between two limited fallbacks.
+
+    - Read HEAD `58bcd28b6` (`git diff main...HEAD`, 5 files), the ticket, the earlier review, DEV-963 and DEV-1085, and `docs/help/agent.md`.
+    - Done when: `provider_fallback` skips only entries whose provider is in `fallback_limited` and hasn't reset (`FallbackKeptOff::until`). `usage_limit_pause` merges the new limit with the carried ones (`FallbackLimit::add`). `entry_route` and `process_pending_queue` use the same check. A retry without the list (`All`) still keeps off every entry.
+    - Tests: `dev1092_a_fallback_limit_retry_skips_only_that_entry` covers `[gemini, codex]` with Gemini limited (runs on Codex), both limited (waits) and Gemini reset. `dev1092_a_second_fallback_limit_keeps_the_first` covers the merge.
+    - Provider names match: `job_provider` of the fallback-applied profile equals `fallback_provider` for that entry.
+    - Main's DEV-1103 (`9e43f15b8`) adds the same `own_check_lock()` line. `git merge-tree` merges it without conflict.
+    - Reran: `npm ci` passed; `cargo nextest run -p lotar-agent` with `dev1092|dev1085|dev963|dev986|fallback|usage_limit|while_memory_or_cpu_holds` (29 tests) passed; `cargo nextest run -p lotar-lib --test integration` with `dev963|dev1092|dev986` (5) passed; `npm run lint` passed. Full suites and smoke not run: the merge runs them.
+    - Findings: none. No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f2e595b035fffd34f35685b72819927a1fc8c36cb6464efe1fc30dff87b17ba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56ba679c92b7c8758f5d10210c8c824894d039a1f60b16b9c080b3e9b48de7b1
@@ -137,3 +182,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56ba679c92b7c8758f5d10210c8c824894d039a1f60b16b9c080b3e9b48de7b1
+- at: 2026-12-06T22:11:35.666864+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:11:50.197090+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T22:14:15.131574+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:14:15.626232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1103"]}'
+- at: 2026-12-06T22:14:16.273056+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, review-returned
+    new: agent-jobs, review-returned, review-passed
+- at: 2026-12-06T22:14:21.501019+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, review-returned, review-passed
+    new: agent-jobs, review-returned

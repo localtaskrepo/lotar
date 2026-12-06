@@ -1,14 +1,55 @@
 title: A t3 thread on an agent host taken over after a lotar restart runs without lotar's MCP connection and still counts as done
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T21:22:37.657386+00:00
-modified: 2026-12-06T21:22:39.501586+00:00
+modified: 2026-12-06T22:14:21.061772+00:00
 relationships:
   related:
   - DEV-983
+comments:
+- date: 2026-12-06T22:11:40.690126+00:00
+  author: claude
+  text: |-
+    A t3 thread taken over after a restart now fails instead of counting as done when it ends well.
+
+    - `finish_on_host` (`crates/lotar-agent/src/services/agent_job_service.rs`): dropped the `!hosted.thread` exemption; any host job without a bridge (`!hosted.has_mcp()`) that exits 0 fails. Its commits still come back.
+    - New jobs (threads included) always get a bridge from `Hosted::set_up`, so only taken-over jobs hit this.
+    - Test `a_thread_taken_over_without_an_mcp_connection_fails` next to `a_headless_job_whose_mcp_connection_broke_fails` in `hosted.rs`: failed before, passes now.
+    - Diff 26 lines: no small-diff tag.
+  report:
+    commits:
+    - hash: ff2171a64
+      what: a host job without lotar's MCP connection fails, threads too
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_job_service
+      result: passed
+      reason: 210 tests, new test failed before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-06T22:14:15.907065+00:00
+  author: claude
+  text: |-
+    Review: passed. A t3 thread taken over after a restart without an MCP connection now fails instead of counting as done.
+
+    - Reviewed `ff2171a64` (only commit in `main..HEAD`; no newer ticket branch). It changes `finish_on_host` in `crates/lotar-agent/src/services/agent_job_service.rs` and adds a test in `agent_job_service/hosted.rs`: 26 lines, no stray files.
+    - Does what "Done" asks: the `!hosted.thread` exemption is gone, so any host job without a bridge that exits 0 fails. Its commits still come back through `bring_back`. The test `a_thread_taken_over_without_an_mcp_connection_fails` sits next to `a_headless_job_whose_mcp_connection_broke_fails`.
+    - The claim that only taken-over jobs are affected holds: the only production call to `Hosted::set_up` passes `Some(host_mcp_server(..))`. A thread waiting for an answer keeps its `Hosted` and bridge through `wait_on_host`/`take_waiting_on_host`. Only `Hosted::attach` (in `resumed_on_host`) builds one without a bridge.
+    - The test failed before the fix: with `attach(.., thread=true)`, the old guard left the result as `Exited(0)`, which hits the test's `panic!`. I checked this by reading the code, not by rerunning the old version.
+    - No owner decision touched. Not UI work.
+    - Reran: `npm ci` (ok), `cargo nextest run -p lotar-agent agent_job_service` (210 passed), `npm run lint` (passed).
+    - No minor findings to file.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f3e215dc9374574538506cf461c3334712449e895990fee36c899e1b68be3c4
 description: |-
   Found: reviewing DEV-983. `finish_on_host` (`crates/lotar-agent/src/services/agent_job_service.rs`) now fails a headless claude/codex job taken over after a restart (no bridge, `!hosted.has_mcp()`), but skips `hosted.thread`. A t3 thread that `Hosted::attach` takes over has no MCP connection either (its `.mcp.json` socket was forwarded by the old ssh connection), so its ticket changes (status, comments, review tags) can be missing while the job still ends `Exited(0)` and counts as done. Reviews run as claude/codex today, so DEV-983's review case is covered; fix threads are not.
 
@@ -28,3 +69,49 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T22:09:26.416022+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T22:09:28.767830+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f3e215dc9374574538506cf461c3334712449e895990fee36c899e1b68be3c4
+- at: 2026-12-06T22:11:40.690126+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:11:51.589038+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T22:14:15.907065+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:14:16.046179+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-06T22:14:21.061772+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

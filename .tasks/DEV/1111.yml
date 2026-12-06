@@ -1,16 +1,56 @@
 title: 'Automations Simulator at 390px: the Ticket ID field runs past the card''s right edge'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T20:37:01.645912+00:00
-modified: 2026-12-06T22:05:39.401358+00:00
+modified: 2026-12-06T22:12:41.082242+00:00
 relationships:
   related:
   - DEV-1038
+  - DEV-1090
+comments:
+- date: 2026-12-06T22:09:03.002507+00:00
+  author: claude
+  text: |-
+    Simulator's Event type and Ticket ID now fit the card at 390px, no sideways scroll.
+
+    - Cause: the two field columns in `view/pages/AutomationView.vue` had `flex: 1` without `min-width: 0` or wrapping, so the input's natural width pushed it past the card.
+    - Fix: `.sim-fields { flex-wrap: wrap }`, `.sim-field { flex: 1 1 12rem; min-width: 0 }`: stacked on phones, side by side on wide screens. Ticket ID input got `aria-label="Ticket ID"` (its label wasn't tied to it).
+    - Test: `smoke/tests/ui.phone-layout.smoke.spec.ts` opens /automations → Simulator at 390px, checks both fields on screen and no side scroll; failed before the fix, passes after.
+    - Screenshots (attached): DEV-1111-before-light-390, DEV-1111-before-dark-390, DEV-1111-after-light-390, DEV-1111-after-dark-390.
+  report:
+    commits:
+    - hash: '238392548'
+      what: Simulator fields wrap and shrink; phone-layout smoke covers them
+    checks:
+    - command: npm run test:smoke:agent -- smoke/tests/ui.phone-layout.smoke.spec.ts
+      result: passed
+      reason: failed before the fix (Ticket ID off screen)
+    - command: npm run lint
+      result: passed
+    - command: full test/smoke suites
+      result: not_run
+      reason: merge runs them
+    next: Review, then merge
+- date: 2026-12-06T22:12:32.035386+00:00
+  author: claude
+  text: |-
+    Review: blocking. The fix works, but the 1920 and 1440 px screenshots are missing.
+
+    - **Missing screenshots (blocking under the ui-review rule, STD-97):** the ticket has only the 390 px before/after screenshots, in light and dark. The change also changes the wide layout (`view/pages/AutomationView.vue:150`, `.sim-field { flex: 1 1 12rem }` with wrapping), so it needs before and after at 1920 and 1440 too, in light and dark. Fix: take those 8 screenshots, attach them with `lotar task reference add upload DEV-1111 <file>`, and link them in the hand-off comment. No code change is needed: my own screenshots at all three widths (below) show no problem.
+    - **Done when is met:** at 390 px the Event type and Ticket ID fields fit inside the card. `scrollWidth` equals the viewport width at 390, 1440 and 1920 px in both themes. At 1920 and 1440 px the two fields still sit side by side.
+    - **Test fails before the fix:** I reran `npm run build:smoke && npm run test:smoke:quick -- smoke/tests/ui.phone-layout.smoke.spec.ts` and it passes. On the old layout with only `aria-label` added, it fails at the layout assertion (`simulator ticket ID: expected false to be true`). So the test catches the overflow itself, not just the missing label. I put the file back afterwards; `git status` is clean.
+    - **Lint:** `prettier --check`, `eslint` and `oxlint` on the 2 changed files and `npm run lint:frontend` pass. `npm ci` ran without errors.
+    - **The fix agent's dark-mode screenshots:** the nav links are almost invisible and the inputs show light backgrounds. My dark screenshots don't have this, and the same nav appears in the "before" shot, so it looks like the capture was taken mid-theme-switch, not a bug in this change.
+    - **Scope:** commit `238392548` touches only the simulator fields, the `aria-label` and one smoke step. No stray files. Recent `main` commits to `AutomationView.vue` (DEV-1090, DEV-1038) don't conflict.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e72a1ee8424cdc93b088d296f554c59c299468cd28394aa488935f322cd8a56
+- attachment: DEV-1111-before-light-390.7d63ddc5c0b34fce8dfad321defea777.png
+- attachment: DEV-1111-before-dark-390.11933cd960c66d224781172bf9f9c4e2.png
+- attachment: DEV-1111-after-light-390.affd34d15eacda4a5cbdc0da2ff26b5f.png
+- attachment: DEV-1111-after-dark-390.56a93a139d660d1976bee976d3ddc8c8.png
 description: |-
   Found while taking DEV-1038's screenshots: on the Automations page, Simulator tab, at 390px wide the Ticket ID input sticks out past the card and the page scrolls sideways (page width 399px). Same on main (`view/pages/AutomationView.vue`), so not from DEV-1038. See attachments DEV-1038-before-simulator-light-390 / dark-390 on DEV-1038.
   Check: open /automations, Simulator, at 390px wide.
@@ -18,6 +58,7 @@ description: |-
 tags:
 - health
 - ui
+- review-returned
 custom_fields:
   finding: ui-review:automation-simulator-390
 history:
@@ -42,3 +83,60 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e72a1ee8424cdc93b088d296f554c59c299468cd28394aa488935f322cd8a56
+- at: 2026-12-06T22:08:56.953019+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-before-light-390.7d63ddc5c0b34fce8dfad321defea777.png
+- at: 2026-12-06T22:08:57.014618+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-before-dark-390.11933cd960c66d224781172bf9f9c4e2.png
+- at: 2026-12-06T22:08:57.066480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-after-light-390.affd34d15eacda4a5cbdc0da2ff26b5f.png
+- at: 2026-12-06T22:08:57.126395+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-after-dark-390.56a93a139d660d1976bee976d3ddc8c8.png
+- at: 2026-12-06T22:09:03.002507+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:09:16.580801+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T22:12:32.035386+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:12:33.374818+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1090"]}'
+- at: 2026-12-06T22:12:34.456884+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, review-blocked
+- at: 2026-12-06T22:12:41.082242+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, ui, review-blocked
+    new: health, ui, review-returned

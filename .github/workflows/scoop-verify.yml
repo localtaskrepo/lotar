@@ -32,6 +32,7 @@ jobs:
           repository: ${{ inputs.bucket_repo }}
           ref: ${{ inputs.bucket_branch }}
           path: scoop-bucket
+          persist-credentials: false
 
       - name: Install Scoop
         shell: pwsh

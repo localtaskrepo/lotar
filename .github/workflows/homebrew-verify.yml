@@ -48,6 +48,7 @@ jobs:
           repository: ${{ inputs.tap_repo }}
           ref: ${{ inputs.tap_branch }}
           path: tap-ref
+          persist-credentials: false
 
       - name: Collect tap metadata
         id: tap_meta

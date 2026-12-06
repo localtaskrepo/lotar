@@ -249,7 +249,8 @@ jobs:
 
       - name: Install globally and with npx
         shell: bash
-        run: |
+        # Installing the published package outside a lockfile is what this job verifies.
+        run: | # zizmor: ignore[adhoc-packages]
           set -euo pipefail
           version="${LOTAR_VERSION:-latest}"
           spec="@localtaskrepo/lotar@${version#v}"

@@ -1,14 +1,63 @@
 title: 'CI: work through the zizmor findings turned off in .github/zizmor.yml'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T21:20:09.241194+00:00
-modified: 2026-12-06T22:08:31.320221+00:00
+modified: 2026-12-06T22:12:58.872169+00:00
 relationships:
   related:
   - DEV-1090
+comments:
+- date: 2026-12-06T22:11:39.991589+00:00
+  author: claude
+  text: |-
+    All four zizmor audits are back on; zizmor reports no findings.
+
+    - `.github/zizmor.yml`: the four `disable: true` are gone
+    - artipacked: `persist-credentials: false` on 14 checkouts; the tap and scoop checkouts in `release.yml` push with their token, so they're ignored inline
+    - cache-poisoning: `release.yml` now builds without caches. `Swatinem/rust-cache` is removed, and setup-node has `package-manager-cache: false`. Release builds get slower.
+    - adhoc-packages: ignored inline. `install-verify.yml` checks the published npm install, and `release.yml` upgrades the runner's npm to 11.
+    - superfluous-actions: `softprops/action-gh-release` x2 ignored inline. Switching to `gh release` can only be tested with a real release.
+    - `docs/developers/testing.md` and the `ci.yml` workflow_lint comment are updated
+  report:
+    commits:
+    - hash: 39ecf535a
+      what: zizmor runs all audits; findings fixed or ignored inline
+    checks:
+    - command: uvx zizmor@1.33.1 --offline .github/workflows
+      result: passed
+      reason: no findings, 6 ignored inline
+    - command: actionlint
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(dev482) | test(dev291) | test(ci_windows_reporting)'
+      result: passed
+      reason: 13 tests
+    - command: node --test scripts/tests/release-page.test.mjs
+      result: passed
+      reason: 19 tests
+    - command: release workflow run
+      result: not_run
+      reason: needs a real tag push
+    next: Review, then merge; the next release confirms release.yml still works without caches
+- date: 2026-12-06T22:12:51.679001+00:00
+  author: claude
+  text: |-
+    Review: passed. All four zizmor audits are back on, and zizmor reports no findings.
+
+    - Reviewed `39ecf535a`, the only commit in `main...agent/DEV-1114`. It changes 8 workflows, `.github/zizmor.yml` and `docs/developers/testing.md`, with no stray files.
+    - Reran `uvx zizmor@1.33.1 --offline .github/workflows`: "No findings to report (6 ignored, 44 suppressed)". Reran `actionlint`: exit 0.
+    - Both "Done when" items hold. All four `disable: true` lines are gone, and each of the 6 inline ignores has a reason.
+    - `persist-credentials: false` breaks nothing:
+      - The only `git push`es (`release.yml` tap and scoop jobs) keep their credentials through `# zizmor: ignore[artipacked]`.
+      - The other git use is the `git fetch` in `homebrew-verify.yml`. It runs in brew's own tap clone, and that repo is public.
+      - `gh` calls use their token, not git credentials.
+    - cache-poisoning: the release no longer uses `Swatinem/rust-cache` or npm caches, so release builds are slower. This is zizmor's recommended fix and fits the ticket's "fixed or ignored".
+    - The fix comment has no Predicts / Must not change / Check on lines (STD-390). The diff weakens no check: it turns audits back on.
+    - No new tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac56929824c6f9460a258ef27e30d7dd05b5701270047d95b51b6ab7f96c73e39
 description: |-
@@ -43,3 +92,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac56929824c6f9460a258ef27e30d7dd05b5701270047d95b51b6ab7f96c73e39
+- at: 2026-12-06T22:11:39.991589+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:11:55.152929+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T22:12:51.679001+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:12:52.525914+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-06T22:12:58.872169+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
