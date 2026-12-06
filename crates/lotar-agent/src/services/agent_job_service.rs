@@ -215,6 +215,10 @@ struct AgentJobState {
     /// goes back in its place when a usage hold takes the job's provider
     /// before that (DEV-964).
     queue_entry: Option<AgentQueueEntry>,
+    /// A merge job waits for its CI run (DEV-1079): meanwhile it doesn't
+    /// hold the merge slot, so other merges start and check at once. It
+    /// takes the slot back before it lands or hands off.
+    waits_on_ci: bool,
 }
 
 /// Data needed to start a queued job when a slot becomes available
@@ -629,7 +633,10 @@ impl AgentJobService {
         let mut memory_hold = respect_limits && mac_held(tasks_dir, is_merge_job);
         // A merge that would wait for the machine's check lock waits as
         // queued, holding no slot (DEV-1076).
-        let merge_lock_wait = respect_limits && is_merge_job && Self::merge_waits_for_check_lock(tasks_dir, false).is_some();
+        let merge_lock_wait = respect_limits
+            && is_merge_job
+            && Self::merge_takes_check_lock(tasks_dir, &ticket_id)
+            && Self::merge_waits_for_check_lock(tasks_dir, false).is_some();
         let should_queue: bool;
         let queued_at: Option<String>;
         let mut setup = None;
@@ -740,6 +747,7 @@ impl AgentJobService {
                     antigravity_usage: None,
                     handed_back: false,
                     queue_entry,
+                    waits_on_ci: false,
                 },
             );
 
@@ -936,10 +944,10 @@ impl AgentJobService {
     /// `None` once it runs (DEV-525). A waiting job has no log yet and
     /// `lotar agent queue` doesn't list it, so its ticket has to say so.
     pub fn waiting_reason(job_id: &str) -> Option<String> {
-        let (tasks_dir, scope, is_merge_job) = {
+        let (tasks_dir, scope, is_merge_job, ticket_id) = {
             let registry = JOB_REGISTRY.lock().ok()?;
             let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
-            (pending.tasks_dir.clone(), pending.scope.clone(), pending.is_merge_job)
+            (pending.tasks_dir.clone(), pending.scope.clone(), pending.is_merge_job, pending.ticket_id.clone())
         };
         if let Some(pause) = AgentQueueService::pauses(&tasks_dir).into_iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
             return Some(pause.waits_for_scope(&scope));
@@ -953,7 +961,9 @@ impl AgentJobService {
         if let Some(pause) = AgentQueueService::holding(&tasks_dir, &scope) {
             return Some(format!("it waits while the queue is {}", pause.summary()));
         }
-        if let Some(reason) = is_merge_job.then(|| Self::merge_waits_for_check_lock(&tasks_dir, true)).flatten() {
+        if let Some(reason) =
+            (is_merge_job && Self::merge_takes_check_lock(&tasks_dir, &ticket_id)).then(|| Self::merge_waits_for_check_lock(&tasks_dir, true)).flatten()
+        {
             return Some(format!("it is {reason}"));
         }
         let registry = JOB_REGISTRY.lock().ok()?;
@@ -961,10 +971,7 @@ impl AgentJobService {
             return Some(format!("it is {reason}"));
         }
         let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
-        let merge_busy = registry
-            .jobs
-            .iter()
-            .any(|(id, state)| id != job_id && state.record.is_merge_job && matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running));
+        let merge_busy = registry.jobs.iter().any(|(id, state)| id != job_id && holds_merge_slot(state));
         Some(match slot_wait_reason(&registry, &pending.tasks_dir, &pending.ticket_id) {
             Ok(Some(reason)) => format!("it is {reason}"),
             _ if pending.is_merge_job && merge_busy => "it waits for the other merge job to end".to_string(),
@@ -3052,6 +3059,7 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,
+                waits_on_ci: false,
             },
         );
         registry.running_count += 1;
@@ -3133,7 +3141,10 @@ fn resume_session_to_end(
     // OS freed it with the process that held it, so the takeover takes it
     // again before the session goes on (DEV-867).
     let is_merge_job = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.record.is_merge_job)).unwrap_or(false);
-    let held_lock = match is_merge_job.then(|| merge_agent_check_lock(job_id, tasks_dir, ticket_id, "taken-over merge agent goes on")).flatten() {
+    let held_lock = match (is_merge_job && merge_agent_takes_check_lock(config.agent_merge.as_ref()))
+        .then(|| merge_agent_check_lock(job_id, tasks_dir, ticket_id, "taken-over merge agent goes on"))
+        .flatten()
+    {
         Some(Ok(lock)) => Some(lock),
         Some(Err(())) => return,
         None => None,
@@ -4827,8 +4838,10 @@ fn run_job(
     // A merge agent runs the checks: it holds the machine's check lock
     // until its run ends, so no other merge's checks run beside its own
     // (DEV-797). A job that only commits runs no agent.
+    // With `agent.merge.ci` it reruns them on CI (DEV-1079): it takes no
+    // lock, unless lotar's merge handed it one from a local check.
     let in_check_lock = is_merge_job && commit_retry.is_none() && {
-        if held_lock.is_none() {
+        if held_lock.is_none() && merge_agent_takes_check_lock(config.agent_merge.as_ref()) {
             match merge_agent_check_lock(&job_id, &tasks_dir, &ticket_id, "merge agent starts") {
                 Some(Ok(lock)) => held_lock = Some(lock),
                 Some(Err(())) => return,
@@ -5758,6 +5771,13 @@ fn launch_gate(job_id: &str, tasks_dir: &std::path::Path) -> Option<RunEnd> {
         LaunchHold::PutBack(note) => Some(RunEnd::Held { paused: true, note }),
         LaunchHold::NotSaved(note) => Some(RunEnd::Held { paused: false, note }),
     }
+}
+
+/// Whether a merge agent takes the machine's check lock when it starts:
+/// not where `agent.merge.ci` runs the checks on GitHub Actions (DEV-1079);
+/// its local full runs take the lock through the repository's own scripts.
+fn merge_agent_takes_check_lock(merge: Option<&crate::config::types::AgentMergeConfig>) -> bool {
+    merge.and_then(|merge| merge.ci.as_ref()).is_none()
 }
 
 /// Take the machine's check lock for a merge agent; `None` when the job
@@ -8530,7 +8550,11 @@ fn process_pending_queue() {
                         selection.apply(&mut profile);
                     }
                     let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
-                    if pending.is_merge_job && (merge_busy || AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, false).is_some()) {
+                    if pending.is_merge_job
+                        && (merge_busy
+                            || (AgentJobService::merge_takes_check_lock(&pending.tasks_dir, &pending.ticket_id)
+                                && AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, false).is_some()))
+                    {
                         return None;
                     }
                     // The provider's slot under the machine's ledger, so another
@@ -8979,17 +9003,42 @@ fn watch_pending_queue() {
 }
 
 /// A merge job holds the merge slot from its dispatch on, also while it
-/// still sets up its worktree (status queued).
+/// still sets up its worktree (status queued), except while it waits for
+/// its CI run (DEV-1079).
 fn has_dispatched_merge_job(registry: &JobRegistry) -> bool {
-    registry.jobs.iter().any(|(id, state)| {
-        state.record.is_merge_job
-            && matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running)
-            && !registry.pending_queue.iter().any(|pending| &pending.job_id == id)
-    })
+    registry.jobs.iter().any(|(id, state)| holds_merge_slot(state) && !registry.pending_queue.iter().any(|pending| &pending.job_id == id))
 }
 
 fn has_active_merge_job(registry: &JobRegistry) -> bool {
-    registry.jobs.values().any(|state| state.record.is_merge_job && matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running))
+    registry.jobs.values().any(holds_merge_slot)
+}
+
+/// A queued or running merge job, unless it waits for its CI run.
+fn holds_merge_slot(state: &AgentJobState) -> bool {
+    state.record.is_merge_job && !state.waits_on_ci && matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running)
+}
+
+/// The merge job `job_id` waits for its CI run: it frees the merge slot for
+/// the next merge (DEV-1079).
+pub(super) fn free_merge_slot(job_id: &str) {
+    update_job(job_id, |state| state.waits_on_ci = true);
+    process_pending_queue();
+}
+
+/// The merge job `job_id` takes the merge slot back after its CI run, so
+/// merges land one at a time: `false` while another merge job holds it.
+pub(super) fn take_merge_slot_back(job_id: &str) -> bool {
+    let Ok(mut registry) = JOB_REGISTRY.lock() else {
+        return true;
+    };
+    // Its own job doesn't count: it waits on CI.
+    if has_dispatched_merge_job(&registry) {
+        return false;
+    }
+    if let Some(state) = registry.jobs.get_mut(job_id) {
+        state.waits_on_ci = false;
+    }
+    true
 }
 
 /// A job of profile `merge`, or one without a profile on a ticket in
@@ -9016,12 +9065,24 @@ impl AgentJobService {
             .is_some_and(|task| is_merge_job_candidate(&task, None))
     }
 
+    /// Whether a merge job of `ticket_id` waits for the machine's check lock
+    /// before it starts: not where its project's `agent.merge.ci` runs the
+    /// checks on GitHub Actions (DEV-1079), so several merges check at once.
+    /// A local check in its round still takes the lock inside the job.
+    pub fn merge_takes_check_lock(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
+        let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
+        let config = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok();
+        merge_agent_takes_check_lock(config.as_ref().and_then(|config| config.agent_merge.as_ref()))
+    }
+
     /// Why a merge job of `tasks_dir` that started now would wait for the
     /// machine's check lock (DEV-1076), `None` when it would take it at
     /// once. Its entry waits in the queue meanwhile, holding no slot. A
     /// merge job of the tasks folder that runs on this Mac goes first, as
     /// it takes the lock between its rebase and its checks; then the lock's
     /// holder and its line (DEV-1053). `named` asks the holder its name.
+    /// A merge whose checks run on GitHub Actions doesn't ask: see
+    /// [`Self::merge_takes_check_lock`].
     pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, named: bool) -> Option<String> {
         if let Some(job) = crate::services::agent_active_jobs::list(tasks_dir).into_iter().find(|job| takes_over_as_merge_job(job) && job.host.is_none()) {
             return Some(format!("waiting for the merge job {} of {} to end: one merge at a time takes the machine's check lock", job.job_id, job.ticket_id));
@@ -10474,6 +10535,7 @@ mod tests {
             antigravity_usage: None,
             handed_back: false,
             queue_entry: None,
+            waits_on_ci: false,
         }
     }
 
@@ -10710,13 +10772,41 @@ mod tests {
 
     #[test]
     fn the_merge_hand_off_names_the_checks_lotar_waits_for() {
-        let summary = merge::Summary { text: "lotar's merge needs the merge agent: rebasing conflicts.".to_string(), report: Default::default() };
+        let summary =
+            merge::Summary { text: "lotar's merge needs the merge agent: rebasing conflicts.".to_string(), report: Default::default(), ci_note: None };
         let settings =
             crate::config::types::AgentMergeConfig { checks: vec!["npm run -s lint".to_string(), "npm run -s smoke".to_string()], ..Default::default() };
         let prompt = merge::hand_off_prompt(&summary, &settings);
         assert!(prompt.contains(r#"`--check "npm run -s lint=passed" --check "npm run -s smoke=passed"`"#), "{prompt}");
         assert!(prompt.contains("Don't end your turn while a check still runs"), "{prompt}");
         assert!(!merge::hand_off_prompt(&summary, &Default::default()).contains("--check"));
+        assert!(!prompt.contains("GitHub Actions"), "{prompt}");
+    }
+
+    /// DEV-1079: a merge agent the merge of a repository with
+    /// `agent.merge.ci` hands to reruns the checks on CI, and takes no
+    /// share of the machine's check lock for them.
+    #[test]
+    fn a_ci_merge_hand_off_reruns_the_checks_on_ci_without_the_lock() {
+        let ci = crate::config::types::AgentMergeCiConfig { workflow: "ci.yml".to_string(), ..Default::default() };
+        let summary = merge::Summary {
+            text: "lotar's merge needs the merge agent: the CI run failed.".to_string(),
+            report: Default::default(),
+            ci_note: Some(merge::ci_rerun_note(&ci, "origin", "DEV-7")),
+        };
+        let settings = crate::config::types::AgentMergeConfig { checks: vec!["npm run -s lint".to_string()], ci: Some(ci), ..Default::default() };
+        let prompt = merge::hand_off_prompt(&summary, &settings);
+        for part in [
+            "`git push --force origin HEAD:refs/heads/merge/DEV-7`",
+            "`gh run list --workflow ci.yml --branch merge/DEV-7 --commit <sha>`",
+            "`gh run view <id> --log-failed`",
+            "`git push origin --delete merge/DEV-7`",
+        ] {
+            assert!(prompt.contains(part), "{part} in {prompt}");
+        }
+        assert!(!merge_agent_takes_check_lock(Some(&settings)));
+        assert!(merge_agent_takes_check_lock(Some(&Default::default())));
+        assert!(merge_agent_takes_check_lock(None));
     }
 
     /// DEV-793 (DEV-780): lotar's own merge logs no branch; a taken-over
@@ -11466,6 +11556,33 @@ mod tests {
         assert_eq!(t3_thread_title("TEST-1", Some(&task), None), "TEST-1 Fix ${{ticket.id}}");
         assert_eq!(t3_thread_title("TEST-1", Some(&task), Some("${{ticket.field:missing}}")), "TEST-1 Fix ${{ticket.id}}");
         assert_eq!(t3_thread_title("TEST-1", None, Some("${{ticket.id}} fix")), "TEST-1");
+    }
+
+    /// DEV-1079: a merge job that waits for its CI run frees the merge slot,
+    /// so the next merge starts and checks at once; after its run it takes
+    /// the slot back only while no other merge job holds it, so merges land
+    /// one at a time.
+    #[test]
+    fn a_merge_waiting_on_ci_frees_the_merge_slot_and_lands_after_the_other() {
+        let merge = |id: &str| {
+            let mut state = unit_job_state(id);
+            state.record.is_merge_job = true;
+            JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
+        };
+        let busy = || has_active_merge_job(&JOB_REGISTRY.lock().unwrap());
+
+        merge("dev1079-first");
+        assert!(busy(), "a merge holds the slot while it rebases");
+        free_merge_slot("dev1079-first");
+        assert!(!busy(), "the next merge starts while the first waits on CI");
+        merge("dev1079-second");
+        assert!(!take_merge_slot_back("dev1079-first"), "the second rebases and pushes: the first waits to land");
+        free_merge_slot("dev1079-second");
+        assert!(take_merge_slot_back("dev1079-first"), "both wait on CI: the first takes the slot back");
+        assert!(busy());
+        assert!(!take_merge_slot_back("dev1079-second"), "the first lands or hands off first");
+        JOB_REGISTRY.lock().unwrap().jobs.get_mut("dev1079-first").unwrap().record.status = AgentJobStatus::Completed;
+        assert!(take_merge_slot_back("dev1079-second"));
     }
 }
 

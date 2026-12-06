@@ -556,6 +556,12 @@ impl AgentQueueEntry {
         AgentJobService::starts_as_merge_job(tasks_dir, &self.ticket_id, (!self.agent.is_empty()).then_some(self.agent.as_str()))
     }
 
+    /// Whether its job is a merge that takes the machine's check lock: not
+    /// one whose checks run on GitHub Actions (DEV-1079).
+    fn takes_check_lock(&self, tasks_dir: &Path) -> bool {
+        self.starts_as_merge_job(tasks_dir) && AgentJobService::merge_takes_check_lock(tasks_dir, &self.ticket_id)
+    }
+
     pub(crate) fn request(&self) -> AgentJobCreateRequest {
         AgentJobCreateRequest {
             ticket_id: self.ticket_id.clone(),
@@ -1505,7 +1511,7 @@ fn entries_wait_for(
     // What a merge entry waits for at the machine's check lock (DEV-1076),
     // read once; a merge that starts before it takes the lock first.
     let mut merge_waits: Option<Option<String>> = None;
-    let mut merge_first: Option<String> = taken.iter().find(|item| item.starts_as_merge_job(tasks_dir)).map(|item| item.ticket_id.clone());
+    let mut merge_first: Option<String> = taken.iter().find(|item| item.takes_check_lock(tasks_dir)).map(|item| item.ticket_id.clone());
     pending
         .iter()
         .map(|entry| {
@@ -1564,7 +1570,7 @@ fn entries_wait_for(
             if let Some(thread) = &entry.held_by {
                 return format!("waiting for the T3 Code thread {thread} of its ticket's earlier job");
             }
-            let merge = entry.starts_as_merge_job(tasks_dir);
+            let merge = entry.takes_check_lock(tasks_dir);
             if merge {
                 if let Some(first) = &merge_first {
                     return format!("waiting for the machine's check lock: the merge of {first} starts before it");
@@ -2074,7 +2080,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
             }
             // A merge that would wait for the check lock waits here, holding
             // no slot (DEV-1076); a merge taken this round takes it first.
-            let merge = entry.starts_as_merge_job(tasks_dir);
+            let merge = entry.takes_check_lock(tasks_dir);
             if merge && *merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, false).is_some()) {
                 keep.push(entry);
                 continue;

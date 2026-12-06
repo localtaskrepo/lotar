@@ -1418,6 +1418,18 @@ export interface AgentMergeConfig {
     install?: string | null
     push?: boolean
     finding_check?: string | null
+    ci?: AgentMergeCiConfig | null
+}
+
+/** `agent.merge.ci` (DEV-1079): the merge's checks run on GitHub Actions from a temporary `merge/<ticket>` branch. */
+export interface AgentMergeCiConfig {
+    workflow: string
+    /** The checks of `checks` the workflow runs; empty: all. */
+    covers?: string[]
+    /** Default 120. */
+    timeout_minutes?: number | null
+    /** Default `gh`. */
+    gh?: string | null
 }
 
 export interface SprintDefaultsConfig {

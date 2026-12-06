@@ -722,3 +722,188 @@ fn without_a_finding_check_a_finding_ticket_lands() {
     let checks: Vec<_> = merged.report.as_ref().expect("a report").checks.iter().map(|check| check.command.as_str()).collect();
     assert_eq!(checks, vec!["test -f feature.txt"]);
 }
+
+/// DEV-1079: a fake GitHub CLI in `state`. `gh run list` reports run 7 on
+/// the commit it is asked about, completed with the first line of
+/// `conclusions`; each `gh run rerun` moves on to the next line. A file
+/// `signed-out` makes `gh auth status` fail. While a file `others` holds a
+/// count above 0 and `root` the main checkout, each `gh run list` lands
+/// another merge on main first (an empty commit) and counts down. It logs
+/// its arguments to `gh.log`.
+fn fake_gh(state: &Path, conclusions: &[&str]) -> PathBuf {
+    fs::write(state.join("conclusions"), conclusions.join("\n") + "\n").expect("write conclusions");
+    fs::write(state.join("attempt"), "1\n").expect("write attempt");
+    let gh = state.join("gh");
+    let dir = state.display();
+    fs::write(
+        &gh,
+        format!(
+            r#"#!/bin/sh
+echo "$*" >> "{dir}/gh.log"
+run() {{
+  attempt=$(cat "{dir}/attempt")
+  conclusion=$(sed -n "${{attempt}}p" "{dir}/conclusions")
+  printf '{{"databaseId":7,"url":"https://github.com/o/r/actions/runs/7","status":"completed","conclusion":"%s","headSha":"%s","attempt":%s}}' "$conclusion" "$(cat "{dir}/sha")" "$attempt"
+}}
+case "$1 $2" in
+  "auth status") [ -f "{dir}/signed-out" ] && {{ echo "You are not logged into any GitHub hosts" >&2; exit 1; }}; exit 0 ;;
+  "run list") others=$(cat "{dir}/others" 2>/dev/null || echo 0)
+    if [ "$others" -gt 0 ]; then echo $(( others - 1 )) > "{dir}/others"; git -C "$(cat "{dir}/root")" commit -q --allow-empty -m "another merge landed during CI"; fi
+    while [ $# -gt 0 ]; do [ "$1" = --commit ] && echo "$2" > "{dir}/sha"; shift; done; printf '['; run; printf ']' ;;
+  "run view") if [ "$4" = --log-failed ]; then echo "rust_checks  Run tests  FAIL lotar::flaky_test"; else run; fi ;;
+  "run rerun") echo $(( $(cat "{dir}/attempt") + 1 )) > "{dir}/attempt" ;;
+  *) exit 1 ;;
+esac
+"#
+        ),
+    )
+    .expect("write gh");
+    fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).expect("chmod");
+    gh
+}
+
+/// `agent.merge` whose checks `covers` run on CI through the fake `gh`.
+fn ci_config(gh: &Path, checks: &str, covers: &str) -> String {
+    format!("  merge:\n    checks: {checks}\n    ci:\n      workflow: ci.yml\n      covers: {covers}\n      gh: '{}'\n", gh.display())
+}
+
+fn remote_has(repo: &Repo, branch: &str) -> bool {
+    Command::new("git").args(["rev-parse", "--verify", "--quiet", &format!("refs/heads/{branch}")]).current_dir(repo.remote()).status().expect("git").success()
+}
+
+#[test]
+fn checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run() {
+    use crate::common::env_mutex::EnvVarGuard;
+    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).and_then(|lock| lock.local_addr()).expect("a free port").port();
+    let _env = (EnvVarGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()), EnvVarGuard::clear("LOTAR_CHECK_LOCK_HELD"));
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    // `false` would fail here: it passes only because CI ran it. The local
+    // check in the same round still runs under the check lock.
+    let local = "test \"$LOTAR_CHECK_LOCK_HELD\" = 1";
+    let repo = Repo::new(&ci_config(&gh, &format!("['false', '{local}']"), "['false']"));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert_eq!(prompt, None, "no agent started");
+    assert!(repo.on_main("feature.txt"));
+    let pushed = fs::read_to_string(state.path().join("sha")).expect("gh run list was asked about the pushed commit");
+    // Main's tip is that commit with the pending ticket changes amended in.
+    assert_eq!(pushed.trim(), git(&repo.root(), &["rev-parse", BRANCH]), "the branch landed is the commit CI passed");
+    assert!(!remote_has(&repo, "merge/MRG-1"), "the temporary branch is deleted");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("The checks `false` passed on CI in") && merged.text.contains("https://github.com/o/r/actions/runs/7"), "{}", merged.text);
+    let checks: Vec<_> =
+        merged.report.as_ref().expect("a report").checks.iter().map(|check| (check.command.as_str(), check.result.as_str(), check.reason.as_deref())).collect();
+    assert_eq!(checks, vec![("false", "passed", Some("on CI: https://github.com/o/r/actions/runs/7")), (local, "passed", None)]);
+}
+
+/// DEV-1079: a check on CI takes no share of the machine's check lock:
+/// another merge holds the lock all along, and the merge lands anyway.
+#[test]
+fn a_check_on_ci_takes_no_check_lock() {
+    use crate::common::env_mutex::EnvVarGuard;
+    let other = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("another merge's lock");
+    let port = other.local_addr().expect("its port").port();
+    let _env = (EnvVarGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()), EnvVarGuard::clear("LOTAR_CHECK_LOCK_HELD"));
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed", "a check on CI doesn't wait for the lock another merge holds");
+    assert_eq!(prompt, None, "no agent started");
+    assert!(repo.on_main("feature.txt"));
+}
+
+/// DEV-1079: merges check on CI side by side, and each landing moves main
+/// under the others. A merge whose run passed before another merge landed
+/// lands after a clean rebase, without a new run (owner 2026-12-06).
+#[test]
+fn a_run_passed_before_another_merge_landed_lands_after_a_clean_rebase() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    fs::write(state.path().join("root"), repo.root().to_string_lossy().as_bytes()).expect("write root");
+    fs::write(state.path().join("others"), "1\n").expect("write others");
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert_eq!(prompt, None, "no agent started");
+    assert!(repo.on_main("feature.txt"));
+    assert_eq!(git(&repo.root(), &["log", "-1", "--format=%s", "HEAD~1"]), "another merge landed during CI", "the branch landed on the other merge");
+    let log = fs::read_to_string(state.path().join("gh.log")).expect("log");
+    assert_eq!(log.matches("run list").count(), 1, "one CI run: {log}");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("moved on during the checks: rebasing again") && merged.text.contains("landed without a new run"), "{}", merged.text);
+    let reasons: Vec<_> = merged.report.as_ref().expect("a report").checks.iter().filter_map(|check| check.reason.as_deref()).collect();
+    assert!(reasons.len() == 1 && reasons[0].contains("before a clean rebase"), "{reasons:?}");
+}
+
+#[test]
+fn a_failed_ci_run_reruns_its_failed_jobs_once_and_lands_when_they_pass() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["failure", "success"]);
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert_eq!(prompt, None, "no agent started");
+    assert!(repo.on_main("feature.txt"));
+    assert!(fs::read_to_string(state.path().join("gh.log")).expect("log").contains("run rerun 7 --failed"));
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("Its first attempt failed") && merged.text.contains("lotar::flaky_test"), "{}", merged.text);
+}
+
+#[test]
+fn a_ci_run_that_fails_twice_hands_off_with_its_log_and_how_to_rerun_on_ci() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["failure", "failure"]);
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("the CI run https://github.com/o/r/actions/runs/7 failed"), "{prompt}");
+    assert!(prompt.contains("lotar::flaky_test"), "the failed jobs' log: {prompt}");
+    assert!(prompt.contains("`git push --force origin HEAD:refs/heads/merge/MRG-1`"), "{prompt}");
+    assert!(!repo.on_main("feature.txt"), "a failed run doesn't land");
+    assert!(!remote_has(&repo, "merge/MRG-1"), "the temporary branch is deleted after a failure too");
+    let comments = repo.comments();
+    let handed = comments.iter().find(|comment| comment.text.starts_with("lotar's merge needs the merge agent")).expect("the hand-off comment");
+    let checks: Vec<_> = handed.report.as_ref().expect("a report").checks.iter().map(|check| (check.command.as_str(), check.result.as_str())).collect();
+    assert_eq!(checks, vec![("false", "failed")]);
+}
+
+#[test]
+fn without_github_the_checks_run_here_and_the_merge_says_why() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    fs::write(state.path().join("signed-out"), "").expect("write");
+    let repo = Repo::new(&ci_config(&gh, "['test -f feature.txt']", "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert_eq!(prompt, None, "no agent started");
+    assert!(repo.on_main("feature.txt"));
+    assert!(!remote_has(&repo, "merge/MRG-1"), "nothing was pushed for CI");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("Ran the checks here, under the machine's check lock:") && merged.text.contains("auth status` failed"), "{}", merged.text);
+    let checks: Vec<_> = merged.report.as_ref().expect("a report").checks.iter().map(|check| (check.command.as_str(), check.result.as_str())).collect();
+    assert_eq!(checks, vec![("test -f feature.txt", "passed")]);
+}

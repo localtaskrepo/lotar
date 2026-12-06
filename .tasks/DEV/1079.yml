@@ -1,11 +1,11 @@
 title: 'Merge checks on GitHub Actions: lotar''s merges test in parallel on CI, not under the Mac''s check lock'
-status: HelpNeeded
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T19:49:41.997678+00:00
-modified: 2026-12-06T09:24:37.796739+00:00
+modified: 2026-12-06T12:00:47.794818+00:00
 relationships:
   related:
   - DEV-1076
@@ -126,6 +126,59 @@ comments:
     choice:
     - rebase
     note: (answered in INBOX-2841)
+- date: 2026-12-06T09:35:26.277126+00:00
+  author: claude
+  text: |-
+    Done as you chose (rebase): a merge whose CI run passed lands after a clean rebase onto the main another merge moved, without a new run.
+
+    - `merge.rs` `land()`: when the fast-forward fails because another merge landed during CI and all the round's checks passed on CI, the next round rebases and lands without a new run. A rebase that conflicts hands off as before. A round with local checks still reruns them.
+    - Each check's reason says so (`on CI: <url>, on <sha> before a clean rebase`), and the comment says `... landed without a new run`. Main's own `ci.yml` run after the push catches what the rebase broke.
+    - Test `a_run_passed_before_another_merge_landed_lands_after_a_clean_rebase`: another merge lands during the CI wait, there is one CI run only, and the branch lands on top of the other merge.
+    - Docs: `docs/help/agent.md`, Merge checks on CI, steps 4 and 5.
+    - The ticket's "exact commit" line in Done when now reads with your 2026-12-06 answer (comment above).
+  report:
+    commits:
+    - hash: ea5d6f9aa
+      what: 'the feature in one signed commit (amended f6fa29bd8): a run passed on CI lands after a clean rebase'
+    checks:
+    - command: cargo nextest run --workspace --all-features -E 'test(dev605) | test(merge_waiting_on_ci)'
+      result: passed
+      reason: 34/34
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-06T09:54:28.033927+00:00
+  author: claude
+  text: |-
+    Review: passed. The rebase landing works as the owner chose on 2026-12-06 (comment #7), and the rest of "Done when" still holds.
+
+    - **What I read:** `git log main..HEAD` (one signed commit, `ea5d6f9aa`) and its diff, the ticket, comments #3 to #8, `.tasks/config.yml`, `.github/workflows/ci.yml`, `docs/help/agent.md`, `docs/help/config-reference.md`, and the commits on main since the branch's base `496db2803` that touch `merge.rs`, `agent_job_service.rs` and `agent.md`.
+    - **Rebase landing (`merge.rs`, `passed_on_ci`):** a round can land without a new run only when its checks all passed on CI and the `--ff-only` failed because main moved. The next round rebases first, so a conflict hands off through `rebase()`. A round with local checks still reruns them and counts toward the 3 rounds. `MAX_CI_ROUNDS` (10) stops endless loops. The merge holds the merge slot from `take_merge_slot_back` until it lands, so no other merge lands in between. The reasons and the comment say which commit the run passed on.
+    - **Rest of "Done when", rechecked:** the branch is pushed to `merge/<ticket>` and deleted after, pass or fail. A check on CI takes no lock and a local one does. A failed run hands off with the `--log-failed` log and a note to rerun on CI. Without GitHub the checks run here under the lock. The comment names the run URL and how long it took. Only lotar's config opts in. The description's "exact commit" rule now reads with the owner's answer in comment #7.
+    - **Reran:** `npm ci` passed. `cargo nextest run --workspace --all-features -E 'test(dev605) | test(merge_waiting_on_ci) | test(handoff) | test(hand_off) | test(merge_slot)'`: 44/44 passed. `rustfmt --check` and `prettier --check` on the changed files passed; `ci.yml` was already outside Prettier's scope on main. Clippy and the full suites were not run: the merge runs them.
+    - **Against main:** `git merge-tree main HEAD` is clean. The only `merge::Summary` literal on main is in a test, and the branch has updated it, so a compile clash looks unlikely. I didn't build the rebased tree; the merge does that.
+    - **Noted:** the CI `concurrency` group is per ref, so runs on separate `merge/<ticket>` branches don't cancel each other. A cancelled run falls back to local checks.
+    - **Findings:** none blocking, no new minor tickets. [DEV-1098](https://lotar.pyxzl.net/task/DEV-1098) was filed already.
+- date: 2026-12-06T12:00:47.794818+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:\n```\n\n    thread 'dev605_merge_without_agent_test::a_check_on_ci_takes_no_check_lock' (149571986) panicked at crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:138:13:\n    the merge job didn't end: queued\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n  Cancelling due to test failure: \n────────────\n     Summary [ 249.355s] 2882/2929 tests run: 2881 passed, 1 failed, 0 skipped\n        FAIL [  60.314s] (2882/2929) lotar-lib::integration dev605_merge_without_agent_test::a_check_on_ci_takes_no_check_lock\n  stdout ───\n\n    running 1 test\n    test dev605_merge_without_agent_test::a_check_on_ci_takes_no_check_lock has been running for over 60 seconds\n    test dev605_merge_without_agent_test::a_check_on_ci_takes_no_check_lock ... FAILED\n\n    failures:\n\n    failures:\n        dev605_merge_without_agent_test::a_check_on_ci_takes_no_check_lock\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1785 filtered out; finished in 60.30s\n\n  stderr ───\n\n    thread 'dev605_merge_without_agent_test::a_check_on_ci_takes_no_check_lock' (149571986) panicked at crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:138:13:\n    the merge job didn't end: queued\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\nwarning: 47/2929 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nerror: test run failed\n```.\n\n- Rebased `agent/DEV-1079` onto `main` (`528f5182b58b`): `ca10bd8c5c93`\n- Waited 111 min for the machine's check lock, held by lotar's merge checks of STAF-75 in /Users/mallox/Development/.lotar-worktrees/staff/STAF-75 (pid 3867), since 08:16 UTC\n- The check `npm run -s lint:agent` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5702a44688e1c4c2beca68311c8df07703c9059566e823367927fe620f6ec643
@@ -296,3 +349,48 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-06T09:31:48.837171+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T09:35:26.277126+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:35:37.007474+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T09:54:28.033927+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:54:28.595223+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: review-returned, review-returned-twice, review-passed
+- at: 2026-12-06T09:54:36.924077+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-returned-twice, review-passed
+    new: review-returned, review-returned-twice
+- at: 2026-12-06T12:00:47.794818+00:00
+  actor: automation
+  changes:
+  - field: comment_added

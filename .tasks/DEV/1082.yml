@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T22:31:57.897576+00:00
-modified: 2026-12-06T09:22:43.207570+00:00
+modified: 2026-12-06T09:33:38.155724+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-983
   - DEV-1010
@@ -26,12 +28,37 @@ comments:
 - date: 2026-12-06T09:22:43.207570+00:00
   author: automation
   text: Waited 94 min for the machine's check lock, held by lotar's merge checks of QIS-279 in /Users/mallox/Development/.lotar-worktrees/quarter-inch-studio/QIS-279 (pid 95057), since 05:52 UTC; the merge agent starts now.
+- date: 2026-12-06T09:30:22.283081+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1082 is on `main` as `528f5182b`.
+
+    - `main` had moved on 3 commits (`06c6ace09`); rebased again to `76660a4fd` without conflicts, ran `npm ci`, then all three checks on that commit
+    - `npm run -s lint:agent`, `npm run -s test:agent` (2921 nextest, 1692 + 4 node tests), `npm run -s smoke` (421) passed
+    - `git merge --ff-only` into the main checkout, then the pending `.tasks` changes amended in (`528f5182b`); pushed `06c6ace09..528f5182b`
+    - No rules or config changed: `lotar trust` not needed
+  report:
+    commits:
+    - hash: 528f5182b
+      what: hosted job's rewritten branch comes back to the Mac; real divergence still stops
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T09:33:38.155724+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A8c4dff9de5c8e8379900216ab49f1cac667cb6927bb7ae6cc1ef1a118131a2d5
 description: |-
   Found 2026-12-05 by the chief of staff during the dyson capacity test (STD-555). DEV-983's review asked for a rebase on main; the fix job ran on dyson and rebased agent/DEV-983 there. The return step tries to fast-forward the Mac worktree /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-983 to dyson's branch and fails: 'fatal: Not possible to fast-forward' (automation comment 20:58 UTC). The ticket stalled in HelpNeeded asking the owner to reset or rebase by hand.
 
   Done when: a hosted job's branch that was rewritten on the host (rebase, amend) comes back to the Mac when the Mac copy holds no commits the host doesn't have (reset to the host's branch, keeping the old tip in the reflog or a backup ref); a real divergence (Mac-only commits) still stops and says so. A test covers both. DEV-983's own question stays with the owner.
+tags:
+- live-pending
 history:
 - at: 2026-12-05T22:31:59.613856+00:00
   actor: claude
@@ -82,6 +109,25 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1010"]}'
 - at: 2026-12-06T09:22:43.207570+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:30:22.283081+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T09:30:27.595241+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-06T09:33:33.294839+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T09:33:38.155724+00:00
   actor: automation
   changes:
   - field: comment_added

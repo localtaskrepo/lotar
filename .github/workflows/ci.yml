@@ -2,7 +2,9 @@ name: Quality Assurance
 
 on:
   push:
-    branches: [ main, develop ]
+    # merge/<ticket>: lotar's merge checks a rebased branch here before it
+    # lands it on main, and deletes the branch after (agent.merge.ci, DEV-1079).
+    branches: [ main, develop, 'merge/**' ]
   pull_request:
     branches: [ main ]
 
@@ -51,8 +53,9 @@ jobs:
         BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       run: |
         set -euo pipefail
-        # A new branch or a force push has no usable base: run everything.
-        if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+        # A new branch or a force push has no usable base, and a merge
+        # check (merge/<ticket>, DEV-1079) needs every job: run everything.
+        if [[ "$GITHUB_REF" == refs/heads/merge/* || -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
           files='.github/workflows/ci.yml'
         else
           files=$(git diff --name-only "$BASE" "$GITHUB_SHA")

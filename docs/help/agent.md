@@ -575,7 +575,7 @@ When enabled:
 - When worktrees are enabled, setup failure fails the job; the runner never falls back to the repository checkout.
 - Git setup, checks, cleanup, and runners discard inherited/profile repository-selection overrides (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE`, object/discovery overrides, and `GIT_CONFIG*`). Worktree top-level and common-directory identity are verified. SSH/askpass and author/committer identity environment variables are retained.
 - With `agent.merge`, a merge job merges without an agent when it can; see [lotar's own merge](#lotars-own-merge)
-- Merge-profile jobs are serialized one-at-a-time even when `max_parallel_jobs` allows more general agent concurrency, and across repositories and lotar processes only one merge runs its checks on the machine at a time; see [Merge checks, once and one at a time](#merge-checks-once-and-one-at-a-time)
+- Merge-profile jobs are serialized one-at-a-time even when `max_parallel_jobs` allows more general agent concurrency, and across repositories and lotar processes only one merge runs its checks on the machine at a time; see [Merge checks, once and one at a time](#merge-checks-once-and-one-at-a-time). A merge that waits for its run on GitHub Actions ([Merge checks on CI](#merge-checks-on-ci)) frees its slot meanwhile, so the next merge starts and checks at once
 
 ### lotar's own merge
 
@@ -588,6 +588,8 @@ agent:
     install: npm ci                    # after a rebase that changed a lockfile, or in a new worktree
     push: true                         # push the main checkout's branch after landing
     finding_check: node scripts/health.js   # a finding ticket's check; must no longer print [<key>]
+    ci:                                # optional: run the checks on GitHub Actions, below
+      workflow: ci.yml
 ```
 
 1. The ticket branch (`agent/<TICKET>`) holds no commits beyond the main checkout's current branch, or its work is there already: lotar comments "Nothing to merge" and the job completes, or fails when no commit named after the ticket is on main anywhere (nothing was built, see above). Unless the ticket's description or a comment names a path in another repository whose branch of the same name holds commits beyond that repository's main checkout branch: then the work is there, and lotar hands off to the merge agent, naming that repository. lotar checks this first, so it hands off before landing anything also when the ticket branch has commits of its own: the merge agent merges both.
@@ -604,14 +606,39 @@ A round's checks run under the machine's check lock (DEV-784): one full check ru
 
 The commands run without LoTaR's `LOTAR_*` environment (except `LOTAR_CHECK_LOCK_HELD` above), so a check that runs lotar doesn't change the workspace. What a command leaves running in the background (a server a test started) is stopped 5 seconds after the command exits, so it can't hold up later merges. `agent.merge` runs commands from the repository: `lotar trust` covers it, and in an untrusted repository the merge agent merges as before.
 
+### Merge checks on CI
+
+With `agent.merge.ci`, the checks run on GitHub Actions instead of on this machine (DEV-1079), so several merges check at once and take no share of the machine's check lock. lotar's own merge uses it: its repository is public, so GitHub's standard runners cost nothing (owner 2026-12-05). A repository without `ci` is unchanged; a private repository's Actions minutes are metered, so it opts in only when its owner decides.
+
+```yaml
+agent:
+  merge:
+    checks: [npm run -s lint:agent, npm run -s test:agent, npm run -s smoke]
+    ci:
+      workflow: ci.yml       # its push trigger includes merge/**
+      covers: []             # the checks the workflow runs; empty: all of them
+      timeout_minutes: 120   # then lotar cancels the run and checks here
+      gh: gh                 # the GitHub CLI
+```
+
+In each round, after the rebase (and `install`), lotar:
+
+1. Checks that `gh auth status` passes, then force-pushes the rebased commit to `merge/<ticket>` on the remote the main checkout's branch pushes to (`branch.<main>.remote`, else `origin`).
+2. Frees the merge slot, so the next merge job starts, rebases and pushes its own run meanwhile; merges still land one at a time. Then it waits up to 5 minutes for the workflow's `push` run on exactly that commit (`gh run list --workflow <workflow> --branch merge/<ticket> --commit <sha>`), then asks GitHub about it every 5 s at first, up to every 30 s (`gh run view`). The job log says `Waiting for the CI run <url>`; cancelling the job ends the wait.
+3. A run that fails (`failure` or `timed_out`) reruns its failed jobs once (`gh run rerun --failed`), as a failed local check reruns once; the comment then quotes the first attempt's failed log. When it fails again, lotar reports the covered checks `failed` (reason `on CI: <url>`) and hands off to the merge agent with the last 60 lines of `gh run view <id> --log-failed`. The hand-off tells the agent to rerun on CI too: push to `merge/<ticket>`, `gh run watch <id> --exit-status`, delete the branch after, and report a check passed only when the run passed on the branch's current commit. Such a merge agent takes no check lock when it starts; its local full runs take it through the repository's own scripts (`scripts/check-lock.mjs`).
+4. A run that passed on that commit reports the covered checks `passed` (reason `on CI: <url>`), and the comment says `The checks <...> passed on CI in <N> min on <sha>: <url>`. The checks `covers` leaves out then run here, under the check lock, as above. lotar fast-forwards main only when the branch is still on the commit the checks passed on, or on its clean rebase onto a main that another merge moved (step 5).
+5. lotar deletes `merge/<ticket>` after the run, pass or fail (a failed delete is in the comment), then takes the merge slot back before it lands, checks here or hands off: while another merge job holds it (rebasing, landing, or its merge agent), it waits, and the comment says `Waited <N> min after CI for the other merge job to land or hand off`. A merge that landed meanwhile moves main. When all the round's checks passed on CI, lotar rebases onto the new main and lands without a new run if the rebase is clean, with the reason `on CI: <url>, on <sha> before a clean rebase` and the comment line `The CI run passed on <sha>, and the rebase onto <main> was clean: <sha> landed without a new run`. Main's own CI run after the push catches what such a rebase breaks (owner 2026-12-06). A rebase that conflicts hands off, as above; a round with checks here reruns them and counts toward the 3 rounds. A merge hands off after 10 rounds in all.
+
+When GitHub can't be used, the round's checks run here, under the lock, as without `ci`, and the comment says `Ran the checks here, under the machine's check lock: <why>`: `gh` missing or not signed in, the push refused, no run within 5 minutes (the workflow's trigger lacks `merge/**`, or Actions is down), GitHub not answering 10 times in a row, a run that outlasts `timeout_minutes` (lotar cancels it), or a run that ends otherwise (`cancelled`, `startup_failure`, ...). lotar's `ci.yml` runs every job for a `merge/**` push, whatever paths changed. `agent.merge.ci.gh` runs from the repository, so `lotar trust` covers it like the checks.
+
 ### Merge checks, once and one at a time
 
 The full suites run once per ticket, in its merge, and one merge runs them on the machine at a time (owner 2026-11-22, DEV-797). Fix, rework and review jobs run only the tests for what they change (the prompts in `.tasks/<PROJECT>/automation.yml` say so); the merge's checks are the full suites. Side by side, merges of several tickets loaded the machine until most check rounds failed on timeouts that passed alone.
 
-Every merge job takes the machine's check lock above before its checks; other jobs never take it:
+Every merge job takes the machine's check lock above before the checks it runs on this machine; other jobs never take it, nor do checks on CI ([Merge checks on CI](#merge-checks-on-ci)):
 
 - lotar's own merge takes it around each round's checks, as above.
-- A merge agent takes it before it starts and holds it until the job ends, in any repository, also one without `agent.merge`. When lotar's merge hands off from its checks (a check that fails on its rerun too), the merge agent keeps the lock lotar's merge held, so no other merge's checks start in between; a hand-off before the checks (a conflict) or after them (a refused push) lets the merge agent take it anew. A job that only commits (no agent) doesn't take it.
+- A merge agent takes it before it starts and holds it until the job ends, in any repository, also one without `agent.merge`; not in one with `agent.merge.ci`, whose merge agent reruns the checks on CI ([above](#merge-checks-on-ci)), unless lotar's merge hands it the lock from a local check. When lotar's merge hands off from its checks (a check that fails on its rerun too), the merge agent keeps the lock lotar's merge held, so no other merge's checks start in between; a hand-off before the checks (a conflict) or after them (a refused push) lets the merge agent take it anew. A job that only commits (no agent) doesn't take it.
 - A merge job another process takes over (its lotar exited, which freed the lock; or T3 Code runs its ended thread again) takes the lock again before its session goes on, and holds it until the job ends (DEV-867). It waits like a merge agent's start, and comments `Waited <N> min for the machine's check lock, held by <holder>; the taken-over merge agent goes on now.`; a `t3` thread may already run again in T3 Code while lotar waits, as lotar can't hold it back. A takeover that fails before it resumes a session (killed during setup, a `command` runner, no session yet) takes no lock.
 - A merge agent that waits logs `Waiting for the machine's check lock (port 47586), held by <holder>; <place> in line`, then its moves up in line, and comments `Waited <N> min for the machine's check lock, held by <holder>; the merge agent starts now.` on the ticket; one that can't open the port comments `The merge agent starts without the machine's check lock: ...`. While it waits, the job runs with no agent started yet, so the wait is no stall (`stall_timeout_seconds` counts from the agent's start) and no timeout; `lotar agent cancel`, also from another process, ends the wait.
 - The merge agent's commands get `LOTAR_CHECK_LOCK_HELD=1`, and its prompt says to run each check with it: a T3 Code thread doesn't get the job's environment, and a repository script that takes the same lock (lotar's do) would otherwise wait for its own job.

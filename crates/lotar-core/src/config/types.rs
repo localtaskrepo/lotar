@@ -528,6 +528,31 @@ pub struct AgentMergeConfig {
     /// its output must no longer list `[<key>]`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub finding_check: Option<String>,
+    /// Run the checks on GitHub Actions instead of on this machine (lotar
+    /// DEV-1079): without it, or when GitHub can't be used, they run here.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub ci: Option<AgentMergeCiConfig>,
+}
+
+/// `agent.merge.ci`: the merge pushes the rebased branch to
+/// `merge/<ticket>` on the main branch's remote, waits for `workflow`'s run
+/// on that commit, and lands it only when the run passed. CI's checks take no
+/// share of the machine's check lock.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AgentMergeCiConfig {
+    /// The workflow file the push to `merge/**` runs, such as `ci.yml`.
+    pub workflow: String,
+    /// The checks of `agent.merge.checks` the workflow runs; the others
+    /// still run here, under the check lock. Empty: all of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covers: Vec<String>,
+    /// Minutes to wait for the run before the merge hands off. Default 120.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub timeout_minutes: Option<u64>,
+    /// The GitHub CLI to run. Default `gh`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub gh: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]

@@ -64,6 +64,11 @@ CLI > env > project > home > global > defaults (commands without a project skip 
   - agent.merge.install: optional string — runs before the checks when the rebase changed a lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) or the worktree is new, e.g. `npm ci`
   - agent.merge.push: boolean (default false) — push the main checkout's branch after landing
   - agent.merge.finding_check: optional string — runs in the main checkout after landing a ticket with a finding key (`lotar add --finding`); its output must no longer contain `[<key>]`. The key is in `LOTAR_FINDING`.
+  - agent.merge.ci: optional — run the checks on GitHub Actions instead of on this machine (DEV-1079); see [Merge checks on CI](agent.md#merge-checks-on-ci).
+    - agent.merge.ci.workflow: string — the workflow file a push to `merge/<ticket>` runs, e.g. `ci.yml`. Its `push` trigger must include `merge/**`.
+    - agent.merge.ci.covers: list of strings, default all — the commands of `agent.merge.checks` the workflow runs; the others still run here, under the check lock.
+    - agent.merge.ci.timeout_minutes: number, default 120 — how long the merge waits for the run before it cancels it and runs the checks here.
+    - agent.merge.ci.gh: string, default `gh` — the GitHub CLI to run, for a lotar whose `PATH` lacks it.
 - agent.automation: retired. Old files that still have this block load fine and keep it as written, but it does nothing and `lotar config validate` warns and prints the equivalent rule. Agent job status changes and reassignment are `job_started` / `job_completed` / `job_failed` / `job_cancelled` rules in the automation file; see [Automation Rules](./automation.md#agent-job-queueing). The `agent_on_*` keys of `config set` were removed.
 - agents: map (named agent CLI profiles; values may be a runner string or a full object)
   - agents.<name>.runner: `claude` | `codex` | `copilot` | `gemini` | `cursor` | `amp` | `droid` | `opencode` | `kilo` | `antigravity` | `t3` (the [harnessmux](https://github.com/localtaskrepo/harnessmux) agent of that name) | `command`

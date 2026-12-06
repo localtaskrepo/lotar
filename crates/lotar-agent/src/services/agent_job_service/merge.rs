@@ -5,7 +5,10 @@
 //! agent starts. Only what needs judgment starts the merge agent: a
 //! conflict, a check that fails twice, others' unpushed commits, a refused push.
 //! A round's checks run under the machine's check lock (DEV-784); a hand-off
-//! from the checks keeps it for the merge agent (DEV-797).
+//! from the checks keeps it for the merge agent (DEV-797). With
+//! `agent.merge.ci` the checks it covers run on GitHub Actions instead, from
+//! a temporary `merge/<ticket>` branch, and take no share of the lock
+//! (DEV-1079).
 
 use super::check_lock;
 use super::{
@@ -13,7 +16,7 @@ use super::{
     should_stop_job, terminate_child, update_job,
 };
 use crate::config::trust::{TrustService, TrustState};
-use crate::config::types::{AgentMergeConfig, ResolvedConfig};
+use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
 use crate::types::{CommentReport, ReportCheck, ReportCommit, TaskComment};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -22,12 +25,30 @@ use std::time::Duration;
 
 /// Rounds of rebase and checks when main moves on meanwhile.
 const MAX_ROUNDS: usize = 3;
+/// Rounds in all, counting those that land a run passed on CI after a
+/// clean rebase: such a round runs no checks, so it doesn't count toward
+/// `MAX_ROUNDS` (DEV-1079).
+const MAX_CI_ROUNDS: usize = 10;
 /// Lines of a failed command's output that a hand-off quotes.
 const OUTPUT_TAIL_LINES: usize = 30;
 /// Bytes of a command's output kept for its tail.
 const OUTPUT_TAIL_BYTES: usize = 16 * 1024;
 /// Files whose change makes the worktree's dependencies stale (lotar DEV-556).
 const LOCKFILES: &[&str] = &["package-lock.json", "pnpm-lock.yaml", "yarn.lock"];
+/// The prefix of the temporary branch a CI run checks (DEV-1079).
+const CI_BRANCH_PREFIX: &str = "merge/";
+/// How long the CI wait gives Actions to start the push's run.
+const CI_START_LIMIT: Duration = Duration::from_mins(5);
+/// How often the CI wait asks GitHub about the run: first after
+/// `CI_FIRST_POLL`, twice as long each time up to `CI_POLL`.
+const CI_POLL: Duration = Duration::from_secs(30);
+const CI_FIRST_POLL: Duration = Duration::from_secs(5);
+/// Minutes the CI wait waits for a run by default (`timeout_minutes`).
+const CI_DEFAULT_TIMEOUT_MINUTES: u64 = 120;
+/// Failed requests in a row after which the merge gives up on GitHub.
+const CI_MAX_ERRORS: usize = 10;
+/// Lines of a failed run's log (`gh run view --log-failed`) a hand-off quotes.
+const CI_LOG_LINES: usize = 60;
 
 /// How lotar's merge ended.
 pub(super) enum Outcome {
@@ -44,6 +65,8 @@ pub(super) enum Outcome {
 pub(super) struct Summary {
     pub text: String,
     pub report: CommentReport,
+    /// How the merge agent reruns the checks on CI (`agent.merge.ci`).
+    pub ci_note: Option<String>,
 }
 
 /// Why the merge stopped before its end.
@@ -63,7 +86,7 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
     let branch = super::build_worktree_branch(&config.agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return Outcome::HandOff(
-            Summary { text: "lotar's merge needs the merge agent: no git repository found.".to_string(), report: CommentReport::default() },
+            Summary { text: "lotar's merge needs the merge agent: no git repository found.".to_string(), report: CommentReport::default(), ci_note: None },
             None,
         );
     };
@@ -85,12 +108,15 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
     let steps = merge.done.iter().map(|step| format!("\n- {step}")).collect::<String>();
     let report = CommentReport { commits: merge.landed.clone(), checks: merge.checks.clone(), ..CommentReport::default() };
     match result {
-        Ok(()) => Outcome::Completed(Summary { text: format!("Merged without an agent: `{}` is in `{}`.\n{steps}", merge.branch, merge.main), report }),
-        Err(Stop::Nothing(why)) => Outcome::Completed(Summary { text: format!("Nothing to merge: {why}.\n{steps}"), report }),
+        Ok(()) => {
+            Outcome::Completed(Summary { text: format!("Merged without an agent: `{}` is in `{}`.\n{steps}", merge.branch, merge.main), report, ci_note: None })
+        }
+        Err(Stop::Nothing(why)) => Outcome::Completed(Summary { text: format!("Nothing to merge: {why}.\n{steps}"), report, ci_note: None }),
         Err(Stop::HandOff(why)) => Outcome::HandOff(
             Summary {
                 text: format!("lotar's merge needs the merge agent: {why}.\n{steps}"),
                 report: CommentReport { next: Some("The merge agent takes over in a new session".to_string()), ..report },
+                ci_note: settings.ci.as_ref().map(|ci| ci_rerun_note(ci, &ci_remote(&merge.repo_root, &merge.main), ticket_id)),
             },
             merge.lock.take(),
         ),
@@ -108,10 +134,76 @@ pub(super) fn hand_off_prompt(summary: &Summary, settings: &AgentMergeConfig) ->
             .to_string()
     };
     format!(
-        "LoTaR started this merge itself and stopped where it needs your judgment. Its comment on the ticket:\n\n{}\n{landed}{}\nContinue from there with the steps below.\n\n",
+        "LoTaR started this merge itself and stopped where it needs your judgment. Its comment on the ticket:\n\n{}\n{landed}{}{}\nContinue from there with the steps below.\n\n",
         summary.text.trim(),
-        checks_note(&settings.checks)
+        checks_note(&settings.checks),
+        summary.ci_note.as_deref().unwrap_or_default()
     )
+}
+
+/// How the merge agent reruns the checks on GitHub Actions, as lotar's
+/// merge does (DEV-1079): this machine's check lock stays free for others.
+pub(super) fn ci_rerun_note(ci: &AgentMergeCiConfig, remote: &str, ticket_id: &str) -> String {
+    let branch = ci_branch(ticket_id);
+    let covered =
+        if ci.covers.is_empty() { "the checks".to_string() } else { ci.covers.iter().map(|check| format!("`{check}`")).collect::<Vec<_>>().join(", ") };
+    format!(
+        "\nThis repository runs {covered} on GitHub Actions (`agent.merge.ci`), not on this machine: rerun them there. Push the branch's commit with \
+`git push --force {remote} HEAD:refs/heads/{branch}`, find its run with `gh run list --workflow {workflow} --branch {branch} --commit <sha>`, wait with \
+`gh run watch <id> --exit-status`, read a failure with `gh run view <id> --log-failed`, and delete the branch after, pass or fail: \
+`git push {remote} --delete {branch}`. Report a check passed only when the run passed on the branch's current commit, and name the run's URL in the \
+check's reason. Only when GitHub can't be used, run them here.\n",
+        workflow = ci.workflow
+    )
+}
+
+/// The temporary branch a ticket's CI run checks.
+fn ci_branch(ticket_id: &str) -> String {
+    format!("{CI_BRANCH_PREFIX}{}", super::sanitize_worktree_token(ticket_id))
+}
+
+/// The remote the main checkout's `main` branch pushes to, else `origin`.
+fn ci_remote(root: &Path, main: &str) -> String {
+    git(root, &["config", &format!("branch.{main}.remote")]).ok().filter(|remote| !remote.is_empty() && remote != ".").unwrap_or_else(|| "origin".to_string())
+}
+
+/// What became of a CI run.
+enum CiRun {
+    /// The run passed on the pushed commit: its URL and how long the merge waited.
+    Passed { url: String, took: Duration, note: Option<String> },
+    /// GitHub couldn't be used: the checks run here, under the lock.
+    Unavailable(String),
+}
+
+/// A workflow run, as `gh run list` and `gh run view` print it.
+#[derive(serde::Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct GhRun {
+    database_id: u64,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    conclusion: String,
+    #[serde(default)]
+    head_sha: String,
+    #[serde(default)]
+    attempt: u64,
+}
+
+/// The run a CI wait is for.
+#[derive(Clone, Copy)]
+struct CiTarget<'a> {
+    gh: &'a str,
+    workflow: &'a str,
+    dir: &'a Path,
+    branch: &'a str,
+    head: &'a str,
+    /// How long the merge waits from the push (`timeout_minutes`).
+    limit: Duration,
+    /// When the push started.
+    started: std::time::Instant,
 }
 
 /// What the hand-off tells the agent about the checks LoTaR waits for
@@ -170,6 +262,12 @@ impl Merge<'_> {
         let (worktree, fresh) = self.worktree()?;
         let main_before = rev_parse(&root, "HEAD").ok_or_else(|| hand_off("the main checkout has no commit"))?;
 
+        let mut local_rounds = 0;
+        // The commit whose checks all passed on CI before another merge
+        // landed first: after a clean rebase the branch lands without a new
+        // run, and main's own CI run catches what the rebase broke (owner
+        // 2026-12-06, DEV-1079).
+        let mut passed_on_ci: Option<String> = None;
         for round in 1.. {
             let target = rev_parse(&root, "HEAD").ok_or_else(|| hand_off("the main checkout has no commit"))?;
             let before = rev_parse(&worktree, "HEAD").ok_or_else(|| hand_off(format!("`{}` has no commit", worktree.display())))?;
@@ -180,6 +278,30 @@ impl Merge<'_> {
             } else {
                 self.done.push(format!("Rebased `{branch}` onto `{}` (`{}`): `{}`", self.main, short(&target), short(&after)));
             }
+            if let Some(passed) = passed_on_ci.take() {
+                match git(&root, &["merge", "--ff-only", "--quiet", &branch]) {
+                    Ok(_) => {
+                        self.done.push(format!(
+                            "The CI run passed on `{}`, and the rebase onto `{}` was clean: `{}` landed without a new run",
+                            short(&passed),
+                            self.main,
+                            short(&after)
+                        ));
+                        for check in self.checks.iter_mut().filter(|check| check.result == "passed") {
+                            check.reason = check.reason.take().map(|reason| format!("{reason}, on `{}` before a clean rebase", short(&passed)));
+                        }
+                        break;
+                    }
+                    Err(err) => {
+                        if round >= MAX_CI_ROUNDS || rev_parse(&root, "HEAD").as_deref() == Some(target.as_str()) {
+                            return Err(hand_off(format!("`git merge --ff-only {branch}` in the main checkout refused: {err}")));
+                        }
+                        self.done.push(format!("`{}` moved on during the rebase: rebasing again", self.main));
+                        passed_on_ci = Some(passed);
+                        continue;
+                    }
+                }
+            }
             if let Some(install) = self.settings.install.as_deref().filter(|install| !install.trim().is_empty())
                 && ((fresh && round == 1) || lockfile_changed(&worktree, &before, &after))
             {
@@ -187,10 +309,44 @@ impl Merge<'_> {
             }
             let passed_on_head = if before == after { passed_checks(self.tasks_dir, self.ticket_id, &after) } else { Vec::new() };
             let checks: Vec<&str> = self.settings.checks.iter().map(|check| check.trim()).filter(|check| !check.is_empty()).collect();
-            let runs = checks.iter().any(|check| !passed_on_head.iter().any(|passed| passed == check));
-            let held = runs && self.check_lock(&worktree)?;
-            let env: &[(&str, &str)] = if held { &[(check_lock::HELD_ENV, "1")] } else { &[] };
+            let to_run: Vec<&str> = checks.iter().copied().filter(|check| !passed_on_head.iter().any(|passed| passed == check)).collect();
             self.checks.clear();
+            // Checks CI runs take no share of the check lock (DEV-1079).
+            let on_ci: Vec<&str> = match self.settings.ci.as_ref() {
+                Some(ci) => to_run.iter().copied().filter(|check| ci.covers.is_empty() || ci.covers.iter().any(|covered| covered.trim() == *check)).collect(),
+                None => Vec::new(),
+            };
+            let mut ran_on_ci = false;
+            if let Some(ci) = self.settings.ci.as_ref().filter(|_| !on_ci.is_empty()) {
+                match self.ci(ci, &worktree, &after, &on_ci)? {
+                    CiRun::Passed { url, took, note } => {
+                        ran_on_ci = true;
+                        for check in &on_ci {
+                            self.checks.push(ReportCheck {
+                                command: (*check).to_string(),
+                                result: "passed".to_string(),
+                                reason: Some(format!("on CI: {url}")),
+                                ..ReportCheck::default()
+                            });
+                        }
+                        let names = on_ci.iter().map(|check| format!("`{check}`")).collect::<Vec<_>>().join(", ");
+                        self.done.push(format!(
+                            "The checks {names} passed on CI in {} on `{}`: {url}{}",
+                            check_lock::duration_text(took),
+                            short(&after),
+                            note.map(|note| format!("\n{note}")).unwrap_or_default()
+                        ));
+                    }
+                    CiRun::Unavailable(why) => {
+                        let note = format!("Ran the checks here, under the machine's check lock: {why}");
+                        self.progress(&note);
+                        self.done.push(note);
+                    }
+                }
+            }
+            let local: Vec<&str> = to_run.iter().copied().filter(|check| !(ran_on_ci && on_ci.contains(check))).collect();
+            let held = !local.is_empty() && self.check_lock(&worktree)?;
+            let env: &[(&str, &str)] = if held { &[(check_lock::HELD_ENV, "1")] } else { &[] };
             for check in checks {
                 if passed_on_head.iter().any(|passed| passed == check) {
                     self.checks.push(ReportCheck {
@@ -201,7 +357,9 @@ impl Merge<'_> {
                     });
                     continue;
                 }
-                self.check(check, &worktree, env)?;
+                if local.contains(&check) {
+                    self.check(check, &worktree, env)?;
+                }
             }
             // A check that hands off keeps the lock: the merge agent reruns it.
             self.lock = None;
@@ -209,12 +367,26 @@ impl Merge<'_> {
             if !changes.is_empty() {
                 return Err(hand_off(format!("the checks left changes in `{}`:\n```\n{}\n```", worktree.display(), first_lines(&changes, 10))));
             }
+            // The branch lands only on the commit its checks passed on.
+            if rev_parse(&worktree, "HEAD").as_deref() != Some(after.as_str()) {
+                return Err(hand_off(format!("`{branch}` moved during the checks, from `{}`", short(&after))));
+            }
             match git(&root, &["merge", "--ff-only", "--quiet", &branch]) {
                 Ok(_) => break,
-                Err(_) if round < MAX_ROUNDS && rev_parse(&root, "HEAD").as_deref() != Some(target.as_str()) => {
+                Err(err) => {
+                    let moved = rev_parse(&root, "HEAD").as_deref() != Some(target.as_str());
+                    let all_on_ci = ran_on_ci && local.is_empty();
+                    if !all_on_ci {
+                        local_rounds += 1;
+                    }
+                    if !moved || local_rounds >= MAX_ROUNDS || round >= MAX_CI_ROUNDS {
+                        return Err(hand_off(format!("`git merge --ff-only {branch}` in the main checkout refused: {err}")));
+                    }
                     self.done.push(format!("`{}` moved on during the checks: rebasing again", self.main));
+                    if all_on_ci {
+                        passed_on_ci = Some(after.clone());
+                    }
                 }
-                Err(err) => return Err(hand_off(format!("`git merge --ff-only {branch}` in the main checkout refused: {err}"))),
             }
         }
         let merged = rev_parse(&root, "HEAD").unwrap_or_default();
@@ -321,6 +493,248 @@ impl Merge<'_> {
             }
             Err(err) => Err(hand_off(format!("the check `{command}` failed, and its rerun could not run: {err}"))),
         }
+    }
+
+    /// Run `checks` on GitHub Actions (DEV-1079): push `head` to
+    /// `merge/<ticket>`, wait for the workflow's run on that commit, and
+    /// delete the branch after, pass or fail. A failed run reruns its failed
+    /// jobs once, as a failed local check reruns; failing again it hands off
+    /// with the failed jobs' log. When GitHub can't be used the checks run
+    /// here instead.
+    fn ci(&mut self, ci: &AgentMergeCiConfig, worktree: &Path, head: &str, checks: &[&str]) -> Result<CiRun, Stop> {
+        let gh = ci.gh.as_deref().map(str::trim).filter(|gh| !gh.is_empty()).unwrap_or("gh").to_string();
+        let workflow = ci.workflow.trim();
+        if workflow.is_empty() {
+            return Ok(CiRun::Unavailable("`agent.merge.ci` names no workflow".to_string()));
+        }
+        match self.gh(&gh, worktree, &["auth", "status"], Some(Duration::from_secs(60)))? {
+            Ok((true, _)) => {}
+            Ok((false, output)) => return Ok(CiRun::Unavailable(format!("`{gh} auth status` failed: {}", last_lines(&output, 3)))),
+            Err(err) => return Ok(CiRun::Unavailable(format!("`{gh}` could not run: {err}"))),
+        }
+        let remote = ci_remote(&self.repo_root, &self.main);
+        let branch = ci_branch(self.ticket_id);
+        self.progress(&format!("Pushing `{}` to `{branch}` on `{remote}` for CI", short(head)));
+        let started = std::time::Instant::now();
+        match self.push_ref(worktree, &["push", "--force", "--quiet", &remote, &format!("{head}:refs/heads/{branch}")])? {
+            Ok((true, _)) => {}
+            Ok((false, output)) => return Ok(CiRun::Unavailable(format!("pushing to `{branch}` failed: {}", last_lines(&output, 3)))),
+            Err(err) => return Ok(CiRun::Unavailable(format!("`git push` could not run: {err}"))),
+        }
+        let target = CiTarget {
+            gh: &gh,
+            workflow,
+            dir: worktree,
+            branch: &branch,
+            head,
+            limit: Duration::from_secs(ci.timeout_minutes.unwrap_or(CI_DEFAULT_TIMEOUT_MINUTES).saturating_mul(60)),
+            started,
+        };
+        // Other merges start and check while this one waits on CI.
+        super::free_merge_slot(self.job_id);
+        let result = self.ci_wait(&target, checks);
+        // The temporary branch goes, pass or fail (also when cancelled).
+        match self.push_ref(worktree, &["push", "--quiet", &remote, "--delete", &branch]) {
+            Ok(Ok((true, _))) => {}
+            Ok(Ok((false, output))) => self.done.push(format!("Deleting `{branch}` on `{remote}` failed: {}", last_lines(&output, 3))),
+            Ok(Err(err)) => self.done.push(format!("Deleting `{branch}` on `{remote}` could not run: {err}")),
+            Err(_) => {}
+        }
+        if matches!(result, Err(Stop::Cancelled)) {
+            return result;
+        }
+        self.take_merge_slot_back()?;
+        result
+    }
+
+    /// Wait until no other merge job holds the merge slot, then take it:
+    /// merges land, check locally and hand off one at a time (DEV-1079).
+    fn take_merge_slot_back(&mut self) -> Result<(), Stop> {
+        let waited = std::time::Instant::now();
+        let mut told = false;
+        while !super::take_merge_slot_back(self.job_id) {
+            if !told {
+                self.progress("CI is done: waiting for the other merge job to land or hand off");
+                told = true;
+            }
+            self.pause(Duration::from_secs(2))?;
+        }
+        if told {
+            self.done.push(format!("Waited {} after CI for the other merge job to land or hand off", check_lock::duration_text(waited.elapsed())));
+        }
+        Ok(())
+    }
+
+    fn ci_wait(&mut self, target: &CiTarget<'_>, checks: &[&str]) -> Result<CiRun, Stop> {
+        let CiTarget { gh, workflow, dir, branch, head, started, .. } = *target;
+        let fields = "databaseId,url,status,conclusion,headSha,attempt";
+        // Actions starts the push's run.
+        let mut last_error = String::new();
+        let found = loop {
+            let listed = self.gh(
+                gh,
+                dir,
+                &["run", "list", "--workflow", workflow, "--branch", branch, "--commit", head, "--event", "push", "--limit", "1", "--json", fields],
+                Some(Duration::from_secs(60)),
+            )?;
+            match listed.map(
+                |(ok, output)| if ok { serde_json::from_str::<Vec<GhRun>>(output.trim()).map_err(|err| err.to_string()) } else { Err(last_lines(&output, 3)) },
+            ) {
+                Ok(Ok(runs)) if !runs.is_empty() => break runs.into_iter().next(),
+                Ok(Ok(_)) => last_error = format!("Actions started no run of `{workflow}` for it"),
+                Ok(Err(err)) | Err(err) => last_error = err,
+            }
+            if started.elapsed() >= CI_START_LIMIT {
+                break None;
+            }
+            self.pause(Duration::from_secs(10))?;
+        };
+        let Some(run) = found else {
+            return Ok(CiRun::Unavailable(format!("no CI run within {} min: {last_error}", CI_START_LIMIT.as_secs() / 60)));
+        };
+        let url = run.url.clone();
+        self.progress(&format!("Waiting for the CI run {url} of {}", checks.iter().map(|check| format!("`{check}`")).collect::<Vec<_>>().join(", ")));
+        let mut run = self.ci_until_done(target, run, 0)?;
+        let Some(done) = run.as_ref() else {
+            return Ok(CiRun::Unavailable(format!("lost GitHub while the CI run {url} ran")));
+        };
+        let mut note = None;
+        if matches!(done.conclusion.as_str(), "failure" | "timed_out") && done.head_sha == head {
+            let first = self.ci_failed_log(gh, dir, done.database_id)?;
+            self.progress(&format!("Rerunning the failed jobs of the CI run {url} once: its first attempt failed"));
+            let attempt = done.attempt.max(1);
+            let id = done.database_id.to_string();
+            match self.gh(gh, dir, &["run", "rerun", &id, "--failed"], Some(Duration::from_secs(60)))? {
+                Ok((true, _)) => {
+                    if let Some(previous) = run.take() {
+                        run = self.ci_until_done(target, GhRun { status: String::new(), conclusion: String::new(), ..previous }, attempt)?;
+                    }
+                    note = Some(format!("Its first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\n{first}\n```"));
+                }
+                Ok((false, output)) => {
+                    return Err(self.ci_failed(
+                        checks,
+                        &url,
+                        format!("the CI run {url} failed, and `gh run rerun --failed` refused: {}\n```\n{first}\n```", last_lines(&output, 3)),
+                    ));
+                }
+                Err(err) => {
+                    return Err(self.ci_failed(checks, &url, format!("the CI run {url} failed, and `gh run rerun` could not run: {err}\n```\n{first}\n```")));
+                }
+            }
+        }
+        let Some(done) = run else {
+            return Ok(CiRun::Unavailable(format!("lost GitHub while the CI run {url} ran")));
+        };
+        if done.head_sha != head {
+            return Ok(CiRun::Unavailable(format!("the CI run {url} checked `{}`, not `{}`", short(&done.head_sha), short(head))));
+        }
+        match done.conclusion.as_str() {
+            "success" => Ok(CiRun::Passed { url, took: started.elapsed(), note }),
+            "failure" | "timed_out" => {
+                let log = self.ci_failed_log(gh, dir, done.database_id)?;
+                let again = if note.is_some() { ", and again when its failed jobs reran" } else { "" };
+                Err(self.ci_failed(
+                    checks,
+                    &url,
+                    format!(
+                        "the CI run {url} failed on `{}`{again}. Its failed jobs' log (`gh run view {} --log-failed`):\n```\n{log}\n```",
+                        short(head),
+                        done.database_id
+                    ),
+                ))
+            }
+            other => Ok(CiRun::Unavailable(format!("the CI run {url} ended `{}`", if other.is_empty() { "without a conclusion" } else { other }))),
+        }
+    }
+
+    /// Poll the run until it completes past attempt `after`: `None` when
+    /// GitHub stopped answering or the run outlasted `limit` (then it is
+    /// cancelled).
+    fn ci_until_done(&mut self, target: &CiTarget<'_>, run: GhRun, after: u64) -> Result<Option<GhRun>, Stop> {
+        let CiTarget { gh, dir, started, limit, .. } = *target;
+        let id = run.database_id.to_string();
+        let mut current = run;
+        let mut errors = 0;
+        let mut wait = CI_FIRST_POLL;
+        loop {
+            if current.status == "completed" && current.attempt > after {
+                return Ok(Some(current));
+            }
+            if started.elapsed() >= limit {
+                let _ = self.gh(gh, dir, &["run", "cancel", &id], Some(Duration::from_secs(60)))?;
+                self.done.push(format!("The CI run {} didn't finish within {} min: lotar cancelled it", current.url, limit.as_secs() / 60));
+                return Ok(None);
+            }
+            self.pause(wait)?;
+            wait = (wait * 2).min(CI_POLL);
+            let viewed =
+                self.gh(gh, dir, &["run", "view", &id, "--json", "databaseId,url,status,conclusion,headSha,attempt"], Some(Duration::from_secs(60)))?;
+            match viewed
+                .map(|(ok, output)| if ok { serde_json::from_str::<GhRun>(output.trim()).map_err(|err| err.to_string()) } else { Err(last_lines(&output, 3)) })
+            {
+                Ok(Ok(run)) => {
+                    errors = 0;
+                    current = run;
+                }
+                Ok(Err(_)) | Err(_) => {
+                    errors += 1;
+                    if errors >= CI_MAX_ERRORS {
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The tail of the failed jobs' log of run `id`.
+    fn ci_failed_log(&mut self, gh: &str, dir: &Path, id: u64) -> Result<String, Stop> {
+        let id = id.to_string();
+        Ok(match self.gh(gh, dir, &["run", "view", &id, "--log-failed"], Some(Duration::from_secs(120)))? {
+            Ok((true, output)) => last_lines(&output, CI_LOG_LINES),
+            Ok((false, output)) => format!("(`gh run view {id} --log-failed` failed: {})", last_lines(&output, 3)),
+            Err(err) => format!("(`gh run view {id} --log-failed` could not run: {err})"),
+        })
+    }
+
+    /// Report `checks` failed on the run, and hand off with `why`.
+    fn ci_failed(&mut self, checks: &[&str], url: &str, why: String) -> Stop {
+        for check in checks {
+            self.checks.push(ReportCheck {
+                command: (*check).to_string(),
+                result: "failed".to_string(),
+                reason: Some(format!("on CI: {url}")),
+                ..ReportCheck::default()
+            });
+        }
+        hand_off(why)
+    }
+
+    /// Run the GitHub CLI in `dir`, without prompts.
+    fn gh(&self, gh: &str, dir: &Path, args: &[&str], limit: Option<Duration>) -> Result<Result<(bool, String), String>, Stop> {
+        let mut cmd = Command::new(gh);
+        cmd.args(args).current_dir(dir).env("GH_PROMPT_DISABLED", "1").env("GH_NO_UPDATE_NOTIFIER", "1").env("NO_COLOR", "1");
+        crate::utils::git::clear_repository_env(&mut cmd);
+        run_process(self.job_id, cmd, limit)
+    }
+
+    /// `git push ...` in `dir`, without prompts.
+    fn push_ref(&self, dir: &Path, args: &[&str]) -> Result<Result<(bool, String), String>, Stop> {
+        let mut push = git_command(dir);
+        push.args(args).env("GIT_TERMINAL_PROMPT", "0");
+        run_process(self.job_id, push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT))
+    }
+
+    /// Wait `duration`, unless the job is cancelled meanwhile.
+    fn pause(&self, duration: Duration) -> Result<(), Stop> {
+        let until = std::time::Instant::now() + duration;
+        while std::time::Instant::now() < until {
+            if should_stop_job(self.job_id) {
+                return Err(Stop::Cancelled);
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        Ok(())
     }
 
     /// Take the machine's check lock for this round's checks (DEV-784);

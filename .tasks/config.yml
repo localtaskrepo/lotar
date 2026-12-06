@@ -26,6 +26,10 @@ agent:
     install: npm ci
     push: true
     finding_check: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+    # Owner 2026-12-05 (DEV-1079): the checks run on the public repo's free CI,
+    # from temporary merge/<ticket> branches, without the Mac's check lock.
+    ci:
+      workflow: ci.yml
 # Owner 2026-12-01 (standards STD-442, STD-474): a status change never assigns the acting agent (codex, claude),
 # which no queue starts.
 auto:
