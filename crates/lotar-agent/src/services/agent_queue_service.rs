@@ -8,6 +8,7 @@ use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_job_service::{AgentJobService, QueueRoute};
 use crate::services::disk_gate::DiskHold;
 use crate::services::memory_gate::MemoryHold;
+use crate::services::provider_gate::ProviderSlots;
 use crate::utils::time::{self, Rfc3339};
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
@@ -280,7 +281,7 @@ impl QueuePause {
     /// Whether the pause holds the queue entry back: a disk pause holds
     /// every entry, without reading its profile.
     fn holds_entry(&self, tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause]) -> bool {
-        self.reason == PauseReason::Disk || self.holds(&entry_route(tasks_dir, entry, pauses, false).scope)
+        self.reason == PauseReason::Disk || self.holds(&entry_route(tasks_dir, entry, pauses, None).scope)
     }
 
     /// One line for `agent queue` and `agent list-jobs`.
@@ -422,6 +423,9 @@ pub struct AgentQueueEntry {
     /// keeps its original settings so a failed start can be tried again.
     #[serde(skip)]
     pub(crate) fallback: Option<AgentUsageFallback>,
+    /// Why the entry runs on `fallback`, for its job log (DEV-1085).
+    #[serde(skip)]
+    pub(crate) fallback_why: Option<String>,
     #[serde(skip)]
     pub(crate) t3_default: Option<super::t3_thread_api::ModelSelection>,
     /// When the entry's ticket was created: a ticket deleted and re-created
@@ -533,6 +537,7 @@ impl AgentQueueEntry {
             taken_between: (Vec::new(), Vec::new()),
             taken_by: None,
             fallback: None,
+            fallback_why: None,
             t3_default: None,
             ticket_created: None,
             queued_on_done: None,
@@ -1512,9 +1517,13 @@ fn entries_wait_for(
                 }
                 return "starting".to_string();
             }
-            let QueueRoute { scope, fallback, .. } = entry_route(tasks_dir, entry, pauses, provider_slots.limited());
+            let QueueRoute { scope, fallback, skipped, .. } = entry_route(tasks_dir, entry, pauses, Some(&provider_slots));
+            // Why its usage fallback entries don't take it either (DEV-1085).
+            let with_skipped = |reason: String| {
+                if skipped.is_empty() { reason } else { format!("{reason}; usage_fallback skipped {}", skipped.join(", ")) }
+            };
             if let Some(pause) = pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
-                return pause.waits_for_scope(&scope);
+                return with_skipped(pause.waits_for_scope(&scope));
             }
             if state != WorkerState::Active {
                 return "waiting for a queue worker; start one with `lotar agent queue resume`".to_string();
@@ -1541,7 +1550,7 @@ fn entries_wait_for(
                 };
             }
             if let Some(at) = entry.waiting_until().filter(|_| fallback.is_none()) {
-                return format!("waiting for a provider's usage limit to reset at {at}");
+                return with_skipped(format!("waiting for a provider's usage limit to reset at {at}"));
             }
             if let Some(pause) = pauses.iter().find(|pause| pause.holds(&scope)) {
                 return pause.waits_for();
@@ -1565,7 +1574,7 @@ fn entries_wait_for(
                 }
             }
             if let Some(reason) = provider_slots.wait_reason(&scope.provider) {
-                return reason;
+                return with_skipped(reason);
             }
             let mut host = None;
             if let Some(slots) = slots.as_mut()
@@ -2070,7 +2079,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 keep.push(entry);
                 continue;
             }
-            let QueueRoute { scope, fallback, t3_default } = entry_route(tasks_dir, &entry, &pauses, provider_slots.limited());
+            let QueueRoute { scope, fallback, fallback_why, t3_default, .. } = entry_route(tasks_dir, &entry, &pauses, Some(&provider_slots));
             // A job paused on a usage limit waits for the reset (DEV-584),
             // unless it moves to its profile's usage fallback (DEV-986).
             if entry.waiting_until().is_some() && fallback.is_none() {
@@ -2122,6 +2131,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
             entry.taken_by = Some(std::process::id());
             entry.t3_default = t3_default.filter(|_| fallback.is_none());
             entry.fallback = fallback;
+            entry.fallback_why = fallback_why;
             take.push(entry);
         }
         state.pending = keep;
@@ -2271,16 +2281,18 @@ fn ticket_project(ticket_id: &str) -> Option<String> {
     crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project)
 }
 
-/// `provider`: the route's provider counts though no pause may hold it
-/// (`agent.provider_gate.max_parallel_jobs`, DEV-987).
-fn entry_route(tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause], provider: bool) -> QueueRoute {
+/// `slots`: the route's provider counts though no pause may hold it
+/// (`agent.provider_gate.max_parallel_jobs`, DEV-987), and a full one sends
+/// the entry to its usage fallback (DEV-1085).
+fn entry_route(tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause], slots: Option<&ProviderSlots>) -> QueueRoute {
     // An entry that waits for a usage-limit reset may move to its fallback
     // without any hold (DEV-986).
-    if !provider && entry.waiting_until().is_none() && pauses.iter().all(|pause| pause.reason == PauseReason::Disk) {
+    let limited = slots.is_some_and(ProviderSlots::limited);
+    if !limited && entry.waiting_until().is_none() && pauses.iter().all(|pause| pause.reason == PauseReason::Disk) {
         return QueueRoute::default();
     }
     let allow_fallback = entry.commit_retry.is_none() && !fallback_waits(entry.fallback_not_before.as_deref());
-    let mut route = AgentJobService::queue_route(tasks_dir, &entry.request(), pauses, allow_fallback, entry.not_before.as_deref());
+    let mut route = AgentJobService::queue_route(tasks_dir, &entry.request(), pauses, allow_fallback, entry.not_before.as_deref(), slots);
     route.scope.commits |= entry.commit_retry.is_some();
     route
 }
@@ -3315,8 +3327,9 @@ mod tests {
         let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
         let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
         let tasks_dir = codex_queue(dir.path(), 10, "  provider_gate:\n    max_parallel_jobs: 3\n");
+        // `review` has no usage fallback: a full Codex keeps its jobs waiting.
         for id in 1..=10 {
-            AgentQueueService::enqueue(&tasks_dir, AgentQueueEntry { agent: "fix".into(), ..entry(&format!("TEST-{id}")) }.request()).unwrap();
+            AgentQueueService::enqueue(&tasks_dir, AgentQueueEntry { agent: "review".into(), ..entry(&format!("TEST-{id}")) }.request()).unwrap();
         }
         // A Codex job of another repository holds one of the three slots.
         let other = dir.path().join("other/.tasks");
@@ -3340,6 +3353,119 @@ mod tests {
         crate::services::agent_active_jobs::unregister(&other, "job-elsewhere");
         let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
         assert_eq!(taken.len(), 1, "the other repository's job ended: one slot is free, the two taken entries keep theirs until their jobs end");
+    }
+
+    /// A queue folder whose `fix` profile runs on Claude and falls back to
+    /// Gemini, then Codex (DEV-1085), with tickets TEST-1 to TEST-`tickets`.
+    fn fallback_list_queue(dir: &Path, tickets: usize, gate: &str) -> PathBuf {
+        let tasks_dir = codex_queue(dir, tickets, gate);
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            format!(
+                "agent:\n{gate}agents:\n  fix:\n    runner: t3\n    provider: claudeAgent\n    model: opus\n    usage_fallback:\n      - provider: gemini\n        model: pro\n      - provider: codex\n        model: gpt-6.2-sol\n"
+            ),
+        )
+        .unwrap();
+        tasks_dir
+    }
+
+    /// DEV-1085: a held provider's job runs on the first usage fallback
+    /// entry that isn't held; with every entry held it waits, saying why
+    /// each was skipped, and starts on the first provider that frees.
+    #[test]
+    fn dev1085_a_held_providers_job_takes_the_first_free_fallback_entry() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = fallback_list_queue(dir.path(), 3, "  provider_gate:\n    max_parallel_jobs: 0\n");
+        let until = "2099-12-01T17:00:00Z";
+        AgentQueueService::hold_provider(&tasks_dir, "claude", until).unwrap();
+
+        enqueue_as(&tasks_dir, "fix", "TEST-1");
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let fallback = taken[0].fallback.as_ref().expect("Claude is held: Gemini, the first entry");
+        assert_eq!((fallback.provider.as_str(), fallback.model.as_str()), ("gemini", "pro"));
+        assert_eq!(taken[0].fallback_why.as_deref(), Some("claude is held until 2099-12-01T17:00:00+00:00"));
+
+        AgentQueueService::hold_provider(&tasks_dir, "gemini", "2099-12-02T00:00:00Z").unwrap();
+        enqueue_as(&tasks_dir, "fix", "TEST-2");
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("codex"), "Gemini is held too: Codex");
+        assert_eq!(
+            taken[0].fallback_why.as_deref(),
+            Some("claude is held until 2099-12-01T17:00:00+00:00; skipped gemini (pro) held until 2099-12-02T00:00:00+00:00")
+        );
+        let mut request = taken[0].request();
+        AgentJobService::apply_fallback_request(&mut request, taken[0].fallback.as_ref().unwrap());
+        assert_eq!((request.provider.as_deref(), request.model.as_deref()), (Some("codex"), Some("gpt-6.2-sol")));
+
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-03T00:00:00Z").unwrap();
+        enqueue_as(&tasks_dir, "fix", "TEST-3");
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "every provider is held");
+        let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        let waiting = queue.pending.iter().find(|entry| entry.ticket_id == "TEST-3").unwrap();
+        assert!(waiting.waits_for.starts_with("waiting for the claude usage hold until 2099-12-01T17:00:00+00:00"), "{}", waiting.waits_for);
+        assert!(
+            waiting.waits_for.ends_with(
+                "; usage_fallback skipped gemini (pro) held until 2099-12-02T00:00:00+00:00, codex (gpt-6.2-sol) held until 2099-12-03T00:00:00+00:00"
+            ),
+            "{}",
+            waiting.waits_for
+        );
+
+        // The first provider whose hold ends takes it, here Codex.
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2000-01-01T00:00:00Z").unwrap();
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("codex"));
+    }
+
+    /// DEV-1085: a job whose provider has no free `provider_gate` slot runs
+    /// on the next usage fallback entry with one; with none free it waits,
+    /// saying why each entry was skipped.
+    #[test]
+    fn dev1085_a_full_providers_job_takes_the_next_entry_with_a_free_slot() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = fallback_list_queue(dir.path(), 3, "  provider_gate:\n    max_parallel_jobs: 1\n");
+        // Another repository's jobs fill Claude's and Gemini's one slot.
+        let other = dir.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        for (job, ticket, provider) in [("job-claude", "OTH-1", "claude"), ("job-gemini", "OTH-2", "gemini")] {
+            let record: crate::services::agent_active_jobs::ActiveJob = serde_json::from_value(serde_json::json!({
+                "job_id": job, "ticket_id": ticket, "runner": "t3", "provider": provider,
+                "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+            }))
+            .unwrap();
+            crate::services::agent_active_jobs::register(&other, &record);
+        }
+        enqueue_as(&tasks_dir, "fix", "TEST-1");
+        enqueue_as(&tasks_dir, "fix", "TEST-2");
+
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
+        assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("codex"));
+        assert_eq!(
+            taken[0].fallback_why.as_deref(),
+            Some(
+                "claude has no free slot (1 of agent.provider_gate.max_parallel_jobs 1 running); skipped gemini (pro) has no free slot (1 of agent.provider_gate.max_parallel_jobs 1 running)"
+            )
+        );
+
+        // Codex's slot is TEST-1's now: TEST-2 waits on Claude.
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &taken, &[], Holds::default());
+        assert_eq!(
+            why,
+            ["starting".to_string(), "waiting for a free claude slot (1 of agent.provider_gate.max_parallel_jobs 1 running); usage_fallback skipped gemini (pro) has no free slot (1 of agent.provider_gate.max_parallel_jobs 1 running), codex (gpt-6.2-sol) has no free slot (1 of agent.provider_gate.max_parallel_jobs 1 running)".to_string()]
+        );
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+
+        // Gemini's job ends: TEST-2 runs there.
+        crate::services::agent_active_jobs::unregister(&other, "job-gemini");
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("gemini"));
+        crate::services::agent_active_jobs::unregister(&other, "job-claude");
     }
 
     /// DEV-987: a fresh seven_day reading over the threshold holds new
@@ -3412,8 +3538,9 @@ mod tests {
         let gate = "  provider_gate:\n    max_parallel_jobs: 3\n";
         let (a, b) = (codex_queue(&dir.path().join("a"), 5, gate), codex_queue(&dir.path().join("b"), 5, gate));
         for id in 1..=5 {
-            enqueue_as(&a, "fix", &format!("TEST-{id}"));
-            enqueue_as(&b, "fix", &format!("TEST-{id}"));
+            // `review` has no usage fallback (DEV-1085).
+            enqueue_as(&a, "review", &format!("TEST-{id}"));
+            enqueue_as(&b, "review", &format!("TEST-{id}"));
         }
         let (from_a, from_b) = std::thread::scope(|scope| {
             let from_a = scope.spawn(|| dequeue_startable(&a, false, false).unwrap().len());
@@ -3455,7 +3582,7 @@ mod tests {
         let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
         let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
         let tasks_dir = codex_queue(dir.path(), 1, "  provider_gate:\n    max_parallel_jobs: 1\n");
-        enqueue_as(&tasks_dir, "fix", "TEST-1");
+        enqueue_as(&tasks_dir, "review", "TEST-1");
         let other = dir.path().join("other/.tasks");
         std::fs::create_dir_all(&other).unwrap();
         running_record(&other, "job-old", "OTH-1", &serde_json::json!({"request": {"ticket_id": "OTH-1", "prompt": "p", "provider": "codex"}}));
@@ -3790,7 +3917,7 @@ mod tests {
         assert_eq!((fallback.provider.as_str(), fallback.model.as_str()), ("claude", "opus"));
         let mut request = taken[0].request();
         AgentJobService::apply_fallback_request(&mut request, &fallback);
-        let route = AgentJobService::queue_route(&tasks_dir, &request, &[], false, None);
+        let route = AgentJobService::queue_route(&tasks_dir, &request, &[], false, None, None);
         assert_eq!(route.scope.provider, "claude", "the job runs on the claude runner");
 
         // A claude hold keeps it waiting: the fallback provider is held too.
@@ -5058,6 +5185,6 @@ mod tests {
 
         // An entry an older lotar queued, without a function, takes its profile's.
         let legacy = AgentJobCreateRequest { ticket_id: "TEST-2".into(), prompt: "p".into(), agent: Some("research".into()), ..Default::default() };
-        assert_eq!(AgentJobService::queue_route(&tasks_dir, &legacy, &[], false, None).scope.function.as_deref(), Some("research"));
+        assert_eq!(AgentJobService::queue_route(&tasks_dir, &legacy, &[], false, None, None).scope.function.as_deref(), Some("research"));
     }
 }

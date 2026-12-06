@@ -6,7 +6,8 @@
 //! - A provider whose newest usage reading (`lotar usage`) is at or over
 //!   `max_used_percent` of a window starts no new job until it resets: the
 //!   queue holds it like an operator's usage hold, so jobs with a
-//!   `usage_fallback` move to the other provider.
+//!   `usage_fallback` move to its first entry that is neither held nor
+//!   full; a full provider's jobs move there too (DEV-1085).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{File, OpenOptions};
@@ -373,9 +374,19 @@ impl ProviderSlots {
     /// Why a job on `provider` waits, or `None` when it has a slot. A job
     /// whose provider is unknown has no limit.
     pub fn wait_reason(&self, provider: &str) -> Option<String> {
+        self.running_at_limit(provider)
+            .map(|running| format!("waiting for a free {provider} slot ({running} of agent.provider_gate.max_parallel_jobs {} running)", self.limit))
+    }
+
+    /// "no free slot (20 of ... running)" when `provider` has none, for a
+    /// usage fallback's choice (DEV-1085).
+    pub fn full(&self, provider: &str) -> Option<String> {
+        self.running_at_limit(provider).map(|running| format!("no free slot ({running} of agent.provider_gate.max_parallel_jobs {} running)", self.limit))
+    }
+
+    fn running_at_limit(&self, provider: &str) -> Option<usize> {
         let running = self.running.get(provider).copied().unwrap_or(0);
-        (self.limit > 0 && !provider.is_empty() && running >= self.limit)
-            .then(|| format!("waiting for a free {provider} slot ({running} of agent.provider_gate.max_parallel_jobs {} running)", self.limit))
+        (self.limit > 0 && !provider.is_empty() && running >= self.limit).then_some(running)
     }
 
     /// Take a slot for a job on `provider` when one is free.

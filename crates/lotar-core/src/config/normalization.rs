@@ -1047,6 +1047,21 @@ mod invalid_field_tests {
         assert_eq!(err.to_string(), "Parse Error: Invalid type for config field 'agents.bad.stall_timeout_seconds'");
         assert!(!err.to_string().contains("notanumber"));
     }
+
+    /// DEV-1085: `usage_fallback` is one entry or an ordered list; an entry
+    /// names a headless profile's runner as `runner` too.
+    #[test]
+    fn usage_fallback_is_one_entry_or_a_list() {
+        let yaml = "agents:\n  one:\n    runner: t3\n    usage_fallback:\n      provider: codex\n      model: gpt\n  list:\n    runner: claude\n    usage_fallback:\n      - runner: antigravity\n        model: gemini-4-neon\n      - provider: codex\n        model: gpt\n";
+        let config = parse_global_from_yaml_str(yaml).expect("parses");
+        let entries = |name: &str| {
+            config.agents[name].to_detail().usage_fallback.expect("a fallback").entries().iter().map(|entry| entry.provider.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(entries("one"), ["codex"]);
+        assert_eq!(entries("list"), ["antigravity", "codex"]);
+        let written = serde_yaml_ng::to_string(&config.agents["one"]).unwrap();
+        assert!(written.contains("usage_fallback:\n  provider: codex"), "the one-entry form is written back as it was: {written}");
+    }
 }
 
 #[cfg(test)]

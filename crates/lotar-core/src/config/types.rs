@@ -279,8 +279,37 @@ impl std::str::FromStr for AgentRunnerKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentUsageFallback {
+    /// A t3 profile's T3 Code provider instance; a headless profile's
+    /// runner, which `runner` names too (DEV-1085).
+    #[serde(alias = "runner")]
     pub provider: String,
     pub model: String,
+}
+
+/// A profile's `usage_fallback`: one entry, or an ordered list a held or
+/// full provider's job tries in turn (DEV-1085). Written back as it was read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(untagged)]
+pub enum AgentUsageFallbacks {
+    One(AgentUsageFallback),
+    List(Vec<AgentUsageFallback>),
+}
+
+impl AgentUsageFallbacks {
+    pub fn entries(&self) -> &[AgentUsageFallback] {
+        match self {
+            Self::One(entry) => std::slice::from_ref(entry),
+            Self::List(entries) => entries,
+        }
+    }
+
+    pub fn entries_mut(&mut self) -> &mut [AgentUsageFallback] {
+        match self {
+            Self::One(entry) => std::slice::from_mut(entry),
+            Self::List(entries) => entries,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -305,9 +334,10 @@ pub struct AgentProfileDetail {
     /// provider instance id such as `claudeAgent` or `codex`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider: Option<String>,
-    /// Alternate T3 provider and model for jobs waiting on a timed usage hold.
+    /// Providers and models, in order, for a job whose provider is held or
+    /// has no free `agent.provider_gate` slot (DEV-986, DEV-1085).
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub usage_fallback: Option<AgentUsageFallback>,
+    pub usage_fallback: Option<AgentUsageFallbacks>,
     /// The quota function the profile's jobs spend their provider's limit
     /// for, such as `research` (DEV-1010): a hold set for that function
     /// (`lotar agent queue hold claude --function research`) holds them and

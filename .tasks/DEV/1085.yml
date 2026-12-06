@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:09:05.502804+00:00
-modified: 2026-12-06T06:20:20.458791+00:00
+modified: 2026-12-06T08:02:08.674055+00:00
 relationships:
   related:
   - DEV-1010
@@ -89,6 +89,9 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-06T08:02:08.674055+00:00
+  author: automation
+  text: Waited 102 min for the machine's check lock, held by the merge agent of STD-601 (job job-20261205T211549.416Z-30, pid 95531), since 04:28 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d88495c98b6e0ded4f80aeefc313544f522de6a8c99f694f31f64d8f22c3b2
 description: |-
@@ -260,6 +263,10 @@ history:
     old: '@review-after-claude'
     new: '@merge'
 - at: 2026-12-06T06:20:20.458791+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T08:02:08.674055+00:00
   actor: automation
   changes:
   - field: comment_added

@@ -361,6 +361,11 @@ pub enum JobStartMode {
 pub(super) struct QueueRoute {
     pub scope: JobScope,
     pub fallback: Option<crate::config::types::AgentUsageFallback>,
+    /// Why the job runs on `fallback`, for its job log (DEV-1085).
+    pub fallback_why: Option<String>,
+    /// The usage fallback entries that can't take the job while its own
+    /// provider is held or full, each with why (DEV-1085).
+    pub skipped: Vec<String>,
     pub t3_default: Option<super::t3_thread_api::ModelSelection>,
 }
 
@@ -439,12 +444,15 @@ impl AgentJobService {
     /// `not_before` is the usage-limit reset the queue entry waits for: a
     /// `t3` entry keeps its route then (T3 Code resumes its thread at the
     /// reset, DEV-833); a headless one may move to its fallback (DEV-986).
+    /// `slots`: the provider slots a job whose own provider is full moves
+    /// to a fallback with a free one by (DEV-1085).
     pub(super) fn queue_route(
         tasks_dir: &std::path::Path,
         req: &AgentJobCreateRequest,
         pauses: &[QueuePause],
         allow_fallback: bool,
         not_before: Option<&str>,
+        slots: Option<&crate::services::provider_gate::ProviderSlots>,
     ) -> QueueRoute {
         let project = crate::storage::TaskId::parse(req.ticket_id.trim()).ok().map(|id| id.project);
         let config = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok();
@@ -463,12 +471,16 @@ impl AgentJobService {
         let scope = JobScope { commits, provider: job_provider(&profile), function: job_function(Some(req), &profile) };
         let resumes_thread = not_before.is_some() && headless_runner(&profile.runner).is_none();
         let own_wait = not_before.and_then(|at| time::parse_rfc3339(at).ok()).filter(|at| *at > Timestamp::now());
-        let fallback = (allow_fallback && !resumes_thread).then(|| provider_fallback(tasks_dir, req, &profile, &scope, pauses, own_wait)).flatten();
-        let scope = match &fallback {
-            Some(fallback) => JobScope { provider: canonical_provider(&fallback.provider).to_string(), ..scope },
+        let choice = if allow_fallback && !resumes_thread {
+            provider_fallback(tasks_dir, req, &profile, &scope, pauses, own_wait, slots)
+        } else {
+            FallbackChoice::default()
+        };
+        let scope = match &choice.entry {
+            Some(fallback) => JobScope { provider: fallback_provider(&profile, fallback), ..scope },
             None => scope,
         };
-        QueueRoute { scope, fallback, t3_default }
+        QueueRoute { scope, fallback: choice.entry, fallback_why: choice.why, skipped: choice.skipped, t3_default }
     }
 
     pub(crate) fn apply_fallback_request(req: &mut AgentJobCreateRequest, fallback: &crate::config::types::AgentUsageFallback) {
@@ -564,8 +576,11 @@ impl AgentJobService {
         let fallback_not_before = queued.as_ref().and_then(|entry| entry.fallback_not_before.clone());
         let fallback_note = queued.as_ref().and_then(|entry| {
             let fallback = entry.fallback.as_ref()?;
-            let regular = resolve_profile(&config, &entry.request()).ok()?;
-            Some(usage_fallback_note(req.agent.as_deref(), fallback, &job_provider(&regular)))
+            let why = match &entry.fallback_why {
+                Some(why) => why.clone(),
+                None => format!("{} is held", job_provider(&resolve_profile(&config, &entry.request()).ok()?)),
+            };
+            Some(usage_fallback_note(req.agent.as_deref(), fallback, &why))
         });
         let queue_entry = queued.clone();
         let (commit_retry, carried_outcome) = queued.map(|entry| (entry.commit_retry, entry.carried_outcome)).unwrap_or_default();
@@ -1726,7 +1741,7 @@ fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateRequest) -> LoTa
     profile.provider = non_blank(profile.provider.as_deref());
     if profile.runner.parse::<AgentRunnerKind>() == Ok(AgentRunnerKind::T3) {
         profile.provider = profile.provider.map(t3_provider_instance);
-        if let Some(fallback) = profile.usage_fallback.as_mut() {
+        for fallback in profile.usage_fallback.iter_mut().flat_map(|fallbacks| fallbacks.entries_mut()) {
             fallback.provider = t3_provider_instance(std::mem::take(&mut fallback.provider));
         }
     }
@@ -1742,16 +1757,24 @@ fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateRequest) -> LoTa
     if let Ok(kind) = profile.runner.parse::<AgentRunnerKind>() {
         crate::services::agent_runner::check_agent_profile(kind, &profile)?;
     }
-    if let Some(fallback) = &profile.usage_fallback {
+    if let Some(fallbacks) = &profile.usage_fallback {
         let headless = headless_runner(&profile.runner);
         if profile.runner.parse::<AgentRunnerKind>() != Ok(AgentRunnerKind::T3) && headless.is_none() {
-            return Err(LoTaRError::ValidationError("usage_fallback requires the t3, claude or codex runner".to_string()));
+            return Err(LoTaRError::ValidationError("usage_fallback requires the t3 runner or a headless agent runner, not command".to_string()));
         }
-        if headless.is_some() && headless_runner(canonical_provider(&fallback.provider)).is_none() {
-            return Err(LoTaRError::ValidationError("usage_fallback on a claude or codex profile names the provider claude or codex".to_string()));
+        if fallbacks.entries().is_empty() {
+            return Err(LoTaRError::ValidationError("usage_fallback lists no provider".to_string()));
         }
-        crate::services::agent_runner::validate_run_setting("provider", &fallback.provider)?;
-        crate::services::agent_runner::validate_run_setting("model", &fallback.model)?;
+        for fallback in fallbacks.entries() {
+            if headless.is_some() && headless_runner(canonical_provider(&fallback.provider)).is_none() {
+                return Err(LoTaRError::ValidationError(format!(
+                    "usage_fallback on a headless profile names a headless runner such as claude, codex or antigravity, not '{}'",
+                    fallback.provider
+                )));
+            }
+            crate::services::agent_runner::validate_run_setting("provider", &fallback.provider)?;
+            crate::services::agent_runner::validate_run_setting("model", &fallback.model)?;
+        }
     }
     Ok(profile)
 }
@@ -1763,15 +1786,16 @@ fn t3_provider_instance(provider: String) -> String {
     if provider.eq_ignore_ascii_case("claude") { "claudeAgent".to_string() } else { provider }
 }
 
-/// A headless `claude` or `codex` runner, which a usage fallback can
-/// replace with the other one (DEV-986).
+/// A headless runner (a harnessmux agent such as `claude`, `codex` or
+/// `antigravity`), which a usage fallback can replace with another one
+/// (DEV-986, DEV-1085).
 fn headless_runner(runner: &str) -> Option<AgentRunnerKind> {
-    runner.parse::<AgentRunnerKind>().ok().filter(|kind| matches!(kind, AgentRunnerKind::Claude | AgentRunnerKind::Codex))
+    runner.parse::<AgentRunnerKind>().ok().filter(|kind| !matches!(kind, AgentRunnerKind::T3 | AgentRunnerKind::Command))
 }
 
-/// A headless profile has no provider of its own: its runner is the
-/// provider. A provider that names the other headless runner, as a usage
-/// fallback sets it, runs the job on that runner (DEV-986). The profile's
+/// A headless profile's runner is its provider. A provider that names
+/// another headless runner, as a usage fallback sets it, runs the job on
+/// that runner (DEV-986); another provider (opencode's `anthropic`) stays. The profile's
 /// `command`, `args` and `options` belong to its own runner's agent: the
 /// other runner starts its own harnessmux agent without them.
 fn switch_headless_runner(profile: &mut AgentProfileDetail) {
@@ -8506,27 +8530,30 @@ fn process_pending_queue() {
                         selection.apply(&mut profile);
                     }
                     let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
-                    let fallback = registry
-                        .jobs
-                        .get(&pending.job_id)
-                        .filter(|state| !crate::services::agent_queue_service::fallback_waits(state.fallback_not_before.as_deref()))
-                        .and_then(|state| provider_fallback(&pending.tasks_dir, state.request.as_ref()?, &profile, &scope, &pauses, None));
-                    let scope = fallback
-                        .as_ref()
-                        .map_or_else(|| scope.clone(), |fallback| JobScope { provider: canonical_provider(&fallback.provider).to_string(), ..scope.clone() });
                     if pending.is_merge_job && (merge_busy || AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, false).is_some()) {
                         return None;
                     }
                     // The provider's slot under the machine's ledger, so another
                     // tasks folder's worker counts it (DEV-987). Taken before the
                     // held try, which holds the ledger while it places the job.
-                    if !crate::services::provider_gate::ProviderSlots::admit(&pending.tasks_dir, &own_providers(&registry)).reserve(
-                        &pending.tasks_dir,
-                        &pending.ticket_id,
-                        &scope.provider,
-                    ) {
+                    // A full provider sends the job to a fallback with a free
+                    // slot (DEV-1085).
+                    let mut slots = crate::services::provider_gate::ProviderSlots::admit(&pending.tasks_dir, &own_providers(&registry));
+                    let choice = registry
+                        .jobs
+                        .get(&pending.job_id)
+                        .filter(|state| !crate::services::agent_queue_service::fallback_waits(state.fallback_not_before.as_deref()))
+                        .and_then(|state| state.request.as_ref())
+                        .map(|req| provider_fallback(&pending.tasks_dir, req, &profile, &scope, &pauses, None, Some(&slots)))
+                        .unwrap_or_default();
+                    let fallback = choice.entry.map(|entry| (choice.why.unwrap_or_default(), entry));
+                    let scope = fallback
+                        .as_ref()
+                        .map_or_else(|| scope.clone(), |(_, fallback)| JobScope { provider: fallback_provider(&profile, fallback), ..scope.clone() });
+                    if !slots.reserve(&pending.tasks_dir, &pending.ticket_id, &scope.provider) {
                         return None;
                     }
+                    drop(slots);
                     // A Mac held by memory or CPU starts the job only on its
                     // profile's agent host; a held disk keeps it waiting (DEV-978).
                     let place = || {
@@ -8558,14 +8585,13 @@ fn process_pending_queue() {
             else {
                 break;
             };
-            let regular = job_provider(&profile);
             pending.profile = profile;
-            if let Some(fallback) = fallback {
+            if let Some((why, fallback)) = fallback {
                 if let Some(state) = registry.jobs.get_mut(&pending.job_id) {
                     if state.unrouted_request.is_none() {
                         state.unrouted_request = state.request.clone();
                     }
-                    state.fallback_note = Some(usage_fallback_note(pending.agent.as_deref(), &fallback, &regular));
+                    state.fallback_note = Some(usage_fallback_note(pending.agent.as_deref(), &fallback, &why));
                     if let Some(req) = state.request.as_mut() {
                         AgentJobService::apply_fallback_request(req, &fallback);
                     }
@@ -8649,9 +8675,36 @@ pub(super) fn canonical_provider(provider: &str) -> &str {
 /// the model it was meant for (DEV-986).
 const REVIEW_FALLBACK_AFTER: SignedDuration = SignedDuration::from_hours(24);
 
-/// The profile's usage fallback when the job's provider is held: by a usage
-/// hold, or `own_wait`, the usage-limit reset its queue entry waits for. A
-/// review falls back only when that wait ends more than a day from now.
+/// The usage fallback entry a job moves to, and why (DEV-1085).
+#[derive(Debug, Default)]
+pub(super) struct FallbackChoice {
+    pub entry: Option<crate::config::types::AgentUsageFallback>,
+    /// Why the job leaves its provider, and the entries skipped before
+    /// `entry`.
+    pub why: Option<String>,
+    /// The entries that can't take the job, each with why.
+    pub skipped: Vec<String>,
+}
+
+/// The provider a job on the usage fallback `entry` runs on, as the gate
+/// counts it.
+fn fallback_provider(profile: &AgentProfileDetail, entry: &crate::config::types::AgentUsageFallback) -> String {
+    job_provider(&AgentProfileDetail {
+        runner: profile.runner.clone(),
+        provider: Some(entry.provider.clone()),
+        model: Some(entry.model.clone()),
+        ..AgentProfileDetail::default()
+    })
+}
+
+/// The first of the profile's usage fallback entries that can take the job
+/// when its provider can't (DEV-986, DEV-1085): that provider is held, by a
+/// usage hold or `own_wait` (the usage-limit reset its queue entry waits
+/// for), or has no free `slots` slot. An entry is skipped when it is the
+/// job's own provider, a usage or login hold holds its provider (its hold
+/// of the job's quota function too, DEV-1010), or that provider has no free
+/// slot. A review moves off a hold only when it ends more than a day from
+/// now; off a full provider at once.
 fn provider_fallback(
     tasks_dir: &std::path::Path,
     req: &AgentJobCreateRequest,
@@ -8659,38 +8712,64 @@ fn provider_fallback(
     scope: &JobScope,
     pauses: &[QueuePause],
     own_wait: Option<Timestamp>,
-) -> Option<crate::config::types::AgentUsageFallback> {
-    let fallback = profile.usage_fallback.as_ref()?;
-    // The fallback must pass the gate for its destination: its provider's
-    // holds, that provider's hold of the job's quota function too (DEV-1010).
-    let target = JobScope { provider: canonical_provider(&fallback.provider).to_string(), ..scope.clone() };
-    if scope.provider == "t3"
-        || target.provider == scope.provider
-        || non_blank(req.provider.as_deref()).is_some()
-        || pauses.iter().any(|pause| matches!(pause.reason, PauseReason::Usage | PauseReason::Auth) && pause.holds(&target))
-    {
-        return None;
+    slots: Option<&crate::services::provider_gate::ProviderSlots>,
+) -> FallbackChoice {
+    let Some(fallbacks) = profile.usage_fallback.as_ref() else {
+        return FallbackChoice::default();
+    };
+    if scope.provider == "t3" || non_blank(req.provider.as_deref()).is_some() {
+        return FallbackChoice::default();
     }
     let held_until = pauses
         .iter()
         .filter(|pause| pause.reason == PauseReason::Usage && pause.holds(scope))
         .map(|pause| time::parse_rfc3339(&pause.next_try_at).unwrap_or(Timestamp::MAX))
         .chain(own_wait)
-        .max()?;
-    // If the ticket cannot be read, its stage cannot authorize fallback.
-    let task = TaskService::get(&Storage::new(tasks_dir), &req.ticket_id, None).ok()?;
-    let review = review_stage_or_profile(task.status.as_str(), req.agent.as_deref());
-    (!review || held_until.duration_since(Timestamp::now()) > REVIEW_FALLBACK_AFTER).then(|| fallback.clone())
+        .max();
+    let full = slots.and_then(|slots| slots.full(&scope.provider));
+    let why = match (held_until, &full) {
+        (Some(until), _) => {
+            // If the ticket cannot be read, its stage cannot authorize fallback.
+            let Ok(task) = TaskService::get(&Storage::new(tasks_dir), &req.ticket_id, None) else {
+                return FallbackChoice::default();
+            };
+            let review = review_stage_or_profile(task.status.as_str(), req.agent.as_deref());
+            if review && until.duration_since(Timestamp::now()) <= REVIEW_FALLBACK_AFTER {
+                return FallbackChoice::default();
+            }
+            if until == Timestamp::MAX { format!("{} is held", scope.provider) } else { format!("{} is held until {}", scope.provider, until.to_rfc3339()) }
+        }
+        (None, Some(full)) => format!("{} has {full}", scope.provider),
+        (None, None) => return FallbackChoice::default(),
+    };
+    let mut skipped = Vec::new();
+    for entry in fallbacks.entries() {
+        // The fallback must pass the gate for its destination.
+        let target = JobScope { provider: fallback_provider(profile, entry), ..scope.clone() };
+        let name = format!("{} ({})", entry.provider, entry.model);
+        let blocked = if target.provider == scope.provider {
+            Some("the profile's own provider".to_string())
+        } else if let Some(pause) = pauses.iter().find(|pause| matches!(pause.reason, PauseReason::Usage | PauseReason::Auth) && pause.holds(&target)) {
+            Some(if pause.reason == PauseReason::Auth { "held for a login".to_string() } else { format!("held until {}", pause.next_try_at) })
+        } else {
+            slots.and_then(|slots| slots.full(&target.provider)).map(|full| format!("has {full}"))
+        };
+        match blocked {
+            Some(blocked) => skipped.push(format!("{name} {blocked}")),
+            None => {
+                let why = if skipped.is_empty() { why } else { format!("{why}; skipped {}", skipped.join(", ")) };
+                return FallbackChoice { entry: Some(entry.clone()), why: Some(why), skipped };
+            }
+        }
+    }
+    FallbackChoice { entry: None, why: None, skipped }
 }
 
 /// The job log's note when the queue moved the job to its profile's usage
-/// fallback because `regular`, the provider it runs on otherwise, is held.
-fn usage_fallback_note(agent: Option<&str>, fallback: &crate::config::types::AgentUsageFallback, regular: &str) -> String {
+/// fallback, and `why`.
+fn usage_fallback_note(agent: Option<&str>, fallback: &crate::config::types::AgentUsageFallback, why: &str) -> String {
     let profile = agent.map_or_else(|| "its profile".to_string(), |agent| format!("@{agent}"));
-    format!(
-        "Runs on {profile}'s usage fallback, {} with {}, in a fresh session with the ticket's handoff: {regular} is held.",
-        fallback.provider, fallback.model
-    )
+    format!("Runs on {profile}'s usage fallback, {} with {}, in a fresh session with the ticket's handoff: {why}.", fallback.provider, fallback.model)
 }
 
 fn is_review_job(tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>) -> bool {
@@ -9162,6 +9241,7 @@ fn record_plan(state: &mut AgentJobState, plan: Vec<crate::api_types::AgentJobPl
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::types::{AgentUsageFallback, AgentUsageFallbacks};
 
     /// DEV-730: a waiting_run that can't start says whether its program or
     /// its folder is missing; both fail with the same OS error.
@@ -11253,7 +11333,7 @@ mod tests {
         let mut config = ResolvedConfig::from_global(GlobalConfig::default());
         let mut t3 = AgentProfileConfig::Runner("t3".to_string()).to_detail();
         t3.provider = Some("codex".to_string());
-        t3.usage_fallback = Some(crate::config::types::AgentUsageFallback { provider: "Claude".to_string(), model: "claude-opus-5-5".to_string() });
+        t3.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "Claude".to_string(), model: "claude-opus-5-5".to_string() }));
         config.agent_profiles.insert("fix".to_string(), t3);
         config.agent_profiles.insert("headless".to_string(), AgentProfileConfig::Runner("claude".to_string()).to_detail());
         let req = |agent: &str, provider: Option<&str>| AgentJobCreateRequest {
@@ -11265,16 +11345,17 @@ mod tests {
         };
         let profile = resolve_profile(&config, &req("fix", Some("claude"))).unwrap();
         assert_eq!(profile.provider.as_deref(), Some("claudeAgent"));
-        assert_eq!(profile.usage_fallback.map(|fallback| fallback.provider).as_deref(), Some("claudeAgent"));
+        assert_eq!(profile.usage_fallback.map(|fallback| fallback.entries()[0].provider.clone()).as_deref(), Some("claudeAgent"));
         assert_eq!(resolve_profile(&config, &req("fix", None)).unwrap().provider.as_deref(), Some("codex"));
         // A headless runner is its own provider (DEV-986): no `claudeAgent`.
         let headless = resolve_profile(&config, &req("headless", Some("claude"))).unwrap();
         assert_eq!((headless.runner.as_str(), headless.provider.as_deref(), job_provider(&headless).as_str()), ("claude", None, "claude"));
     }
 
-    /// DEV-986: a headless profile's usage fallback names the other
+    /// DEV-986: a headless profile's usage fallback names another
     /// headless runner; the job runs there with that runner's own agent, not
-    /// the profile's command, args and options.
+    /// the profile's command, args and options. Any headless runner, also
+    /// antigravity, as the profile's or an entry's (DEV-1085).
     #[test]
     fn a_headless_usage_fallback_switches_the_runner() {
         let mut config = ResolvedConfig::from_global(GlobalConfig::default());
@@ -11283,7 +11364,7 @@ mod tests {
         detail.command = Some("/opt/my-codex-acp".to_string());
         detail.args = vec!["--sandbox".to_string()];
         detail.options.insert("reasoning_effort".to_string(), "ultra".to_string());
-        detail.usage_fallback = Some(crate::config::types::AgentUsageFallback { provider: "claudeAgent".to_string(), model: "opus".to_string() });
+        detail.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "claudeAgent".to_string(), model: "opus".to_string() }));
         config.agent_profiles.insert("review-after-claude".to_string(), detail.clone());
         let mut req = AgentJobCreateRequest {
             ticket_id: "TEST-1".to_string(),
@@ -11294,7 +11375,7 @@ mod tests {
         let regular = resolve_profile(&config, &req).unwrap();
         assert_eq!((regular.runner.as_str(), regular.command.as_deref()), ("codex", Some("/opt/my-codex-acp")));
 
-        AgentJobService::apply_fallback_request(&mut req, detail.usage_fallback.as_ref().unwrap());
+        AgentJobService::apply_fallback_request(&mut req, &detail.usage_fallback.as_ref().unwrap().entries()[0]);
         let profile = resolve_profile(&config, &req).unwrap();
         assert_eq!((profile.runner.as_str(), profile.provider.as_deref(), profile.model.as_deref()), ("claude", None, Some("opus")));
         assert_eq!(profile.session, Some(AgentSession::Fresh));
@@ -11305,16 +11386,39 @@ mod tests {
         let own = resolve_profile(&config, &req).unwrap();
         assert_eq!((own.runner.as_str(), own.provider.as_deref(), own.command.as_deref()), ("codex", None, Some("/opt/my-codex-acp")));
 
-        let mut wrong = detail.clone();
-        wrong.usage_fallback = Some(crate::config::types::AgentUsageFallback { provider: "gemini".to_string(), model: "pro".to_string() });
-        config.agent_profiles.insert("review-after-claude".to_string(), wrong);
-        let req = AgentJobCreateRequest {
+        // Antigravity, as an entry of a list and as the profile's runner.
+        let mut listed = detail.clone();
+        listed.usage_fallback = Some(AgentUsageFallbacks::List(vec![
+            AgentUsageFallback { provider: "antigravity".to_string(), model: "gemini-4-neon".to_string() },
+            AgentUsageFallback { provider: "claude".to_string(), model: "opus".to_string() },
+        ]));
+        config.agent_profiles.insert("review-after-claude".to_string(), listed.clone());
+        let mut req = AgentJobCreateRequest {
             ticket_id: "TEST-1".to_string(),
             prompt: "hello".to_string(),
             agent: Some("review-after-claude".to_string()),
             ..Default::default()
         };
-        assert!(resolve_profile(&config, &req).is_err());
+        assert!(resolve_profile(&config, &req).is_ok());
+        let mut on_agy = req.clone();
+        AgentJobService::apply_fallback_request(&mut on_agy, &listed.usage_fallback.as_ref().unwrap().entries()[0]);
+        let profile = resolve_profile(&config, &on_agy).unwrap();
+        assert_eq!((profile.runner.as_str(), profile.model.as_deref(), job_provider(&profile).as_str()), ("antigravity", Some("gemini-4-neon"), "antigravity"));
+        let mut agy = AgentProfileConfig::Runner("antigravity".to_string()).to_detail();
+        agy.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "codex".to_string(), model: "gpt-6.2-sol".to_string() }));
+        config.agent_profiles.insert("review-gemini".to_string(), agy);
+        req.agent = Some("review-gemini".to_string());
+        assert!(resolve_profile(&config, &req).is_ok(), "an antigravity profile takes a usage fallback");
+        req.agent = Some("review-after-claude".to_string());
+
+        let mut wrong = detail.clone();
+        wrong.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "anthropic".to_string(), model: "pro".to_string() }));
+        config.agent_profiles.insert("review-after-claude".to_string(), wrong);
+        assert!(resolve_profile(&config, &req).is_err(), "a headless entry names a runner");
+        let mut empty = detail.clone();
+        empty.usage_fallback = Some(AgentUsageFallbacks::List(Vec::new()));
+        config.agent_profiles.insert("review-after-claude".to_string(), empty);
+        assert!(resolve_profile(&config, &req).is_err(), "an empty list");
         let mut command = AgentProfileConfig::Runner("command".to_string()).to_detail();
         command.usage_fallback = detail.usage_fallback;
         config.agent_profiles.insert("review-after-claude".to_string(), command);
