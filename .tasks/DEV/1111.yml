@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T20:37:01.645912+00:00
-modified: 2026-12-06T22:22:00.382695+00:00
+modified: 2026-12-06T22:23:10.790837+00:00
 relationships:
   related:
   - DEV-1038
@@ -45,12 +45,42 @@ comments:
     - **Lint:** `prettier --check`, `eslint` and `oxlint` on the 2 changed files and `npm run lint:frontend` pass. `npm ci` ran without errors.
     - **The fix agent's dark-mode screenshots:** the nav links are almost invisible and the inputs show light backgrounds. My dark screenshots don't have this, and the same nav appears in the "before" shot, so it looks like the capture was taken mid-theme-switch, not a bug in this change.
     - **Scope:** commit `238392548` touches only the simulator fields, the `aria-label` and one smoke step. No stray files. Recent `main` commits to `AutomationView.vue` (DEV-1090, DEV-1038) don't conflict.
+- date: 2026-12-06T22:23:10.790837+00:00
+  author: claude
+  text: |-
+    Review findings answered: 1920/1440 screenshots attached, no code change, commit `238392548` unchanged.
+
+    - Review read HEAD `238392548` (it quotes `.sim-field { flex: 1 1 12rem }`), so its findings apply.
+    - **Missing 1920/1440 screenshots:** attached DEV-1111-before-light-1920, -light-1440, -dark-1920, -dark-1440. The after shots at those widths are byte-identical to before (`cmp`), so lotar stored them once: the wide layout doesn't change, the two fields stay side by side.
+    - **Dark 390 shots caught mid-switch:** retaken with the color scheme set before the page loads, plus an 800 ms wait: DEV-1111-before-dark-390-retake, DEV-1111-after-dark-390-retake. Before still shows Ticket ID past the card, after shows the fields stacked.
+    - Before shots ran against main's `view/pages/AutomationView.vue` plus the `aria-label`; the file was restored afterwards and `git status` is clean.
+  report:
+    commits:
+    - hash: '238392548'
+      what: unchanged; Simulator fields wrap and shrink, phone-layout smoke covers them
+    checks:
+    - command: npm run test:smoke:agent -- smoke/tests/ui.phone-layout.smoke.spec.ts
+      result: passed
+      reason: on HEAD and on main's AutomationView.vue (screenshot runs, temporary capture lines removed)
+    - command: npm run lint
+      result: not_run
+      reason: no file changed since the last round
+    - command: full test/smoke suites
+      result: not_run
+      reason: merge runs them
+    next: Review again, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e72a1ee8424cdc93b088d296f554c59c299468cd28394aa488935f322cd8a56
 - attachment: DEV-1111-before-light-390.7d63ddc5c0b34fce8dfad321defea777.png
 - attachment: DEV-1111-before-dark-390.11933cd960c66d224781172bf9f9c4e2.png
 - attachment: DEV-1111-after-light-390.affd34d15eacda4a5cbdc0da2ff26b5f.png
 - attachment: DEV-1111-after-dark-390.56a93a139d660d1976bee976d3ddc8c8.png
+- attachment: DEV-1111-before-light-1920.44b4ebd52d9b01106bce1f4e4a42f69e.png
+- attachment: DEV-1111-before-light-1440.0622dafbacd6e3b22a0e67d0c5aabab3.png
+- attachment: DEV-1111-before-dark-1920.cdecc936555f82d3c3404fac17899924.png
+- attachment: DEV-1111-before-dark-1440.57b9fbe5fb3421b649f1a4d204e4cc1d.png
+- attachment: DEV-1111-before-dark-390-retake.fbcc9305fa21c4e983800c3ce5b1c97c.png
+- attachment: DEV-1111-after-dark-390-retake.b620af26b76a7717061b883139d7165d.png
 description: |-
   Found while taking DEV-1038's screenshots: on the Automations page, Simulator tab, at 390px wide the Ticket ID input sticks out past the card and the page scrolls sideways (page width 399px). Same on main (`view/pages/AutomationView.vue`), so not from DEV-1038. See attachments DEV-1038-before-simulator-light-390 / dark-390 on DEV-1038.
   Check: open /automations, Simulator, at 390px wide.
@@ -146,3 +176,37 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-06T22:22:58.017577+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-before-light-1920.44b4ebd52d9b01106bce1f4e4a42f69e.png
+- at: 2026-12-06T22:22:58.091075+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-before-light-1440.0622dafbacd6e3b22a0e67d0c5aabab3.png
+- at: 2026-12-06T22:22:58.170358+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-before-dark-1920.cdecc936555f82d3c3404fac17899924.png
+- at: 2026-12-06T22:22:58.249068+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-before-dark-1440.57b9fbe5fb3421b649f1a4d204e4cc1d.png
+- at: 2026-12-06T22:22:58.316917+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-before-dark-390-retake.fbcc9305fa21c4e983800c3ce5b1c97c.png
+- at: 2026-12-06T22:22:58.506080+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1111-after-dark-390-retake.b620af26b76a7717061b883139d7165d.png
+- at: 2026-12-06T22:23:10.790837+00:00
+  actor: claude
+  changes:
+  - field: comment_added

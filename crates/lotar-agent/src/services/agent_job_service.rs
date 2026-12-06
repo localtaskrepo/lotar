@@ -5420,12 +5420,13 @@ fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::Hosted, end
         }
         (end, _) => end,
     };
-    // A headless agent taken over after lotar restarted ran without lotar's
-    // MCP connection, and the lotar CLI there sees no tickets: its ticket
-    // changes may be missing, so its job fails too (DEV-983). What it did
-    // there still comes back.
+    // A headless agent or thread taken over after lotar restarted ran
+    // without lotar's MCP connection (a thread's socket went with the old ssh
+    // connection), and the lotar CLI there sees no tickets: its ticket
+    // changes may be missing, so its job fails too (DEV-983, DEV-1115). What
+    // it did there still comes back.
     let end = match end {
-        RunEnd::Exited(Some(0)) if !hosted.thread && !hosted.has_mcp() && !should_stop_job(job_id) => RunEnd::Failed(format!(
+        RunEnd::Exited(Some(0)) if !hosted.has_mcp() && !should_stop_job(job_id) => RunEnd::Failed(format!(
             "It went on on {} without lotar's MCP connection after lotar restarted, and the lotar CLI there sees no tickets: its changes to the ticket may be missing, so the job doesn't count as done.",
             hosted.name
         )),

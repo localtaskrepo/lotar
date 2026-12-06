@@ -2152,6 +2152,26 @@ done
         assert!(message.contains("for lotar's MCP server broke") && message.contains("ticket"), "{message}");
     }
 
+    /// DEV-1115: a t3 thread taken over after a restart has no MCP connection
+    /// either (the old ssh connection forwarded its socket): ending well, its
+    /// job fails instead of completing, and its commits still come back.
+    #[test]
+    fn a_thread_taken_over_without_an_mcp_connection_fails() {
+        use crate::services::agent_job_service::{RunEnd, finish_on_host};
+        let fixture = fixture();
+        let (mut hosted, _) = set_up(&fixture).expect("set up");
+        hosted.bring_back_so_far("DEV-1").expect("so far");
+        drop(hosted);
+        commit_on_host(&fixture, "answered.txt");
+        let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
+        let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
+        let attached = Hosted::attach("dyson", &dyson(), &checkout, true).expect("attach");
+        let end = finish_on_host("job-dev1115-thread", "DEV-1", attached, RunEnd::Exited(Some(0)), "session");
+        let RunEnd::Failed(message) = end else { panic!("the job fails") };
+        assert!(message.contains("without lotar's MCP connection"), "{message}");
+        assert!(worktree.join("answered.txt").is_file(), "its commits came back");
+    }
+
     /// DEV-931: a profile the host can't take says what is missing.
     #[test]
     fn a_host_check_names_what_is_missing() {

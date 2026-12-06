@@ -1,14 +1,16 @@
 title: 't3 retry: when T3''s thread list can''t be read, a later lookup that finds no thread launches on the refused provider'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T00:56:29.348254+00:00
-modified: 2026-12-05T00:56:33.174952+00:00
+modified: 2026-12-06T22:23:16.098493+00:00
 relationships:
   related:
   - DEV-966
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc8ce6a0efd7e4d806c2c5c860bdf838bff4b70f0c24ab960f9168ff849f5cc5
 description: |-
   Found in the DEV-966 review of `0d1a77b52`.
 
@@ -24,3 +26,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T22:23:13.839436+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T22:23:16.098493+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc8ce6a0efd7e4d806c2c5c860bdf838bff4b70f0c24ab960f9168ff849f5cc5

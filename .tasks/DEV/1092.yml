@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T04:15:55.660880+00:00
-modified: 2026-12-06T22:14:21.501019+00:00
+modified: 2026-12-06T22:23:07.014125+00:00
 relationships:
   related:
   - DEV-1085
@@ -105,6 +105,36 @@ comments:
     - Main's DEV-1103 (`9e43f15b8`) adds the same `own_check_lock()` line. `git merge-tree` merges it without conflict.
     - Reran: `npm ci` passed; `cargo nextest run -p lotar-agent` with `dev1092|dev1085|dev963|dev986|fallback|usage_limit|while_memory_or_cpu_holds` (29 tests) passed; `cargo nextest run -p lotar-lib --test integration` with `dev963|dev1092|dev986` (5) passed; `npm run lint` passed. Full suites and smoke not run: the merge runs them.
     - Findings: none. No tickets filed.
+- date: 2026-12-06T22:23:06.229600+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1092` is in `main`.
+
+    - Rebased `agent/DEV-1092` onto `main` (`eb8c5415dcb9`): `6e6e7a7b5c97`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `6e6e7a7b5c97`: https://github.com/localtaskrepo/lotar/actions/runs/47708904106
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1092` onto `main` (`134cd6b48eec`): `27d4789e7059`
+    - The CI run passed on `6e6e7a7b5c97`, and the rebase onto `main` was clean: `27d4789e7059` landed without a new run
+    - Fast-forwarded `main` to `27d4789e7059`
+    - Amended the pending `.tasks` changes into the merged commit: `b6742c3b2537`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 134cd6b48
+      what: 'DEV-1114 CI: work through the zizmor findings turned off in .github/zizmor.yml'
+    - hash: b6742c3b2
+      what: 'DEV-1092 Agent queue: after a usage_fallback entry hits its usage limit, the retry skips every entry until that one resets'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47708904106, on `6e6e7a7b5c97` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47708904106, on `6e6e7a7b5c97` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47708904106, on `6e6e7a7b5c97` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f2e595b035fffd34f35685b72819927a1fc8c36cb6464efe1fc30dff87b17ba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56ba679c92b7c8758f5d10210c8c824894d039a1f60b16b9c080b3e9b48de7b1
@@ -116,7 +146,7 @@ description: |-
   - [ ] A test covers a two-entry list where the first entry hit its limit.
 tags:
 - agent-jobs
-- review-returned
+- live-pending
 history:
 - at: 2026-12-06T04:15:57.418739+00:00
   actor: claude
@@ -222,3 +252,13 @@ history:
   - field: tags
     old: agent-jobs, review-returned, review-passed
     new: agent-jobs, review-returned
+- at: 2026-12-06T22:23:06.229600+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:23:07.014125+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, review-returned
+    new: agent-jobs, live-pending
