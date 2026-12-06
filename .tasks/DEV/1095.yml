@@ -1,14 +1,38 @@
 title: Hosted ssh agent-job tests fail on Linux CI (17 of the last 400 QA runs)
-status: Todo
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-06T05:18:33.772818+00:00
-modified: 2026-12-06T05:18:36.737162+00:00
+modified: 2026-12-06T21:15:16.620939+00:00
 relationships:
   related:
   - DEV-1087
+  - DEV-938
+comments:
+- date: 2026-12-06T21:15:04.553621+00:00
+  author: claude
+  text: |-
+    Already fixed: the 17 failures all came from one day, 2026-11-27, and `6735fd504` (DEV-938) fixed their cause that same day.
+
+    - All 18 failed QA runs with `hosted::tests` failures are from 2026-11-27 (`45985995624` … `46045462187`): `a_host_job_gets_the_branch_and_settings_and_its_commits_come_back_signed` and `a_headless_agent_runs_over_ssh_in_the_worktree_there_with_the_profile_env`.
+    - Cause: `git commit` in the test fixture failed with `fatal: empty ident name ... not allowed` (`hosted.rs:665`), because the Linux runner has no git identity.
+    - `6735fd504` DEV-938 makes the fixture write a `.gitconfig` with a user into its HOME. No QA failure since has a hosted test in it.
+    - Latest QA run on main, `47701451306` (2026-12-06): 2948 of 2948 Rust tests passed on Linux. The hosted tests are `cfg(unix)`, so they run there.
+    - No file change, no commits beyond main.
+  report:
+    checks:
+    - command: gh run list/view --workflow 'Quality Assurance' (failed runs since 2026-11-27)
+      result: passed
+      reason: all 18 hosted failures on 2026-11-27, none after
+    - command: cargo nextest run -p lotar-agent -E 'test(/hosted::tests/)'
+      result: passed
+      reason: 33 of 33 on macOS
+    - command: reproduce on Linux
+      result: not_run
+      reason: no local Linux; CI's Linux runs since 2026-11-27 are the evidence
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A127d2b8838ca892c4e35dd56768633096ca2753a8a5d7f00dcf56f491b6e8154
 description: |-
   Found by DEV-1087's QA-run count: the hosted ssh tests (`crates/lotar-agent/src/services/agent_job_service/hosted.rs` `mod tests`) failed 17 runs; DEV-1087 says it "looks like a real Linux breakage: check separately". DEV-1087 left them out and nobody filed this check.
   Check: the failing test names and their Linux CI logs (`gh run list --workflow QA --status failure`), then reproduce on Linux.
@@ -21,3 +45,31 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T21:13:21.983370+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T21:13:24.286447+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A127d2b8838ca892c4e35dd56768633096ca2753a8a5d7f00dcf56f491b6e8154
+- at: 2026-12-06T21:15:04.553621+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:15:05.132225+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-938"]}'
+- at: 2026-12-06T21:15:16.620939+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

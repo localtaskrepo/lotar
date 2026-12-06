@@ -5,14 +5,17 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T21:28:28.499232+00:00
-modified: 2026-12-06T21:00:57.915764+00:00
+modified: 2026-12-06T21:13:42.884521+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-1035
   - DEV-1110
   - DEV-1111
   - DEV-970
   - DEV-971
+  - DEV-955
 comments:
 - date: 2026-12-04T23:45:37.144662+00:00
   author: claude
@@ -125,6 +128,35 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47699210729'
     next: The merge agent takes over in a new session
+- date: 2026-12-06T21:11:50.565036+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1038 is on `main` as `53e61f169`.
+
+    - **Rebase** onto `main` `c18801501`: 2 conflicts, both additions from each side, kept both:
+      - `crates/lotar-lib/tests/integration.rs`: main's `dev1035_comment_feed_test` and this branch's `dev1038_lifecycle_automation_events_test` module lines, in sorted order.
+      - `crates/lotar-tasks/src/hooks.rs`: main's new `UpdateCheck` trait (DEV-955) and this branch's `TaskEvent`, `TaskEventsPaused` and `fire_task_event`, one after the other. Both new trait methods (`prepare_update_check`, `task_event`) stay in `TaskHooks` and `NoHooks`.
+    - `npm ci` passed; `cargo check --workspace --tests` passed locally.
+    - **CI on the rebased commit `9e552d5ea`**: all jobs passed (lint, Rust tests, UI tests, smoke, Windows smoke): https://github.com/localtaskrepo/lotar/actions/runs/47701451306. Deleted the `merge/DEV-1038` branch afterwards.
+    - `git merge --ff-only` into the main checkout, then amended the pending `.tasks` changes into the commit: `53e61f169`. Pushed `c18801501..53e61f169`.
+    - No rule or agent config changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 53e61f169
+      what: DEV-1038 automation events, rebased onto main c18801501
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47701451306 on 9e552d5ea
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47701451306 on 9e552d5ea
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47701451306 on 9e552d5ea
+- date: 2026-12-06T21:13:42.884521+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4cb63b9599cf8c70b3b55045b9249fd0df7e90dced80a90da60448446e55c8e
 - attachment: DEV-1038-before-light-1440.1dff4c67e297de140d744df226090a74.png
@@ -199,7 +231,7 @@ description: |-
   - [x] Tests: per event, a rule on it fires once, and a rule on each of the other new events doesn't fire.
 tags:
 - ui
-- review-returned
+- live-pending
 history:
 - at: 2026-12-04T21:28:30.258838+00:00
   actor: claude
@@ -632,6 +664,30 @@ history:
     old: ui, review-returned, review-passed
     new: ui, review-returned
 - at: 2026-12-06T21:00:57.915764+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:11:50.565036+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:11:51.085650+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-955"]}'
+- at: 2026-12-06T21:11:58.975133+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, review-returned
+    new: ui, live-pending
+- at: 2026-12-06T21:13:37.952494+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T21:13:42.884521+00:00
   actor: automation
   changes:
   - field: comment_added

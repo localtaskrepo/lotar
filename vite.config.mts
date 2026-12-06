@@ -27,7 +27,8 @@ const baseConfig: UserConfig = {
         outDir: resolve(__dirname, 'target/web'),
         emptyOutDir: true,
         // DEV-274: pages load on demand; DEV-992: so does the global task
-        // panel. The entry chunk (~500 kB) holds the default Tasks page and
+        // panel; DEV-1084: so do markdown charts (Chart.js). The entry chunk
+        // (~506 kB) holds the default Tasks page and
         // the app shell. Keep the warning close above it so growth stays visible.
         chunkSizeWarningLimit: 520,
     },

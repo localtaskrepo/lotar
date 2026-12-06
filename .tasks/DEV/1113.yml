@@ -1,0 +1,22 @@
+title: 'Check: merge waits behind a merge agent stop after DEV-1077 ships'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-06T21:11:56.779595+00:00
+modified: 2026-12-06T21:12:03.506083+00:00
+due_date: 2026-12-13
+relationships:
+  depends_on:
+  - DEV-1077
+  related:
+  - DEV-1077
+description: 'DEV-1077 makes a merge agent hold the machine''s check lock only while a check runs (`lotar agent check-lock -- <check>`). Check once it ships in a release and is installed: lock waits whose holder is ''the merge agent of …'' stop (were 129 of 562); waits name ''the check `…`'' instead and are short. Merge agents'' comments show their checks ran through `lotar agent check-lock`; none ran its full suite outside the lock.'
+tags:
+- waits
+history:
+- at: 2026-12-06T21:12:03.506083+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1077"]}'

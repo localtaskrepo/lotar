@@ -1,14 +1,16 @@
 title: 'Test: ${{agent.provider}} after a usage fallback, and a manual job''s empty profile, in job rules'
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T04:57:22.410960+00:00
-modified: 2026-12-06T04:57:24.622973+00:00
+modified: 2026-12-06T21:12:06.616735+00:00
 relationships:
   related:
   - standards:STD-624
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40377d9dfe581c10a785e1db35e394450201dd459738dfb69adac8693ee4f822
 description: |-
   From standards STD-624 (owner 2026-12-05, STD-619: move the lotar-worker tests out of standards' scripts/automation.test.ts). Standards' rules depend on two job-rule contracts no lotar test pins down; standards now checks only its side in the simulator.
 
@@ -26,3 +28,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T21:12:04.497238+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T21:12:06.616735+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40377d9dfe581c10a785e1db35e394450201dd459738dfb69adac8693ee4f822

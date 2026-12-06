@@ -1,20 +1,54 @@
 title: Merge agent holds the check lock only while a check runs, not for its whole session
-status: InProgress
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T19:30:16.335765+00:00
-modified: 2026-12-06T20:03:34.439394+00:00
+modified: 2026-12-06T21:12:34.426803+00:00
 relationships:
   depends_on:
   - DEV-1076
   blocks:
   - DEV-1078
+  - DEV-1113
+  related:
+  - DEV-1113
+  - DEV-967
 comments:
 - date: 2026-12-05T19:30:53.830508+00:00
   author: automation
   text: 'The @fix job waits for its open prerequisites: DEV-1076. It starts once they are done.'
+- date: 2026-12-06T21:12:13.686627+00:00
+  author: claude
+  text: |-
+    Merge agent now holds the check lock only while a check runs.
+
+    - New `lotar agent check-lock -- <check>`: waits in line, runs the check with `LOTAR_CHECK_LOCK_HELD=1`, frees the lock, exits with the check's code (`check_lock.rs` `run_command`)
+    - Merge agent: no lock at start or takeover, no `LOTAR_CHECK_LOCK_HELD=1` in its env; the prompt's Check lock note says to wrap each check in `lotar agent check-lock` and never hold it while reading or editing (`agent_job_service.rs` `check_lock_note`)
+    - lotar's merge still holds it across a round, and frees it at hand-off, also from its checks (`merge.rs`: `Outcome::HandOff` no longer carries the lock)
+    - Tests: `a_merge_agent_edits_without_the_lock_and_waits_for_it_before_its_rerun`, `a_hand_off_from_the_checks_frees_the_lock_for_the_next_merge`, `a_taken_over_merge_job_resumes_its_session_without_the_check_lock`, a unit test for `run_command` and the note; the obsolete DEV-967 "agent frees the lock before end rules" test is gone
+    - Docs: `docs/help/agent.md` (command list, Merge checks), `docs/help/automation.md` event-log list
+    - Unchanged: merges of one tasks folder still go one at a time (merge slot), and DEV-1076's queue gate stays. The gain is across repos: live, STD-586's merge agent held the real lock from 17:29 UTC with 7 runs in line
+    - Predicts: lock waits held by "the merge agent of …" stop; waits name "the check `…`" and are short
+    - Must not change: lotar's merge checks still run one at a time under the lock; merge agents still run the full suites
+    - Check on: after the next release is installed, [DEV-1113](https://lotar.pyxzl.net/task/DEV-1113) (due 2026-12-13)
+  report:
+    commits:
+    - hash: 3f5c7c04b
+      what: merge agent takes the check lock per check via lotar agent check-lock; lotar's merge frees it at hand-off
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (dev797, dev605, dev503, cli_commands, check_lock unit tests; 230 tests)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suites run once in the merge (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92d01dd463325b3a40a3ea7a50ad62ee33bb651fecba7c442763c99bc6a805a9
 description: |-
@@ -62,3 +96,31 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92d01dd463325b3a40a3ea7a50ad62ee33bb651fecba7c442763c99bc6a805a9
+- at: 2026-12-06T21:11:58.236800+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1113"]}'
+- at: 2026-12-06T21:12:03.505504+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1113"]}'
+- at: 2026-12-06T21:12:13.686627+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:12:14.234003+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-967"]}'
+- at: 2026-12-06T21:12:34.426803+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

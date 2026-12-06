@@ -1,14 +1,65 @@
 title: 'Agent queue: after a usage_fallback entry hits its usage limit, the retry skips every entry until that one resets'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T04:15:55.660880+00:00
-modified: 2026-12-06T21:04:15.245446+00:00
+modified: 2026-12-06T21:13:15.882134+00:00
 relationships:
   related:
   - DEV-1085
+  - DEV-963
+comments:
+- date: 2026-12-06T21:11:18.910797+00:00
+  author: claude
+  text: |-
+    Fixed: a retry after a fallback's usage limit skips only that provider's entries until its reset; other free entries still take the job.
+
+    - New queue field `fallback_limited` (provider, as the gate counts it) beside `fallback_not_before`, set by `usage_limit_pause` and carried by `pause_queue` (`agent_job_service.rs`)
+    - `FallbackKeptOff` (`agent_queue_service.rs`): `entry_route` and `process_pending_queue` pass it to `provider_fallback`, which skips that entry with `hit its usage limit, kept off until <reset>`
+    - Retries saved before this change (no `fallback_limited`) keep off every entry, as before
+    - Test `dev1092_a_fallback_limit_retry_skips_only_that_entry`: list `[gemini, codex]`, Gemini limited → Codex; after Gemini's reset → Gemini again; DEV-963 tests now assert `fallback_limited = codex`
+    - Job note and `docs/help/agent.md` updated
+  report:
+    commits:
+    - hash: b21a7bdd2
+      what: retry keeps off only the limited fallback provider
+    checks:
+    - command: cargo nextest run -p lotar-agent -p lotar-lib fallback dev963 dev1092 dev1085 dev584 dev986
+      result: passed
+      reason: 35 tests
+    - command: LOTAR_CHECK_LOCK_HELD=0 LOTAR_CHECK_LOCK_PORT=1 cargo nextest run -p lotar-agent agent_queue_service fallback
+      result: passed
+      reason: 67 tests; without the env one test fails on main too (DEV-1103, machine check lock held)
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it (DEV-797)
+    next: Review, then merge
+- date: 2026-12-06T21:13:05.606680+00:00
+  author: claude
+  text: |-
+    Review: blocking. Once a second fallback entry also hits its limit, the job forgets the first, so it bounces between two limited fallbacks.
+
+    - **Bug:** `usage_limit_pause` (`crates/lotar-agent/src/services/agent_job_service.rs:8313-8317`) replaces the carried `fallback_kept_off` with only the provider that just hit its limit. Example with `usage_fallback: [gemini, codex]` and Claude held:
+      - Gemini hits its limit, so the retry runs on Codex.
+      - Codex then hits its limit. The retry now records only `fallback_limited = codex`.
+      - Gemini has no hold (the DEV-963 design holds no other jobs on it), and its rejected reading holds nothing (`provider_gate.rs` `a_rejected_past_or_stale_reading_holds_nothing`). So the retry runs on Gemini, which is still at its limit.
+      - That run records `gemini`, the next one goes back to Codex, and so on until a reset. Each run is a real agent start that fails on the limit.
+      - Before this change, the job waited. This breaks the ticket's "unless every entry is held or full".
+    - **Fix:** keep every limited fallback provider with its own reset, for example `fallback_limited` as a list of provider and reset pairs. Merge the carried entries that haven't reset yet with the new one, and have `FallbackKeptOff`/`provider_fallback` skip each of them. Add a test: `[gemini, codex]` with both limited makes the job wait, and Gemini's reset frees only Gemini.
+    - **Otherwise sound:** the single-entry case, the legacy retry without the field (`All`), the help text in `docs/help/agent.md`, and test `dev1092_a_fallback_limit_retry_skips_only_that_entry` match "Done when". The field is optional with `skip_serializing_if`, so old queue files still load. No REST types changed.
+    - **Reran:**
+      - `npm ci`: passed
+      - `cargo nextest run -p lotar-agent -E 'test(dev1092) | test(dev1085) | test(dev963) | test(dev986)'`: 3 passed
+      - `cargo nextest run -p lotar-lib --test integration -E 'test(dev963) | test(fallback) | test(dev584)'`: 26 passed
+      - `rustfmt --check` on the changed files: clean
+    - **Not run:** `npm run lint`. UI review skipped: no pages, components or styles changed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f2e595b035fffd34f35685b72819927a1fc8c36cb6464efe1fc30dff87b17ba
 description: |-
@@ -19,6 +70,7 @@ description: |-
   - [ ] A test covers a two-entry list where the first entry hit its limit.
 tags:
 - agent-jobs
+- review-returned
 history:
 - at: 2026-12-06T04:15:57.418739+00:00
   actor: claude
@@ -36,3 +88,40 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f2e595b035fffd34f35685b72819927a1fc8c36cb6464efe1fc30dff87b17ba
+- at: 2026-12-06T21:11:18.910797+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:11:19.461279+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-963"]}'
+- at: 2026-12-06T21:11:33.795726+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:13:05.606680+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:13:06.228405+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, review-blocked
+- at: 2026-12-06T21:13:15.882134+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: agent-jobs, review-blocked
+    new: agent-jobs, review-returned

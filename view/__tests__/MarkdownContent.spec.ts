@@ -129,8 +129,15 @@ describe('MarkdownContent task references', () => {
 describe('MarkdownContent chart blocks', () => {
     const block = (spec: object | string) =>
         `\`\`\`chart\n${typeof spec === 'string' ? spec : JSON.stringify(spec)}\n\`\`\``
+    // Charts load on demand (DEV-1084): wait for the chart component.
+    const mountCharts = async (source: string) => {
+        const wrapper = mount(MarkdownContent, { props: { source } })
+        await vi.dynamicImportSettled()
+        await flushPromises()
+        return wrapper
+    }
 
-    it('draws bar, line and pie blocks between the text', () => {
+    it('draws bar, line and pie blocks between the text', async () => {
         const x = ['Mon', 'Tue', 'Wed']
         const series = [{ name: 'jobs', values: [3, 5, 2] }]
         const source = [
@@ -140,7 +147,7 @@ describe('MarkdownContent chart blocks', () => {
             block({ type: 'pie', unit: '%', x, series }),
             'Done.',
         ].join('\n\n')
-        const wrapper = mount(MarkdownContent, { props: { source } })
+        const wrapper = await mountCharts(source)
 
         const charts = wrapper.findAll('[data-testid="markdown-chart"]')
         expect(charts.map((chart) => chart.attributes('data-chart-type'))).toEqual(['bar', 'line', 'pie'])
@@ -159,7 +166,7 @@ describe('MarkdownContent chart blocks', () => {
         const x = ['a', 'b', 'c']
         const series = [{ name: 'share', values: [0.04, 0.049, 0.041] }]
         const source = [block({ type: 'bar', x, series }), block({ type: 'line', x, series })].join('\n\n')
-        const wrapper = mount(MarkdownContent, { props: { source } })
+        const wrapper = await mountCharts(source)
 
         const [bar, line] = wrapper.findAll('[data-testid="markdown-chart"]')
         const ticks = (chart: typeof bar) => chart?.findAll('g[class$="__grid"] text').map((tick) => tick.text())
@@ -170,14 +177,14 @@ describe('MarkdownContent chart blocks', () => {
         expect(bar?.find('.column-chart__tooltip').text()).toContain('0.041')
     })
 
-    it('fits y ticks at both ends of the value range', () => {
+    it('fits y ticks at both ends of the value range', async () => {
         const x = ['a', 'b', 'c']
         const source = [
             block({ type: 'line', x, series: [{ name: 'tokens', values: [1200000, 2500000, 1800000] }] }),
             block({ type: 'bar', x, series: [{ name: 'top', values: [1e12, 5e11, 2e11] }] }),
             block({ type: 'bar', x: ['a', 'b'], series: [{ name: 'tiny', values: [0.00002, 0.000035] }] }),
         ].join('\n\n')
-        const wrapper = mount(MarkdownContent, { props: { source } })
+        const wrapper = await mountCharts(source)
 
         const [line, large, tiny] = wrapper.findAll('[data-testid="markdown-chart"]')
         const ticks = (chart: typeof line) => chart?.findAll('g[class$="__grid"] text') ?? []
@@ -199,8 +206,7 @@ describe('MarkdownContent chart blocks', () => {
         it('keeps the last x label of a line inside the chart', async () => {
             const x = ['Development', 'Staging', 'Production']
             const source = block({ type: 'line', x, series: [{ name: 'deploys', values: [4, 7, 5] }] })
-            const wrapper = mount(MarkdownContent, { props: { source } })
-            await flushPromises()
+            const wrapper = await mountCharts(source)
 
             const svg = wrapper.get('.trend-chart svg')
             expect(svg.attributes('width')).toBe('316')
@@ -219,8 +225,7 @@ describe('MarkdownContent chart blocks', () => {
                 'Europe production inference (Central region)',
             ]
             const source = block({ type: 'line', x, series: [{ name: 'jobs', values: [2, 7] }] })
-            const wrapper = mount(MarkdownContent, { props: { source } })
-            await flushPromises()
+            const wrapper = await mountCharts(source)
 
             const svg = wrapper.get('.trend-chart svg')
             const points = (svg.find('.trend-chart__line').attributes('d') ?? '')
@@ -247,8 +252,7 @@ describe('MarkdownContent chart blocks', () => {
         it('keeps grouped bars of 30 days and four series inside their own day', async () => {
             const x = Array.from({ length: 30 }, (_, day) => `Day ${day + 1}`)
             const series = ['a', 'b', 'c', 'd'].map((name) => ({ name, values: x.map(() => 5) }))
-            const wrapper = mount(MarkdownContent, { props: { source: block({ type: 'bar', x, series }) } })
-            await flushPromises()
+            const wrapper = await mountCharts(block({ type: 'bar', x, series }))
 
             const groups = wrapper.findAll('.column-chart__group')
             const hits = wrapper.findAll('.column-chart__hit')
@@ -265,11 +269,11 @@ describe('MarkdownContent chart blocks', () => {
         })
     })
 
-    it('shows an invalid spec as code with the reason', () => {
+    it('shows an invalid spec as code with the reason', async () => {
         const source = block(
             '{"type":"bar","x":["a"],"series":[{"name":"n","values":["<img src=x onerror=alert(1)>"]}]}',
         )
-        const wrapper = mount(MarkdownContent, { props: { source } })
+        const wrapper = await mountCharts(source)
 
         const invalid = wrapper.get('[data-testid="markdown-chart-invalid"]')
         expect(invalid.find('code.language-chart').text()).toContain('"type":"bar"')

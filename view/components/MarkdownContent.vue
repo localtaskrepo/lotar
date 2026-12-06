@@ -38,7 +38,7 @@ function loadPreview(id: string, fetch: (id: string) => Promise<TaskDTO>): Promi
 </script>
 
 <script setup lang="ts">
-import { computed, inject, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, shallowRef, watch } from 'vue'
 import { routerKey } from 'vue-router'
 import { api } from '../api/client'
 import { lookupFile } from '../composables/useFileReferences'
@@ -56,8 +56,11 @@ import {
   TASK_REFERENCE_CLASS,
 } from '../utils/markdown'
 import { attachmentUrl } from '../utils/taskAttachments'
-import MarkdownChart from './MarkdownChart.vue'
 import TaskHoverCard from './TaskHoverCard.vue'
+
+// DEV-1084: charts (and Chart.js for pies) load with the first chart block,
+// not with the entry chunk.
+const MarkdownChart = defineAsyncComponent(() => import('./MarkdownChart.vue'))
 
 defineOptions({ inheritAttrs: false })
 
