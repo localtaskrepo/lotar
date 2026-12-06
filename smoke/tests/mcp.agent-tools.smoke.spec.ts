@@ -210,10 +210,7 @@ describe.concurrent('MCP agent tools smoke tests', () => {
                 const jobId = runPayload.id as string;
                 expect(jobId).toBeTruthy();
 
-                // Wait a bit for the job to potentially complete
-                await new Promise((r) => setTimeout(r, 1000));
-
-                // Query status
+                // Any status will do: the job need not have finished.
                 const statusFrame = await callTool(client, 3, 'agent_status', { id: jobId });
                 expect(statusFrame.error).toBeUndefined();
 

@@ -126,21 +126,26 @@ describe.skipIf(!gitAvailable())('UI SSE reactivity', () => {
                 await withPage(server.url + '/boards', async (page) => {
                     await page.waitForSelector('[data-status="Todo"] article', { timeout: 15_000 });
 
-                    // Set up class observer
+                    // Set up class observer. It watches the whole document for class changes and
+                    // inserted cards: a board re-rendered after setup, or a card inserted with its
+                    // enter class already set, would escape an observer on the first `.board` (DEV-971).
                     await page.evaluate(() => {
                         (window as any).__transitionSeen = false;
-                        const board = document.querySelector('.board');
-                        if (!board) return;
+                        const transitioning = (node: Node) =>
+                            node instanceof HTMLElement &&
+                            (node.className.includes('task-list-enter') || node.className.includes('task-list-leave'));
                         new MutationObserver((mutations) => {
                             for (const m of mutations) {
-                                if (m.type === 'attributes' && m.attributeName === 'class') {
-                                    const cls = (m.target as HTMLElement).className || '';
-                                    if (cls.includes('task-list-enter') || cls.includes('task-list-leave')) {
-                                        (window as any).__transitionSeen = true;
-                                    }
+                                if (transitioning(m.target) || [...m.addedNodes].some(transitioning)) {
+                                    (window as any).__transitionSeen = true;
                                 }
                             }
-                        }).observe(board, { attributes: true, subtree: true });
+                        }).observe(document.body, {
+                            attributes: true,
+                            attributeFilter: ['class'],
+                            childList: true,
+                            subtree: true,
+                        });
                     });
 
                     // Change status on disk

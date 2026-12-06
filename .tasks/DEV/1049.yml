@@ -5,11 +5,16 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T06:27:26.302446+00:00
-modified: 2026-12-06T16:57:01.053149+00:00
+modified: 2026-12-06T17:06:09.384545+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-968
   - DEV-1088
+  - DEV-1086
+  - DEV-1089
+  - DEV-1100
 comments:
 - date: 2026-12-06T16:57:00.566742+00:00
   author: automation
@@ -27,6 +32,34 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-06T17:02:48.227470+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `0ca9f32e4` on `main` (`3d3165e8f..0ca9f32e4`).
+
+    - Smoke failure was the fix working as intended: `ui.panel-persistence` (PPS) and `ui.noop-mutations` (PNP) relied on `config set -p X` creating the project. Both now run `config init --project X` first (+6 lines in `smoke/tests/`), amended into the one ticket commit.
+    - Rebased onto `3d3165e8f` (DEV-1086, DEV-1089) without conflicts; `npm ci` passed.
+    - All 3 checks reran on the rebased commit: `lint:agent` passed, `test:agent` passed (2903 Rust and 1679 view tests), `smoke` passed (421/421).
+    - Other tickets' `.tasks` changes amended into the merge commit. No rule/config files changed, so no `lotar trust` was needed.
+    - Finding check, in a scratch repo with only STD: `config set issue.types Feature --project Zed` exits 1 with the hint, `comment TST-1 -m hi` exits 1, and `.tasks` is unchanged.
+    - Still open from the review: when `default.project` names a missing folder (`set.rs`, no `--project`), `config set` still creates that folder. This merge doesn't fix it.
+  report:
+    commits:
+    - hash: 0ca9f32e4
+      what: config set refuses unknown --project; failed task commands write no root config; smoke specs create their projects first
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T17:02:59.677987+00:00
+  author: claude
+  text: The open default.project case is filed as DEV-1100 (health, finding `project-autocreate:config-set-default-project`).
+- date: 2026-12-06T17:06:09.384545+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ac20a67f7c85e07486e9cbabac748285fed1c2ee3c855dc3e39202f6dd00f810f
 description: |-
@@ -35,6 +68,7 @@ description: |-
   Done: config set on an unknown project fails with a hint (create the project explicitly, e.g. a flag or a projects command), and a failed command writes no config.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: project-autocreate:config-set
 history:
@@ -96,3 +130,36 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1088"]}'
+- at: 2026-12-06T17:02:48.227470+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T17:02:48.723928+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1086","DEV-1089"]}'
+- at: 2026-12-06T17:02:56.664504+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1100"]}'
+- at: 2026-12-06T17:02:59.677987+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T17:03:07.286406+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-06T17:06:07.776017+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T17:06:09.384545+00:00
+  actor: automation
+  changes:
+  - field: comment_added

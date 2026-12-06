@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { expect as playwrightExpect, type Locator, type Page, type Route } from '@playwright/test';
 import fs from 'fs-extra';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +7,10 @@ import { parse } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
 import { withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
+
+// Playwright's 5 s default fails locator waits under full-suite load; 15 s
+// matches the smoke config's poll budget (DEV-781, DEV-1088).
+const expect = playwrightExpect.configure({ timeout: 15_000 });
 
 // DEV-61 durable browser coverage for typed reference kinds:
 // - managed attachments (`attachment` key) upload, view, download, and remove
@@ -212,7 +216,12 @@ async function addRepoFileReference(page: Page, repoPath: string): Promise<void>
     await dialog.waitFor({ state: 'hidden', timeout: 15_000 });
 }
 
-describe('UI reference kinds (DEV-61)', () => {
+// The panel sends an attachment removal after its Undo window
+// (view/composables/task-panel/useDeferredAttachmentRemoval.ts). The tests
+// fast-forward the page's clock past it instead of waiting it out (DEV-1088).
+const UNDO_WINDOW_MS = 6_000;
+
+describe.concurrent('UI reference kinds (DEV-61)', () => {
     it('manages a managed attachment end to end: upload, view, download, remove', async () => {
         const workspace = await SmokeWorkspace.create({ name: 'lotar-ref-kinds-' });
         try {
@@ -264,8 +273,10 @@ describe('UI reference kinds (DEV-61)', () => {
                     expect(download.status()).toBe(200);
                     expect((download.headers()['content-disposition'] ?? '').startsWith('attachment;')).toBe(true);
 
+                    await page.clock.install();
                     await panel.locator('.task-panel__attachments button[aria-label="Remove attachment"]').click();
                     await chip.waitFor({ state: 'detached', timeout: 15_000 });
+                    await page.clock.fastForward(UNDO_WINDOW_MS);
                     await expect.poll(() => fs.pathExists(blobPath), { timeout: 15_000 }).toBe(false);
                     // Detach proves out through typed membership on the parsed
                     // YAML (never a whole-file substring), and the DEV-60 audit
@@ -501,8 +512,10 @@ describe('UI reference kinds (DEV-61)', () => {
                     const fileRemoveCall = apiCalls.find((call) => call.path === '/api/tasks/references/file/remove');
                     expect(fileRemoveCall?.body).toMatchObject({ id: task.id, path: repoFile });
 
+                    await page.clock.install();
                     await panel.locator('.task-panel__attachments button[aria-label="Remove attachment"]').click();
                     await expect(chipNames).toHaveCount(0);
+                    await page.clock.fastForward(UNDO_WINDOW_MS);
                     await expect.poll(() => fs.pathExists(blobPath), { timeout: 15_000 }).toBe(false);
                     const preserved = await workspace.read(SCRATCH_FILE);
                     expect(preserved).toContain(ANCHOR_LINE_TEXT);

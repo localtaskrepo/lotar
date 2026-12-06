@@ -85,10 +85,10 @@ describe('Keyboard shortcuts and command palette (DEV-158)', () => {
                 await page.locator('body').click({ position: { x: 5, y: 5 } });
                 await page.keyboard.press('g');
                 await page.keyboard.press('t');
-                await page.waitForTimeout(300);
-                expect(new URL(page.url()).pathname).toBe('/preferences');
+                // The palette opens from a key pressed after g t, so g t has been handled by then.
                 await openPalette();
                 await input.waitFor({ state: 'visible' });
+                expect(new URL(page.url()).pathname).toBe('/preferences');
             });
         } finally {
             await server.stop();

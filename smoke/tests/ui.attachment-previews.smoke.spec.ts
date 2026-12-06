@@ -1,8 +1,12 @@
-import { expect } from '@playwright/test';
+import { expect as playwrightExpect } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
 import { withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
+
+// Playwright's 5 s default fails locator waits under full-suite load; 15 s
+// matches the smoke config's poll budget (DEV-781, DEV-1088).
+const expect = playwrightExpect.configure({ timeout: 15_000 });
 
 // DEV-204: image attachments show up as board card covers, list thumbnails,
 // calendar/hover previews and a task panel gallery, and the Attachments field

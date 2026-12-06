@@ -72,9 +72,8 @@ describe.concurrent('Board card sorting (DEV-180)', () => {
                     await direction.click();
                     await expect.poll(ids).toEqual(['SRT-3', 'SRT-1', 'SRT-2']);
 
-                    // Let the card move animation settle before capturing.
-                    await page.waitForTimeout(400);
-                    await page.screenshot({ path: path.join(artifacts, 'priority-asc.png') });
+                    // Disabled animations end the card move before the capture.
+                    await page.screenshot({ path: path.join(artifacts, 'priority-asc.png'), animations: 'disabled' });
                     await page.setViewportSize({ width: 390, height: 844 });
                     await page.screenshot({ path: path.join(artifacts, 'mobile.png') });
                     await page.setViewportSize({ width: 1280, height: 900 });

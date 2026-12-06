@@ -27,6 +27,8 @@ export interface LotarCommandOptions {
 
 export interface AddTaskOptions extends LotarCommandOptions {
     readonly args?: readonly string[];
+    /** How long the reported task's file may take to appear; 5 s by default. */
+    readonly fileTimeoutMs?: number;
 }
 
 export interface CreatedTask {
@@ -168,7 +170,8 @@ export class SmokeWorkspace {
         // reported task ID is accepted. Any other new task file appearing
         // while the expected path is missing is a mismatch and fails fast
         // instead of being adopted.
-        const deadline = Date.now() + 5_000;
+        const fileTimeoutMs = options.fileTimeoutMs ?? 5_000;
+        const deadline = Date.now() + fileTimeoutMs;
         while (!(await fs.pathExists(candidatePath))) {
             const nextFiles = await this.listTaskFiles();
             const unexpectedFiles = nextFiles.filter((file) => !existingFiles.has(file));
@@ -179,7 +182,7 @@ export class SmokeWorkspace {
             }
             if (Date.now() >= deadline) {
                 throw new Error(
-                    `Expected task file ${candidatePath} for reported task ${id} was not created within 5s\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+                    `Expected task file ${candidatePath} for reported task ${id} was not created within ${fileTimeoutMs} ms\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
                 );
             }
             await new Promise((resolve) => setTimeout(resolve, 50));

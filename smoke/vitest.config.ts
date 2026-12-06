@@ -5,31 +5,31 @@ import { configDefaults, defineConfig } from 'vitest/config';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Specs that wait on wall-clock budgets (DEV-785): each failed in a full run under
-// load and passed alone (DEV-750, DEV-751, DEV-755, DEV-775, DEV-781, DEV-785
-// review, DEV-811 merge, DEV-777 merge, DEV-829 merge, DEV-971 merge). They run in the `wall-clock` project after the parallel files finish,
-// one file at a time.
+// Specs that measure wall-clock time (DEV-785): each failed in a full run under
+// load and passed alone. They run in the `wall-clock` project after every other
+// file finished, one file at a time.
 // A spec that flakes under load joins this list instead of getting its own ticket
-// (AGENTS.md).
+// (AGENTS.md). DEV-1088 moved the browser specs that only flaked under load out
+// again: their causes are fixed, or they run in `load-sensitive`.
 const WALL_CLOCK_SPECS = [
     'tests/api.automation.smoke.spec.ts',
     'tests/api.review-policy.smoke.spec.ts',
     'tests/cli.automation.smoke.spec.ts',
     'tests/harness.agent-launcher.smoke.spec.ts',
-    'tests/ui.advanced.smoke.spec.ts',
     'tests/ui.agent-jobs.smoke.spec.ts',
-    'tests/ui.attachment-previews.smoke.spec.ts',
+    'tests/ui.relationships.smoke.spec.ts',
+];
+
+// Slow browser specs that hit their timeouts in full runs under load without a
+// cause in the spec (DEV-755, DEV-775, DEV-785, DEV-811). They run three at a
+// time after the parallel files, before the wall-clock ones (DEV-1088).
+const LOAD_SENSITIVE_SPECS = [
     'tests/ui.config-coverage.smoke.spec.ts',
     'tests/ui.dialogs.smoke.spec.ts',
     'tests/ui.filter-autocomplete.smoke.spec.ts',
-    'tests/ui.panel-safety.smoke.spec.ts',
-    'tests/ui.relationships.smoke.spec.ts',
     'tests/ui.sort-export.smoke.spec.ts',
     'tests/ui.sprints-responsive.smoke.spec.ts',
-    'tests/ui.sse-reactivity.smoke.spec.ts',
     'tests/ui.sync-scope.smoke.spec.ts',
-    'tests/ui.task-view.smoke.spec.ts',
-    'tests/ui.theming.smoke.spec.ts',
 ];
 
 export default defineConfig({
@@ -59,7 +59,16 @@ export default defineConfig({
                 test: {
                     name: 'parallel',
                     include: ['tests/**/*.smoke.spec.ts'],
-                    exclude: [...configDefaults.exclude, ...WALL_CLOCK_SPECS],
+                    exclude: [...configDefaults.exclude, ...LOAD_SENSITIVE_SPECS, ...WALL_CLOCK_SPECS],
+                },
+            },
+            {
+                extends: true,
+                test: {
+                    name: 'load-sensitive',
+                    include: LOAD_SENSITIVE_SPECS,
+                    maxWorkers: 3,
+                    sequence: { groupOrder: 1 },
                 },
             },
             {
@@ -68,7 +77,7 @@ export default defineConfig({
                     name: 'wall-clock',
                     include: WALL_CLOCK_SPECS,
                     fileParallelism: false,
-                    sequence: { groupOrder: 1 },
+                    sequence: { groupOrder: 2 },
                 },
             },
         ],

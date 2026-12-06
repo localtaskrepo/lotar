@@ -1,6 +1,6 @@
 import fs from 'fs-extra';
 import type { Page, Route } from '@playwright/test';
-import { describe, expect, it } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
@@ -24,7 +24,7 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
 // watcher-driven live convergence until the next event. REST-emitted SSE is
 // not affected. Pre-boot fixtures are seeded through the CLI before the server
 // starts; every mutation after the server is live uses the REST boundary.
-describe('UI DEV-65 query isolation and live convergence', () => {
+describe.concurrent('UI DEV-65 query isolation and live convergence', () => {
     interface SeedSpec {
         readonly project: string;
         readonly title: string;
@@ -96,7 +96,17 @@ describe('UI DEV-65 query isolation and live convergence', () => {
             /** Waits until at least `minTotal` list requests were observed and
              * none is still in flight (a pending response is not a hydration). */
             async settle(minTotal: number) {
-                await expect.poll(() => pending.size === 0 && urls.length >= minTotal, { timeout: 15_000 }).toBe(true);
+                // vi.waitFor, not expect.poll: the tests run concurrently and take `expect` from their context.
+                await vi.waitFor(
+                    () => {
+                        if (pending.size > 0 || urls.length < minTotal) {
+                            throw new Error(
+                                `${urls.length} list requests, ${pending.size} pending; want ${minTotal}, 0`,
+                            );
+                        }
+                    },
+                    { timeout: 15_000, interval: 50 },
+                );
             },
             /**
              * Waits for the next authoritative list refresh after an API
@@ -105,7 +115,12 @@ describe('UI DEV-65 query isolation and live convergence', () => {
              * passes, no manual refresh).
              */
             async waitForNextRequest(afterCount: number) {
-                await expect.poll(() => urls.length, { timeout: 15_000 }).toBeGreaterThan(afterCount);
+                await vi.waitFor(
+                    () => {
+                        if (urls.length <= afterCount) throw new Error(`no list request after the ${afterCount}th`);
+                    },
+                    { timeout: 15_000, interval: 50 },
+                );
                 await this.settle(urls.length);
             },
         };
@@ -144,7 +159,9 @@ describe('UI DEV-65 query isolation and live convergence', () => {
         return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     }
 
-    it('keeps a foreign-project task out of the active filtered view while it stays reachable via its own project', async () => {
+    it('keeps a foreign-project task out of the active filtered view while it stays reachable via its own project', async ({
+        expect,
+    }) => {
         const workspace = await SmokeWorkspace.create();
         try {
             // The CLI truncates project names to storage prefixes (FRESH ->
@@ -213,7 +230,7 @@ describe('UI DEV-65 query isolation and live convergence', () => {
         }
     });
 
-    it('rejects a late stale project query response after the filter switched', async () => {
+    it('rejects a late stale project query response after the filter switched', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
         try {
             const baseSeed = await seedTask(workspace, { project: 'BASE', title: 'Dev65 stale base anchor' });
@@ -330,7 +347,7 @@ describe('UI DEV-65 query isolation and live convergence', () => {
         }
     });
 
-    it('converges tag, assignee, and status filter membership after out-of-band edits', async () => {
+    it('converges tag, assignee, and status filter membership after out-of-band edits', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
         try {
             const keeper = await seedTask(workspace, {
@@ -443,7 +460,7 @@ describe('UI DEV-65 query isolation and live convergence', () => {
         }
     });
 
-    it('moves board cards in and out of a tag-filtered board without an Other partition', async () => {
+    it('moves board cards in and out of a tag-filtered board without an Other partition', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
         try {
             const keeper = await seedTask(workspace, {
@@ -532,7 +549,7 @@ describe('UI DEV-65 query isolation and live convergence', () => {
         }
     });
 
-    it('surfaces failed calendar query switches without stale rows and recovers via retry', async () => {
+    it('surfaces failed calendar query switches without stale rows and recovers via retry', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
         try {
             const today = localDateKey();

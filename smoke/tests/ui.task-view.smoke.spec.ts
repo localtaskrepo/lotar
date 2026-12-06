@@ -63,8 +63,13 @@ describe('DEV-239 large task view (actual backend/browser)', () => {
                         await toggle.click();
                         await expect.poll(async () => (await panelBox(page)).width).toBeGreaterThan(1200);
                         expect(await toggle.getAttribute('aria-pressed')).toBe('true');
-                        const large = await panelBox(page);
-                        expect(Math.abs(large.x - (1440 - large.x - large.width))).toBeLessThan(4);
+                        // Centered once the switch has finished moving it (19 px off under load, DEV-829).
+                        await expect
+                            .poll(async () => {
+                                const large = await panelBox(page);
+                                return Math.abs(large.x - (1440 - large.x - large.width));
+                            })
+                            .toBeLessThan(4);
                         await expect.poll(() => panel.getAttribute('class')).toContain('task-panel--split');
                         const details = await panel
                             .locator('.task-panel__group legend', { hasText: 'Details' })
@@ -96,7 +101,6 @@ describe('DEV-239 large task view (actual backend/browser)', () => {
                         await expect
                             .poll(() => sideColumn.locator('#task-panel-reporter-select').getAttribute('data-value'))
                             .toBe('Smoke');
-                        await page.waitForTimeout(300);
                         await page.screenshot({ path: path.join(ARTIFACTS, 'large-1440.png'), animations: 'disabled' });
 
                         // Narrower screens keep the large view in one column.
@@ -139,7 +143,6 @@ describe('DEV-239 large task view (actual backend/browser)', () => {
                         await page.goto(`${server.url}/?project=VIEW`, { waitUntil: 'domcontentloaded' });
                         await page.getByTestId('global-new-task').click();
                         await expect.poll(async () => (await panelBox(page)).width).toBeGreaterThan(1200);
-                        await page.waitForTimeout(300);
                         await page.screenshot({
                             path: path.join(ARTIFACTS, 'new-large-1440.png'),
                             animations: 'disabled',

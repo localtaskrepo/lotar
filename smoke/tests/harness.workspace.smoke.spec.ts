@@ -45,8 +45,8 @@ describe('smoke workspace helper contracts', () => {
         const startedAt = Date.now();
 
         try {
-            await expect(workspace.addTask('Never created task')).rejects.toThrow(
-                /WEB\/99\.yml .* was not created within 5s/s,
+            await expect(workspace.addTask('Never created task', { fileTimeoutMs: 200 })).rejects.toThrow(
+                /WEB\/99\.yml .* was not created within 200 ms/s,
             );
             expect(Date.now() - startedAt).toBeLessThan(30_000);
         } finally {

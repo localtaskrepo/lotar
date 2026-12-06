@@ -16,7 +16,10 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
 //
 // These specs exercise the real embedded UI against the real server; they
 // intentionally assert ZERO client requests for no-ops so they hold even
-// before/after any server-side durable no-op work lands.
+// before/after any server-side durable no-op work lands. A no-op is checked
+// right away, with no wait (DEV-1088): once its genuine counterpart has
+// persisted, the test expects exactly that one request, carrying the new
+// value, so a late no-op request still fails the test.
 
 interface TaskSnapshot {
     modified: string | null;
@@ -100,7 +103,6 @@ describe.concurrent('UI no-op mutations (DEV-102)', () => {
                     const posts = trackMutationPosts(page);
                     await card.dispatchEvent('dragstart');
                     await page.locator('.column[data-column-kind="status"][data-status="Todo"]').dispatchEvent('drop');
-                    await page.waitForTimeout(750);
                     expect(posts).toEqual([]);
 
                     const afterNoopFile = await fileState(file);
@@ -124,6 +126,9 @@ describe.concurrent('UI no-op mutations (DEV-102)', () => {
                             return ((await response.json()) as { data: { status: string } }).data.status;
                         })
                         .toBe('Doing');
+                    // Once the move persisted, a late no-op request would be a second POST.
+                    expect(posts).toHaveLength(1);
+                    expect(posts[0]!.body).toContain('Doing');
                 });
             } finally {
                 await server.stop();
@@ -185,7 +190,6 @@ describe.concurrent('UI no-op mutations (DEV-102)', () => {
                     expect(await statusSelect.inputValue()).toBe('Active');
                     await statusSelect.selectOption({ label: 'Active' });
 
-                    await page.waitForTimeout(750);
                     expect(posts).toEqual([]);
                     const afterNoopFile = await fileState(file);
                     expect(afterNoopFile.bytes).toBe(beforeFile.bytes);
@@ -200,6 +204,9 @@ describe.concurrent('UI no-op mutations (DEV-102)', () => {
                     await expect
                         .poll(() => workspace.readTaskYaml(seeded.id), { timeout: 10_000 })
                         .toContain('product: Edited');
+                    // Once the edit persisted, a late no-op request would be a second POST.
+                    expect(posts).toHaveLength(1);
+                    expect(posts[0]!.body).toContain('Edited');
                 });
             } finally {
                 await server.stop();
@@ -240,7 +247,6 @@ describe.concurrent('UI no-op mutations (DEV-102)', () => {
                         `[data-sprint-id="1"] tr.task-row[data-task-id="${task.id}"]`,
                         '[data-sprint-id="1"]',
                     );
-                    await page.waitForTimeout(750);
                     expect(posts).toEqual([]);
                     expect(await fileState(taskFile)).toEqual(beforeTaskFile);
                     expect(await fileState(sprintOne)).toEqual(beforeSprintOne);
@@ -258,6 +264,7 @@ describe.concurrent('UI no-op mutations (DEV-102)', () => {
                     await page.waitForSelector(`[data-sprint-id="2"] tr.task-row[data-task-id="${task.id}"]`, {
                         timeout: 10_000,
                     });
+                    expect(posts.map((p) => p.path).sort()).toEqual(['/api/sprints/add', '/api/sprints/remove']);
                     const sprintTwoRaw = await fs.readFile(path.join(workspace.tasksDir, '@sprints', '2.yml'), 'utf8');
                     expect(sprintTwoRaw).toContain(task.id);
                     const sprintOneAfter = await fs.readFile(sprintOne, 'utf8');

@@ -21,6 +21,52 @@ const PAGES = [
     '/preferences',
 ];
 
+interface HeaderReport {
+    titleTop: number;
+    controlTop: number | null;
+    heights: number[];
+    labelColors: string[];
+    outside: number;
+}
+
+/** Runs in the page: where the header's title and controls sit. */
+function measureHeader(): HeaderReport {
+    const header = document.querySelector('.app-page-header')!;
+    const box = header.getBoundingClientRect();
+    const title = header.querySelector('.app-page-header__title')!.getBoundingClientRect();
+    const firstControl = header.querySelector('.app-page-header__controls > *');
+    const controls = [
+        ...document.querySelectorAll(
+            '.filter-bar__actions select, .filter-bar__actions button, .app-page-header__toolbar select, .app-page-header__toolbar button',
+        ),
+    ] as HTMLElement[];
+    const outside = [...document.querySelectorAll('.app-page-header *, .filter-bar__actions *')].filter((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && (rect.left < box.left - 1 || rect.right > box.right + 1);
+    });
+    return {
+        titleTop: Math.round(title.top),
+        controlTop: firstControl ? Math.round(firstControl.getBoundingClientRect().top) : null,
+        heights: [...new Set(controls.map((el) => Math.round(el.getBoundingClientRect().height)))],
+        labelColors: [
+            ...new Set([...document.querySelectorAll('.toolbar-field__label')].map((el) => getComputedStyle(el).color)),
+        ],
+        outside: outside.length,
+    };
+}
+
+/** What breaks the shared header's rules at this width; empty when it holds. */
+function headerProblems(report: HeaderReport, width: number): string[] {
+    const problems: string[] = [];
+    if (report.outside !== 0) problems.push(`overflow: ${report.outside}`);
+    if (!report.heights.every((h) => h === 36)) problems.push(`heights ${report.heights.join(',')}`);
+    if (report.labelColors.length > 1) problems.push(`label colours ${report.labelColors.join(', ')}`);
+    if (width > 640 && report.controlTop !== null && report.controlTop !== report.titleTop) {
+        problems.push(`control alignment ${report.controlTop} vs ${report.titleTop}`);
+    }
+    return problems;
+}
+
 describe.concurrent('Shared page header layout (DEV-186)', () => {
     for (const width of [1280, 390]) {
         it(`keeps header controls aligned and contained at ${width}px`, async ({ expect }) => {
@@ -34,50 +80,13 @@ describe.concurrent('Shared page header layout (DEV-186)', () => {
                         for (const path of PAGES) {
                             await page.goto(`${server.url}${path}`);
                             await page.locator('.app-page-header__title').waitFor();
-                            await page.waitForLoadState('networkidle');
-                            const report = await page.evaluate(() => {
-                                const header = document.querySelector('.app-page-header')!;
-                                const box = header.getBoundingClientRect();
-                                const title = header.querySelector('.app-page-header__title')!.getBoundingClientRect();
-                                const firstControl = header.querySelector('.app-page-header__controls > *');
-                                const controls = [
-                                    ...document.querySelectorAll(
-                                        '.filter-bar__actions select, .filter-bar__actions button, .app-page-header__toolbar select, .app-page-header__toolbar button',
-                                    ),
-                                ] as HTMLElement[];
-                                const outside = [
-                                    ...document.querySelectorAll('.app-page-header *, .filter-bar__actions *'),
-                                ].filter((el) => {
-                                    const rect = el.getBoundingClientRect();
-                                    return rect.width > 0 && (rect.left < box.left - 1 || rect.right > box.right + 1);
-                                });
-                                return {
-                                    titleTop: Math.round(title.top),
-                                    controlTop: firstControl
-                                        ? Math.round(firstControl.getBoundingClientRect().top)
-                                        : null,
-                                    heights: [
-                                        ...new Set(controls.map((el) => Math.round(el.getBoundingClientRect().height))),
-                                    ],
-                                    labelColors: [
-                                        ...new Set(
-                                            [...document.querySelectorAll('.toolbar-field__label')].map(
-                                                (el) => getComputedStyle(el).color,
-                                            ),
-                                        ),
-                                    ],
-                                    outside: outside.length,
-                                };
-                            });
-                            expect(report.outside, `${path} overflow`).toBe(0);
-                            expect(
-                                report.heights.every((h) => h === 36),
-                                `${path} heights ${report.heights.join(',')}`,
-                            ).toBe(true);
-                            expect(report.labelColors.length, `${path} label colours`).toBeLessThanOrEqual(1);
-                            if (width > 640 && report.controlTop !== null) {
-                                expect(report.controlTop, `${path} control alignment`).toBe(report.titleTop);
-                            }
+                            // The header's data loads after the title: poll until the layout holds, no
+                            // network-idle wait (DEV-1088).
+                            await expect
+                                .poll(async () => headerProblems(await page.evaluate(measureHeader), width), {
+                                    message: path,
+                                })
+                                .toEqual([]);
                         }
                     });
                 } finally {
