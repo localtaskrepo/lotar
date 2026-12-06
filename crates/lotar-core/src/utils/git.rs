@@ -142,13 +142,21 @@ impl GitCommand {
 /// covers the output as well: a command that exits while a process it started
 /// keeps stdout or stderr open has not finished.
 pub fn output_within(command: &mut Command, timeout: Duration) -> std::io::Result<Output> {
+    let deadline = Instant::now() + timeout;
+    output_until(command, timeout, || Instant::now() >= deadline)
+}
+
+/// [`output_within`] with the clock passed in: `expired` answers whether
+/// `timeout` has passed, so a test decides when it does instead of racing a
+/// real timer under load (DEV-1087). `timeout` only names the limit in the
+/// error.
+fn output_until(command: &mut Command, timeout: Duration, mut expired: impl FnMut() -> bool) -> std::io::Result<Output> {
     check_no_storage_lock_for(command);
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = spawn_in_process_group(command)?;
     let stdout = drain(child.stdout.take());
     let stderr = drain(child.stderr.take());
-    let deadline = Instant::now() + timeout;
-    let result = collect_until(&mut child, &stdout, &stderr, deadline);
+    let result = collect_until(&mut child, &stdout, &stderr, &mut expired);
     if !matches!(result, Ok(Some(_))) {
         kill_process_group(&mut child);
     }
@@ -172,22 +180,36 @@ fn drain<R: std::io::Read + Send + 'static>(pipe: Option<R>) -> Receiver<Vec<u8>
     receiver
 }
 
-/// The child's exit status and complete output, or `None` when `deadline`
-/// passes first.
-fn collect_until(child: &mut Child, stdout: &Receiver<Vec<u8>>, stderr: &Receiver<Vec<u8>>, deadline: Instant) -> std::io::Result<Option<Output>> {
+/// How often [`collect_until`] looks at the child and asks its clock.
+const POLL: Duration = Duration::from_millis(10);
+
+/// The child's exit status and complete output, or `None` when `expired`
+/// says the timeout passed first.
+fn collect_until(
+    child: &mut Child,
+    stdout: &Receiver<Vec<u8>>,
+    stderr: &Receiver<Vec<u8>>,
+    expired: &mut impl FnMut() -> bool,
+) -> std::io::Result<Option<Output>> {
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break status;
         }
-        if Instant::now() >= deadline {
+        if expired() {
             return Ok(None);
         }
-        std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(POLL);
     };
-    let until_deadline = |pipe: &Receiver<Vec<u8>>| pipe.recv_timeout(deadline.saturating_duration_since(Instant::now())).ok();
-    let (Some(stdout), Some(stderr)) = (until_deadline(stdout), until_deadline(stderr)) else {
-        return Ok(None);
+    let mut until_expired = |pipe: &Receiver<Vec<u8>>| loop {
+        match pipe.recv_timeout(POLL) {
+            Ok(bytes) => return Some(bytes),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return None,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) if expired() => return None,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+        }
     };
+    let Some(stdout) = until_expired(stdout) else { return Ok(None) };
+    let Some(stderr) = until_expired(stderr) else { return Ok(None) };
     Ok(Some(Output { status, stdout, stderr }))
 }
 
@@ -561,9 +583,20 @@ mod routing_tests {
 
 #[cfg(all(test, unix))]
 mod timeout_tests {
-    use super::output_within;
+    use super::{output_until, output_within};
+    use std::path::Path;
     use std::process::Command;
     use std::time::{Duration, Instant};
+
+    /// The limit the fake clocks below name in their errors; no test waits on it.
+    const LIMIT: Duration = Duration::from_secs(1);
+
+    /// A clock whose timeout passes once the stub wrote `marker`, so the
+    /// timeout never fires before the stub started what must be killed, at
+    /// any load (DEV-1087).
+    fn expires_once(marker: &Path) -> impl FnMut() -> bool + '_ {
+        move || marker.exists()
+    }
 
     /// A command that hangs is stopped with its children and answers with an
     /// error instead of blocking the caller (DEV-466).
@@ -572,35 +605,35 @@ mod timeout_tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let pid_file = dir.path().join("pid");
         let mut command = Command::new("sh");
-        command.arg("-c").arg(format!("sleep 600 & echo $! > {}; wait", pid_file.display()));
-        let started = Instant::now();
-        let error = output_within(&mut command, Duration::from_millis(300)).expect_err("hanging command must time out");
+        command.arg("-c").arg(format!("sleep 600 & echo $! > {0}.tmp && mv {0}.tmp {0}; wait", pid_file.display()));
+        let error = output_until(&mut command, LIMIT, expires_once(&pid_file)).expect_err("hanging command must time out");
         assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
-        assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
         let pid = std::fs::read_to_string(&pid_file).expect("pid file");
         assert!(stops_running(pid.trim()), "the hanging child {pid} is still running");
     }
 
     /// A command that exits while a process it started still holds its output
     /// open: collecting the output must stop at the timeout too (DEV-466).
+    /// The child names itself only after its parent was reaped, so the clock
+    /// expires while the output is being collected, not before (DEV-1087).
     #[test]
     fn child_holding_the_output_open_is_killed_at_the_timeout() {
         let dir = tempfile::tempdir().expect("temp dir");
         let pid_file = dir.path().join("pid");
+        let child = format!("while kill -0 $0 2>/dev/null; do sleep 0.01; done; echo $$ > {0}.tmp && mv {0}.tmp {0}; exec sleep 600", pid_file.display());
         let mut command = Command::new("sh");
-        command.arg("-c").arg(format!("sleep 30 & echo $! > {}; exit 0", pid_file.display()));
-        let started = Instant::now();
-        let error = output_within(&mut command, Duration::from_millis(300)).expect_err("open output must time out");
+        command.arg("-c").arg("sh -c \"$1\" $$ & exit 0").arg("stub").arg(child);
+        let error = output_until(&mut command, LIMIT, expires_once(&pid_file)).expect_err("open output must time out");
         assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
-        assert!(started.elapsed() < Duration::from_secs(2), "took {:?}", started.elapsed());
         let pid = std::fs::read_to_string(&pid_file).expect("pid file");
         assert!(stops_running(pid.trim()), "the child {pid} holding the output is still running");
     }
 
-    /// Whether `pid` is gone or a zombie within a few seconds. A killed child
-    /// stays in the process table until its new parent reaps it (DEV-654).
+    /// Whether `pid` is gone or a zombie. A killed child stays in the process
+    /// table until its new parent reaps it (DEV-654). The minute is a ceiling
+    /// for a loaded machine, not a budget: a killed child is gone at once.
     fn stops_running(pid: &str) -> bool {
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(60);
         loop {
             let ps = Command::new("ps").args(["-o", "stat=", "-p", pid]).output().expect("ps");
             if !ps.status.success() || String::from_utf8_lossy(&ps.stdout).trim_start().starts_with('Z') {
@@ -620,7 +653,6 @@ mod timeout_tests {
     fn git_blocked_on_its_config_times_out() {
         let dir = tempfile::tempdir().expect("temp dir");
         assert!(Command::new("mkfifo").arg(dir.path().join(".gitconfig")).status().expect("mkfifo").success());
-        let started = Instant::now();
         let error = super::git_command(dir.path())
             .env("HOME", dir.path())
             .env("XDG_CONFIG_HOME", dir.path().join("xdg"))
@@ -629,7 +661,6 @@ mod timeout_tests {
             .output()
             .expect_err("git must time out");
         assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
-        assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
     }
 
     /// Subcommands that run hooks or transfers get the long limit; the rest

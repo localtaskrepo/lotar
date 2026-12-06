@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T19:49:41.997678+00:00
-modified: 2026-12-06T12:00:47.794818+00:00
+modified: 2026-12-06T12:21:08.470419+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-1076
   - DEV-1078
@@ -179,6 +181,29 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-06T12:16:53.620890+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `c977024b9` on `main`, after a fix for a clash with DEV-1076 on main.
+
+    - **Why the merge failed:** DEV-1076 (on main) keeps every merge job queued while the check lock is taken. A merge whose checks run on CI waited there too, so `a_check_on_ci_takes_no_check_lock` stayed `queued` (also alone).
+    - **Fix:** new `AgentJobService::merge_takes_check_lock` (`agent_job_service.rs`): a merge whose project has `agent.merge.ci` skips that wait, at all four places (start, waiting reason, worker, queue worker). In the queue such a merge doesn't count as a lock-taking merge (`takes_check_lock` in `agent_queue_service.rs`). Its local checks still take the lock inside the job. Amended into the ticket's commit.
+    - **Checks (rebased commit, check lock held):** `lint:agent` passed, `test:agent` passed (2929/2929 Rust), `smoke` passed.
+    - Fast-forwarded the main checkout, amended its `.tasks` changes into the commit, ran `lotar trust` (`.tasks/config.yml` changed): Trusted. Pushed `528f5182b..c977024b9`.
+  report:
+    commits:
+    - hash: c977024b9
+      what: DEV-1079 Merge checks on GitHub Actions (with the queue fix below)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T12:21:08.470419+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5702a44688e1c4c2beca68311c8df07703c9059566e823367927fe620f6ec643
@@ -195,8 +220,7 @@ description: |-
   - [ ] The merge comment names the CI run URL and its duration. Docs (docs/help/agent.md, Merge checks) and tests cover it.
   - [ ] Other repos are unchanged unless their config opts in (the standards repos are private: their minutes are metered, owner to decide).
 tags:
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-12-05T19:49:43.958883+00:00
   actor: claude
@@ -391,6 +415,25 @@ history:
     old: review-returned, review-returned-twice, review-passed
     new: review-returned, review-returned-twice
 - at: 2026-12-06T12:00:47.794818+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T12:16:53.620890+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T12:17:00.300161+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: live-pending
+- at: 2026-12-06T12:21:06.854419+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T12:21:08.470419+00:00
   actor: automation
   changes:
   - field: comment_added

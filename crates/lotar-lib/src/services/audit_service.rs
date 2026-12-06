@@ -1330,6 +1330,8 @@ mod blob_batch_tests {
         let blobs = BlobBatch::spawn_within(&mut command, Duration::from_millis(300)).expect("spawn");
         // The timeout counts per read, so a slow start under load must not
         // race it: wait until the stub has written its child's pid (DEV-773).
+        // From then on the stub never answers, so the 300 ms read timeout
+        // fires at any load and no wall-clock budget is asserted (DEV-1087).
         let waiting = Instant::now();
         while !pid_file.exists() {
             assert!(waiting.elapsed() < Duration::from_secs(60), "the stub never wrote its pid file");
@@ -1343,14 +1345,28 @@ mod blob_batch_tests {
             message: "m".to_string(),
             files: vec![PathBuf::from(".tasks/DEV/1.yml")],
         };
-        let started = Instant::now();
         let error = AuditService::build_tracked_activity_feed(dir.path(), Path::new(".tasks"), vec![commit], None, Some(blobs))
             .expect_err("a hanging cat-file must fail the feed");
         assert!(error.contains("did not finish"), "{error}");
-        assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
         let pid = std::fs::read_to_string(&pid_file).expect("pid file");
-        let alive = Command::new("kill").arg("-0").arg(pid.trim()).status().expect("kill -0");
-        assert!(!alive.success(), "the hanging child {pid} is still running");
+        assert!(stops_running(pid.trim()), "the hanging child {pid} is still running");
+    }
+
+    /// Whether `pid` is gone or a zombie: `kill -0` also finds a killed child
+    /// its new parent has not reaped yet (DEV-654, DEV-1087). The minute is a
+    /// ceiling for a loaded machine, not a budget.
+    fn stops_running(pid: &str) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        loop {
+            let ps = Command::new("ps").args(["-o", "stat=", "-p", pid]).output().expect("ps");
+            if !ps.status.success() || String::from_utf8_lossy(&ps.stdout).trim_start().starts_with('Z') {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     /// A healthy batch process ends on its own when the feed is done: its
