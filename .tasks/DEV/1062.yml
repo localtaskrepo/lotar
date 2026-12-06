@@ -1,11 +1,11 @@
 title: 'Epics: a child''s agent job prompt includes the epic''s description and goal'
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-05T12:48:21.165845+00:00
-modified: 2026-12-06T20:15:19.242292+00:00
+modified: 2026-12-06T20:24:44.074023+00:00
 relationships:
   related:
   - DEV-997
@@ -105,6 +105,14 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47694983212, on `92dd14b497ac` before a clean rebase'
+- date: 2026-12-06T20:23:50.882641+00:00
+  author: triage
+  text: |-
+    Nothing to retry: the work is merged into `main`, so the open question in #3 is moot. Close this ticket as Done.
+
+    - Comment #5: `agent/DEV-1062` fast-forwarded into `main` (`5afa056c2`), CI passed (lint:agent, test:agent, smoke).
+    - `main` has the epic section (`EPIC_DESCRIPTION_CHARS = 2000` in `crates/lotar-agent/src/services/agent_job_service.rs`, test for the cut) and `docs/help/agent.md`.
+    - Done criteria met: title, bounded description, siblings; tests for size bound and missing parent (#4).
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A852d6d223957c28fcdefee337b600e39dd4d875d0b7722d4236a9533021f94d6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeda9c8ef8ae8a914103bee44826b8fdf2bbc67a061a737dbf86c5d698a8a1fc6
@@ -213,3 +221,19 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-997"]}'
+- at: 2026-12-06T20:23:50.882641+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:24:16.282249+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T20:24:44.074023+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo

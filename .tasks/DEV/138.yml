@@ -5,7 +5,7 @@ type: Feature
 reporter: mallox
 assignee: '@merge'
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-12-06T20:14:44.593904+00:00
+modified: 2026-12-06T20:23:56.802321+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1183,11 +1183,46 @@ comments:
       - `target/debug/lotar --tasks-dir <wt>/.tasks verify --staged`: exit 0 (55 errors, all pre-existing, 0 blocking), `git status` clean
     - **Not rerun:** smoke and the full suites; the merge runs them. The smoke flake is [DEV-1058](https://lotar.pyxzl.net/task/DEV-1058), which the owner accepted for this landing (INBOX-2798)
     - **Findings:** none new. [DEV-1056](https://lotar.pyxzl.net/task/DEV-1056) is already filed
+- date: 2026-12-06T20:23:55.941754+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-138` is in `main`.
+
+    - Rebased `agent/DEV-138` onto `main` (`9e4f0ad5bc04`): `4d5f86f4bbee`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `4d5f86f4bbee`: https://github.com/localtaskrepo/lotar/actions/runs/47696463126
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-138` onto `main` (`7e8946ff62b1`): `9fa7e1e4ca9a`
+    - The CI run passed on `4d5f86f4bbee`, and the rebase onto `main` was clean: `9fa7e1e4ca9a` landed without a new run
+    - Fast-forwarded `main` to `9fa7e1e4ca9a`
+    - Amended the pending `.tasks` changes into the merged commit: `49f206e8658a`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 177f981a8
+      what: 'DEV-1105 QA on main skips jobs for changes whose own run was cancelled: a green run can leave commits unchecked'
+    - hash: 7e8946ff6
+      what: DEV-1063 Changes the agent left uncommitted on dyson
+    - hash: ca6442435
+      what: DEV-138 Add unified read-only repository verification and pre-commit integration
+    - hash: 49f206e86
+      what: 'DEV-138 verify --staged: name files by their real path, so HEAD''s broken config stays pre-existing'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47696463126, on `4d5f86f4bbee` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47696463126, on `4d5f86f4bbee` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47696463126, on `4d5f86f4bbee` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72c74e3dfc56829617a64085b3f13422478c82eb66fcab63705def8a1f6a476d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59ef7645a23b354f3657b8cde3a7cfafe2631855bc1701637e0281ae8f70330b
 description: Requested alongside DEV-15/DEV-8/DEV-9. No top-level verify/validate command exists; config validate and scan --dry-run are separate. Implement one hook-friendly verification command reusing shared dependency integrity, global/all relevant project configuration validation, and scanner consistency checks. Deterministic JSON/text findings and exit 0 for clean, nonzero for blocking findings or execution failure; define warning policy and scanner fail-on-findings semantics rather than parsing preview text. Verification must never repair relationships, create tasks, rewrite source/configuration, stage/stash/checkout files or change Git config. Explicitly define working-tree versus staged/index validation and partial staging/cross-project target semantics; modified-only scanning is not staged validation. Replace or separate current .githooks/pre-commit mutating stash/fmt/add/checkout workflow with read-only validation and use the unified gate in this project. Existing local core.hooksPath=.githooks is not new authorization to install/change Git config. Test clean/failing exits, unreadable/corrupt/incomplete inputs, and exact no-write/index/config/stash invariants including partially staged files. Keep hook installation permission-gated. DEV-15 supplies dependency checker; ordinary scan writes and dry-run findings currently exit zero, so existing commands alone are not a complete pre-commit gate.
+tags:
+- live-pending
 history:
 - at: 2026-10-23T00:02:51.786860+00:00
   actor: mallox
@@ -2523,3 +2558,13 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-06T20:23:55.941754+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:23:56.802321+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

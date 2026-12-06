@@ -171,3 +171,40 @@ fn a_child_named_only_by_its_parent_counts_and_blocks_the_close() {
     ok(dir, &["status", "EP-12", "Done"]);
     assert_eq!(show(dir, "EP-11")["status"], "Done");
 }
+
+/// DEV-1067: a close the epic's update refuses (here its project folder is
+/// read-only) keeps the child's change, warns on stderr and writes no
+/// comment on the epic.
+#[cfg(unix)]
+#[test]
+fn a_refused_close_keeps_the_childs_change_and_warns() {
+    use std::os::unix::fs::PermissionsExt;
+
+    /// Makes the folder writable again, also when an assertion fails, so the
+    /// temporary workspace can be removed.
+    struct Writable<'a>(&'a Path);
+    impl Drop for Writable<'_> {
+        fn drop(&mut self) {
+            let _ = std::fs::set_permissions(self.0, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+
+    let tmp = workspace();
+    let dir = tmp.path();
+    let op = dir.join(".tasks/OP");
+    std::fs::create_dir_all(&op).unwrap();
+    std::fs::write(
+        op.join("1.yml"),
+        "title: Launch\nstatus: Todo\npriority: Medium\ntype: Epic\ncreated: 2026-11-01T00:00:00Z\nrelationships:\n  children: [EP-7]\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&op, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let _restore = Writable(&op);
+
+    let out = ok(dir, &["status", "EP-7", "Done"]);
+    assert!(out.contains("[lotar][warn] OP-1: Could not set OP-1 to Done"), "{out}");
+    assert_eq!(show(dir, "EP-7")["status"], "Done");
+    let epic = show(dir, "OP-1");
+    assert_eq!(epic["status"], "Todo");
+    assert!(comments(&epic).is_empty(), "{epic}");
+}

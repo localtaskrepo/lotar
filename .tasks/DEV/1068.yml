@@ -1,16 +1,60 @@
 title: 'Board Group by Parent: lanes miss children listed only on the parent, and show a bare ID when the parent isn''t loaded'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T13:29:53.178968+00:00
-modified: 2026-12-06T20:22:43.870778+00:00
+modified: 2026-12-06T20:26:49.426495+00:00
 relationships:
   related:
   - DEV-1061
+comments:
+- date: 2026-12-06T20:26:36.352409+00:00
+  author: claude
+  text: |-
+    Group by Parent now puts children listed only on the parent in its lane and names hidden parents `<ID> <title>`.
+
+    - `view/pages/Board.vue`: `parentKeysFor` takes the card's own `parent`; without one, every loaded task whose `children` names it (deleted tasks skipped).
+    - A parent lane whose task isn't loaded gets one `store.fetchOne`; it lands in the entity map only, not in the board's rows. A failed fetch leaves the bare `<ID>`, no retry.
+    - Done when now says which wins (own `parent`) and what a failed fetch does.
+    - Tests in `view/__tests__/Board.spec.ts`: children-list lane plus own-parent precedence, hidden parent fetched once with its title, failed fetch keeps the ID.
+    - `docs/help/serve.md` describes the Parent grouping.
+    - Screenshots (scratch project, `reciprocal_relationships: false`, filter `Pay` hides the epic): before `DEV-1068-before-{light,dark}-{1920,1440,390}.png` shows a bare `SHOP-1` lane and SHOP-2/3 in `(none)`; after `DEV-1068-after-*.png` shows one `SHOP-1 Checkout epic` lane holding all three.
+    - No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: 74ecca0d7
+      what: Parent lanes take children listed on the parent; hidden parents fetched for the heading
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/Board
+      result: passed
+      reason: 77 tests; the 3 new ones fail on the old Board.vue
+    - command: browser screenshots before/after, light/dark, 1920/1440/390
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it (DEV-797)
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4493631e5ad8fe8137752ceeea4c0f73fa0bafeddfafcee7e29617b32f2fd32a
+- attachment: DEV-1068-after-dark-1440.71527c08af97dfdaa609f14aaed3548c.png
+- attachment: DEV-1068-after-dark-1920.8033e2baf896f09957ab971d0eeb3662.png
+- attachment: DEV-1068-after-dark-390.c31b655412561cf31b265da60da14719.png
+- attachment: DEV-1068-after-light-1440.461adb1c55174586cb0e72fd3724eae9.png
+- attachment: DEV-1068-after-light-1920.a620814734c9f9fbcf7e6b6b3bcc7ec9.png
+- attachment: DEV-1068-after-light-390.a38c344bcb0835609ad9fb495e3f21e6.png
+- attachment: DEV-1068-before-dark-1440.70faddff29dcfe31efee9500cb57a837.png
+- attachment: DEV-1068-before-dark-1920.c6df61b3939765307e9d2b73079e7b53.png
+- attachment: DEV-1068-before-dark-390.1cfa4890f3351637f5c3222b0e128abe.png
+- attachment: DEV-1068-before-light-1440.2d256dfe6a5b289b1b731de6f364d4e9.png
+- attachment: DEV-1068-before-light-1920.7101bc5417b259f4da7838083341a9ed.png
+- attachment: DEV-1068-before-light-390.597a74dc5ab4349132b53c0d71df3cf1.png
 description: |-
   Found in the review of DEV-1061. `view/pages/Board.vue:1091` groups a card by its own `relationships.parent` only. With `auto.reciprocal_relationships: false`, a child that only its parent's `children` list names goes to `(none)`, but `parent:` and the epic close do find it. `groupLabel` (`view/pages/Board.vue:1131`) takes the title from the loaded tasks, so when a filter hides the parent, its lane heading is only `<ID>`. The ticket asks for `<ID> <title>`.
 
@@ -59,3 +103,76 @@ history:
       - [ ] A parent lane's heading is `<ID> <title>` even when the board's filter hides the parent (for example, read the title from the children's data or fetch it).
       - [ ] A parent the board must fetch is fetched once per board; when the fetch fails or finds nothing, the heading stays `<ID>` and the board keeps working.
       - [ ] `view/__tests__/Board.spec.ts` covers both cases.
+- at: 2026-12-06T20:26:24.181913+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-after-dark-1440.71527c08af97dfdaa609f14aaed3548c.png
+- at: 2026-12-06T20:26:24.252856+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-after-dark-1920.8033e2baf896f09957ab971d0eeb3662.png
+- at: 2026-12-06T20:26:24.319762+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-after-dark-390.c31b655412561cf31b265da60da14719.png
+- at: 2026-12-06T20:26:24.382055+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-after-light-1440.461adb1c55174586cb0e72fd3724eae9.png
+- at: 2026-12-06T20:26:24.443043+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-after-light-1920.a620814734c9f9fbcf7e6b6b3bcc7ec9.png
+- at: 2026-12-06T20:26:24.505687+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-after-light-390.a38c344bcb0835609ad9fb495e3f21e6.png
+- at: 2026-12-06T20:26:24.570469+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-before-dark-1440.70faddff29dcfe31efee9500cb57a837.png
+- at: 2026-12-06T20:26:24.637529+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-before-dark-1920.c6df61b3939765307e9d2b73079e7b53.png
+- at: 2026-12-06T20:26:24.706660+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-before-dark-390.1cfa4890f3351637f5c3222b0e128abe.png
+- at: 2026-12-06T20:26:24.772410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-before-light-1440.2d256dfe6a5b289b1b731de6f364d4e9.png
+- at: 2026-12-06T20:26:24.843737+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-before-light-1920.7101bc5417b259f4da7838083341a9ed.png
+- at: 2026-12-06T20:26:24.909637+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1068-before-light-390.597a74dc5ab4349132b53c0d71df3cf1.png
+- at: 2026-12-06T20:26:36.352409+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:26:49.426495+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

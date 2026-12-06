@@ -1,11 +1,11 @@
 title: Tests write projects into the lotar checkout's own .tasks (SAN, a tmp.* project)
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-05T06:27:28.599108+00:00
-modified: 2026-12-06T20:09:29.847726+00:00
+modified: 2026-12-06T20:26:36.393349+00:00
 comments:
 - date: 2026-12-06T19:57:13.664986+00:00
   author: automation
@@ -95,6 +95,15 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47694979848'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-06T20:26:19.575498+00:00
+  author: triage
+  text: |-
+    Answered already: the fix is merged, so no retry is needed (triage, INBOX-2904).
+
+    - Comment #5 (after the question in #4): `agent/DEV-1050` is in `main` as `012535dc1`, rebased from `090b2deaf`
+    - Its checks `lint:agent`, `test:agent`, `smoke` passed on CI; the finding check no longer lists `[test-leak:tasks-dir]`
+    - Done criteria met: guard in `scripts/rust-test-runner.mjs` fails a run that adds a `.tasks` project folder or changes a config
+    - Please close the ticket as Done
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aa9fffdf14398fddf83f7f2bdb471b954eed02ceaa95cd5066fc18959d64ce781
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8fed8832a3fa9ae9994dd9d66de418ac8438f8441bb0e59c9652157921d922
@@ -201,3 +210,19 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T20:26:19.575498+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:26:32.380666+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T20:26:36.393349+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo

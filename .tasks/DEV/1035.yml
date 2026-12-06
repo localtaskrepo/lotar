@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-04T14:24:34.014434+00:00
-modified: 2026-12-05T14:34:10.838925+00:00
+modified: 2026-12-06T20:27:34.924171+00:00
 relationships:
   related:
   - DEV-1001
@@ -85,8 +85,36 @@ comments:
     - Reran: `npm ci` (ok), `npx vitest run view/__tests__/insightsMetrics.spec.ts` (23 passed), and `cargo nextest run -p lotar-tasks -p lotar-lib -p lotar-core` filtered to relationship_repair, comment, history and activity tests (133 passed). Not run: full suites and smoke, which the merge runs.
     - Not UI work: no page changes, so no screenshots needed.
     - Instruction changes: none, so STD-390 doesn't apply.
+- date: 2026-12-06T20:27:23.181360+00:00
+  author: claude
+  text: |-
+    Fixed: comments show in the activity feed again, from the comments list instead of history markers.
+
+    - Review read HEAD `4c41373e5` (its line numbers match), so I fixed the finding.
+    - `audit_service.rs` `activity_entries`: both feed builders (`build_tracked_activity_feed`, `build_untracked_activity_feed`) now use the task's history without `comment_added` markers, plus one `comment_added` change per comment at the comment's `date` and `author`. Drawer shows "Comment" as before.
+    - Repaired and unrepaired files give the same entries, so the repair replays nothing and nothing counts twice. The earlier `history_signature` marker filter is no longer needed and is back to main's version.
+    - Tests: unit `comments_are_activity_without_history_markers` (repair replays nothing; a new comment is the only new entry, kind `comment`, right author); integration `dev1035_comment_feed_test.rs`: a comment-only commit shows in the tracked feed, a comment in the untracked feed. Both integration tests fail without the fix.
+    - Amended signed commit `809a3b3ae`. No `small-diff` tag to remove (diff is 291+/59-).
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 809a3b3ae
+      what: drop comment_added markers; feed takes comments from the comments list
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --lib -E 'test(comments_are_activity) | test(history_compaction)'
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(dev1035) | test(dev292) | test(audit) | test(activity) | test(comment)'
+      result: passed
+      reason: 105 tests
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again; after merge and release, run the repair on DEV and post sizes
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a4c0e7216776f90444a0b445e1a839b3dc7d4082d817b7749dbd8800df89623
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b603ad8c94896cc17c9a616050b7cc609535479bd366a93f5358920c4689166
 description: |-
   Ticket files keep growing until the commit gate refuses them (QIS-280, STD-512). Ravi asked on 2026-12-03 whether lotar could compress what a ticket records: "It's not always relevant to get each individual time stamp, I think some operations and notes could possibly combined to save some space. Not sure if that's actually worth it though so we may need some guestimates or measure it to determine. Basically I'm wondering if we can take advantage of the fast that we don't solidify a tickets state until the git commit and can run a pre-commit hook to clean things up if we need to" (quarter-inch-studio session in the QIS-280 worktree). The agent there started measuring, was interrupted twice and never answered. Found by product development (2026-12-04), which made the measurement.
 
@@ -218,3 +246,27 @@ history:
   - field: tags
     old: review-blocked
     new: review-returned
+- at: 2026-12-06T20:24:03.151441+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-06T20:24:05.406051+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b603ad8c94896cc17c9a616050b7cc609535479bd366a93f5358920c4689166
+- at: 2026-12-06T20:27:23.181360+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:27:34.924171+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
