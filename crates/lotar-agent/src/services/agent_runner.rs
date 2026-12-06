@@ -377,7 +377,17 @@ pub fn open_session(
             if looks {
                 let session = resume(registry.clone()).await?;
                 match t3_thread_lookup(&registry, name).await {
-                    Some(true) | None => return Ok(session),
+                    Some(true) => return Ok(session),
+                    // Undecided, harnessmux looks again at the prompt and, finding no thread, launches on the saved
+                    // profile: fine when it is this job's, else the job fails and the session stays for a retry (DEV-1042).
+                    None if same_launch(&record.profile, &profile) => return Ok(session),
+                    None => {
+                        let _ = session.close().await;
+                        return Err(OpenSessionError::Other(format!(
+                            "T3 Code's thread list couldn't be read within {}s, so LoTaR can't tell whether the session's last launch made a thread. It starts none: on this job's provider it could be a second thread, on the last launch's provider T3 Code may refuse it again. Run the job again once `t3 thread list` answers.",
+                            T3_THREAD_LOOKUP.as_secs()
+                        )));
+                    }
                     Some(false) => {}
                 }
                 let _ = session.close().await;
@@ -411,6 +421,11 @@ pub fn open_session(
         owned.insert(name.to_string(), session.clone());
     }
     Ok(session)
+}
+
+/// Whether a t3 launch on `a` runs on the same provider, model, effort and model options as one on `b`.
+fn same_launch(a: &harnessmux::Profile, b: &harnessmux::Profile) -> bool {
+    (&a.provider, &a.model, a.effort, &a.options) == (&b.provider, &b.model, b.effort, &b.options)
 }
 
 /// Whether harnessmux, resuming the t3 session `name`, found a thread its last launch made: `None` while its lookup

@@ -1,14 +1,47 @@
 title: 'Test: ${{agent.provider}} after a usage fallback, and a manual job''s empty profile, in job rules'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T04:57:22.410960+00:00
-modified: 2026-12-06T21:12:06.616735+00:00
+modified: 2026-12-06T22:46:19.047171+00:00
 relationships:
   related:
   - standards:STD-624
+comments:
+- date: 2026-12-06T22:39:52.996492+00:00
+  author: claude
+  text: |-
+    Both contracts hold as standards expects; two tests now pin them, no doc change needed.
+
+    - `job_completed_rules_see_the_provider_the_job_ran_on_after_a_usage_fallback`: Claude held → `fix` runs on its Codex fallback → assignee `@review-after-codex`, and the review queues; hold lifted → `@review-after-claude`.
+    - `a_job_without_an_agent_profile_expands_agent_profile_empty_and_lists_no_agent`: `agent run --runner t3 --provider claudeAgent --model sonnet` (no `--agent`) → a `run` action's `${{agent.profile}}` is empty; `--format json agent list-jobs` has no `agent`.
+    - Finding: an `@name` assignee keeps its `@` only when `name` is a configured profile; otherwise it's stored as `name`. Standards defines its review profiles, so no impact.
+    - Not added: running `agent worker` while the review waits on Claude's hold blocks until the hold ends, so the test checks the queue entry instead.
+  report:
+    commits:
+    - hash: 488c87c86
+      what: two integration tests in dev503_harness_jobs_test.rs
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(job_completed_rules_see_the_provider) | test(a_job_without_an_agent_profile)'
+      result: passed
+    - command: rustfmt --edition 2024 + cargo clippy -p lotar-lib --tests -D warnings
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: test-only change; the merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-06T22:46:11.482352+00:00
+  author: claude
+  text: |-
+    Review: blocking. Both tests are sound and pass, but the help still describes `${{agent.provider}}` wrongly, which "Done when" item 3 asks to fix.
+
+    - Read: the ticket, the fix comment, commit `488c87c86` (one file, `crates/lotar-lib/tests/dev503_harness_jobs_test.rs` +70), standards `.tasks/STD/automation.yml:264-371` (its `@review-after-${{agent.provider}}` and `--review-author ${{agent.profile}}` rules), and `docs/help/automation.md` plus `docs/help/agent.md`.
+    - Reran: `npm ci` (ok); `cargo nextest run -p lotar-lib --test integration -E 'test(job_completed_rules_see_the_provider) | test(a_job_without_an_agent_profile)'` (2 passed, 4.9 s, no fixed sleeps); `cargo clippy -p lotar-lib --tests -- -D warnings` (clean); `rustfmt --edition 2024 --check` on the file (clean).
+    - **Blocking:** `docs/help/automation.md:535` (`:534` on main) says `provider` is "the profile's `provider`, else its runner". The new test shows the value is different in two ways. After a usage fallback it is the provider the job ran on (`codex` for a `claudeAgent` profile). It is also `claude`, not the profile's `claudeAgent`. "Done when" item 3 says that when the behaviour differs, the help says what it is. The fix comment says no doc change is needed. **Fix:** describe `provider` as the provider the job runs on, including a `usage_fallback` (`claude` for `claudeAgent`, `codex`, …), else the runner. Then check that line 234's example still reads right, and comment on standards STD-624 only if its expectation changes, which it doesn't.
+    - Minor, leave as is: the `@name` assignee finding (it keeps the `@` only for a configured profile) doesn't affect standards, because it defines its review profiles.
+    - No stray files, nothing beyond the ticket's scope, and no owner decision touched.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40377d9dfe581c10a785e1db35e394450201dd459738dfb69adac8693ee4f822
 description: |-
@@ -22,6 +55,8 @@ description: |-
   - [ ] An integration test in crates/lotar-lib/tests (no fixed sleeps) runs a fix job held to its usage fallback and asserts the job_completed rule's templated assignee is `@review-after-codex`, and without the hold `@review-after-claude`.
   - [ ] A test asserts a job started without --agent expands `${{agent.profile}}` to an empty string in a run action and has no `agent` field in list-jobs json.
   - [ ] If either behaviour differs, the help (docs/help/automation.md placeholders) says what it is and standards STD-624 gets a comment.
+tags:
+- review-returned
 history:
 - at: 2026-12-06T04:57:24.622973+00:00
   actor: claude
@@ -39,3 +74,35 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40377d9dfe581c10a785e1db35e394450201dd459738dfb69adac8693ee4f822
+- at: 2026-12-06T22:39:52.996492+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:40:06.845705+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T22:46:11.482352+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:46:12.299081+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-06T22:46:19.047171+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned

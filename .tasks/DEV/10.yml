@@ -1,15 +1,35 @@
 title: Agent-based product development (research/spec agents)
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: mallox
+assignee: mallox
 created: 2026-08-07T22:48:10.745901+00:00
-modified: 2026-09-06T13:12:53.910542+00:00
+modified: 2026-12-06T22:46:04.743955+00:00
 comments:
 - date: 2026-09-06T13:12:53.910542+00:00
   text: |-
     Checklist migration: preserved the original wording below; implementation status is unchanged.
     Former TODO.md line 11: Extend agent based project to include product development. Should include e.g. perplexity or similar research agents to gather requirements, write specs, etc.
+- date: 2026-12-06T22:46:03.917836+00:00
+  author: claude
+  text: |-
+    Close as WontDo? Fresh credits (STD-404, 12-01): the product-development role covers it.
+
+    Options:
+    - wontdo: WontDo (recommended)
+    - keep: Keep it open
+  question:
+    options:
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+    - key: keep
+      label: Keep it open
+      set:
+        status: Todo
+    recommended: wontdo
 description: |-
   Migrated checklist requirements:
   Extend agent orchestration into a product-development workflow: research agents (Perplexity or an equivalent is an example, not a mandated provider), requirements gathering and specification writing. Define expected artifacts, handoffs and approval gates. Generic agent execution alone does not fulfill this feature.
@@ -25,3 +45,18 @@ history:
   actor: mallox
   changes:
   - field: comment_added
+- at: 2026-12-06T22:46:03.917836+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:46:04.599118+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-06T22:46:04.743955+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded

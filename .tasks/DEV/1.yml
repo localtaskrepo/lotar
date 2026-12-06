@@ -1,10 +1,11 @@
 title: 'VSCode plugin: contexts, issue updates, in-editor TODO hints'
-status: Todo
+status: HelpNeeded
 priority: Low
 type: Feature
 reporter: mallox
+assignee: mallox
 created: 2026-08-07T22:48:10.685592+00:00
-modified: 2026-11-20T10:14:50.080241+00:00
+modified: 2026-12-06T22:45:40.561188+00:00
 relationships:
   related:
   - DEV-268
@@ -18,6 +19,25 @@ comments:
   text: |-
     Checklist migration: preserved the original wording below; implementation status is unchanged.
     Former TODO.md line 1: VSCode Plugin (Contexts?, Issue updates, in-editor quick hints for TODOs with references/quick create dialogs)
+- date: 2026-12-06T22:45:39.747356+00:00
+  author: claude
+  text: |-
+    Close as WontDo? Fresh credits (STD-404, 12-01): the VSCode plugin, untouched since August.
+
+    Options:
+    - wontdo: WontDo (recommended)
+    - keep: Keep it open
+  question:
+    options:
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+    - key: keep
+      label: Keep it open
+      set:
+        status: Todo
+    recommended: wontdo
 description: |-
   Migrated checklist requirements:
   Build the VSCode integration itself, including context integration, issue updates, in-editor reference hints and quick-create dialogs. Existing CLI/MCP support is a foundation, not an extension. Define the initial extension packaging and acceptance flow before implementation.
@@ -111,3 +131,18 @@ history:
   - field: relationships
     old: '{"related":["DEV-268","DEV-253","DEV-332","DEV-340","DEV-385"]}'
     new: '{"related":["DEV-268","DEV-253","DEV-332","DEV-340","DEV-385","DEV-727"]}'
+- at: 2026-12-06T22:45:39.747356+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:45:40.431165+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-06T22:45:40.561188+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded

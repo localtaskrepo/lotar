@@ -5,7 +5,10 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-10-25T03:09:51.512208+00:00
-modified: 2026-10-29T23:06:31.441149+00:00
+modified: 2026-12-06T22:40:20.072958+00:00
+relationships:
+  related:
+  - DEV-1080
 comments:
 - date: 2026-10-28T02:08:54.209415+00:00
   text: |-
@@ -83,3 +86,8 @@ history:
   - field: comment#4
     old: 'Not committed yet: the commit was blocked because signing (1Password) failed; retry pending.'
     new: Committed as 2ad9b7c on main (not pushed); developer verified the move in the web UI.
+- at: 2026-12-06T22:40:20.072958+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1080"]}'

@@ -1,23 +1,154 @@
 title: 'Agent queue: an entry taken by a process whose pid is reused stays ''starting'' for good'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T07:19:23.836642+00:00
-modified: 2026-12-05T07:19:25.451620+00:00
+modified: 2026-12-06T22:47:01.918537+00:00
 relationships:
   related:
   - DEV-964
+  - DEV-1051
+  - DEV-1120
+comments:
+- date: 2026-12-06T22:41:21.345609+00:00
+  author: claude
+  text: |-
+    A worker's taken entries now carry its process start time; a live pid with another start time is a reused pid, and the next worker queues the entry again.
+
+    - `agent_active_jobs.rs`: new `process_started(pid)` (sysinfo start time, `None` when gone or unreadable)
+    - `agent_queue_service.rs`: `taken_started` beside `taken_by`, set in `mark_taken`, cleared on put-back/restore; `taker_alive` used by `restore_taken`
+    - Unreadable start time counts as the same worker (never starts a live job twice); queue files without `taken_started` keep the pid-only check
+    - Test `an_entry_whose_worker_pid_was_reused_is_queued_again`; `a_taken_entry_waits_for_the_worker_that_took_it` now records the start time too
+    - DEV-1051 moves the `stranded` closure to a top-level fn: rebase keeps its fn with `taker_alive(pid, entry.taken_started)`
+  report:
+    commits:
+    - hash: f0d462b25
+      what: taken entries record the worker's start time; restore_taken requeues a reused pid
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(agent_queue_service) | test(agent_active_jobs)'
+      result: passed
+      reason: 72 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it (DEV-797)
+    next: Review, then merge; expect a small rebase conflict with DEV-1051 around restore_taken's stranded check
+- date: 2026-12-06T22:46:54.224112+00:00
+  author: claude
+  text: |-
+    Review: passed. `f0d462b25` does every "Done when" item, and its test fails without the fix.
+
+    - **Read:** the diff of `agent_queue_service.rs` and `agent_active_jobs.rs`, the whole of `restore_taken` and its callers, DEV-1051, DEV-964, the last 5 main commits to both files, and how sysinfo 0.40.5 computes start times
+    - **Done when:** `mark_taken` records the pid and the start time (both take paths). `taker_alive` queues the entry again when the pid is gone or has another start time, keeps it when the start time matches or can't be read, and falls back to the pid check for old entries without `taken_started`. The new test `an_entry_whose_worker_pid_was_reused_is_queued_again` covers the reused pid and the old-file case
+    - **Test before the fix:** with the old pid-only check, the entry with the other start time stays taken, so the new test's second assert fails
+    - **Reran:** `npm ci` passed; `cargo nextest run -p lotar-agent -E 'test(agent_queue_service) | test(agent_active_jobs)'` passed (72); `rustfmt --check` on both files and `cargo clippy -p lotar-agent --all-targets -D warnings` are clean. Working tree unchanged
+    - **DEV-1051:** it changes the same `stranded` closure, so a small rebase conflict is expected, as the fix comment says. Its "Done when" also contains this ticket's reused-pid bullet, probably copied by mistake
+    - **Minor, filed:** [DEV-1120](https://lotar.pyxzl.net/task/DEV-1120). On Linux, a wall-clock step changes the start time sysinfo reports (it adds `btime`), so a live worker can look like a reused pid. macOS and Windows aren't affected
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70912589510a9f233837e21c0f52c00a9d61abec49d5703aab173f02f98b75a0
 description: |-
   Found reviewing DEV-964: `restore_taken` (`agent_queue_service.rs`) now leaves a taken entry alone while `process_alive(taken_by)` is true. Before DEV-964 a worker restored every taken entry when it started. After a crash or reboot, an unrelated process can reuse the old worker's pid. The entry then stays taken and shows as starting until that process exits, and no job runs it.
 
   Check: a taken entry with `taken_by` set to a live pid that isn't a lotar worker is queued again by the next worker.
 
   Done: `taken_by` also identifies the worker, such as its start time or the worker lock, and a test covers the reused pid.
+
+  ## Done when
+  - [ ] A worker that takes an entry records its pid and its process start time (`taken_started`).
+  - [ ] `restore_taken` queues a taken entry again when its pid is gone, or alive with a different start time (pid reused).
+  - [ ] An entry whose pid is alive with the same start time stays taken (a live worker after an upgrade hand-off keeps its entries).
+  - [ ] A start time that can't be read (process list fails) counts as the same worker: a live job is never started twice.
+  - [ ] An entry from a queue file written before this change (no start time) keeps the old check: alive pid = still taken.
+  - [ ] A test covers the reused pid: a live process that isn't the taker gets its entry queued again.
 history:
 - at: 2026-12-05T07:19:25.451620+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T22:38:14.399024+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T22:38:18.083823+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70912589510a9f233837e21c0f52c00a9d61abec49d5703aab173f02f98b75a0
+- at: 2026-12-06T22:38:57.171585+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found reviewing DEV-964: `restore_taken` (`agent_queue_service.rs`) now leaves a taken entry alone while `process_alive(taken_by)` is true. Before DEV-964 a worker restored every taken entry when it started. After a crash or reboot, an unrelated process can reuse the old worker's pid. The entry then stays taken and shows as starting until that process exits, and no job runs it.
+
+      Check: a taken entry with `taken_by` set to a live pid that isn't a lotar worker is queued again by the next worker.
+
+      Done: `taken_by` also identifies the worker, such as its start time or the worker lock, and a test covers the reused pid.
+    new: |-
+      Found reviewing DEV-964: `restore_taken` (`agent_queue_service.rs`) now leaves a taken entry alone while `process_alive(taken_by)` is true. Before DEV-964 a worker restored every taken entry when it started. After a crash or reboot, an unrelated process can reuse the old worker's pid. The entry then stays taken and shows as starting until that process exits, and no job runs it.
+
+      Check: a taken entry with `taken_by` set to a live pid that isn't a lotar worker is queued again by the next worker.
+
+      Done: `taken_by` also identifies the worker, such as its start time or the worker lock, and a test covers the reused pid.
+
+      ## Done when
+      - [ ] A worker that takes an entry records its pid and its process start time (`taken_started`).
+      - [ ] `restore_taken` queues a taken entry again when its pid is gone, or alive with a different start time (pid reused).
+      - [ ] An entry whose pid is alive with the same start time stays taken (a live worker after an upgrade hand-off keeps its entries).
+      - [ ] A start time that can't be read (process list fails) counts as the same worker: a live job is never started twice.
+      - [ ] An entry from a queue file written before this change (no start time) keeps the old check: alive pid = still taken.
+      - [ ] A test covers the reused pid: a live process that isn't the taker gets its entry queued again.
+- at: 2026-12-06T22:41:21.345609+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:41:21.901995+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1051"]}'
+- at: 2026-12-06T22:41:34.052073+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T22:46:45.395072+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1120"]}'
+- at: 2026-12-06T22:46:54.224112+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:46:54.942470+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-06T22:47:01.918537+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

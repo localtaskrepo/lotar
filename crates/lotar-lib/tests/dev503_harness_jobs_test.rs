@@ -1116,7 +1116,8 @@ fn a_ticket_hands_its_context_from_harness_to_harness_through_its_states() {
 /// `pendingBackgroundTasks`) for as many more shows as the number in `background-<id>`; it logs `show <id>` to `t3-show.log` there.
 /// While `list-threads` is there, `thread list` lists the threads with those statuses, their title (`title` in the
 /// thread's folder), their creation time (`created` there, when it is), their runtime mode (`auto` while a file `auto` is there, else `full-access`) and whether they are settled,
-/// leaving out each thread with a file `hidden-<id>` next to the script, as T3 Code leaves out older settled and archived ones. `thread start` (a session in the
+/// leaving out each thread with a file `hidden-<id>` next to the script, as T3 Code leaves out older settled and archived ones;
+/// it fails as many times as the number in `list-fails` says. `thread start` (a session in the
 /// main checkout, before DEV-652) makes a thread in the project and runs it the same way. `auth pairing create` prints
 /// the pairing code `pair-1`.
 const FAKE_T3: &str = r#"#!/bin/sh
@@ -1152,6 +1153,8 @@ case "$1 $2" in
     exit 0 ;;
   "thread show") ;;
   "thread list")
+    fails=$(cat "$dir/list-fails" 2>/dev/null || echo 0)
+    if [ "$fails" -gt 0 ]; then echo $((fails - 1)) > "$dir/list-fails"; echo "Could not reach the T3 Code server" >&2; exit 1; fi
     [ -f "$dir/list-threads" ] || { echo '{}'; exit 0; }
     printf '['; sep=''
     for t in "$threads"/*; do
@@ -1630,6 +1633,37 @@ fn dev966_t3_retry_that_finds_the_lost_thread_keeps_its_provider() {
     assert_eq!(record["profile"]["model"], "claude-opus-5-5", "{record}");
     let logs = job_logs(&fixtures);
     assert!(logs.contains(&format!("found the T3 Code thread {thread} its last launch made; it continues there on claude-opus-5-5")), "{logs}");
+}
+
+/// DEV-1042: a `session: continue` retry on another provider after T3 Code refused a launch, whose wait for harnessmux's
+/// lookup of that launch's thread ends while T3 Code's thread list can't be read, launches no thread on the refused
+/// provider once the list can be read again and shows no thread: the job fails and says why, and the session stays
+/// for the next retry.
+#[test]
+fn dev1042_t3_retry_whose_thread_list_cant_be_read_launches_nothing_on_the_refused_provider() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", ""), ("fix-retry", "", "    provider: codex\n    model: gpt-6.2-sol\n    session: continue\n")]);
+    let root = fixtures.get_temp_path();
+    std::fs::write(root.join("launch-error"), "Provider instance \"claudeAgent\" is disabled for project p1").unwrap();
+    run_t3_with(&fixtures, "fix", &["--provider", "claude", "--model", "claude-opus-5-5"]);
+    assert_eq!(mcp_calls(root, "t3_thread_launch").len(), 1);
+
+    std::fs::remove_file(root.join("launch-error")).unwrap();
+    std::fs::write(root.join("list-threads"), "").unwrap();
+    // harnessmux's lookup on resume reads the list three times; the turn's lookup reads it fine and finds no thread.
+    std::fs::write(root.join("list-fails"), "3").unwrap();
+    let _lookup = EnvVarGuard::set("LOTAR_TEST_T3_THREAD_LOOKUP_MS", "300");
+    let retry = run_t3(&fixtures, "fix-retry");
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 1, "no launch on the refused provider: {launches:?}");
+    retry.failure();
+    let logs = job_logs(&fixtures);
+    assert!(logs.contains("T3 Code's thread list couldn't be read"), "the job says why: {logs}");
+
+    // The next retry, with the list readable, launches on its own provider.
+    run_t3(&fixtures, "fix-retry").success();
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 2, "{launches:?}");
+    assert_eq!(launches[1]["modelSelection"]["instanceId"], "codex");
 }
 
 #[test]

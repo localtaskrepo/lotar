@@ -1,10 +1,11 @@
 title: Sync tickets with GitHub
-status: Todo
+status: HelpNeeded
 priority: Low
 type: Chore
 reporter: mallox
+assignee: mallox
 created: 2026-10-25T02:35:38.565868+00:00
-modified: 2026-10-31T22:06:35.587009+00:00
+modified: 2026-12-06T22:45:58.636922+00:00
 relationships:
   related:
   - DEV-268
@@ -30,6 +31,25 @@ comments:
     - Closing: should Done close the issue (state_reason completed) and should closing an issue on GitHub move the ticket?
     - Comments (phase 2): import GitHub comments as ticket comments with author/date and a source marker? One-way only (GitHub -> ticket) to keep internal agent notes private? How to dedupe/edit/delete?
     - Run mode: keep manual, or a scheduled workflow that opens a PR with ticket changes (scheduled commits straight to main would clash with one-commit-per-ticket history).
+- date: 2026-12-06T22:45:57.800994+00:00
+  author: claude
+  text: |-
+    Close as Done? Fresh credits (STD-404, 12-01): pull, push and sync already exist in beta.
+
+    Options:
+    - done: Done (recommended)
+    - keep: Keep it open
+  question:
+    options:
+    - key: done
+      label: Done
+      set:
+        status: Done
+    - key: keep
+      label: Keep it open
+      set:
+        status: Todo
+    recommended: done
 description: We should sync back and forth between github and dev tickets
 history:
 - at: 2026-10-25T18:40:49.423860+00:00
@@ -48,3 +68,18 @@ history:
   - field: relationships
     old: '{}'
     new: '{"related":["DEV-268"]}'
+- at: 2026-12-06T22:45:57.800994+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:45:58.496750+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-06T22:45:58.636922+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded

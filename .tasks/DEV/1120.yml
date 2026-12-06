@@ -1,0 +1,23 @@
+title: 'Agent queue on Linux: a wall-clock step after a worker starts makes its pid look reused'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T22:46:43.499952+00:00
+modified: 2026-12-06T22:46:46.549267+00:00
+relationships:
+  related:
+  - DEV-1052
+description: |-
+  Found reviewing DEV-1052: `taker_alive` (`crates/lotar-agent/src/services/agent_queue_service.rs`) compares the stored `taken_started` with `process_started(pid)` for exact equality. On Linux sysinfo 0.40 computes a process's start time as `btime` from `/proc/stat` plus its start ticks. The kernel shifts `btime` when the wall clock is stepped, for example the first NTP sync on a machine without a real-time clock. After such a step a live worker's start time reads differently, so `restore_taken` treats its pid as reused. An entry it took whose job hasn't registered yet (`taken_over` doesn't catch it) is queued again and can start twice. macOS (`pbi_start_tvsec`) and Windows (creation time) store a fixed start time and aren't affected.
+
+  Check: on Linux, a taken entry whose `taken_started` differs from the live taker's start time by a second or two stays taken.
+
+  Done: compare the start times with a small tolerance (a few seconds), or use a value that doesn't move with the clock (Linux: `start_time_raw` ticks since boot plus the boot id), with a test.
+history:
+- at: 2026-12-06T22:46:46.549267+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,23 +1,143 @@
 title: 'Agent queue: a job that is still starting counts as running and as queued'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T07:19:17.026138+00:00
-modified: 2026-12-05T07:19:23.359973+00:00
+modified: 2026-12-06T22:46:53.788099+00:00
 relationships:
   related:
   - DEV-964
+  - DEV-1052
+comments:
+- date: 2026-12-06T22:41:37.785628+00:00
+  author: claude
+  text: |-
+    Fixed: a job that is still starting now counts as running only, not also as queued.
+
+    - `folder_queue_stats` (`agent_queue_service.rs`) leaves out a taken entry that a live job holds: this process's job, or another live process's (taken_by).
+    - The check is the old `stranded` closure from `restore_taken`, moved into a top-level `fn stranded`. Both use the same test, so a stranded entry still counts as queued until it is queued again.
+    - The queue list still shows the entry as `starting`; only the counts change.
+    - Test `a_starting_job_does_not_count_as_queued` (`agent_job_service.rs`): held here, held by another process, gone worker, ended job.
+    - Told the DEV-1052 thread (same file, `stranded` pid check): it may get a small rebase conflict.
+  report:
+    commits:
+    - hash: 2ee9d6732
+      what: queue stats leave out taken entries a live job holds
+    checks:
+    - command: cargo nextest run -p lotar-agent (29 queue/taken/stats tests incl. new a_starting_job_does_not_count_as_queued)
+      result: passed
+    - command: new test without the fix
+      result: failed
+      reason: queued 4, expected 2 (confirms the bug)
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: manual slow-T3 check (lotar agent queue)
+      result: not_run
+      reason: covered by the unit test
+    next: Review, then merge
+- date: 2026-12-06T22:46:46.494710+00:00
+  author: claude
+  text: |-
+    Review: passed. A starting job now counts as running only; a stranded taken entry still counts as queued.
+
+    - Reviewed `2ee9d6732` (the only commit on `main..HEAD`) against "Done when", DEV-964 and DEV-1052, and the recent commits to both files on `main`.
+    - `folder_queue_stats` (`agent_queue_service.rs:956`) counts a taken entry as queued only when `stranded` says so. `restore_taken` uses the same `stranded` function. The list (`list_pending`) is unchanged, so the entry still shows as `starting`.
+    - Another process's starting job still counts as running: it registers its active record at creation (`agent_job_service.rs:794`, `in_setup`), and `agent_active_jobs::list` counts it.
+    - The test `a_starting_job_does_not_count_as_queued` covers held here, held by another live pid, dead pid (`0`, `process_alive(0)` is false) and a job here that ended. With the old count (`pending.len()`) it fails (4 vs 2). With the fix it passes. I put the file back afterwards.
+    - The test is in `agent_job_service.rs`, not `agent_queue_service.rs` as "Done when" says. It needs `JOB_REGISTRY`, which that module owns. This doesn't change what the test checks, so it doesn't block.
+    - DEV-1052 changes the same `stranded` check. The fix agent already told that thread, so expect a small rebase conflict.
+    - Checks: `npm ci` passed; `cargo nextest run -p lotar-agent` on the new test plus the restore_taken, queue_stats and taken tests: 26 passed; `rustfmt --check` on both files passed; `cargo clippy -p lotar-agent --all-targets -D warnings` passed. The full suites and smoke tests didn't run; the merge runs them.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4d88eda181342f1c0911dbda56635fa43e0f8ba4aa1e2c10733a826f8c7f785
 description: |-
   Found reviewing DEV-964: the queue entry now stays in `taken` until the runner launches, which can take minutes (STD-441). `AgentQueueService::list_pending` includes `taken`, so `queue_stats` (`combined_stats`, `agent_queue_service.rs`) adds the entry to `queued` while `AgentJobService::queue_stats` already counts the job in `running_count`. `lotar agent queue` and the Agents page show one starting job twice in the counts.
 
   Check: start a queued job whose start is slow (fake T3 that waits in `server.getConfig`); `lotar agent queue` shows running 1, queued 0.
 
-  Done: a taken entry whose job this or another live process holds isn't counted as queued, and a test covers it.
+  ## Done when
+  - [ ] Queue stats (`lotar agent queue`, `GET /api/jobs`, the Agents page; all via `folder_queue_stats`) leave out a taken entry whose job this process still starts (`starts_queue_entry`) or that another live process took: that job counts as running only.
+  - [ ] A taken entry no live job holds (its process is gone, or this process's job ended before its runner launched) still counts as queued: `restore_taken` queues it again, so it isn't lost from the counts. Both checks use the same test as `restore_taken`.
+  - [ ] The queue list still shows the starting entry, marked `starting`; only the counts change.
+  - [ ] A unit test in `agent_queue_service.rs` covers held by this process, held by another live process, and stranded (dead pid).
 history:
 - at: 2026-12-05T07:19:23.359973+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T22:38:14.024720+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T22:38:18.125421+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4d88eda181342f1c0911dbda56635fa43e0f8ba4aa1e2c10733a826f8c7f785
+- at: 2026-12-06T22:38:57.386741+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found reviewing DEV-964: the queue entry now stays in `taken` until the runner launches, which can take minutes (STD-441). `AgentQueueService::list_pending` includes `taken`, so `queue_stats` (`combined_stats`, `agent_queue_service.rs`) adds the entry to `queued` while `AgentJobService::queue_stats` already counts the job in `running_count`. `lotar agent queue` and the Agents page show one starting job twice in the counts.
+
+      Check: start a queued job whose start is slow (fake T3 that waits in `server.getConfig`); `lotar agent queue` shows running 1, queued 0.
+
+      Done: a taken entry whose job this or another live process holds isn't counted as queued, and a test covers it.
+    new: |-
+      Found reviewing DEV-964: the queue entry now stays in `taken` until the runner launches, which can take minutes (STD-441). `AgentQueueService::list_pending` includes `taken`, so `queue_stats` (`combined_stats`, `agent_queue_service.rs`) adds the entry to `queued` while `AgentJobService::queue_stats` already counts the job in `running_count`. `lotar agent queue` and the Agents page show one starting job twice in the counts.
+
+      Check: start a queued job whose start is slow (fake T3 that waits in `server.getConfig`); `lotar agent queue` shows running 1, queued 0.
+
+      ## Done when
+      - [ ] Queue stats (`lotar agent queue`, `GET /api/jobs`, the Agents page; all via `folder_queue_stats`) leave out a taken entry whose job this process still starts (`starts_queue_entry`) or that another live process took: that job counts as running only.
+      - [ ] A taken entry no live job holds (its process is gone, or this process's job ended before its runner launched) still counts as queued: `restore_taken` queues it again, so it isn't lost from the counts. Both checks use the same test as `restore_taken`.
+      - [ ] The queue list still shows the starting entry, marked `starting`; only the counts change.
+      - [ ] A unit test in `agent_queue_service.rs` covers held by this process, held by another live process, and stranded (dead pid).
+- at: 2026-12-06T22:41:21.901704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1052"]}'
+- at: 2026-12-06T22:41:37.785628+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:41:57.789376+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T22:46:46.494710+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:46:47.243865+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-06T22:46:53.788099+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
