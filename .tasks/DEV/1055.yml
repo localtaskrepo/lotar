@@ -1,11 +1,11 @@
 title: 'Web UI: screen readers don''t announce the change in "N of M questions answered"'
-status: Merging
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T09:37:04.455586+00:00
-modified: 2026-12-06T16:19:57.487131+00:00
+modified: 2026-12-06T21:29:42.612622+00:00
 relationships:
   related:
   - DEV-973
@@ -19,6 +19,7 @@ comments:
   text: The merge agent's job job-20261206T161941.260Z-111 failed (lotar agent logs job-20261206T161941.260Z-111); the fix agent retries it on branch agent/DEV-1055.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A87160819ad1c77507839d08a50ab818d3b79df4d9d4522ceb4605d0ed850df84
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2a15345a5677140166be7bc3e76483be1aeb298a46262d84dbe56a389568a0d
 description: 'The question count line in view/components/task-panel/TaskPanelCommentsTab.vue (DEV-973) has no aria-live, so a screen reader doesn''t announce the new count after an answer. Done when: the line has aria-live="polite" (or role=status) and a unit test checks the attribute.'
 tags:
 - ui
@@ -80,3 +81,14 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T21:29:40.146243+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T21:29:42.612622+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2a15345a5677140166be7bc3e76483be1aeb298a46262d84dbe56a389568a0d

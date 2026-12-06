@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T19:30:16.335765+00:00
-modified: 2026-12-06T21:15:47.536761+00:00
+modified: 2026-12-06T21:28:46.950368+00:00
 relationships:
   depends_on:
   - DEV-1076
+  - DEV-1107
   blocks:
   - DEV-1078
   - DEV-1113
@@ -72,6 +73,39 @@ comments:
       - `rustfmt --check` and `prettier --check` on the changed files: clean
     - Not run: `npm test` and `npm run smoke` (the merge runs them once, DEV-797); no UI change
     - No minor findings filed
+- date: 2026-12-06T21:26:06.419787+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1077` is in `main`.
+
+    - Rebased `agent/DEV-1077` onto `main` (`e99bc0480c39`): `c46325fa6f61`
+    - Waited 8 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `c46325fa6f61`: https://github.com/localtaskrepo/lotar/actions/runs/47702856017
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1077` onto `main` (`bc82f447ffbf`): `ade2ef52824c`
+    - The CI run passed on `c46325fa6f61`, and the rebase onto `main` was clean: `ade2ef52824c` landed without a new run
+    - Fast-forwarded `main` to `ade2ef52824c`
+    - Amended the pending `.tasks` changes into the merged commit: `9aea17a6a879`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: bc82f447f
+      what: 'DEV-1081 Hub: sprints/add by query adds a nested served folder''s tickets to the hub''s sprint, while the same tickets by ID are refused'
+    - hash: 9aea17a6a
+      what: DEV-1077 Merge agent holds the check lock only while a check runs, not for its whole session
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47702856017, on `c46325fa6f61` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47702856017, on `c46325fa6f61` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47702856017, on `c46325fa6f61` before a clean rebase'
+- date: 2026-12-06T21:28:46.950368+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92d01dd463325b3a40a3ea7a50ad62ee33bb651fecba7c442763c99bc6a805a9
 description: |-
@@ -80,6 +114,8 @@ description: |-
   Today a merge agent takes the machine's check lock before it starts and holds it until the job ends (docs/help/agent.md, Merge checks once and one at a time; agent_job_service.rs merge_agent_check_lock), also while it reads, thinks and edits. 129 of 562 recorded lock waits were behind a merge agent.
 
   Done when: a merge agent takes the lock only around each check command it runs (a lotar command or the repo's check script that takes the lock, with LOTAR_CHECK_LOCK_HELD as today), and frees it in between; lotar's own merge checks still hold it across a round and the hand-off to the agent lets the next merge's checks go while the agent edits. The prompt's Check lock note and the docs say so. Tests cover a merge agent that edits without the lock and waits for it before its rerun.
+tags:
+- live-pending
 history:
 - at: 2026-12-05T19:30:20.032997+00:00
   actor: claude
@@ -174,3 +210,22 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-06T21:26:06.419787+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:26:07.770726+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-06T21:28:36.124666+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T21:28:46.950368+00:00
+  actor: automation
+  changes:
+  - field: comment_added

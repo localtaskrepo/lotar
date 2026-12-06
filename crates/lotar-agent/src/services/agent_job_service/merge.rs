@@ -39,6 +39,8 @@ const OUTPUT_TAIL_BYTES: usize = 16 * 1024;
 const LOCKFILES: &[&str] = &["package-lock.json", "pnpm-lock.yaml", "yarn.lock"];
 /// The prefix of the temporary branch a CI run checks (DEV-1079).
 const CI_BRANCH_PREFIX: &str = "merge/";
+/// How long deleting that branch may take; it runs also after a cancel (DEV-1098).
+const CI_DELETE_LIMIT: Duration = Duration::from_secs(30);
 /// How long the CI wait gives Actions to start the push's run.
 const CI_START_LIMIT: Duration = Duration::from_mins(5);
 /// How often the CI wait asks GitHub about the run: first after
@@ -533,8 +535,11 @@ impl Merge<'_> {
         // Other merges start and check while this one waits on CI.
         super::free_merge_slot(self.job_id);
         let result = self.ci_wait(&target, checks);
-        // The temporary branch goes, pass or fail (also when cancelled).
-        match self.push_ref(worktree, &["push", "--quiet", &remote, "--delete", &branch]) {
+        // The temporary branch goes, pass or fail, also when cancelled: the
+        // delete doesn't stop for the cancel, only after a short limit (DEV-1098).
+        let mut delete = git_command(worktree);
+        delete.args(["push", "--quiet", &remote, "--delete", &branch]).env("GIT_TERMINAL_PROMPT", "0");
+        match run_process(None, delete.into_command(), Some(CI_DELETE_LIMIT)) {
             Ok(Ok((true, _))) => {}
             Ok(Ok((false, output))) => self.done.push(format!("Deleting `{branch}` on `{remote}` failed: {}", last_lines(&output, 3))),
             Ok(Err(err)) => self.done.push(format!("Deleting `{branch}` on `{remote}` could not run: {err}")),
@@ -715,14 +720,14 @@ impl Merge<'_> {
         let mut cmd = Command::new(gh);
         cmd.args(args).current_dir(dir).env("GH_PROMPT_DISABLED", "1").env("GH_NO_UPDATE_NOTIFIER", "1").env("NO_COLOR", "1");
         crate::utils::git::clear_repository_env(&mut cmd);
-        run_process(self.job_id, cmd, limit)
+        run_process(Some(self.job_id), cmd, limit)
     }
 
     /// `git push ...` in `dir`, without prompts.
     fn push_ref(&self, dir: &Path, args: &[&str]) -> Result<Result<(bool, String), String>, Stop> {
         let mut push = git_command(dir);
         push.args(args).env("GIT_TERMINAL_PROMPT", "0");
-        run_process(self.job_id, push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT))
+        run_process(Some(self.job_id), push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT))
     }
 
     /// Wait `duration`, unless the job is cancelled meanwhile.
@@ -832,7 +837,7 @@ impl Merge<'_> {
         }
         let mut push = git_command(&root);
         push.args(["push", "--quiet"]).env("GIT_TERMINAL_PROMPT", "0");
-        match run_process(self.job_id, push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT))? {
+        match run_process(Some(self.job_id), push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT))? {
             Ok((true, _)) => {
                 let count = ours.lines().count();
                 self.done.push(format!("Pushed {count} commit{} to `{upstream}`", if count == 1 { "" } else { "s" }));
@@ -1105,13 +1110,13 @@ fn run_shell(job_id: &str, command: &str, dir: &Path, env: &[(&str, &str)]) -> R
         }
     }
     cmd.envs(env.iter().copied());
-    run_process(job_id, cmd, None)
+    run_process(Some(job_id), cmd, None)
 }
 
-/// Run `cmd` until it exits, the job is cancelled or `limit` passes:
+/// Run `cmd` until it exits, `job_id` (when given) is cancelled or `limit` passes:
 /// `Ok((success, output))` with its stdout and stderr's tail, or why it
 /// couldn't start or finish.
-fn run_process(job_id: &str, mut cmd: Command, limit: Option<Duration>) -> Result<Result<(bool, String), String>, Stop> {
+fn run_process(job_id: Option<&str>, mut cmd: Command, limit: Option<Duration>) -> Result<Result<(bool, String), String>, Stop> {
     let started = std::time::Instant::now();
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(unix)]
@@ -1151,7 +1156,7 @@ fn run_process(job_id: &str, mut cmd: Command, limit: Option<Duration>) -> Resul
             Ok(None) => {}
             Err(err) => return Ok(Err(err.to_string())),
         }
-        if should_stop_job(job_id) {
+        if job_id.is_some_and(should_stop_job) {
             terminate_child(&mut child);
             let _ = child.wait();
             return Err(Stop::Cancelled);

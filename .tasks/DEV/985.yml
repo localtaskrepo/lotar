@@ -1,11 +1,10 @@
 title: end_work long-step test waits on wall-clock timing outside the wall-clock group
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-02T03:50:00.096158+00:00
-modified: 2026-12-06T15:11:54.167904+00:00
+modified: 2026-12-06T21:29:36.681876+00:00
 relationships:
   depends_on:
   - DEV-969
@@ -28,9 +27,18 @@ comments:
 - date: 2026-12-06T15:11:54.167904+00:00
   author: automation
   text: The merge agent's job job-20261206T151151.000Z-109 failed (lotar agent logs job-20261206T151151.000Z-109); the fix agent retries it on branch agent/DEV-985.
+- date: 2026-12-06T21:29:26.360787+00:00
+  author: claude
+  text: |-
+    Already fixed on main by DEV-969's `0f7a14bd9`: nothing to change, closing.
+
+    - `end_work.rs:108-119`: the long step now waits until the "still runs" line appears (30 s deadline), so it no longer races a fixed window. That meets "no longer depends on thread scheduling", so the test stays out of the `wall-clock` group.
+    - `agent/DEV-985` has no commits past main.
+    - `cargo nextest run -p lotar-agent end_work`: 2 passed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A595aed53201f58ddcde7eeb670079df5e772411e514ed1c402d446545ca6f909
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ad516bf36ede080630f7d8d45fcf4eaa388ccbc46947bc05457dd15ee2a8a8ca3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae92ab71807173cba9f42d33e7cc6f81359a6d75ab02e0c7d3f6fde10c26be8dc
 description: |-
   Found in the DEV-969 review: `a_long_step_is_named_while_it_runs_and_when_the_end_work_ends` (`crates/lotar-agent/src/services/agent_job_service/end_work.rs`) needs a watcher thread polling every 20 ms to see a step older than 80 ms before a 300 ms sleep ends. It passed 6 of 6 alone (`cargo nextest run -p lotar-agent end_work`), but it waits on a wall-clock budget, and `.config/nextest.toml` says a new timing test joins the `wall-clock` group in the change that adds it (AGENTS.md).
 
@@ -43,7 +51,6 @@ description: |-
   - [ ] The test runs in the `wall-clock` group or no longer depends on thread scheduling.
 tags:
 - health
-- merge-retried
 custom_fields:
   finding: nextest:wall-clock-group
 history:
@@ -140,3 +147,32 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T21:28:58.193836+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T21:29:01.179120+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae92ab71807173cba9f42d33e7cc6f81359a6d75ab02e0c7d3f6fde10c26be8dc
+- at: 2026-12-06T21:29:26.360787+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:29:35.774776+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-06T21:29:36.681876+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, merge-retried
+    new: health

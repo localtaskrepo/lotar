@@ -112,7 +112,13 @@ impl Repo {
     /// Run a job of `profile` on the ticket to its end; its progress lines,
     /// status and the agent's prompt, when the agent ran.
     fn job_of(&self, profile: &str) -> (Vec<String>, String, Option<String>) {
-        let job = AgentJobService::start_job_with_tasks_dir(
+        let id = self.start(profile);
+        self.wait(&id)
+    }
+
+    /// Start a job of `profile` on the ticket; its ID.
+    fn start(&self, profile: &str) -> String {
+        AgentJobService::start_job_with_tasks_dir(
             AgentJobCreateRequest {
                 ticket_id: TICKET.to_string(),
                 prompt: "Merge the ticket".to_string(),
@@ -121,17 +127,19 @@ impl Repo {
             },
             &self.fixtures.tasks_root,
         )
-        .expect("start merge job");
+        .expect("start merge job")
+        .id
+    }
+
+    /// Wait for job `id` to end: [`Self::job_of`]'s result.
+    fn wait(&self, id: &str) -> (Vec<String>, String, Option<String>) {
         let deadline = Instant::now() + Duration::from_secs(60);
         loop {
-            let status = AgentJobService::get_job(&job.id).map(|job| job.status).unwrap_or_default();
+            let status = AgentJobService::get_job(id).map(|job| job.status).unwrap_or_default();
             // The end rules and cleanup run after the status is set; the job settles after them.
-            if matches!(status.as_str(), "completed" | "failed" | "cancelled") && AgentJobService::job_settled(&job.id) {
-                let progress = AgentJobService::events_for(&job.id)
-                    .into_iter()
-                    .filter(|event| event.kind == "agent_job_progress")
-                    .filter_map(|event| event.message)
-                    .collect();
+            if matches!(status.as_str(), "completed" | "failed" | "cancelled") && AgentJobService::job_settled(id) {
+                let progress =
+                    AgentJobService::events_for(id).into_iter().filter(|event| event.kind == "agent_job_progress").filter_map(|event| event.message).collect();
                 return (progress, status, fs::read_to_string(self.outside.path().join("prompt")).ok());
             }
             assert!(Instant::now() < deadline, "the merge job didn't end: {status}");
@@ -727,8 +735,8 @@ fn without_a_finding_check_a_finding_ticket_lands() {
 /// `conclusions`; each `gh run rerun` moves on to the next line. A file
 /// `signed-out` makes `gh auth status` fail. While a file `others` holds a
 /// count above 0 and `root` the main checkout, each `gh run list` lands
-/// another merge on main first (an empty commit) and counts down. It logs
-/// its arguments to `gh.log`.
+/// another merge on main first (an empty commit) and counts down. A file
+/// `in_progress` keeps the run going. It logs its arguments to `gh.log`.
 fn fake_gh(state: &Path, conclusions: &[&str]) -> PathBuf {
     fs::write(state.join("conclusions"), conclusions.join("\n") + "\n").expect("write conclusions");
     fs::write(state.join("attempt"), "1\n").expect("write attempt");
@@ -742,7 +750,8 @@ echo "$*" >> "{dir}/gh.log"
 run() {{
   attempt=$(cat "{dir}/attempt")
   conclusion=$(sed -n "${{attempt}}p" "{dir}/conclusions")
-  printf '{{"databaseId":7,"url":"https://github.com/o/r/actions/runs/7","status":"completed","conclusion":"%s","headSha":"%s","attempt":%s}}' "$conclusion" "$(cat "{dir}/sha")" "$attempt"
+  status=completed; [ -f "{dir}/in_progress" ] && {{ status=in_progress; conclusion=; }}
+  printf '{{"databaseId":7,"url":"https://github.com/o/r/actions/runs/7","status":"%s","conclusion":"%s","headSha":"%s","attempt":%s}}' "$status" "$conclusion" "$(cat "{dir}/sha")" "$attempt"
 }}
 case "$1 $2" in
   "auth status") [ -f "{dir}/signed-out" ] && {{ echo "You are not logged into any GitHub hosts" >&2; exit 1; }}; exit 0 ;;
@@ -845,6 +854,32 @@ fn a_run_passed_before_another_merge_landed_lands_after_a_clean_rebase() {
     assert!(merged.text.contains("moved on during the checks: rebasing again") && merged.text.contains("landed without a new run"), "{}", merged.text);
     let reasons: Vec<_> = merged.report.as_ref().expect("a report").checks.iter().filter_map(|check| check.reason.as_deref()).collect();
     assert!(reasons.len() == 1 && reasons[0].contains("before a clean rebase"), "{reasons:?}");
+}
+
+/// DEV-1098: a merge cancelled while it waits for its CI run still
+/// deletes `merge/<ticket>`.
+#[test]
+fn a_merge_cancelled_during_the_ci_wait_deletes_its_branch() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    fs::write(state.path().join("in_progress"), "").expect("write in_progress");
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let id = repo.start("merge");
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !fs::read_to_string(state.path().join("gh.log")).unwrap_or_default().contains("run list") {
+        assert!(Instant::now() < deadline, "the merge never waited for its CI run");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(remote_has(&repo, "merge/MRG-1"), "the branch is pushed for CI");
+    AgentJobService::cancel_job(&id).expect("cancel");
+    let (_, status, prompt) = repo.wait(&id);
+
+    assert_eq!(status, "cancelled");
+    assert_eq!(prompt, None, "no agent started");
+    assert!(!repo.on_main("feature.txt"));
+    assert!(!remote_has(&repo, "merge/MRG-1"), "the temporary branch is deleted after a cancel too");
 }
 
 #[test]
