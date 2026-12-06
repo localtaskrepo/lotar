@@ -1047,6 +1047,8 @@ impl AutomationService {
         let tasks_dir = storage.root_path.clone();
         let base = resolve_config_for_project(&tasks_dir, None)?;
         let _least_busy = LeastBusyMemo::new();
+        // One listing of the tasks dir's parent for the run (DEV-1099).
+        let _roots = crate::storage::locator::TaskRootsMemo::open();
         // One listing for the whole run: reading each task on its own
         // reloaded the sprints and walked the project tree per task, which
         // took minutes in a repo with hundreds of tasks (DEV-400).

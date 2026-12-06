@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T19:02:44.658591+00:00
-modified: 2026-12-06T21:38:33.360778+00:00
+modified: 2026-12-06T21:50:57.543356+00:00
 relationships:
   related:
   - DEV-1102
@@ -51,6 +51,40 @@ comments:
     - The other merge-entry test never dequeues it, so it needs no lock (agreed).
     - Reran `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service/)'`: 65 passed.
     - Not rerun: the failing case with the real lock held (the fix agent reported it fails before and passes after).
+- date: 2026-12-06T21:50:56.185021+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1103` is in `main`.
+
+    - Rebase onto `main` changed nothing (`3718000cf48c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `3718000cf48c`: https://github.com/localtaskrepo/lotar/actions/runs/47705202055
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1103` onto `main` (`8a0e6cdd2119`): `e7326743cb0d`
+    - The CI run passed on `3718000cf48c`, and the rebase onto `main` was clean: `e7326743cb0d` landed without a new run
+    - Fast-forwarded `main` to `e7326743cb0d`
+    - Amended the pending `.tasks` changes into the merged commit: `9e43f15b8357`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test-isolation:agent_queue_service-check-lock]`
+  report:
+    commits:
+    - hash: a0a8c6ae4
+      what: 'DEV-1055 Web UI: screen readers don''t announce the change in "N of M questions answered"'
+    - hash: 8a0e6cdd2
+      what: DEV-1100 config set creates a missing project named by default.project
+    - hash: 9e43f15b8
+      what: DEV-1103 Queue test while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue fails while the machine's check lock is held
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47705202055, on `3718000cf48c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47705202055, on `3718000cf48c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47705202055, on `3718000cf48c` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bc6d42421803fea6d54e2091f29701ee33fcd8feecb9a16a948761bd62ec568
 description: |-
@@ -60,6 +94,7 @@ description: |-
 tags:
 - health
 - small-diff
+- live-pending
 custom_fields:
   finding: test-isolation:agent_queue_service-check-lock
 history:
@@ -144,3 +179,13 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-06T21:50:56.185021+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:50:57.543356+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
