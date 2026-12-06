@@ -1,15 +1,44 @@
 title: performance_test runs automatically nowhere since DEV-1086
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-06T19:09:10.260903+00:00
-modified: 2026-12-06T21:47:06.369607+00:00
+modified: 2026-12-06T21:49:37.817510+00:00
 relationships:
   related:
   - DEV-1086
   - DEV-1102
+comments:
+- date: 2026-12-06T21:49:26.904159+00:00
+  author: claude
+  text: |-
+    performance_test runs automatically again: weekly in `performance.yml`, with the coverage gate.
+
+    - `.github/workflows/performance.yml`: `schedule` cron `23 6 * * 1` (Mondays) next to `workflow_dispatch`; budgets stay on there, as before
+    - New step after `npm run test:rust:perf`: `cargo nextest list --profile perf --filterset 'binary(performance_test)'` vs `target/nextest/perf/perf-junit.xml` through `scripts/check-test-coverage.py`, same gate as `ci.yml`
+    - Scheduled runs have no input: label and artifact name fall back to `scheduled`
+    - `docs/developers/performance-budgets.md` CI section says so
+    - Local run of the same selection and gate: 19/19 passed, gate OK
+    - Diff 30 lines: no small-diff tag
+  report:
+    commits:
+    - hash: 8c460696e
+      what: weekly schedule + coverage gate in performance.yml, docs
+    checks:
+    - command: cargo nextest run --cargo-profile ci --profile perf --retries 0 --filterset 'binary(performance_test)'
+      result: passed
+      reason: 19/19, budgets off
+    - command: scripts/check-test-coverage.py on perf manifest vs perf-junit.xml
+      result: passed
+      reason: 19 selected, all ran
+    - command: actionlint .github/workflows/performance.yml
+      result: passed
+    - command: npm run test:rust:perf (budgets on)
+      result: not_run
+      reason: CI's scheduled run measures it
+    next: Review, then merge; first scheduled run Monday 06:23 UTC shows it in Actions
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f9893fce03b439a07cf0d1fedd28ff205309e04f99759102967dd1553b21e9a
 description: 'Found in DEV-1102''s review (2026-12-06): since 3d3165e8f (DEV-1086) the nextest default and gitless profiles exclude performance_test, test:agent (the merge checks) does too, and .github/workflows/performance.yml runs only on workflow_dispatch. Before, every CI run executed its 19 tests (budgets off, they still prove commands work on big data). A regression in big-data listing can now merge unseen. DEV-1086 chose the move on purpose (''no test lost except the perf move''). Done when performance_test runs automatically somewhere again (e.g. a scheduled trigger on performance.yml, or CI running it with budgets off) and the coverage gate checks it there.'
@@ -37,3 +66,16 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f9893fce03b439a07cf0d1fedd28ff205309e04f99759102967dd1553b21e9a
+- at: 2026-12-06T21:49:26.904159+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:49:37.817510+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

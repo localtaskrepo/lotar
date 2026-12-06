@@ -2841,6 +2841,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
         let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _lock = own_check_lock();
         let tasks_dir = dir.path().join("tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
         for (ticket, agent) in [("TEST-1", "implement"), ("TEST-2", "merge")] {
