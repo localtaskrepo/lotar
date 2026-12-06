@@ -416,7 +416,8 @@ pub fn open_session(
 /// Whether harnessmux, resuming the t3 session `name`, found a thread its last launch made: `None` while its lookup
 /// hasn't decided ([`T3_THREAD_LOOKUP`]; T3 Code's thread list unreadable), and the session's next prompt looks again.
 async fn t3_thread_lookup(registry: &harnessmux::Registry, name: &str) -> Option<bool> {
-    let until = tokio::time::Instant::now() + T3_THREAD_LOOKUP;
+    let lookup = std::env::var("LOTAR_TEST_T3_THREAD_LOOKUP_MS").ok().and_then(|ms| ms.trim().parse().ok()).map_or(T3_THREAD_LOOKUP, Duration::from_millis);
+    let until = tokio::time::Instant::now() + lookup;
     loop {
         match registry.load(name) {
             Ok(record) if record.agent_session.is_some() => return Some(true),
@@ -428,7 +429,7 @@ async fn t3_thread_lookup(registry: &harnessmux::Registry, name: &str) -> Option
 }
 
 /// How long a resumed t3 session waits for harnessmux's lookup of the thread its last launch may have made: three
-/// reads of T3 Code's thread list, two seconds apart.
+/// reads of T3 Code's thread list, two seconds apart. A test that can't wait sets `LOTAR_TEST_T3_THREAD_LOOKUP_MS`.
 const T3_THREAD_LOOKUP: Duration = Duration::from_secs(30);
 
 /// Whether the agent takes MCP servers with its session (ACP agents; not Amp, T3 Code or a command).

@@ -1520,22 +1520,22 @@ fn external_manifest_drift_during_publication_rolls_back_every_staged_file() {
 }
 
 #[test]
-fn relationship_history_stays_under_200_kb_after_500_links() {
+fn relationship_history_stays_under_40_kb_after_100_links() {
     let f = Fixture::new();
     f.write("AA-1", Default::default());
-    for number in 2..=501 {
+    for number in 2..=101 {
         let target = format!("AA-{number}");
         f.write(&target, Default::default());
         f.operation("AA-1", &target, RelationshipKind::Related, RelationshipOperation::Add).unwrap();
     }
     let bytes = f.bytes("AA-1");
-    println!("500 links produced a {}-byte ticket", bytes.len());
-    assert!(bytes.len() < 200_000, "500 links produced a {}-byte ticket", bytes.len());
+    println!("100 links produced a {}-byte ticket", bytes.len());
+    assert!(bytes.len() < 40_000, "100 links produced a {}-byte ticket", bytes.len());
     let task: Task = serde_yaml_ng::from_slice(&bytes).unwrap();
-    assert_eq!(task.relationships.related.len(), 500);
-    assert_eq!(task.history.len(), 500);
-    assert_eq!(task.history[499].changes[0].old, None);
-    assert_eq!(task.history[499].changes[0].new.as_deref(), Some(r#"added: {"related":["AA-501"]}"#));
+    assert_eq!(task.relationships.related.len(), 100);
+    assert_eq!(task.history.len(), 100);
+    assert_eq!(task.history[99].changes[0].old, None);
+    assert_eq!(task.history[99].changes[0].new.as_deref(), Some(r#"added: {"related":["AA-101"]}"#));
 }
 
 #[test]

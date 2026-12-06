@@ -3,17 +3,26 @@ status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-05T09:37:04.455586+00:00
-modified: 2026-12-05T20:52:33.026311+00:00
+modified: 2026-12-06T16:19:57.487131+00:00
 relationships:
   related:
   - DEV-973
+comments:
+- date: 2026-12-06T16:19:55.876509+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-1055` is in `main` already.
+- date: 2026-12-06T16:19:57.487131+00:00
+  author: automation
+  text: The merge agent's job job-20261206T161941.260Z-111 failed (lotar agent logs job-20261206T161941.260Z-111); the fix agent retries it on branch agent/DEV-1055.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A87160819ad1c77507839d08a50ab818d3b79df4d9d4522ceb4605d0ed850df84
 description: 'The question count line in view/components/task-panel/TaskPanelCommentsTab.vue (DEV-973) has no aria-live, so a screen reader doesn''t announce the new count after an answer. Done when: the line has aria-live="polite" (or role=status) and a unit test checks the attribute.'
 tags:
 - ui
+- merge-retried
 history:
 - at: 2026-12-05T09:37:06.068541+00:00
   actor: claude
@@ -54,3 +63,20 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T16:19:55.876509+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T16:19:56.721912+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: ui
+    new: ui, merge-retried
+- at: 2026-12-06T16:19:57.487131+00:00
+  actor: automation
+  changes:
+  - field: comment_added

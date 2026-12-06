@@ -125,9 +125,8 @@ impl Repo {
         let deadline = Instant::now() + Duration::from_secs(60);
         loop {
             let status = AgentJobService::get_job(&job.id).map(|job| job.status).unwrap_or_default();
-            if matches!(status.as_str(), "completed" | "failed" | "cancelled") {
-                // The end rules and cleanup run after the status is set.
-                std::thread::sleep(Duration::from_millis(200));
+            // The end rules and cleanup run after the status is set; the job settles after them.
+            if matches!(status.as_str(), "completed" | "failed" | "cancelled") && AgentJobService::job_settled(&job.id) {
                 let progress = AgentJobService::events_for(&job.id)
                     .into_iter()
                     .filter(|event| event.kind == "agent_job_progress")

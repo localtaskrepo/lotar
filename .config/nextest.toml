@@ -17,15 +17,21 @@ profile.default.slow-timeout = "90s"
 
 # Mark slow tests here in the future if desired (no ignored tests per policy).
 
-# Tests that wait on wall-clock budgets (DEV-785): real worker processes on
-# timers (the agent automation and safety suites, joined via DEV-78; since
-# DEV-302 all integration tests share one binary, so they are selected by module
-# prefix), SSE streams, merge without agent, queue pauses, and each test that
+# Tests that wait on wall-clock budgets (DEV-785): a deadline or window that
+# load can blow (a worker given 15 s, a job failure seen within 3 s, a fixed
+# sleep before an assertion), SSE streams, queue pauses, and each test that
 # failed under full-suite load but passed alone (DEV-741..773). At num-cpus
 # parallelism those budgets blow under load, so the group runs them one at a
 # time, and they start first so the serial chain overlaps the parallel rest.
+# Tests whose waits only catch a hang (agent_safety_test's 120 s wait_until,
+# agent_automation_integration_test's 300 s JOB_END_LIMIT_MS, its 30 s floor
+# for a job of a second or two, dev605's 60 s merge) run in parallel (DEV-1086).
 # A new timing test, or one that flakes under load, joins this filter in the
 # change that finds it, not a ticket of its own (AGENTS.md).
+# `performance_test` runs only in the perf profile: with budgets off it only
+# checks that commands work on big data (DEV-1086).
+profile.default.default-filter = "not binary(performance_test)"
+
 [test-groups.wall-clock]
 max-threads = 1
 
@@ -35,13 +41,38 @@ max-threads = 1
 # fail all retries.
 [[profile.default.overrides]]
 filter = """
-test(/^agent_automation_integration_test::/)
-+ test(/^agent_safety_test::/)
+test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_action)
++ test(=agent_automation_integration_test::auto_queue_assignment_chains_agents_and_runs_commands)
++ test(=agent_automation_integration_test::command_runner_failure_fires_job_failed)
++ test(=agent_automation_integration_test::job_error_condition_tells_one_failure_from_another)
++ test(=agent_automation_integration_test::template_expansion_in_run_action)
++ test(=agent_automation_integration_test::max_iterations_stops_after_limit)
++ test(=agent_automation_integration_test::async_run_action_does_not_block)
++ test(=agent_automation_integration_test::wait_for_file_content_rejects_empty_partial_write_window)
++ test(=agent_automation_integration_test::cancel_stops_commands_the_agent_started_in_their_own_session)
++ test(=agent_automation_integration_test::tell_agent_says_on_the_ticket_when_its_job_waits_for_a_slot)
++ test(=agent_automation_integration_test::a_failed_dependency_check_queues_the_job_and_the_queue_checks_again)
++ test(=agent_automation_integration_test::a_held_back_job_on_a_blocked_ticket_resumes_alone)
++ test(=agent_automation_integration_test::git_required::shipped_agent_reviewed_template_handles_hand_back_failure_review_and_merge)
++ test(=agent_automation_integration_test::git_required::merge_jobs_are_serialized_even_with_parallel_slots)
++ test(=agent_automation_integration_test::git_required::merge_job_that_cannot_fast_forward_fails)
++ test(=agent_automation_integration_test::git_required::merge_job_retries_a_sandbox_blocked_check_and_lands)
++ test(=agent_automation_integration_test::git_required::merge_agent_that_hands_back_without_end_rules_does_not_land)
++ test(=agent_automation_integration_test::git_required::merge_job_whose_branch_was_rebased_elsewhere_passes)
++ test(=agent_safety_test::worker_process_waits_for_runner_and_finalization)
++ test(=agent_safety_test::worker_started_with_short_path_runs_jobs_with_login_path)
++ test(=agent_safety_test::worker_keeps_its_path_when_login_shell_output_stays_open)
++ test(=agent_safety_test::worker_persists_trailing_stderr_before_exit_and_summary)
++ test(=agent_safety_test::inherited_output_streams_do_not_hold_job_open_after_parent_exit)
++ test(=agent_safety_test::failed_terminal_cancellation_and_dispatch_races_preserve_slots)
++ test(=agent_safety_test::cancelled_dispatch_waits_for_inflight_start_before_handoff)
++ test(=agent_safety_test::git_required::inherited_and_profile_git_overrides_cannot_redirect_setup_or_runner)
++ test(=agent_safety_test::git_required::done_cleanup_leaves_the_job_registry_free_while_git_removes_the_worktree)
 + test(=dev592_queue_resumes_after_restart_test::dev956_api_job_under_a_usage_hold_survives_serve_restart)
 + test(=dev592_queue_resumes_after_restart_test::dev956_held_api_job_can_be_cancelled_after_dispatch)
 + test(/^dev592_queue_resumes_after_restart_test::dev959_.*_before_dispatch$/)
 + test(/^dev604_queue_pauses_test::/)
-+ test(/^dev605_merge_without_agent_test::/)
++ test(=dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge)
 + test(=dev797_one_merge_checks_at_a_time_test::a_merge_agent_frees_the_lock_before_its_end_rules_run)
 + test(=dev797_one_merge_checks_at_a_time_test::a_merge_that_fails_before_its_agent_runs_frees_the_lock_before_its_end_rules_run)
 + test(/^web_api_integration_test::sse_/)
@@ -75,6 +106,7 @@ retries = 2
 # scripts/perf-runner.mjs summarizes. This profile is only selected
 # explicitly - the ordinary correctness suite keeps using profile.default.
 [profile.perf]
+default-filter = "binary(performance_test)"
 test-threads = 1
 retries = 0
 fail-fast = false
@@ -94,5 +126,5 @@ junit = { path = "perf-junit.xml" }
 # are reported by nextest as skipped via this filter - never as passes.
 # JUnit lands at target/nextest/gitless/junit.xml.
 [profile.gitless]
-default-filter = 'not test(/(^|::)git_required::/)'
+default-filter = 'not test(/(^|::)git_required::/) and not binary(performance_test)'
 junit = { path = "junit.xml" }

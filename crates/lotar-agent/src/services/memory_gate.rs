@@ -202,18 +202,18 @@ pub fn holds(tasks_dir: &Path) -> Vec<RecordedHold> {
 /// Adds the hold that ended between `previous` and `next` to the history.
 fn record_if_ended(tasks_dir: &Path, previous: &GateState, next: &GateState) {
     if let Some(ended) = next.last_hold.as_ref().filter(|ended| previous.last_hold.as_ref() != Some(*ended)) {
-        record_ended(&history_path(tasks_dir), ended);
+        record_ended(&history_path(tasks_dir), ended, HISTORY_LIMIT);
     }
 }
 
-/// Adds `ended` to the history, keeping the last [`HISTORY_LIMIT`] holds.
-fn record_ended(path: &Path, ended: &EndedHold) {
+/// Adds `ended` to the history, keeping the last `limit` holds ([`HISTORY_LIMIT`]).
+fn record_ended(path: &Path, ended: &EndedHold, limit: usize) {
     let Ok(line) = serde_json::to_string(ended) else {
         return;
     };
     let mut lines: Vec<String> = std::fs::read_to_string(path).unwrap_or_default().lines().map(str::to_string).collect();
     lines.push(line);
-    let keep = lines.split_off(lines.len().saturating_sub(HISTORY_LIMIT));
+    let keep = lines.split_off(lines.len().saturating_sub(limit));
     let _ = crate::storage::safety::atomic_write_file(path, &(keep.join("\n") + "\n"));
 }
 
@@ -844,11 +844,12 @@ mod tests {
     fn the_history_keeps_the_last_holds() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("holds.jsonl");
-        for second in 0..=i64::try_from(HISTORY_LIMIT).unwrap() {
-            record_ended(&path, &EndedHold { reason: "r".to_string(), since: at(second), until: at(second + 1) });
+        let limit = 10;
+        for second in 0..=i64::try_from(limit).unwrap() {
+            record_ended(&path, &EndedHold { reason: "r".to_string(), since: at(second), until: at(second + 1) }, limit);
         }
         let lines: Vec<String> = std::fs::read_to_string(&path).unwrap().lines().map(str::to_string).collect();
-        assert_eq!(lines.len(), HISTORY_LIMIT);
+        assert_eq!(lines.len(), limit);
         assert!(lines[0].contains(&stamp(at(1))), "{}", lines[0]);
     }
 }

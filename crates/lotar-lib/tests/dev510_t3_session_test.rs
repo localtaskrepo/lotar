@@ -216,6 +216,8 @@ fn a_t3_job_taken_over_before_its_thread_id_was_saved_ends_with_that_thread() {
 
 #[test]
 fn a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads() {
+    // lotar's wait for harnessmux's lookup of the thread, 30s, ends undecided either way while T3 can't list threads.
+    let _lookup = EnvVarGuard::set("LOTAR_TEST_T3_THREAD_LOOKUP_MS", "300");
     let (_harness, job) = take_over(true, true, false);
     assert_eq!(job.status, "failed", "{job:?}");
     let reason = job.summary.or(job.last_message).unwrap_or_default();

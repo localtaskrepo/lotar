@@ -8,13 +8,16 @@ fail due solely to host load, while performance regressions stay measurable.
 
 | Mode | Command | Budgets | Execution |
 | --- | --- | --- | --- |
-| Correctness (default) | `npm run test:rust` | Not evaluated; each budget logs `[perf-budget] SKIP ... reason=flag-unset` | `profile.default` (`num-cpus`, configured retries) |
+| Correctness (default) | `npm run test:rust` | Not run: `profile.default` leaves out `binary(performance_test)` | `profile.default` (`num-cpus`, configured retries) |
 | Perf (opt-in) | `npm run test:rust:perf` | Enforced; failure fails the run | `profile.perf`: serial (`test-threads = 1`), `--retries 0`, no fail-fast |
 
-Both modes run **all** tests in `crates/lotar-lib/tests/performance_test.rs`, including every
-functional success/data assertion. There are no ignored or cfg-compiled-out
-performance tests; the only difference is whether absolute wall-clock
-assertions fire.
+Only the perf profile runs `crates/lotar-lib/tests/performance_test.rs` (its
+`default-filter` selects that binary; the default and `gitless` profiles leave it
+out, DEV-1086): with budgets off its tests only check that commands work on big
+data, which took 34 s of CPU in every full run. There are no ignored or
+cfg-compiled-out performance tests. Run without `LOTAR_TEST_PERF_BUDGETS`
+(`cargo nextest run --profile perf`), each budget logs
+`[perf-budget] SKIP ... reason=flag-unset` instead of failing.
 
 ## Mode rationale
 

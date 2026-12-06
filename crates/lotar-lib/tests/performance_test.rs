@@ -7,9 +7,9 @@
 //! - Experimental features testing
 //!
 //! Budgets are opt-in and separated from ordinary correctness (DEV-78):
-//! every test below always runs in the normal suite and keeps its success
-//! and data assertions. Absolute wall-clock budgets are additionally
-//! enforced only when [`perf_budget::ENV_FLAG`] is explicitly set to `1` or
+//! only the nextest `perf` profile runs this binary (DEV-1086), and every
+//! test keeps its success and data assertions. Absolute wall-clock budgets
+//! are additionally enforced only when [`perf_budget::ENV_FLAG`] is explicitly set to `1` or
 //! `true` — normally via `npm run test:rust:perf`, which runs this binary
 //! under the serial nextest `perf` profile with `--retries 0`. Without the
 //! flag, each budget prints a `[perf-budget] SKIP ...` line recording that it
