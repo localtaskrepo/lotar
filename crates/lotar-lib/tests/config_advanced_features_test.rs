@@ -103,6 +103,7 @@ fn config_copy_from_merges_source_project_settings() {
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--template=agile"]).assert().success();
 
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "set", "default_project", "DEMO", "--global"]).assert().success();
+    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--project", "DEMO"]).assert().success();
 
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "set", "default_priority", "High"]).assert().success();
 
@@ -153,6 +154,10 @@ fn config_set_persists_project_name_in_project_config() {
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--template=default"]).assert().success();
 
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "set", "default_project", "DEMO", "--global"]).assert().success();
+
+    // Setting a field never creates the default project (DEV-1100).
+    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "set", "project_name", "project-specific"]).assert().failure();
+    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--project", "DEMO"]).assert().success();
 
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "set", "project_name", "project-specific"]).assert().success();
 

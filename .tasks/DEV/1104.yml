@@ -1,15 +1,17 @@
 title: performance_test runs automatically nowhere since DEV-1086
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T19:09:10.260903+00:00
-modified: 2026-12-06T19:09:12.473701+00:00
+modified: 2026-12-06T21:47:06.369607+00:00
 relationships:
   related:
   - DEV-1086
   - DEV-1102
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f9893fce03b439a07cf0d1fedd28ff205309e04f99759102967dd1553b21e9a
 description: 'Found in DEV-1102''s review (2026-12-06): since 3d3165e8f (DEV-1086) the nextest default and gitless profiles exclude performance_test, test:agent (the merge checks) does too, and .github/workflows/performance.yml runs only on workflow_dispatch. Before, every CI run executed its 19 tests (budgets off, they still prove commands work on big data). A regression in big-data listing can now merge unseen. DEV-1086 chose the move on purpose (''no test lost except the perf move''). Done when performance_test runs automatically somewhere again (e.g. a scheduled trigger on performance.yml, or CI running it with budgets off) and the coverage gate checks it there.'
 tags:
 - health
@@ -24,3 +26,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T21:47:04.233467+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T21:47:06.369607+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f9893fce03b439a07cf0d1fedd28ff205309e04f99759102967dd1553b21e9a

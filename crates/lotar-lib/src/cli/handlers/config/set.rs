@@ -57,6 +57,13 @@ impl ConfigHandler {
                     let readonly = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).map_err(|e| format!("Failed to load config: {}", e))?;
                     let default_project = readonly.get_resolved_config().default_project.clone();
                     if !default_project.is_empty() {
+                        // Nor does a default project without a folder (DEV-1100).
+                        if !Self::project_folder_exists(&resolver.path, &default_project) {
+                            return Err(format!(
+                                "Default project '{}' not found. Hint: create it first with 'lotar config init --project {}'.",
+                                default_project, default_project
+                            ));
+                        }
                         default_project
                     } else if let Some(detected) = crate::config::persistence::auto_detect_prefix(&resolver.path) {
                         detected

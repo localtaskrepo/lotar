@@ -73,3 +73,17 @@ fn a_failed_task_command_writes_no_config() {
         assert_eq!(listing(tmp.path()), before, "lotar {args:?} left files behind");
     }
 }
+
+/// DEV-1100: a default project without a folder is refused the same way.
+#[test]
+fn config_set_on_a_missing_default_project_fails_and_writes_nothing() {
+    let tmp = workspace_with_one_project();
+    std::fs::write(tmp.path().join(".tasks").join("config.yml"), "default:\n  project: QQQ\n").unwrap();
+    let before = listing(tmp.path());
+
+    let output = lotar(tmp.path(), &["config", "set", "issue.types", "Feature"]);
+    assert!(!output.status.success(), "config set on a missing default project must fail");
+    let stderr = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(stderr.contains("config init --project QQQ"), "the error hints how to create the project: {stderr}");
+    assert_eq!(listing(tmp.path()), before);
+}
