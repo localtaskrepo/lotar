@@ -883,6 +883,43 @@ fn strict_graph_distinguishes_missing_deleted_and_corrupt() {
     assert_eq!(blocked_dependencies(&f.storage, "AA-1", &[]).unwrap_err().to_string(), "Validation error: Dependency graph is incomplete or ambiguous");
 }
 
+/// A manual automation run read every ticket again per ticket with
+/// prerequisites (DEV-1117): with the memo open, once, and again only after
+/// this thread wrote a task.
+#[test]
+fn dependency_memo_reads_the_inventory_once_until_a_task_is_written() {
+    let f = Fixture::new();
+    f.write("AA-1", TaskRelationships { depends_on: vec!["AA-2".into()], ..Default::default() });
+    f.write("AA-2", Default::default());
+    f.write("AA-3", Default::default());
+    let parses = Rc::new(std::cell::Cell::new(0));
+    let counter = Rc::clone(&parses);
+    SLOW_STEP.with(|hook| *hook.borrow_mut() = Some(Box::new(move || counter.set(counter.get() + 1))));
+    {
+        let _memo = DependencyMemo::open();
+        let _nested = DependencyMemo::open();
+        assert_eq!(blocked_dependencies(&f.storage, "AA-1", &[]).unwrap(), ["AA-2"]);
+        let first = parses.get();
+        assert!(first >= 3, "read every task: {first}");
+        assert_eq!(blocked_dependencies(&f.storage, "AA-1", &[]).unwrap(), ["AA-2"]);
+        assert_eq!(parses.get(), first, "kept for the run");
+
+        let mut done = f.task("AA-2");
+        done.status = "Done".into();
+        fs::write(f.storage.root_path.join("AA/2.yml"), serde_yaml_ng::to_string(&done).unwrap()).unwrap();
+        f.operation("AA-3", "AA-2", RelationshipKind::Related, RelationshipOperation::Add).unwrap();
+        let before = parses.get();
+        assert!(blocked_dependencies(&f.storage, "AA-1", &[]).unwrap().is_empty(), "read again after a write");
+        assert!(parses.get() > before);
+    }
+    let before = parses.get();
+    blocked_dependencies(&f.storage, "AA-1", &[]).unwrap();
+    let once = parses.get() - before;
+    blocked_dependencies(&f.storage, "AA-1", &[]).unwrap();
+    assert_eq!(parses.get() - before, 2 * once, "closed, every check reads again");
+    SLOW_STEP.with(|hook| hook.borrow_mut().take());
+}
+
 #[test]
 fn safe_repair_preview_is_stale_protected_and_preserves_unrelated_data_and_order() {
     let f = Fixture::new();

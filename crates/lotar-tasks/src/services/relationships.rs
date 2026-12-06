@@ -2203,17 +2203,11 @@ fn repair_revision(inventory: &Inventory, request: &RelationshipRepairRequest) -
 /// Incoming `blocks` is authoritative even before repair. Caller-supplied
 /// depends_on is included for freshly projected, not-yet-persisted DTOs.
 pub fn blocked_dependencies(storage: &Storage, id: &str, declared: &[String]) -> LoTaRResult<Vec<String>> {
-    let inventory = snapshot_inventory(storage, None)?;
-    if inventory.records.keys().any(|id| matches!(inventory.state(id), "ambiguous" | "unreadable")) {
-        return Err(invalid("Dependency graph is incomplete or ambiguous"));
-    }
+    let graph = DependencyGraph::current(storage)?;
+    let inventory = &graph.inventory;
     let key = inventory.key(id);
     let mut dependencies: BTreeSet<_> = declared.iter().map(|d| inventory.key(d)).collect();
-    for (source, target, kind) in inventory.assertions().keys() {
-        if *kind == RelationshipKind::Dependency && *target == key {
-            dependencies.insert(source.clone());
-        }
-    }
+    dependencies.extend(graph.incoming.get(&key).into_iter().flatten().cloned());
     let mut blocked = Vec::new();
     for dep in dependencies {
         if crate::services::external_tasks::parse(&dep).is_some() {
@@ -2232,6 +2226,75 @@ pub fn blocked_dependencies(storage: &Storage, id: &str, declared: &[String]) ->
         }
     }
     Ok(blocked)
+}
+
+/// A complete inventory and, per task, the tasks that depend on it.
+struct DependencyGraph {
+    root: PathBuf,
+    writes: u64,
+    inventory: Inventory,
+    incoming: BTreeMap<String, BTreeSet<String>>,
+}
+
+thread_local! {
+    /// Open: the graph [`blocked_dependencies`] last read on this thread.
+    static DEPENDENCY_MEMO: RefCell<Option<Option<Rc<DependencyGraph>>>> = const { RefCell::new(None) };
+}
+
+impl DependencyGraph {
+    /// The memo's graph while it is open, the root matches and this thread
+    /// wrote no task since it was read; else read and keep a fresh one.
+    fn current(storage: &Storage) -> LoTaRResult<Rc<Self>> {
+        let writes = crate::storage::write_log::writes();
+        let kept = DEPENDENCY_MEMO.with(|memo| memo.borrow().as_ref().and_then(|graph| graph.clone()));
+        if let Some(graph) = kept.filter(|graph| graph.writes == writes && graph.root == storage.root_path) {
+            return Ok(graph);
+        }
+        let inventory = snapshot_inventory(storage, None)?;
+        if inventory.records.keys().any(|id| matches!(inventory.state(id), "ambiguous" | "unreadable")) {
+            return Err(invalid("Dependency graph is incomplete or ambiguous"));
+        }
+        let mut incoming: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (source, target, kind) in inventory.assertions().into_keys() {
+            if kind == RelationshipKind::Dependency {
+                incoming.entry(target).or_default().insert(source);
+            }
+        }
+        let graph = Rc::new(Self { root: storage.root_path.clone(), writes, inventory, incoming });
+        DEPENDENCY_MEMO.with(|memo| {
+            if let Some(kept) = memo.borrow_mut().as_mut() {
+                *kept = Some(Rc::clone(&graph));
+            }
+        });
+        Ok(graph)
+    }
+}
+
+/// While open, [`blocked_dependencies`] reads the relationship inventory once
+/// on this thread, and again only after the thread wrote a task: a manual
+/// automation run checked each ticket with prerequisites against a fresh
+/// read of every ticket, 22 s on 1100 tickets (DEV-1117). Meant for one
+/// command: another process's writes stay unseen until a write here.
+pub struct DependencyMemo {
+    owner: bool,
+}
+
+impl DependencyMemo {
+    pub fn open() -> Self {
+        let owner = DEPENDENCY_MEMO.with(|memo| {
+            let mut memo = memo.borrow_mut();
+            memo.is_none().then(|| *memo = Some(None)).is_some()
+        });
+        Self { owner }
+    }
+}
+
+impl Drop for DependencyMemo {
+    fn drop(&mut self) {
+        if self.owner {
+            DEPENDENCY_MEMO.with(|memo| memo.borrow_mut().take());
+        }
+    }
 }
 
 fn task_is_done(record: &Record, id: &str) -> LoTaRResult<bool> {

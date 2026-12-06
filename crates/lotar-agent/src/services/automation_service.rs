@@ -1049,6 +1049,8 @@ impl AutomationService {
         let _least_busy = LeastBusyMemo::new();
         // One listing of the tasks dir's parent for the run (DEV-1099).
         let _roots = crate::storage::locator::TaskRootsMemo::open();
+        // One relationship inventory, read again after a write (DEV-1117).
+        let _dependencies = crate::services::relationships::DependencyMemo::open();
         // One listing for the whole run: reading each task on its own
         // reloaded the sprints and walked the project tree per task, which
         // took minutes in a repo with hundreds of tasks (DEV-400).

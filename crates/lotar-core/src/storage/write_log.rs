@@ -5,11 +5,18 @@
 //! log names before matching them.
 
 use crate::storage::identity::TaskId;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 
 thread_local! {
     static LOG: RefCell<Option<HashSet<String>>> = const { RefCell::new(None) };
+    static WRITES: Cell<u64> = const { Cell::new(0) };
+}
+
+/// How many task writes this thread made, log open or not: a reader that
+/// keeps what it read for a run reads again once this changes (DEV-1117).
+pub fn writes() -> u64 {
+    WRITES.with(Cell::get)
 }
 
 /// Records task writes on this thread until it drops. A log opened inside
@@ -44,8 +51,10 @@ impl Drop for WriteLog {
     }
 }
 
-/// Note a write to the task with this ID, when a log is open.
+/// Note a write to the task with this ID: counted always, logged when a log
+/// is open.
 pub(crate) fn record(id: &str) {
+    WRITES.with(|writes| writes.set(writes.get() + 1));
     LOG.with(|log| {
         if let Some(written) = log.borrow_mut().as_mut() {
             written.insert(canonical(id));
@@ -77,7 +86,9 @@ mod tests {
 
     #[test]
     fn records_only_while_open_and_hands_on_to_the_outer_log() {
+        let before = writes();
         record("A-1");
+        assert_eq!(writes(), before + 1, "counted with no log open");
         let outer = WriteLog::open();
         assert!(!outer.wrote("A-1"));
         record_path("A/2.yml");

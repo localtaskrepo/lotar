@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T20:37:01.645912+00:00
-modified: 2026-12-06T22:24:50.037586+00:00
+modified: 2026-12-06T22:35:15.881798+00:00
 relationships:
   related:
   - DEV-1038
@@ -80,6 +80,33 @@ comments:
     - **Test fails before the fix:** the previous review confirmed this. I reran `npm run test:smoke:agent -- smoke/tests/ui.phone-layout.smoke.spec.ts` and it passed.
     - **Lint:** `prettier --check`, `eslint` and `oxlint` pass on the changed files. `npm ci` ran without errors.
     - **Findings:** none. No tickets filed. `git status` is clean.
+- date: 2026-12-06T22:35:14.974058+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1111` is in `main`.
+
+    - Rebased `agent/DEV-1111` onto `main` (`3aad0387f1f0`): `a84fc657f8e1`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `a84fc657f8e1`: https://github.com/localtaskrepo/lotar/actions/runs/47710016709
+    - Fast-forwarded `main` to `a84fc657f8e1`
+    - Amended the pending `.tasks` changes into the merged commit: `842e6569e381`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ui-review:automation-simulator-390]`
+  report:
+    commits:
+    - hash: 842e6569e
+      what: 'DEV-1111 Automations Simulator at 390px: the Ticket ID field runs past the card''s right edge'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47710016709'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47710016709'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47710016709'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e72a1ee8424cdc93b088d296f554c59c299468cd28394aa488935f322cd8a56
 - attachment: DEV-1111-before-light-390.7d63ddc5c0b34fce8dfad321defea777.png
@@ -99,7 +126,7 @@ description: |-
 tags:
 - health
 - ui
-- review-returned
+- live-pending
 custom_fields:
   finding: ui-review:automation-simulator-390
 history:
@@ -252,3 +279,13 @@ history:
   - field: tags
     old: health, ui, review-returned, review-passed
     new: health, ui, review-returned
+- at: 2026-12-06T22:35:14.974058+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:35:15.881798+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, review-returned
+    new: health, ui, live-pending
