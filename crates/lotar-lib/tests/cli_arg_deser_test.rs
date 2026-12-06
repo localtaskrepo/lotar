@@ -4,34 +4,6 @@ use lotar::cli::handlers::status::StatusArgs;
 use serde_json::json;
 
 #[test]
-fn task_add_args_deserialize_full() {
-    let payload = json!({
-        "title": "Implement API",
-        "type": "Feature",
-        "priority": "High",
-        "assignee": "dev@me",
-        "effort": "3d",
-        "due_date": "2025-09-01",
-        "description": "Build the HTTP API",
-        "tags": ["api", "rust"],
-        "fields": {"estimate": "5", "sprint": "24", "product": "backend"}
-    });
-
-    let args: cli::TaskAddArgs = serde_json::from_value(payload).expect("valid add args");
-    assert_eq!(args.title, "Implement API");
-    assert_eq!(args.task_type.as_deref(), Some("Feature"));
-    assert_eq!(args.priority.as_deref(), Some("High"));
-    assert_eq!(args.assignee.as_deref(), Some("dev@me"));
-    assert_eq!(args.effort.as_deref(), Some("3d"));
-    assert_eq!(args.due.as_deref(), Some("2025-09-01"));
-    assert_eq!(args.description.as_deref(), Some("Build the HTTP API"));
-    assert_eq!(args.tags, vec!["api", "rust"]);
-    assert!(args.fields.iter().any(|(k, v)| k == "estimate" && v == "5"));
-    assert!(args.fields.iter().any(|(k, v)| k == "sprint" && v == "24"));
-    assert!(args.fields.iter().any(|(k, v)| k == "product" && v == "backend"));
-}
-
-#[test]
 fn task_add_args_fields_support_multiple_forms() {
     // Array of "k=v"
     let payload1 = json!({

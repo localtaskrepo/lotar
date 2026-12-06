@@ -5,12 +5,13 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:10:04.657452+00:00
-modified: 2026-12-06T14:24:00.607788+00:00
+modified: 2026-12-06T16:09:25.460294+00:00
 relationships:
   related:
   - DEV-797
   - DEV-80
   - DEV-1087
+  - DEV-1002
 comments:
 - date: 2026-12-06T08:31:59.224037+00:00
   author: claude
@@ -75,6 +76,9 @@ comments:
     - command: npm run -s smoke
       result: passed
     next: The merge agent takes over in a new session
+- date: 2026-12-06T16:09:25.011360+00:00
+  author: automation
+  text: Waited 106 min for the machine's check lock, held by lotar's merge checks of DEV-1002 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1002 (pid 83722), since 12:34 UTC; the merge agent starts now.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab96d3f3beab9aa3008aea8dbcbc6c6db1b5f2e170488371619410d5e66b739f3
 description: |-
@@ -167,3 +171,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1087"]}'
+- at: 2026-12-06T16:09:25.011360+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T16:09:25.460294+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1002"]}'

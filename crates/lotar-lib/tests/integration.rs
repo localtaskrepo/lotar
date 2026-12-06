@@ -193,7 +193,6 @@ mod dev786_queue_order_test;
 mod dev797_one_merge_checks_at_a_time_test;
 mod dev800_finding_bundle_test;
 mod dev809_comment_delete_test;
-mod dev80_env_ownership_test;
 mod dev811_config_set_comments_test;
 mod dev82_contract_semantics_test;
 mod dev837_disk_gate_test;

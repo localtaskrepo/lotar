@@ -3,9 +3,9 @@ status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-02T03:50:00.096158+00:00
-modified: 2026-12-05T20:45:32.469808+00:00
+modified: 2026-12-06T15:11:54.167904+00:00
 relationships:
   depends_on:
   - DEV-969
@@ -21,6 +21,13 @@ comments:
     - `a_long_step_is_named_while_it_runs_and_when_the_end_work_ends` exists only on `agent/DEV-969` (`2a4b1a435`, unmerged; DEV-969 is Blocked on DEV-972). `git grep` on main finds no match, and `crates/lotar-agent/src/services/agent_job_service/end_work.rs` doesn't exist on main.
     - Fix once it lands: add `test(=services::agent_job_service::end_work::tests::a_long_step_is_named_while_it_runs_and_when_the_end_work_ends)` to the `wall-clock` filter in `.config/nextest.toml`. Better: fix it on DEV-969's branch before that merge, which is the change that adds the test (AGENTS.md).
     - Made DEV-985 depend on DEV-969 and tagged it `waits`.
+- date: 2026-12-06T15:11:52.754313+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-985` is in `main` already.
+- date: 2026-12-06T15:11:54.167904+00:00
+  author: automation
+  text: The merge agent's job job-20261206T151151.000Z-109 failed (lotar agent logs job-20261206T151151.000Z-109); the fix agent retries it on branch agent/DEV-985.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A595aed53201f58ddcde7eeb670079df5e772411e514ed1c402d446545ca6f909
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ad516bf36ede080630f7d8d45fcf4eaa388ccbc46947bc05457dd15ee2a8a8ca3
@@ -36,6 +43,7 @@ description: |-
   - [ ] The test runs in the `wall-clock` group or no longer depends on thread scheduling.
 tags:
 - health
+- merge-retried
 custom_fields:
   finding: nextest:wall-clock-group
 history:
@@ -115,3 +123,20 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T15:11:52.754313+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T15:11:53.537172+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health
+    new: health, merge-retried
+- at: 2026-12-06T15:11:54.167904+00:00
+  actor: automation
+  changes:
+  - field: comment_added

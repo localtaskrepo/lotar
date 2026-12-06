@@ -3,9 +3,9 @@ status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-02T03:49:58.447130+00:00
-modified: 2026-12-05T20:37:13.941129+00:00
+modified: 2026-12-06T15:11:49.843512+00:00
 relationships:
   depends_on:
   - DEV-969
@@ -19,6 +19,13 @@ comments:
 
     - DEV-969 is Blocked (its merge failed on `npm run -s test:agent`); `grep -rl "The job's end work" crates/` finds nothing on `main` (`f1cad40c7`), the installed build is `lotar 0.16.5`.
     - Added depends-on DEV-969 and tag `waits`. Next: once DEV-969 is released and a merge job's end work runs slow again, `grep -l "The job's end work" <logs dir>/*.jsonl` on the merge workers names the step.
+- date: 2026-12-06T15:11:48.404739+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-984` is in `main` already.
+- date: 2026-12-06T15:11:49.843512+00:00
+  author: automation
+  text: The merge agent's job job-20261206T151135.204Z-108 failed (lotar agent logs job-20261206T151135.204Z-108); the fix agent retries it on branch agent/DEV-984.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc8ec4776679fbe65806a37290ddca2f22a00a7e7f6917cf339df20075aa70b2
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A183bc35dab8077b7cb0086d8029dee382164a6f8be1787f4f7b5552fce6c7d2b
@@ -35,6 +42,7 @@ description: |-
   - [ ] The step is named from such a line, and it ends or times out instead of holding the job's thread for minutes.
 tags:
 - agents
+- merge-retried
 history:
 - at: 2026-12-02T03:49:59.682333+00:00
   actor: claude
@@ -110,3 +118,20 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T15:11:48.404739+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T15:11:49.177356+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: agents
+    new: agents, merge-retried
+- at: 2026-12-06T15:11:49.843512+00:00
+  actor: automation
+  changes:
+  - field: comment_added

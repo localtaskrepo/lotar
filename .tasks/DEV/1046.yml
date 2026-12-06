@@ -5,14 +5,19 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T03:02:55.048255+00:00
-modified: 2026-12-06T15:03:07.601960+00:00
+modified: 2026-12-06T15:16:23.457598+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-986
   - DEV-990
   - DEV-1053
   - DEV-1085
   - DEV-1088
+  - DEV-1002
+  - DEV-1079
+  - DEV-1087
 comments:
 - date: 2026-12-05T03:31:43.821471+00:00
   author: claude
@@ -101,11 +106,37 @@ comments:
 - date: 2026-12-06T15:03:07.601960+00:00
   author: automation
   text: Waited 114 min for the machine's check lock, held by lotar's merge checks of DEV-1088 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1088 (pid 83722), since 11:08 UTC; the merge agent starts now.
+- date: 2026-12-06T15:11:29.328420+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `853798330` on `main`.
+
+    - `main` had moved on 3 commits (DEV-1079, DEV-1087, DEV-1002), so I rebased again. Two files conflicted with DEV-1002 and I resolved both, keeping each side's change:
+      - `crates/lotar-lib/src/services/status_feed.rs`: running jobs now carry both `starting_since` (this ticket) and `host` (DEV-1002).
+      - `docs/help/serve.md`: DEV-1002's new `queue` wording plus this ticket's `starting_since` sentence.
+    - I ran `npm ci`, then all three checks on the rebased `7ecc86fb5`: `lint:agent`, `test:agent` (2933 Rust tests passed) and `smoke` (421 passed).
+    - `git merge --ff-only` worked. I amended the pending `.tasks` changes into the merge commit and pushed `5585548ea..853798330`.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: '853798330'
+      what: DEV-1046 start timeout, Antigravity start lock, starting state
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T15:16:23.457598+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05783747b6b15e3788cfb4abbce3895f0f3841b98dea5ab9a3bbfb235c5cca81
 description: 'Found 2026-12-04 19:10 PST by the chief of staff. After lotar 0.16.7 was installed with Gemini as the reviewer of Claude''s work (standards STD-562), the workers started about 52 antigravity review jobs within 7 minutes (02:29-02:36 UTC) across 8 repos. 5 ran and finished (STAF-47, STAF-43 passed). 3 failed with incoming_transport_closed. The other 44 have hung since then: each lotar worker holds an `antigravity acp --sandbox` child (0% CPU), the harnessmux session is idle with ''agent session: -'' and an empty events.jsonl, and the job log ends after ''Jobs: set up the worktree''. stall_timeout_seconds never fires because no session started, so list-running and /api/status count them as running (the status dashboard showed 44 running with dyson off), and DEV-986''s hung review holds one of DEV''s 4 slots while 75 tickets wait. Also: the profile is permissions full, yet agy runs with --sandbox (a review log said ''Sandbox restrictions blocking git configuration access''). Check: lotar agent list-running --all; harnessmux status <session> shows ''agent session: -''. Done when a job whose agent session doesn''t start within a set time fails (with its reason) into the retry rules, antigravity starts are spread out or capped so a burst doesn''t hang them, the --sandbox at full is explained or fixed, and a test covers the start timeout.'
 tags:
 - agent-jobs
+- live-pending
 history:
 - at: 2026-12-05T03:02:55.769407+00:00
   actor: claude
@@ -213,6 +244,30 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1088"]}'
 - at: 2026-12-06T15:03:07.601960+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T15:11:29.328420+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T15:11:29.815125+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1002","DEV-1079","DEV-1087"]}'
+- at: 2026-12-06T15:11:34.366114+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, live-pending
+- at: 2026-12-06T15:16:21.497052+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T15:16:23.457598+00:00
   actor: automation
   changes:
   - field: comment_added
