@@ -1,11 +1,11 @@
 title: 'Design round: redesign lotar''s web UI with the design pilot'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T12:41:38.547389+00:00
-modified: 2026-12-06T19:36:20.290562+00:00
+modified: 2026-12-06T21:51:05.893082+00:00
 relationships:
   related:
   - DEV-1061
@@ -78,6 +78,7 @@ comments:
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): merge stopped on 4 failing smoke tests after 3 runs; a fix agent adapts the layout or tests and moves the design JPGs from git to ticket attachments.'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A03b3d0693e0bf3b6d06338f5d1622bcda620f39af673ccfc4dcef2cc866e60d0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d14eef7690ef33f06e1f0007ad4faed91feb1affe48474ed564b6f5088e6da2
 description: |-
   Redesign lotar's web UI (view/). It is public, so other people run it for their own projects. Scope: the task list, a task, the board, and the agent jobs and their logs; add other screens once the selected direction holds up. The main task is seeing what is going on and acting on one ticket quickly, on a computer and on a phone.
 
@@ -213,3 +214,14 @@ history:
   - field: tags
     old: ''
     new: retry-fix
+- at: 2026-12-06T21:51:03.484283+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T21:51:05.893082+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d14eef7690ef33f06e1f0007ad4faed91feb1affe48474ed564b6f5088e6da2

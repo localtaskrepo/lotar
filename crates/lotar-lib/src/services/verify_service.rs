@@ -210,9 +210,22 @@ fn config_issue(location: &str, issue: &ValidationError) -> VerifyFinding {
 
 /// `lotar task relationships check`: errors block, repairable mirrors warn,
 /// and an incomplete inventory (missing, unreadable or ambiguous tasks) blocks.
+/// A check that can't run (an unreadable config, DEV-1056) blocks as a
+/// finding, so the config check's own findings still show.
 fn relationship_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
     let storage = crate::storage::manager::Storage::try_open(tasks_dir).ok_or("Tasks directory does not exist")?;
-    let report = crate::services::relationships::check(&storage, None).map_err(|e| format!("Relationship check could not run: {e}"))?;
+    let report = match crate::services::relationships::check(&storage, None) {
+        Ok(report) => report,
+        Err(e) => {
+            return Ok(vec![finding(
+                VerifyCheck::Relationships,
+                VerifySeverity::Error,
+                "unavailable",
+                "",
+                format!("The relationship check could not run: {e}"),
+            )]);
+        }
+    };
     let mut findings: Vec<VerifyFinding> = report
         .issues
         .into_iter()

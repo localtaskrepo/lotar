@@ -155,6 +155,70 @@ fn missing_tasks_directory_cannot_verify() {
     assert!(!temp.path().join(".tasks").exists(), "verify created the tasks directory");
 }
 
+/// A config or task file the process can't read (DEV-1056). Root reads a
+/// chmod 000 file anyway: those tests return early there.
+#[cfg(unix)]
+mod unreadable {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    pub(super) const GLOBAL: &str = ".tasks/config.yml";
+    pub(super) const PROJECT: &str = ".tasks/VT/config.yml";
+    pub(super) const TASK: &str = ".tasks/VT/1.yml";
+
+    /// Valid global and project configs beside the clean tasks.
+    pub(super) fn workspace(root: &Path) {
+        clean_workspace(root);
+        fs::write(root.join(GLOBAL), "default:\n  project: VT\n").unwrap();
+        fs::write(root.join(PROJECT), "project:\n  name: VT\n").unwrap();
+    }
+
+    /// Takes all permissions from `path`; false when the process can still read it.
+    pub(super) fn lock(path: &Path) -> bool {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o000)).unwrap();
+        fs::read(path).is_err()
+    }
+
+    pub(super) fn unlock(path: &Path) {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o644)).unwrap();
+    }
+
+    fn assert_blocks(file: &str, expected: (&str, &str)) {
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        workspace(root);
+        assert_eq!(verify(root, &[]).0, 0, "the readable workspace is clean");
+        if !lock(&root.join(file)) {
+            return;
+        }
+        let (code, report, out) = verify(root, &[]);
+        unlock(&root.join(file));
+        assert_eq!(code, 1, "{out}");
+        let found: Vec<(&str, &str, bool)> = report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| (f["code"].as_str().unwrap(), f["location"].as_str().unwrap(), f["blocking"].as_bool().unwrap()))
+            .collect();
+        assert!(found.contains(&(expected.0, expected.1, true)), "{out}");
+    }
+
+    #[test]
+    fn unreadable_global_config_blocks() {
+        assert_blocks(GLOBAL, ("unreadable", "global"));
+    }
+
+    #[test]
+    fn unreadable_project_config_blocks() {
+        assert_blocks(PROJECT, ("unreadable", "VT"));
+    }
+
+    #[test]
+    fn unreadable_task_makes_the_check_incomplete() {
+        assert_blocks(TASK, ("incomplete", ""));
+    }
+}
+
 /// Tests that need a real Git repository (see `common::require_git`).
 mod git_required {
     use super::*;
@@ -272,6 +336,98 @@ mod git_required {
         let real = root.join(".tasks").join("VT").join("config.yml");
         assert!(message.contains(real.to_string_lossy().as_ref()), "{out}");
         assert!(!message.contains("lotar-verify-"), "the snapshot path leaked: {out}");
+    }
+
+    /// Staged mode reads the index: files the process can't read on disk
+    /// don't matter when their staged versions are fine (DEV-1056).
+    #[cfg(unix)]
+    #[test]
+    fn staged_reads_the_index_not_unreadable_files_on_disk() {
+        use super::unreadable::{GLOBAL, PROJECT, TASK, lock, unlock, workspace};
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        repo(root);
+        workspace(root);
+        git(root, &["add", "."]);
+        git(root, &["commit", "-q", "-m", "init"]);
+        task(root, 3, "");
+        git(root, &["add", ".tasks/VT/3.yml"]);
+        let state = git_state(root);
+
+        let files = [GLOBAL, PROJECT, TASK];
+        if !files.iter().all(|file| lock(&root.join(file))) {
+            return;
+        }
+        let index = fs::read(root.join(".git/index")).unwrap();
+        let (code, report, out) = verify(root, &["--staged"]);
+        assert_eq!(fs::read(root.join(".git/index")).unwrap(), index, "verify changed the index");
+        for file in files {
+            unlock(&root.join(file));
+        }
+        assert_eq!(code, 0, "{out}");
+        assert_eq!(codes(&report), Vec::<(String, bool)>::new(), "{out}");
+        // chmod changed the files' ctime, so `git status` refreshes the index:
+        // the index was compared above, while the files were locked.
+        let after = git_state(root);
+        assert_eq!((after.1, after.2, after.3, after.4), (state.1, state.2, state.3, state.4), "verify changed the config, HEAD, stash or status");
+
+        // The working tree check reads the disk, so the same files block it.
+        files.iter().for_each(|file| assert!(lock(&root.join(file))));
+        let (code, report, out) = verify(root, &[]);
+        for file in files {
+            unlock(&root.join(file));
+        }
+        assert_eq!(code, 1, "{out}");
+        assert!(codes(&report).contains(&("config/unreadable".into(), true)), "{out}");
+    }
+
+    /// A source file whose staged version differs from the working tree:
+    /// `--staged` scans what the commit will hold (DEV-1056).
+    #[test]
+    fn partially_staged_source_is_judged_by_its_staged_version() {
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        repo(root);
+        clean_workspace(root);
+        fs::write(root.join("lib.rs"), "fn f() {}\n").unwrap();
+        git(root, &["add", "."]);
+        git(root, &["commit", "-q", "-m", "init"]);
+        let scanned = |report: &Value| -> Vec<(String, String)> {
+            report["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|f| f["check"] == "scan")
+                .map(|f| (f["code"].as_str().unwrap().to_string(), f["location"].as_str().unwrap().to_string()))
+                .collect()
+        };
+        let todo = vec![("untracked_todo".to_string(), "lib.rs:2".to_string())];
+
+        // The TODO is staged; the working tree removed it.
+        fs::write(root.join("lib.rs"), "fn f() {}\n// TODO: staged only\n").unwrap();
+        git(root, &["add", "lib.rs"]);
+        fs::write(root.join("lib.rs"), "fn f() {}\n").unwrap();
+        let state = git_state(root);
+        let (code, report, out) = verify(root, &["--staged", "--strict"]);
+        assert_eq!(code, 1, "{out}");
+        assert_eq!(scanned(&report), todo, "{out}");
+        assert_eq!(git_state(root), state, "verify changed the index, config, HEAD, stash or status");
+        let (code, report, out) = verify(root, &["--strict"]);
+        assert_eq!(code, 0, "{out}");
+        assert_eq!(scanned(&report), Vec::<(String, String)>::new(), "{out}");
+
+        // The reverse: a staged change without the TODO, the TODO only in the working tree.
+        fs::write(root.join("lib.rs"), "fn f() {}\nfn g() {}\n").unwrap();
+        git(root, &["add", "lib.rs"]);
+        fs::write(root.join("lib.rs"), "fn f() {}\n// TODO: staged only\n").unwrap();
+        let state = git_state(root);
+        let (code, report, out) = verify(root, &["--staged", "--strict"]);
+        assert_eq!(code, 0, "{out}");
+        assert_eq!(scanned(&report), Vec::<(String, String)>::new(), "{out}");
+        assert_eq!(git_state(root), state, "verify changed the index, config, HEAD, stash or status");
+        let (code, report, out) = verify(root, &["--strict"]);
+        assert_eq!(code, 1, "{out}");
+        assert_eq!(scanned(&report), todo, "{out}");
     }
 
     #[test]

@@ -1,11 +1,11 @@
 title: Job worktree cleanup runs cargo clean in repos without Cargo.toml
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix-retry'
+assignee: '@review-retry-after-claude'
 created: 2026-12-05T03:15:57.139524+00:00
-modified: 2026-12-06T19:59:59.189042+00:00
+modified: 2026-12-06T21:52:50.460865+00:00
 comments:
 - date: 2026-12-06T19:57:12.629336+00:00
   author: automation
@@ -75,9 +75,34 @@ comments:
 - date: 2026-12-06T19:59:59.189042+00:00
   author: automation
   text: 'The queued @merge job didn''t start: DEV-1047 is assigned to @fix-retry now.'
+- date: 2026-12-06T21:52:31.980154+00:00
+  author: claude
+  text: |-
+    No review findings to fix: the review passed; I only gave the commit its proper message.
+
+    - The review (2026-12-05, `981dfbd63`, same change) passed with no blocking finding; its one minor point, standards' copy of the rule, is filed as [STD-658](https://standards.pyxzl.net/task/STD-658).
+    - This round came from the runner failures (merge job died, T3 down), not from a review.
+    - Amended `5509baa4c` to `5443b5e3e`, signed, message "DEV-1047 Job worktree cleanup runs cargo clean in repos without Cargo.toml"; content unchanged, so no checks rerun.
+    - Diff is 43 lines; the ticket has no `small-diff` tag to drop.
+  report:
+    commits:
+    - hash: 5443b5e3e
+      what: --if-exists Cargo.toml skips cargo clean in non-Rust worktrees
+    checks:
+    - command: cargo nextest run -E 'test(cli_worktree_run)'
+      result: passed
+      reason: 19:59 run, code unchanged since
+    - command: npm run lint
+      result: passed
+      reason: 19:59 run, code unchanged since
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; STD-658 brings --if-exists to standards' rule
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A62d968c0d8079090cc8a8871ab1b31eda0f5f00054dfaf3467b3b651326b2f1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaae3242481556d53d55ddc58d56cdb3446688fdf1e5053a5afba855f37e59045
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab80b85be0b7b5e34338dc4be311ac2372161a3580d4ef7aa64de9630472217c2
 description: 'Found 2026-12-04: setting standards STD-552 to HelpNeeded printed "cargo clean --workspace failed in ~/Development/.lotar-worktrees/standards/STD-552: could not find Cargo.toml" (standards has no Cargo.toml; the worktree is left from a failed job). Check: the cleanup runs cargo clean only where the worktree has a Cargo.toml. Done: no such error on a status change of a non-Rust repo''s ticket.'
 tags:
 - health
@@ -190,3 +215,21 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T21:52:10.169727+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab80b85be0b7b5e34338dc4be311ac2372161a3580d4ef7aa64de9630472217c2
+- at: 2026-12-06T21:52:31.980154+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:52:50.460865+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry-after-claude'

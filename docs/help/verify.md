@@ -15,14 +15,14 @@ lotar --format json verify     # the findings for scripts
 | --- | --- |
 | `0` | Passed: no blocking findings (warnings are listed) |
 | `1` | Blocking findings |
-| `2` | Could not verify: no tasks directory, `--staged` outside a Git repository, Git or a file could not be read |
+| `2` | Could not verify: no tasks directory, `--staged` outside a Git repository, Git failed or the index snapshot could not be written |
 
 ## What it checks
 
 | Check | Errors (block) | Warnings |
 | --- | --- | --- |
 | `config` | What `lotar config validate` reports as errors, for the global scope and every project, automation rules included; a config file that can't be read or parsed | Its warnings |
-| `relationships` | What `lotar task relationships check` reports as errors (links to missing or deleted tasks, conflicting links), and an incomplete check: a linked task that is missing, or an unreadable or ambiguous task file | Missing other sides of links that `lotar task relationships repair` can add |
+| `relationships` | What `lotar task relationships check` reports as errors (links to missing or deleted tasks, conflicting links), an incomplete check: a linked task that is missing, or an unreadable or ambiguous task file; and `unavailable`: a check that could not run, such as on an unreadable config | Missing other sides of links that `lotar task relationships repair` can add |
 | `scan` | none | `untracked_todo`: a TODO comment without a task key, which `lotar scan` would turn into a task; `unknown_task`: a comment key of a project in this tasks directory that names no task |
 | `git` (`--staged`) | `unmerged`: a path with an unresolved merge conflict | none |
 

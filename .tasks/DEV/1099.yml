@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T10:28:55.338711+00:00
-modified: 2026-12-06T21:39:31.704839+00:00
+modified: 2026-12-06T21:51:59.251135+00:00
 relationships:
   related:
   - DEV-1117
@@ -57,11 +57,49 @@ comments:
       - The remaining time is DEV-1117's repeated inventory, filed as a related ticket. The parent no longer adds measurable time.
     - Not reproduced: the ticket's 6-ticket case took 0.02 s in `$TMPDIR` with both binaries, so the original 30 s has no before/after number from me.
     - `npm ci` passed. No stray files. Nothing new filed.
+- date: 2026-12-06T21:51:57.911783+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1099` is in `main`.
+
+    - Rebased `agent/DEV-1099` onto `main` (`befa82686c9d`): `45f75ea8e373`
+    - Waited 29 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `45f75ea8e373`: https://github.com/localtaskrepo/lotar/actions/runs/47705279446
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1099` onto `main` (`9e43f15b8357`): `d4c601bd54de`
+    - The CI run passed on `45f75ea8e373`, and the rebase onto `main` was clean: `d4c601bd54de` landed without a new run
+    - Fast-forwarded `main` to `d4c601bd54de`
+    - Amended the pending `.tasks` changes into the merged commit: `f0d432afb19b`
+    - Pushed 4 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[perf:tasks-dir-parent-scan]`
+  report:
+    commits:
+    - hash: a0a8c6ae4
+      what: 'DEV-1055 Web UI: screen readers don''t announce the change in "N of M questions answered"'
+    - hash: 8a0e6cdd2
+      what: DEV-1100 config set creates a missing project named by default.project
+    - hash: 9e43f15b8
+      what: DEV-1103 Queue test while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue fails while the machine's check lock is held
+    - hash: f0d432afb
+      what: 'DEV-1099 automation run and status read the whole directory above the tasks dir: 30 s with a large parent'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47705279446, on `45f75ea8e373` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47705279446, on `45f75ea8e373` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47705279446, on `45f75ea8e373` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A671cacb57a4e32d4cd0a15dab7d25a1859d56ee6b44773baf7371418db52dc6b
 description: 'Found (STD-635, standards): with --tasks-dir directly in macOS''s $TMPDIR (570 entries, 4.1 GB), ''lotar automation run --dry-run'' on 6 tickets took 30.0 s, ''status'' 2.4 s, ''task relationships add'' 1.0 s, ''add'' 0.3 s; the same tickets in an empty parent: 0.0 to 0.1 s each (lotar 0.16.8). Under load 25 one call passed 120 s. Check: time ''lotar --tasks-dir <TMPDIR>/x automation run --dry-run'' against an empty parent. Done: the run''s time doesn''t grow with the parent directory''s size, or it reads only what it needs (git root, config).'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: perf:tasks-dir-parent-scan
 history:
@@ -126,3 +164,13 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-06T21:51:57.911783+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:51:59.251135+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
