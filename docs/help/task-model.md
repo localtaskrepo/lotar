@@ -103,7 +103,7 @@ These extensions are separate from `custom_fields`. Top-level ones are not added
 - `TaskStatus`, `Priority`, and `TaskType` are thin wrappers around strings. They validate against the arrays declared in `config.yml` under `issue_states`, `issue_priorities`, and `issue_types`. The examples below are defaults; workspaces routinely customize them.
 	- `issue_states`: built-in `Todo`, `InProgress`, `NeedsReview`, `Done`.
 	- `issue_priorities`: built-in `Low`, `Medium`, `High`.
-	- `issue_types`: built-in `Feature`, `Bug`, `Chore`.
+	- `issue_types`: built-in `Feature`, `Bug`, `Chore`, `Epic`.
 - Because these values are data-driven, client code should not assume a fixed enum list; always render the exact casing stored on the task.
 - Finished status is defined by the task's resolved project policy (`issue.done_states`), not by a client-side comparison with literal `Done`. See [Done States](./config.md#done-states).
 

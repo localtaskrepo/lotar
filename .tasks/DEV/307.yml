@@ -1,11 +1,11 @@
 title: Board view columns overflow not handled well
-status: HelpNeeded
+status: InProgress
 priority: Low
 type: Bug
 reporter: mallox
 assignee: '@fix'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-06T19:03:40.919100+00:00
+modified: 2026-12-06T23:16:19.535762+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1455,6 +1455,7 @@ references:
 - attachment: DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
 - attachment: DEV-307-after.5586967c227e53fad388703873fd65d0.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad41dc4e55c6fe5557ef2b34238898ccea76df950bd4a6ea3a4e0290d93936cf8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6435e4e7107cbd0089e7f398e2c30f746842f561deddd5fb7a73132567c128a8
 description: 'When you try to configure the board view and have a lot of columns, there is no easy way to scroll to the right with a normal mouse to manage the states at the right of the board. '
 tags:
 - ui
@@ -3013,3 +3014,14 @@ history:
   - field: tags
     old: ui
     new: ui, retry-fix
+- at: 2026-12-06T23:16:16.170005+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T23:16:19.535762+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6435e4e7107cbd0089e7f398e2c30f746842f561deddd5fb7a73132567c128a8

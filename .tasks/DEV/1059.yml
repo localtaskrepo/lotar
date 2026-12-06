@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T12:41:38.547389+00:00
-modified: 2026-12-06T22:58:51.982317+00:00
+modified: 2026-12-06T23:15:34.237941+00:00
 relationships:
   blocks:
   - DEV-1118
@@ -148,6 +148,40 @@ comments:
       result: not_run
       reason: the merge runs them
     next: 'Merge agent: rebase on main (33 new commits, merge-tree clean), run the merge checks, land; STD-521 outcome record still to write'
+- date: 2026-12-06T23:15:32.556868+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1059` is in `main`.
+
+    - Rebased `agent/DEV-1059` onto `main` (`9db590c46db9`): `16f98762df60`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `16f98762df60`: https://github.com/localtaskrepo/lotar/actions/runs/47714171537
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1059` onto `main` (`b9cbb93f8d4a`): `a7447bda74f3`
+    - The CI run passed on `16f98762df60`, and the rebase onto `main` was clean: `a7447bda74f3` landed without a new run
+    - Fast-forwarded `main` to `a7447bda74f3`
+    - Amended the pending `.tasks` changes into the merged commit: `7047ac38698d`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: b66640be4
+      what: 'DEV-1052 Agent queue: an entry taken by a process whose pid is reused stays ''starting'' for good'
+    - hash: afe33b640
+      what: 'DEV-1080 Web UI: the inbox link to a ticket in another project (STAF-61) loads nothing'
+    - hash: b9cbb93f8
+      what: 'DEV-1094 Test: ${{agent.provider}} after a usage fallback, and a manual job''s empty profile, in job rules'
+    - hash: 7047ac386
+      what: 'DEV-1059 Design round: redesign lotar''s web UI with the design pilot'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47714171537, on `16f98762df60` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47714171537, on `16f98762df60` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47714171537, on `16f98762df60` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A03b3d0693e0bf3b6d06338f5d1622bcda620f39af673ccfc4dcef2cc866e60d0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d14eef7690ef33f06e1f0007ad4faed91feb1affe48474ed564b6f5088e6da2
@@ -264,7 +298,7 @@ description: |-
   - [ ] The redesign is built, the existing checks pass, and the before/after screenshots are attached.
   - [ ] The outcome is recorded on STD-521: visual quality, rework, elapsed effort and owner questions, facts separate from judgment.
 tags:
-- retry-fix
+- live-pending
 history:
 - at: 2026-12-05T12:41:41.583219+00:00
   actor: claude
@@ -785,3 +819,13 @@ history:
   - field: tags
     old: retry-fix, review-passed
     new: retry-fix
+- at: 2026-12-06T23:15:32.556868+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:15:34.237941+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: retry-fix
+    new: live-pending

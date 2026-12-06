@@ -1,11 +1,11 @@
 title: 'Agent queue: the in-process wait reason doesn''t name skipped usage_fallback entries'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-06T04:15:52.788245+00:00
-modified: 2026-12-06T23:15:06.567614+00:00
+modified: 2026-12-06T23:18:30.393730+00:00
 relationships:
   related:
   - DEV-1085
@@ -36,6 +36,17 @@ comments:
       result: not_run
       reason: the merge runs them (DEV-797)
     next: Review, then merge
+- date: 2026-12-06T23:18:23.431666+00:00
+  author: claude
+  text: |-
+    Review: passed. The in-process wait reason names each skipped usage_fallback entry and why, in the same text as the shared queue's `waits_for`.
+
+    - Read: `c5db1ff9b` (88 lines in `crates/lotar-agent/src/services/agent_job_service.rs`), the ticket, DEV-1085, the in-process dispatch (`process_pending_queue`, `provider_fallback`) and `waits_for` in `agent_queue_service.rs:1582`. No commit on main after the branch base touches the file.
+    - `skipped_fallbacks` works out the entries the same way the dispatch does: the t3 default for holds, `FallbackKeptOff` and the provider slots. It reads the slots with `ProviderSlots::read` instead of `admit`, so it reserves nothing. It covers both cases the ticket names: a usage hold and a full provider.
+    - Test `a_full_providers_wait_reason_names_each_skipped_usage_fallback_entry`: passes on the branch. With the fix reverted it fails, and the reason has no skipped list.
+    - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent --lib -E 'test(waiting_reason) | test(dev1085) | test(usage_fallback) | test(fallback) | test(provider_slot)'`: 10 passed. `npm run lint` passed. The worktree is clean afterwards.
+    - Not checked: the integration test `dev797…a_merge_agent_edits_without_the_lock…`, which the fix agent says also fails on `b66640be4`. No UI changed, so no screenshots were needed.
+    - No findings and no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5a8527b4a95c74622b29b6fcd018a1a5661db9210924155f3bcecf29e898b60
 description: |-
@@ -76,3 +87,25 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T23:18:23.431666+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:18:24.764811+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, review-passed
+- at: 2026-12-06T23:18:30.393730+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, review-passed
+    new: agent-jobs

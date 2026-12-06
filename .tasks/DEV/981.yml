@@ -1,11 +1,11 @@
 title: Classify merge check-lock tests for Git-less runs
-status: HelpNeeded
+status: InProgress
 priority: Low
 type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-01T20:44:10.160050+00:00
-modified: 2026-12-06T19:13:28.454801+00:00
+modified: 2026-12-06T23:17:32.112499+00:00
 relationships:
   depends_on:
   - DEV-967
@@ -108,9 +108,36 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): both reviews ran on dyson, passed the branch (f5dd6080f) but couldn''t comment or tag there (lotar missing); STD-603 fixed that (Done 2026-12-06 19:04).'
+- date: 2026-12-06T23:17:32.112499+00:00
+  author: claude
+  text: |-
+    Branch checked again: `f5dd6080f` still does what the ticket asks; ready for review
+
+    - No new commits: `git log main..HEAD` is only `f5dd6080f`; main moved 10 commits on, none touch the test file or `.config/nextest.toml`
+    - Targeted run: 7 passed; `--profile gitless` lists only `the_tests_never_wait_for_the_machines_check_lock`
+    - Both earlier reviews passed this commit but couldn't comment on dyson (STD-603, fixed)
+    - Diff 193+/186- (re-indent), so no `small-diff` tag
+  report:
+    commits:
+    - hash: f5dd6080f
+      what: Git tests of the DEV-797 file in mod git_required; DEV-967 wall-clock selectors renamed
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev797_one_merge_checks_at_a_time_test::/)'
+      result: passed
+      reason: 7 passed
+    - command: cargo nextest list --profile gitless (same filter)
+      result: passed
+      reason: only the Git-independent test listed
+    - command: rustfmt --edition 2024 --check on the test file
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: Rust test file and nextest config only; the merge runs the full checks
+    next: 'Review again, then merge (rebase onto main first: branch is 10 commits behind, no conflicts expected)'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ab39d0a96fb890ec580be245845e5beb84efba6dce175da9f427c1037c7c348a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bb29d5ba24cb4c5b72bde5f7046d2c506e8882231d06d7302a1e92de97ea740
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abb83634808b1f255f964e7319741726577dde06e54f31f611db3e1c7524c56dd
 description: |-
   The Git-dependent cases in `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`, including the regression reviewed in DEV-967, call `require_git()` outside a `git_required` module. The nextest `gitless` profile therefore selects cases that are guaranteed to fail when its Git probe cannot initialize a repo.
 
@@ -302,3 +329,18 @@ history:
   - field: tags
     old: health, agents, merge-retried
     new: health, agents, merge-retried, retry-fix
+- at: 2026-12-06T23:16:32.673740+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T23:16:35.975757+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abb83634808b1f255f964e7319741726577dde06e54f31f611db3e1c7524c56dd
+- at: 2026-12-06T23:17:32.112499+00:00
+  actor: claude
+  changes:
+  - field: comment_added
