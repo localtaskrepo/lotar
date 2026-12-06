@@ -1,11 +1,10 @@
 title: 'Flaky smoke: relationships ''preserves plot height and page/plot scroll through a delayed root reload'' fails alone about 1 run in 3'
-status: Todo
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-05T11:28:42.520100+00:00
-modified: 2026-12-06T20:37:31.980106+00:00
+modified: 2026-12-06T22:07:22.877822+00:00
 relationships:
   related:
   - DEV-138
@@ -117,9 +116,13 @@ comments:
     - The ticket's check passed 5/5 alone (comment #4); CI ran `lint:agent`, `test:agent` and full `smoke`: passed.
     - The finding check no longer lists `smoke:ui.relationships.delayed-root-reload-scroll`.
     - Carry on: confirm and close as Done.
+- date: 2026-12-06T22:07:14.456659+00:00
+  author: claude
+  text: 'Confirmed done: the fix is on `main` as `10e97a065` (amended from `37953246b`), CI smoke passed; closing.'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A7413351fb00b7ecbd0321327823932f397008ba3bf629b589f8719fba15198a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64df9daa752c5e8ba5f8c4cab9e11c8bf1676ab60e99daac97f83f7659b911f1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc1fc8e1c43828db6db1dbfe8c75c4be0971183af750ded6310f14c9208481c8
 description: |-
   Found by the DEV-138 merge job (2026-12-05) on `agent/DEV-138` rebased onto `365f182c7`; DEV-138 changes no UI or smoke files.
 
@@ -131,8 +134,6 @@ description: |-
   Done when: it passes every run, alone and in the full smoke suite.
 tags:
 - health
-- merge-retried
-- fix-retried
 custom_fields:
   finding: smoke:ui.relationships.delayed-root-reload-scroll
 history:
@@ -254,3 +255,32 @@ history:
   - field: status
     old: HelpNeeded
     new: Todo
+- at: 2026-12-06T22:07:02.292531+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T22:07:05.597228+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc1fc8e1c43828db6db1dbfe8c75c4be0971183af750ded6310f14c9208481c8
+- at: 2026-12-06T22:07:14.456659+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:07:21.553933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-06T22:07:22.877822+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, merge-retried, fix-retried
+    new: health

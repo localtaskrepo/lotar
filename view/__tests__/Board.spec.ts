@@ -417,6 +417,32 @@ describe('Board group-by swimlanes', () => {
         wrapper.unmount()
     })
 
+    it('shows a parent-less card two loaded tasks list in children once in each lane (DEV-1109)', async () => {
+        const tasks = [
+            baseTask({ id: 'ACME-1', title: 'Checkout', status: 'Todo', relationships: { children: ['ACME-3'] } }),
+            baseTask({ id: 'ACME-2', title: 'Payments', status: 'Todo', relationships: { children: ['ACME-3'] } }),
+            baseTask({ id: 'ACME-3', title: 'Shared', status: 'Todo' }),
+        ]
+        taskMap.value = new Map(tasks.map((t) => [t.id, t]))
+        taskVersion.value++
+
+        const wrapper = mount(Board)
+        await flushPromises()
+        await wrapper.find('[data-testid="board-groupby"]').setValue('parent')
+        await flushPromises()
+
+        const lanes = wrapper.findAll('.swimlane-header').map((h) => h.text())
+        expect(lanes.some((text) => text.includes('ACME-1 Checkout'))).toBe(true)
+        expect(lanes.some((text) => text.includes('ACME-2 Payments'))).toBe(true)
+        const vm = wrapper.vm as any
+        const todo = vm.boardColumns.find((col: any) => col.label === 'Todo')
+        expect(vm.groupedColumnTasks(todo, 'ACME-1').map((t: TaskDTO) => t.id)).toEqual(['ACME-3'])
+        expect(vm.groupedColumnTasks(todo, 'ACME-2').map((t: TaskDTO) => t.id)).toEqual(['ACME-3'])
+        expect(vm.groupedColumnTasks(todo, '(none)').map((t: TaskDTO) => t.id)).not.toContain('ACME-3')
+        expect(tasksStore.fetchOne).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
     it('fetches a parent the filter hides once and names it in the lane heading (DEV-1068)', async () => {
         const child = baseTask({ id: 'ACME-2', status: 'Todo', relationships: { parent: 'ACME-9' } })
         taskMap.value = new Map([[child.id, child]])

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T03:15:57.139524+00:00
-modified: 2026-12-06T21:55:17.595631+00:00
+modified: 2026-12-06T22:06:54.968640+00:00
 comments:
 - date: 2026-12-06T19:57:12.629336+00:00
   author: automation
@@ -111,6 +111,41 @@ comments:
     - The "Done when" for non-Rust repos also needs standards' copy of the rule changed. That is filed as STD-658 (Blocked, depends on DEV-1047), to be done after the release. Not a blocker for this merge.
     - Reran: `npm ci` passed, `cargo nextest run -p lotar-lib --test integration -E 'test(cli_worktree_run)'` passed (1/1), `npm run lint` passed. The full suites were not run; the merge runs them.
     - No new findings, no tickets filed.
+- date: 2026-12-06T22:06:53.611170+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1047` is in `main`.
+
+    - Rebased `agent/DEV-1047` onto `main` (`e13c886186c2`): `0bff64102e69`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `0bff64102e69`: https://github.com/localtaskrepo/lotar/actions/runs/47706894699
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1047` onto `main` (`8a977155bee0`): `d379b4359a74`
+    - The CI run passed on `0bff64102e69`, and the rebase onto `main` was clean: `d379b4359a74` landed without a new run
+    - Fast-forwarded `main` to `d379b4359a74`
+    - Amended the pending `.tasks` changes into the merged commit: `c9a06dfdcbd7`
+    - The merge changed rules, agent profiles or `agent.merge`: ran `lotar trust`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[cleanup:cargo-clean-non-rust]`
+  report:
+    commits:
+    - hash: 756337fb9
+      what: DEV-952 Comments render Mermaid diagrams
+    - hash: 8a977155b
+      what: DEV-1104 performance_test runs automatically nowhere since DEV-1086
+    - hash: c9a06dfdc
+      what: DEV-1047 Job worktree cleanup runs cargo clean in repos without Cargo.toml
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47706894699, on `0bff64102e69` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47706894699, on `0bff64102e69` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47706894699, on `0bff64102e69` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A62d968c0d8079090cc8a8871ab1b31eda0f5f00054dfaf3467b3b651326b2f1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaae3242481556d53d55ddc58d56cdb3446688fdf1e5053a5afba855f37e59045
@@ -118,8 +153,7 @@ references:
 description: 'Found 2026-12-04: setting standards STD-552 to HelpNeeded printed "cargo clean --workspace failed in ~/Development/.lotar-worktrees/standards/STD-552: could not find Cargo.toml" (standards has no Cargo.toml; the worktree is left from a failed job). Check: the cleanup runs cargo clean only where the worktree has a Cargo.toml. Done: no such error on a status change of a non-Rust repo''s ticket.'
 tags:
 - health
-- merge-retried
-- fix-retried
+- live-pending
 custom_fields:
   finding: cleanup:cargo-clean-non-rust
 history:
@@ -267,3 +301,13 @@ history:
   - field: tags
     old: health, merge-retried, fix-retried, review-passed
     new: health, merge-retried, fix-retried
+- at: 2026-12-06T22:06:53.611170+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:06:54.968640+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, merge-retried, fix-retried
+    new: health, live-pending

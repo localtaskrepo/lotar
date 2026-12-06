@@ -1,11 +1,10 @@
 title: Four relationship tests fail on main 33225806d (soft-deleted link is an error, mention linking links nothing)
-status: InProgress
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-06T20:33:52.652232+00:00
-modified: 2026-12-06T22:05:35.902620+00:00
+modified: 2026-12-06T22:08:22.310254+00:00
 relationships:
   related:
   - DEV-1038
@@ -13,6 +12,21 @@ relationships:
   - DEV-970
   - DEV-971
   - DEV-997
+comments:
+- date: 2026-12-06T22:08:11.859395+00:00
+  author: claude
+  text: |-
+    No code bug: the 4 failures came from a stale `lotar` binary; all 7 tests pass on main `8a977155b` once it's rebuilt.
+
+    - The check runs with `-p lotar-lib`, which doesn't rebuild the root package's `target/debug/lotar` (here from Dec 5); the tests spawn that binary (`workspace_bin`, `crates/lotar-lib/tests/common/mod.rs`).
+    - Stale binary: `mentions_skip_untracked_projects` still failed (the old binary links tracked RL-1 to untracked LOC-1/NEW-1).
+    - After `cargo build --bin lotar`: same command, 7 passed, 0 failed.
+    - `.github/skills/testing-strategy/SKILL.md:54` already says not to narrow with `-p lotar-lib`, so no guidance change.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/links_of_soft_deleted_tasks|dev16_dev7_relationship_automation_test/)' (after cargo build --bin lotar)
+      result: passed
+      reason: 7 of 7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18cbb9162cb92a9e307f8f0c24451a30445e48e371e31b181ec1646f16ab6a84
 description: |-
@@ -47,3 +61,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18cbb9162cb92a9e307f8f0c24451a30445e48e371e31b181ec1646f16ab6a84
+- at: 2026-12-06T22:08:11.859395+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:08:22.310254+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
