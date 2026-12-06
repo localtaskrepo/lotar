@@ -1,11 +1,11 @@
 title: 'config validate: a typo in an automation rule says only "data did not match any variant of untagged enum AutomationRuleSet"'
-status: HelpNeeded
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-01T19:02:46.412948+00:00
-modified: 2026-12-06T19:18:19.917902+00:00
+modified: 2026-12-06T23:23:34.015290+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2342,9 +2342,30 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): both reviews passed on dyson but could not post the verdict (lotar CLI missing there). STD-603 fixed that (Done 2026-12-06), so a new review can post it.'
+- date: 2026-12-06T23:23:25.944117+00:00
+  author: claude
+  text: |-
+    Branch checked, no changes needed: ready for review again.
+
+    - Branch still `8eab2f76c`, no uncommitted work; main is 129 commits ahead and `git merge-tree` shows no conflicts.
+    - Main touched both files since (`53e61f169`, `5a8d966ce`, `496db2803`), so I ran the targeted tests on a trial merge (`git merge --no-commit main`, then `--abort`): 95 of 95 passed.
+    - Diff is 68 lines, so no `small-diff` tag.
+  report:
+    commits:
+    - hash: 8eab2f76c
+      what: DEV-974 config validate reports serde's error for a rule typo (map and list forms)
+    checks:
+    - command: cargo nextest run --workspace -E 'test(config_validate) | (package(lotar-agent) & test(automation))'
+      result: passed
+      reason: 92/92 on the branch, 95/95 on a trial merge with main
+    - command: npm run lint
+      result: not_run
+      reason: no file changed since the last passing lint
+    next: Review again (STD-603 lets the reviewer post its verdict), then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aab4c4c435145b450d32de6c50cdfeae05530ac401ebe452890515fb693958f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A460778a5a4c83af5f3437e2ba25a5c27482007f84ea0d6a764b6bef401d6d3a4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A200b9aca6405e3c984185b7a9040ad72dde8a189c8d57b4029b848db6ccc32ad
 description: |-
   Found reviewing DEV-950. A misspelled key in `automation.yml`, e.g. `current: { questions: { opne: 0 } }`, makes `lotar config validate` print `Automation (global): could not read the rules: Serialization error: data did not match any variant of untagged enum AutomationRuleSet`: no rule name, no key, no line. The untagged `AutomationRuleSet` swallows serde's real error (`unknown field opne`).
 
@@ -4910,3 +4931,27 @@ history:
   - field: tags
     old: ''
     new: retry-fix
+- at: 2026-12-06T23:21:28.301204+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T23:21:31.096426+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A200b9aca6405e3c984185b7a9040ad72dde8a189c8d57b4029b848db6ccc32ad
+- at: 2026-12-06T23:23:25.944117+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:23:34.015290+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

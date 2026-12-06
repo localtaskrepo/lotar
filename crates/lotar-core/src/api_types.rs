@@ -316,7 +316,8 @@ pub struct ChildProgressDTO {
     /// Children in a done state of their project, or in a won't-do state.
     pub done: usize,
     pub total: usize,
-    /// In the order of the parent's `children` list.
+    /// Its `children` list plus every task whose `parent` names it: the list's
+    /// order first, then those named only by `parent`.
     pub children: Vec<ChildStatusDTO>,
 }
 

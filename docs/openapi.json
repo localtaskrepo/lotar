@@ -5161,7 +5161,7 @@
     "schemas": {
       "ChildProgressDTO": {
         "type": "object",
-        "description": "A task's children, the IDs in its children list, with their status, and how many are finished: in a done state of their own project or a won't-do state (DEV-1061). Missing, deleted and moved-away children are left out.",
+        "description": "A task's children, the IDs in its `children` list plus every task whose `parent` names it (the list's order first), with their status, and how many are finished: in a done state of their own project or a won't-do state (DEV-1061). Missing, deleted and moved-away children are left out.",
         "properties": {
           "done": { "type": "integer", "minimum": 0, "description": "Children that are finished." },
           "total": { "type": "integer", "minimum": 0, "description": "Children counted." },

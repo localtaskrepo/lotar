@@ -215,8 +215,9 @@ export interface CommentActivity {
 }
 
 /**
- * A task's children, the IDs in its `children` list, and how many are
- * finished: done in their own project or won't do (DEV-1061).
+ * A task's children, the IDs in its `children` list plus every task whose
+ * `parent` names it, and how many are finished: done in their own project or
+ * won't do (DEV-1061).
  */
 export interface ChildProgress {
     done: number

@@ -1,11 +1,11 @@
 title: Classify merge check-lock tests for Git-less runs
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-01T20:44:10.160050+00:00
-modified: 2026-12-06T23:17:32.112499+00:00
+modified: 2026-12-06T23:23:11.105400+00:00
 relationships:
   depends_on:
   - DEV-967
@@ -14,6 +14,8 @@ relationships:
   - DEV-79
   - DEV-972
   - DEV-797
+  - DEV-1076
+  - DEV-1077
 comments:
 - date: 2026-12-02T10:00:55.795912+00:00
   author: claude
@@ -134,6 +136,49 @@ comments:
       result: not_run
       reason: Rust test file and nextest config only; the merge runs the full checks
     next: 'Review again, then merge (rebase onto main first: branch is 10 commits behind, no conflicts expected)'
+- date: 2026-12-06T23:18:47.924919+00:00
+  author: claude
+  text: |-
+    Correction: the branch conflicted with main, so I rebased it and redid the change as `3c77adf5a`
+
+    - My comment above was wrong: main had moved 111 commits on, and DEV-1077 and DEV-1076 changed the test file and `.config/nextest.toml`
+    - `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`: the 7 `require_git()` tests now on main (including DEV-1077's and DEV-1076's) sit in `mod git_required`. Helpers stay at the top level; `git diff -w` is +10/−3
+    - `.config/nextest.toml`: the DEV-967 selector now names `git_required::`. I removed the selector for `a_merge_agent_frees_the_lock_before_its_end_rules_run`, which DEV-1077 removed, so it no longer matched any test
+    - `the_tests_never_wait_for_the_machines_check_lock` stays outside the module and still runs in `--profile gitless`
+    - Full diff 215+/208− (re-indent), so no `small-diff` tag
+  report:
+    commits:
+    - hash: 3c77adf5a
+      what: the change redone on main; replaces f5dd6080f
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev797_one_merge_checks_at_a_time_test::/)'
+      result: passed
+      reason: 7 passed
+    - command: cargo nextest list --profile gitless (same filter)
+      result: passed
+      reason: only the_tests_never_wait_for_the_machines_check_lock listed
+    - command: cargo nextest show-config test-groups
+      result: passed
+      reason: 'git_required:: selector in the wall-clock group'
+    - command: rustfmt --edition 2024 on the test file
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: test file and nextest config only; the merge runs the full checks
+    next: Review 3c77adf5a, then merge
+- date: 2026-12-06T23:23:02.312392+00:00
+  author: claude
+  text: |-
+    Review: passed. `3c77adf5a` moves the 6 Git-dependent tests into `mod git_required`, and the gitless profile now skips them.
+
+    - Diff: `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs` wraps every `require_git()` test in `mod git_required { use super::*; }`. The helpers and `the_tests_never_wait_for_the_machines_check_lock` stay at the top level. `git diff -w` is +10/−3, and the one non-indent change is rustfmt rewrapping an `assert!`
+    - `.config/nextest.toml:76`: the DEV-967 wall-clock selector now names `git_required::…frees_the_lock_before_its_end_rules_run`, and `cargo nextest show-config test-groups` shows it matches. The removed selector `a_merge_agent_frees_the_lock_before_its_end_rules_run` matches no test (grep over `crates`, `.config` finds nothing)
+    - Main (`9b6a8f25a`) hasn't changed either file since the merge base `7047ac386`
+    - Reran `npm ci`: ok. `cargo nextest run -p lotar-lib --test integration -E 'test(/^dev797_one_merge_checks_at_a_time_test::/)'`: 7/7 passed
+    - Reran `cargo nextest list -p lotar-lib --test integration --profile gitless`: only `the_tests_never_wait_for_the_machines_check_lock` is listed for dev797
+    - Reran `rustfmt --edition 2024 --check` on the test file: clean
+    - Small inaccuracy in the fix comment: it says "7 `require_git()` tests", but there are 6 (7 tests in the file). It doesn't affect the change
+    - No stray files and nothing filed
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ab39d0a96fb890ec580be245845e5beb84efba6dce175da9f427c1037c7c348a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bb29d5ba24cb4c5b72bde5f7046d2c506e8882231d06d7302a1e92de97ea740
@@ -344,3 +389,43 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T23:18:47.924919+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:18:48.460346+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1076","DEV-1077"]}'
+- at: 2026-12-06T23:18:58.935551+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T23:23:02.312392+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:23:03.400859+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents, merge-retried, retry-fix
+    new: health, agents, merge-retried, retry-fix, review-passed
+- at: 2026-12-06T23:23:11.105400+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, agents, merge-retried, retry-fix, review-passed
+    new: health, agents, merge-retried, retry-fix

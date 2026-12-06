@@ -1,11 +1,11 @@
 title: 'Help: task-model.md still lists the built-in types without Epic'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T13:20:42.771658+00:00
-modified: 2026-12-06T23:09:22.064663+00:00
+modified: 2026-12-06T23:25:59.909540+00:00
 relationships:
   related:
   - DEV-1060
@@ -39,6 +39,44 @@ comments:
 
     - Read `cabd2edda`: one line in `docs/help/task-model.md:106` adds `Epic`; matches `default_issue_types()` in `crates/lotar-core/src/config/types.rs:1777`
     - Nothing beyond what "Done when" asks; docs-only, no checks needed
+- date: 2026-12-06T23:18:42.372990+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1065` is in `main`.
+
+    - Rebase onto `main` changed nothing (`cabd2edda091`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `cabd2edda091`: https://github.com/localtaskrepo/lotar/actions/runs/47714477232
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1065` onto `main` (`7047ac38698d`): `7bc3b25420a9`
+    - The CI run passed on `cabd2edda091`, and the rebase onto `main` was clean: `7bc3b25420a9` landed without a new run
+    - Fast-forwarded `main` to `7bc3b25420a9`
+    - Amended the pending `.tasks` changes into the merged commit: `9b6a8f25a9f1`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: b66640be4
+      what: 'DEV-1052 Agent queue: an entry taken by a process whose pid is reused stays ''starting'' for good'
+    - hash: afe33b640
+      what: 'DEV-1080 Web UI: the inbox link to a ticket in another project (STAF-61) loads nothing'
+    - hash: b9cbb93f8
+      what: 'DEV-1094 Test: ${{agent.provider}} after a usage fallback, and a manual job''s empty profile, in job rules'
+    - hash: 7047ac386
+      what: 'DEV-1059 Design round: redesign lotar''s web UI with the design pilot'
+    - hash: 9b6a8f25a
+      what: 'DEV-1065 Help: task-model.md still lists the built-in types without Epic'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47714477232, on `cabd2edda091` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47714477232, on `cabd2edda091` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47714477232, on `cabd2edda091` before a clean rebase'
+- date: 2026-12-06T23:25:55.048848+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40a452a5cbcee26258c39a63cc1949846556a26f4a1682fe3fe1a6fef89cfb76
 description: |-
@@ -48,6 +86,7 @@ description: |-
   - [ ] `docs/help/task-model.md` lists Feature, Bug, Chore, Epic as the built-in types (link and consistency check only, docs change).
 tags:
 - small-diff
+- live-pending
 history:
 - at: 2026-12-05T13:20:45.410084+00:00
   actor: claude
@@ -106,3 +145,23 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-06T23:18:42.372990+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:18:43.507122+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending
+- at: 2026-12-06T23:25:55.048848+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:25:59.909540+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done

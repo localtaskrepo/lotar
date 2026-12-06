@@ -1,11 +1,11 @@
 title: Board view columns overflow not handled well
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: mallox
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-06T23:16:19.535762+00:00
+modified: 2026-12-06T23:19:42.892341+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1450,12 +1450,55 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended without a verdict; its text finds only missing before/after screenshots (light and dark at 1920, 1440, 390 px), no code change.'
+- date: 2026-12-06T23:19:30.940290+00:00
+  author: claude
+  text: |-
+    Screenshot set attached: the review's only blocker. No code change, branch still at `595871fec`.
+
+    - Setup: 12 statuses (Backlog … Archived), Columns dialog open, 40 plain mouse-wheel-down steps over the columns. Before = this branch with `BoardColumnsDialog.vue` from `595871fec^`, after = the branch, both served by `lotar serve --web-ui-path`.
+    - Before, all widths: `scrollLeft` stays 0, so Verify…Archived can't be reached with the wheel.
+    - After: `scrollLeft` reaches the end (1471 at 1920/1440, 2077 at 390); Archived and New column are visible. I looked at the light and dark images: nothing wrong in either theme.
+    - Light: DEV-307-before-light-1920/1440/390, DEV-307-after-light-1920/1440/390 (`.png`, attached)
+    - Dark: DEV-307-before-dark-1920/1440/390, DEV-307-after-dark-1920/1440/390 (`.png`, attached)
+  report:
+    commits:
+    - hash: 595871fec
+      what: board columns dialog scrolls sideways with a mouse wheel (unchanged)
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts BoardColumnsDialog
+      result: passed
+      reason: 8 tests
+    - command: Playwright wheel check, 12 statuses, before vs after builds
+      result: passed
+      reason: after reaches the right end, before stays at 0
+    - command: npm run lint
+      result: not_run
+      reason: code unchanged since it passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review agent checks the screenshots, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaefe3355e4ac1d973bed286fd611593efe8c1af8e0acdcf92900ae885806bde4
 - attachment: DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
 - attachment: DEV-307-after.5586967c227e53fad388703873fd65d0.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad41dc4e55c6fe5557ef2b34238898ccea76df950bd4a6ea3a4e0290d93936cf8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6435e4e7107cbd0089e7f398e2c30f746842f561deddd5fb7a73132567c128a8
+- attachment: DEV-307-after-dark-1440.20865bd4041d14d9ab7065a1224b820f.png
+- attachment: DEV-307-after-dark-1920.6cd06101b21fbe4a18bfb1fe8240775b.png
+- attachment: DEV-307-after-dark-390.456663b85be97813c543ccccd6a4ec36.png
+- attachment: DEV-307-after-light-1440.cc17567db918b072694d22f693c61f99.png
+- attachment: DEV-307-after-light-1920.f8dce6bb9574d26eb3cccd555b3ba352.png
+- attachment: DEV-307-after-light-390.0f04fc90e39debb9fef28aba85ef60a8.png
+- attachment: DEV-307-before-dark-1440.3bef954675770fc8f9e7cc81d6c2aa54.png
+- attachment: DEV-307-before-dark-1920.ef3e37637647f43d4b029ba83bb71f86.png
+- attachment: DEV-307-before-dark-390.1c016f033edd60acf250bcb7143147b7.png
+- attachment: DEV-307-before-light-1440.2c76a9c57cef14232052871fb4d26f03.png
+- attachment: DEV-307-before-light-1920.9cdb13c39345898ba9e0b330e842577b.png
+- attachment: DEV-307-before-light-390.237700d7207ff5b0c3f9badc6a48c731.png
 description: 'When you try to configure the board view and have a lot of columns, there is no easy way to scroll to the right with a normal mouse to manage the states at the right of the board. '
 tags:
 - ui
@@ -3025,3 +3068,76 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6435e4e7107cbd0089e7f398e2c30f746842f561deddd5fb7a73132567c128a8
+- at: 2026-12-06T23:19:16.786939+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-after-dark-1440.20865bd4041d14d9ab7065a1224b820f.png
+- at: 2026-12-06T23:19:16.854113+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-after-dark-1920.6cd06101b21fbe4a18bfb1fe8240775b.png
+- at: 2026-12-06T23:19:16.916013+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-after-dark-390.456663b85be97813c543ccccd6a4ec36.png
+- at: 2026-12-06T23:19:16.976745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-after-light-1440.cc17567db918b072694d22f693c61f99.png
+- at: 2026-12-06T23:19:17.038211+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-after-light-1920.f8dce6bb9574d26eb3cccd555b3ba352.png
+- at: 2026-12-06T23:19:17.102260+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-after-light-390.0f04fc90e39debb9fef28aba85ef60a8.png
+- at: 2026-12-06T23:19:17.162802+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-before-dark-1440.3bef954675770fc8f9e7cc81d6c2aa54.png
+- at: 2026-12-06T23:19:17.223945+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-before-dark-1920.ef3e37637647f43d4b029ba83bb71f86.png
+- at: 2026-12-06T23:19:17.287859+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-before-dark-390.1c016f033edd60acf250bcb7143147b7.png
+- at: 2026-12-06T23:19:17.351013+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-before-light-1440.2c76a9c57cef14232052871fb4d26f03.png
+- at: 2026-12-06T23:19:17.413224+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-before-light-1920.9cdb13c39345898ba9e0b330e842577b.png
+- at: 2026-12-06T23:19:17.476757+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-307-before-light-390.237700d7207ff5b0c3f9badc6a48c731.png
+- at: 2026-12-06T23:19:30.940290+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:19:42.892341+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

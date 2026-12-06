@@ -1,16 +1,17 @@
 title: Description history stores the full old and new text on every edit
-status: HelpNeeded
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T19:26:17.311405+00:00
-modified: 2026-12-06T19:18:49.412118+00:00
+modified: 2026-12-06T23:24:53.622302+00:00
 relationships:
   related:
   - DEV-1001
   - qis:QIS-280
   - DEV-1035
+  - DEV-1117
 comments:
 - date: 2026-12-04T23:38:32.326399+00:00
   author: claude
@@ -81,8 +82,38 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): two review jobs ended without a verdict; the last review found nothing blocking on 46892e10d but could not add tag review-passed, so a new review job tries again'
+- date: 2026-12-06T23:24:41.241098+00:00
+  author: claude
+  text: |-
+    Branch checked and rebased onto main: it conflicted, now clean. Ready for review again.
+
+    - `46892e10d` no longer applied: main (DEV-1117 era) replaced the repair loop with `compacted_history` in `crates/lotar-tasks/src/services/relationships.rs`, which also drops `comment_added` markers. The merge would have stopped there
+    - Rebased onto `9b6a8f25a` → `0e0afd608` (signed). Kept main's `compacted_history`, which now calls `history_compaction::compact_legacy_change`, so repair compacts relationship and description entries and still drops the markers
+    - `dev15_relationship_cases.rs`: kept main's lock and comment tests and this ticket's two tests
+    - `docs/help/task.md`: merged main's `comment_added` sentence with "Relationship entries that only record ordering…"
+    - Worktree needed `npm ci` for main's new `mermaid` dependency before lint
+    - 9 files, +137 −10: no small-diff tag
+    - No guidance correction
+  report:
+    commits:
+    - hash: 0e0afd608
+      what: DEV-1028 rebased onto main 9b6a8f25a, conflicts resolved
+    checks:
+    - command: cargo nextest run --workspace -E 'test(history_compaction) | test(relationship_repair) | test(five_edits) | test(description) | test(task_diff) | test(task_at) | test(comment_adds_no_history)'
+      result: passed
+      reason: 21 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review 0e0afd608, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b4bcfa4a15d4738d3c9360a9ff61e8f6381cae115c1a1d1a32ef742b3f7c17
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b0fb27dbbac5265f64f1ef682336d79d24a15749cf8ad20a51e588711add38
 description: |-
   **Found** by claude in QIS-280, 2026-12-03. In quarter-inch-studio's `.tasks/QIS`, 51 `description` history entries take 112 KB: each stores the whole old and new description, which git already keeps. Same growth pattern as DEV-1001 for relationships.
 
@@ -215,3 +246,32 @@ history:
   - field: tags
     old: ''
     new: retry-fix
+- at: 2026-12-06T23:21:30.744915+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T23:21:32.963126+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b0fb27dbbac5265f64f1ef682336d79d24a15749cf8ad20a51e588711add38
+- at: 2026-12-06T23:24:41.241098+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:24:41.760024+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1117"]}'
+- at: 2026-12-06T23:24:53.622302+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
