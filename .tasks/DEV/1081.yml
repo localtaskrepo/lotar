@@ -1,14 +1,16 @@
 title: 'Hub: sprints/add by query adds a nested served folder''s tickets to the hub''s sprint, while the same tickets by ID are refused'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T22:22:54.978465+00:00
-modified: 2026-12-05T22:22:57.176627+00:00
+modified: 2026-12-06T21:00:21.197097+00:00
 relationships:
   related:
   - DEV-997
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2388ccb7af9440c30e6893df1c4a540e4913d76d71b449855f20ce1554b670d7
 description: |-
   Found in the DEV-997 review (`d811458ab`).
 
@@ -17,7 +19,13 @@ description: |-
   - `POST /api/sprints/add {"sprint":1,"query":"NEST"}` → 200, `modified: [NEST-1, NEST-2]`, and the hub's `@sprints/1.yml` now lists both. The NEST ticket files stay unchanged.
   - Cause: `Hub::dispatch` (`crates/lotar-lib/src/routes/hub.rs`) checks IDs in `tasks`, `source`, `target` and `project`, not the tickets a `query` selects; the handler then runs the query on the hub folder's storage, which includes monorepo roots.
 
-  Done when: a sprint add/remove by query in a hub skips or refuses tickets owned by another served folder, the same as the explicit list; a two-repo test with the nested layout covers it.
+  ## Done when
+
+  - [ ] In a hub, `POST /api/sprints/add` and `/api/sprints/remove` with a `query` skip the tickets the query selects that another served folder (or a monorepo root of one) owns; the hub's own tickets it selects are still assigned/removed. A query is a filter, so it skips rather than refusing the whole request.
+  - [ ] An explicit `tasks` list naming another folder's ticket still gets 403 `READ_ONLY_FOLDER` (unchanged), also when combined with a query.
+  - [ ] A query that selects only other folders' tickets changes nothing: the hub's `@sprints/*.yml` and the other folder's files stay unchanged (the existing "no tasks" error applies).
+  - [ ] Without a hub (plain `lotar serve`), query selection is unchanged.
+  - [ ] A two-repo test with the nested layout covers add and remove by query.
 tags:
 - backend
 history:
@@ -31,3 +39,42 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T20:59:40.974837+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T20:59:43.521289+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2388ccb7af9440c30e6893df1c4a540e4913d76d71b449855f20ce1554b670d7
+- at: 2026-12-06T21:00:21.197097+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found in the DEV-997 review (`d811458ab`).
+
+      - Layout: the hub serves a repo nested in its own repo (`primary/nested/.tasks`, project NEST), which is also a monorepo task root of the hub's folder.
+      - `POST /api/sprints/add {"sprint":1,"tasks":["NEST-1"]}` → 403 `READ_ONLY_FOLDER`.
+      - `POST /api/sprints/add {"sprint":1,"query":"NEST"}` → 200, `modified: [NEST-1, NEST-2]`, and the hub's `@sprints/1.yml` now lists both. The NEST ticket files stay unchanged.
+      - Cause: `Hub::dispatch` (`crates/lotar-lib/src/routes/hub.rs`) checks IDs in `tasks`, `source`, `target` and `project`, not the tickets a `query` selects; the handler then runs the query on the hub folder's storage, which includes monorepo roots.
+
+      Done when: a sprint add/remove by query in a hub skips or refuses tickets owned by another served folder, the same as the explicit list; a two-repo test with the nested layout covers it.
+    new: |-
+      Found in the DEV-997 review (`d811458ab`).
+
+      - Layout: the hub serves a repo nested in its own repo (`primary/nested/.tasks`, project NEST), which is also a monorepo task root of the hub's folder.
+      - `POST /api/sprints/add {"sprint":1,"tasks":["NEST-1"]}` → 403 `READ_ONLY_FOLDER`.
+      - `POST /api/sprints/add {"sprint":1,"query":"NEST"}` → 200, `modified: [NEST-1, NEST-2]`, and the hub's `@sprints/1.yml` now lists both. The NEST ticket files stay unchanged.
+      - Cause: `Hub::dispatch` (`crates/lotar-lib/src/routes/hub.rs`) checks IDs in `tasks`, `source`, `target` and `project`, not the tickets a `query` selects; the handler then runs the query on the hub folder's storage, which includes monorepo roots.
+
+      ## Done when
+
+      - [ ] In a hub, `POST /api/sprints/add` and `/api/sprints/remove` with a `query` skip the tickets the query selects that another served folder (or a monorepo root of one) owns; the hub's own tickets it selects are still assigned/removed. A query is a filter, so it skips rather than refusing the whole request.
+      - [ ] An explicit `tasks` list naming another folder's ticket still gets 403 `READ_ONLY_FOLDER` (unchanged), also when combined with a query.
+      - [ ] A query that selects only other folders' tickets changes nothing: the hub's `@sprints/*.yml` and the other folder's files stay unchanged (the existing "no tasks" error applies).
+      - [ ] Without a hub (plain `lotar serve`), query selection is unchanged.
+      - [ ] A two-repo test with the nested layout covers add and remove by query.

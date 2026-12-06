@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { reactive } from 'vue'
 import type { TaskDTO } from '../api/types'
 import {
@@ -7,6 +7,7 @@ import {
     boardHandleFor,
     boardQueryHandle,
     boardQueryHandles,
+    createBoardHandle,
     configStore,
     openTaskPanelMock,
     projectsStore,
@@ -383,6 +384,99 @@ describe('Board group-by swimlanes', () => {
         const headerTexts = wrapper.findAll('.swimlane-header').map((h) => h.text())
         expect(headerTexts[0]).toContain('ACME-1 Checkout')
         expect(headerTexts[headerTexts.length - 1]).toContain('(none)')
+    })
+
+    it('puts a card its parent lists in children into that lane, own parent first (DEV-1068)', async () => {
+        const tasks = [
+            baseTask({
+                id: 'ACME-1',
+                title: 'Checkout',
+                status: 'Todo',
+                relationships: { children: ['ACME-2', 'ACME-3'] },
+            }),
+            baseTask({ id: 'ACME-2', title: 'Listed only', status: 'Todo' }),
+            baseTask({ id: 'ACME-3', title: 'Own parent', status: 'Todo', relationships: { parent: 'ACME-4' } }),
+            baseTask({ id: 'ACME-4', title: 'Payments', status: 'Todo' }),
+        ]
+        taskMap.value = new Map(tasks.map((t) => [t.id, t]))
+        taskVersion.value++
+
+        const wrapper = mount(Board)
+        await flushPromises()
+        await wrapper.find('[data-testid="board-groupby"]').setValue('parent')
+        await flushPromises()
+
+        const lanes = wrapper.findAll('.swimlane-header').map((h) => h.text())
+        expect(lanes[0]).toContain('ACME-1 Checkout')
+        expect(lanes[1]).toContain('ACME-4 Payments')
+        const vm = wrapper.vm as any
+        const todo = vm.boardColumns.find((col: any) => col.label === 'Todo')
+        expect(vm.groupedColumnTasks(todo, 'ACME-1').map((t: TaskDTO) => t.id)).toEqual(['ACME-2'])
+        expect(vm.groupedColumnTasks(todo, 'ACME-4').map((t: TaskDTO) => t.id)).toEqual(['ACME-3'])
+        expect(tasksStore.fetchOne).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('fetches a parent the filter hides once and names it in the lane heading (DEV-1068)', async () => {
+        const child = baseTask({ id: 'ACME-2', status: 'Todo', relationships: { parent: 'ACME-9' } })
+        taskMap.value = new Map([[child.id, child]])
+        taskVersion.value++
+        const fetchOne = tasksStore.fetchOne as unknown as Mock<(id: string) => Promise<TaskDTO | null>>
+        fetchOne.mockClear()
+        fetchOne.mockImplementation(async (id: string) => {
+            // The entity lands in the store, not in the board query's rows.
+            const parent = baseTask({ id, title: 'Hidden epic', status: 'Done' })
+            taskMap.value.set(id, parent)
+            taskMap.value = new Map(taskMap.value)
+            return parent
+        })
+        const handle = createBoardHandle('hidden-parent', undefined, undefined, undefined, new Set(['ACME-2']))
+        tasksStore.getQuery.mockImplementation(() => handle)
+        const wrapper = mount(Board)
+        try {
+            await flushPromises()
+            await wrapper.find('[data-testid="board-groupby"]').setValue('parent')
+            await flushPromises()
+
+            expect(fetchOne).toHaveBeenCalledTimes(1)
+            expect(fetchOne).toHaveBeenCalledWith('ACME-9')
+            const lanes = wrapper.findAll('.swimlane-header').map((h) => h.text())
+            expect(lanes[0]).toContain('ACME-9 Hidden epic')
+            expect(lanes.some((t) => t.includes('(none)'))).toBe(false)
+        } finally {
+            wrapper.unmount()
+            fetchOne.mockReset()
+            fetchOne.mockImplementation(async () => null)
+            tasksStore.getQuery.mockImplementation((filter?: Record<string, unknown>) => boardHandleFor(filter))
+        }
+    })
+
+    it('keeps the bare ID when a hidden parent cannot be fetched (DEV-1068)', async () => {
+        const child = baseTask({ id: 'ACME-2', status: 'Todo', relationships: { parent: 'ACME-9' } })
+        taskMap.value = new Map([[child.id, child]])
+        taskVersion.value++
+        const fetchOne = tasksStore.fetchOne as unknown as Mock<(id: string) => Promise<TaskDTO | null>>
+        fetchOne.mockClear()
+        fetchOne.mockImplementation(async () => {
+            throw new Error('offline')
+        })
+        const wrapper = mount(Board)
+        try {
+            await flushPromises()
+            await wrapper.find('[data-testid="board-groupby"]').setValue('parent')
+            await flushPromises()
+            taskVersion.value++
+            await flushPromises()
+
+            expect(fetchOne).toHaveBeenCalledTimes(1)
+            const lanes = wrapper.findAll('.swimlane-header').map((h) => h.text())
+            expect(lanes[0]).toContain('ACME-9')
+            expect(lanes[0]).not.toContain('undefined')
+        } finally {
+            wrapper.unmount()
+            fetchOne.mockReset()
+            fetchOne.mockImplementation(async () => null)
+        }
     })
 })
 

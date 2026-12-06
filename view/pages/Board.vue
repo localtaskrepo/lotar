@@ -599,6 +599,7 @@ import { api } from '../api/client'
 import type { TaskDTO } from '../api/types'
 import FilterBar from '../components/FilterBar.vue'
 import { firstPreviewImage } from '../utils/taskAttachments'
+import { track } from '../utils/reactivity'
 import BoardCard from '../components/BoardCard.vue'
 import ColumnsMenu from '../components/ColumnsMenu.vue'
 import IconGlyph from '../components/IconGlyph.vue'
@@ -1083,12 +1084,40 @@ function columnTasks(col: BoardColumnDescriptor): TaskDTO[] {
 }
 
 // -- Aligned swimlane group-by ---------------------------------------------
+/**
+ * Loaded tasks that list a task in their `children`, by child ID (DEV-1068):
+ * without reciprocal relationships, only the parent may name the child.
+ */
+const listedParents = computed(() => {
+  const parents = new Map<string, string[]>()
+  track(store.version.value)
+  for (const task of store._map.value.values()) {
+    if (task.deleted_at) continue
+    for (const child of task.relationships?.children ?? []) {
+      const id = child.trim()
+      if (!id) continue
+      const list = parents.get(id) ?? []
+      if (!list.includes(task.id)) list.push(task.id)
+      parents.set(id, list)
+    }
+  }
+  return parents
+})
+
+/** A card's own `parent` wins; else each loaded task whose `children` names it. */
+function parentKeysFor(task: TaskDTO): string[] {
+  const own = (task.relationships?.parent || '').trim()
+  if (own) return [own]
+  const listed = listedParents.value.get(task.id)
+  return listed?.length ? listed : ['(none)']
+}
+
 // A task whose custom field holds a list shows in the lane of each value.
 function groupKeysFor(task: TaskDTO): string[] {
   if (groupBy.value === 'assignee') return [(task.assignee || '').trim() || '(none)']
   if (groupBy.value === 'priority') return [(task.priority || '').trim() || '(none)']
   if (groupBy.value === 'type') return [(task.task_type || '').trim() || '(none)']
-  if (groupBy.value === 'parent') return [(task.relationships?.parent || '').trim() || '(none)']
+  if (groupBy.value === 'parent') return parentKeysFor(task)
   if (groupByField.value) {
     const values = customFieldValues(task.custom_fields, groupByField.value)
     return values.length ? [...new Set(values)] : ['(none)']
@@ -1128,12 +1157,23 @@ const allGroupLabels = computed<string[]>(() => {
   return arr
 })
 
-/** A lane's heading: a parent lane names the parent's title when it is loaded. */
+/** A lane's heading: a parent lane names the parent's title (fetched when the filter hides it). */
 function groupLabel(group: string): string {
   if (groupBy.value !== 'parent' || group === '(none)') return group
   const title = store._map.value.get(group)?.title
   return title ? `${group} ${title}` : group
 }
+
+// Parents the board has asked for once; a failed fetch leaves the bare ID (DEV-1068).
+const fetchedParents = new Set<string>()
+watch(allGroupLabels, (labels) => {
+  if (groupBy.value !== 'parent') return
+  for (const id of labels) {
+    if (id === '(none)' || fetchedParents.has(id) || store._map.value.has(id)) continue
+    fetchedParents.add(id)
+    store.fetchOne(id).catch(() => null)
+  }
+})
 
 function groupedColumnTasks(col: BoardColumnDescriptor, group: string): TaskDTO[] {
   return columnTasks(col).filter((t) => groupKeysFor(t).includes(group))

@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T22:15:23.890094+00:00
-modified: 2026-12-06T20:48:15.845642+00:00
+modified: 2026-12-06T21:00:26.142081+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -352,6 +352,41 @@ comments:
     - Only `crates/lotar-lib/tests/web_api_integration_test.rs` changed (3+/2-): no project filter, so no synthetic startup `project_changed`; keeps `ready=1` wait and the `name == "DEMO"` check.
     - Reran `cargo nextest run -p lotar-lib --test integration sse_project_changed` with `RUSTC_WRAPPER=`: passed.
     - Not run: lint, full suites, smoke (the merge runs them). No tickets filed.
+- date: 2026-12-06T21:00:24.848523+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1008` is in `main`.
+
+    - Rebased `agent/DEV-1008` onto `main` (`4e68a0d4dc12`): `59bb170a6823`
+    - Waited 4 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `59bb170a6823`: https://github.com/localtaskrepo/lotar/actions/runs/47699934738
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1008` onto `main` (`e950542f8af2`): `64443ef26724`
+    - The CI run passed on `59bb170a6823`, and the rebase onto `main` was clean: `64443ef26724` landed without a new run
+    - Fast-forwarded `main` to `64443ef26724`
+    - Amended the pending `.tasks` changes into the merged commit: `afa6bc7f0afb`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test:sse-project-changed-startup-snapshot]`
+  report:
+    commits:
+    - hash: 5a8d966ce
+      what: DEV-955 Refuse Done before a ticket’s commit is on main and its live step is complete
+    - hash: e950542f8
+      what: 'DEV-1021 T3 calls drop the t3 command''s arguments: an agent table or profile command such as env t3 can''t reach T3 Code'
+    - hash: afa6bc7f0
+      what: DEV-1008 SSE filesystem-change test can pass on a startup snapshot
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47699934738, on `59bb170a6823` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47699934738, on `59bb170a6823` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47699934738, on `59bb170a6823` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d7ec7e9391a0d5602bff2227513a8dec1b9cfedece59ed9c6766c7f73aa7ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a8816c63dcbaacc47ab700a09fa1adc9dd2bdb247db594a1a2710adb1f9897e
@@ -368,6 +403,7 @@ description: |-
 tags:
 - health
 - small-diff
+- live-pending
 custom_fields:
   finding: test:sse-project-changed-startup-snapshot
 history:
@@ -728,3 +764,13 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-06T21:00:24.848523+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:00:26.142081+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
