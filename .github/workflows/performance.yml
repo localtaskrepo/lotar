@@ -1,6 +1,6 @@
 name: Performance Budgets
 
-# DEV-78: optional, manually dispatched wall-clock budget measurement.
+# DEV-78: wall-clock budget measurement, weekly and on manual dispatch.
 #
 # This workflow is deliberately NOT part of the regular CI lane (ci.yml is
 # untouched and stays authoritative): ordinary correctness gates must not
@@ -11,8 +11,15 @@ name: Performance Budgets
 # artifacts. Thresholds are the pre-existing suite values - treat the
 # uploaded measurements as baselines and do NOT raise budgets to make a run
 # pass; justify any threshold change in DEV-78 first.
+#
+# The weekly schedule is the only automatic run of performance_test: the
+# nextest default and gitless profiles, and so ci.yml and test:agent, leave
+# it out (DEV-1086), so a big-data regression would otherwise merge unseen
+# (DEV-1104).
 
 on:
+  schedule:
+    - cron: '23 6 * * 1'
   workflow_dispatch:
     inputs:
       baseline_label:
@@ -85,18 +92,30 @@ jobs:
       - name: Record baseline label
         env:
           BASELINE_LABEL: ${{ inputs.baseline_label }}
-        run: 'echo "Performance baseline label: $BASELINE_LABEL (measurements are baseline wall-clock values on a GitHub-hosted runner)"'
+        run: 'echo "Performance baseline label: ${BASELINE_LABEL:-scheduled} (measurements are baseline wall-clock values on a GitHub-hosted runner)"'
 
       - name: Run performance budgets
         run: npm run test:rust:perf
+
+      # Same gate as ci.yml's full suite: every performance_test the perf
+      # selection lists ran and passed, none skipped (DEV-1104).
+      - name: Enforce perf-suite coverage (manifest vs JUnit)
+        run: |
+          set -euo pipefail
+          cargo nextest list --cargo-profile ci --profile perf --filterset 'binary(performance_test)' --run-ignored all --message-format json > target/nextest/perf-manifest.json
+          python3 scripts/check-test-coverage.py \
+            --label 'performance_test' \
+            --manifest target/nextest/perf-manifest.json \
+            --junit target/nextest/perf/perf-junit.xml
 
       - name: Upload performance artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: perf-budget-${{ inputs.baseline_label }}-${{ github.run_id }}
+          name: perf-budget-${{ inputs.baseline_label || 'scheduled' }}-${{ github.run_id }}
           path: |
             target/nextest/perf/perf-junit.xml
             target/nextest/perf-run.log
+            target/nextest/perf-manifest.json
           if-no-files-found: warn
           retention-days: 30

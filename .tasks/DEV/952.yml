@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-06T21:54:36.945301+00:00
+modified: 2026-12-06T22:05:25.117729+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -644,6 +644,33 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-952` onto `main` conflicts in `view/components/MarkdownContent.vue`, `vite.config.mts`; lotar aborted the rebase, `agent/DEV-952` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-06T22:05:18.353042+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed as `756337fb9`.
+
+    - Rebased onto main `e13c88618`. Both conflicts were resolved the way review #39 described:
+      - `view/components/MarkdownContent.vue`: imports both `defineAsyncComponent` (main) and `useTemplateRef` (branch).
+      - `vite.config.mts`: keeps the branch's `chunkSizeGuard()` with `chunkSizeWarningLimit: Number.POSITIVE_INFINITY`. DEV-1084's note moved into the guard's comment, and the 520 kB limit is unchanged.
+    - `npm ci` passed in the worktree.
+    - Checks ran on GitHub Actions for `3a8e943b7`, run [47706868155](https://github.com/localtaskrepo/lotar/actions/runs/47706868155). Every job passed: Rust quality, UI unit tests, build, smoke, Windows, release targets. The `merge/DEV-952` branch is deleted.
+    - The `.tasks` changes in the main checkout were amended into the merge commit, so the commit is now `756337fb9` (it was `3a8e943b7` before the amend).
+    - The first `git push` failed in the pre-push hook: the main checkout's `node_modules` didn't have `mermaid` yet. I ran `npm install` there (no tracked files changed), and the push then passed the hook.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 756337fb9
+      what: DEV-952 Comments render Mermaid diagrams (rebased onto main e13c88618, merged and pushed)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/47706868155 on 3a8e943b7
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/47706868155 on 3a8e943b7
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/47706868155 on 3a8e943b7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e5f8d697ac36614204a7843d2d29489dabfe3bc7b33a8b35999becd579689c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc1eecda1aaed1e03d1f206f5a45fbe15313df67d16b157e37ef9c34131d1e5
@@ -703,8 +730,7 @@ description: |-
   - [ ] docs/help/comment.md describes it with an example.
 tags:
 - ui
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-11-29T21:12:29.526944+00:00
   actor: claude
@@ -1443,3 +1469,13 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T22:05:18.353042+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:05:25.117729+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, review-returned, review-returned-twice
+    new: ui, live-pending

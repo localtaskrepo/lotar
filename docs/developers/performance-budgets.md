@@ -45,12 +45,14 @@ justify any change with measurement evidence first.
 
 ## CI measurement
 
-`.github/workflows/performance.yml` is an optional, manually dispatched
-(`workflow_dispatch`) job that builds the frontend and Rust `ci` profile,
-runs `npm run test:rust:perf` with budgets explicitly enabled, and uploads
-`target/nextest/perf/perf-junit.xml` plus `target/nextest/perf-run.log` as
-baseline artifacts. It is intentionally separate from the regular CI lane;
-`ci.yml` is unaffected.
+`.github/workflows/performance.yml` runs every Monday (`schedule`) and on
+manual dispatch (`workflow_dispatch`). It builds the frontend and Rust `ci`
+profile, runs `npm run test:rust:perf` with budgets explicitly enabled, checks
+with `scripts/check-test-coverage.py` that every `performance_test` test the
+perf selection lists ran and passed, and uploads
+`target/nextest/perf/perf-junit.xml`, `target/nextest/perf-run.log` and the
+list manifest as baseline artifacts. It is the only automatic run of
+`performance_test` (DEV-1104): `ci.yml` and `test:agent` leave it out.
 
 Related docs: [Testing & verification](./testing.md) for the required
 checklist and [Environment variables](./environment.md) for other toggles.
