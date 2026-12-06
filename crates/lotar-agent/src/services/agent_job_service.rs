@@ -4741,7 +4741,7 @@ fn run_job(
     config: ResolvedConfig,
 ) {
     update_job(&job_id, |state| state.worker_running = true);
-    let _slot = RunningJobSlot { job_id: &job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir, started: jiff::Timestamp::now() };
+    let mut slot = RunningJobSlot { job_id: &job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir, started: jiff::Timestamp::now() };
     if should_stop_job(&job_id) {
         return;
     }
@@ -5109,6 +5109,9 @@ fn run_job(
                 if !wait_for_mac_slot(&job_id, &tasks_dir, &ticket_id, is_merge_job) {
                     return;
                 }
+                // Its provider slot was taken as it claimed the Mac's: the
+                // job's end gives that one back too (DEV-1108).
+                slot.started = jiff::Timestamp::now();
             }
         }
     }
@@ -5653,9 +5656,16 @@ fn placed_host(
     Some((name, host))
 }
 
-/// Why a job its agent host couldn't take waits for this Mac: its gates,
-/// then a slot, the jobs that also wait so not counted.
-fn mac_wait_reason(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, is_merge_job: bool) -> Option<String> {
+/// The waiting job takes a slot on this Mac when its gates are open and
+/// one is free: `None`, and it counts from now on; else why it waits. The
+/// jobs of all processes that wait so hold no slot, and claim one at a
+/// time under a shared lock (DEV-978). Its provider's slot is taken in the
+/// machine's ledger, and it stops waiting under the ledger's lock, so a
+/// worker in another tasks folder counts it (DEV-1108).
+fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, is_merge_job: bool) -> Option<String> {
+    let Some(_lock) = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir) else {
+        return Some("waits for a slot on this Mac: another job claims one".to_string());
+    };
     if let Some(hold) = crate::services::memory_gate::check(tasks_dir) {
         return Some(format!("waits for memory or CPU on this Mac: {}", hold.describe()));
     }
@@ -5670,24 +5680,15 @@ fn mac_wait_reason(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, i
         .unwrap_or_default();
     // Back from its host, the job counts under the provider gate again
     // once it claims a slot here (DEV-1101); until then it counts nowhere.
-    AgentQueueService::provider_slot_wait_reason(tasks_dir, &provider, &providers)
-        .or_else(|| AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own).ok().flatten())
-        .map(|why| format!("waits for a slot on this Mac: {why}"))
-}
-
-/// The waiting job takes a slot on this Mac when its gates are open and
-/// one is free: `None`, and it counts from now on; else why it waits. The
-/// jobs of all processes that wait so hold no slot, and claim one at a
-/// time under a shared lock (DEV-978).
-fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, is_merge_job: bool) -> Option<String> {
-    let Some(_lock) = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir) else {
-        return Some("waits for a slot on this Mac: another job claims one".to_string());
-    };
-    let why = mac_wait_reason(job_id, tasks_dir, ticket_id, is_merge_job);
-    if why.is_none() {
-        crate::services::agent_active_jobs::clear_mac_waiting(tasks_dir, job_id);
+    // The ledger is taken after the registry's lock is let go.
+    let mut slots = crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &providers);
+    let why = slots.wait_reason(&provider).or_else(|| AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own).ok().flatten());
+    if let Some(why) = why {
+        return Some(format!("waits for a slot on this Mac: {why}"));
     }
-    why
+    slots.reserve(tasks_dir, ticket_id, &provider);
+    crate::services::agent_active_jobs::clear_mac_waiting(tasks_dir, job_id);
+    None
 }
 
 /// Wait until this Mac takes a job its agent host couldn't take (DEV-901,
@@ -10748,6 +10749,87 @@ mod tests {
         crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
         assert_eq!(claim_mac_slot("job-5", &tasks_dir, "AJB-5", false), None, "a freed slot goes to the fifth");
         assert!(crate::services::agent_active_jobs::mac_waiting(&tasks_dir).is_empty());
+    }
+
+    /// DEV-1108: at a provider gate with one free slot, a job back from its
+    /// host and a worker in another tasks folder start one job. The claim
+    /// waits for the ledger the worker holds while it reserves the slot,
+    /// then sees it taken; once that job ends, the claim takes the slot in
+    /// the ledger, and the claimed job's end gives it back.
+    #[cfg(unix)]
+    #[test]
+    fn dev1108_two_claimers_in_two_tasks_folders_at_one_provider_slot_start_one_job() {
+        use crate::services::provider_gate::{ProviderSlots, release};
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = |name: &str| {
+            let tasks_dir = tmp.path().join(name).join(".tasks");
+            std::fs::create_dir_all(&tasks_dir).unwrap();
+            std::fs::write(
+                crate::utils::paths::global_config_path(&tasks_dir),
+                "default:\n  project: AJB\nagent:\n  provider_gate:\n    max_parallel_jobs: 1\n  worktree:\n    enabled: false\n",
+            )
+            .unwrap();
+            tasks_dir
+        };
+        let (here, other) = (folder("here"), folder("other"));
+        // SAFETY: test-local override of the queue directory (nextest runs
+        // each test in its own process).
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+        let mut state = unit_job_state("job-1");
+        state.record.ticket_id = "AJB-1".into();
+        state.record.tasks_dir = here.clone();
+        state.scope.provider = "codex".into();
+        JOB_REGISTRY.lock().unwrap().jobs.insert("job-1".into(), state);
+        let record = crate::services::agent_active_jobs::ActiveJob {
+            job_id: "job-1".to_string(),
+            ticket_id: "AJB-1".to_string(),
+            runner: "t3".to_string(),
+            agent: None,
+            owner_pid: std::process::id(),
+            child_pid: 0,
+            started_at: time::now_rfc3339(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: None,
+            unrouted_request: None,
+            host: None,
+            provider: Some("codex".to_string()),
+            starting_since: None,
+        };
+        crate::services::agent_active_jobs::register(&here, &record);
+        crate::services::agent_active_jobs::mark_mac_waiting(&here, "job-1", "AJB-1");
+
+        // The other folder's worker read the gate and holds the ledger until
+        // its reservation is saved.
+        let (admitted, worker_admitted) = std::sync::mpsc::channel();
+        let worker = {
+            let other = other.clone();
+            std::thread::spawn(move || {
+                let mut slots = ProviderSlots::admit(&other, &[]);
+                admitted.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(300));
+                assert!(slots.reserve(&other, "AJB-2", "codex"), "the worker takes the free slot");
+            })
+        };
+        worker_admitted.recv().unwrap();
+        let why = claim_mac_slot("job-1", &here, "AJB-1", false).unwrap();
+        assert!(why.starts_with("waits for a slot on this Mac") && why.contains("codex"), "{why}");
+        worker.join().unwrap();
+        assert!(crate::services::agent_active_jobs::mac_waiting(&here).contains("job-1"), "it still waits");
+
+        // The worker's job didn't start: its slot goes back, and the claim takes it.
+        release(&other, "AJB-2", None);
+        assert_eq!(claim_mac_slot("job-1", &here, "AJB-1", false), None, "the freed slot goes to the waiting job");
+        // As run_job does once the claim returns.
+        let claimed = jiff::Timestamp::now();
+        let full = || ProviderSlots::read(&other, &[]).wait_reason("codex").is_some();
+        assert!(full(), "the claimed job counts in the other tasks folder");
+        crate::services::agent_active_jobs::unregister(&here, "job-1");
+        assert!(full(), "its slot holds in the ledger until the job gives it back");
+        release(&here, "AJB-1", Some(claimed));
+        assert!(!full(), "the job's end gives its slot back");
     }
 
     /// DEV-978: memory or CPU send a held job to its agent host; a held disk
