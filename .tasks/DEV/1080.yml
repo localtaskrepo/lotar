@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T22:05:02.394821+00:00
-modified: 2026-12-06T22:56:31.991778+00:00
+modified: 2026-12-06T23:12:16.080618+00:00
 relationships:
   related:
   - DEV-997
@@ -147,6 +147,39 @@ comments:
     - **Reran:** `npm ci` passed. `npm run -s test:ui:agent -- view/__tests__/TaskPanel` passed (25 files, 173 tests). `npx vue-tsc --project view/tsconfig.json --noEmit`, `npx oxlint` and `npx prettier --check` on the changed files are all clean. I didn't run `npm test` or `npm run smoke`; the merge runs them.
     - **"Done when":** the STAF-61 link opening still depends on [STD-541](https://standards.pyxzl.net/task/STD-541), following the owner's answer in comment #3. This ticket's part, a clear message instead of an empty form, is done.
     - Tickets filed: none.
+- date: 2026-12-06T23:12:14.397299+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1080` is in `main`.
+
+    - Rebased `agent/DEV-1080` onto `main` (`9db590c46db9`): `b43cbd66fb4c`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `b43cbd66fb4c`: https://github.com/localtaskrepo/lotar/actions/runs/47713880004
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1080` onto `main` (`b66640be4db2`): `7d28d151f490`
+    - The CI run passed on `b43cbd66fb4c`, and the rebase onto `main` was clean: `7d28d151f490` landed without a new run
+    - Fast-forwarded `main` to `7d28d151f490`
+    - Amended the pending `.tasks` changes into the merged commit: `afe33b6405e5`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[owner-report:inbox-ticket-link]`
+  report:
+    commits:
+    - hash: b66640be4
+      what: 'DEV-1052 Agent queue: an entry taken by a process whose pid is reused stays ''starting'' for good'
+    - hash: afe33b640
+      what: 'DEV-1080 Web UI: the inbox link to a ticket in another project (STAF-61) loads nothing'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47713880004, on `b43cbd66fb4c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47713880004, on `b43cbd66fb4c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47713880004, on `b43cbd66fb4c` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca04240aacfeef74019337510ac607062c036bd159c8a932bf6ca87073f38212
 - attachment: DEV-1080-before.1e1491ff0c5c70a4bdfd892869544edf.png
@@ -168,7 +201,7 @@ description: 'Found: the owner reported 2026-12-05 (STAF-61, answer from INBOX-2
 tags:
 - health
 - ui
-- review-returned
+- live-pending
 custom_fields:
   finding: owner-report:inbox-ticket-link
 history:
@@ -385,3 +418,13 @@ history:
   - field: tags
     old: health, ui, review-returned, review-passed
     new: health, ui, review-returned
+- at: 2026-12-06T23:12:14.397299+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:12:16.080618+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, review-returned
+    new: health, ui, live-pending

@@ -531,7 +531,7 @@ Available variables:
 | `ticket.*` | `id`, `title`, `status`, `priority`, `type`, `assignee`, `reporter`, `description`, `due_date`, `effort`, `tags`, `open_questions` (the count of open questions), `field:<name>` |
 | `previous.*` | Same as `ticket.*` but for the pre-change state (available on the update-derived hooks `updated`, `assigned`, `sprint_changed`, `release_changed`, `moved`, and the legacy `start`, which also covers task creation where no prior state exists; not available on `commented` or job hooks) |
 | `comment.*` | `text`, `author` (available on `commented` events; `author` is empty for a comment without one) |
-| `agent.*` | `job_id`, `runner`, `profile`, `provider` (the profile's `provider`, else its runner), `worktree_path`, `worktree_branch` (available on job events); after a job ends also `usage`, `cost_usd`, `input_tokens`, `output_tokens`, `turns` when the agent reported them |
+| `agent.*` | `job_id`, `runner`, `profile` (empty for a job started without `--agent`), `provider` (the provider the job runs on, also after a [usage fallback](agent.md#provider-usage-holds): `claude` for `claudeAgent`, `codex`, …; else its runner), `worktree_path`, `worktree_branch` (available on job events); after a job ends also `usage`, `cost_usd`, `input_tokens`, `output_tokens`, `turns` when the agent reported them |
 | `unblocked.*` | `by` (the prerequisites with their titles: `DEV-1 (Docs), DEV-2 (Release v1.4.0)`) and `ids` (`DEV-1,DEV-2`), on `unblocked` events |
 | `sprint.*` | `id`, `label`, `started_at`, `closed_at`, on `sprint_started` and `sprint_closed` events |
 | `release.*` | `id`, `version`, `label`, `released_at`, on `released` events |

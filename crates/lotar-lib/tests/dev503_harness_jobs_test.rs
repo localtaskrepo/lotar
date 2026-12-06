@@ -3402,3 +3402,73 @@ fn a_taken_over_merge_job_resumes_its_session_without_the_check_lock() {
     stop.store(true, std::sync::atomic::Ordering::Relaxed);
     server.join().unwrap();
 }
+
+/// DEV-1094 (standards STD-418, STD-624): `${{agent.provider}}` in a job's end rules names the provider the job ran
+/// on. A `claudeAgent` profile held to its Codex usage fallback hands the review to `@review-after-codex`; without the
+/// hold, to `@review-after-claude`.
+#[test]
+fn job_completed_rules_see_the_provider_the_job_ran_on_after_a_usage_fallback() {
+    let (fixtures, _env) = t3_harness_with(&[
+        ("fix", "", "    provider: claudeAgent\n    model: sonnet\n    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n"),
+        ("review-after-codex", "", "    provider: claudeAgent\n    model: sonnet\n"),
+        ("review-after-claude", "", "    provider: codex\n    model: gpt-6.2-sol\n"),
+    ]);
+    let root = fixtures.get_temp_path();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    lotar::services::automation_service::AutomationService::set(
+        &fixtures.tasks_root,
+        None,
+        "automation:\n  rules:\n    - name: Fix done\n      on:\n        job_completed:\n          set: { assignee: \"@review-after-${{agent.provider}}\" }\n",
+    )
+    .expect("automation rules");
+    let cli = |args: &[&str]| {
+        crate::common::lotar_cmd().unwrap().current_dir(root).args(args).assert().success();
+    };
+    let assignee = || TaskService::get(&fixtures.create_storage(), "TEST-1", None).unwrap().assignee;
+
+    cli(&["agent", "queue", "hold", "claude", "--until", "2099-12-01T16:00:00Z"]);
+    run_t3(&fixtures, "fix").success();
+    assert_eq!(mcp_calls(root, "t3_thread_launch")[0]["modelSelection"]["instanceId"], "codex");
+    assert_eq!(assignee().as_deref(), Some("@review-after-codex"));
+    let pending = AgentQueueService::list_pending(&fixtures.tasks_root).unwrap();
+    assert_eq!(pending.iter().map(|entry| entry.agent.as_str()).collect::<Vec<_>>(), ["review-after-codex"], "the review queues");
+
+    cli(&["agent", "queue", "hold", "claude", "--until", "2000-01-01T00:00:00Z"]);
+    run_t3(&fixtures, "fix").success();
+    assert_eq!(mcp_calls(root, "t3_thread_launch").last().unwrap()["modelSelection"]["instanceId"], "claudeAgent");
+    assert_eq!(assignee().as_deref(), Some("@review-after-claude"));
+}
+
+/// DEV-1094 (standards STD-624): a job started without `--agent` has no profile. Its rules expand
+/// `${{agent.profile}}` to an empty string, and `agent list-jobs` shows no `agent` for it (standards' review-author
+/// check ignores such a job).
+#[test]
+fn a_job_without_an_agent_profile_expands_agent_profile_empty_and_lists_no_agent() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", "")]);
+    let root = fixtures.get_temp_path();
+    let out = root.join("profile.out");
+    lotar::services::automation_service::AutomationService::set(
+        &fixtures.tasks_root,
+        None,
+        &format!(
+            "automation:\n  rules:\n    - name: Profile\n      on:\n        job_completed:\n          run: 'printf \"[%s]\" ${{{{agent.profile}}}} > \"{}\"'\n",
+            out.display()
+        ),
+    )
+    .expect("automation rules");
+    crate::common::lotar_cmd()
+        .unwrap()
+        .current_dir(root)
+        // The fake T3 Code completes a thread only with a log, which a profile's env otherwise sets.
+        .env("FAKE_LOG", root.join("t3.log"))
+        .args(["agent", "run", "TEST-1", "Work on it", "--runner", "t3", "--provider", "claudeAgent", "--model", "sonnet", "--wait"])
+        .assert()
+        .success();
+    assert_eq!(std::fs::read_to_string(&out).expect("the run action wrote its file"), "[]");
+    let output = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", "json", "agent", "list-jobs"]).output().unwrap();
+    let jobs: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let jobs = jobs["jobs"].as_array().expect("jobs");
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    assert!(jobs[0].get("agent").is_none(), "{:?}", jobs[0]);
+}

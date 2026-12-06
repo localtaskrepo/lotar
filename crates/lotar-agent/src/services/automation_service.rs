@@ -314,8 +314,9 @@ pub struct AutomationJobContext {
     /// conditions, DEV-617); `None` for a job that didn't fail.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    /// The job's provider: its profile's `provider`, else its runner
-    /// (DEV-835), for `${{agent.provider}}`.
+    /// The provider the job runs on, also after a usage fallback (`claude`
+    /// for `claudeAgent`), else its runner (DEV-835, DEV-1094), for
+    /// `${{agent.provider}}`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     /// The queue pause this job opened (`signing`, `disk`, `auth`), for
