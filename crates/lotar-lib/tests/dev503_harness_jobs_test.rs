@@ -1504,7 +1504,7 @@ fn t3_harness_and(profiles: &[(&str, &str, &str)], more_agents: &str) -> (TestFi
         EnvVarGuard::set("HARNESSMUX_HOME", home.to_string_lossy().as_ref()),
         EnvVarGuard::set("LOTAR_TASKS_DIR", fixtures.tasks_root.to_string_lossy().as_ref()),
         EnvVarGuard::set("LOTAR_TEST_SILENT", "1"),
-        // A merge agent waits for the machine's check lock, which another
+        // A merge job waits for the machine's check lock, which another
         // worktree's suite can hold for minutes (DEV-908).
         EnvVarGuard::set("LOTAR_CHECK_LOCK_HELD", "1"),
     ];
@@ -3296,11 +3296,10 @@ fn the_t3_thread_route_answers_each_jobs_thread_and_refuses_other_jobs() {
     assert!(body.to_string().contains("Job 'job-unknown-1' not found"), "{body}");
 }
 
-/// DEV-867: lotar dies during a merge agent's turn, which freed the machine's check lock. The process that takes the
-/// job over takes the lock again before it resumes the session: while another merge holds it, the takeover waits and
-/// the session isn't resumed; once it's free, the session goes on in the lock and the job frees it when it ends.
+/// DEV-1077: a merge agent holds the machine's check lock only while one of its checks runs, so the process that takes
+/// a merge job over (DEV-867) resumes its session at once, also while another merge's checks hold the lock.
 #[test]
-fn a_taken_over_merge_job_waits_for_the_check_lock_before_it_resumes_its_session() {
+fn a_taken_over_merge_job_resumes_its_session_without_the_check_lock() {
     use std::io::Write;
     use std::net::{Ipv4Addr, TcpListener};
     let harness = harness("", &[]);
@@ -3357,25 +3356,10 @@ fn a_taken_over_merge_job_waits_for_the_check_lock_before_it_resumes_its_session
     let progress = || -> Vec<String> {
         AgentJobService::events_for(job).into_iter().filter(|event| event.kind == "agent_job_progress").filter_map(|event| event.message).collect()
     };
-    wait_for("the takeover's wait for the lock", || progress().iter().any(|line| line.starts_with("Waiting for the machine's check lock")));
-    let waiting = progress().into_iter().find(|line| line.starts_with("Waiting for the machine's check lock")).unwrap();
-    assert!(waiting.ends_with("held by OTHER-9's merge checks (pid 1), since 10:00 UTC; next in line"), "{waiting}");
-    std::thread::sleep(Duration::from_millis(1200));
-    assert_eq!(status(job), "running", "a waiting takeover runs");
-    assert!(!harness.log().contains("\"method\":\"session/resume\""), "it resumed the session while another merge held the lock: {}", harness.log());
-
-    stop.store(true, std::sync::atomic::Ordering::Relaxed);
-    server.join().unwrap();
     wait_for("the job's end", || AgentJobService::job_settled(job) && status(job) != "running");
     assert_eq!(status(job), "completed", "{:?}", progress());
-    assert!(harness.log().contains("\"method\":\"session/resume\""), "the session went on once the lock was free: {}", harness.log());
-    let events = lotar::services::ticket_event_log::load(&tasks_dir, "TEST-1");
-    assert!(
-        events.iter().any(|event| event.text.contains("held by OTHER-9's merge checks (pid 1), since 10:00 UTC; the taken-over merge agent goes on now.")),
-        "the takeover notes its wait on the ticket's event log (DEV-1027): {:?}",
-        events.iter().map(|event| &event.text).collect::<Vec<_>>()
-    );
-    let comments = TaskService::get(&harness.fixtures.create_storage(), "TEST-1", None).unwrap().comments;
-    assert!(!comments.iter().any(|comment| comment.text.contains("the taken-over merge agent goes on now")), "not as a comment");
-    wait_for("the lock's release", || TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok());
+    assert!(harness.log().contains("\"method\":\"session/resume\""), "the session went on: {}", harness.log());
+    assert!(!progress().iter().any(|line| line.contains("check lock")), "the takeover didn't wait for the lock: {:?}", progress());
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    server.join().unwrap();
 }

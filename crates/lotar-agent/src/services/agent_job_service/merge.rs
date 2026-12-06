@@ -5,7 +5,9 @@
 //! agent starts. Only what needs judgment starts the merge agent: a
 //! conflict, a check that fails twice, others' unpushed commits, a refused push.
 //! A round's checks run under the machine's check lock (DEV-784); a hand-off
-//! from the checks keeps it for the merge agent (DEV-797). With
+//! frees it, also one from the checks, so the next merge's checks run while
+//! the merge agent reads and edits; the agent takes it again for each check
+//! it reruns (DEV-1077). With
 //! `agent.merge.ci` the checks it covers run on GitHub Actions instead, from
 //! a temporary `merge/<ticket>` branch, and take no share of the lock
 //! (DEV-1079).
@@ -54,9 +56,9 @@ const CI_LOG_LINES: usize = 60;
 pub(super) enum Outcome {
     /// Landed, or nothing to merge: the job completes.
     Completed(Summary),
-    /// A step needs judgment: the merge agent takes over, with the check
-    /// lock when the checks handed off.
-    HandOff(Summary, Option<check_lock::CheckLock>),
+    /// A step needs judgment: the merge agent takes over, without the check
+    /// lock: it takes it for each check it reruns (DEV-1077).
+    HandOff(Summary),
     /// The job was cancelled.
     Cancelled,
 }
@@ -85,10 +87,11 @@ fn hand_off(why: impl Into<String>) -> Stop {
 pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &ResolvedConfig, settings: &AgentMergeConfig) -> Outcome {
     let branch = super::build_worktree_branch(&config.agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
-        return Outcome::HandOff(
-            Summary { text: "lotar's merge needs the merge agent: no git repository found.".to_string(), report: CommentReport::default(), ci_note: None },
-            None,
-        );
+        return Outcome::HandOff(Summary {
+            text: "lotar's merge needs the merge agent: no git repository found.".to_string(),
+            report: CommentReport::default(),
+            ci_note: None,
+        });
     };
     let mut merge = Merge {
         job_id,
@@ -112,14 +115,11 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
             Outcome::Completed(Summary { text: format!("Merged without an agent: `{}` is in `{}`.\n{steps}", merge.branch, merge.main), report, ci_note: None })
         }
         Err(Stop::Nothing(why)) => Outcome::Completed(Summary { text: format!("Nothing to merge: {why}.\n{steps}"), report, ci_note: None }),
-        Err(Stop::HandOff(why)) => Outcome::HandOff(
-            Summary {
-                text: format!("lotar's merge needs the merge agent: {why}.\n{steps}"),
-                report: CommentReport { next: Some("The merge agent takes over in a new session".to_string()), ..report },
-                ci_note: settings.ci.as_ref().map(|ci| ci_rerun_note(ci, &ci_remote(&merge.repo_root, &merge.main), ticket_id)),
-            },
-            merge.lock.take(),
-        ),
+        Err(Stop::HandOff(why)) => Outcome::HandOff(Summary {
+            text: format!("lotar's merge needs the merge agent: {why}.\n{steps}"),
+            report: CommentReport { next: Some("The merge agent takes over in a new session".to_string()), ..report },
+            ci_note: settings.ci.as_ref().map(|ci| ci_rerun_note(ci, &ci_remote(&merge.repo_root, &merge.main), ticket_id)),
+        }),
         Err(Stop::Cancelled) => Outcome::Cancelled,
     }
 }
@@ -361,7 +361,7 @@ impl Merge<'_> {
                     self.check(check, &worktree, env)?;
                 }
             }
-            // A check that hands off keeps the lock: the merge agent reruns it.
+            // A check that hands off frees the lock with the merge, before the agent starts.
             self.lock = None;
             let changes = git(&worktree, &["status", "--porcelain"]).map_err(hand_off)?;
             if !changes.is_empty() {

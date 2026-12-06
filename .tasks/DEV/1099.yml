@@ -1,11 +1,13 @@
 title: 'automation run and status read the whole directory above the tasks dir: 30 s with a large parent'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T10:28:55.338711+00:00
-modified: 2026-12-06T10:28:57.029481+00:00
+modified: 2026-12-06T21:18:00.531237+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A671cacb57a4e32d4cd0a15dab7d25a1859d56ee6b44773baf7371418db52dc6b
 description: 'Found (STD-635, standards): with --tasks-dir directly in macOS''s $TMPDIR (570 entries, 4.1 GB), ''lotar automation run --dry-run'' on 6 tickets took 30.0 s, ''status'' 2.4 s, ''task relationships add'' 1.0 s, ''add'' 0.3 s; the same tickets in an empty parent: 0.0 to 0.1 s each (lotar 0.16.8). Under load 25 one call passed 120 s. Check: time ''lotar --tasks-dir <TMPDIR>/x automation run --dry-run'' against an empty parent. Done: the run''s time doesn''t grow with the parent directory''s size, or it reads only what it needs (git root, config).'
 tags:
 - health
@@ -17,3 +19,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T21:17:58.168718+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T21:18:00.531237+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A671cacb57a4e32d4cd0a15dab7d25a1859d56ee6b44773baf7371418db52dc6b

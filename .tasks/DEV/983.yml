@@ -1,11 +1,11 @@
 title: A review job on dyson without the lotar CLI loses its blocking verdict, and the ticket moves on to merge
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-06T21:17:12.660571+00:00
+modified: 2026-12-06T21:23:07.431075+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -23,6 +23,8 @@ relationships:
   - DEV-1082
   - DEV-1079
   - DEV-1101
+  - DEV-1115
+  - DEV-1103
 comments:
 - date: 2026-12-02T00:32:35.036902+00:00
   author: claude
@@ -1680,6 +1682,42 @@ comments:
     choice:
     - reset
     note: (answered in INBOX-2828)
+- date: 2026-12-06T21:19:52.894944+00:00
+  author: claude
+  text: |-
+    Reset to dyson's branch as answered, rebased onto current `main`: ready for review again.
+
+    - Fetched dyson's `agent/DEV-983` (`020d628a3`, clean worktree there) and reset the Mac worktree to it; the old `ea4f98e1e` stays in the reflog.
+    - `main` had moved 46 commits; `docs/help/agent.md` conflicted again (DEV-998's "branch the host rewrote" text). Kept main's text and re-applied this fix's Tickets, Commits and Claude and Codex changes.
+    - New signed HEAD `490f46687` on `main` `bc82f447f`; `cargo nextest run -p lotar-agent`: 482/483 pass, the one failure (a queue memory-gate test) fails on `main` too.
+  report:
+    commits:
+    - hash: 490f46687
+      what: dyson's fix (020d628a3) rebased onto main, signed
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: failed
+      reason: 482/483; only while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue fails, also alone and on main bc82f447f (tracked in DEV-1101/DEV-1103), not this change
+    - command: cargo clippy -p lotar-agent --all-targets -D warnings
+      result: passed
+    - command: rustfmt/prettier --check on changed files
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Review again: HEAD 490f46687 answers both blocking findings of #173'
+- date: 2026-12-06T21:22:57.141101+00:00
+  author: claude
+  text: |-
+    Review: passed. Both blocking findings from #173 are fixed, and a hosted review now either has lotar's MCP connection or fails instead of sending the ticket on.
+
+    - **Reviewed:** `490f46687` (one commit on `main` `bc82f447f`, a clean fast-forward). Changes `agent_job_service.rs`, `hosted.rs` and `docs/help/agent.md`.
+    - **Done when holds:** `set_up` always gets `host_mcp_server` (`agent_job_service.rs:5086`). `ThreadSettings.lotar_mcp` is gone, so every new host job opens the bridge or runs on the Mac. In `finish_on_host` (`agent_job_service.rs:5449`), a turn that ends after the forward broke fails. So does a headless job taken over after a restart (`!hosted.has_mcp()`, only `attach` leaves the bridge unset). A blocking verdict can no longer be lost while the job counts as done.
+    - **#173 fixed:** it builds on `main` (the DEV-998 test no longer sets `lotar_mcp`), and resumed jobs fail. The takeover tests were updated to `failed`. The docs bullets (Tickets, Commits, Claude and Codex) match the code.
+    - **Reran:** `npm ci` (passed). `cargo nextest run -p lotar-agent -E 'test(/hosted/) | test(/host/)'`: 70 of 71 passed. The one failure is `while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue`, which fails the same way on `main` and is tracked in DEV-1101 and DEV-1103. `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check` and `prettier --check` all passed.
+    - **Flaky under load (not this change):** `a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host` failed once at `hosted.rs:2083` ("the leftover stays on dyson"), then passed both reruns. The code it tests takes the stop path, which this change skips. It isn't in the `wall-clock` group yet.
+    - **Minor, filed:** DEV-1115. The new check skips `hosted.thread`, so a `t3` thread taken over after a restart still runs without MCP and counts as done. Reviews run as claude/codex, so this ticket's case is covered.
+    - **Must not change / Predicts:** don't apply (code change).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c0a1b7f4c4f9d411bc945ed24b7def8cf6fe346bb6b227d7279718da68a32c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf46f7c64f7febdd52b34dd49ee5a991d4b6b94cb63c4c4f6ebdf5833b8bec0d
@@ -3588,3 +3626,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08203aff7c6ba9f3816578558f7f3b5c42cb89ed43fc4bdc6fa91878d48f0ee9
+- at: 2026-12-06T21:19:52.894944+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:20:05.690403+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:22:38.842103+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1115"]}'
+- at: 2026-12-06T21:22:57.141101+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:22:57.671266+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1103"]}'
+- at: 2026-12-06T21:22:58.345180+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-passed
+- at: 2026-12-06T21:23:07.431075+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-passed
+    new: health, review-returned

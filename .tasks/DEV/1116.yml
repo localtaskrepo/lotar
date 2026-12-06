@@ -1,0 +1,28 @@
+title: 'Config no-op test: empty REST config set no longer checked not to create config.yml'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T21:24:52.829154+00:00
+modified: 2026-12-06T21:24:54.071217+00:00
+relationships:
+  related:
+  - DEV-1090
+description: |-
+  Found in the DEV-1090 review: `dev102_rest_empty_values_updated_false_no_event` (removed in `90ee44ac2`) asserted that an empty `/api/config/set` body on a workspace without `.tasks/config.yml` creates no file. Its assertion moved into `dev102_rest_noop_reports_updated_false_and_emits_no_event` (`crates/lotar-lib/tests/dev102_config_noop_test.rs:319`), but there the file already exists, so the 'creates no file' case is no longer covered.
+
+  ## Done when
+  - [ ] A kept config no-op test (service `apply` with no entries, or the REST test before its first write) asserts that an empty set on a workspace without `config.yml` reports `updated:false` and creates no file.
+  - [ ] `cargo nextest run -p lotar-lib -E 'test(/dev102_config/)'` passes.
+history:
+- at: 2026-12-06T21:24:53.536597+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1090"]}'
+- at: 2026-12-06T21:24:54.071217+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,8 +1,8 @@
 use crate::api_types::{AgentJobCreateRequest, AgentQueueMove};
 use crate::automation::types::AutomationFile;
 use crate::cli::args::{
-    AgentAction, AgentCheckArgs, AgentListJobsArgs, AgentListRunningArgs, AgentQueueAction, AgentQueueArgs, AgentRunArgs, AgentWorkerArgs, WorktreeAction,
-    WorktreeCleanupArgs, WorktreeRunArgs,
+    AgentAction, AgentCheckArgs, AgentCheckLockArgs, AgentListJobsArgs, AgentListRunningArgs, AgentQueueAction, AgentQueueArgs, AgentRunArgs, AgentWorkerArgs,
+    WorktreeAction, WorktreeCleanupArgs, WorktreeRunArgs,
 };
 use crate::config::manager::ConfigManager;
 use crate::output::{OutputFormat, OutputRenderer};
@@ -49,7 +49,18 @@ impl AgentHandler {
                 WorktreeAction::Cleanup(cleanup_args) => Self::worktree_cleanup(&cleanup_args, resolver, renderer),
                 WorktreeAction::Run(run_args) => Self::worktree_run(&run_args, resolver, renderer),
             },
+            AgentAction::CheckLock(args) => Self::check_lock(&args),
             AgentAction::Worker(args) => Self::worker(args, resolver),
+        }
+    }
+
+    /// `lotar agent check-lock -- <command>`: a merge agent's check holds
+    /// the machine's check lock only while it runs (DEV-1077); lotar exits
+    /// with the command's exit code.
+    fn check_lock(args: &AgentCheckLockArgs) -> Result<(), String> {
+        match AgentJobService::run_in_check_lock(&args.command)? {
+            0 => Ok(()),
+            code => std::process::exit(code),
         }
     }
 

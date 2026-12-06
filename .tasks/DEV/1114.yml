@@ -1,0 +1,32 @@
+title: 'CI: work through the zizmor findings turned off in .github/zizmor.yml'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T21:20:09.241194+00:00
+modified: 2026-12-06T21:20:11.001328+00:00
+relationships:
+  related:
+  - DEV-1090
+description: |-
+  Found in DEV-1090 (`uvx zizmor@1.33.1 --offline .github/workflows`, regular persona): artipacked x16, cache-poisoning x4, adhoc-packages x2, superfluous-actions x2. `.github/zizmor.yml` disables these four audits so the new Workflow Lint job (ci.yml `workflow_lint`) gates only on what passes today, mainly `unpinned-uses` (hash-pin).
+
+  ## Done when
+  - [ ] Each finding is fixed or, where it is intended, ignored inline with a reason (`# zizmor: ignore[<audit>]`).
+  - [ ] The audit's `disable: true` is gone from `.github/zizmor.yml`; zizmor reports no findings.
+tags:
+- health
+custom_fields:
+  finding: zizmor:workflows
+history:
+- at: 2026-12-06T21:20:10.435765+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1090"]}'
+- at: 2026-12-06T21:20:11.001328+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

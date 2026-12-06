@@ -40,9 +40,19 @@ pub enum AgentAction {
     Queue(AgentQueueArgs),
     /// Manage agent worktrees
     Worktree(WorktreeArgs),
+    /// Run a check under the machine's check lock: wait in line for it, run the command, free it
+    #[command(name = "check-lock")]
+    CheckLock(AgentCheckLockArgs),
     /// Internal worker for agent queueing
     #[command(name = "worker", hide = true)]
     Worker(AgentWorkerArgs),
+}
+
+#[derive(Args)]
+pub struct AgentCheckLockArgs {
+    /// The command and its arguments, after `--` (e.g. `-- npm run test:agent`)
+    #[arg(last = true, required = true)]
+    pub command: Vec<String>,
 }
 
 #[derive(Args)]

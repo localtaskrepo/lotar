@@ -1,6 +1,6 @@
 //! A ticket's event log (DEV-1027): lotar's status notes on a ticket (a job
-//! waits for its prerequisites, a rule skipped its run, a merge agent waits
-//! for the check lock), kept beside the job logs outside git instead of as
+//! waits for its prerequisites, a rule skipped its run), kept beside the job
+//! logs outside git instead of as
 //! comments in the ticket file. One JSON-lines file per ticket, `<logs dir>/ticket-<ID>.jsonl`; the
 //! task timeline shows its events next to the comments.
 

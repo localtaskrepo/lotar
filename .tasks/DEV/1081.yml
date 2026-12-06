@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T22:22:54.978465+00:00
-modified: 2026-12-06T21:08:46.805836+00:00
+modified: 2026-12-06T21:21:42.770394+00:00
 relationships:
   related:
   - DEV-997
+  - DEV-1098
 comments:
 - date: 2026-12-06T21:05:11.217015+00:00
   author: claude
@@ -52,6 +53,37 @@ comments:
     - The test fails without the fix: I reverted the filter line, rebuilt and ran it (got `modified: [NEST-1, NEST-2]`, 200 instead of 400), then restored the file.
     - Reran: `npm ci` passed, `cargo build --bin lotar` passed, `cargo nextest run -p lotar-lib --test integration cli_serve_features_test::hub_` passed (7 of 7), `npm run lint` passed.
     - The doc line in `docs/help/serve.md` matches the behaviour. No stray files. No tickets filed.
+- date: 2026-12-06T21:17:48.877014+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1081` is in `main`.
+
+    - Rebased `agent/DEV-1081` onto `main` (`c18801501c1d`): `da68e82586c5`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `da68e82586c5`: https://github.com/localtaskrepo/lotar/actions/runs/47702173319
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1081` onto `main` (`e99bc0480c39`): `6658c043a8ba`
+    - The CI run passed on `da68e82586c5`, and the rebase onto `main` was clean: `6658c043a8ba` landed without a new run
+    - Fast-forwarded `main` to `6658c043a8ba`
+    - Amended the pending `.tasks` changes into the merged commit: `bc82f447ffbf`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 53e61f169
+      what: 'DEV-1038 Automation events: archived, deleted, restored, moved, sprint started and closed, released'
+    - hash: e99bc0480
+      what: 'DEV-1084 Web entry chunk is above the 520 kB size limit again: 706 kB on main after DEV-992'
+    - hash: bc82f447f
+      what: 'DEV-1081 Hub: sprints/add by query adds a nested served folder''s tickets to the hub''s sprint, while the same tickets by ID are refused'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47702173319, on `da68e82586c5` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47702173319, on `da68e82586c5` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47702173319, on `da68e82586c5` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2388ccb7af9440c30e6893df1c4a540e4913d76d71b449855f20ce1554b670d7
 description: |-
@@ -71,6 +103,7 @@ description: |-
   - [ ] A two-repo test with the nested layout covers add and remove by query.
 tags:
 - backend
+- live-pending
 history:
 - at: 2026-12-05T22:22:56.601960+00:00
   actor: claude
@@ -156,3 +189,18 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-06T21:17:48.877014+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:17:50.289015+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-06T21:21:42.770394+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1098"]}'

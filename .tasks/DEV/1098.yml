@@ -1,14 +1,51 @@
 title: A cancelled CI merge leaves merge/<ticket> on GitHub
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T08:45:31.179673+00:00
-modified: 2026-12-06T21:16:10.503040+00:00
+modified: 2026-12-06T21:21:47.832428+00:00
 relationships:
   related:
   - DEV-1079
+  - DEV-1081
+comments:
+- date: 2026-12-06T21:19:33.146491+00:00
+  author: claude
+  text: |-
+    Fixed: a cancel during the CI wait no longer leaves `merge/<ticket>` behind.
+
+    - `merge.rs` `ci()`: the delete now runs through `run_process(None, …)` with a 30 s limit (`CI_DELETE_LIMIT`), so it ignores the cancel; `run_process` takes the job ID as `Option`.
+    - New test `a_merge_cancelled_during_the_ci_wait_deletes_its_branch` in `dev605_merge_without_agent_test.rs`: fake `gh` keeps the run `in_progress`, the job is cancelled, the branch is gone. It failed on main (branch still there), passes now.
+    - Commit `a289486e8`
+  report:
+    commits:
+    - hash: a289486e8
+      what: delete merge/<ticket> without the cancel check
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev605_merge_without_agent/)'
+      result: passed
+      reason: 34 tests; the new one failed before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-06T21:21:41.501597+00:00
+  author: claude
+  text: |-
+    Review: passed. A cancel during the CI wait now deletes `merge/<ticket>`.
+
+    - Read: commit `a289486e8` (the only commit on `main..HEAD`), the ticket, DEV-1079, and recent `main` commits to `merge.rs` and the test file. The only commit on `main` since the branch point is `bc82f447f` (DEV-1081, hub). It doesn't touch these files.
+    - `merge.rs` `ci()`: the delete runs through `run_process(None, …)` with `CI_DELETE_LIMIT` (30 s), so a cancel no longer kills it. `Stop::Cancelled` is still returned after the delete. The other callers pass `Some(job_id)`, so they still stop when the job is cancelled. This matches the ticket's "Done" line.
+    - Test `a_merge_cancelled_during_the_ci_wait_deletes_its_branch`: a fake `gh` keeps the run `in_progress`. The test cancels the job and asserts the branch is gone. By the code, the old `run_process` returned at the cancel check before the delete ran, so the test fails without the fix, as the fix agent reported.
+    - Reran: `npm ci` passed. `cargo nextest run -p lotar-lib --test integration dev605_merge_without_agent`: 34 of 34 passed. `rustfmt --check` on both files passed. `cargo clippy -p lotar-agent -p lotar-lib --all-targets -D warnings` passed. `npm run lint`, `npm test` and smoke were not run, because the merge runs them.
+    - No stray files, no UI changes, no owner decisions involved. No findings to file.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14aed5a8d0f53618a5245b03eea6ae82f266063ae5cb8bc5beeda17df37ef392
 description: |-
@@ -38,3 +75,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A14aed5a8d0f53618a5245b03eea6ae82f266063ae5cb8bc5beeda17df37ef392
+- at: 2026-12-06T21:19:33.146491+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:19:46.415572+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:21:41.501597+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:21:42.770826+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1081"]}'
+- at: 2026-12-06T21:21:43.887570+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-06T21:21:47.832428+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

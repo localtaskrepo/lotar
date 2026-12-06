@@ -1,16 +1,73 @@
 title: 'Tests: cut overlap between layers'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T01:10:06.062085+00:00
-modified: 2026-12-06T21:05:21.910280+00:00
+modified: 2026-12-06T21:25:26.559260+00:00
 relationships:
   related:
   - DEV-166
   - DEV-419
   - DEV-797
+  - DEV-1114
+  - DEV-1116
+comments:
+- date: 2026-12-06T21:20:25.508021+00:00
+  author: claude
+  text: |-
+    Overlap cut: 20 Rust and 5 smoke tests fewer, the changed smoke specs take 24% less file time, nothing lost silently.
+
+    - Timing, changed tests only (same machine, back to back): Rust 123 → 103 tests, test time 44.8 s → 37.5 s; smoke 36 specs, 124 → 119 tests, wall 39 s → 33 s, file time 187 s → 142 s
+    - No-op: service tests stay; one REST, MCP and CLI test per entity. `cli_noop_mutations_test` 8 → 2, `dev102_sprint_noop_test` 22 → 14, `dev102_config_noop_test` 14 → 12, `dev102_noop_rest_test` 3 → 1. Moved assertions into kept tests; added to `comment_append_is_genuine_…` that a comment append doesn't fire `on.updated` (only a deleted CLI test checked it)
+    - `ui.reference-kinds`: REST-only checks removed; 4 that `dev61_reference_kinds_test.rs` lacked moved there (anchored `#L1` route, `reference_removed` history, wrong-kind/store errors, new `hash_route_serves_a_projects_custom_store`)
+    - `ui.config-search` deleted: `ConfigView.sections.spec.ts` covers it
+    - Phone runs dropped in agent-jobs, backlog-order, branding, board-groups, description-preview, sprint-task-create, board-sort; kept where the layout or checks differ (automation, board-other, compact-layout, dialogs, global-actions, filter-*, relationships, soft-delete, sprints-responsive, task-view…). New `ui.phone-layout` (1.4 s) checks those pages at 390 px: no sideways scroll, main control visible
+    - `ui.page-header` / `ui.project-names`: exact px → controls within 2 px, aligned within 4 px, no overflow, long name stays in its card
+    - All 50 `screenshot()` calls gone (nothing reads `target/smoke-artifacts`), with screenshot-only loops and baseline modes
+    - Workflow pins: `every_workflow_action_is_pinned_to_a_commit_sha`, browser-cache and ui-job-steps tests removed; new CI job `workflow_lint` runs actionlint 1.7.12 and zizmor 1.33.1 (`.github/zizmor.yml`: hash-pin). Kept: signing identity/isolation, cosign v2, toolchain/caches, path filters, Windows report, build_script_checkout (all incident fixes). Fixed 3 shellcheck warnings in `release.yml`, `install-verify.yml`
+    - zizmor findings left off (artipacked, cache-poisoning, adhoc-packages, superfluous-actions): DEV-1114
+    - `dev152`: doc says it goes with the compat code it names, once lotar refuses `agent.automation` instead of warning; no checkout here still has the block
+  report:
+    commits:
+    - hash: 90ee44ac2
+      what: cut no-op, reference-kinds, config-search, phone-run, screenshot and workflow-pin overlap; zizmor+actionlint CI job
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: 'cargo nextest (changed modules: dev102_*, task_noop_update, cli_noop_mutations, ci_windows, dev482, build_script_checkout, dev152, dev61)'
+      result: passed
+      reason: 103/103
+    - command: vitest smoke, 36 changed/related specs incl. new ui.phone-layout
+      result: passed
+      reason: 119/119
+    - command: actionlint + zizmor@1.33.1 --offline .github/workflows
+      result: passed
+      reason: subagent run, locally
+    - command: full Rust and smoke run wall time before/after
+      result: not_run
+      reason: left to the merge under the check lock (AGENTS.md, DEV-797); STD-619 baseline Rust 245-285 s, smoke 150 s local
+    - command: Workflow Lint job on GitHub
+      result: not_run
+      reason: runs on first push
+    next: Review, then merge; compare the merge's full-run times with the STD-619 baseline
+- date: 2026-12-06T21:25:14.605932+00:00
+  author: claude
+  text: |-
+    Review: passed. `90ee44ac2` does what "Done when" asks; lint, the 103 changed Rust tests and 31 changed smoke specs pass. Filed one minor gap as DEV-1116.
+
+    - Read: the ticket, the fix comment, the full diff (47 files), `AGENTS.md`. The 3 newer commits on main touch none of these files, and `git merge-tree` merges cleanly
+    - No-op: the service tests stay. Every deleted CLI/REST/MCP case is still covered by a service test in `task_noop_update_test.rs` (agent directive vs human, soft delete/restore, invalid patches, pending journal, aliases) or by a merged interface test. Unknown sprint stays in `dev58_typed_error_mapping_test.rs`
+    - Gap (minor, DEV-1116): the removed `dev102_rest_empty_values_updated_false_no_event` was the only test that checked an empty REST config set creates no `config.yml`. The moved assertion now runs on a workspace where the file already exists
+    - `ui.reference-kinds`: the REST checks moved to `dev61` (snippet `#L1`, `reference_removed` history, both 400 messages, custom-store download). The smoke test still checks the link targets. `ConfigView.sections.spec.ts:173` covers the deleted `ui.config-search`
+    - Workflows: `actionlint` is clean, and `zizmor@1.33.1 --offline` reports no findings. I pinned a scratch copy's checkout to `@v7` and zizmor flagged `unpinned-uses` (high). taiki-e `ba5e746…` = tag v2.90.16, and the actionlint SHA-256 matches the GitHub release digest
+    - Removed text pins (ui-job lint steps, Playwright cache, secret check): if one breaks, the job fails or the merge's local lint still runs. Signing identity, path filters and the Windows report stay pinned, as the ticket asks
+    - Smoke: no `screenshot(` calls left, and nothing reads `target/smoke-artifacts`. Phone runs were dropped only where the checks were the same at both widths, and `ui.phone-layout` covers those pages. `ui.page-header` and `ui.project-names` now use tolerances
+    - Not UI work (only tests and CI change), so no screenshots
+    - The fix comment has no Predicts / Must not change / Check on lines (STD-390). Not needed here because no instruction or rule text changes
+
+    Reran: `npm ci` ok; `npm run -s lint:agent` passed; `cargo nextest run -p lotar-lib -E 'test(/dev102_|task_noop_update|cli_noop_mutations|ci_windows_reporting|dev482_macos|build_script_checkout|dev152_retired|dev61_reference/)'` 103/103 passed (2.7 s); `npm run test:smoke:agent -- <31 changed specs>` 86/86 passed (43 s). Full suites left to the merge (DEV-797)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2455d81d1af9a43605764a742448b27442043959caf39a7c03f3e6a5f9d47085
 description: |-
@@ -77,3 +134,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-797"]}'
+- at: 2026-12-06T21:20:10.435276+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1114"]}'
+- at: 2026-12-06T21:20:25.508021+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:20:47.522127+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:24:53.536019+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1116"]}'
+- at: 2026-12-06T21:25:14.605932+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:25:15.346416+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-06T21:25:26.559260+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

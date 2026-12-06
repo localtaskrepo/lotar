@@ -3275,18 +3275,6 @@ fn resume_session_to_end(
     {
         return;
     }
-    // A merge agent holds the machine's check lock until its run ends; the
-    // OS freed it with the process that held it, so the takeover takes it
-    // again before the session goes on (DEV-867).
-    let is_merge_job = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.record.is_merge_job)).unwrap_or(false);
-    let held_lock = match (is_merge_job && merge_agent_takes_check_lock(config.agent_merge.as_ref()))
-        .then(|| merge_agent_check_lock(job_id, tasks_dir, ticket_id, "taken-over merge agent goes on"))
-        .flatten()
-    {
-        Some(Ok(lock)) => Some(lock),
-        Some(Err(())) => return,
-        None => None,
-    };
     // A headless agent on a host goes on there over ssh, in its worktree
     // (DEV-931): its session file is there, not here. A t3 thread runs in
     // the host's T3 Code; the job attaches its worktree first, so its
@@ -3299,8 +3287,6 @@ fn resume_session_to_end(
         let message = format!(
             "{why}, and its worktree on {host_name} can't be attached here, so its session doesn't go on. Its worktree and commits stay there. It doesn't run again by itself."
         );
-        // The job ends: its end rules don't hold the lock (DEV-967).
-        drop(held_lock);
         end_job(job_id, ticket_id, RunEnd::HandedBack(message), &[], tasks_dir, config);
         return;
     }
@@ -3350,8 +3336,6 @@ fn resume_session_to_end(
                     }
                 }
             }
-            // The job ends or waits for its next run: its end rules don't hold the lock (DEV-967).
-            drop(held_lock);
             // Its commits stay on the host, or its thread cut off there may
             // still run (DEV-998): the ticket goes back, so no run starts
             // without them or beside it, also not a failure's retry.
@@ -3391,9 +3375,6 @@ fn resume_session_to_end(
     let mut context_messages = Vec::new();
     let watch = on_host.as_ref().and_then(|hosted| watch_host(job_id, hosted));
     let end = drive_session(job_id, tasks_dir, &session, prompt, &[], profile, &mut context_messages);
-    // The agent's checks are over: the job's end rules, a resume after a
-    // cut-off or a hand-back don't hold the lock (DEV-967).
-    drop(held_lock);
     let end = match on_host {
         Some(hosted) => match cut_off_by_hours(job_id, &hosted, &end, watch.as_ref()) {
             Some(host_name) => {
@@ -4780,10 +4761,8 @@ fn run_job(
     };
     // A merge job of a repository with `agent.merge` merges without an
     // agent first (DEV-605); the agent starts only on a hand-off, in a new
-    // session that reads why, and with the check lock when the hand-off
-    // came from the checks (DEV-797).
+    // session that reads why, without the check lock (DEV-1077).
     let mut merge_started_at = None;
-    let mut held_lock = None;
     if let Some(settings) = config.agent_merge.as_ref().filter(|_| commit_retry.is_none() && merge::is_merge_job(&job_id)) {
         if crate::config::trust::TrustService::allows_commands(&tasks_dir) {
             let started_at = time::now_rfc3339();
@@ -4804,10 +4783,7 @@ fn run_job(
                     finalize_job(&job_id, &ticket_id, Some(0), &[], &tasks_dir, &config);
                     return;
                 }
-                merge::Outcome::HandOff(summary, lock) => {
-                    held_lock = lock;
-                    summary
-                }
+                merge::Outcome::HandOff(summary) => summary,
             };
             comment_merge(&job_id, &tasks_dir, &ticket_id, &summary);
             let hand_off = merge::hand_off_prompt(&summary, settings);
@@ -4981,8 +4957,6 @@ fn run_job(
             if config.agent_worktree.enabled {
                 // The failure goes to the job's log, so `agent status` shows it.
                 init_job_log(&job_id, runner_kind, &profile, &tasks_dir, &ticket_id, &config, &time::now_rfc3339(), None, None);
-                // The job ends: its end rules don't hold a lock the hand-off gave it (DEV-967).
-                drop(held_lock);
                 update_job_failure(&job_id, &ticket_id, format!("Worktree setup failed: {err}"), &tasks_dir);
                 return;
             }
@@ -5011,22 +4985,11 @@ fn run_job(
         }
     };
     let is_merge_job = merge::is_merge_job(&job_id);
-    // A merge agent runs the checks: it holds the machine's check lock
-    // until its run ends, so no other merge's checks run beside its own
-    // (DEV-797). A job that only commits runs no agent.
-    // With `agent.merge.ci` it reruns them on CI (DEV-1079): it takes no
-    // lock, unless lotar's merge handed it one from a local check.
-    let in_check_lock = is_merge_job && commit_retry.is_none() && {
-        if held_lock.is_none() && merge_agent_takes_check_lock(config.agent_merge.as_ref()) {
-            match merge_agent_check_lock(&job_id, &tasks_dir, &ticket_id, "merge agent starts") {
-                Some(Ok(lock)) => held_lock = Some(lock),
-                Some(Err(())) => return,
-                None => {}
-            }
-        }
-        held_lock.is_some() || std::env::var(check_lock::HELD_ENV).is_ok_and(|held| held == "1")
-    };
-    if in_check_lock {
+    // A merge agent runs the checks: it takes the machine's check lock for
+    // each check it runs and frees it in between, so the next merge's
+    // checks run while it reads and edits (DEV-1077). A job that only
+    // commits runs no agent.
+    if is_merge_job && commit_retry.is_none() {
         prompt.append("Check lock", &check_lock_note());
     }
     let fallback_note = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(&job_id)?.fallback_note.clone());
@@ -5057,7 +5020,6 @@ fn run_job(
             Ok(kept) => Some(kept),
             Err(err) => {
                 let end = RunEnd::Failed(format!("Could not keep the session {name} before a new one replaces it: {err}"));
-                drop(held_lock);
                 end_job(&job_id, &ticket_id, end, &context_messages, &tasks_dir, &config);
                 return;
             }
@@ -5071,10 +5033,7 @@ fn run_job(
     if let Some((record, events)) = handoff_from.as_ref() {
         prompt.append("Handoff", &handoff_text(&tasks_dir, &ticket_id, &ticket_ref, record, events, handoff_why));
     }
-    let mut env = job_env(&job_id, &tasks_dir, &ticket_id, &config, &profile, runner_kind);
-    if in_check_lock {
-        env.insert(check_lock::HELD_ENV.to_string(), "1".to_string());
-    }
+    let env = job_env(&job_id, &tasks_dir, &ticket_id, &config, &profile, runner_kind);
     collect_waiting_on_host(&job_id, &ticket_id, &tasks_dir);
     // A job on an agent host readies the host; one it can't take runs here
     // once the Mac has a slot (DEV-901).
@@ -5156,10 +5115,6 @@ fn run_job(
             run_session(&job_id, &launch, &profile, &prompt, env, &tasks_dir, &ticket_id, &mut context_messages)
         }
     };
-    // The agent's checks are over: the job's end rules, which may run long,
-    // and a resume after a cut-off don't hold the lock, so it's free once
-    // the job counts as ended (DEV-967).
-    drop(held_lock);
     // The runner didn't launch: the job leaves its host and ends (DEV-964).
     if let RunEnd::Held { paused, note } = end {
         if let Some(hosted) = on_host.take() {
@@ -5955,60 +5910,25 @@ fn launch_gate(job_id: &str, tasks_dir: &std::path::Path) -> Option<RunEnd> {
     }
 }
 
-/// Whether a merge agent takes the machine's check lock when it starts:
-/// not where `agent.merge.ci` runs the checks on GitHub Actions (DEV-1079);
-/// its local full runs take the lock through the repository's own scripts.
+/// Whether a merge job waits for the machine's check lock before it starts
+/// (DEV-1076): not where `agent.merge.ci` runs the checks on GitHub Actions
+/// (DEV-1079); its local full runs take the lock through the repository's
+/// own scripts.
 fn merge_agent_takes_check_lock(merge: Option<&crate::config::types::AgentMergeConfig>) -> bool {
     merge.and_then(|merge| merge.ci.as_ref()).is_none()
 }
 
-/// Take the machine's check lock for a merge agent; `None` when the job
-/// goes on without it (the lotar run above holds it, or the port can't be
-/// opened), `Err` when the job was cancelled while it waited. A wait, or a
-/// start without the lock, is in the job log and the ticket's event log
-/// (DEV-797, DEV-1027);
-/// `goes_on` says what follows it (`merge agent starts`).
-fn merge_agent_check_lock(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, goes_on: &str) -> Option<Result<check_lock::CheckLock, ()>> {
-    let holder = format!("the merge agent of {ticket_id} (job {job_id}, pid {}), since {}", std::process::id(), jiff::Timestamp::now().strftime("%H:%M UTC"));
-    let progress = |line: &str| {
-        update_job(job_id, |state| {
-            record_and_emit(state, "agent_job_progress", Some(line.to_string()));
-        });
-    };
-    let note = match check_lock::for_job(job_id, tasks_dir, &holder, progress) {
-        check_lock::ForJob::Held(lock, None) => return Some(Ok(lock)),
-        check_lock::ForJob::Held(lock, Some((held_by, waited))) => {
-            comment_check_lock(
-                tasks_dir,
-                ticket_id,
-                &format!("Waited {} for the machine's check lock, held by {held_by}; the {goes_on} now.", check_lock::duration_text(waited)),
-                progress,
-            );
-            return Some(Ok(lock));
-        }
-        check_lock::ForJob::HeldAbove => return None,
-        check_lock::ForJob::Unavailable(why) => format!("The {goes_on} without the machine's check lock: {why}"),
-        check_lock::ForJob::Cancelled => return Some(Err(())),
-    };
-    progress(&note);
-    comment_check_lock(tasks_dir, ticket_id, &note, progress);
-    None
-}
-
-fn comment_check_lock(tasks_dir: &std::path::Path, ticket_id: &str, note: &str, progress: impl Fn(&str)) {
-    if let Err(err) = crate::services::ticket_event_log::note(&mut Storage::new(tasks_dir), ticket_id, note) {
-        progress(&format!("Could not note on {ticket_id}: {err}"));
-    }
-}
-
-/// What a merge agent that holds the check lock reads: a T3 Code thread
-/// doesn't get the job's `LOTAR_CHECK_LOCK_HELD=1`, and a check whose
-/// scripts take the lock would wait for this job until it ends.
+/// What a merge agent reads about the check lock: it holds it only while a
+/// check runs (DEV-1077), through `lotar agent check-lock`, which waits in
+/// line for it, runs the check with `LOTAR_CHECK_LOCK_HELD=1` and frees it.
 fn check_lock_note() -> String {
+    let lotar = current_lotar_binary().map_or_else(|| "lotar".to_string(), |bin| bin.display().to_string());
     format!(
-        "\nCheck lock:\nThis job holds the machine's check lock (port {}) until it ends, so no other merge's checks run beside yours (lotar DEV-797). \
-Run each check with LOTAR_CHECK_LOCK_HELD=1 in its environment (LOTAR_CHECK_LOCK_HELD=1 npm run test:agent): a repository script that takes \
-the same lock (lotar's do) would otherwise wait for this job.\n",
+        "\nCheck lock:\nOne merge at a time runs its checks on this machine, under its check lock (port {}, lotar DEV-797). Take it only \
+while a check runs, never while you read or edit: run each check through `{lotar} agent check-lock -- <check>` \
+(`{lotar} agent check-lock -- npm run test:agent`; a shell line: `{lotar} agent check-lock -- sh -c '<line>'`). It waits in line \
+for the lock, runs the check with LOTAR_CHECK_LOCK_HELD=1, so the repository's scripts that take the same lock don't wait again, \
+and frees it when the check ends. Never set LOTAR_CHECK_LOCK_HELD=1 yourself.\n",
         check_lock::port()
     )
 }
@@ -9313,6 +9233,14 @@ impl AgentJobService {
         merge_agent_takes_check_lock(config.as_ref().and_then(|config| config.agent_merge.as_ref()))
     }
 
+    /// Run `command` under the machine's check lock (`lotar agent
+    /// check-lock`, DEV-1077): wait in line for it, run the command with
+    /// `LOTAR_CHECK_LOCK_HELD=1` and free the lock when it ends. The wait
+    /// goes to stderr. The command's exit code, or why it couldn't start.
+    pub fn run_in_check_lock(command: &[String]) -> Result<i32, String> {
+        check_lock::run_command(command, |line| eprintln!("{line}"))
+    }
+
     /// Why a merge job of `tasks_dir` that started now would wait for the
     /// machine's check lock (DEV-1076), `None` when it would take it at
     /// once. Its entry waits in the queue meanwhile, holding no slot. A
@@ -11193,6 +11121,16 @@ mod tests {
         assert!(!merge_agent_takes_check_lock(Some(&settings)));
         assert!(merge_agent_takes_check_lock(Some(&Default::default())));
         assert!(merge_agent_takes_check_lock(None));
+    }
+
+    /// DEV-1077: the merge agent's Check lock note has it take the lock
+    /// for each check only, through `lotar agent check-lock`.
+    #[test]
+    fn the_check_lock_note_takes_the_lock_only_while_a_check_runs() {
+        let note = check_lock_note();
+        assert!(note.contains("lotar agent check-lock -- <check>"), "{note}");
+        assert!(note.contains("never while you read or edit"), "{note}");
+        assert!(!note.contains("until it ends"), "{note}");
     }
 
     /// DEV-793 (DEV-780): lotar's own merge logs no branch; a taken-over

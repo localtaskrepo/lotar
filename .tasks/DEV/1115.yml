@@ -1,0 +1,30 @@
+title: A t3 thread on an agent host taken over after a lotar restart runs without lotar's MCP connection and still counts as done
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T21:22:37.657386+00:00
+modified: 2026-12-06T21:22:39.501586+00:00
+relationships:
+  related:
+  - DEV-983
+description: |-
+  Found: reviewing DEV-983. `finish_on_host` (`crates/lotar-agent/src/services/agent_job_service.rs`) now fails a headless claude/codex job taken over after a restart (no bridge, `!hosted.has_mcp()`), but skips `hosted.thread`. A t3 thread that `Hosted::attach` takes over has no MCP connection either (its `.mcp.json` socket was forwarded by the old ssh connection), so its ticket changes (status, comments, review tags) can be missing while the job still ends `Exited(0)` and counts as done. Reviews run as claude/codex today, so DEV-983's review case is covered; fix threads are not.
+
+  Check: a t3 job on a host taken over after a restart that ends well without an MCP connection.
+
+  Done: such a job either gets a working MCP connection again or fails instead of completing, with a test next to `a_headless_job_whose_mcp_connection_broke_fails`.
+tags:
+- health
+history:
+- at: 2026-12-06T21:22:38.841639+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-983"]}'
+- at: 2026-12-06T21:22:39.501586+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

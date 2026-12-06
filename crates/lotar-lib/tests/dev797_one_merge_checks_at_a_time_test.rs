@@ -3,7 +3,8 @@
 //! after the other; these tests hold the lock the way another process's
 //! merge would, on a port of their own, and the merge waits for it, says
 //! whose checks it waits for, and runs once the lock is free. A merge agent
-//! takes the lock too, or keeps the one lotar's merge handed off with.
+//! takes it only while a check runs, through `lotar agent check-lock`, and
+//! lotar's merge frees it when it hands off to the agent (DEV-1077).
 //! A merge that would wait for the lock as it starts waits queued instead,
 //! holding no slot (DEV-1076); one the queue already took (another merge
 //! took the lock since) waits in the job.
@@ -180,8 +181,8 @@ fn comments(fixtures: &TestFixtures) -> Vec<String> {
     TaskService::get(&fixtures.create_storage(), "ONE-1", None).expect("ticket").comments.into_iter().map(|comment| comment.text).collect()
 }
 
-/// A merge agent that writes to `log` whether it runs in the lock, holds
-/// on a moment so the test sees the lock held, and fails.
+/// A merge agent that writes to `log` whether it is told the lock is held,
+/// holds on a moment so the test sees the lock's state, and fails.
 fn recording_agent(outside: &Path, log: &Path) -> String {
     use std::os::unix::fs::PermissionsExt;
     let agent = outside.join("merge-agent.sh");
@@ -221,38 +222,49 @@ fn lotars_merge_waits_for_another_merges_checks() {
     assert!(!is_held(lock.port), "the merge freed the lock");
 }
 
+/// DEV-1077: a merge agent reads and edits without the lock, also while
+/// another merge's checks hold it, and its rerun of a check waits for the
+/// lock through `lotar agent check-lock`, runs in it and frees it.
 #[test]
-fn a_merge_agent_waits_for_another_merges_checks_and_holds_the_lock_while_it_runs() {
+fn a_merge_agent_edits_without_the_lock_and_waits_for_it_before_its_rerun() {
+    use std::os::unix::fs::PermissionsExt;
     crate::common::require_git();
     AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
     let lock = test_lock();
     let outside = tempfile::tempdir().expect("tempdir");
     let log = outside.path().join("agent.log");
-    let fixtures = repo("ONE", outside.path(), None, &recording_agent(outside.path(), &log));
+    let agent = outside.path().join("merge-agent.sh");
+    let fixtures = repo("ONE", outside.path(), None, &agent.display().to_string());
+    fs::write(
+        &agent,
+        format!(
+            "#!/bin/sh\necho edit held=$LOTAR_CHECK_LOCK_HELD >> '{log}'\n'{lotar}' agent check-lock -- sh -c 'echo check held=$LOTAR_CHECK_LOCK_HELD >> \"{log}\"; exit 4'\necho check exit=$? >> '{log}'\nexit 9\n",
+            log = log.display(),
+            lotar = crate::common::lotar_bin().display()
+        ),
+    )
+    .expect("write agent");
+    fs::set_permissions(&agent, fs::Permissions::from_mode(0o755)).expect("chmod agent");
     let other = hold_lock(lock.port, "OTHER-9's merge checks (pid 1), since 10:00 UTC");
 
     let job = start_taken_merge(&fixtures, "ONE-1");
-    wait_for_the_lock(&job);
+    assert_eq!(wait_for_file(&job, &log), "edit held=\n", "the merge agent started and edits without the lock");
     std::thread::sleep(Duration::from_millis(1200));
-    assert!(!log.exists(), "the merge agent started while the other merge held the lock");
+    assert_eq!(fs::read_to_string(&log).expect("read"), "edit held=\n", "its check ran while another merge held the lock");
 
     drop(other);
-    assert_eq!(wait_for_file(&job, &log), "held=1\n", "the agent's checks are told the lock is held, so its scripts don't wait for it");
-    assert!(is_held(lock.port), "the merge agent holds the lock while it runs");
     let (status, progress) = wait_for_end(&job);
     assert_eq!(status, "failed", "the merge agent ran (`exit 9`): {progress:?}");
-    assert!(
-        lotar::services::ticket_event_log::load(&fixtures.tasks_root, "ONE-1").iter().any(|event| event
-            .text
-            .contains("for the machine's check lock, held by OTHER-9's merge checks (pid 1), since 10:00 UTC; the merge agent starts now")),
-        "the merge agent notes its wait on the ticket's event log (DEV-1027)"
+    assert_eq!(
+        fs::read_to_string(&log).expect("read"),
+        "edit held=\ncheck held=1\ncheck exit=4\n",
+        "the check ran in the lock, told so, and `check-lock` exited with its exit code"
     );
-    assert!(!comments(&fixtures).iter().any(|text| text.contains("the merge agent starts now")), "not as a comment");
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while is_held(lock.port) {
-        assert!(Instant::now() < deadline, "the job didn't free the lock when it ended");
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    assert!(
+        progress.iter().any(|line| line.ends_with("held by OTHER-9's merge checks (pid 1), since 10:00 UTC; next in line")),
+        "`check-lock` says whom the check waits for, in the job's log: {progress:?}"
+    );
+    assert!(!is_held(lock.port), "the check freed the lock");
 }
 
 /// A `wait: true` rule on `event` that the test holds open: it touches
@@ -293,31 +305,8 @@ fn assert_free_while_the_end_rule_waits(
     wait_for_file(job, &done);
 }
 
-/// DEV-967: the lock frees when the merge agent's run ends, not after the
-/// job's end rules: an end rule that runs long doesn't keep every other
-/// full test run on the machine waiting. The merge agent lands the fix, the
-/// job completes, and its `job_completed` rule waits until the test lets it
-/// finish.
-#[test]
-fn a_merge_agent_frees_the_lock_before_its_end_rules_run() {
-    use std::os::unix::fs::PermissionsExt;
-    crate::common::require_git();
-    AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
-    let lock = test_lock();
-    let outside = tempfile::tempdir().expect("tempdir");
-    let agent = outside.path().join("merge-agent.sh");
-    let fixtures = repo("ONE", outside.path(), None, &agent.display().to_string());
-    let root = fixtures.get_temp_path().to_path_buf();
-    fs::write(&agent, format!("#!/bin/sh\ngit -C '{}' merge -q --ff-only agent/ONE-1\n", root.display())).expect("write agent");
-    fs::set_permissions(&agent, fs::Permissions::from_mode(0o755)).expect("chmod agent");
-    let rule = slow_end_rule(&fixtures, outside.path(), "job_completed");
-
-    let job = start_merge(&fixtures, "ONE-1");
-    assert_free_while_the_end_rule_waits(&job, lock.port, "completed", rule);
-}
-
 /// DEV-967: a job that fails before its merge agent runs frees the lock
-/// lotar's merge handed off with before its end rules run. The check fails,
+/// before its end rules run: lotar's merge freed it at its hand-off (DEV-1077). The check fails,
 /// and its rerun also breaks the ticket's worktree and the worktree folder,
 /// so the merge agent's worktree setup fails.
 #[test]
@@ -343,10 +332,11 @@ fn a_merge_that_fails_before_its_agent_runs_frees_the_lock_before_its_end_rules_
     assert!(failure.as_deref().is_some_and(|why| why.starts_with("Worktree setup failed")), "the merge agent's worktree setup failed: {failure:?}");
 }
 
-/// A check that fails twice hands off with the lock held: the merge agent
-/// reruns the checks in it, and no other merge's checks start in between.
+/// DEV-1077: a check that fails twice hands off and frees the lock: the
+/// next merge's checks run while the merge agent reads and edits, and the
+/// agent isn't told the lock is held.
 #[test]
-fn a_hand_off_from_the_checks_keeps_the_lock_for_the_merge_agent() {
+fn a_hand_off_from_the_checks_frees_the_lock_for_the_next_merge() {
     crate::common::require_git();
     AgentJobService::set_orchestrator_mode(AgentOrchestratorMode::Server);
     let lock = test_lock();
@@ -355,12 +345,11 @@ fn a_hand_off_from_the_checks_keeps_the_lock_for_the_merge_agent() {
     let fixtures = repo("ONE", outside.path(), Some("'exit 1'"), &recording_agent(outside.path(), &log));
 
     let job = start_merge(&fixtures, "ONE-1");
-    assert_eq!(wait_for_file(&job, &log), "held=1\n");
-    assert!(is_held(lock.port), "the merge agent holds the lock lotar's merge took");
+    assert_eq!(wait_for_file(&job, &log), "held=\n");
+    assert!(!is_held(lock.port), "the lock is free while the merge agent runs");
     let (status, progress) = wait_for_end(&job);
     assert_eq!(status, "failed", "{progress:?}");
     assert!(comments(&fixtures).iter().any(|text| text.contains("failed, and again when rerun")), "lotar's merge handed off from its checks");
-    assert!(!progress.iter().any(|line| line.starts_with("Waiting for the machine's check lock")), "nobody else held it: {progress:?}");
 }
 
 /// DEV-1076: a merge that would wait for the lock as it starts waits

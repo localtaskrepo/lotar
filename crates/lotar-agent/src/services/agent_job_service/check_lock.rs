@@ -10,9 +10,11 @@
 //! wait for it again.
 //!
 //! Every merge job takes it (DEV-797): lotar's own merge around a round's
-//! checks, and a merge agent from before it starts until its run ends (not
-//! the job's end rules after it, DEV-967), also when lotar's merge hands off
-//! to it in the middle of its checks.
+//! checks, and a merge agent only while one of its checks runs, through
+//! `lotar agent check-lock -- <check>` ([`run_command`]) or the
+//! repository's own scripts (DEV-1077). In between, while the agent reads
+//! and edits, the next merge's checks run; lotar's merge frees the lock when
+//! it hands off to the agent.
 //!
 //! Waiters take it in the order they started waiting (DEV-1053), through a
 //! queue of files in [`queue_dir`] that `scripts/check-lock.mjs` shares.
@@ -89,13 +91,11 @@ pub(super) fn for_job(job_id: &str, tasks_dir: &Path, holder: &str, progress: im
     }
     let port = port();
     let mut held_by = String::new();
-    let waiting = |wait: Waiting| match wait {
-        Waiting::Started { holder, place } => {
-            let place = place.map(|place| format!("; {} in line", in_line(place))).unwrap_or_default();
-            progress(&format!("Waiting for the machine's check lock (port {port}), held by {holder}{place}"));
+    let waiting = |wait: Waiting| {
+        if let Waiting::Started { holder, .. } = &wait {
             held_by = holder.to_string();
         }
-        Waiting::Moved(place) => progress(&format!("Now {} in line for the machine's check lock", in_line(place))),
+        progress(&waiting_line(port, &wait));
     };
     match acquire(port, &queue_dir(port), holder, waiting, || super::wait_cancelled(job_id, tasks_dir)) {
         Acquired::Held(lock) => {
@@ -108,6 +108,62 @@ pub(super) fn for_job(job_id: &str, tasks_dir: &Path, holder: &str, progress: im
         Acquired::Unavailable(err) => ForJob::Unavailable(format!("port {port} can't be opened ({err})")),
         Acquired::Cancelled => ForJob::Cancelled,
     }
+}
+
+/// The line a waiting run logs when its wait starts or it moves up in line.
+fn waiting_line(port: u16, wait: &Waiting) -> String {
+    match wait {
+        Waiting::Started { holder, place } => {
+            let place = place.map(|place| format!("; {} in line", in_line(place))).unwrap_or_default();
+            format!("Waiting for the machine's check lock (port {port}), held by {holder}{place}")
+        }
+        Waiting::Moved(place) => format!("Now {} in line for the machine's check lock", in_line(*place)),
+    }
+}
+
+/// Run `command` under the lock and free it when the command ends
+/// (DEV-1077): a merge agent's check waits in line for the lock, runs with
+/// `HELD_ENV=1`, so the scripts it runs don't wait for it again, and lets
+/// the next run go once it ends. Under `HELD_ENV=1` it runs at once; where
+/// the port can't be opened it runs without the lock. `progress` hears the
+/// wait. The command's exit code (128 + the signal that ended it), or why
+/// it couldn't start.
+pub(super) fn run_command(command: &[String], progress: impl Fn(&str)) -> Result<i32, String> {
+    if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
+        return run_in(None, command);
+    }
+    let port = port();
+    run_on(port, &queue_dir(port), command, progress)
+}
+
+fn run_on(port: u16, queue: &Path, command: &[String], progress: impl Fn(&str)) -> Result<i32, String> {
+    let dir = std::env::current_dir().map(|dir| dir.display().to_string()).unwrap_or_default();
+    let holder = format!("the check `{}` in {dir} (pid {}), since {}", command.join(" "), std::process::id(), jiff::Timestamp::now().strftime("%H:%M UTC"));
+    let lock = match acquire(port, queue, &holder, |wait| progress(&waiting_line(port, &wait)), || false) {
+        Acquired::Held(lock) => {
+            if let Some(waited) = lock.waited {
+                progress(&format!("Took the check lock after {}", duration_text(waited)));
+            }
+            Some(lock)
+        }
+        Acquired::Unavailable(err) => {
+            progress(&format!("Running without the machine's check lock: port {port} can't be opened ({err})"));
+            None
+        }
+        Acquired::Cancelled => return Err("the wait for the machine's check lock was cancelled".to_string()),
+    };
+    run_in(lock, command)
+}
+
+/// Run `command` while `_lock` is held, then free it.
+fn run_in(_lock: Option<CheckLock>, command: &[String]) -> Result<i32, String> {
+    let (program, args) = command.split_first().ok_or("Name the command after `--`")?;
+    let status = std::process::Command::new(program).args(args).env(HELD_ENV, "1").status().map_err(|err| format!("`{program}` could not run: {err}"))?;
+    #[cfg(unix)]
+    let signal = std::os::unix::process::ExitStatusExt::signal(&status);
+    #[cfg(not(unix))]
+    let signal: Option<i32> = None;
+    Ok(status.code().or(signal.map(|signal| 128 + signal)).unwrap_or(1))
 }
 
 /// Whom a merge job that started now would wait for at the lock (DEV-1076):
@@ -495,6 +551,35 @@ mod tests {
         assert_eq!(taken_on(port, queue.path(), true).as_deref(), Some("held by DEV-3's merge checks (pid 3)"));
         assert_eq!(taken_on(port, queue.path(), false).as_deref(), Some("held by another check run"), "unnamed: no wait for the holder's line");
         drop(lock);
+    }
+
+    /// DEV-1077: a merge agent's check waits for the lock, runs in it with
+    /// `HELD_ENV=1`, frees it when it ends and exits with its exit code.
+    #[test]
+    fn a_check_waits_for_the_lock_runs_in_it_and_frees_it() {
+        let (port, queue) = (free_port(), queue());
+        let Acquired::Held(other) = acquire(port, queue.path(), "OTHER-1's merge checks (pid 1)", |_| {}, || false) else { panic!("the free lock") };
+        let out = tempfile::tempdir().expect("out");
+        let file = out.path().join("held");
+        let script = format!("echo held=${HELD_ENV} > '{}'; exit 3", file.display());
+        let command = vec!["sh".to_string(), "-c".to_string(), script];
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let check = {
+            let (queue, lines) = (queue.path().to_path_buf(), Arc::clone(&lines));
+            std::thread::spawn(move || run_on(port, &queue, &command, |line| lines.lock().expect("lines").push(line.to_string())))
+        };
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while lines.lock().expect("lines").is_empty() {
+            assert!(Instant::now() < deadline, "the check didn't wait");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(lines.lock().expect("lines")[0].ends_with("held by OTHER-1's merge checks (pid 1); next in line"), "{lines:?}");
+        assert!(!file.exists(), "the check ran while another run held the lock");
+        drop(other);
+        assert_eq!(check.join().expect("check"), Ok(3), "the check's exit code");
+        assert_eq!(std::fs::read_to_string(&file).expect("the check ran"), "held=1\n");
+        assert!(lines.lock().expect("lines").iter().any(|line| line.starts_with("Took the check lock after")), "{lines:?}");
+        assert!(matches!(acquire(port, queue.path(), "next", |_| {}, || true), Acquired::Held(_)), "the check freed the lock");
     }
 
     #[test]

@@ -331,7 +331,6 @@ LoTaR writes these notes to the event log:
 - a job waits for its open prerequisites, or its prerequisites couldn't be checked and it waits in the queue
 - a rule skipped its `run` in an untrusted workspace, and what ran (or didn't) after `lotar trust`
 - a rule told no agent yet (the message waits for the next job)
-- a merge agent waits for the machine's check lock
 
 These stay comments, because a person or the merge acts on them: questions, hand-backs, failures (a run that failed or timed out, "told no agent: <error>", a queued job that didn't start), lotar's merge result ("Merged without an agent", "Nothing to merge") and its hand-off to the merge agent, whose failed checks keep the merge from landing until a later report names them passed.
 
