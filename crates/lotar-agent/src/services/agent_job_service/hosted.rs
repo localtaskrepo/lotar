@@ -1484,8 +1484,9 @@ done
         )
         .expect("host table");
         let name = format!("lotar-dev933-{job_id}");
-        let session = open_session(&name, "claude", &worktree, &table, session_profile(&profile, std::collections::HashMap::new()).expect("profile"), false)
-            .expect("session");
+        let session =
+            open_session(&name, "claude", &worktree, &table, session_profile(&profile, std::collections::HashMap::new()).expect("profile"), false, &|| false)
+                .expect("session");
         drop(session);
         // lotar exits: its session closes, the agent's work stays on dyson.
         block_on(harnessmux::client::request(&registry(), &name, &harnessmux::ipc::Request::Close)).expect("close");

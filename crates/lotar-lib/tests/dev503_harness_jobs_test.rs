@@ -22,7 +22,8 @@ use std::time::{Duration, Instant};
 /// `$FAKE_SLOW` sleeps that many seconds before it answers; `$FAKE_RUN` is a shell command it runs in the session's
 /// working directory before it answers. `$FAKE_PREFACE` is a reply chunk it sends as soon as a prompt arrives;
 /// `$FAKE_COST` the cost of each turn, reported as the session's total so far; `$FAKE_NO_RESUME` refuses resume and load
-/// as Claude does when the session's transcript is gone; while the file `$FAKE_NO_INIT` exists it refuses `initialize`.
+/// as Claude does when the session's transcript is gone; while the file `$FAKE_NO_INIT` exists it refuses `initialize`;
+/// `$FAKE_MUTE_INIT` never answers it, as an Antigravity start that hangs (DEV-1046).
 /// It offers one config option,
 /// `reasoning_effort` (`high` or `ultra`).
 const FAKE_ACP_AGENT: &str = r#"#!/bin/sh
@@ -45,6 +46,7 @@ while IFS= read -r line; do
   id=$(printf '%s' "$line" | sed -nE 's/.*"id":("[^"]*"|[0-9]+).*/\1/p')
   case "$line" in
     *'"method":"initialize"'*)
+      if [ -n "$FAKE_MUTE_INIT" ]; then continue; fi
       if [ -n "$FAKE_NO_INIT" ] && [ -f "$FAKE_NO_INIT" ]; then
         printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"Authentication required"}}\n' "$id"
         continue
@@ -772,6 +774,34 @@ fn a_silent_agent_fails_its_job_as_stalled() {
     let summary = AgentJobService::get_job(&job).unwrap().summary.unwrap_or_default();
     assert!(summary.starts_with("Stalled: the agent sent nothing for 1s"), "{summary}");
     wait_for("the cancel", || harness.log().contains("\"method\":\"session/cancel\""));
+}
+
+/// DEV-1046: an agent that never starts its session fails the job after `LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS`,
+/// with its reason, so `job_failed` rules decide; until then the job's record says it is starting.
+#[test]
+fn an_agent_that_never_starts_its_session_fails_its_job() {
+    let _limit = EnvVarGuard::set("LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS", "2");
+    let harness = harness("", &[("FAKE_MUTE_INIT", "1".into())]);
+    let job = harness.start();
+    let tasks = harness.fixtures.tasks_root.clone();
+    let starting = || lotar::services::agent_active_jobs::find(&tasks, &job).and_then(|record| record.starting_since);
+    wait_for("the starting state", || starting().is_some() || status(&job) == "failed");
+    wait_for("the job's failure", || status(&job) == "failed");
+    let summary = AgentJobService::get_job(&job).unwrap().summary.unwrap_or_default();
+    assert!(summary.contains("the claude agent did not start its session within 2s"), "{summary}");
+    assert!(harness.log().contains("\"method\":\"initialize\""), "the agent was asked to start");
+}
+
+/// DEV-1046: a job cancelled while its agent's session starts ends cancelled at once.
+#[test]
+fn a_job_cancelled_while_its_session_starts_ends_cancelled() {
+    let harness = harness("", &[("FAKE_MUTE_INIT", "1".into())]);
+    let job = harness.start();
+    let tasks = harness.fixtures.tasks_root.clone();
+    wait_for("the starting state", || lotar::services::agent_active_jobs::find(&tasks, &job).and_then(|record| record.starting_since).is_some());
+    AgentJobService::cancel_job(&job).unwrap();
+    wait_for("the job's end", || AgentJobService::job_settled(&job));
+    assert_eq!(status(&job), "cancelled");
 }
 
 /// DEV-695: a ticket set Done while its job's agent holds a prompt cancels the job once the grace is over
@@ -1993,6 +2023,7 @@ fn dev963_a_taken_over_fallback_job_keeps_its_usual_route() {
             unrouted_request: Some(request(None, None, None)),
             host: None,
             provider: None,
+            starting_since: None,
         },
     );
     AgentJobService::recover_orphaned_jobs(&tasks_dir);
@@ -3318,6 +3349,7 @@ fn a_taken_over_merge_job_waits_for_the_check_lock_before_it_resumes_its_session
             unrouted_request: None,
             host: None,
             provider: None,
+            starting_since: None,
         },
     );
     AgentJobService::recover_orphaned_jobs(&tasks_dir);

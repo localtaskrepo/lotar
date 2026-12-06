@@ -60,6 +60,10 @@ pub struct ActiveJob {
     /// before have none: their runner is read instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// Since when the job has been starting its agent's session; `None` once the session runs, and for a job
+    /// without one (`command`) (DEV-1046).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starting_since: Option<String>,
 }
 
 /// What a ticket should be when its job ends, set while the job ran
@@ -682,6 +686,7 @@ mod tests {
             unrouted_request: None,
             host: Default::default(),
             provider: None,
+            starting_since: None,
         };
         register(tasks.path(), &job);
         assert_eq!(for_ticket(tasks.path(), "T-1"), Some(job.clone()));

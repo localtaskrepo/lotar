@@ -342,17 +342,18 @@ impl AgentHandler {
         }
 
         let tasks_header = if args.all { "\ttasks_dir" } else { "" };
-        renderer.emit_raw_stdout(format_args!("pid\towner_pid\tjob_id\tticket\trunner\tstarted_at{tasks_header}"));
+        renderer.emit_raw_stdout(format_args!("pid\towner_pid\tjob_id\tticket\trunner\tstarted_at\tstate{tasks_header}"));
         for job in jobs {
             let tasks_dir = if args.all { format!("\t{}", job.tasks_dir.as_deref().unwrap_or("-")) } else { String::new() };
             renderer.emit_raw_stdout(format_args!(
-                "{}\t{}\t{}\t{}\t{}\t{}{tasks_dir}",
+                "{}\t{}\t{}\t{}\t{}\t{}\t{}{tasks_dir}",
                 job.pid,
                 job.owner_pid.map_or_else(|| "-".to_string(), |pid| if job.orphaned { format!("{pid} (exited)") } else { pid.to_string() }),
                 job.job_id.as_deref().unwrap_or("-"),
                 job.ticket_id.as_deref().unwrap_or("-"),
                 job.runner.as_deref().unwrap_or("-"),
-                job.started_at.as_deref().unwrap_or("-")
+                job.started_at.as_deref().unwrap_or("-"),
+                job.state()
             ));
         }
         Ok(())
@@ -1074,6 +1075,9 @@ pub(crate) struct RunningAgentJob {
     pub ticket_id: Option<String>,
     pub runner: Option<String>,
     pub started_at: Option<String>,
+    /// Since when the job has been starting its agent's session, which has not answered yet (DEV-1046).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub starting_since: Option<String>,
     /// The tasks folder the job belongs to (DEV-763); `None` when unknown.
     pub tasks_dir: Option<String>,
     /// Its lotar process exited, but its T3 Code thread still runs: a
@@ -1091,9 +1095,17 @@ impl RunningAgentJob {
             ticket_id: Some(job.ticket_id),
             runner: Some(job.runner),
             started_at: Some(job.started_at),
+            starting_since: job.starting_since,
             tasks_dir,
             orphaned: false,
         }
+    }
+
+    /// `running`, or `starting 2m 05s` while its agent's session has not started (DEV-1046).
+    fn state(&self) -> String {
+        let Some(since) = self.starting_since.as_deref() else { return "running".to_string() };
+        let seconds = lotar_core::utils::time::parse_rfc3339(since).map(|since| jiff::Timestamp::now().duration_since(since).as_secs()).unwrap_or_default();
+        format!("starting {}", crate::cli::handlers::task::format_duration(seconds))
     }
 
     /// Whether a status/assignee change for this job's ticket can wait for
@@ -1199,7 +1211,17 @@ fn list_wrapper_processes(tasks_dir: Option<&std::path::Path>) -> Vec<RunningAge
             }
             let (job_id, ticket_id, runner) = parse_wrapper_metadata(&cmd);
             let tasks_dir = wrapper_tasks_dir(&cmd).map(|dir| dir.to_string_lossy().into_owned());
-            Some(RunningAgentJob { pid: pid.as_u32(), owner_pid: None, job_id, ticket_id, runner, started_at: None, tasks_dir, orphaned: false })
+            Some(RunningAgentJob {
+                pid: pid.as_u32(),
+                owner_pid: None,
+                job_id,
+                ticket_id,
+                runner,
+                started_at: None,
+                starting_since: None,
+                tasks_dir,
+                orphaned: false,
+            })
         })
         .collect()
 }

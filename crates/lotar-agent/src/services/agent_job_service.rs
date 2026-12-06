@@ -3177,7 +3177,8 @@ fn resume_session_to_end(
         let env = crate::services::agent_runner::registry().load(name).map(|record| record.profile.env.into_iter().collect()).unwrap_or_default();
         let profile = crate::services::agent_runner::session_profile(profile, env)?;
         let cwd = resolve_repo_root(tasks_dir).unwrap_or_else(|| tasks_dir.to_path_buf());
-        crate::services::agent_runner::open_session(name, agent, &cwd, &table, profile, true).map_err(|err| LoTaRError::ValidationError(err.to_string()))
+        crate::services::agent_runner::open_session(name, agent, &cwd, &table, profile, true, &|| should_stop_job(job_id))
+            .map_err(|err| LoTaRError::ValidationError(err.to_string()))
     })();
     let session = match session {
         Ok(session) => session,
@@ -6344,8 +6345,18 @@ fn run_session(
     if let Some(held) = launch_gate(job_id, tasks_dir) {
         return held;
     }
-    let session = match crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, session_profile, launch.resume) {
+    // Until its session runs, the job shows as starting (DEV-1046).
+    mark_starting(tasks_dir, job_id, true);
+    let stop = || {
+        if crate::services::agent_active_jobs::cancel_requested(tasks_dir, job_id) {
+            let _ = AgentJobService::cancel_job(job_id);
+        }
+        should_stop_job(job_id)
+    };
+    let opened = crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, session_profile, launch.resume, &stop);
+    let session = match opened {
         Ok(session) => session,
+        Err(crate::services::agent_runner::OpenSessionError::Stopped) => return RunEnd::Stopped,
         Err(crate::services::agent_runner::OpenSessionError::NotResumable(err)) if fallback_profile.is_some() => {
             let (record, events) = match crate::services::agent_runner::keep_session(launch.name) {
                 Ok(kept) => kept,
@@ -6362,8 +6373,9 @@ fn run_session(
             prompt.to_mut().append("Handoff", &handoff_text(tasks_dir, ticket_id, launch.ticket_ref, &record, &events, &why));
             resumed = false;
             let profile = fallback_profile.unwrap_or_default();
-            match crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, profile, false) {
+            match crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, profile, false, &stop) {
                 Ok(session) => session,
+                Err(crate::services::agent_runner::OpenSessionError::Stopped) => return RunEnd::Stopped,
                 Err(err) => return failed(&err),
             }
         }
@@ -6404,6 +6416,7 @@ fn run_session(
         let _ = block_on(session.cancel());
         return RunEnd::Stopped;
     }
+    mark_starting(tasks_dir, job_id, false);
     if launch.runner_kind == AgentRunnerKind::T3 {
         let own = crate::services::agent_runner::registry().load(launch.name).ok().and_then(|record| record.agent_session);
         for note in kept::settle_superseded(tasks_dir, ticket_id, own.as_deref()) {
@@ -6656,6 +6669,15 @@ pub(crate) fn recent_t3_thread_hold(ticket_id: &str) -> Option<T3ThreadHold> {
     let answers = T3_THREAD_ANSWERS.lock().ok()?;
     let (at, _, hold) = answers.get(ticket_id)?;
     hold.clone().filter(|_| at.elapsed() < T3_THREAD_RECHECK)
+}
+
+/// Note in the job's record that other processes read whether its session is still starting (DEV-1046), so
+/// `agent list-running` and `/api/status` show a start that hangs before [`agent_runner::session_start_limit`]
+/// fails it.
+fn mark_starting(tasks_dir: &std::path::Path, job_id: &str, starting: bool) {
+    let Some(mut record) = crate::services::agent_active_jobs::find(tasks_dir, job_id) else { return };
+    record.starting_since = starting.then(time::now_rfc3339);
+    crate::services::agent_active_jobs::register(tasks_dir, &record);
 }
 
 /// Make the session the job's runtime, unless the job was cancelled meanwhile.
@@ -8483,6 +8505,7 @@ fn active_record_of(state: &AgentJobState, ticket_id: &str, started_at: &str, se
         unrouted_request: state.unrouted_request.clone(),
         host: crate::services::agent_hosts::job_host(&state.record.id),
         provider: Some(state.scope.provider.clone()).filter(|provider| !provider.is_empty()),
+        starting_since: None,
     }
 }
 
@@ -10155,6 +10178,7 @@ mod tests {
                 unrouted_request: None,
                 host: None,
                 provider: None,
+                starting_since: None,
             };
             crate::services::agent_active_jobs::register(&tasks_dir, &record);
             crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, job, ticket);
@@ -10202,6 +10226,7 @@ mod tests {
                 unrouted_request: None,
                 host: None,
                 provider: None,
+                starting_since: None,
             };
             crate::services::agent_active_jobs::register(&tasks_dir, &record);
             crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, &job, &ticket);
@@ -10278,6 +10303,7 @@ mod tests {
             unrouted_request: None,
             host: None,
             provider: None,
+            starting_since: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &record("job-1", "AJB-1"));
         crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, "job-1", "AJB-1");
@@ -10940,6 +10966,7 @@ mod tests {
             merge,
             host: Default::default(),
             provider: None,
+            starting_since: None,
         }
     }
 

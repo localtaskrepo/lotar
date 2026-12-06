@@ -3148,6 +3148,7 @@ mod tests {
             unrouted_request: None,
             host: Default::default(),
             provider: None,
+            starting_since: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &orphan);
         restore_taken(&tasks_dir).unwrap();
@@ -4356,6 +4357,7 @@ mod tests {
             unrouted_request: None,
             host: Default::default(),
             provider: None,
+            starting_since: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &elsewhere);
         let later = AgentQueueEntry { not_before: Some("2999-01-01T00:00:00Z".into()), ..entry("WFA-4") };
@@ -4433,6 +4435,7 @@ mod tests {
             unrouted_request: None,
             host: Default::default(),
             provider: None,
+            starting_since: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &running);
         let limited = |ticket: &str| {
@@ -4630,6 +4633,7 @@ mod tests {
             unrouted_request: None,
             host: Default::default(),
             provider: None,
+            starting_since: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &running);
         let started = dequeue_startable(&tasks_dir, false, false).unwrap();

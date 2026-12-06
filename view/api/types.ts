@@ -2052,6 +2052,8 @@ export interface StatusRunningJob {
     profile: string
     runner: string
     started_at: string
+    /** Since when the agent's session has been starting; absent once it runs. */
+    starting_since?: string
     job_url: string
     ticket_url: string
 }

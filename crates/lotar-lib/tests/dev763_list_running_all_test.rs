@@ -22,6 +22,7 @@ fn job(id: &str, ticket: &str, owner_pid: u32, started_at: &str) -> ActiveJob {
         unrouted_request: None,
         host: Default::default(),
         provider: None,
+        starting_since: None,
     }
 }
 
@@ -40,7 +41,9 @@ fn list_running_all_shows_the_jobs_of_every_tasks_folder() {
     gone.wait().unwrap();
 
     agent_active_jobs::register(&first, &job("job-one", "ONE-1", alive, "2026-11-21T10:00:00Z"));
-    agent_active_jobs::register(&second, &job("job-two", "TWO-1", alive, "2026-11-21T11:00:00Z"));
+    // Its agent's session has not started yet (DEV-1046).
+    let starting = ActiveJob { starting_since: Some(lotar::utils::time::now_rfc3339()), ..job("job-two", "TWO-1", alive, "2026-11-21T11:00:00Z") };
+    agent_active_jobs::register(&second, &starting);
     // A `command` job's agent stopped with its process (a `t3` one runs on: DEV-944).
     agent_active_jobs::register(&second, &ActiveJob { runner: "command".into(), ..job("job-dead", "TWO-2", dead, "2026-11-21T09:00:00Z") });
     // A record written before records named their tasks folder.
@@ -76,11 +79,15 @@ fn list_running_all_shows_the_jobs_of_every_tasks_folder() {
     assert_eq!(jobs[1]["owner_pid"], alive);
     assert_eq!(jobs[1]["pid"], 0);
     assert_eq!(jobs[1]["started_at"], "2026-11-21T11:00:00Z");
+    assert_eq!(jobs[1]["starting_since"], starting.starting_since.as_deref().unwrap());
+    assert_eq!(jobs[0].get("starting_since"), None);
 
     let text = run(&["agent", "list-running", "--all"]);
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines[0], "pid\towner_pid\tjob_id\tticket\trunner\tstarted_at\ttasks_dir");
-    assert!(lines.contains(&format!("0\t{alive}\tjob-old\tOLD-1\tt3\t2026-11-21T12:00:00Z\t-").as_str()), "{text}");
+    assert_eq!(lines[0], "pid\towner_pid\tjob_id\tticket\trunner\tstarted_at\tstate\ttasks_dir");
+    assert!(lines.contains(&format!("0\t{alive}\tjob-old\tOLD-1\tt3\t2026-11-21T12:00:00Z\trunning\t-").as_str()), "{text}");
+    let two = lines.iter().find(|line| line.contains("job-two")).unwrap();
+    assert!(two.contains("\tstarting ") && two.ends_with(&canonical(&second)), "{text}");
 
     // Without --all only this tasks folder's jobs show.
     let json: Value = serde_json::from_str(&run(&["--format", "json", "agent", "list-running"])).unwrap();
@@ -88,5 +95,5 @@ fn list_running_all_shows_the_jobs_of_every_tasks_folder() {
         json["jobs"].as_array().unwrap().iter().filter(|job| ours.iter().any(|t| job["ticket_id"] == *t)).filter_map(|job| job["job_id"].as_str()).collect();
     assert_eq!(ids, ["job-one"], "{json}");
     let text = run(&["agent", "list-running"]);
-    assert_eq!(text.lines().next(), Some("pid\towner_pid\tjob_id\tticket\trunner\tstarted_at"));
+    assert_eq!(text.lines().next(), Some("pid\towner_pid\tjob_id\tticket\trunner\tstarted_at\tstate"));
 }

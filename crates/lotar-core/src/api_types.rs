@@ -1510,6 +1510,9 @@ pub struct StatusRunningJob {
     pub profile: String,
     pub runner: String,
     pub started_at: String,
+    /// Since when the job has been starting its agent's session, which has not answered yet; absent once it runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starting_since: Option<String>,
     /// The job's log in this instance's UI.
     pub job_url: String,
     pub ticket_url: String,

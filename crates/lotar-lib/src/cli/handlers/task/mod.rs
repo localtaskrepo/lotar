@@ -24,6 +24,7 @@ mod restore;
 mod search;
 mod show;
 mod timeline;
+pub(crate) use timeline::format_duration;
 
 use delete::DeleteHandler;
 use edit::EditHandler;

@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-06T14:24:55.962757+00:00
+modified: 2026-12-06T14:43:26.942152+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-997
   - DEV-998
@@ -19,6 +21,7 @@ relationships:
   - DEV-1007
   - DEV-977
   - DEV-978
+  - DEV-949
 comments:
 - date: 2026-12-02T22:35:46.444005+00:00
   author: codex
@@ -402,6 +405,30 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-06T14:35:59.521947+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `5585548ea` is on `main` and `origin/main`.
+
+    - **Lint failure:** DEV-1002 adds a `check_hosts` argument to `entries_wait_for`. Three tests that reached main since the review still called it the old way, in `agent_queue_service.rs`. They now pass `true`, like every other test.
+    - **Test failure:** `dev881_status_feed_test` failed every time, also run on its own. Its `questions_24h` count was 1 where the test expects 2. DEV-949 (`24e78dae2`, merged after the review) no longer posts a question that's identical to an open one, so the second of the test's two `Proceed?` questions was dropped. I changed the second question to `Proceed now?`. The feature code is unchanged.
+    - Both fixes are amended into the DEV-1002 commit. With `LOTAR_CHECK_LOCK_HELD=1`, all three checks passed: `lint:agent`, `test:agent` (2929 Rust tests, 1692 frontend tests) and `smoke` (421 tests).
+    - Fast-forwarded the main checkout, then amended the pending `.tasks` edits into it. No rules or config changed, so `lotar trust` wasn't needed. Pushed `693c5e7d8..5585548ea`.
+  report:
+    commits:
+    - hash: 5585548ea
+      what: status feed, rebased onto main 693c5e7d8; three tests from main fixed to compile, one test adapted to DEV-949
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: Delivery runs from the completion rule
+- date: 2026-12-06T14:43:26.942152+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f68396322d2abe674d3458fdc1289254d063bba725b27f9f2bb1cef9f988f00
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
@@ -418,8 +445,7 @@ description: |-
   - [ ] `questions_24h` counts structured, non-deleted question comments by ticket, including answered questions and tickets that no longer wait. Plain comments and answers do not add to the count. The window rolls even when nothing is edited.
   - [ ] `docs/help/serve.md`, the Rust and TypeScript types, and OpenAPI document the additions so STAF-37 can replace its `/api/jobs` polling once the feed is installed. Existing clients can ignore new fields. The feed does not call the full job-list path or return job logs, summaries or question text.
 tags:
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-12-02T21:37:06.279317+00:00
   actor: claude
@@ -786,6 +812,30 @@ history:
     old: '@review-after-claude'
     new: '@merge'
 - at: 2026-12-06T14:24:55.962757+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T14:35:59.521947+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T14:35:59.999092+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-949"]}'
+- at: 2026-12-06T14:36:06.656029+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: live-pending
+- at: 2026-12-06T14:43:22.193494+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T14:43:26.942152+00:00
   actor: automation
   changes:
   - field: comment_added

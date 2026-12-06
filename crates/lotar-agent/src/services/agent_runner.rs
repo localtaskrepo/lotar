@@ -222,20 +222,93 @@ pub enum OpenSessionError {
     /// The agent refused to resume or load the session, as Claude does when it never wrote the session's transcript:
     /// a new session can take its place (DEV-757).
     NotResumable(String),
-    /// Anything else: the agent's program, files, sockets.
+    /// Anything else: the agent's program, files, sockets, and a start that outlasts [`session_start_limit`].
     Other(String),
+    /// The job was cancelled while its session started.
+    Stopped,
 }
 
 impl std::fmt::Display for OpenSessionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NotResumable(message) | Self::Other(message) => f.write_str(message),
+            Self::Stopped => f.write_str("the job was cancelled while its session started"),
+        }
+    }
+}
+
+/// How long harnessmux may take to start or resume a job's agent session before the job fails (DEV-1046): an agent
+/// that never answers its start (`agy acp` hung so for hours) would hold the job's slot for good, as the job's
+/// `stall_timeout_seconds` only counts once the session runs. `LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS` sets
+/// another limit.
+pub fn session_start_limit() -> Duration {
+    std::env::var("LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS")
+        .ok()
+        .and_then(|seconds| seconds.trim().parse::<u64>().ok())
+        .filter(|seconds| *seconds > 0)
+        .map_or(Duration::from_secs(300), Duration::from_secs)
+}
+
+/// Agents whose session starts on this machine run one at a time (DEV-1046): a burst of Antigravity starts (52 in
+/// 7 minutes) left 44 of them hung before their session started.
+fn starts_one_at_a_time(agent: &str) -> bool {
+    agent == harness_agent(AgentRunnerKind::Antigravity).unwrap_or_default()
+}
+
+/// The machine-wide lock of `agent`'s session starts, once `stop` hasn't asked to stop while it waited for it.
+async fn start_turn(agent: &str, stop: &dyn Fn() -> bool) -> Result<Option<std::fs::File>, OpenSessionError> {
+    use fs2::FileExt;
+    if !starts_one_at_a_time(agent) {
+        return Ok(None);
+    }
+    let dir = crate::services::agent_queue_service::queue_dir();
+    let opened = std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(format!("session-start-{agent}.lock"))));
+    // Without the lock file the start goes ahead unlocked: the start's own limit still applies.
+    let Ok(file) = opened else { return Ok(None) };
+    loop {
+        if file.try_lock_exclusive().is_ok() {
+            return Ok(Some(file));
+        }
+        if stop() {
+            return Err(OpenSessionError::Stopped);
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+/// `start`, a harnessmux start or resume of `agent`'s session, unless it outlasts [`session_start_limit`] or `stop`
+/// asks to stop first. For an agent that [`starts_one_at_a_time`], the limit counts from when its turn came.
+async fn started<T>(
+    agent: &str,
+    stop: &dyn Fn() -> bool,
+    start: impl std::future::Future<Output = Result<T, OpenSessionError>>,
+) -> Result<T, OpenSessionError> {
+    let _turn = start_turn(agent, stop).await?;
+    let limit = session_start_limit();
+    let deadline = tokio::time::Instant::now() + limit;
+    let mut start = std::pin::pin!(start);
+    loop {
+        tokio::select! {
+            result = &mut start => return result,
+            () = tokio::time::sleep(Duration::from_millis(200)) => {
+                if stop() {
+                    return Err(OpenSessionError::Stopped);
+                }
+                if tokio::time::Instant::now() >= deadline {
+                    return Err(OpenSessionError::Other(format!(
+                        "the {agent} agent did not start its session within {}s (LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS); LoTaR stopped waiting for it",
+                        limit.as_secs()
+                    )));
+                }
+            }
         }
     }
 }
 
 /// Opens a job's session: the existing one for `resume` (still open in this process, else resumed), otherwise a new
-/// one under `name`, which replaces an earlier session of that name nobody runs.
+/// one under `name`, which replaces an earlier session of that name nobody runs. The agent's start ends as
+/// [`started`] says; `stop` says the job was cancelled.
 pub fn open_session(
     name: &str,
     agent: &str,
@@ -243,6 +316,7 @@ pub fn open_session(
     table: &harnessmux::AgentTable,
     profile: harnessmux::Profile,
     resume: bool,
+    stop: &dyn Fn() -> bool,
 ) -> Result<harnessmux::Session, OpenSessionError> {
     let registry = registry();
     let owned = OWNED.lock().ok().and_then(|owned| owned.get(name).cloned());
@@ -273,10 +347,12 @@ pub fn open_session(
             }
             // Its agent runs with this job's environment (its profile's env and the ticket's LOTAR_ variables), not the
             // one of the job that started it: a merge that continues the review's session runs as the merge profile.
-            let resume = |registry: harnessmux::Registry| async move {
-                harnessmux::Session::resume(registry, table, name, Some(SESSION_IDLE_TTL)).await.map_err(|err| match err {
-                    harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(err.to_string()),
-                    err => OpenSessionError::Other(err.to_string()),
+            let resume = |registry: harnessmux::Registry| {
+                started(agent, stop, async move {
+                    harnessmux::Session::resume(registry, table, name, Some(SESSION_IDLE_TTL)).await.map_err(|err| match err {
+                        harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(err.to_string()),
+                        err => OpenSessionError::Other(err.to_string()),
+                    })
                 })
             };
             let save = |record: &harnessmux::SessionRecord| registry.save(record).map_err(|err| OpenSessionError::Other(err.to_string()));
@@ -329,7 +405,7 @@ pub fn open_session(
             profile,
             idle_ttl: Some(SESSION_IDLE_TTL),
         };
-        harnessmux::Session::start(registry, table, options).await.map_err(|err| OpenSessionError::Other(err.to_string()))
+        started(agent, stop, async { harnessmux::Session::start(registry, table, options).await.map_err(|err| OpenSessionError::Other(err.to_string())) }).await
     })?;
     if let Ok(mut owned) = OWNED.lock() {
         owned.insert(name.to_string(), session.clone());
@@ -548,6 +624,38 @@ mod tests {
 
     fn profile(runner: &str) -> AgentProfileDetail {
         AgentProfileDetail { runner: runner.to_string(), ..Default::default() }
+    }
+
+    /// DEV-1046: Antigravity sessions start one at a time on this machine; a job waiting for its turn can be
+    /// cancelled, and other agents start without waiting.
+    #[test]
+    fn antigravity_sessions_start_one_at_a_time() {
+        let queue = tempfile::tempdir().expect("tempdir");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+        let agy = harness_agent(AgentRunnerKind::Antigravity).expect("antigravity agent");
+        let first = block_on(start_turn(agy, &|| false)).expect("turn").expect("lock");
+        let waited = std::cell::Cell::new(0);
+        let cancelled = || {
+            waited.set(waited.get() + 1);
+            waited.get() > 1
+        };
+        assert!(matches!(block_on(start_turn(agy, &cancelled)), Err(OpenSessionError::Stopped)), "the second start waits its turn");
+        assert!(block_on(start_turn("claude", &|| true)).expect("claude").is_none(), "other agents don't wait");
+        drop(first);
+        assert!(block_on(start_turn(agy, &|| true)).expect("turn").is_some(), "the next start gets its turn");
+    }
+
+    /// DEV-1046: a start that never answers ends at the limit, or when the job is cancelled.
+    #[test]
+    fn a_session_start_ends_at_its_limit_or_on_cancel() {
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS", "1") };
+        let hung = block_on(started("claude", &|| false, std::future::pending::<Result<(), OpenSessionError>>()));
+        assert!(matches!(&hung, Err(OpenSessionError::Other(msg)) if msg.contains("did not start its session within 1s")), "{hung:?}");
+        let cancelled = block_on(started("claude", &|| true, std::future::pending::<Result<(), OpenSessionError>>()));
+        assert!(matches!(cancelled, Err(OpenSessionError::Stopped)));
+        assert_eq!(block_on(started("claude", &|| false, async { Ok::<_, OpenSessionError>(7) })).ok(), Some(7));
     }
 
     /// DEV-969: harnessmux's settle of a T3 Code thread has no time limit, and a job's end work waits on it.

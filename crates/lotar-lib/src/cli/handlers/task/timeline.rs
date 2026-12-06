@@ -95,7 +95,7 @@ fn short_time(at: &str) -> String {
 }
 
 /// "45s", "3m 05s", "1h 02m", as the web UI writes durations.
-fn format_duration(seconds: i64) -> String {
+pub(crate) fn format_duration(seconds: i64) -> String {
     let seconds = seconds.max(0);
     match seconds {
         0..60 => format!("{seconds}s"),

@@ -543,6 +543,7 @@ mod git_required {
             unrouted_request: None,
             host: Default::default(),
             provider: None,
+            starting_since: None,
         };
         agent_active_jobs::register(&fixture.tasks_root, &busy);
         let output = run(&ticket);
@@ -1527,6 +1528,7 @@ fn build_output_stays_while_another_job_runs_in_the_worktree() {
         unrouted_request: None,
         host: Default::default(),
         provider: None,
+        starting_since: None,
     };
     agent_active_jobs::register(&fixture.tasks_root, &elsewhere);
     fs::write(&go, "").unwrap();

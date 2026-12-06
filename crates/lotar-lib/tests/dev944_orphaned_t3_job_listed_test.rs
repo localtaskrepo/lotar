@@ -23,6 +23,7 @@ fn job(id: &str, ticket: &str, runner: &str, owner_pid: u32) -> ActiveJob {
         unrouted_request: None,
         host: Default::default(),
         provider: None,
+        starting_since: None,
     }
 }
 
@@ -81,8 +82,8 @@ fn an_orphaned_t3_job_is_still_listed_as_running() {
     }
 
     let text = run(&["agent", "list-running"]);
-    assert!(text.lines().any(|line| line == format!("0\t{dead} (exited)\tjob-orphan\tQIS-217\tt3\t2026-11-27T22:25:41Z")), "{text}");
-    assert!(text.lines().any(|line| line == format!("0\t{alive}\tjob-live\tQIS-1\tt3\t2026-11-27T22:25:41Z")), "{text}");
+    assert!(text.lines().any(|line| line == format!("0\t{dead} (exited)\tjob-orphan\tQIS-217\tt3\t2026-11-27T22:25:41Z\trunning")), "{text}");
+    assert!(text.lines().any(|line| line == format!("0\t{alive}\tjob-live\tQIS-1\tt3\t2026-11-27T22:25:41Z\trunning")), "{text}");
 
     // The status guards and the queue still see only live owners: the orphan
     // is a worker's or server's to take over.

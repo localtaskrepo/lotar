@@ -11216,6 +11216,7 @@
           "profile": {"type": "string", "description": "Agent profile (fix, review, merge, ...); empty for a bare runner."},
           "runner": {"type": "string"},
           "started_at": {"type": "string", "format": "date-time"},
+          "starting_since": {"type": "string", "format": "date-time", "description": "Since when the job has been starting its agent's session, which has not answered yet; absent once the session runs."},
           "job_url": {"type": "string", "format": "uri", "description": "The job's log: `<url>/agents?job=<job_id>`."},
           "ticket_url": {"type": "string", "format": "uri", "description": "`<url>/task/<ticket_id>`."}
         },

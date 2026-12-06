@@ -99,12 +99,19 @@ fn running_jobs(tasks_dir: &Path) -> Vec<(StatusRunningJob, Option<String>)> {
         profile: profile.unwrap_or_default(),
         runner,
         started_at,
+        starting_since: None,
         job_url: String::new(),
         ticket_url: String::new(),
     };
     let mut jobs: Vec<_> = crate::services::agent_active_jobs::list(tasks_dir)
         .into_iter()
-        .map(|record| (job(record.job_id, record.ticket_id, record.agent, record.runner, record.started_at), record.host))
+        .map(|record| {
+            let running = StatusRunningJob {
+                starting_since: record.starting_since,
+                ..job(record.job_id, record.ticket_id, record.agent, record.runner, record.started_at)
+            };
+            (running, record.host)
+        })
         .collect();
     let mut seen: HashSet<String> = jobs.iter().map(|(job, _)| job.job_id.clone()).collect();
     for own in agent_job_service::running_jobs_in_memory(tasks_dir) {
