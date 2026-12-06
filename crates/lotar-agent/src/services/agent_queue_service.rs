@@ -425,6 +425,11 @@ pub struct AgentQueueEntry {
     /// taken by a process that is gone queues it again (DEV-964).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) taken_by: Option<u32>,
+    /// When the process `taken_by` names started: a live process under that
+    /// pid that started at another time reused it, and the worker is gone
+    /// (DEV-1052).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) taken_started: Option<u64>,
     /// The route chosen when the worker took the entry. The stored entry
     /// keeps its original settings so a failed start can be tried again.
     #[serde(skip)]
@@ -544,6 +549,7 @@ impl AgentQueueEntry {
             pinned: false,
             taken_between: (Vec::new(), Vec::new()),
             taken_by: None,
+            taken_started: None,
             fallback: None,
             fallback_why: None,
             t3_default: None,
@@ -1218,18 +1224,24 @@ impl AgentQueueService {
         let mut taken = Vec::new();
         with_locked_queue(tasks_dir, |state| {
             taken = std::mem::take(&mut state.pending);
-            taken.iter_mut().for_each(|entry| entry.taken_by = Some(std::process::id()));
+            taken.iter_mut().for_each(mark_taken);
             state.taken.extend(taken.iter().cloned());
         })
         .expect("take");
         taken
     }
 
-    /// Mark a taken entry as another process's.
+    /// Mark a taken entry as another process's, with that process's start time.
     #[cfg(test)]
     pub(crate) fn set_taken_by_for_tests(tasks_dir: &Path, ticket_id: &str, pid: u32) {
-        with_locked_queue(tasks_dir, |state| state.taken.iter_mut().filter(|entry| entry.ticket_id == ticket_id).for_each(|entry| entry.taken_by = Some(pid)))
-            .expect("set taken_by");
+        let started = crate::services::agent_active_jobs::process_started(pid);
+        with_locked_queue(tasks_dir, |state| {
+            state.taken.iter_mut().filter(|entry| entry.ticket_id == ticket_id).for_each(|entry| {
+                entry.taken_by = Some(pid);
+                entry.taken_started = started;
+            })
+        })
+        .expect("set taken_by");
     }
 
     #[cfg(test)]
@@ -1903,6 +1915,7 @@ fn ticket_priority(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
 /// the pinned ones that were after it then (DEV-964).
 fn place(tasks_dir: &Path, pending: &mut Vec<AgentQueueEntry>, mut entry: AgentQueueEntry) {
     entry.taken_by = None;
+    entry.taken_started = None;
     // Classified once, as it is queued: the entry keeps the function across
     // restarts and retries though its profile changes (DEV-1010).
     if entry.quota_function.is_none() {
@@ -2013,9 +2026,25 @@ fn settle_taken(tasks_dir: &Path, entry: &AgentQueueEntry, again: Option<&AgentQ
 fn stranded(entry: &AgentQueueEntry) -> bool {
     match entry.taken_by {
         Some(pid) if pid == std::process::id() => !AgentJobService::starts_queue_entry(&entry.ticket_id, &entry.agent, entry.runner.as_deref()),
-        Some(pid) => !crate::services::agent_active_jobs::process_alive(pid),
+        Some(pid) => !taker_alive(pid, entry.taken_started),
         None => true,
     }
+}
+
+/// This process takes `entry`: its pid and start time name the worker.
+fn mark_taken(entry: &mut AgentQueueEntry) {
+    static STARTED: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    entry.taken_by = Some(std::process::id());
+    entry.taken_started = *STARTED.get_or_init(|| crate::services::agent_active_jobs::process_started(std::process::id()));
+}
+
+/// The worker that took an entry still runs: its pid is alive and, when
+/// its start time is known, that process started then. A pid reused after a
+/// crash or reboot is another process (DEV-1052). A start time that can't
+/// be read counts as the same: a live job is never started twice.
+fn taker_alive(pid: u32, started: Option<u64>) -> bool {
+    crate::services::agent_active_jobs::process_alive(pid)
+        && started.is_none_or(|started| crate::services::agent_active_jobs::process_started(pid).is_none_or(|now| now == started))
 }
 
 /// Queue the taken entries no job holds any more again, ahead of the
@@ -2045,7 +2074,7 @@ fn restore_taken(tasks_dir: &Path) -> LoTaRResult<()> {
         let mut restored: Vec<_> = gone
             .into_iter()
             .filter(|entry| !taken_over(entry) && !state.pending.iter().any(|item| same_entry(item, entry)))
-            .map(|entry| AgentQueueEntry { taken_by: None, ..entry })
+            .map(|entry| AgentQueueEntry { taken_by: None, taken_started: None, ..entry })
             .collect();
         restored.append(&mut state.pending);
         state.pending = restored;
@@ -2195,7 +2224,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 merge_waits = Some(true);
             }
             entry.taken_between = (keys[..index].to_vec(), keys[index + 1..].to_vec());
-            entry.taken_by = Some(std::process::id());
+            mark_taken(&mut entry);
             entry.t3_default = t3_default.filter(|_| fallback.is_none());
             entry.fallback = fallback;
             entry.fallback_why = fallback_why;
@@ -3217,7 +3246,14 @@ mod tests {
         let gone_pid = gone.id();
         gone.wait().unwrap();
         let owners = |owner: u32| {
-            with_locked_queue(&tasks_dir, |state| state.taken.iter_mut().for_each(|entry| entry.taken_by = Some(owner))).unwrap();
+            let started = crate::services::agent_active_jobs::process_started(owner);
+            with_locked_queue(&tasks_dir, |state| {
+                state.taken.iter_mut().for_each(|entry| {
+                    entry.taken_by = Some(owner);
+                    entry.taken_started = started;
+                })
+            })
+            .unwrap();
         };
         let taken = || read_state(&tasks_dir).unwrap().taken.iter().map(|entry| entry.ticket_id.clone()).collect::<Vec<_>>();
 
@@ -3251,6 +3287,45 @@ mod tests {
         assert!(taken().is_empty());
         assert_eq!(order(&tasks_dir), ["fix TKB-2"], "a gone worker's entry is queued again; one its job's takeover runs is not");
         assert!(AgentQueueService::list_pending(&tasks_dir).unwrap().iter().all(|entry| entry.taken_by.is_none()));
+    }
+
+    /// DEV-1052: after a crash or reboot another process can hold the pid of
+    /// the worker that took an entry. One that started at another time is not
+    /// that worker, and the next worker queues the entry again; an entry from
+    /// before start times were recorded keeps the pid check.
+    #[cfg(unix)]
+    #[test]
+    fn an_entry_whose_worker_pid_was_reused_is_queued_again() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        queue(&tasks_dir, "PID-1", "fix");
+        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().len(), 1);
+        let live = std::os::unix::process::parent_id();
+        let started = crate::services::agent_active_jobs::process_started(live).expect("the parent's start time");
+        let owner = |taken_started: Option<u64>| {
+            with_locked_queue(&tasks_dir, |state| {
+                state.taken.iter_mut().for_each(|entry| {
+                    entry.taken_by = Some(live);
+                    entry.taken_started = taken_started;
+                })
+            })
+            .unwrap();
+        };
+        let taken = || read_state(&tasks_dir).unwrap().taken.len();
+
+        owner(None);
+        restore_taken(&tasks_dir).unwrap();
+        assert_eq!(taken(), 1, "an entry with no start time stays taken while its pid is alive");
+
+        owner(Some(started.saturating_sub(3600)));
+        restore_taken(&tasks_dir).unwrap();
+        assert_eq!(taken(), 0, "a live pid that started at another time is not the worker");
+        assert_eq!(order(&tasks_dir), ["fix PID-1"]);
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        assert!(pending.iter().all(|entry| entry.taken_by.is_none() && entry.taken_started.is_none()));
     }
 
     #[test]

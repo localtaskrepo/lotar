@@ -1,14 +1,42 @@
 title: child_progress docs still say children are only the parent's children list (DEV-1061)
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light-after-claude'
 created: 2026-12-05T13:46:26.516306+00:00
-modified: 2026-12-05T13:46:28.845203+00:00
+modified: 2026-12-06T23:09:20.632779+00:00
 relationships:
   related:
   - DEV-1061
+comments:
+- date: 2026-12-06T23:09:11.049518+00:00
+  author: claude
+  text: |-
+    The three child_progress descriptions now say the `children` list plus every task whose `parent` names it, matching `docs/help/task.md`
+
+    - `view/api/types.ts`, `crates/lotar-core/src/api_types.rs`, `docs/openapi.json`: wording only. The Rust and OpenAPI text also gives the order: list first, then children named only by `parent` (as `services/epic.rs` chains them)
+    - The first test run used an old `target/debug/lotar`, so `dev944_orphaned_t3_job_listed_test` failed on the missing `state` column. After `cargo build --bin lotar` it passes. No bug.
+    - Tagged `small-diff` (6+/4−)
+  report:
+    commits:
+    - hash: 07cdc8494
+      what: the three child_progress descriptions name the children list plus every task whose parent names it
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev82_|dev94|openapi/)'
+      result: passed
+      reason: 23 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A638403faf2cd97d9bb0e255eb8c40a4cfce824b4cd44f5e81aa254e6ced98279
 description: |-
   Found in the review of DEV-1061: the rework counts both sides (the parent's `children` list plus every task whose `parent` names it), but three API descriptions still say only the list.
 
@@ -17,9 +45,41 @@ description: |-
   - `docs/openapi.json:5159`: "A task's children, the IDs in its children list, ..."
 
   Done when the three say "its `children` list plus every task whose `parent` names it", as `docs/help/task.md` already does.
+tags:
+- small-diff
 history:
 - at: 2026-12-05T13:46:28.845203+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T23:06:15.774158+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T23:06:18.076849+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A638403faf2cd97d9bb0e255eb8c40a4cfce824b4cd44f5e81aa254e6ced98279
+- at: 2026-12-06T23:09:10.932398+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-06T23:09:11.049518+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:09:20.632779+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

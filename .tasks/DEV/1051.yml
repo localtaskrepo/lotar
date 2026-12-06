@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T07:19:17.026138+00:00
-modified: 2026-12-06T22:46:53.788099+00:00
+modified: 2026-12-06T23:00:31.136978+00:00
 relationships:
   related:
   - DEV-964
@@ -52,6 +52,30 @@ comments:
     - The test is in `agent_job_service.rs`, not `agent_queue_service.rs` as "Done when" says. It needs `JOB_REGISTRY`, which that module owns. This doesn't change what the test checks, so it doesn't block.
     - DEV-1052 changes the same `stranded` check. The fix agent already told that thread, so expect a small rebase conflict.
     - Checks: `npm ci` passed; `cargo nextest run -p lotar-agent` on the new test plus the restore_taken, queue_stats and taken tests: 26 passed; `rustfmt --check` on both files passed; `cargo clippy -p lotar-agent --all-targets -D warnings` passed. The full suites and smoke tests didn't run; the merge runs them.
+- date: 2026-12-06T23:00:29.575759+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1051` is in `main`.
+
+    - Rebased `agent/DEV-1051` onto `main` (`8b805708dae6`): `96dfe28d258b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `96dfe28d258b`: https://github.com/localtaskrepo/lotar/actions/runs/47712704873
+    - Fast-forwarded `main` to `96dfe28d258b`
+    - Amended the pending `.tasks` changes into the merged commit: `9db590c46db9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9db590c46
+      what: 'DEV-1051 Agent queue: a job that is still starting counts as running and as queued'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47712704873'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47712704873'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47712704873'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4d88eda181342f1c0911dbda56635fa43e0f8ba4aa1e2c10733a826f8c7f785
 description: |-
@@ -64,6 +88,8 @@ description: |-
   - [ ] A taken entry no live job holds (its process is gone, or this process's job ended before its runner launched) still counts as queued: `restore_taken` queues it again, so it isn't lost from the counts. Both checks use the same test as `restore_taken`.
   - [ ] The queue list still shows the starting entry, marked `starting`; only the counts change.
   - [ ] A unit test in `agent_queue_service.rs` covers held by this process, held by another live process, and stranded (dead pid).
+tags:
+- live-pending
 history:
 - at: 2026-12-05T07:19:23.359973+00:00
   actor: claude
@@ -141,3 +167,13 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-06T23:00:29.575759+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:00:31.136978+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

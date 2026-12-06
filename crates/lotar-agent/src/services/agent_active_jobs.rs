@@ -125,6 +125,16 @@ pub fn process_alive(pid: u32) -> bool {
     }
 }
 
+/// When the process `pid` started, in seconds since the epoch: with its
+/// pid it names one process, as a pid alone is reused (DEV-1052). `None`
+/// when the process is gone or the process list can't be read.
+pub fn process_started(pid: u32) -> Option<u64> {
+    let mut system = sysinfo::System::new().ok()?;
+    let pid = sysinfo::Pid::from_u32(pid);
+    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::Some(&[pid]), false, sysinfo::ProcessRefreshKind::nothing());
+    system.process(pid).map(sysinfo::Process::start_time)
+}
+
 pub fn register(tasks_dir: &Path, job: &ActiveJob) {
     let Some(name) = safe_name(&job.job_id) else {
         return;

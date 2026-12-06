@@ -1,22 +1,108 @@
 title: 'Help: task-model.md still lists the built-in types without Epic'
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T13:20:42.771658+00:00
-modified: 2026-12-05T13:20:45.410084+00:00
+modified: 2026-12-06T23:09:22.064663+00:00
 relationships:
   related:
   - DEV-1060
+comments:
+- date: 2026-12-06T23:06:24.713050+00:00
+  author: claude
+  text: |-
+    task-model.md now lists Feature, Bug, Chore, Epic as the built-in types.
+
+    - `docs/help/task-model.md:106` gains `Epic`, matching `crates/lotar-core/src/config/types.rs:1777`
+    - Grep of `docs/`: `config-reference.md:224` (`[Feature, Bug, Chore]`) and `cli-tour.md:129` are project/example values, not the built-in list; left as is
+    - Commit `cabd2edda`; 1 line changed, tagged `small-diff`
+  report:
+    commits:
+    - hash: cabd2edda
+      what: task-model.md lists Epic as a built-in type
+    checks:
+    - command: npx prettier --check docs/help/task-model.md
+      result: passed
+    - command: link/consistency grep of built-in type lists in docs/
+      result: passed
+      reason: only project-override examples still show 3 types
+    - command: npm run lint
+      result: not_run
+      reason: docs-only change
+    next: Light review, then merge
+- date: 2026-12-06T23:09:19.361281+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `cabd2edda`: one line in `docs/help/task-model.md:106` adds `Epic`; matches `default_issue_types()` in `crates/lotar-core/src/config/types.rs:1777`
+    - Nothing beyond what "Done when" asks; docs-only, no checks needed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40a452a5cbcee26258c39a63cc1949846556a26f4a1682fe3fe1a6fef89cfb76
 description: |-
   Found in the DEV-1060 review: `docs/help/task-model.md:105` says "`issue_types`: built-in `Feature`, `Bug`, `Chore`." DEV-1060 made the built-in list Feature, Bug, Chore, Epic (`crates/lotar-core/src/config/types.rs:1665`) and updated the other help pages.
 
   ## Done when
   - [ ] `docs/help/task-model.md` lists Feature, Bug, Chore, Epic as the built-in types (link and consistency check only, docs change).
+tags:
+- small-diff
 history:
 - at: 2026-12-05T13:20:45.410084+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T23:06:06.255030+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T23:06:08.445125+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40a452a5cbcee26258c39a63cc1949846556a26f4a1682fe3fe1a6fef89cfb76
+- at: 2026-12-06T23:06:24.570055+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-06T23:06:24.713050+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:06:33.945403+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-06T23:09:19.361281+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:09:19.774753+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, review-passed
+- at: 2026-12-06T23:09:22.064663+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: small-diff, review-passed
+    new: small-diff
