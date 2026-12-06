@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-05T22:05:02.394821+00:00
-modified: 2026-12-06T21:04:01.049364+00:00
+modified: 2026-12-06T22:33:26.956958+00:00
 relationships:
   related:
   - DEV-997
@@ -54,6 +54,12 @@ comments:
     - key: none
       label: plain ID, the new 'not on this server' message is enough
     recommended: hub
+- date: 2026-12-06T22:33:25.579919+00:00
+  author: mallox
+  text: We should look at all repos and decide which ones should migrate to the lotar instance. In general I would say public repos where the ticket information is relevant should keep their own task folders. Repos that are private it's up to use to decide. (answered in INBOX-2908)
+  answer:
+    to: 2026-12-06T21:03:44.535062+00:00
+    note: We should look at all repos and decide which ones should migrate to the lotar instance. In general I would say public repos where the ticket information is relevant should keep their own task folders. Repos that are private it's up to use to decide. (answered in INBOX-2908)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca04240aacfeef74019337510ac607062c036bd159c8a932bf6ca87073f38212
 - attachment: DEV-1080-before.1e1491ff0c5c70a4bdfd892869544edf.png
@@ -119,3 +125,13 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-06T22:33:25.579919+00:00
+  actor: mallox
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:33:26.956958+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

@@ -1,11 +1,11 @@
 title: 'Automations Simulator at 390px: the Ticket ID field runs past the card''s right edge'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T20:37:01.645912+00:00
-modified: 2026-12-06T22:23:10.790837+00:00
+modified: 2026-12-06T22:24:50.037586+00:00
 relationships:
   related:
   - DEV-1038
@@ -69,6 +69,17 @@ comments:
       result: not_run
       reason: merge runs them
     next: Review again, then merge
+- date: 2026-12-06T22:24:44.280166+00:00
+  author: claude
+  text: |-
+    Review: passed. At 390 px the Event type and Ticket ID fields fit the card with no sideways scroll; at 1440 and 1920 px they still sit side by side.
+
+    - **Read:** HEAD `238392548` (the ticket branch has no newer commits). The diff touches `view/pages/AutomationView.vue` (`.sim-fields` wrap, `.sim-field { flex: 1 1 12rem; min-width: 0 }`, `aria-label="Ticket ID"`) and `smoke/tests/ui.phone-layout.smoke.spec.ts`. Main has no newer commits to either file. No stray files.
+    - **Done when is met:** my own Playwright run against `lotar serve` in a scratch workspace gives `scrollWidth` equal to the viewport at 390, 1440 and 1920 px, in light and dark. At 390 px both fields span x 38–352 and are stacked; at the wide sizes they sit side by side.
+    - **Screenshots:** the fix agent's before and after shots cover 390, 1440 and 1920 px in light and dark (390 dark retaken). I read them, and my own after shots (`/tmp/rev-1111/shots`) match them. No visible problems.
+    - **Test fails before the fix:** the previous review confirmed this. I reran `npm run test:smoke:agent -- smoke/tests/ui.phone-layout.smoke.spec.ts` and it passed.
+    - **Lint:** `prettier --check`, `eslint` and `oxlint` pass on the changed files. `npm ci` ran without errors.
+    - **Findings:** none. No tickets filed. `git status` is clean.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e72a1ee8424cdc93b088d296f554c59c299468cd28394aa488935f322cd8a56
 - attachment: DEV-1111-before-light-390.7d63ddc5c0b34fce8dfad321defea777.png
@@ -210,3 +221,34 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T22:23:20.722328+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T22:24:44.280166+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:24:44.503404+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui, review-returned
+    new: health, ui, review-returned, review-passed
+- at: 2026-12-06T22:24:50.037586+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, ui, review-returned, review-passed
+    new: health, ui, review-returned

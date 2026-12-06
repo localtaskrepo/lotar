@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T21:22:37.657386+00:00
-modified: 2026-12-06T22:14:21.061772+00:00
+modified: 2026-12-06T22:29:42.236025+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-983
 comments:
@@ -48,6 +50,40 @@ comments:
     - No owner decision touched. Not UI work.
     - Reran: `npm ci` (ok), `cargo nextest run -p lotar-agent agent_job_service` (210 passed), `npm run lint` (passed).
     - No minor findings to file.
+- date: 2026-12-06T22:23:26.270868+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1115` is in `main`.
+
+    - Rebase onto `main` changed nothing (`ff2171a64f79`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `ff2171a64f79`: https://github.com/localtaskrepo/lotar/actions/runs/47708889277
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1115` onto `main` (`b6742c3b2537`): `bb6674a9b6f2`
+    - The CI run passed on `ff2171a64f79`, and the rebase onto `main` was clean: `bb6674a9b6f2` landed without a new run
+    - Fast-forwarded `main` to `bb6674a9b6f2`
+    - Amended the pending `.tasks` changes into the merged commit: `3aad0387f1f0`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 134cd6b48
+      what: 'DEV-1114 CI: work through the zizmor findings turned off in .github/zizmor.yml'
+    - hash: b6742c3b2
+      what: 'DEV-1092 Agent queue: after a usage_fallback entry hits its usage limit, the retry skips every entry until that one resets'
+    - hash: 3aad0387f
+      what: DEV-1115 A t3 thread on an agent host taken over after a lotar restart runs without lotar's MCP connection and still counts as done
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47708889277, on `ff2171a64f79` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47708889277, on `ff2171a64f79` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47708889277, on `ff2171a64f79` before a clean rebase'
+- date: 2026-12-06T22:29:42.236025+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f3e215dc9374574538506cf461c3334712449e895990fee36c899e1b68be3c4
 description: |-
@@ -58,6 +94,7 @@ description: |-
   Done: such a job either gets a working MCP connection again or fails instead of completing, with a test next to `a_headless_job_whose_mcp_connection_broke_fails`.
 tags:
 - health
+- live-pending
 history:
 - at: 2026-12-06T21:22:38.841639+00:00
   actor: claude
@@ -115,3 +152,22 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-06T22:23:26.270868+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:23:27.242748+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-06T22:29:39.466300+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T22:29:42.236025+00:00
+  actor: automation
+  changes:
+  - field: comment_added

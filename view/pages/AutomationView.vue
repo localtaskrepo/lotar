@@ -120,8 +120,8 @@
         </p>
 
         <div class="col" style="gap: 12px">
-          <div class="row" style="gap: 12px">
-            <div class="col" style="gap: 4px; flex: 1">
+          <div class="row sim-fields" style="gap: 12px">
+            <div class="col sim-field" style="gap: 4px">
               <label class="muted" style="font-size: 12px">Event type</label>
               <UiSelect v-model="simEvent" aria-label="Event type">
                 <option value="">Select event…</option>
@@ -147,9 +147,9 @@
                 <option value="released">Release shipped</option>
               </UiSelect>
             </div>
-            <div class="col" style="gap: 4px; flex: 1">
+            <div class="col sim-field" style="gap: 4px">
               <label class="muted" style="font-size: 12px">Ticket ID</label>
-              <UiInput v-model="simTicket" placeholder="e.g., PROJ-123" />
+              <UiInput v-model="simTicket" aria-label="Ticket ID" placeholder="e.g., PROJ-123" />
             </div>
           </div>
 
@@ -541,6 +541,15 @@ onUnmounted(() => {
 .simulator-card,
 .result-card {
   padding: 16px;
+}
+
+.sim-fields {
+  flex-wrap: wrap;
+}
+
+.sim-field {
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
 .simulated-action {

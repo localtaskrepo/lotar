@@ -1,14 +1,40 @@
 title: 't3 retry: when T3''s thread list can''t be read, a later lookup that finds no thread launches on the refused provider'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T00:56:29.348254+00:00
-modified: 2026-12-06T22:23:16.098493+00:00
+modified: 2026-12-06T22:32:59.758941+00:00
 relationships:
   related:
   - DEV-966
+comments:
+- date: 2026-12-06T22:32:48.774363+00:00
+  author: claude
+  text: |-
+    Fixed: a t3 retry whose thread lookup is undecided no longer launches on the refused provider.
+
+    - `open_session` (`crates/lotar-agent/src/services/agent_runner.rs`): when the lookup can't read T3 Code's thread list (`None`) and the retry's provider, model, effort or model options differ from the session's saved ones (`same_launch`), it closes the session and fails the job: `T3 Code's thread list couldn't be read within 30s, … Run the job again once \`t3 thread list\` answers.` The session stays for the next retry.
+    - Same settings: unchanged, harnessmux looks again before the turn (the launch then goes to the right provider anyway).
+    - Test `dev1042_t3_retry_whose_thread_list_cant_be_read_launches_nothing_on_the_refused_provider` (`dev503_harness_jobs_test.rs`): the fake `t3` fails `thread list` as often as `list-fails` says. It failed before the fix (second launch on `claudeAgent`), passes now, and the next retry launches on `codex`.
+    - Note: `cargo nextest -p lotar-lib` doesn't rebuild the `lotar` binary the tests spawn; run `cargo build -p lotar` first.
+    - Docs: `docs/help/agent.md` session: continue paragraph updated.
+  report:
+    commits:
+    - hash: 62494933e
+      what: a t3 retry on other settings fails instead of launching on the refused provider when the thread lookup is undecided
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev1042 dev966 dev510_t3_session_test a_t3_job_taken_over
+      result: passed
+    - command: cargo nextest run -p lotar-agent agent_runner
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc8ce6a0efd7e4d806c2c5c860bdf838bff4b70f0c24ab960f9168ff849f5cc5
 description: |-
@@ -37,3 +63,16 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc8ce6a0efd7e4d806c2c5c860bdf838bff4b70f0c24ab960f9168ff849f5cc5
+- at: 2026-12-06T22:32:48.774363+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:32:59.758941+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -66,6 +66,12 @@ describe('Phone layout of pages without their own phone run', () => {
                     await fits('/boards?project=PHONE', (p) => [p.getByTestId('board-compact-add')]);
                     // Preferences keep the global create button (ui.branding).
                     await fits('/preferences', (p) => [p.getByTestId('global-new-task')]);
+                    // The automations simulator's event and ticket fields (DEV-1111).
+                    await fits('/automations?project=PHONE', () => []);
+                    await page.getByRole('button', { name: 'Simulator' }).click();
+                    await onScreen(page.getByLabel('Event type'), 'simulator event type');
+                    await onScreen(page.getByLabel('Ticket ID'), 'simulator ticket ID');
+                    await noSideScroll('automations simulator');
                     // The task description editor and its preview toggle (ui.description-preview).
                     await fits(`/task/${task.id}`, (p) => [p.locator('.task-panel__description-display')]);
                     await page.locator('.task-panel__description-display').click();

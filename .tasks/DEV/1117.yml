@@ -1,14 +1,15 @@
 title: 'automation run rebuilds the whole relationship inventory once per ticket with prerequisites: 22 s dry run on the DEV backlog'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-06T21:35:17.409865+00:00
-modified: 2026-12-06T22:20:05.912301+00:00
+modified: 2026-12-06T22:25:07.995180+00:00
 relationships:
   related:
   - DEV-1099
+  - DEV-1119
 comments:
 - date: 2026-12-06T22:19:53.239911+00:00
   author: claude
@@ -47,6 +48,16 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review, then merge; merge agent reruns the timing in the main checkout
+- date: 2026-12-06T22:24:58.865774+00:00
+  author: claude
+  text: |-
+    Review: passed. Dry run on the DEV backlog 28.9 s → 2.0 s, same output; one gap filed as DEV-1119.
+
+    - Read: `7568be3a5` diff (`relationships.rs`, `write_log.rs`, `automation_service.rs`, new test), ticket, DEV-1099
+    - Memo is safe within a run: every task write path the run can take (`operations.rs` edit/delete/move, `transaction.rs` commit) goes through `write_log::record`, which now bumps `writes()`; the memo also checks the tasks root. Automation never creates tasks, so the uncounted create in `operations.rs:137` can't go stale here
+    - Reran: `cargo nextest run -p lotar-tasks -p lotar-core -p lotar-agent -E 'test(relationship)|test(dependency)|test(unblock)|test(manual)|test(write_log)|test(blocked)'`: 105 passed; `rustfmt --check` on touched files, `cargo clippy -D warnings` on the 3 crates: clean; `npm ci`: ok
+    - Timing (release build, main checkout `.tasks`): new `2.0 s`, installed 0.16.9 `28.9 s`, `lotar list` `0.6 s`; output `md5` identical (`f1dd1120…`)
+    - Minor: still about 3× `lotar list`, while Done asked for about the same: filed [DEV-1119](https://lotar.pyxzl.net/task/DEV-1119), related
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43aa24202cbfc77d49a8cc7cbc2015ddb866b87323b68b5db421ae57842b87df
 description: 'Found (DEV-1099): `lotar automation run --dry-run` in the main checkout takes 22.5 s (lotar 0.16.9, 1100 tickets). A sample shows `AutomationService::run_unblocked` -> `find_blocked_dependencies` -> `relationships::blocked_dependencies` -> `snapshot_inventory`, which parses every ticket again for each open ticket with `depends_on` (quadratic). It also runs when no rule has `on.unblocked`, since parked jobs resume from the same check. Check: `time lotar automation run --dry-run` in the lotar checkout. Done: one inventory per run, rebuilt only after the run wrote a ticket (`WriteLog`), and the dry run takes about as long as `lotar list`.'
@@ -89,3 +100,30 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T22:24:34.377853+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1119"]}'
+- at: 2026-12-06T22:24:58.865774+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:24:59.718140+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-06T22:25:07.995180+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
