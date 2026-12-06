@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-03T21:12:54.504832+00:00
-modified: 2026-12-05T22:13:21.139185+00:00
+modified: 2026-12-06T18:37:59.284697+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1543,6 +1543,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aae735f9f3ba76e0f5a61aad34e6c5a8d4b1eff32840c4331e3cbb5f1bdbfb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ab106ea4d48c32054cac8dddca583fda358f3ecc71dab88f5c44c9052de816d
+releases:
+- 23
 description: |-
   Use case: in the home-network repo every change commit mentions its ticket (e.g. 'LOCA-59: ...'). lotar task history only lists commits that touched the ticket file, so the work done for a ticket is invisible from it.
 
@@ -3093,3 +3095,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1027"]}'
+- at: 2026-12-06T18:37:59.284697+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

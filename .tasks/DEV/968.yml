@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-01T16:34:22.516822+00:00
-modified: 2026-12-05T23:37:50.474+00:00
+modified: 2026-12-06T18:38:04.809616+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -38,6 +38,7 @@ relationships:
   - DEV-1040
   - DEV-297
   - DEV-1037
+  - DEV-1072
 comments:
 - date: 2026-12-01T16:38:21.454440+00:00
   author: claude
@@ -1122,6 +1123,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A965b8c219beeac72fcddfff62d3b2b09e86a195e30b59b50d808375cbddbf0cb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9eb96215d06111f7f03fcf6e40e578025bc600c4a9b96ace36c1c9433361a21
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bddd5175986fb4e3905beee90ea13419dc71c82269315c27021cf5b0ba01a68
+releases:
+- 23
 description: |-
   Found by `lotar task relationships check` while building `lotar verify` (DEV-138), on the tracked DEV backlog (a clean worktree, no local scenario projects):
 
@@ -2379,3 +2382,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-06T18:37:59.622986+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'
+- at: 2026-12-06T18:38:04.809616+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1072"]}'

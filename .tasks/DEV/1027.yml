@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:26:14.779372+00:00
-modified: 2026-12-06T02:35:35.005992+00:00
+modified: 2026-12-06T18:37:57.182608+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -98,6 +98,8 @@ references:
 - attachment: dev1027-timeline-before-2x.485b8473c7670a73565094a9153fdcf3.webp
 - attachment: dev1027-timeline-after-2x.3488124cde84375eebf0011f43474c32.webp
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aaf3dbf237107bd04ed36a116b042982ea7c11da7152d812df0294e1faf5a3df0
+releases:
+- 23
 description: |-
   **Found** by claude in QIS-280, 2026-12-03 (proposal approved by Ravi in that thread: "File as proposed"). Ravi: "Some of it feels like log data that should go somewhere else and not into the git history."
 
@@ -345,3 +347,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1037"]}'
+- at: 2026-12-06T18:37:57.182608+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

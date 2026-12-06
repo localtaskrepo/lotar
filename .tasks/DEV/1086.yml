@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:09:59.903289+00:00
-modified: 2026-12-06T17:02:48.724268+00:00
+modified: 2026-12-06T18:37:58.672724+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -164,6 +164,8 @@ comments:
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A414bba6a1d0d94dd275f45e0cd018f1b8eae42ffdbe7ba3cafd07d1ac370e82d
+releases:
+- 23
 description: |-
   Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
   Found (9 merge-run junit reports 2026-12-05): full nextest run 245-285 s idle; parallel tests done at 123-145 s, then the serial wall-clock group (178 tests, 282 s) runs alone. .config/nextest.toml puts three whole modules there: agent_automation_integration_test (64 tests, 86 s), agent_safety_test (45, 68 s), dev605_merge_without_agent_test (31, 68 s); 72 of those 140 take under 1 s.
@@ -341,3 +343,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1049"]}'
+- at: 2026-12-06T18:37:58.672724+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

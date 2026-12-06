@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T23:55:39.851471+00:00
-modified: 2026-12-06T07:37:51.708531+00:00
+modified: 2026-12-06T18:37:58.377235+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -54,6 +54,8 @@ comments:
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A80de5e496edab6a7df2eae8201f90f7efb96949210438278832e0a4507459052
+releases:
+- 23
 description: |-
   Found (local LOCA-911, LOCA-895, LOCA-894, LOCA-838): `disk:mac` (repos.ts, 50 GB free on the Data volume) recurs several times a day. The owner set `agent.disk_gate.min_free_gb: 30` (standards configs/lotar/agents.yml, 2026-11-26) so jobs aren't held at 37 GB; the idle-build cleanup in `crates/lotar-agent/src/services/disk_gate.rs` runs only under that floor, so between 30 and 50 GB nothing removes idle builds and an agent cleans by hand. 2026-12-05: 68 GB of `/Volumes/Builds/jobs/*/*/debug/incremental` in idle jobs, removing them took free space from 50 to 67 GB.
 
@@ -121,3 +123,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T18:37:58.377235+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T06:27:26.302446+00:00
-modified: 2026-12-06T17:06:09.384545+00:00
+modified: 2026-12-06T18:37:57.793888+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -62,6 +62,8 @@ comments:
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ac20a67f7c85e07486e9cbabac748285fed1c2ee3c855dc3e39202f6dd00f810f
+releases:
+- 23
 description: |-
   Found: empty projects in standards (TST, ZED, committed by agents on 2026-11-18 and 2026-11-26 with unrelated work). In a scratch repo with only STD, lotar 0.16.7: `lotar config set issue.types Feature --project Zed` creates .tasks/ZED/config.yml (name: Zed) without warning; `lotar comment TST-1 -m hi` fails with 'Task not found' but writes a root .tasks/config.yml (default.project). Read commands (list --project TST, show TST-1) create nothing.
   Check: in a scratch repo with one project, the two commands above leave .tasks unchanged.
@@ -163,3 +165,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T18:37:57.793888+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

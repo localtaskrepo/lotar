@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T20:14:19.850167+00:00
-modified: 2026-12-05T20:21:19.524291+00:00
+modified: 2026-12-06T18:37:59.928382+00:00
 relationships:
   depends_on:
   - DEV-991
@@ -1594,6 +1594,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af342fdf6fb158a3e3132a47940c81c2d5a67eabbf5e3e19904605eaa69cadbe7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1563bcae410b186f65b8c149c0eda615d0966b33fd6d3b5988796db7e5d2ca1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9b2c487dc4569ef559302a734d999979dbffae5fc56ae61311ad03730f31f28
+releases:
+- 23
 description: 'Recurs after DEV-818. Found 2026-12-01 in job job-20261201T201132.126Z-215 (STD-467): `cd ~/Development/staff && lotar add ... --finding notify:cwd-state` created STD-479 in standards instead of a STAF ticket, because the job env sets LOTAR_TASKS_DIR=/Users/mallox/Development/standards/.tasks. The skills tell agents to file findings in the repo they belong to. Check: in an agent job, `lotar add` run in another repo''s checkout (one with its own .tasks) files there, or refuses and names the variable. Done: that, with a test.'
 tags:
 - health
@@ -3218,3 +3220,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T18:37:59.928382+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

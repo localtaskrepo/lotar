@@ -1,11 +1,11 @@
 title: Release v0.16.9
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-05T17:22:59.573292+00:00
-modified: 2026-12-06T17:06:07.777623+00:00
+modified: 2026-12-06T18:38:04.808759+00:00
 relationships:
   blocks:
   - DEV-951
@@ -32,6 +32,16 @@ relationships:
   - DEV-1049
   related:
   - DEV-1087
+  - DEV-1017
+  - DEV-1088
+  - DEV-968
+comments:
+- date: 2026-12-06T18:38:04.323866+00:00
+  author: claude
+  text: |-
+    Step 1 (fixes on main): all 22 waiting tickets have their commits on main since v0.16.8 (`git log v0.16.8..main --grep`), e.g. DEV-1076 `7503d12d5`, DEV-1079 `c977024b9`.
+    - Release record 0.16.9: added the 23 tickets merged since v0.16.8 that were in no release (incl. DEV-1017, DEV-968, DEV-1088). `lotar release list`: 26 tickets, 3 done; the rest are Merging + live-pending, waiting for this release.
+    - Started directly by an implementation agent for the chief of staff (owner 2026-12-06 ~10:45 PST: move DEV-1076/DEV-1079 ahead so the queue clears).
 releases:
 - 23
 description: |-
@@ -164,3 +174,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1049"]}'
+- at: 2026-12-06T18:37:56.382265+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T18:38:04.323866+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T18:38:04.808759+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1017","DEV-1088","DEV-968"]}'

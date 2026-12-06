@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T19:49:41.997678+00:00
-modified: 2026-12-06T15:11:29.815580+00:00
+modified: 2026-12-06T18:37:58.087637+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -209,6 +209,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A17f3ab8ddd88c233437477d14307bd7b5ab3ae96bd2ea086b39b8371cab0d2df
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5702a44688e1c4c2beca68311c8df07703c9059566e823367927fe620f6ec643
+releases:
+- 23
 description: |-
   Owner 2026-12-05 11:50 PST, on using cloud resources when the machines here are the limit: chose "lotar checks on Actions (Recommended)". That option said: lotar's merge checks run on its free public CI from temporary merge/<ticket> branches, in parallel, without the Mac's check lock. His choice is his OK to push those temporary branches to the public repo.
 
@@ -449,3 +451,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1046"]}'
+- at: 2026-12-06T18:37:58.087637+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

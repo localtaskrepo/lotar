@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-03T06:54:15.531449+00:00
-modified: 2026-12-05T19:28:43.361363+00:00
+modified: 2026-12-06T18:38:04.807724+00:00
 relationships:
   related:
   - DEV-1003
@@ -23,6 +23,7 @@ relationships:
   - DEV-1058
   - DEV-339
   - DEV-1060
+  - DEV-1072
 comments:
 - date: 2026-12-03T07:03:15.624484+00:00
   author: claude
@@ -430,6 +431,8 @@ references:
 - attachment: dev1017-after-light-390.5bdf0af71a1bc5ee67748ac06004d370.webp
 - attachment: dev1017-after-dark-390.d0ab25046bc306fb8eb41e480e1e2358.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfa6972f1091622dc89b2666b69ba164b7b9e4f90bd81017827fbdc9989f0ddc
+releases:
+- 23
 description: |-
   ## Found
 
@@ -828,3 +831,13 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T18:37:57.027409+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'
+- at: 2026-12-06T18:38:04.807724+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1072"]}'

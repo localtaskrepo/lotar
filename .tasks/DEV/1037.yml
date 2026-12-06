@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T21:17:19.350070+00:00
-modified: 2026-12-06T03:51:50.929507+00:00
+modified: 2026-12-06T18:37:57.333895+00:00
 relationships:
   depends_on:
   - DEV-1057
@@ -232,6 +232,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd20c3ce1fbfc02dbbe5d7b158bb5da1854cf53da8578bea87dc93250e1a583
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A547de5db12f56bed835d01dd9a62a0ecc19df0ad2c3703e9d48580ecea3d6678
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9f5170aebab3bae79e3b4054343abefaf2e0e7e8ed203ca318195f2d6ffc7eb
+releases:
+- 23
 description: |-
   Found by QIS-283 in quarter-inch-studio (claude, 2026-12-04).
 
@@ -578,3 +580,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1010"]}'
+- at: 2026-12-06T18:37:57.333895+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

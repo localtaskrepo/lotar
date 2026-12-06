@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T23:13:23.225261+00:00
-modified: 2026-12-06T07:49:22.922715+00:00
+modified: 2026-12-06T18:37:56.872552+00:00
 relationships:
   depends_on:
   - DEV-987
@@ -199,6 +199,8 @@ references:
 - attachment: dev1010-before-light-1440.8728fb85a086dec989beb56bd50f7f74.png
 - attachment: dev1010-before-light-1920.5a643e13850cec2e72f6e41f7d228464.png
 - attachment: dev1010-before-light-390.08b2d5e93dcbdeccb4b10ad8084a6343.png
+releases:
+- 23
 description: |-
   Standards STD-502 implements the owner’s “Shares and alarm” decision. The installed queue can hold only a whole provider, and DEV-987 paces whole providers. STD-502 needs a function-scoped dispatch hold so it can control one group while the other groups and owner-facing work keep their access. Extend the DEV-987 dispatch gate after it lands.
 
@@ -468,3 +470,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1082"]}'
+- at: 2026-12-06T18:37:56.872552+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

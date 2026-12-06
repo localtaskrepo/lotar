@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T22:31:57.897576+00:00
-modified: 2026-12-06T12:33:58.549081+00:00
+modified: 2026-12-06T18:37:58.230223+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -54,6 +54,8 @@ comments:
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A8c4dff9de5c8e8379900216ab49f1cac667cb6927bb7ae6cc1ef1a118131a2d5
+releases:
+- 23
 description: |-
   Found 2026-12-05 by the chief of staff during the dyson capacity test (STD-555). DEV-983's review asked for a rebase on main; the fix job ran on dyson and rebased agent/DEV-983 there. The return step tries to fast-forward the Mac worktree /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-983 to dyson's branch and fails: 'fatal: Not possible to fast-forward' (automation comment 20:58 UTC). The ticket stalled in HelpNeeded asking the owner to reset or rebase by hand.
 
@@ -137,3 +139,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1087"]}'
+- at: 2026-12-06T18:37:58.230223+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

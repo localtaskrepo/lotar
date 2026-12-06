@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T01:25:25.111929+00:00
-modified: 2026-12-06T06:32:41.874287+00:00
+modified: 2026-12-06T18:37:57.487274+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -57,6 +57,8 @@ comments:
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A9969c6963d14277eaf81d94c689df536348bf5dccd1d1e4e6574f943996af430
+releases:
+- 23
 description: |-
   Found reviewing DEV-962 (`48ec02cd4`). `job_summaries_read_a_log_again_once_it_is_readable` in `crates/lotar-agent/src/services/agent_log_service.rs` restores a log's mode with `chmod`, which changes the file's ctime. `LogStamp` includes ctime on Unix, so the log is read again even if `load_job_summaries` cached the failed read. Removing the `whole` handling in `read_log` would not fail the test. That handling matters for a transient open or read error that leaves the file's metadata as it was (for example too many open files on a busy machine).
 
@@ -136,3 +138,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T18:37:57.487274+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

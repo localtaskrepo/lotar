@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-29T20:38:31.538515+00:00
-modified: 2026-12-06T14:36:00.000152+00:00
+modified: 2026-12-06T18:37:59.455626+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -4737,6 +4737,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73b709212b238c95f1363b0175bee389f7cb791104f84815d0a6549ce1aacaf3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01f21922fe04748247a50627d52e56a6f35257a4f98843c8a858154babb1fcde
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ea64e6577f8f5f7921880c16243a7035550767aa1cc635019eb35c6122811a1
+releases:
+- 23
 description: |-
   An agent job that is retried or runs in parallel asks the same question again while the first is still open. Across the owner's repos from 2026-11-15 to 2026-11-29, 22 tickets got the same question twice or more within 10 minutes (DEV-796 four times in one minute). Several different open questions on one ticket are wanted (owner 2026-11-29: "encourage multiple questions instead of landing everything into one question"), so only identical ones are skipped. Owner decision 2026-11-29 (standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -10070,3 +10072,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1002"]}'
+- at: 2026-12-06T18:37:59.455626+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

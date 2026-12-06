@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:37:05.021879+00:00
-modified: 2026-12-06T16:44:42.292967+00:00
+modified: 2026-12-06T18:37:56.575735+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -437,6 +437,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf76bc181c1578c2aef067a8515ce708c12d672f8456b77788b471ae0da24e83
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A3b7bc6482c01fd1a0f8a3987f7168f7e66265fb5e78f29800b9550a8aba44386
+releases:
+- 23
 description: |-
   For the staff status page (STAF-37, owner 2026-12-02: "separate what's lotar functionality and what's specific to the swarm and make sure that one can support the other"). The staff connector polls each LoTaR instance every 15 s. The current fallback reads `GET /api/jobs` (about 3 MB on standards), including job summaries.
 
@@ -857,3 +859,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1086"]}'
+- at: 2026-12-06T18:37:56.575735+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

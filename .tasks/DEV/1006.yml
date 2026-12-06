@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:39:32.788533+00:00
-modified: 2026-12-05T20:46:59.542910+00:00
+modified: 2026-12-06T18:37:56.730210+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -346,6 +346,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8738fb62c25d9df8cd6c57b02b461ed1dccfa0342d76f45124a428d1ddb0c2c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab23f0ea81aa9b1b97060d5e66dc7335e68aa6edda2fb61beef0788e5a1116e95
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c3cd532dda10f9c7aaf2512a78d8a033a4ea533a398dc06da857a73f9a333dc
+releases:
+- 23
 description: |
   Owner decided (2026-12-02, finance talk in standards): "Measure actuals first": record what each ticket actually costs before deciding on estimates or a round cap.
 
@@ -672,3 +674,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T18:37:56.730210+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'

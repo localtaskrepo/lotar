@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:09:05.502804+00:00
-modified: 2026-12-06T08:37:09.950481+00:00
+modified: 2026-12-06T18:37:58.524381+00:00
 relationships:
   depends_on:
   - DEV-1072
@@ -120,6 +120,8 @@ comments:
   text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d88495c98b6e0ded4f80aeefc313544f522de6a8c99f694f31f64d8f22c3b2
+releases:
+- 23
 description: |-
   A job should never wait because one provider is unavailable while another has room. Today `usage_fallback` names one provider and only applies while the profile's provider is held for usage. Owner 2026-12-05 (staff thread): "we should try not to block any steps just because one provider isn't available. We want to fallback to other providers, for any of the tasks we're running."
 
@@ -326,3 +328,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1086"]}'
+- at: 2026-12-06T18:37:58.524381+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#23'
