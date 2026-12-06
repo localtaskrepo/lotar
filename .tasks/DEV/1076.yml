@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T19:00:02.109085+00:00
-modified: 2026-12-06T05:11:48.688546+00:00
+modified: 2026-12-06T06:32:55.294647+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   blocks:
   - DEV-1077
   related:
@@ -35,6 +37,33 @@ comments:
 - date: 2026-12-06T05:11:48.688546+00:00
   author: automation
   text: Waited 103 min for the machine's check lock, held by lotar's merge checks of STD-502 in /Users/mallox/Development/.lotar-worktrees/standards/STD-502 (pid 95531), since 01:01 UTC; the merge agent starts now.
+- date: 2026-12-06T05:19:33.591769+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `7503d12d5` on main.
+
+    - Main had moved on by 5 commits (`bed117e19`), so I rebased again. There was one conflict in `crates/lotar-agent/src/services/agent_job_service.rs` (`process_pending_queue`): main had rewritten the fallback `JobScope` as `..scope.clone()`, and the branch had added the `merge_waits_for_check_lock` condition. The two changes were in separate code, so I kept both.
+    - On the rebased branch I ran `npm ci`, then `npm run -s lint:agent`, `npm run -s test:agent` (nextest 2915 passed, vitest 1692 passed) and `npm run -s smoke` (421 passed). All passed.
+    - `git merge --ff-only` landed the work and the changed `.tasks` files were amended into it. `git push` sent `bed117e19..7503d12d5` to origin.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 7503d12d5
+      what: merge jobs that would wait for the check lock stay in the queue, holding no repo or provider slot
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T06:26:53.336383+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-1076` is in `main` already.
+- date: 2026-12-06T06:32:55.294647+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aeec11e527f6f49897f5ba5a2ba83c4121647a4c8db968e89048561a9f6b4115e
 description: |-
@@ -43,6 +72,8 @@ description: |-
   Found 2026-12-05 11:00 PST: 10 of 12 Claude slots (agent.provider_gate.max_parallel_jobs) were merge jobs waiting for the machine's check lock (DEV-949 about 6 h), 62 DEV entries waited and dyson sat idle. The queue ranks merges before fixes and reviews (Queue order), so they start first and then hold a repo slot and a provider slot while they only wait; the cap was raised to 20 as a stopgap (standards STD-594). Since the check lock came in, 562 merges waited for it: 483 h in all, median 27 min, 1 in 10 over 2 h 14.
 
   Done when: a merge job that would wait for the check lock stays in the queue and holds no repo slot (agent.worktree.max_parallel_jobs) and no provider slot; it starts when the lock is free or it is first in the lock's line (DEV-1053's order), and the slots go to other jobs meanwhile. `lotar agent queue` names the wait (waits_for: the check lock, its holder). Merges keep their place before fixes once the lock is theirs. Tests cover both. Related: DEV-1077 (lock only the test runs), DEV-1078 (lock sized by cost) come after this one.
+tags:
+- live-pending
 history:
 - at: 2026-12-05T19:00:03.269964+00:00
   actor: claude
@@ -125,6 +156,29 @@ history:
   changes:
   - field: comment_added
 - at: 2026-12-06T05:11:48.688546+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T05:19:33.591769+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T05:19:38.924151+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-06T06:26:53.336383+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T06:32:52.539988+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T06:32:55.294647+00:00
   actor: automation
   changes:
   - field: comment_added

@@ -5,8 +5,10 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T01:25:25.111929+00:00
-modified: 2026-12-06T05:11:33.602352+00:00
+modified: 2026-12-06T06:32:41.874287+00:00
 relationships:
+  depends_on:
+  - DEV-1072
   related:
   - DEV-962
   - DEV-1037
@@ -46,6 +48,13 @@ comments:
       result: passed
     - command: npm run -s smoke
       result: passed
+- date: 2026-12-06T06:26:56.160797+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-1043` is in `main` already.
+- date: 2026-12-06T06:32:41.874287+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A9969c6963d14277eaf81d94c689df536348bf5dccd1d1e4e6574f943996af430
 description: |-
@@ -114,3 +123,16 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-06T06:26:56.160797+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T06:32:38.536221+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T06:32:41.874287+00:00
+  actor: automation
+  changes:
+  - field: comment_added

@@ -614,11 +614,16 @@ pub struct AgentDiskGateConfig {
     /// running job and no build or commit for this long are removed first.
     #[serde(default = "default_disk_gate_idle_hours")]
     pub idle_hours: u64,
+    /// Free space, in GB, under which those idle build profiles are removed
+    /// without holding jobs (DEV-1083), so a low floor still cleans before
+    /// the disk nears full. 0, or under the floor: the floor.
+    #[serde(default)]
+    pub clean_below_gb: u64,
 }
 
 impl Default for AgentDiskGateConfig {
     fn default() -> Self {
-        Self { min_free_gb: default_disk_gate_min_free_gb(), idle_hours: default_disk_gate_idle_hours() }
+        Self { min_free_gb: default_disk_gate_min_free_gb(), idle_hours: default_disk_gate_idle_hours(), clean_below_gb: 0 }
     }
 }
 

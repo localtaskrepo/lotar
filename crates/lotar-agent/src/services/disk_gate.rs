@@ -2,8 +2,9 @@
 //! nearly full (DEV-837): free space on the worktrees' volume (the build
 //! root's when set) is under `agent.disk_gate.min_free_gb`.
 //!
-//! Under the floor, the queue worker first removes the cargo build profiles
-//! of idle job worktrees, oldest first, until there is room again
+//! Under the floor, or under `agent.disk_gate.clean_below_gb` when that is
+//! higher (DEV-1083), the queue worker first removes the cargo build
+//! profiles of idle job worktrees, oldest first, until there is room again
 //! ([`clean`]). It never removes a worktree or anything but build output,
 //! and it runs outside the job registry's lock: [`check`] only reads free
 //! space.
@@ -152,8 +153,9 @@ impl Gate {
         Some(Self { config: config.agent_disk_gate.clone(), volume, repo_root, branch_prefix: config.agent_worktree.branch_prefix.clone() })
     }
 
-    fn floor_bytes(&self) -> u64 {
-        (self.config.min_free_gb as f64 * GIB) as u64
+    /// Under this, idle builds go: the cleanup threshold, at least the floor.
+    fn clean_below_gb(&self) -> u64 {
+        self.config.clean_below_gb.max(self.config.min_free_gb)
     }
 
     fn free(&self) -> Result<Free, String> {
@@ -179,8 +181,9 @@ pub fn check(tasks_dir: &Path) -> Option<DiskHold> {
     hold_of(&next)
 }
 
-/// Under the floor, remove the cargo build profiles of idle job worktrees,
-/// oldest first, until free space is back over it; at most every 10 min.
+/// Under the cleanup threshold (the floor or `clean_below_gb`, whichever is
+/// higher), remove the cargo build profiles of idle job worktrees, oldest
+/// first, until free space is back over it; at most every 10 min.
 /// The queue worker calls it before it reads the gate, outside any lock: it
 /// may remove many GB. The next [`check`] reads free space again.
 pub fn clean(tasks_dir: &Path) {
@@ -195,14 +198,14 @@ pub fn clean(tasks_dir: &Path) {
     if load(&path).last_cleanup.is_some_and(|cleanup| now - cleanup.at < seconds(CLEANUP_EVERY_SECS)) {
         return;
     }
-    let floor = gate.floor_bytes();
-    if !gate.free().is_ok_and(|free| free.bytes < floor) {
+    let below = (gate.clean_below_gb() as f64 * GIB) as u64;
+    if !gate.free().is_ok_and(|free| free.bytes < below) {
         return;
     }
     let running = running_branches(tasks_dir, &gate.branch_prefix);
     let idle = Duration::from_secs(gate.config.idle_hours.saturating_mul(3600));
-    let removed = clean_idle_builds(root, &gate.branch_prefix, &running, idle, SystemTime::now(), || gate.free().is_ok_and(|free| free.bytes >= floor));
-    let free = gate.free().ok().map(|free| format!("{:.1} GB free ({}), floor {} GB", free.bytes as f64 / GIB, free.reading, gate.config.min_free_gb));
+    let removed = clean_idle_builds(root, &gate.branch_prefix, &running, idle, SystemTime::now(), || gate.free().is_ok_and(|free| free.bytes >= below));
+    let free = gate.free().ok().map(|free| cleanup_free_text(free, &gate.config));
     // Another process may have saved a reading meanwhile: keep it.
     let mut state = load(&path);
     state.last_cleanup = Some(Cleanup { at: now, removed, free });
@@ -240,6 +243,13 @@ fn decide(previous: &GateState, free: Option<Free>, now: Timestamp, config: &Age
             GateState { last_hold: ended.or(kept.last_hold.clone()), ..kept }
         }
     }
+}
+
+/// `12.3 GB free (statvfs), floor 30 GB`, and `, cleanup under 55 GB` when
+/// that is over the floor.
+fn cleanup_free_text(free: Free, config: &AgentDiskGateConfig) -> String {
+    let cleanup = if config.clean_below_gb > config.min_free_gb { format!(", cleanup under {} GB", config.clean_below_gb) } else { String::new() };
+    format!("{:.1} GB free ({}), floor {} GB{cleanup}", free.bytes as f64 / GIB, free.reading, config.min_free_gb)
 }
 
 fn free_text(free: Free, config: &AgentDiskGateConfig) -> String {
@@ -752,6 +762,51 @@ mod tests {
             assert_eq!(std::fs::read_to_string(worktree.join("notes.txt")).unwrap(), "uncommitted work");
             assert!(worktree.join("target").is_dir());
         }
+    }
+
+    /// DEV-1083: with the floor at 30 GB and cleanup at 55 GB, 40 GB free
+    /// removes idle builds and holds no job; without the cleanup threshold
+    /// nothing is removed over the floor.
+    #[test]
+    fn between_the_floor_and_the_cleanup_threshold_idle_builds_go_and_jobs_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("repo");
+        let tasks_dir = repo.join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(repo.join(".gitignore"), ".tasks/\n").unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "init"]);
+        let idle = worktree_with_build(&repo, "T-1", Duration::from_secs(30 * 3600));
+        let config = crate::utils::paths::global_config_path(&tasks_dir);
+        let gate = |clean_below_gb: u64| {
+            std::fs::write(
+                &config,
+                format!(
+                    "default:\n  project: T\nagent:\n  worktree:\n    enabled: true\n  disk_gate:\n    min_free_gb: 30\n    clean_below_gb: {clean_below_gb}\n"
+                ),
+            )
+            .unwrap();
+        };
+        // SAFETY: test-local overrides (nextest runs each test in its own process).
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue"));
+            std::env::set_var("LOTAR_DISK_FREE_GB", "40");
+        }
+        std::fs::create_dir_all(state_path(&tasks_dir).parent().unwrap()).unwrap();
+
+        gate(0);
+        clean(&tasks_dir);
+        assert!(idle.join("target/debug/deps/liblotar.rlib").exists(), "over the floor with no cleanup threshold, the build stays");
+        assert!(load(&state_path(&tasks_dir)).last_cleanup.is_none());
+
+        gate(55);
+        clean(&tasks_dir);
+        assert!(!idle.join("target/debug").exists(), "under the cleanup threshold, the idle build goes");
+        let cleanup = load(&state_path(&tasks_dir)).last_cleanup.unwrap();
+        assert_eq!(cleanup.removed.len(), 1, "{cleanup:?}");
+        assert_eq!(cleanup.free.as_deref(), Some("40.0 GB free (LOTAR_DISK_FREE_GB), floor 30 GB, cleanup under 55 GB"));
+        assert!(check(&tasks_dir).is_none(), "over the floor, jobs start");
+        assert_eq!(std::fs::read_to_string(idle.join("notes.txt")).unwrap(), "uncommitted work");
     }
 
     #[test]

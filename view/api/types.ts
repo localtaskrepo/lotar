@@ -1379,6 +1379,8 @@ export interface AgentDiskGateConfig {
     /** 0: off. */
     min_free_gb: number
     idle_hours: number
+    /** Free GB under which idle builds are removed without holding jobs (DEV-1083); 0 or under the floor: the floor. */
+    clean_below_gb: number
 }
 
 /** `agent.provider_gate` (DEV-987, global only): paces each provider's jobs. */

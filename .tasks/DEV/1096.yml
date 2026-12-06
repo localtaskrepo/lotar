@@ -1,0 +1,38 @@
+title: Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T07:14:43.712740+00:00
+modified: 2026-12-06T07:14:57.360535+00:00
+relationships:
+  depends_on:
+  - harnessmux:HARN-55
+description: |-
+  For STD-615 (2026-12-06): `lotar --format json usage` has Claude's seven_day reading with `used_percent: null`, because harnessmux 0.6.0 reads only the top-level `utilization` of `_claude/rateLimit`, while Claude Code sends it under `unifiedWindows.<window>.utilization`. HARN-55 fixes the parser and publishes a patch release.
+
+  ## Done when
+
+  - [ ] `Cargo.toml` takes the harnessmux release with HARN-55 (0.6.1 or later); `Cargo.lock` updated; lotar's checks pass.
+  - [ ] A test in `crates/lotar-agent` (next to `provider_usage.rs:671`) feeds a `_claude/rateLimit` with only `unifiedWindows.seven_day.utilization: 0.35` and gets `used_percent` 35.0.
+  - [ ] After install, a Claude job's reading in `lotar --format json usage` has a number for `used_percent` (seven_day).
+tags:
+- waits
+history:
+- at: 2026-12-06T07:14:45.855977+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T07:14:56.391694+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-55"]}'
+- at: 2026-12-06T07:14:57.360535+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
