@@ -46,6 +46,8 @@ interface UseTaskPanelPersistenceOptions {
     suppressWatch: Ref<boolean>
     submitting: Ref<boolean>
     loading: Ref<boolean>
+    /** The server has no task with this ID, e.g. a project served elsewhere (DEV-1080). */
+    missing: Ref<boolean>
     apiClient: TaskPanelApiClient
     showToast: (message: string) => void
     /** DEV-183: the server answered for a moved task under its new ID. */
@@ -652,6 +654,7 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
         if (!current()) return undefined
         options.ready.value = false
         options.loading.value = true
+        options.missing.value = false
         options.resetActivity()
         try {
             const data = await options.apiClient.getTask(id)
@@ -673,7 +676,8 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             return data
         } catch (error: unknown) {
             if (!current()) return undefined
-            options.showToast(errorMessage(error) || 'Failed to load task')
+            if ((error as { status?: number } | null)?.status === 404) options.missing.value = true
+            else options.showToast(errorMessage(error) || 'Failed to load task')
             return undefined
         } finally {
             if (current()) options.loading.value = false

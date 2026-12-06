@@ -1,14 +1,16 @@
 title: 'Agent queue: the in-process wait reason doesn''t name skipped usage_fallback entries'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T04:15:52.788245+00:00
-modified: 2026-12-06T04:15:55.067803+00:00
+modified: 2026-12-06T23:10:41.900658+00:00
 relationships:
   related:
   - DEV-1085
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5a8527b4a95c74622b29b6fcd018a1a5661db9210924155f3bcecf29e898b60
 description: |-
   Found in the review of DEV-1085. The shared queue's `waits_for` ends with `; usage_fallback skipped <entry> <why>, …`, but `AgentJobService::waiting_reason` (`crates/lotar-agent/src/services/agent_job_service.rs:935`), which feeds automation's "Agent job X is queued: <reason>" note (`automation_service.rs:3366`, `:3441`), doesn't list the skipped entries. The fix agent named this as a limit.
 
@@ -23,3 +25,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T23:10:39.651881+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T23:10:41.900658+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5a8527b4a95c74622b29b6fcd018a1a5661db9210924155f3bcecf29e898b60

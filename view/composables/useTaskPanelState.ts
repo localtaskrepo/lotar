@@ -122,6 +122,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
     )
 
     const loading = ref(false)
+    const missing = ref(false)
     const submitting = ref(false)
     const ready = ref(false)
     const suppressWatch = ref(false)
@@ -502,6 +503,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         const current = () => props.open && request === panelGeneration.value
         ready.value = false
         submitting.value = false
+        missing.value = false
         loading.value = mode.value === 'edit'
         resetExternalSync()
         resetErrors()
@@ -599,6 +601,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         suppressWatch,
         submitting,
         loading,
+        missing,
         apiClient: {
             addTask: (payload) => api.addTask(payload),
             updateTask: (id, patch) => api.updateTask(id, patch),
@@ -720,6 +723,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         priorityOptions,
         typeOptions,
         loading,
+        missing,
         submitting,
         ready,
         canCreate,

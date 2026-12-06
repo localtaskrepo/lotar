@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T07:19:23.836642+00:00
-modified: 2026-12-06T23:00:52.664275+00:00
+modified: 2026-12-06T23:10:29.422053+00:00
 relationships:
   related:
   - DEV-964
@@ -70,6 +70,31 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47712706324'
     next: The merge agent takes over in a new session
+- date: 2026-12-06T23:10:21.463071+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `b66640be4` on `main` (rebased onto DEV-1051 `9db590c46`).
+
+    - **Conflict** in `agent_queue_service.rs`: DEV-1051 moved the `stranded` closure to a top-level fn; DEV-1052 changed its other-pid arm. Kept DEV-1051's fn with `!taker_alive(pid, entry.taken_started)`, plus `mark_taken`/`taker_alive`
+    - **Also adjusted** DEV-1051's test helper `set_taken_by_for_tests`: it now records the new taker's own start time. Without it, `a_starting_job_does_not_count_as_queued` would see the parent pid with this process's start time as a reused pid
+    - Local: `cargo nextest` queue/active-jobs tests + `a_starting_job_does_not_count_as_queued` passed (76); `npm ci` passed
+    - CI on `cb3de6f6f` passed (lint, Rust tests, smoke): https://github.com/localtaskrepo/lotar/actions/runs/47713681730; `merge/DEV-1052` deleted
+    - `.tasks` changes amended into the commit (hence `b66640be4`); no rules/config changed, so no `lotar trust`
+    - Pushed `main` `9db590c46..b66640be4`
+  report:
+    commits:
+    - hash: b66640be4
+      what: DEV-1052 reused-pid check, rebased onto DEV-1051
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47713681730 on cb3de6f6f (same tree as b66640be4)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47713681730 on cb3de6f6f
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47713681730 on cb3de6f6f
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70912589510a9f233837e21c0f52c00a9d61abec49d5703aab173f02f98b75a0
 description: |-
@@ -86,6 +111,8 @@ description: |-
   - [ ] A start time that can't be read (process list fails) counts as the same worker: a live job is never started twice.
   - [ ] An entry from a queue file written before this change (no start time) keeps the old check: alive pid = still taken.
   - [ ] A test covers the reused pid: a live process that isn't the taker gets its entry queued again.
+tags:
+- live-pending
 history:
 - at: 2026-12-05T07:19:25.451620+00:00
   actor: claude
@@ -176,3 +203,13 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T23:10:21.463071+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:10:29.422053+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

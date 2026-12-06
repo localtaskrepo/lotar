@@ -335,3 +335,25 @@ describe('TaskPanel deleted (trash) mode — DEV-92', () => {
         expect(wrapper.emitted('close')).toBeTruthy()
     })
 })
+
+describe('TaskPanel for a ticket this server does not have — DEV-1080', () => {
+    it('says the ticket is not here instead of showing an empty form', async () => {
+        apiFixtures.getTaskMock.mockImplementation(async () => {
+            throw Object.assign(new Error('GET /api/tasks/get failed: Task not found: STAF-61'), { status: 404 })
+        })
+        const wrapper = mount(TaskPanel, {
+            props: { open: true, taskId: 'STAF-61' },
+            global: { stubs: { Teleport: true } },
+            attachTo: document.body,
+        })
+        await flushPromises()
+        await nextTick()
+        await flushPromises()
+
+        const missing = wrapper.find('[data-testid="task-panel-missing"]')
+        expect(missing.exists()).toBe(true)
+        expect(missing.text()).toContain('STAF-61 is not on this server')
+        expect(missing.text()).toContain('No project STAF here')
+        expect(wrapper.find('form').exists()).toBe(false)
+    })
+})

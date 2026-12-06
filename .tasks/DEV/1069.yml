@@ -1,11 +1,11 @@
 title: child_progress docs still say children are only the parent's children list (DEV-1061)
-status: Reviewing
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review-light-after-claude'
+assignee: '@merge'
 created: 2026-12-05T13:46:26.516306+00:00
-modified: 2026-12-06T23:09:20.632779+00:00
+modified: 2026-12-06T23:10:44.619856+00:00
 relationships:
   related:
   - DEV-1061
@@ -35,6 +35,14 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review, then merge
+- date: 2026-12-06T23:10:41.500714+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `07cdc8494`: wording-only change in `view/api/types.ts`, `crates/lotar-core/src/api_types.rs`, `docs/openapi.json`; no other files.
+    - Matches `docs/help/task.md:371`; the order claim (list first, then `parent`-named) matches the `.chain(by_parent)` in `crates/lotar-tasks/src/services/epic.rs:143`.
+    - `docs/openapi.json` still parses as JSON. I did not rerun lint or tests: only comments and descriptions changed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A638403faf2cd97d9bb0e255eb8c40a4cfce824b4cd44f5e81aa254e6ced98279
 description: |-
@@ -83,3 +91,25 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
+- at: 2026-12-06T23:10:41.500714+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:10:41.694936+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, review-passed
+- at: 2026-12-06T23:10:44.619856+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: small-diff, review-passed
+    new: small-diff

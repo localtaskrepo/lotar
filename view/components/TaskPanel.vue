@@ -104,7 +104,15 @@
             </div>
           </header>
 
-          <section class="task-panel__body" v-if="!loading">
+          <section v-if="missing" class="task-panel__loading" data-testid="task-panel-missing">
+            <p class="task-panel__missing">
+              <strong>{{ props.taskId }} is not on this server.</strong>
+              <span v-if="missingProject" class="muted">
+                No project {{ missingProject }} here: open it on the server that serves {{ missingProject }}.
+              </span>
+            </p>
+          </section>
+          <section class="task-panel__body" v-else-if="!loading">
             <div
               v-if="externalConflicts.length"
               class="task-panel__conflict-banner"
@@ -1086,6 +1094,7 @@ const {
   priorityOptions,
   typeOptions,
   loading,
+  missing,
   submitting,
   canCreate,
   task,
@@ -1188,6 +1197,11 @@ const {
 
 // Named apart from the taskId prop, which it would otherwise shadow.
 const panelTaskId = computed(() => (task.id || '').trim())
+// A project prefix this server has no project for: the ticket lives on another server (DEV-1080).
+const missingProject = computed(() => {
+  const prefix = projectPrefixOfTaskId(props.taskId)
+  return prefix && !projects.value.some((project) => project.prefix === prefix) ? prefix : ''
+})
 /** DEV-489: the newest review's verdict shows next to the status. */
 const latestReviewComment = computed(() => latestReview(task.comments))
 
@@ -3715,6 +3729,15 @@ textarea {
   display: flex;
   justify-content: center;
   align-items: center;
+}
+
+.task-panel__missing {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  max-width: 28rem;
+  margin: 0;
+  padding: var(--space-4, 1rem);
+  text-align: center;
 }
 
 .task-panel__empty-hint {
