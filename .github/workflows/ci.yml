@@ -34,6 +34,10 @@ jobs:
   changes:
     name: Changed paths
     runs-on: ubuntu-latest
+    # actions: read finds the last successful run on the branch (DEV-1105).
+    permissions:
+      actions: read
+      contents: read
     outputs:
       rust: ${{ steps.paths.outputs.rust }}
       web: ${{ steps.paths.outputs.web }}
@@ -50,12 +54,32 @@ jobs:
       id: paths
       shell: bash
       env:
-        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        BRANCH: ${{ github.ref_name }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
-        # A new branch or a force push has no usable base, and a merge
-        # check (merge/<ticket>, DEV-1079) needs every job: run everything.
-        if [[ "$GITHUB_REF" == refs/heads/merge/* || -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+        # A push diffs from the newest earlier commit of its branch whose QA
+        # run succeeded, not from github.event.before: a newer push cancels
+        # the older run, and the older push's changes still need their jobs
+        # (DEV-1105).
+        BASE="$PR_BASE"
+        if [[ -z "$BASE" && "$GITHUB_REF" != refs/heads/merge/* ]]; then
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=$BRANCH&event=push&status=success&per_page=50" --jq '.workflow_runs[].head_sha') || runs=''
+          for sha in $runs; do
+            # A re-run of this commit's own green run repeats its jobs.
+            [[ "$sha" != "$GITHUB_SHA" ]] || continue
+            if git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2>/dev/null; then
+              BASE=$sha
+              break
+            fi
+          done
+        fi
+        echo "base=${BASE:-none}"
+        # No successful run to diff from (a new branch, or none among the
+        # last 50), and a merge check (merge/<ticket>, DEV-1079) needs every
+        # job: run everything.
+        if [[ "$GITHUB_REF" == refs/heads/merge/* || -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
           files='.github/workflows/ci.yml'
         else
           files=$(git diff --name-only "$BASE" "$GITHUB_SHA")

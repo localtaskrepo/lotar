@@ -395,3 +395,91 @@ fn path_filters_pick_the_jobs_each_kind_of_change_needs() {
         assert_eq!(actual, expected, "jobs for a change to {path}");
     }
 }
+
+/// DEV-1105: a newer push cancels the older run, so a push diffs from the
+/// last commit with a successful QA run, not from the previous push. Runs the
+/// `Classify changed paths` script against a temporary repository, with a
+/// fake `gh` that lists the successful runs.
+#[cfg(unix)]
+#[test]
+fn a_push_runs_the_jobs_of_earlier_pushes_whose_runs_were_cancelled() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let workflow: serde_yaml_ng::Value = serde_yaml_ng::from_str(include_str!("../../../.github/workflows/ci.yml")).unwrap();
+    let changes = &workflow["jobs"]["changes"];
+    assert_eq!(changes["permissions"]["actions"].as_str(), Some("read"), "the changes job lists the workflow's runs");
+    let step = changes["steps"].as_sequence().unwrap().iter().find(|step| step["id"].as_str() == Some("paths")).unwrap();
+    let script = step["run"].as_str().unwrap();
+    let env = serde_yaml_ng::to_string(&step["env"]).unwrap();
+    assert!(!env.contains("event.before"), "the previous push is no base: {env}");
+
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("repo");
+    let bin = dir.path().join("bin");
+    std::fs::create_dir_all(&repo).unwrap();
+    std::fs::create_dir_all(&bin).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap().trim().to_string()
+    };
+    let commit = |path: &str| {
+        let file = repo.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, path).unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", path]);
+        git(&["rev-parse", "HEAD"])
+    };
+    git(&["init", "-q"]);
+    let green = commit("docs/readme.md");
+    let cancelled = commit("src/main.rs");
+    let head = commit("scripts/release.mjs");
+
+    // Prints the commits with a successful run, newest first; fails when there are none.
+    let gh = bin.join("gh");
+    std::fs::write(&gh, "#!/bin/sh\n[ -n \"$FAKE_RUNS\" ] || exit 1\nprintf '%s\\n' $FAKE_RUNS\n").unwrap();
+    std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let classify = |successful: &[&str], git_ref: &str| {
+        let output = dir.path().join("output");
+        std::fs::write(&output, "").unwrap();
+        let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+        let out = Command::new("bash")
+            .args(["-c", script])
+            .current_dir(&repo)
+            .env("PATH", path)
+            .env("FAKE_RUNS", successful.join(" "))
+            .env("PR_BASE", "")
+            .env("BRANCH", "main")
+            .env("GH_TOKEN", "token")
+            .env("GITHUB_REPOSITORY", "owner/repo")
+            .env("GITHUB_REF", git_ref)
+            .env("GITHUB_SHA", &head)
+            .env("GITHUB_OUTPUT", &output)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        let outputs = std::fs::read_to_string(&output).unwrap();
+        outputs.lines().filter_map(|line| line.strip_suffix("=true")).map(str::to_string).collect::<Vec<_>>()
+    };
+
+    // The src/ push's run was cancelled: the scripts/ push still runs Rust.
+    assert_eq!(classify(&[&green], "refs/heads/main"), ["rust", "node"]);
+    // Had it succeeded, only the scripts/ change is new.
+    assert_eq!(classify(&[&cancelled, &green], "refs/heads/main"), ["node"]);
+    // A re-run of this commit's own green run repeats its jobs instead of skipping them all.
+    assert_eq!(classify(&[&head, &cancelled, &green], "refs/heads/main"), ["node"]);
+    // A successful run of a commit off this history is no base.
+    assert_eq!(classify(&["0123456789abcdef0123456789abcdef01234567", &green], "refs/heads/main"), ["rust", "node"]);
+    // No successful run found, or the API fails: every job runs.
+    assert_eq!(classify(&[], "refs/heads/main"), ["rust", "web", "node", "smoke"]);
+    // A merge check runs every job.
+    assert_eq!(classify(&[&cancelled], "refs/heads/merge/DEV-1"), ["rust", "web", "node", "smoke"]);
+}

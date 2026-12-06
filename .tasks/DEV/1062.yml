@@ -5,7 +5,10 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-05T12:48:21.165845+00:00
-modified: 2026-12-06T20:11:12.671782+00:00
+modified: 2026-12-06T20:15:19.242292+00:00
+relationships:
+  related:
+  - DEV-997
 comments:
 - date: 2026-12-06T19:57:11.894588+00:00
   author: automation
@@ -205,3 +208,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T20:15:19.242292+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-997"]}'

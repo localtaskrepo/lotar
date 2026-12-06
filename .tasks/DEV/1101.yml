@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T18:33:05.714038+00:00
-modified: 2026-12-06T20:05:06.687691+00:00
+modified: 2026-12-06T20:13:13.368255+00:00
 relationships:
   related:
   - DEV-1076
@@ -161,6 +161,41 @@ comments:
     - **Reran:** `npm ci` passed. `LOTAR_CHECK_LOCK_HELD=1 cargo nextest run -p lotar-agent` passed (475 tests). `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check` and `prettier --check` on the changed files passed. Not run: `npm test` and `npm run smoke`, which the merge runs.
     - **Minor, filed:** [DEV-1108](https://lotar.pyxzl.net/task/DEV-1108). A job back from its host claims its Mac slot by reading the gate, without a `provider-slots.json` reservation. A worker in another tasks folder that admits at the same moment can overshoot the gate by one.
     - No UI changes, no stray files, no owner decisions taken.
+- date: 2026-12-06T20:13:12.067001+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1101` is in `main`.
+
+    - Rebased `agent/DEV-1101` onto `main` (`2a24d4a53e77`): `27365b98afdf`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `27365b98afdf`: https://github.com/localtaskrepo/lotar/actions/runs/47695423558
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1101` onto `main` (`5afa056c27e6`): `ae99f31c0710`
+    - The CI run passed on `27365b98afdf`, and the rebase onto `main` was clean: `ae99f31c0710` landed without a new run
+    - Fast-forwarded `main` to `ae99f31c0710`
+    - Amended the pending `.tasks` changes into the merged commit: `9e4f0ad5bc04`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 012535dc1
+      what: DEV-1050 Changes the agent left uncommitted on dyson
+    - hash: 10e97a065
+      what: DEV-1058 Changes the agent left uncommitted on dyson
+    - hash: da4c06339
+      what: DEV-1045 Changes the agent left uncommitted on dyson
+    - hash: 5afa056c2
+      what: DEV-1062 Changes the agent left uncommitted on dyson
+    - hash: 9e4f0ad5b
+      what: 'DEV-1101 Provider gate: an agent host''s jobs count against its own limit, not the machine-wide cap'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695423558, on `27365b98afdf` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695423558, on `27365b98afdf` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47695423558, on `27365b98afdf` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ebd74ac7ce068959b334b304d61cef99d77498ba83db5d334e7dd85e281d4c3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab2efcd2780a6e6cd0e3e4cd5bf9f3fefc7b1d986e6adb3304cae790652e3e49
@@ -180,7 +215,7 @@ description: |-
   - [ ] Test: full Mac gate + free host slot starts the job on the host (`dev1101_a_full_provider_gate_starts_the_job_on_a_free_host_slot`).
   - Not in scope: a per-provider cap per host ("optionally"); `max_jobs` is the host's limit.
 tags:
-- fix-retried
+- live-pending
 history:
 - at: 2026-12-06T18:33:07.127875+00:00
   actor: claude
@@ -369,3 +404,13 @@ history:
   - field: tags
     old: fix-retried, review-passed
     new: fix-retried
+- at: 2026-12-06T20:13:12.067001+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:13:13.368255+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: fix-retried
+    new: live-pending

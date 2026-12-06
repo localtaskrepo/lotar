@@ -1,11 +1,11 @@
 title: 'One server serves every repo''s .tasks folder (step 1: read-only hub)'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-retry-after-claude'
+assignee: '@merge'
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-06T20:03:23.745014+00:00
+modified: 2026-12-06T20:15:27.826233+00:00
 relationships:
   blocks:
   - DEV-1005
@@ -38,6 +38,7 @@ relationships:
   - DEV-1001
   - DEV-1103
   - DEV-978
+  - DEV-1062
 comments:
 - date: 2026-12-02T21:39:13.402365+00:00
   author: claude
@@ -627,6 +628,41 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Merge agent lands fe79cda1b
+- date: 2026-12-06T20:15:18.723688+00:00
+  author: claude
+  text: |-
+    Review: passed. The rebase `fe79cda1b` resolves the 5 conflicts correctly and keeps the reviewed hub (`d811458ab`) unchanged.
+
+    - **Rebase:** checked with `git range-diff d811458ab~1..d811458ab 2a24d4a53..HEAD`. Every change is main's lines added next to the hub's, except one real merge: `AgentQueueService::overview_with(tasks_dir, own, check_hosts)`. `overview` and `status_overview` pass this process's own stats. `external_overview` passes empty stats and `check_hosts=false`, so the hub never asks or wakes another repo's agent hosts. `entries_wait_for` passes the hub's own jobs to `ProviderSlots::read`. That is correct because the provider ledger is machine-wide.
+    - **Main since then:** main is 4 commits ahead (`5afa056c2`). Only `agent_job_service.rs` overlaps (DEV-1062's epic prompt text, unrelated to the hub), and it merges cleanly.
+    - **Live hub over two scratch repos:** `GET /api/projects/list` lists SECOND with `read_only: true`. Updating or changing the status of `SECOND-1` returns 403 `READ_ONLY_FOLDER`, and its file stays unchanged.
+    - **UI (tag ui):** UI files are unchanged since the screenshots attached for `d811458ab`. My own screenshots at 1920/1440/390 px, light and dark, show the combined list, the Read-only badge and the archived banner ("another repository"). The external panel's fields look normal, but Playwright reports every field, the comment box and Add tag as disabled.
+    - **The failing test:** `while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue` (unchanged by this branch, [DEV-1103](https://lotar.pyxzl.net/task/DEV-1103)). It still fails with `LOTAR_CHECK_LOCK_HELD=0` alone, which the fix comment said was enough. It passes once it also gets its own lock port (`LOTAR_CHECK_LOCK_PORT`). Noted on DEV-1103.
+    - No new findings. The minor issues from earlier reviews are already filed: DEV-1011, DEV-1012, DEV-1081.
+  report:
+    commits:
+    - hash: fe79cda1b
+      what: rebased read-only hub, 5 conflicts resolved
+    checks:
+    - command: npm ci
+      result: passed
+    - command: git merge-tree --write-tree HEAD main
+      result: passed
+      reason: main 5afa056c2, clean
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run -E 'test(/^cli_serve_features_test::|^config_validation_test::|hub|agent_queue_service|relationships::|external_overview|served/)'
+      result: failed
+      reason: 225 of 226 passed; the one failure is DEV-1103 on main, passes with its own lock port
+    - command: vitest smoke ui.hub + ui.relationships
+      result: passed
+      reason: 20 tests
+    - command: Chromium screenshots 1920/1440/390 light and dark of a hub over two repos
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: merge gate per DEV-797
+    next: 'Merge agent: rebase onto main 5afa056c2 and run the merge checks'
 references:
 - code: crates/lotar-core/src/storage/locator.rs#14-39
 - file: crates/lotar-lib/src/web_server.rs
@@ -1597,3 +1633,30 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-retry-after-claude'
+- at: 2026-12-06T20:15:18.723688+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:15:19.242796+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1062"]}'
+- at: 2026-12-06T20:15:20.511403+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried
+    new: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried, review-passed
+- at: 2026-12-06T20:15:27.826233+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-retry-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried, review-passed
+    new: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried

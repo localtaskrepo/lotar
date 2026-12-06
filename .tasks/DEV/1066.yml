@@ -1,15 +1,33 @@
 title: DEV's own issue.types has no Epic, so DEV can't file epics
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-05T13:20:45.898073+00:00
-modified: 2026-12-05T13:20:47.509499+00:00
+modified: 2026-12-06T20:16:31.448894+00:00
 relationships:
   related:
   - DEV-1060
   - DEV-1061
+comments:
+- date: 2026-12-06T20:16:18.845686+00:00
+  author: claude
+  text: |-
+    Already done: DEV lists Epic since `012535dc1` on main, and both checks pass; nothing to commit.
+
+    - `.tasks/DEV/config.yml` `issue.types` ends with `Epic` (added in `012535dc1`, after DEV-1060's `83ef52d58`).
+    - `lotar add "x" --type epic --project DEV --dry-run`: accepted (`Would create task in project DEV`).
+    - Scratch copy of DEV's `config.yml` and `automation.yml`, Epic `DEV-1`: `lotar automation simulate --ticket DEV-1 --event created` shows rule "Agent tickets: start the fix agent" → `no_agent_job — No agent job: DEV-1 is an Epic`. A Bug gets no such line.
+    - Live run on the scratch Epic: the rule set `@fix` and wrote `No @fix job: DEV-1 is an Epic…`; no job queued.
+    - No DEV Epic exists yet on the real backlog, so DEV-1060's "first agent-filed Epic in DEV" check is still open there.
+  report:
+    checks:
+    - command: lotar add x --type epic --project DEV --dry-run
+      result: passed
+    - command: lotar automation simulate --ticket DEV-1 --event created (scratch copy of DEV config + rules)
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A219e48148840c90127e70658a9cff08349697e75e750edbfe43bde7582f647e4
 description: |-
   Found in the DEV-1060 review: `.tasks/DEV/config.yml` sets its own `issue.types` (Feature, Bug, Chore, Research), and DEV-1060 keeps a project's own list, as its Done when asks. So the DEV backlog can't take type `Epic`, and the DEV-1060 fix comment's "Check on: the first agent-filed Epic in DEV" can't happen. The owner wants epics for the redesigns (2026-12-05, quoted in DEV-1060).
 
@@ -22,3 +40,26 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T20:15:37.569839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T20:15:39.776834+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A219e48148840c90127e70658a9cff08349697e75e750edbfe43bde7582f647e4
+- at: 2026-12-06T20:16:18.845686+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:16:31.448894+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

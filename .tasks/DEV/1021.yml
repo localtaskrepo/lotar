@@ -1,11 +1,11 @@
 title: 'T3 calls drop the t3 command''s arguments: an agent table or profile command such as env t3 can''t reach T3 Code'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T10:50:54.250361+00:00
-modified: 2026-12-05T12:58:40.328262+00:00
+modified: 2026-12-06T20:13:27.654336+00:00
 relationships:
   related:
   - DEV-963
@@ -249,6 +249,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea43f43b056ebfa37630b5c13919c74a5a518a5393f6bd6b841e485be349b1e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af11012151177a5586be2cb3fb75a4705f6b1c632a2eb3e0a14243ebb4329c8af
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb89986e2040dca9344ddaadab953cc60e2cb14155fb47d80dbfca6e086dcc76
 description: |-
   Found (DEV-963 review, 2026-12-03): a t3 command with arguments (`command = ["env", "t3"]`, or a profile `command: /usr/bin/env` with `args: [t3]`) loses them on most T3 calls.
 
@@ -471,3 +472,14 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-06T20:13:23.775397+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T20:13:27.654336+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb89986e2040dca9344ddaadab953cc60e2cb14155fb47d80dbfca6e086dcc76
