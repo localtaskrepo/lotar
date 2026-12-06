@@ -5,10 +5,11 @@ type: Bug
 reporter: mallox
 assignee: '@merge'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-06T23:50:26.610+00:00
+modified: 2026-12-07T00:11:40.563400+00:00
 relationships:
   depends_on:
   - DEV-988
+  - DEV-1107
   related:
   - DEV-949
   - DEV-950
@@ -3228,3 +3229,8 @@ history:
   - field: tags
     old: ui, retry-fix
     new: ui, live-pending
+- at: 2026-12-07T00:11:40.563400+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'

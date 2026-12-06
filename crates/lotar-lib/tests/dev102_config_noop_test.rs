@@ -303,11 +303,18 @@ fn dev102_rest_noop_reports_updated_false_and_emits_no_event() {
     let tasks_dir = ensure_tasks_dir(tmp.path());
     let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
 
+    // Empty values on a workspace without config.yml: no file, no event.
+    let rx = api_events::subscribe();
+    let (status, body) = rest_set(serde_json::json!({}), true);
+    assert_eq!(status, 200, "empty entries keep the existing shape: {body}");
+    assert_eq!(body.get("data").and_then(|d| d.get("updated")), Some(&serde_json::json!(false)), "empty entries report updated:false: {body}");
+    assert!(next_config_event(&rx).is_none(), "empty entries must not emit config_updated");
+    assert!(!tasks_dir.join("config.yml").exists(), "empty entries must not create config.yml");
+
     let resolver = resolver_for(&tasks_dir);
     ConfigService::set(&resolver, &map(&[("default_assignee", "alice")]), true, None).expect("seed global value");
     let before = file_state(&tasks_dir.join("config.yml"));
 
-    let rx = api_events::subscribe();
     let (status, body) = rest_set(serde_json::json!({"default_assignee": "alice"}), true);
     assert_eq!(status, 200, "no-op stays a success: {body}");
     assert_eq!(body.get("data").and_then(|d| d.get("updated")), Some(&serde_json::json!(false)), "existing shape reports updated:false: {body}");

@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: '@merge'
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-07T00:02:04.028971+00:00
+modified: 2026-12-07T00:11:42.970851+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -121,6 +121,7 @@ description: |-
   - [ ] Wording matches `selected_repair_plan` / `compact_history` in crates/lotar-tasks/src/services/relationships.rs; openapi contract tests and MCP tool tests pass.
 tags:
 - small-diff
+- live-pending
 custom_fields:
   finding: contract:relationship-repair-history-compaction
 history:
@@ -288,3 +289,9 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-07T00:11:42.970851+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending
