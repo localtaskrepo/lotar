@@ -4,7 +4,9 @@ use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_active_jobs::{self, ActiveJob};
 use crate::services::agent_context_service::{AgentContextService, build_assistant_message, build_user_message};
 use crate::services::agent_log_service::AgentLogService;
-use crate::services::agent_queue_service::{AgentQueueEntry, AgentQueueService, CarriedOutcome, CommitRetry, JobScope, PauseReason, QueuePause};
+use crate::services::agent_queue_service::{
+    AgentQueueEntry, AgentQueueService, CarriedOutcome, CommitRetry, FallbackKeptOff, FallbackLimit, JobScope, PauseReason, QueuePause,
+};
 use crate::services::agent_runner::{block_on, build_command, harness_agent, session_name};
 use crate::services::automation_service::{AutomationEvent, AutomationJobContext, AutomationService, build_lotar_env};
 use crate::services::sprint_metrics::determine_done_statuses_from_config;
@@ -192,6 +194,9 @@ struct AgentJobState {
     /// The job goes to its usage fallback no earlier than this: an earlier
     /// run hit the fallback provider's usage limit (DEV-963).
     fallback_not_before: Option<String>,
+    /// The fallback providers whose limits the job hit, each kept off until
+    /// its reset (DEV-1092).
+    fallback_limited: Vec<FallbackLimit>,
     /// The job log's note when the queue moved the job to its profile's
     /// usage fallback (DEV-986): set where that is decided, never inferred
     /// from the provider a request names.
@@ -455,12 +460,14 @@ impl AgentJobService {
     /// `t3` entry keeps its route then (T3 Code resumes its thread at the
     /// reset, DEV-833); a headless one may move to its fallback (DEV-986).
     /// `slots`: the provider slots a job whose own provider is full moves
-    /// to a fallback with a free one by (DEV-1085).
+    /// to a fallback with a free one by (DEV-1085). `kept_off`: the fallback
+    /// providers whose usage limits the job hit (DEV-1092).
     pub(super) fn queue_route(
         tasks_dir: &std::path::Path,
         req: &AgentJobCreateRequest,
         pauses: &[QueuePause],
         allow_fallback: bool,
+        kept_off: FallbackKeptOff<'_>,
         not_before: Option<&str>,
         slots: Option<&crate::services::provider_gate::ProviderSlots>,
     ) -> QueueRoute {
@@ -482,7 +489,7 @@ impl AgentJobService {
         let resumes_thread = not_before.is_some() && headless_runner(&profile.runner).is_none();
         let own_wait = not_before.and_then(|at| time::parse_rfc3339(at).ok()).filter(|at| *at > Timestamp::now());
         let choice = if allow_fallback && !resumes_thread {
-            provider_fallback(tasks_dir, req, &profile, &scope, pauses, own_wait, slots)
+            provider_fallback(tasks_dir, req, &profile, &scope, pauses, FallbackWaits { own_wait, kept_off }, slots)
         } else {
             FallbackChoice::default()
         };
@@ -584,6 +591,7 @@ impl AgentJobService {
         let after_limit = queued.as_ref().is_some_and(|entry| entry.not_before.is_some());
         let unrouted_request = queued.as_ref().and_then(AgentQueueEntry::unrouted_request);
         let fallback_not_before = queued.as_ref().and_then(|entry| entry.fallback_not_before.clone());
+        let fallback_limited = queued.as_ref().map(|entry| entry.fallback_limited.clone()).unwrap_or_default();
         let fallback_note = queued.as_ref().and_then(|entry| {
             let fallback = entry.fallback.as_ref()?;
             let why = match &entry.fallback_why {
@@ -746,6 +754,7 @@ impl AgentJobService {
                     request: Some(req.clone()),
                     unrouted_request,
                     fallback_not_before,
+                    fallback_limited,
                     fallback_note,
                     commit_retry,
                     carried_outcome,
@@ -3189,6 +3198,7 @@ fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::services::age
                 request: job.request.clone(),
                 unrouted_request: job.unrouted_request.clone(),
                 fallback_not_before: None,
+                fallback_limited: Vec::new(),
                 fallback_note: None,
                 commit_retry: None,
                 carried_outcome: None,
@@ -8182,12 +8192,12 @@ fn pause_cause(job_id: &str, note: Option<&str>) -> Option<(PauseReason, String)
 /// tool calls are its words, and a failed job that only talked about a rate
 /// limit fails.
 fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) -> Option<(String, String)> {
-    let (request, unrouted, fallback_not_before, ticket_id, runner, errors, session, cached_agy_usage) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let (request, unrouted, fallback_kept_off, ticket_id, runner, errors, session, cached_agy_usage) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
         Some((
             state.request.clone()?,
             state.unrouted_request.clone(),
-            state.fallback_not_before.clone(),
+            (state.fallback_not_before.clone(), state.fallback_limited.clone()),
             state.record.ticket_id.clone(),
             state.record.runner.clone(),
             state.runner_errors.clone(),
@@ -8232,18 +8242,21 @@ fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &Resolve
     let thread = record.as_ref().and_then(|record| record.agent_session.clone());
     // A job on its usage fallback retries on the profile's usual route, in
     // a fresh thread, without waiting for the reset; only this retry keeps
-    // off the fallback until then. T3 Code would resume the paused turn at
-    // the reset beside the retry: the thread is settled first, which turns
+    // off the fallback's provider until then; the profile's other fallback
+    // entries still take it (DEV-1092). T3 Code would resume the paused turn
+    // at the reset beside the retry: the thread is settled first, which turns
     // that off, and the job waits for the reset as before when it can't be
     // (DEV-963).
     let rerouted =
         unrouted.is_some() && record.as_ref().zip(thread.as_deref()).is_none_or(|(record, thread)| settle_paused_thread(tasks_dir, record, &profile, thread));
-    let (mut request, fallback_not_before) = match unrouted.filter(|_| rerouted) {
+    let (mut request, (fallback_not_before, fallback_limited)) = match unrouted.filter(|_| rerouted) {
         Some(mut unrouted) => {
             unrouted.session = Some(AgentSession::Fresh);
-            (unrouted, Some(resumes_at.clone()))
+            let limits = FallbackLimit::add(&fallback_kept_off.1, job_provider(&profile), resumes_at.clone());
+            let latest = limits.iter().map(|limit| limit.until.clone()).max_by_key(|at| time::parse_rfc3339(at).ok());
+            (unrouted, (latest, limits))
         }
-        None => (request, fallback_not_before),
+        None => (request, fallback_kept_off),
     };
     request.ticket_id = ticket_id;
     // T3 Code pauses the thread's turn and resumes it at the reset by
@@ -8257,6 +8270,7 @@ fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &Resolve
         let mut retry = AgentQueueEntry::retry_of(&request, None, carried);
         retry.not_before = (!rerouted).then(|| resumes_at.clone());
         retry.fallback_not_before = fallback_not_before;
+        retry.fallback_limited = fallback_limited;
         AgentQueueService::requeue_first(tasks_dir, &retry)
     })?;
     let profile = request.agent.as_deref().map_or_else(|| format!("the {runner} runner"), |agent| format!("@{agent}"));
@@ -8268,7 +8282,7 @@ fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, config: &Resolve
     let thread = if same_thread { ", in the same T3 Code thread" } else { "" };
     let note = if rerouted {
         format!(
-            "Paused, not failed: {provider}, this job's usage fallback, hit its usage limit ({}). The job runs again on {profile}'s usual route, in a fresh thread, once its provider's hold ends; it keeps off {provider} until {resumes_at}, {when}.",
+            "Paused, not failed: {provider}, this job's usage fallback, hit its usage limit ({}). The job runs again in a fresh thread, on {profile}'s usual route once its provider's hold ends or on another usage fallback entry; it keeps off {provider} until {resumes_at}, {when}.",
             limit.line
         )
     } else {
@@ -8334,7 +8348,7 @@ fn save_retry<T, E>(tasks_dir: &std::path::Path, job_id: &str, ticket_id: &str, 
 /// login pause holds the jobs on the job's provider. Also whether this job
 /// opened the pause, rather than joined an open one.
 fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: PauseReason, line: &str, retry_commit: bool) -> Option<(String, bool)> {
-    let (mut request, fallback_not_before, ticket_id, worktree, branch, provider, since, main_head) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let (mut request, fallback_kept_off, ticket_id, worktree, branch, provider, since, main_head) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id).filter(|state| reason != PauseReason::Signing || state.scope.commits || state.commit_retry.is_some())?;
         let provider = (reason == PauseReason::Auth).then(|| state.scope.provider.clone());
         // A job on its usage fallback retries on the profile's usual route,
@@ -8342,7 +8356,7 @@ fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: PauseReason, l
         let unrouted = state.unrouted_request.clone().map(|request| AgentJobCreateRequest { session: Some(AgentSession::Fresh), ..request });
         Some((
             unrouted.or_else(|| state.request.clone())?,
-            state.fallback_not_before.clone(),
+            (state.fallback_not_before.clone(), state.fallback_limited.clone()),
             state.record.ticket_id.clone(),
             state.record.worktree_path.clone(),
             state.record.worktree_branch.clone(),
@@ -8364,7 +8378,7 @@ fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: PauseReason, l
     request.ticket_id = ticket_id;
     let (pause, opened) = save_retry(tasks_dir, job_id, &request.ticket_id, |carried| {
         let mut retry = AgentQueueEntry::retry_of(&request, commit_retry, carried);
-        retry.fallback_not_before = fallback_not_before;
+        (retry.fallback_not_before, retry.fallback_limited) = fallback_kept_off.clone();
         AgentQueueService::pause(tasks_dir, reason, provider.as_deref(), line, job_id, &retry)
     })?;
     let note = format!(
@@ -8734,9 +8748,19 @@ fn process_pending_queue() {
                     let choice = registry
                         .jobs
                         .get(&pending.job_id)
-                        .filter(|state| !crate::services::agent_queue_service::fallback_waits(state.fallback_not_before.as_deref()))
-                        .and_then(|state| state.request.as_ref())
-                        .map(|req| provider_fallback(&pending.tasks_dir, req, &profile, &scope, &pauses, None, Some(&slots)))
+                        .and_then(|state| {
+                            let kept_off = FallbackKeptOff::of(state.fallback_not_before.as_deref(), &state.fallback_limited);
+                            let req = state.request.as_ref().filter(|_| kept_off != FallbackKeptOff::All)?;
+                            Some(provider_fallback(
+                                &pending.tasks_dir,
+                                req,
+                                &profile,
+                                &scope,
+                                &pauses,
+                                FallbackWaits { own_wait: None, kept_off },
+                                Some(&slots),
+                            ))
+                        })
                         .unwrap_or_default();
                     let fallback = choice.entry.map(|entry| (choice.why.unwrap_or_default(), entry));
                     let scope = fallback
@@ -8880,6 +8904,16 @@ pub(super) struct FallbackChoice {
     pub skipped: Vec<String>,
 }
 
+/// What keeps a job off its provider or a usage fallback entry besides
+/// holds and slots.
+#[derive(Debug, Default, Clone, Copy)]
+struct FallbackWaits<'a> {
+    /// The usage-limit reset the job's queue entry waits for.
+    own_wait: Option<Timestamp>,
+    /// The fallback providers whose usage limits the job hit (DEV-1092).
+    kept_off: FallbackKeptOff<'a>,
+}
+
 /// The provider a job on the usage fallback `entry` runs on, as the gate
 /// counts it.
 fn fallback_provider(profile: &AgentProfileDetail, entry: &crate::config::types::AgentUsageFallback) -> String {
@@ -8893,11 +8927,12 @@ fn fallback_provider(profile: &AgentProfileDetail, entry: &crate::config::types:
 
 /// The first of the profile's usage fallback entries that can take the job
 /// when its provider can't (DEV-986, DEV-1085): that provider is held, by a
-/// usage hold or `own_wait` (the usage-limit reset its queue entry waits
+/// usage hold or `waits.own_wait` (the usage-limit reset its queue entry waits
 /// for), or has no free `slots` slot. An entry is skipped when it is the
-/// job's own provider, a usage or login hold holds its provider (its hold
-/// of the job's quota function too, DEV-1010), or that provider has no free
-/// slot. A review moves off a hold only when it ends more than a day from
+/// job's own provider, `waits.kept_off` (the job's run on it hit its usage limit,
+/// DEV-1092), a usage or login hold holds its provider (its hold of the
+/// job's quota function too, DEV-1010), or that provider has no free slot.
+/// A review moves off a hold only when it ends more than a day from
 /// now; off a full provider at once.
 fn provider_fallback(
     tasks_dir: &std::path::Path,
@@ -8905,9 +8940,10 @@ fn provider_fallback(
     profile: &AgentProfileDetail,
     scope: &JobScope,
     pauses: &[QueuePause],
-    own_wait: Option<Timestamp>,
+    waits: FallbackWaits<'_>,
     slots: Option<&crate::services::provider_gate::ProviderSlots>,
 ) -> FallbackChoice {
+    let FallbackWaits { own_wait, kept_off } = waits;
     let Some(fallbacks) = profile.usage_fallback.as_ref() else {
         return FallbackChoice::default();
     };
@@ -8943,6 +8979,8 @@ fn provider_fallback(
         let name = format!("{} ({})", entry.provider, entry.model);
         let blocked = if target.provider == scope.provider {
             Some("the profile's own provider".to_string())
+        } else if let Some(until) = kept_off.until(&target.provider) {
+            Some(format!("hit its usage limit, kept off until {until}"))
         } else if let Some(pause) = pauses.iter().find(|pause| matches!(pause.reason, PauseReason::Usage | PauseReason::Auth) && pause.holds(&target)) {
             Some(if pause.reason == PauseReason::Auth { "held for a login".to_string() } else { format!("held until {}", pause.next_try_at) })
         } else {
@@ -10859,6 +10897,7 @@ mod tests {
             request: None,
             unrouted_request: None,
             fallback_not_before: None,
+            fallback_limited: Vec::new(),
             fallback_note: None,
             commit_retry: None,
             carried_outcome: None,

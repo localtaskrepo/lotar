@@ -1,11 +1,11 @@
 title: 'Automations Simulator at 390px: the Ticket ID field runs past the card''s right edge'
-status: Reviewing
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T20:37:01.645912+00:00
-modified: 2026-12-06T22:12:41.082242+00:00
+modified: 2026-12-06T22:22:00.382695+00:00
 relationships:
   related:
   - DEV-1038
@@ -140,3 +140,9 @@ history:
   - field: tags
     old: health, ui, review-blocked
     new: health, ui, review-returned
+- at: 2026-12-06T22:22:00.382695+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress

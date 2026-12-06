@@ -1878,6 +1878,8 @@ fn dev963_assert_rerouted(fixtures: &TestFixtures, retry: &lotar::services::agen
     assert_eq!(retry.session, Some(lotar::config::types::AgentSession::Fresh), "{retry:?}");
     assert!(retry.not_before.is_none(), "the retry waits for Claude's hold, not Codex's reset: {retry:?}");
     assert!(retry.fallback_not_before.is_some(), "the retry keeps off Codex until its reset: {retry:?}");
+    let limited: Vec<_> = retry.fallback_limited.iter().map(|limit| (limit.provider.as_str(), Some(limit.until.as_str()))).collect();
+    assert_eq!(limited, [("codex", retry.fallback_not_before.as_deref())], "only Codex, not other fallback entries (DEV-1092): {retry:?}");
     let pauses = AgentQueueService::pauses(&fixtures.tasks_root);
     assert!(pauses.iter().all(|pause| pause.provider.as_deref() != Some("codex")), "other Codex jobs aren't held: {pauses:?}");
     assert!(root.join("t3-threads/thread-0/settled").exists(), "the Codex thread is settled, so T3 Code doesn't resume it");
@@ -1943,6 +1945,7 @@ fn dev963_a_fallback_jobs_retry_falls_back_again_after_the_fallbacks_reset() {
     AgentQueueService::remove(&fixtures.tasks_root, "TEST-1").unwrap();
     let mut reset = retry.clone();
     reset.fallback_not_before = Some("2000-01-01T00:00:00Z".into());
+    reset.fallback_limited.iter_mut().for_each(|limit| limit.until = "2000-01-01T00:00:00Z".into());
     AgentQueueService::requeue_first(&fixtures.tasks_root, &reset).unwrap();
     AgentQueueService::run_worker(&fixtures.tasks_root).unwrap();
     wait_for_jobs_to_end(&fixtures.tasks_root);
@@ -1963,6 +1966,7 @@ fn dev963_a_project_default_retry_does_not_continue_the_fallbacks_thread() {
     AgentQueueService::remove(&fixtures.tasks_root, "TEST-1").unwrap();
     let mut reset = retry.clone();
     reset.fallback_not_before = Some("2000-01-01T00:00:00Z".into());
+    reset.fallback_limited.iter_mut().for_each(|limit| limit.until = "2000-01-01T00:00:00Z".into());
     AgentQueueService::requeue_first(&fixtures.tasks_root, &reset).unwrap();
     dev963_cli(root, &["agent", "queue", "hold", "claude", "--until", "2000-01-01T00:00:00Z"]);
     AgentQueueService::run_worker(&fixtures.tasks_root).unwrap();
@@ -2033,6 +2037,7 @@ fn dev963_a_taken_over_fallback_job_keeps_its_usual_route() {
     assert_eq!((retry.provider.as_deref(), retry.model.as_deref()), (None, None), "{retry:?}");
     assert_eq!(retry.session, Some(lotar::config::types::AgentSession::Fresh), "{retry:?}");
     assert!(retry.not_before.is_none() && retry.fallback_not_before.is_some(), "{retry:?}");
+    assert_eq!(retry.fallback_limited.iter().map(|limit| limit.provider.as_str()).collect::<Vec<_>>(), ["codex"], "{retry:?}");
 }
 
 #[test]

@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T21:20:09.241194+00:00
-modified: 2026-12-06T22:12:58.872169+00:00
+modified: 2026-12-06T22:21:54.829172+00:00
 relationships:
   related:
   - DEV-1090
@@ -58,6 +58,33 @@ comments:
     - cache-poisoning: the release no longer uses `Swatinem/rust-cache` or npm caches, so release builds are slower. This is zizmor's recommended fix and fits the ticket's "fixed or ignored".
     - The fix comment has no Predicts / Must not change / Check on lines (STD-390). The diff weakens no check: it turns audits back on.
     - No new tickets filed.
+- date: 2026-12-06T22:21:53.920863+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1114` is in `main`.
+
+    - Rebased `agent/DEV-1114` onto `main` (`eb8c5415dcb9`): `3f1f4a125459`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `3f1f4a125459`: https://github.com/localtaskrepo/lotar/actions/runs/47708737993
+    - Fast-forwarded `main` to `3f1f4a125459`
+    - Amended the pending `.tasks` changes into the merged commit: `134cd6b48eec`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[zizmor:workflows]`
+  report:
+    commits:
+    - hash: 134cd6b48
+      what: 'DEV-1114 CI: work through the zizmor findings turned off in .github/zizmor.yml'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47708737993'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47708737993'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47708737993'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac56929824c6f9460a258ef27e30d7dd05b5701270047d95b51b6ab7f96c73e39
 description: |-
@@ -68,6 +95,7 @@ description: |-
   - [ ] The audit's `disable: true` is gone from `.github/zizmor.yml`; zizmor reports no findings.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: zizmor:workflows
 history:
@@ -127,3 +155,13 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-06T22:21:53.920863+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:21:54.829172+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

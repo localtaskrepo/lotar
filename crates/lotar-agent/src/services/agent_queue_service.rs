@@ -398,10 +398,16 @@ pub struct AgentQueueEntry {
     pub not_before: Option<String>,
     /// The entry goes to its profile's usage fallback no earlier than this
     /// (RFC 3339): its job ran on the fallback and hit that provider's usage
-    /// limit, which resets then. Until then the entry waits for its usual
-    /// provider (DEV-963).
+    /// limit, which resets then (DEV-963). With `fallback_limited` it is the
+    /// latest of those resets and only says when an older lotar lets the
+    /// entry back on; a retry saved without that list keeps off every entry
+    /// until then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fallback_not_before: Option<String>,
+    /// The usage fallback providers whose limits the job hit, each kept off
+    /// until its own reset; the other entries still take the job (DEV-1092).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fallback_limited: Vec<FallbackLimit>,
     /// The ticket's priority when the entry was queued: the queue starts the
     /// higher ones first (DEV-786).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -533,6 +539,7 @@ impl AgentQueueEntry {
             carried_outcome,
             not_before: None,
             fallback_not_before: None,
+            fallback_limited: Vec::new(),
             priority: None,
             pinned: false,
             taken_between: (Vec::new(), Vec::new()),
@@ -2334,16 +2341,63 @@ fn entry_route(tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause],
     if !limited && entry.waiting_until().is_none() && pauses.iter().all(|pause| pause.reason == PauseReason::Disk) {
         return QueueRoute::default();
     }
-    let allow_fallback = entry.commit_retry.is_none() && !fallback_waits(entry.fallback_not_before.as_deref());
-    let mut route = AgentJobService::queue_route(tasks_dir, &entry.request(), pauses, allow_fallback, entry.not_before.as_deref(), slots);
+    let kept_off = FallbackKeptOff::of(entry.fallback_not_before.as_deref(), &entry.fallback_limited);
+    let allow_fallback = entry.commit_retry.is_none() && kept_off != FallbackKeptOff::All;
+    let mut route = AgentJobService::queue_route(tasks_dir, &entry.request(), pauses, allow_fallback, kept_off, entry.not_before.as_deref(), slots);
     route.scope.commits |= entry.commit_retry.is_some();
     route
 }
 
-/// Whether a job whose fallback starts no earlier than `until` still keeps
-/// off it (DEV-963).
-pub(crate) fn fallback_waits(until: Option<&str>) -> bool {
-    until.is_some_and(|at| time::parse_rfc3339(at).is_ok_and(|at| at > jiff::Timestamp::now()))
+/// A usage fallback provider a job's run hit the usage limit of: the job
+/// keeps off its entries until `until` (RFC 3339), its reset (DEV-1092).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FallbackLimit {
+    /// The provider, as the gate counts it.
+    pub provider: String,
+    pub until: String,
+}
+
+impl FallbackLimit {
+    /// Whether the provider hasn't reset yet.
+    pub(crate) fn waits(&self) -> bool {
+        time::parse_rfc3339(&self.until).is_ok_and(|at| at > jiff::Timestamp::now())
+    }
+
+    /// `kept`, without the limits that reset, and with `provider` kept off
+    /// until `until`: a job that hits a second fallback's limit keeps off
+    /// the first one too (DEV-1092).
+    pub(crate) fn add(kept: &[Self], provider: String, until: String) -> Vec<Self> {
+        let mut limits: Vec<Self> = kept.iter().filter(|limit| limit.provider != provider && limit.waits()).cloned().collect();
+        limits.push(Self { provider, until });
+        limits
+    }
+}
+
+/// The usage fallback entries a job keeps off: its runs on fallbacks hit
+/// those providers' usage limits (DEV-963). Only those providers' entries
+/// wait, each for its own reset; the others still take the job (DEV-1092).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum FallbackKeptOff<'a> {
+    #[default]
+    None,
+    Limits(&'a [FallbackLimit]),
+    /// A retry saved before the providers were kept: every entry waits.
+    All,
+}
+
+impl<'a> FallbackKeptOff<'a> {
+    pub(crate) fn of(not_before: Option<&str>, limits: &'a [FallbackLimit]) -> Self {
+        if !limits.is_empty() {
+            return Self::Limits(limits);
+        }
+        if not_before.is_some_and(|at| time::parse_rfc3339(at).is_ok_and(|at| at > jiff::Timestamp::now())) { Self::All } else { Self::None }
+    }
+
+    /// The reset `provider`'s entries wait for, if they do.
+    pub(crate) fn until(self, provider: &str) -> Option<&'a str> {
+        let Self::Limits(limits) = self else { return None };
+        limits.iter().find(|limit| limit.provider == provider && limit.waits()).map(|limit| limit.until.as_str())
+    }
 }
 
 /// How long a pause waits before its next try: `LOTAR_AGENT_PAUSE_RETRY_SECONDS`,
@@ -3464,6 +3518,59 @@ mod tests {
         assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("codex"));
     }
 
+    /// DEV-1092: a job's run on Gemini, its first fallback entry, hit
+    /// Gemini's usage limit. While Claude is held, its retry skips only
+    /// Gemini until Gemini's reset and runs on Codex. With Codex limited too
+    /// it waits, and Gemini's reset frees only Gemini. A retry saved without
+    /// the providers keeps off every entry, as before.
+    #[test]
+    fn dev1092_a_fallback_limit_retry_skips_only_that_entry() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = fallback_list_queue(dir.path(), 5, "  provider_gate:\n    max_parallel_jobs: 0\n");
+        AgentQueueService::hold_provider(&tasks_dir, "claude", "2099-12-01T17:00:00Z").unwrap();
+        let (future, past) = ("2099-12-02T00:00:00Z", "2000-01-01T00:00:00Z");
+        let retry = |ticket: &str, limits: &[(&str, &str)]| {
+            enqueue_as(&tasks_dir, "fix", ticket);
+            with_locked_queue(&tasks_dir, |state| {
+                let entry = state.pending.iter_mut().find(|entry| entry.ticket_id == ticket).unwrap();
+                entry.fallback_not_before = Some(future.to_string());
+                entry.fallback_limited =
+                    limits.iter().map(|(provider, until)| FallbackLimit { provider: (*provider).to_string(), until: (*until).to_string() }).collect();
+            })
+            .unwrap();
+            let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+            taken.iter().for_each(|entry| assert_eq!(entry.ticket_id, ticket));
+            if ticket == "TEST-1" {
+                assert_eq!(
+                    taken[0].fallback_why.as_deref(),
+                    Some("claude is held until 2099-12-01T17:00:00+00:00; skipped gemini (pro) hit its usage limit, kept off until 2099-12-02T00:00:00Z")
+                );
+            }
+            taken.first().and_then(|entry| entry.fallback.as_ref()).map(|fallback| fallback.provider.clone())
+        };
+
+        assert_eq!(retry("TEST-1", &[("gemini", future)]).as_deref(), Some("codex"));
+
+        assert_eq!(retry("TEST-2", &[]), None, "a retry saved without the providers waits for Claude");
+        assert_eq!(retry("TEST-3", &[("gemini", future), ("codex", future)]), None, "every entry limited: the job waits");
+        assert_eq!(retry("TEST-4", &[("gemini", past), ("codex", future)]).as_deref(), Some("gemini"), "Gemini reset: only Gemini is free");
+        assert_eq!(retry("TEST-5", &[("gemini", past)]).as_deref(), Some("gemini"), "Gemini reset: the first entry again");
+    }
+
+    /// DEV-1092: a second fallback's limit keeps the first one's, and drops
+    /// the ones that reset.
+    #[test]
+    fn dev1092_a_second_fallback_limit_keeps_the_first() {
+        let (future, past) = ("2099-12-02T00:00:00Z", "2000-01-01T00:00:00Z");
+        let limit = |provider: &str, until: &str| FallbackLimit { provider: provider.to_string(), until: until.to_string() };
+        let kept = FallbackLimit::add(&[limit("gemini", future), limit("claude", past)], "codex".into(), future.into());
+        assert_eq!(kept, [limit("gemini", future), limit("codex", future)]);
+        let again = FallbackLimit::add(&kept, "gemini".into(), "2099-12-03T00:00:00Z".into());
+        assert_eq!(again, [limit("codex", future), limit("gemini", "2099-12-03T00:00:00Z")]);
+    }
+
     /// DEV-1085: a job whose provider has no free `provider_gate` slot runs
     /// on the next usage fallback entry with one; with none free it waits,
     /// saying why each entry was skipped.
@@ -4002,7 +4109,7 @@ mod tests {
         assert_eq!((fallback.provider.as_str(), fallback.model.as_str()), ("claude", "opus"));
         let mut request = taken[0].request();
         AgentJobService::apply_fallback_request(&mut request, &fallback);
-        let route = AgentJobService::queue_route(&tasks_dir, &request, &[], false, None, None);
+        let route = AgentJobService::queue_route(&tasks_dir, &request, &[], false, FallbackKeptOff::None, None, None);
         assert_eq!(route.scope.provider, "claude", "the job runs on the claude runner");
 
         // A claude hold keeps it waiting: the fallback provider is held too.
@@ -5282,6 +5389,9 @@ mod tests {
 
         // An entry an older lotar queued, without a function, takes its profile's.
         let legacy = AgentJobCreateRequest { ticket_id: "TEST-2".into(), prompt: "p".into(), agent: Some("research".into()), ..Default::default() };
-        assert_eq!(AgentJobService::queue_route(&tasks_dir, &legacy, &[], false, None, None).scope.function.as_deref(), Some("research"));
+        assert_eq!(
+            AgentJobService::queue_route(&tasks_dir, &legacy, &[], false, FallbackKeptOff::None, None, None).scope.function.as_deref(),
+            Some("research")
+        );
     }
 }
