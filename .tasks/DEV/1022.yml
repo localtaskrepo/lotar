@@ -1,10 +1,11 @@
 title: Jobs snapshots use takeover and stall notes as last_message
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-03T12:45:40.401441+00:00
-modified: 2026-12-06T19:04:23.880932+00:00
+modified: 2026-12-06T20:11:55.862035+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -78,6 +79,9 @@ comments:
 - date: 2026-12-06T19:04:03.661237+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1022 yet. DEV-1022 waits for standards:STD-649.'
+- date: 2026-12-06T20:11:55.862035+00:00
+  author: claude
+  text: 'Stalled since 2026-12-06T19:04Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
 description: |-
@@ -195,3 +199,18 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-06T20:11:44.128133+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-06T20:11:45.311793+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T20:11:55.862035+00:00
+  actor: claude
+  changes:
+  - field: comment_added

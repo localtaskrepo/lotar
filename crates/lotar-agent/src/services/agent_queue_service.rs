@@ -1555,10 +1555,7 @@ fn entries_wait_for(
             // waking the host from a listing. Short of disk it waits: its
             // worktree is set up here first.
             if let Some(held) = held {
-                let host_may_take = disk.is_none()
-                    && entry.waiting_until().is_none()
-                    && !pauses.iter().any(|pause| pause.holds(&scope))
-                    && provider_slots.wait_reason(&scope.provider).is_none();
+                let host_may_take = disk.is_none() && entry.waiting_until().is_none() && !pauses.iter().any(|pause| pause.holds(&scope));
                 // The status poll (DEV-1002) doesn't check hosts: it reports the hold.
                 return match slots.as_mut().filter(|_| check_hosts && host_may_take).and_then(|slots| slots.place(tasks_dir, entry, false)) {
                     Some(Ok(placement)) => format!("starting on {} with the worker's next round", placement.name),
@@ -1590,11 +1587,16 @@ fn entries_wait_for(
                     return reason.clone();
                 }
             }
-            if let Some(reason) = provider_slots.wait_reason(&scope.provider) {
-                return with_skipped(reason);
-            }
+            // A provider full on the Mac leaves the profile's agent host (DEV-1101).
             let mut host = None;
-            if let Some(slots) = slots.as_mut()
+            if let Some(reason) = provider_slots.wait_reason(&scope.provider) {
+                let placed = slots.as_mut().filter(|_| check_hosts).and_then(|slots| slots.place(tasks_dir, entry, false));
+                match placed {
+                    Some(Ok(placed)) => host = Some(placed.name),
+                    Some(Err(why)) => return with_skipped(format!("{reason}; {why}")),
+                    None => return with_skipped(reason),
+                }
+            } else if let Some(slots) = slots.as_mut()
                 && !slots.take(entry)
             {
                 let reason = slots.wait_reason(entry_project(entry).as_deref()).unwrap_or_default();
@@ -1607,7 +1609,9 @@ fn entries_wait_for(
                     None => return reason,
                 }
             }
-            provider_slots.take(&scope.provider);
+            if host.is_none() {
+                provider_slots.take(&scope.provider);
+            }
             if merge {
                 merge_first = Some(entry.ticket_id.clone());
             }
@@ -2038,7 +2042,8 @@ fn requeue_entry(tasks_dir: &Path, mut entry: AgentQueueEntry, err: &LoTaRError)
 /// has room (DEV-978); `disk_held`: the disk gate holds, so only merge
 /// entries start (DEV-837). A provider at
 /// `agent.provider_gate.max_parallel_jobs`, or held by its usage readings,
-/// starts none of its entries (DEV-987).
+/// starts none of its entries on this Mac (DEV-987); its agent host may
+/// take them (DEV-1101).
 fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> LoTaRResult<Vec<AgentQueueEntry>> {
     let mut entries = Ok(Vec::new());
     let gate_holds = crate::services::provider_gate::usage_holds(tasks_dir);
@@ -2107,10 +2112,13 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 continue;
             }
             let held: Vec<usize> = pauses.iter().enumerate().filter(|(_, pause)| pause.holds(&scope)).map(|(index, _)| index).collect();
-            if !held.iter().all(|&index| retry_due[index]) || provider_slots.wait_reason(&scope.provider).is_some() {
+            if !held.iter().all(|&index| retry_due[index]) {
                 keep.push(entry);
                 continue;
             }
+            // A provider full on the Mac leaves its profile's agent host,
+            // whose jobs count against its own `max_jobs` (DEV-1101).
+            let provider_full = provider_slots.wait_reason(&scope.provider).is_some();
             // A saved usage hold's check is one per provider on the
             // machine: another tasks folder's job may have taken it.
             let rechecks: Vec<(usize, String)> = held
@@ -2129,11 +2137,14 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 continue;
             }
             // The Mac first; when it is full or held, the profile's agent host (DEV-901, DEV-978).
-            if (memory_held || !slots.take(&entry)) && !reserve_on_host(tasks_dir, &entry) {
+            let on_mac = !memory_held && !provider_full && slots.take(&entry);
+            if !on_mac && !reserve_on_host(tasks_dir, &entry) {
                 keep.push(entry);
                 continue;
             }
-            provider_slots.reserve(tasks_dir, &entry.ticket_id, &scope.provider);
+            if on_mac {
+                provider_slots.reserve(tasks_dir, &entry.ticket_id, &scope.provider);
+            }
             for (_, provider) in &rechecks {
                 provider_slots.claim_recheck(provider);
             }
@@ -3593,6 +3604,46 @@ mod tests {
         assert!(why[0].starts_with("waiting for its ticket's running job"), "{why:?}");
         assert_eq!(why[1], "starting with the worker's next round", "{why:?}");
         assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2"]);
+    }
+
+    /// DEV-1101: a provider full on the Mac leaves the profile's agent host
+    /// a job: the host's jobs count against its `max_jobs`, not the gate.
+    #[test]
+    fn dev1101_a_full_provider_gate_starts_the_job_on_a_free_host_slot() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 3, "  provider_gate:\n    max_parallel_jobs: 1\n");
+        let dyson = crate::config::types::AgentHostConfig {
+            ssh: "dyson".into(),
+            t3_environment: "dyson".into(),
+            max_jobs: 2,
+            hours: None,
+            timezone: Some("UTC".into()),
+            wake: None,
+            repos: Vec::new(),
+        };
+        crate::services::agent_hosts::fake_host("review", "dyson", dyson);
+        crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
+        // The Mac fills the gate from another repository; dyson runs one Codex job.
+        let other = dir.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        running_record(&other, "job-mac", "OTH-1", &serde_json::json!({"provider": "codex"}));
+        running_record(&tasks_dir, "job-dyson", "TEST-9", &serde_json::json!({"provider": "codex", "host": "dyson"}));
+        let full = "waiting for a free codex slot (1 of agent.provider_gate.max_parallel_jobs 1 running)";
+        assert_eq!(ProviderSlots::read(&tasks_dir, &[]).wait_reason("codex").as_deref(), Some(full), "the host's job doesn't count here");
+        for ticket in ["TEST-1", "TEST-2"] {
+            enqueue_as(&tasks_dir, "review", ticket);
+        }
+
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
+        assert_eq!(why, ["starting on dyson with the worker's next round".to_string(), format!("{full}; dyson: 2 of max_jobs 2 running")]);
+
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(taken, ["TEST-1"], "dyson's free slot; its other one runs TEST-9");
+        assert_eq!(crate::services::agent_hosts::take_reserved("TEST-1").map(|placement| placement.name).as_deref(), Some("dyson"));
+        assert_eq!(ProviderSlots::read(&tasks_dir, &[]).wait_reason("codex").as_deref(), Some(full), "the host's entry took no Mac slot");
     }
 
     /// DEV-987 review: a T3 Code job recorded before jobs saved their

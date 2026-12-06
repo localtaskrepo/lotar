@@ -1,11 +1,11 @@
 title: Add unified read-only repository verification and pre-commit integration
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: mallox
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-10-22T23:01:12.527704+00:00
-modified: 2026-12-05T12:55:22.474806+00:00
+modified: 2026-12-06T20:11:48.012351+00:00
 relationships:
   depends_on:
   - DEV-972
@@ -1159,9 +1159,18 @@ comments:
     choice:
     - land
     note: (answered in INBOX-2798)
+- date: 2026-12-06T20:11:37.359462+00:00
+  author: claude
+  text: |-
+    Owner chose "land": no change needed, the branch is ready for the merge agent.
+
+    - `agent/DEV-138` unchanged: `818b9c3fd`, `224fd3ee2` on `365f182c7`, worktree clean
+    - Last merge run: `lint:agent` and `test:agent` passed; `smoke` failed only on the flaky relationships scroll test, tracked in [DEV-1058](https://lotar.pyxzl.net/task/DEV-1058), which the owner accepted for this landing (answer 2026-12-05, INBOX-2798)
+    - Main has moved on to `5afa056c2` since that rebase, so the merge agent rebases again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd90a3b00fbb925e0e52551a2ebc65a628dc4b40e9b489badf82d9ae5a8bcf0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72c74e3dfc56829617a64085b3f13422478c82eb66fcab63705def8a1f6a476d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59ef7645a23b354f3657b8cde3a7cfafe2631855bc1701637e0281ae8f70330b
 description: Requested alongside DEV-15/DEV-8/DEV-9. No top-level verify/validate command exists; config validate and scan --dry-run are separate. Implement one hook-friendly verification command reusing shared dependency integrity, global/all relevant project configuration validation, and scanner consistency checks. Deterministic JSON/text findings and exit 0 for clean, nonzero for blocking findings or execution failure; define warning policy and scanner fail-on-findings semantics rather than parsing preview text. Verification must never repair relationships, create tasks, rewrite source/configuration, stage/stash/checkout files or change Git config. Explicitly define working-tree versus staged/index validation and partial staging/cross-project target semantics; modified-only scanning is not staged validation. Replace or separate current .githooks/pre-commit mutating stash/fmt/add/checkout workflow with read-only validation and use the unified gate in this project. Existing local core.hooksPath=.githooks is not new authorization to install/change Git config. Test clean/failing exits, unreadable/corrupt/incomplete inputs, and exact no-write/index/config/stash invariants including partially staged files. Keep hook installation permission-gated. DEV-15 supplies dependency checker; ordinary scan writes and dry-run findings currently exit zero, so existing commands alone are not a complete pre-commit gate.
 history:
 - at: 2026-10-23T00:02:51.786860+00:00
@@ -2447,3 +2456,27 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-06T20:11:22.547751+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T20:11:27.965359+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59ef7645a23b354f3657b8cde3a7cfafe2631855bc1701637e0281ae8f70330b
+- at: 2026-12-06T20:11:37.359462+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:11:48.012351+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

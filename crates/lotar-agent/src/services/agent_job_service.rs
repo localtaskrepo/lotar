@@ -662,7 +662,6 @@ impl AgentJobService {
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld
                     if !held
                         && memory_hold
-                        && provider_slots.as_ref().and_then(|slots| slots.wait_reason(&scope.provider)).is_none()
                         && host_takes_held(tasks_dir, is_merge_job)
                         && host_while_held(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id) =>
                 {
@@ -670,8 +669,10 @@ impl AgentJobService {
                     None
                 }
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld if !held => {
+                    // A provider full on the Mac leaves the profile's agent
+                    // host, whose jobs count against its `max_jobs` (DEV-1101).
                     match provider_slots.as_ref().and_then(|slots| slots.wait_reason(&scope.provider)) {
-                        Some(reason) => Some(reason),
+                        Some(reason) => host_or(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, reason),
                         None => host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id)?,
                     }
                 }
@@ -688,7 +689,7 @@ impl AgentJobService {
             should_queue = respect_limits && (slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy || merge_lock_wait);
             if should_queue {
                 crate::services::agent_hosts::release(&job_id);
-            } else if let Some(slots) = provider_slots.as_mut() {
+            } else if let Some(slots) = provider_slots.as_mut().filter(|_| crate::services::agent_hosts::job_host(&job_id).is_none()) {
                 slots.reserve(tasks_dir, &ticket_id, &scope.provider);
             }
             drop(provider_slots);
@@ -5577,10 +5578,16 @@ fn mac_wait_reason(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, i
     if let Some(hold) = crate::services::disk_gate::check(tasks_dir).filter(|_| !is_merge_job) {
         return Some(format!("waits for disk space on this Mac: {}", hold.describe()));
     }
-    let own = JOB_REGISTRY.lock().map(|registry| slot_jobs(&registry)).unwrap_or_default();
-    crate::services::agent_queue_service::AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own)
-        .ok()
-        .flatten()
+    let (own, providers, provider) = JOB_REGISTRY
+        .lock()
+        .map(|registry| {
+            (slot_jobs(&registry), own_providers(&registry), registry.jobs.get(job_id).map(|state| state.scope.provider.clone()).unwrap_or_default())
+        })
+        .unwrap_or_default();
+    // Back from its host, the job counts under the provider gate again
+    // once it claims a slot here (DEV-1101); until then it counts nowhere.
+    AgentQueueService::provider_slot_wait_reason(tasks_dir, &provider, &providers)
+        .or_else(|| AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own).ok().flatten())
         .map(|why| format!("waits for a slot on this Mac: {why}"))
 }
 
@@ -8679,9 +8686,9 @@ fn process_pending_queue() {
                     let scope = fallback
                         .as_ref()
                         .map_or_else(|| scope.clone(), |(_, fallback)| JobScope { provider: fallback_provider(&profile, fallback), ..scope.clone() });
-                    if !slots.reserve(&pending.tasks_dir, &pending.ticket_id, &scope.provider) {
-                        return None;
-                    }
+                    // A provider full on the Mac leaves the profile's agent
+                    // host, whose jobs count against its `max_jobs` (DEV-1101).
+                    let provider_free = slots.reserve(&pending.tasks_dir, &pending.ticket_id, &scope.provider);
                     drop(slots);
                     // A Mac held by memory or CPU starts the job only on its
                     // profile's agent host; a held disk keeps it waiting (DEV-978).
@@ -8689,6 +8696,8 @@ fn process_pending_queue() {
                         if mac_held(&pending.tasks_dir, pending.is_merge_job) {
                             host_takes_held(&pending.tasks_dir, pending.is_merge_job)
                                 && host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
+                        } else if !provider_free {
+                            host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
                         } else {
                             matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id), Ok(None))
                         }
@@ -8704,7 +8713,7 @@ fn process_pending_queue() {
                     } else {
                         place()
                     };
-                    if !starts {
+                    if !starts || crate::services::agent_hosts::job_host(&pending.job_id).is_some() {
                         crate::services::provider_gate::release(&pending.tasks_dir, &pending.ticket_id, None);
                     }
                     starts.then_some((index, fallback, scope, profile))
@@ -8933,12 +8942,14 @@ fn t3_default_for_holds(
     super::t3_thread_api::project_default(&program, &env, &project).ok()
 }
 
-/// The registry's running jobs (slot key, provider): not those it queues.
+/// The registry's running jobs (slot key, provider) on this Mac: not those
+/// it queues or runs on an agent host.
 fn own_providers(registry: &JobRegistry) -> Vec<crate::services::provider_gate::OwnJob> {
     registry
         .active_by_ticket
         .values()
         .filter(|job| !registry.pending_queue.iter().any(|pending| &pending.job_id == *job))
+        .filter(|job| crate::services::agent_hosts::job_host(job).is_none())
         .filter_map(|job| {
             let state = registry.jobs.get(job)?;
             Some((crate::services::provider_gate::slot_key(&state.record.tasks_dir, &state.record.ticket_id), state.scope.provider.clone()))
@@ -8995,14 +9006,21 @@ fn host_or_wait(registry: &JobRegistry, tasks_dir: &std::path::Path, ticket_id: 
     let Some(reason) = slot_wait_reason(registry, tasks_dir, ticket_id)? else {
         return Ok(None);
     };
-    Ok(match place_on_host(tasks_dir, ticket_id, agent, &HashMap::new(), true) {
+    Ok(host_or(tasks_dir, ticket_id, agent, job_id, reason))
+}
+
+/// The Mac can't take the job for `reason`: it runs on its profile's agent
+/// host when that has room, `None`, and holds a slot there; else `reason`,
+/// with why not on the host.
+fn host_or(tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>, job_id: &str, reason: String) -> Option<String> {
+    match place_on_host(tasks_dir, ticket_id, agent, &HashMap::new(), true) {
         Some(Ok(placement)) => {
             crate::services::agent_hosts::assign(job_id, placement);
             None
         }
         Some(Err(why)) => Some(format!("{reason}; {why}")),
         None => Some(reason),
-    })
+    }
 }
 
 /// Whether this Mac takes no new job now: short of memory or CPU (DEV-623,
@@ -9019,8 +9037,9 @@ fn host_takes_held(tasks_dir: &std::path::Path, is_merge_job: bool) -> bool {
     crate::services::memory_gate::check(tasks_dir).is_some() && (is_merge_job || crate::services::disk_gate::check(tasks_dir).is_none())
 }
 
-/// While the Mac is held, the job runs on its profile's agent host when that
-/// has room (DEV-978): `true`, and the job holds a slot there.
+/// While the Mac is held (DEV-978) or the job's provider is full on it
+/// (DEV-1101), the job runs on its profile's agent host when that has room:
+/// `true`, and the job holds a slot there.
 fn host_while_held(tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>, job_id: &str) -> bool {
     match place_on_host(tasks_dir, ticket_id, agent, &HashMap::new(), true) {
         Some(Ok(placement)) => {

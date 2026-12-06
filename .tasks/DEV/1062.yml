@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-05T12:48:21.165845+00:00
-modified: 2026-12-06T19:59:34.216265+00:00
+modified: 2026-12-06T20:11:12.671782+00:00
 comments:
 - date: 2026-12-06T19:57:11.894588+00:00
   author: automation
@@ -68,6 +68,40 @@ comments:
       result: not_run
       reason: the merge runs them (DEV-797)
     next: Merge agent lands agent/DEV-1062 (rebased on main 2a24d4a53 already)
+- date: 2026-12-06T20:11:12.671782+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1062` is in `main`.
+
+    - Rebase onto `main` changed nothing (`92dd14b497ac`)
+    - Waited 3 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `92dd14b497ac`: https://github.com/localtaskrepo/lotar/actions/runs/47694983212
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1062` onto `main` (`da4c06339a4c`): `354b765b89ae`
+    - The CI run passed on `92dd14b497ac`, and the rebase onto `main` was clean: `354b765b89ae` landed without a new run
+    - Fast-forwarded `main` to `354b765b89ae`
+    - Amended the pending `.tasks` changes into the merged commit: `5afa056c27e6`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 012535dc1
+      what: DEV-1050 Changes the agent left uncommitted on dyson
+    - hash: 10e97a065
+      what: DEV-1058 Changes the agent left uncommitted on dyson
+    - hash: da4c06339
+      what: DEV-1045 Changes the agent left uncommitted on dyson
+    - hash: 5afa056c2
+      what: DEV-1062 Changes the agent left uncommitted on dyson
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47694983212, on `92dd14b497ac` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47694983212, on `92dd14b497ac` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47694983212, on `92dd14b497ac` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A852d6d223957c28fcdefee337b600e39dd4d875d0b7722d4236a9533021f94d6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeda9c8ef8ae8a914103bee44826b8fdf2bbc67a061a737dbf86c5d698a8a1fc6
@@ -165,5 +199,9 @@ history:
   - field: comment_added
 - at: 2026-12-06T19:59:34.216265+00:00
   actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T20:11:12.671782+00:00
+  actor: automation
   changes:
   - field: comment_added

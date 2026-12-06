@@ -2,7 +2,9 @@
 //!
 //! - At most `max_parallel_jobs` jobs run on one provider at once, counted
 //!   across every tasks folder on this machine, so a lifted hold doesn't
-//!   start a burst that spends a window in minutes.
+//!   start a burst that spends a window in minutes. Jobs on an agent host
+//!   count against its own `max_jobs` instead, so a full Mac never keeps a
+//!   host idle (DEV-1101).
 //! - A provider whose newest usage reading (`lotar usage`) is at or over
 //!   `max_used_percent` of a window starts no new job until it resets: the
 //!   queue holds it like an operator's usage hold, so jobs with a
@@ -275,16 +277,26 @@ fn record_provider(tasks_dir: Option<&Path>, job: &ActiveJob) -> String {
     crate::services::agent_job_service::recorded_provider(tasks_dir, job)
 }
 
-/// The jobs running on each provider on this machine, in every tasks folder
-/// and on agent hosts (they spend the same limit), with `own`: this
-/// process's jobs, also before they record themselves. A job counts once.
+/// The jobs running on each provider on this machine, in every tasks folder,
+/// with `own`: this process's jobs, also before they record themselves. A
+/// job counts once. A job on an agent host counts against that host's
+/// `max_jobs`, not here, and so does one back from its host until it claims
+/// a slot on this Mac (DEV-1101): `own` leaves out this process's host jobs.
 fn running_jobs(own: &[OwnJob]) -> (HashMap<String, String>, HashSet<String>) {
     let mut jobs: HashMap<String, String> = own.iter().cloned().collect();
     let mut recorded = HashSet::new();
+    let mut mac_waiting: HashMap<PathBuf, HashSet<String>> = HashMap::new();
     for (tasks_dir, job, _) in crate::services::agent_active_jobs::list_all_still_running() {
         let key = tasks_dir.as_deref().map_or_else(|| format!("job:{}", job.job_id), |dir| slot_key(dir, &job.ticket_id));
-        let provider = record_provider(tasks_dir.as_deref(), &job);
         recorded.insert(key.clone());
+        let waits = tasks_dir.as_deref().is_some_and(|dir| {
+            mac_waiting.entry(dir.to_path_buf()).or_insert_with(|| crate::services::agent_active_jobs::mac_waiting(dir)).contains(&job.job_id)
+        });
+        if job.host.is_some() || waits {
+            jobs.remove(&key);
+            continue;
+        }
+        let provider = record_provider(tasks_dir.as_deref(), &job);
         jobs.entry(key).or_insert(provider);
     }
     (jobs, recorded)

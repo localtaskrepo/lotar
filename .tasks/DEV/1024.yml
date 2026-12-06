@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-03T14:09:53.802626+00:00
-modified: 2026-12-06T20:10:53.303797+00:00
+modified: 2026-12-06T20:11:07.078201+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -76,6 +76,9 @@ comments:
 - date: 2026-12-06T19:06:11.476347+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1024 yet. DEV-1024 waits for standards:STD-649.'
+- date: 2026-12-06T20:11:07.078201+00:00
+  author: claude
+  text: 'Stalled since 2026-12-06T19:07Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae528af573d56d86174d387425d1689aba06bb97733852b4a78fe34d94a112f13
 description: |-
@@ -199,3 +202,7 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T20:11:07.078201+00:00
+  actor: claude
+  changes:
+  - field: comment_added
