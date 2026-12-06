@@ -10020,6 +10020,46 @@ mod tests {
         assert_eq!(resolved, "You are in the TESTING phase.");
     }
 
+    /// DEV-1051: a taken entry whose job this process still starts, or that
+    /// another live process took, counts as running, not also as queued. One
+    /// no live job holds still counts as queued.
+    #[cfg(unix)]
+    #[test]
+    fn a_starting_job_does_not_count_as_queued() {
+        let dir = tempdir().unwrap();
+        let tasks_dir = dir.path().join(".tasks");
+        fs::create_dir_all(&tasks_dir).unwrap();
+        // SAFETY: test-local override, as in the tests around it.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue")) };
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1") };
+        let entry =
+            |ticket: &str| AgentQueueEntry::retry_of(&AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "p".into(), ..Default::default() }, None, None);
+        for ticket in ["STA-1", "STA-2", "STA-3", "STA-4"] {
+            AgentQueueService::requeue_first(&tasks_dir, &entry(ticket)).unwrap();
+        }
+        let queued = || AgentQueueService::queue_stats(&tasks_dir, &AgentQueueService::list_pending(&tasks_dir).unwrap()).queued;
+        assert_eq!(queued(), 4);
+
+        let taken = AgentQueueService::take_all_for_tests(&tasks_dir);
+        // STA-1's job starts in this process.
+        let own = taken.iter().find(|entry| entry.ticket_id == "STA-1").unwrap().clone();
+        let mut state = unit_job_state("dev1051-own");
+        state.record.ticket_id = "STA-1".into();
+        state.queue_entry = Some(own);
+        JOB_REGISTRY.lock().unwrap().jobs.insert("dev1051-own".into(), state);
+        // STA-2 another live process took: the test runner.
+        AgentQueueService::set_taken_by_for_tests(&tasks_dir, "STA-2", std::os::unix::process::parent_id());
+        // STA-3's worker is gone; STA-4's job here ended before its runner launched.
+        AgentQueueService::set_taken_by_for_tests(&tasks_dir, "STA-3", 0);
+        assert_eq!(AgentQueueService::list_pending(&tasks_dir).unwrap().len(), 4, "the list still shows every entry");
+        assert_eq!(queued(), 2, "STA-3 and STA-4 wait to be queued again; STA-1 and STA-2 start");
+
+        JOB_REGISTRY.lock().unwrap().jobs.remove("dev1051-own");
+        assert_eq!(queued(), 3, "STA-1 no job holds any more");
+        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
+        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER") };
+    }
+
     /// DEV-964: a usage hold set after the queue let a job go (its T3 Code
     /// lookups and worktree setup took minutes in STD-441) keeps the runner
     /// from launching. Checked as the job starts, the entry goes back with

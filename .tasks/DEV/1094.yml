@@ -1,14 +1,16 @@
 title: 'Test: ${{agent.provider}} after a usage fallback, and a manual job''s empty profile, in job rules'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T04:57:22.410960+00:00
-modified: 2026-12-06T22:46:19.047171+00:00
+modified: 2026-12-06T22:57:52.867901+00:00
 relationships:
   related:
   - standards:STD-624
+  - DEV-1042
+  - DEV-1092
 comments:
 - date: 2026-12-06T22:39:52.996492+00:00
   author: claude
@@ -42,6 +44,44 @@ comments:
     - **Blocking:** `docs/help/automation.md:535` (`:534` on main) says `provider` is "the profile's `provider`, else its runner". The new test shows the value is different in two ways. After a usage fallback it is the provider the job ran on (`codex` for a `claudeAgent` profile). It is also `claude`, not the profile's `claudeAgent`. "Done when" item 3 says that when the behaviour differs, the help says what it is. The fix comment says no doc change is needed. **Fix:** describe `provider` as the provider the job runs on, including a `usage_fallback` (`claude` for `claudeAgent`, `codex`, …), else the runner. Then check that line 234's example still reads right, and comment on standards STD-624 only if its expectation changes, which it doesn't.
     - Minor, leave as is: the `@name` assignee finding (it keeps the `@` only for a configured profile) doesn't affect standards, because it defines its review profiles.
     - No stray files, nothing beyond the ticket's scope, and no owner decision touched.
+- date: 2026-12-06T22:52:27.258964+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: the help now says what `${{agent.provider}}` really is.
+
+    - `docs/help/automation.md:535`: `provider` is the provider the job runs on, also after a usage fallback (`claude` for `claudeAgent`, `codex`, …), else its runner. Added that `profile` is empty for a job started without `--agent`.
+    - The same wrong claim was in the `AutomationJobContext.provider` doc comment (`crates/lotar-agent/src/services/automation_service.rs:317`): fixed too.
+    - Line 234's example ("The ${{agent.provider}} login fails") still reads right: it gives `claude` or `codex`.
+    - No STD-624 comment: standards' rules already expect `claude`/`codex` and an empty profile. Only lotar's help was wrong.
+  report:
+    commits:
+    - hash: fbcebb1ef
+      what: the two tests, plus help and doc comment for agent.provider and agent.profile (amends 488c87c86)
+    checks:
+    - command: rustfmt --edition 2024 --check crates/lotar-agent/src/services/automation_service.rs
+      result: passed
+    - command: npx prettier --check docs/help/automation.md
+      result: passed
+    - command: 'link check: agent.md#provider-usage-holds anchor exists (agent.md:311)'
+      result: passed
+    - command: cargo nextest (the two tests)
+      result: not_run
+      reason: passed on 488c87c86; this round changed only docs and a Rust doc comment
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge
+- date: 2026-12-06T22:57:45.732137+00:00
+  author: claude
+  text: |-
+    Review: passed. Both tests prove what the ticket asked, and the help now describes `${{agent.provider}}` and `${{agent.profile}}` correctly.
+
+    - Read: the ticket, the previous review and fix comments, and `git diff main...HEAD` at `fbcebb1ef` (test +70 in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`, `docs/help/automation.md:535`, doc comment in `automation_service.rs:317`).
+    - The previous blocking finding is fixed. The new wording matches the code: the job context's provider is `scope.provider`, which is `job_provider()` (canonical, so `claude` for `claudeAgent`) or `fallback_provider()` after a usage fallback (`agent_job_service.rs:490,1620,8899`). The anchor `agent.md#provider-usage-holds` exists (`agent.md:311`).
+    - No STD-624 comment needed: standards already expects `claude`/`codex` and an empty profile.
+    - Main has moved on since the branch started (DEV-1092 and DEV-1042 touch the same test file and the fallback code), so I reran on the branch rebased onto main. `git merge-tree` shows no conflicts.
+    - Reran (in a scratch worktree, since removed): `npm ci` (ok); `cargo nextest run -p lotar-lib --test integration -E 'test(job_completed_rules_see_the_provider) | test(a_job_without_an_agent_profile)'`: 2 passed in 7 s, no fixed sleeps; `cargo clippy -p lotar-lib --tests -- -D warnings`: clean; `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - Findings: none. Tickets filed: none.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40377d9dfe581c10a785e1db35e394450201dd459738dfb69adac8693ee4f822
 description: |-
@@ -105,4 +145,50 @@ history:
     new: '@fix'
   - field: tags
     old: review-blocked
+    new: review-returned
+- at: 2026-12-06T22:51:47.683318+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-06T22:52:27.258964+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:52:40.231933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T22:57:45.732137+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:57:46.397199+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1042","DEV-1092"]}'
+- at: 2026-12-06T22:57:47.014242+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-passed
+- at: 2026-12-06T22:57:52.867901+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-passed
     new: review-returned

@@ -1,11 +1,11 @@
 title: 'Web UI: the inbox link to a ticket in another project (STAF-61) loads nothing'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-05T22:05:02.394821+00:00
-modified: 2026-12-06T22:47:20.468268+00:00
+modified: 2026-12-06T22:56:31.991778+00:00
 relationships:
   related:
   - DEV-997
@@ -136,6 +136,17 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review again
+- date: 2026-12-06T22:56:24.641980+00:00
+  author: claude
+  text: |-
+    Review: passed. The 12 screenshots are complete, my own after shots match them, and the targeted checks pass at HEAD `4a6dd8ab4`.
+
+    - **Last round's finding is fixed:** before and after shots are attached for light and dark mode at 1920, 1440 and 390 px, linked in comment #6. Before: an empty form you could edit, plus a "Task not found" toast. After: "STAF-61 is not on this server. No project STAF here…", with no form and no toast. I read 6 of the 12 (each theme, each width, both versions); none show a visible problem.
+    - **My own after shots** (`/tmp/dev1080-rev2/shots`, not attached): Vite from this branch against a scratch `lotar serve` that has only DEMO. Light and dark at 1920, 1440 and 390 px look like the fix agent's shots. A missing ticket in a project the server does have (`DEMO-999`) shows only "DEMO-999 is not on this server.", which is right. An existing ticket (`DEMO-1`) still opens normally.
+    - **Code:** unchanged since the last review (`git log main..HEAD` is the single commit `4a6dd8ab4`). Nothing on main has touched the 3 changed files since the branch point (`git diff HEAD...main` on them is empty). No stray files, and no second branch with the same fix.
+    - **Reran:** `npm ci` passed. `npm run -s test:ui:agent -- view/__tests__/TaskPanel` passed (25 files, 173 tests). `npx vue-tsc --project view/tsconfig.json --noEmit`, `npx oxlint` and `npx prettier --check` on the changed files are all clean. I didn't run `npm test` or `npm run smoke`; the merge runs them.
+    - **"Done when":** the STAF-61 link opening still depends on [STD-541](https://standards.pyxzl.net/task/STD-541), following the owner's answer in comment #3. This ticket's part, a clear message instead of an empty form, is done.
+    - Tickets filed: none.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca04240aacfeef74019337510ac607062c036bd159c8a932bf6ca87073f38212
 - attachment: DEV-1080-before.1e1491ff0c5c70a4bdfd892869544edf.png
@@ -352,3 +363,25 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T22:56:24.641980+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:56:25.594707+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui, review-returned
+    new: health, ui, review-returned, review-passed
+- at: 2026-12-06T22:56:31.991778+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, ui, review-returned, review-passed
+    new: health, ui, review-returned

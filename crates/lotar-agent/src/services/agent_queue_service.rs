@@ -946,14 +946,19 @@ impl AgentQueueService {
 
     /// The jobs running and queued for the tasks directory in every process:
     /// this one's, the records of the others (DEV-279, DEV-871) and the queue file's
-    /// `pending` entries (DEV-522). Without a limit in this process's
+    /// `pending` entries (DEV-522), less the taken ones whose jobs still start
+    /// (DEV-1051). Without a limit in this process's
     /// registry, the configured global limit (DEV-771).
     pub fn queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry]) -> AgentQueueStats {
         Self::folder_queue_stats(tasks_dir, pending, AgentJobService::queue_stats())
     }
 
     fn folder_queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry], own: AgentQueueStats) -> AgentQueueStats {
-        let mut stats = combined_stats(own, crate::services::agent_active_jobs::list(tasks_dir).len(), pending.len());
+        // A taken entry a live job holds counts as that job's running slot,
+        // not as queued (DEV-1051).
+        let taken = read_state(tasks_dir).map(|state| state.taken).unwrap_or_default();
+        let queued = pending.iter().filter(|entry| !taken.iter().any(|item| same_entry(item, entry) && !stranded(item))).count();
+        let mut stats = combined_stats(own, crate::services::agent_active_jobs::list(tasks_dir).len(), queued);
         if stats.max_parallel.is_none() {
             stats.max_parallel = ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir)
                 .ok()
@@ -1218,6 +1223,13 @@ impl AgentQueueService {
         })
         .expect("take");
         taken
+    }
+
+    /// Mark a taken entry as another process's.
+    #[cfg(test)]
+    pub(crate) fn set_taken_by_for_tests(tasks_dir: &Path, ticket_id: &str, pid: u32) {
+        with_locked_queue(tasks_dir, |state| state.taken.iter_mut().filter(|entry| entry.ticket_id == ticket_id).for_each(|entry| entry.taken_by = Some(pid)))
+            .expect("set taken_by");
     }
 
     #[cfg(test)]
@@ -1996,6 +2008,16 @@ fn settle_taken(tasks_dir: &Path, entry: &AgentQueueEntry, again: Option<&AgentQ
     Ok(found)
 }
 
+/// Whether no job holds the taken entry any more: its worker is gone, or
+/// this process's job ended before its runner launched (DEV-964).
+fn stranded(entry: &AgentQueueEntry) -> bool {
+    match entry.taken_by {
+        Some(pid) if pid == std::process::id() => !AgentJobService::starts_queue_entry(&entry.ticket_id, &entry.agent, entry.runner.as_deref()),
+        Some(pid) => !crate::services::agent_active_jobs::process_alive(pid),
+        None => true,
+    }
+}
+
 /// Queue the taken entries no job holds any more again, ahead of the
 /// others: those of a worker that is gone, and those of this process whose
 /// job ended before its runner launched without settling them (DEV-964).
@@ -2004,11 +2026,6 @@ fn settle_taken(tasks_dir: &Path, entry: &AgentQueueEntry, again: Option<&AgentQ
 /// restored entries give up their provider slots.
 fn restore_taken(tasks_dir: &Path) -> LoTaRResult<()> {
     let mut tickets = Vec::new();
-    let stranded = |entry: &AgentQueueEntry| match entry.taken_by {
-        Some(pid) if pid == std::process::id() => !AgentJobService::starts_queue_entry(&entry.ticket_id, &entry.agent, entry.runner.as_deref()),
-        Some(pid) => !crate::services::agent_active_jobs::process_alive(pid),
-        None => true,
-    };
     if !read_state(tasks_dir).is_some_and(|state| state.taken.iter().any(stranded)) {
         return Ok(());
     }

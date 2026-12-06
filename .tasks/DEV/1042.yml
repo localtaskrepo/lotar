@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T00:56:29.348254+00:00
-modified: 2026-12-06T22:36:16.257984+00:00
+modified: 2026-12-06T22:57:46.396370+00:00
 relationships:
   related:
   - DEV-966
+  - DEV-1094
 comments:
 - date: 2026-12-06T22:32:48.774363+00:00
   author: claude
@@ -46,6 +47,30 @@ comments:
     - Reran: `npm ci` (ok), `cargo build -p lotar`, `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1042|dev966|dev510/)'` (15 passed), `npm run lint` (passed).
     - Not run: `npm test` and smoke (the merge runs them). No UI change.
     - No findings and no tickets filed.
+- date: 2026-12-06T22:47:44.744599+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1042` is in `main`.
+
+    - Rebased `agent/DEV-1042` onto `main` (`3c4f5c596b0b`): `545776f0c647`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `545776f0c647`: https://github.com/localtaskrepo/lotar/actions/runs/47711325238
+    - Fast-forwarded `main` to `545776f0c647`
+    - Amended the pending `.tasks` changes into the merged commit: `8b805708dae6`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 8b805708d
+      what: 'DEV-1042 t3 retry: when T3''s thread list can''t be read, a later lookup that finds no thread launches on the refused provider'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47711325238'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47711325238'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47711325238'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc8ce6a0efd7e4d806c2c5c860bdf838bff4b70f0c24ab960f9168ff849f5cc5
 description: |-
@@ -57,6 +82,8 @@ description: |-
 
   ## Done when
   - [ ] A retry whose first lookup can't read the thread list, and whose later lookup finds no thread, launches on the retry's provider or fails with a clear message. Covered by a test with the fake T3 in `dev503_harness_jobs_test.rs`.
+tags:
+- live-pending
 history:
 - at: 2026-12-05T00:56:33.174952+00:00
   actor: claude
@@ -109,3 +136,18 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-06T22:47:44.744599+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:47:45.591986+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-06T22:57:46.396370+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1094"]}'

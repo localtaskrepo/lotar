@@ -1,17 +1,20 @@
 title: 'Design round: redesign lotar''s web UI with the design pilot'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-05T12:41:38.547389+00:00
-modified: 2026-12-06T22:01:01.622841+00:00
+modified: 2026-12-06T22:58:51.982317+00:00
 relationships:
   blocks:
   - DEV-1118
+  - DEV-1122
   related:
   - DEV-1061
   - DEV-1063
+  - DEV-1055
+  - DEV-973
 comments:
 - date: 2026-12-06T19:32:58.514187+00:00
   author: automation
@@ -110,6 +113,41 @@ comments:
       result: not_run
       reason: the merge runs it
     next: 'Merge agent: rebase on main, run the merge checks, land'
+- date: 2026-12-06T22:58:39.227803+00:00
+  author: claude
+  text: |-
+    Review: passed. The redesign does what the ticket asks, the 4 smoke failures are fixed, and the screens look right in my own screenshots.
+
+    - **Read:** `3b40465bc` against `main` (14 files: `view/App.vue`, `view/styles.css`, `TaskTable`, `BoardCard`, `TaskPanel`, `Board`, `AgentJobs`, `AgentJobLog`, `DependencyGraph`, new `view/utils/statusKind.ts`, 2 smoke tests, `docs/help/preferences.md`), comments #1 to #5, and the attached README (brief, three directions, critique, selection, refinement, rollout).
+    - **Done when 1 and 2:** previews, prototype and before/after shots at 1920, 1440 and 390 px in light and dark are attached (75 files). The design JPGs are no longer in git. The REST API is unchanged.
+    - **Smoke fixes:** the `DependencyGraph.vue` change hides a stale "focal task" message, a real glitch that the failing smoke test at `ui.relationships:1348` catches. The other three changes are either tests rewritten to check what they meant in the new layout, or phone `scroll-padding`. All 4 pass here.
+    - **My screenshots:** I served the Atlas demo with this build and took list, task, board and agents in light and dark at 1920, 1440 and 390 px, plus the phone More sheet. They match the attached "after" shots. There were no page errors. Every status shows a shape and its name, not colour alone. The More sheet is opaque, Close comes first, and it closes outside.
+    - **Minor, filed:** [DEV-1122](https://lotar.pyxzl.net/task/DEV-1122): on a phone, pages reached through More (Insights, Config and others) have no current-page mark in the bottom bar. It depends on this ticket.
+    - **Still open, not blocking the merge:** Done when 3, the outcome record on STD-521, isn't written yet (the fix agent says so too).
+    - **Rebase:** `main` has 33 new commits since `23502c790`, including web UI commits DEV-1055 and DEV-973. `git merge-tree` shows no conflict, and the merge's full smoke covers the combination.
+    - The fix comment has no Predicts / Must not change / Check on lines. Only the 2 smoke tests changed among checks, and both keep their intent.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint:frontend, oxlint, eslint, prettier on changed files
+      result: passed
+    - command: vitest App, statusKind, DependencyGraph, TaskTable, BoardCard, TaskPanel specs
+      result: passed
+      reason: 32 files, 282 tests
+    - command: npm run test:ui:agent
+      result: failed
+      reason: 'environment, not the work: crashed with ECONNRESET on the check-lock socket after 49 min in line; targeted specs above ran instead'
+    - command: smoke ui.relationships, ui.backlog-order, ui.branding (after build:web + cargo build)
+      result: passed
+      reason: 24 tests
+    - command: smoke all ui.* specs
+      result: passed
+      reason: 81 files, 230 tests
+    - command: full npm run smoke, test:agent
+      result: not_run
+      reason: the merge runs them
+    next: 'Merge agent: rebase on main (33 new commits, merge-tree clean), run the merge checks, land; STD-521 outcome record still to write'
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A03b3d0693e0bf3b6d06338f5d1622bcda620f39af673ccfc4dcef2cc866e60d0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d14eef7690ef33f06e1f0007ad4faed91feb1affe48474ed564b6f5088e6da2
@@ -715,3 +753,35 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T22:58:23.131262+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1122"]}'
+- at: 2026-12-06T22:58:39.227803+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:58:39.999629+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1055","DEV-973"]}'
+- at: 2026-12-06T22:58:40.711268+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: retry-fix
+    new: retry-fix, review-passed
+- at: 2026-12-06T22:58:51.982317+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: retry-fix, review-passed
+    new: retry-fix

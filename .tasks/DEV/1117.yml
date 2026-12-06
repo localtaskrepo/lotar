@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T21:35:17.409865+00:00
-modified: 2026-12-06T22:36:34.181017+00:00
+modified: 2026-12-06T22:51:02.243020+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-1099
   - DEV-1119
@@ -91,6 +93,9 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47710019109, on `ff90e1397c60` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-06T22:51:02.243020+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43aa24202cbfc77d49a8cc7cbc2015ddb866b87323b68b5db421ae57842b87df
 description: 'Found (DEV-1099): `lotar automation run --dry-run` in the main checkout takes 22.5 s (lotar 0.16.9, 1100 tickets). A sample shows `AutomationService::run_unblocked` -> `find_blocked_dependencies` -> `relationships::blocked_dependencies` -> `snapshot_inventory`, which parses every ticket again for each open ticket with `depends_on` (quadratic). It also runs when no rule has `on.unblocked`, since parked jobs resume from the same check. Check: `time lotar automation run --dry-run` in the lotar checkout. Done: one inventory per run, rebuilt only after the run wrote a ticket (`WriteLog`), and the dry run takes about as long as `lotar list`.'
@@ -171,3 +176,12 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-06T22:50:56.296866+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T22:51:02.243020+00:00
+  actor: automation
+  changes:
+  - field: comment_added

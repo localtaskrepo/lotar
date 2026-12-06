@@ -1,0 +1,29 @@
+title: 'Web UI phone bottom bar: no item marks the current page outside Tasks, Boards and Agents'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T22:58:21.317146+00:00
+modified: 2026-12-06T22:58:24.861163+00:00
+relationships:
+  depends_on:
+  - DEV-1059
+description: |-
+  Found in the DEV-1059 review (2026-12-06), at 390 px after the redesign.
+
+  - The phone bottom bar (`view/styles.css`, `.nav` under `@media (max-width: 900px)`) shows Tasks, Boards, Agents and More. On Insights, Sprints, Config or any other page reached through More, none of the four is marked, so the bar no longer says where you are.
+  - Fix: mark **More** as current (same inset bar and weight as `.nav__link.active`, plus `aria-current` semantics on the hidden link already exist) when the active route is not one of the primary paths (`PRIMARY_PATHS` in `view/App.vue`).
+  - Check: a unit test in `view/__tests__/App.spec.ts` that mounts `/insights` and expects More to carry the current-page state; screenshot at 390 px light and dark.
+history:
+- at: 2026-12-06T22:58:24.316706+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-06T22:58:24.861163+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked

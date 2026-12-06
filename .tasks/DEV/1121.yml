@@ -1,0 +1,48 @@
+title: Untracked test projects in lotar's own .tasks (LOTA, LTP, LTS, MCP, TEST, TP, TST)
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-06T22:47:37.499464+00:00
+modified: 2026-12-06T22:47:38.793907+00:00
+comments:
+- date: 2026-12-06T22:47:38.535903+00:00
+  author: claude
+  text: |-
+    Delete the untracked test projects LOTA, LTP, LTS, MCP, TEST, TP and TST from lotar's .tasks? Recommended: gitignored test data no one uses; DEV, the real project, stays.
+
+    Options:
+    - delete: Delete them, and find what writes them (recommended)
+    - keep: Keep them
+  question:
+    options:
+    - key: delete
+      label: Delete them, and find what writes them
+      set:
+        status: Todo
+        assignee: '@fix'
+    - key: keep
+      label: Keep them
+      set:
+        status: WontDo
+    recommended: delete
+description: 'Found by the fresh-credits session (STD-404, 2026-12-01): gitignored project folders in the main checkout''s .tasks that no one uses, TEST alone 130 files. Likely written by tests or manual runs against the real tasks dir. Done when: they are removed (on the owner''s yes) and the cause is found, so they don''t come back.'
+tags:
+- health
+history:
+- at: 2026-12-06T22:47:38.535903+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:47:38.646543+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-06T22:47:38.793907+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
