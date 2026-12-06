@@ -4945,7 +4945,7 @@ fn run_job(
         ));
         Ok(context)
     } else if let Some(record) = continued.as_ref() {
-        Ok(worktree_context_at(&tasks_dir, &record.cwd))
+        continued_worktree_context(&tasks_dir, &record.cwd, &config)
     } else {
         prepare_worktree(&tasks_dir, &ticket_id, &config)
     };
@@ -6100,6 +6100,20 @@ fn worktree_context_at(tasks_dir: &std::path::Path, dir: &std::path::Path) -> Wo
         worktree_branch: branch.filter(|branch| !branch.is_empty()),
         note: None,
     }
+}
+
+/// A continued session's place in `dir`, with a worktree's mass deletion
+/// handled as in `prepare_worktree` (DEV-1048): restored, or the job refuses
+/// to start when the branch has commits beyond main.
+fn continued_worktree_context(tasks_dir: &std::path::Path, dir: &std::path::Path, config: &ResolvedConfig) -> LoTaRResult<WorktreeContext> {
+    let mut context = worktree_context_at(tasks_dir, dir);
+    if config.agent_worktree.enabled
+        && let Some(path) = context.worktree_path.as_ref()
+        && let Some(repo_root) = resolve_repo_root(tasks_dir)
+    {
+        context.note = restore_mass_deletion(&repo_root, path)?;
+    }
+    Ok(context)
 }
 
 /// The identity variable a job's agent records comments and tickets under.
@@ -10354,6 +10368,34 @@ mod tests {
             &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "work"],
         );
         let err = restore_mass_deletion(&main, &worktree).unwrap_err().to_string();
+        assert!(err.contains("has commits beyond main"), "{err}");
+        assert_eq!(deleted_files(&worktree).unwrap().len(), MASS_DELETION + 1);
+    }
+
+    fn worktree_config() -> ResolvedConfig {
+        let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+        config.agent_worktree.enabled = true;
+        config
+    }
+
+    #[test]
+    fn a_continued_session_gets_its_worktrees_mass_deleted_files_back() {
+        let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION + 1);
+        let context = continued_worktree_context(&main.join(".tasks"), &worktree, &worktree_config()).unwrap();
+        assert!(context.note.unwrap_or_default().contains(&format!("Restored {} tracked files", MASS_DELETION + 1)));
+        assert_eq!(context.worktree_branch.as_deref(), Some("agent/T-1"));
+        assert!(deleted_files(&worktree).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_continued_session_on_a_branch_with_commits_and_a_mass_deletion_stops_the_job() {
+        let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION + 1);
+        git_ok(
+            &worktree,
+            &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "work"],
+        );
+        let Err(err) = continued_worktree_context(&main.join(".tasks"), &worktree, &worktree_config()) else { panic!("the job started") };
+        let err = err.to_string();
         assert!(err.contains("has commits beyond main"), "{err}");
         assert_eq!(deleted_files(&worktree).unwrap().len(), MASS_DELETION + 1);
     }

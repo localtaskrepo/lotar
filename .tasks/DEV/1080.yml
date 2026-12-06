@@ -1,11 +1,11 @@
 title: 'Web UI: the inbox link to a ticket in another project (STAF-61) loads nothing'
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T22:05:02.394821+00:00
-modified: 2026-12-06T22:33:26.956958+00:00
+modified: 2026-12-06T22:36:22.589034+00:00
 relationships:
   related:
   - DEV-997
@@ -60,10 +60,38 @@ comments:
   answer:
     to: 2026-12-06T21:03:44.535062+00:00
     note: We should look at all repos and decide which ones should migrate to the lotar instance. In general I would say public repos where the ticket information is relevant should keep their own task folders. Repos that are private it's up to use to decide. (answered in INBOX-2908)
+- date: 2026-12-06T22:36:11.653967+00:00
+  author: claude
+  text: |-
+    Your answer is recorded; the lotar fix is ready to merge, and opening STAF tickets moves to the one-instance plan.
+
+    - Your rule ("public repos keep their own task folders, private is up to us") is now on [STD-541](https://standards.pyxzl.net/task/STD-541), with a per-repo list: staff is private, so it goes on the instance.
+    - First step there: once a lotar release has DEV-997, the standards server also serves staff, and the STAF-61 link opens.
+    - Open point for STD-541, not here: it plans to retire lotar.pyxzl.net, but under your rule the public lotar repo keeps its own.
+    - No new lotar code this round. Commit `4a6dd8ab4` (the "not on this server" message) stays as it was.
+  report:
+    commits:
+    - hash: 4a6dd8ab4
+      what: task panel says a ticket is not on this server instead of an empty form
+    checks:
+    - command: npx vitest TaskPanel (173 tests)
+      result: passed
+      reason: earlier round
+    - command: npm run lint
+      result: passed
+      reason: earlier round
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge 4a6dd8ab4; STAF links open once STD-541's first step serves staff
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca04240aacfeef74019337510ac607062c036bd159c8a932bf6ca87073f38212
 - attachment: DEV-1080-before.1e1491ff0c5c70a4bdfd892869544edf.png
 - attachment: DEV-1080-after.85143ae1f4f2bd66bbae405f85d9bea2.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A741e67d59d75ca9de9cd46a11eb316f5bc7cdf6b3c594cfdf8d32262d25ad1a4
 description: 'Found: the owner reported 2026-12-05 (STAF-61, answer from INBOX-2802 on standards.pyxzl.net) that the link to STAF-61 in the lotar web UI inbox is broken and loads nothing. STAF lives in the staff repo (/Users/mallox/Development/staff/.tasks), served elsewhere than the inbox. Check: open INBOX-2802 in the inbox web UI, follow the STAF-61 link. Done: the link opens STAF-61 (on the server that serves the staff tickets, or the inbox shows it).'
 tags:
 - health
@@ -135,3 +163,27 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-06T22:35:21.428422+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-06T22:35:24.696506+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A741e67d59d75ca9de9cd46a11eb316f5bc7cdf6b3c594cfdf8d32262d25ad1a4
+- at: 2026-12-06T22:36:11.653967+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:36:22.589034+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

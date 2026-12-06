@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T21:35:17.409865+00:00
-modified: 2026-12-06T22:25:07.995180+00:00
+modified: 2026-12-06T22:36:34.181017+00:00
 relationships:
   related:
   - DEV-1099
@@ -58,11 +58,45 @@ comments:
     - Reran: `cargo nextest run -p lotar-tasks -p lotar-core -p lotar-agent -E 'test(relationship)|test(dependency)|test(unblock)|test(manual)|test(write_log)|test(blocked)'`: 105 passed; `rustfmt --check` on touched files, `cargo clippy -D warnings` on the 3 crates: clean; `npm ci`: ok
     - Timing (release build, main checkout `.tasks`): new `2.0 s`, installed 0.16.9 `28.9 s`, `lotar list` `0.6 s`; output `md5` identical (`f1dd1120…`)
     - Minor: still about 3× `lotar list`, while Done asked for about the same: filed [DEV-1119](https://lotar.pyxzl.net/task/DEV-1119), related
+- date: 2026-12-06T22:36:33.180270+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1117` is in `main`.
+
+    - Rebased `agent/DEV-1117` onto `main` (`3aad0387f1f0`): `ff90e1397c60`
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `ff90e1397c60`: https://github.com/localtaskrepo/lotar/actions/runs/47710019109
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1117` onto `main` (`842e6569e381`): `cbf2b1753e25`
+    - The CI run passed on `ff90e1397c60`, and the rebase onto `main` was clean: `cbf2b1753e25` landed without a new run
+    - Fast-forwarded `main` to `cbf2b1753e25`
+    - Amended the pending `.tasks` changes into the merged commit: `7008bbdb56d7`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[perf:automation-run-unblocked-inventory]`
+  report:
+    commits:
+    - hash: 842e6569e
+      what: 'DEV-1111 Automations Simulator at 390px: the Ticket ID field runs past the card''s right edge'
+    - hash: 7008bbdb5
+      what: 'DEV-1117 automation run rebuilds the whole relationship inventory once per ticket with prerequisites: 22 s dry run on the DEV backlog'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47710019109, on `ff90e1397c60` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47710019109, on `ff90e1397c60` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47710019109, on `ff90e1397c60` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43aa24202cbfc77d49a8cc7cbc2015ddb866b87323b68b5db421ae57842b87df
 description: 'Found (DEV-1099): `lotar automation run --dry-run` in the main checkout takes 22.5 s (lotar 0.16.9, 1100 tickets). A sample shows `AutomationService::run_unblocked` -> `find_blocked_dependencies` -> `relationships::blocked_dependencies` -> `snapshot_inventory`, which parses every ticket again for each open ticket with `depends_on` (quadratic). It also runs when no rule has `on.unblocked`, since parked jobs resume from the same check. Check: `time lotar automation run --dry-run` in the lotar checkout. Done: one inventory per run, rebuilt only after the run wrote a ticket (`WriteLog`), and the dry run takes about as long as `lotar list`.'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: perf:automation-run-unblocked-inventory
 history:
@@ -127,3 +161,13 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-06T22:36:33.180270+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T22:36:34.181017+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
