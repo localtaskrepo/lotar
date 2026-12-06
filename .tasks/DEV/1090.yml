@@ -5,8 +5,10 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:10:06.062085+00:00
-modified: 2026-12-06T21:25:26.559260+00:00
+modified: 2026-12-06T21:44:07.731768+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-166
   - DEV-419
@@ -68,6 +70,43 @@ comments:
     - The fix comment has no Predicts / Must not change / Check on lines (STD-390). Not needed here because no instruction or rule text changes
 
     Reran: `npm ci` ok; `npm run -s lint:agent` passed; `cargo nextest run -p lotar-lib -E 'test(/dev102_|task_noop_update|cli_noop_mutations|ci_windows_reporting|dev482_macos|build_script_checkout|dev152_retired|dev61_reference/)'` 103/103 passed (2.7 s); `npm run test:smoke:agent -- <31 changed specs>` 86/86 passed (43 s). Full suites left to the merge (DEV-797)
+- date: 2026-12-06T21:36:18.768268+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1090` is in `main`.
+
+    - Rebased `agent/DEV-1090` onto `main` (`bc82f447ffbf`): `c175025c8c3b`
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `c175025c8c3b`: https://github.com/localtaskrepo/lotar/actions/runs/47703859996
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1090` onto `main` (`7fd0a134ff50`): `77e380753f93`
+    - The CI run passed on `c175025c8c3b`, and the rebase onto `main` was clean: `77e380753f93` landed without a new run
+    - Fast-forwarded `main` to `77e380753f93`
+    - Amended the pending `.tasks` changes into the merged commit: `befa82686c9d`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9aea17a6a
+      what: DEV-1077 Merge agent holds the check lock only while a check runs, not for its whole session
+    - hash: 1d9749e63
+      what: DEV-1098 A cancelled CI merge leaves merge/<ticket> on GitHub
+    - hash: 7fd0a134f
+      what: DEV-983 A review job on dyson without the lotar CLI loses its blocking verdict, and the ticket moves on to merge
+    - hash: befa82686
+      what: 'DEV-1090 Tests: cut overlap between layers'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47703859996, on `c175025c8c3b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47703859996, on `c175025c8c3b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47703859996, on `c175025c8c3b` before a clean rebase'
+- date: 2026-12-06T21:44:07.731768+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2455d81d1af9a43605764a742448b27442043959caf39a7c03f3e6a5f9d47085
 description: |-
@@ -85,6 +124,8 @@ description: |-
   - [ ] `page.screenshot`/`locator.screenshot` calls that only write to `target/smoke-artifacts` are gone (no tool, workflow or skill reads that folder), with their now-unused imports.
   - [ ] `dev152_retired_agent_automation_test.rs` says when it can go (with the compat code it guards).
   - [ ] Hand-off: before/after times of the changed Rust test binaries and smoke files; full Rust and smoke run wall time is left to the merge under the check lock (AGENTS.md, DEV-797), with STD-619's baseline (Rust 245-285 s, smoke 150 s local) to compare. Lint and the changed tests pass.
+tags:
+- live-pending
 history:
 - at: 2026-12-06T01:10:06.787311+00:00
   actor: claude
@@ -179,3 +220,22 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-06T21:36:18.768268+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:36:19.987250+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-06T21:43:47.932577+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-06T21:44:07.731768+00:00
+  actor: automation
+  changes:
+  - field: comment_added

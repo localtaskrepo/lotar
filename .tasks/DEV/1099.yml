@@ -1,14 +1,62 @@
 title: 'automation run and status read the whole directory above the tasks dir: 30 s with a large parent'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T10:28:55.338711+00:00
-modified: 2026-12-06T21:35:18.238899+00:00
+modified: 2026-12-06T21:39:31.704839+00:00
 relationships:
   related:
   - DEV-1117
+  - DEV-1038
+comments:
+- date: 2026-12-06T21:35:33.313597+00:00
+  author: claude
+  text: |-
+    Fixed: one `automation run` now lists the tasks dir's parent once instead of once per task lookup.
+
+    - Cause: `StorageLocator::candidate_task_roots` lists the tasks dir's parent to find sibling `.tasks` folders. Every `TaskId::locate` calls it, and the run resolves moved IDs per relationship, so `$TMPDIR`'s ~570 entries were listed thousands of times.
+    - Fix: `TaskRootsMemo` in `crates/lotar-core/src/storage/locator.rs`, a thread-local memo opened by `AutomationService::run_manual` for the run. Outside a run, lookups are unchanged. A 1 s time-based cache broke 2 tests that add a sibling `.tasks` right after a lookup, so I didn't use one.
+    - Test: `an_open_memo_lists_the_parent_once` counts the parent listings. It fails without the memo (101 listings) and passes with it (1).
+    - Measured, tasks dir right in `$TMPDIR`: `automation run --dry-run` went from 38 s to 21 s. `status` went from 0.34 s to 0.15 s; it doesn't open the memo, so this drop is noise or caching, not the fix. A parent with 600 plain entries took 0.02 s even before the fix.
+    - Remaining 21 s: a sibling `$TMPDIR/tmp.F1Ok4KHap4/.tasks` holds a 1103-ticket DEV copy. By design it joins the workspace, and `run_unblocked` re-parses every ticket per open ticket with prerequisites. The real backlog's dry run takes 22.5 s from this alone. Filed as DEV-1117.
+    - `relationships add` stays at 1 s: it reads the sibling's 1103 tickets once (workspace size, by design).
+    - Instructions: no durable finding.
+  report:
+    commits:
+    - hash: b815ef104
+      what: memo the tasks dir's parent listing for one automation run
+    checks:
+    - command: cargo nextest run -p lotar-core -p lotar-tasks -p lotar-agent --lib
+      result: passed
+      reason: 817 of 818; the failure is DEV-1103 (check lock held), also fails alone, unrelated
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev56|nested_workspace|monorepo|storage_path_safety|dev386|relationship|dev15|automation/)'
+      result: passed
+      reason: 200 tests
+    - command: npm run lint
+      result: passed
+    - command: time lotar --tasks-dir TMPDIR/x automation run --dry-run
+      result: passed
+      reason: 38 s -> 21 s; the rest is DEV-1117
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge. DEV-1117 covers the remaining 21 s
+- date: 2026-12-06T21:39:23.036034+00:00
+  author: claude
+  text: |-
+    Review: passed. Small, safe change: one `automation run` lists the tasks dir's parent once, with a test that fails without it.
+
+    - Read: `b815ef104` (`crates/lotar-core/src/storage/locator.rs`, `crates/lotar-agent/src/services/automation_service.rs`), the fix comment, DEV-1117, and the recent main commits to both files (DEV-1038 and others; nothing the memo depends on).
+    - `TaskRootsMemo` is thread-local and only the first `open()` clears it. It covers only `run_manual`, and a run never creates a sibling `.tasks` folder, so a stale listing can't hide one. Lookups outside a run work as before.
+    - Test `an_open_memo_lists_the_parent_once`: `cargo nextest run -p lotar-core an_open_memo` passed. Without the memo it counts 101 listings, not 1. The listing counter is a process-wide static, which is safe because nextest runs each test in its own process.
+    - Timed the real DEV backlog with `automation run --dry-run`:
+      - In `$TMPDIR`: 26.3 s with the installed 0.16.9 release, 22.1 s with the branch's debug build.
+      - In an empty parent: 27.4 s and 20.9 s.
+      - The remaining time is DEV-1117's repeated inventory, filed as a related ticket. The parent no longer adds measurable time.
+    - Not reproduced: the ticket's 6-ticket case took 0.02 s in `$TMPDIR` with both binaries, so the original 30 s has no before/after number from me.
+    - `npm ci` passed. No stray files. Nothing new filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A671cacb57a4e32d4cd0a15dab7d25a1859d56ee6b44773baf7371418db52dc6b
 description: 'Found (STD-635, standards): with --tasks-dir directly in macOS''s $TMPDIR (570 entries, 4.1 GB), ''lotar automation run --dry-run'' on 6 tickets took 30.0 s, ''status'' 2.4 s, ''task relationships add'' 1.0 s, ''add'' 0.3 s; the same tickets in an empty parent: 0.0 to 0.1 s each (lotar 0.16.8). Under load 25 one call passed 120 s. Check: time ''lotar --tasks-dir <TMPDIR>/x automation run --dry-run'' against an empty parent. Done: the run''s time doesn''t grow with the parent directory''s size, or it reads only what it needs (git root, config).'
@@ -38,3 +86,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1117"]}'
+- at: 2026-12-06T21:35:33.313597+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:35:52.092420+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:39:23.036034+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:39:23.572047+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1038"]}'
+- at: 2026-12-06T21:39:24.219367+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-06T21:39:31.704839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

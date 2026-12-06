@@ -29,7 +29,13 @@
           Always show open questions
         </label>
       </TaskPanelActivityFilter>
-      <p v-if="progress.total >= 2" class="task-panel__question-progress" data-testid="question-progress">
+      <p
+        v-if="progress.total >= 2"
+        class="task-panel__question-progress"
+        data-testid="question-progress"
+        role="status"
+        aria-live="polite"
+      >
         <IconGlyph name="help" />
         {{ progress.answered }} of {{ progress.total }} questions answered
       </p>

@@ -3,9 +3,9 @@ status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T10:40:55.888353+00:00
-modified: 2026-12-06T17:03:22.250709+00:00
+modified: 2026-12-06T21:45:35.889727+00:00
 relationships:
   related:
   - DEV-138
@@ -17,15 +17,69 @@ comments:
 - date: 2026-12-06T17:03:22.250709+00:00
   author: automation
   text: The merge agent's job job-20261206T170308.032Z-114 failed (lotar agent logs job-20261206T170308.032Z-114); the fix agent retries it on branch agent/DEV-1056.
+- date: 2026-12-06T21:40:56.186171+00:00
+  author: claude
+  text: |-
+    Tests added; they found the `unreadable` config path was dead, now fixed.
+
+    - DEV-138 had landed on main; fast-forwarded `agent/DEV-1056` onto it (no earlier commits of this ticket).
+    - **Bug:** with a chmod 000 config, `verify` exited 2 ("Relationship check could not run") and dropped the `config/unreadable` finding. `docs/help/verify.md` lists an unreadable config as a blocking `config` finding, like an unparsable one.
+    - **Fix** (`crates/lotar-lib/src/services/verify_service.rs`): a relationship check that can't run is now a blocking `relationships/unavailable` finding, so the run exits 1 and still shows `config/unreadable`. Exit 2 stays for no tasks dir, `--staged` outside Git, Git failing. Docs exit-code row and relationships row updated to match.
+    - **Tests** (`crates/lotar-lib/tests/dev138_verify_test.rs`): unreadable global config, project config, task file (working tree); the same unreadable on disk but fine in the index pass `--staged`; partially staged `lib.rs` both ways (TODO staged only / working tree only), with index, config, HEAD, stash, status unchanged.
+    - Unix only; the permission tests return early when chmod 000 doesn't stop reads (root).
+    - Note: a working-tree run still leaves the relationship check's lock files (`.tasks/@sprints/.sprint.lock`, `.tasks/VT/.task.lock`), as the existing DEV-138 test allows.
+    - Diff over 20 lines: no `small-diff` tag.
+  report:
+    commits:
+    - hash: 43cc90102
+      what: tests for unreadable config/task and partially staged source; a relationship check that can't run is a finding
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev138_verify_test::/)'
+      result: passed
+      reason: 16 of 16
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-06T21:45:29.548937+00:00
+  author: claude
+  text: |-
+    Review: passed. The tests cover all of "Done when", and the fix is proven by tests that fail without it.
+
+    - Read: `43cc90102` (diff in `verify_service.rs`, `dev138_verify_test.rs`, `docs/help/verify.md`), the ticket and fix comment, DEV-138's commits on these files (`ca6442435`, `49f206e86`).
+    - Fix: when the relationship check can't run, it now gives a blocking `relationships/unavailable` finding instead of exit 2. In `--staged` mode its message also goes through `unsnapshot`, so a failure HEAD already has stays pre-existing. The docs' exit-code and `relationships` rows match the code.
+    - Reran `npm ci` (ok), `cargo nextest run --workspace -E 'test(/dev138_verify/)'`: 16/16 passed, and `npm run lint` passed.
+    - Failed before the fix: in a scratch worktree with main's `verify_service.rs`, `unreadable_global_config_blocks`, `unreadable_project_config_blocks` and `staged_reads_the_index_not_unreadable_files_on_disk` fail (13/16). Scratch copy removed.
+    - Note: these tests run the `lotar` binary. `-p lotar-lib` alone doesn't rebuild it, so the tests run a stale binary and can pass falsely. Build the workspace (`common::workspace_bin` already says so).
+    - No minor findings filed, and no stray files.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A50f84ad0f13036d15bfb171a93f03a67e6bbae298c9401f93729ab212dca64ff
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c9d4b12845588ebd2d36a452257701360e66ca4831873a5933b24002b06488d
 description: |-
   Found in the review of DEV-138. Its ticket asks to test "unreadable" inputs and "partially staged files", but `crates/lotar-lib/tests/dev138_verify_test.rs` only covers:
 
   - a corrupt (unparsable) task and global config, not a file the process can't read (the `unreadable` code paths in `crates/lotar-lib/src/services/verify_service.rs` `config_findings` are untested)
-  - a partially staged task file, not a partially staged source file whose staged part has a TODO the working tree removed (or the reverse)
+  - a partially staged source file whose staged part has a TODO the working tree removed (or the reverse)
 
-  Done when: tests cover both, `--staged` and working tree.
+  The test showed the `unreadable` path was dead: the relationship check then failed and `verify` exited 2, dropping the config finding. `docs/help/verify.md` lists "a config file that can't be read or parsed" as a blocking `config` finding, so it now behaves like an unparsable config.
+
+  ## Done when
+
+  Tests in `crates/lotar-lib/tests/dev138_verify_test.rs`, Unix only (permissions); a test returns early when the process can still read a chmod 000 file (root).
+
+  - [ ] Working tree: an unreadable global `.tasks/config.yml` gives a blocking `config/unreadable` at `global`, exit 1 (was exit 2)
+  - [ ] Working tree: an unreadable project `.tasks/VT/config.yml` gives a blocking `config/unreadable` at `VT`, exit 1 (was exit 2)
+  - [ ] A relationship check that can't run is a blocking `relationships/unavailable` finding, not exit 2; exit 2 stays for no tasks directory, `--staged` outside Git, Git failing or the snapshot not written (`docs/help/verify.md` says so)
+  - [ ] Working tree: an unreadable task file makes the relationship check `incomplete` (blocking), exit 1
+  - [ ] `--staged`: the same files unreadable on disk but fine in the index pass (exit 0, no findings)
+  - [ ] Partially staged source: TODO staged, removed in the working tree -> `--staged` reports `scan/untracked_todo` at `lib.rs:2`, working tree none
+  - [ ] The reverse: TODO only in the working tree -> working tree reports it, `--staged` doesn't
+  - [ ] Index, Git config, HEAD, stash and status unchanged by every `--staged` run
 tags:
 - merge-retried
 history:
@@ -85,3 +139,118 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T21:35:38.475355+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-06T21:35:44.361703+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c9d4b12845588ebd2d36a452257701360e66ca4831873a5933b24002b06488d
+- at: 2026-12-06T21:36:16.302386+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found in the review of DEV-138. Its ticket asks to test "unreadable" inputs and "partially staged files", but `crates/lotar-lib/tests/dev138_verify_test.rs` only covers:
+
+      - a corrupt (unparsable) task and global config, not a file the process can't read (the `unreadable` code paths in `crates/lotar-lib/src/services/verify_service.rs` `config_findings` are untested)
+      - a partially staged task file, not a partially staged source file whose staged part has a TODO the working tree removed (or the reverse)
+
+      Done when: tests cover both, `--staged` and working tree.
+    new: |-
+      Found in the review of DEV-138. Its ticket asks to test "unreadable" inputs and "partially staged files", but `crates/lotar-lib/tests/dev138_verify_test.rs` only covers:
+
+      - a corrupt (unparsable) task and global config, not a file the process can't read (the `unreadable` code paths in `crates/lotar-lib/src/services/verify_service.rs` `config_findings` are untested)
+      - a partially staged task file, not a partially staged source file whose staged part has a TODO the working tree removed (or the reverse)
+
+      ## Done when
+
+      Tests only, in `crates/lotar-lib/tests/dev138_verify_test.rs`; no behaviour change. Unix only (permissions); a test skips when the process can still read a chmod 000 file (root).
+
+      - [ ] Working tree: an unreadable global `.tasks/config.yml` gives a blocking `config/unreadable` at `global`, exit 1
+      - [ ] Working tree: an unreadable project `.tasks/VT/config.yml` gives a blocking `config/unreadable` at `VT`, exit 1
+      - [ ] Working tree: an unreadable task file makes the relationship check `incomplete` (blocking), exit 1
+      - [ ] `--staged`: the same files unreadable on disk but readable in the index pass (exit 0): staged mode reads the index, not the disk
+      - [ ] Partially staged source: TODO staged, removed in the working tree -> `--staged` reports `scan/untracked_todo` at `file:line`, working tree reports none for it
+      - [ ] The reverse: TODO only in the working tree -> working tree reports it, `--staged` doesn't
+      - [ ] Index, Git config, HEAD, stash and status unchanged by every `--staged` run
+- at: 2026-12-06T21:40:47.315045+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found in the review of DEV-138. Its ticket asks to test "unreadable" inputs and "partially staged files", but `crates/lotar-lib/tests/dev138_verify_test.rs` only covers:
+
+      - a corrupt (unparsable) task and global config, not a file the process can't read (the `unreadable` code paths in `crates/lotar-lib/src/services/verify_service.rs` `config_findings` are untested)
+      - a partially staged task file, not a partially staged source file whose staged part has a TODO the working tree removed (or the reverse)
+
+      ## Done when
+
+      Tests only, in `crates/lotar-lib/tests/dev138_verify_test.rs`; no behaviour change. Unix only (permissions); a test skips when the process can still read a chmod 000 file (root).
+
+      - [ ] Working tree: an unreadable global `.tasks/config.yml` gives a blocking `config/unreadable` at `global`, exit 1
+      - [ ] Working tree: an unreadable project `.tasks/VT/config.yml` gives a blocking `config/unreadable` at `VT`, exit 1
+      - [ ] Working tree: an unreadable task file makes the relationship check `incomplete` (blocking), exit 1
+      - [ ] `--staged`: the same files unreadable on disk but readable in the index pass (exit 0): staged mode reads the index, not the disk
+      - [ ] Partially staged source: TODO staged, removed in the working tree -> `--staged` reports `scan/untracked_todo` at `file:line`, working tree reports none for it
+      - [ ] The reverse: TODO only in the working tree -> working tree reports it, `--staged` doesn't
+      - [ ] Index, Git config, HEAD, stash and status unchanged by every `--staged` run
+    new: |-
+      Found in the review of DEV-138. Its ticket asks to test "unreadable" inputs and "partially staged files", but `crates/lotar-lib/tests/dev138_verify_test.rs` only covers:
+
+      - a corrupt (unparsable) task and global config, not a file the process can't read (the `unreadable` code paths in `crates/lotar-lib/src/services/verify_service.rs` `config_findings` are untested)
+      - a partially staged source file whose staged part has a TODO the working tree removed (or the reverse)
+
+      The test showed the `unreadable` path was dead: the relationship check then failed and `verify` exited 2, dropping the config finding. `docs/help/verify.md` lists "a config file that can't be read or parsed" as a blocking `config` finding, so it now behaves like an unparsable config.
+
+      ## Done when
+
+      Tests in `crates/lotar-lib/tests/dev138_verify_test.rs`, Unix only (permissions); a test returns early when the process can still read a chmod 000 file (root).
+
+      - [ ] Working tree: an unreadable global `.tasks/config.yml` gives a blocking `config/unreadable` at `global`, exit 1 (was exit 2)
+      - [ ] Working tree: an unreadable project `.tasks/VT/config.yml` gives a blocking `config/unreadable` at `VT`, exit 1 (was exit 2)
+      - [ ] A relationship check that can't run is a blocking `relationships/unavailable` finding, not exit 2; exit 2 stays for no tasks directory, `--staged` outside Git, Git failing or the snapshot not written (`docs/help/verify.md` says so)
+      - [ ] Working tree: an unreadable task file makes the relationship check `incomplete` (blocking), exit 1
+      - [ ] `--staged`: the same files unreadable on disk but fine in the index pass (exit 0, no findings)
+      - [ ] Partially staged source: TODO staged, removed in the working tree -> `--staged` reports `scan/untracked_todo` at `lib.rs:2`, working tree none
+      - [ ] The reverse: TODO only in the working tree -> working tree reports it, `--staged` doesn't
+      - [ ] Index, Git config, HEAD, stash and status unchanged by every `--staged` run
+- at: 2026-12-06T21:40:56.186171+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:41:09.760930+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:45:29.548937+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:45:30.158731+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: merge-retried
+    new: merge-retried, review-passed
+- at: 2026-12-06T21:45:35.889727+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: merge-retried, review-passed
+    new: merge-retried

@@ -125,3 +125,33 @@ describe('TaskPanelCommentsTab (DEV-809)', () => {
         expect(wrapper.emitted('delete')).toEqual([[1]])
     })
 })
+
+describe('TaskPanelCommentsTab (DEV-1055)', () => {
+    it('announces the question count politely, and the new count after an answer', async () => {
+        const first: TaskComment = {
+            date: '2026-12-01',
+            text: 'One?',
+            question: { options: [{ key: 'y', label: 'Yes' }] },
+        }
+        const second: TaskComment = {
+            date: '2026-12-02',
+            text: 'Two?',
+            question: { options: [{ key: 'y', label: 'Yes' }] },
+        }
+        const wrapper = mountTab([first, second])
+        const line = wrapper.get('[data-testid="question-progress"]')
+        expect(line.attributes('aria-live')).toBe('polite')
+        expect(line.attributes('role')).toBe('status')
+        expect(line.text()).toBe('0 of 2 questions answered')
+        await wrapper.setProps({
+            task: {
+                comments: [
+                    first,
+                    second,
+                    { date: '2026-12-03', text: 'Answer: y', answer: { to: first.date, choice: ['y'] } },
+                ],
+            },
+        })
+        expect(wrapper.get('[data-testid="question-progress"]').text()).toBe('1 of 2 questions answered')
+    })
+})

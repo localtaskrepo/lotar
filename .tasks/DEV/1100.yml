@@ -1,14 +1,54 @@
 title: config set creates a missing project named by default.project
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-06T17:02:54.919494+00:00
-modified: 2026-12-06T21:32:19.414715+00:00
+modified: 2026-12-06T21:37:44.580891+00:00
 relationships:
   related:
   - DEV-1049
+comments:
+- date: 2026-12-06T21:35:37.751677+00:00
+  author: claude
+  text: |-
+    `config set` now refuses a default project without a folder, like an unknown `--project`.
+
+    - Fix: `crates/lotar-lib/src/cli/handlers/config/set.rs` checks the `default.project` folder exists; error: `Default project 'QQQ' not found. Hint: create it first with 'lotar config init --project QQQ'.`
+    - Test: `config_set_on_a_missing_default_project_fails_and_writes_nothing` in `dev1049_no_stray_project_config_test.rs` (failed before the fix)
+    - Two tests in `config_advanced_features_test.rs` relied on the old auto-create; they now run `config init --project DEMO` first
+    - Doc line in `docs/help/config.md` updated
+  report:
+    commits:
+    - hash: 53745fca0
+      what: refuse config set on a default project without a folder
+    checks:
+    - command: cargo nextest run -p lotar-lib -E 'test(dev1049) | test(config_set) | test(dev71) | test(config)'
+      result: passed
+      reason: 295 tests
+    - command: ticket check in scratch repo (STD only, default.project QQQ)
+      result: passed
+      reason: exit 1 with hint, .tasks unchanged
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-06T21:37:37.095212+00:00
+  author: claude
+  text: |-
+    Review: passed. `config set` refuses a missing `default.project` like an unknown `--project` and writes nothing.
+
+    - Read: `53745fca0` (the only commit on `main..HEAD`), the ticket, DEV-1049 and its commit `0ca9f32e4`, AGENTS.md
+    - `set.rs:60-66`: the new check runs only when no `--project` is given. It reuses `project_folder_exists`, the same check DEV-1049 added for `--project`. The `--global` path and prefix auto-detection are unchanged.
+    - Ticket check in a scratch repo with only STD and `default.project: QQQ`: the branch build exits 1 with the "create it first" hint, and `.tasks` is unchanged. The installed `/opt/homebrew` build exits 0 and creates `.tasks/QQQ/config.yml`, so the bug is real and fixed.
+    - New test `config_set_on_a_missing_default_project_fails_and_writes_nothing` checks the fix. I didn't rerun it on the old code; the installed build shows that old behavior.
+    - Changes to the two tests in `config_advanced_features_test.rs` are needed: they used the old auto-create. Smoke callers (`ui.noop-mutations`, `ui.panel-persistence`) pass `-p` and already run `config init`, so they're unaffected.
+    - `docs/help/config.md` line matches the behavior.
+    - Reran: `npm ci` (ok), `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1049|config_advanced_features|config_set/)'` (65 passed), `rustfmt --check` and `prettier --check` on changed files, `cargo clippy -p lotar-lib --all-targets -D warnings` (clean)
+    - No UI change, no stray files, no owner decisions touched. Findings: none.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5442dd85fd5099b1d50cd9d6ab916c85d655371a1fccbef15f9f0617c0806703
 description: |-
@@ -41,3 +81,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5442dd85fd5099b1d50cd9d6ab916c85d655371a1fccbef15f9f0617c0806703
+- at: 2026-12-06T21:35:37.751677+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:35:51.442627+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-06T21:37:37.095212+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:37:38.061884+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-06T21:37:44.580891+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
