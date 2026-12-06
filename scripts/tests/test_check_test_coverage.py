@@ -203,6 +203,25 @@ class ManifestSchema(unittest.TestCase):
         expected, _ = self.parse(manifest_json({"demo": ok}))
         self.assertEqual(expected, {})
 
+    def test_accepts_every_nextest_suite_status(self):
+        # nextest-metadata RustTestSuiteStatusSummary (same from 0.9.145 to 0.9.152): a binary the
+        # profile's default-filter excludes (DEV-1086's performance_test) is
+        # listed as skipped-default-filter with no testcases (DEV-1102).
+        for status in ("listed", "skipped", "skipped-default-filter"):
+            with self.subTest(status=status):
+                ok = suite("demo::perf_test", binary="perf_test", kind="test", status=status)
+                expected, _ = self.parse(manifest_json({"demo::perf_test": ok}))
+                self.assertEqual(expected, {})
+
+    def test_rejects_selected_test_in_default_filter_skipped_suite(self):
+        bad = suite(
+            "demo", binary="demo", status="skipped-default-filter", cases={"alpha": selected()}
+        )
+        with self.assertRaisesRegex(
+            ctc.CoverageError, "unexpected status 'skipped-default-filter'"
+        ):
+            self.parse(manifest_json({"demo": bad}))
+
     def test_rejects_duplicate_canonical_suite_identities(self):
         # Two suite keys cannot share one canonical binary id: the second
         # entry's key disagrees with the authoritative binary-id it repeats,
@@ -628,6 +647,23 @@ class EndToEnd(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = Path(tmp) / "manifest.json"
             manifest.write_text(manifest_json(dict(VALID_SUITES)), encoding="utf-8")
+            junit = Path(tmp) / "junit.xml"
+            junit.write_text(VALID_JUNIT, encoding="utf-8")
+            self.assertEqual(ctc.run_check(str(manifest), str(junit), "x"), 0)
+
+    def test_default_filter_skipped_suite_exit_zero(self):
+        # The QA failure of DEV-1102: a binary skipped by the default filter
+        # sits beside the selected suites and its tests are not in the report.
+        suites = dict(VALID_SUITES)
+        suites["demo::performance_test"] = suite(
+            "demo::performance_test",
+            binary="performance_test",
+            kind="test",
+            status="skipped-default-filter",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.json"
+            manifest.write_text(manifest_json(suites), encoding="utf-8")
             junit = Path(tmp) / "junit.xml"
             junit.write_text(VALID_JUNIT, encoding="utf-8")
             self.assertEqual(ctc.run_check(str(manifest), str(junit), "x"), 0)

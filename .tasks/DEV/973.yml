@@ -5,15 +5,17 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T19:02:44.759737+00:00
-modified: 2026-12-06T18:54:24.134901+00:00
+modified: 2026-12-06T19:03:46.114132+00:00
 relationships:
   depends_on:
   - DEV-988
+  - DEV-1072
   related:
   - DEV-950
   - DEV-972
   - DEV-995
   - DEV-1055
+  - DEV-949
 comments:
 - date: 2026-12-01T19:07:49.522578+00:00
   author: claude
@@ -2966,6 +2968,32 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-06T19:00:59.503187+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed. The smoke failure was the test, not the feature.
+
+    - Cause: main's DEV-949 skips a question identical to one still open, so the DEV-973 smoke test's repeated `Rework or close?` posted only 3 comments and `--delete 5` failed
+    - Fix: `ask()` in `smoke/tests/ui.question-comments.smoke.spec.ts` takes the question text; the test asks three different questions. Squashed into the feature commit
+    - Rebased onto `b44b52e92`, `npm ci`, then all three checks passed (smoke 422/422)
+    - Main then moved to `04d777fa8` (STD-647, only `.tasks/DEV/automation.yml`): rebased again without rerunning checks, since code and lockfile were unchanged
+    - Fast-forwarded main to `5c7b66e44`; the main checkout's `.tasks` changes amended in; pushed. `lotar trust --status`: Trusted
+  report:
+    commits:
+    - hash: '976575076'
+      what: 'Web UI: show N of M questions answered (smoke test fixed for DEV-949)'
+    - hash: 5c7b66e44
+      what: changes left on dyson, plus the main checkout's .tasks
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-12-06T19:03:46.114132+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1072 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e5dd921eebf1d9ec27ceb2a73cb6527e0764b0374f0244efabe5be5577b5bab
 - attachment: dev973-before-light-1440.ddf79adecd0cdddb2ec26b53335e0db1.png
@@ -2988,7 +3016,7 @@ description: |-
   - [ ] Unit test in `view/__tests__/questions.spec.ts`, a smoke test, and a browser check with before/after screenshots.
 tags:
 - ui
-- review-returned
+- live-pending
 history:
 - at: 2026-12-01T19:02:46.033698+00:00
   actor: claude
@@ -6442,6 +6470,30 @@ history:
     old: '@review-after-claude'
     new: '@merge'
 - at: 2026-12-06T18:54:24.134901+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:00:59.503187+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:01:00.019195+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-949"]}'
+- at: 2026-12-06T19:01:07.785719+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, review-returned
+    new: ui, live-pending
+- at: 2026-12-06T19:03:42.711061+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1072"]}'
+- at: 2026-12-06T19:03:46.114132+00:00
   actor: automation
   changes:
   - field: comment_added

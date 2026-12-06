@@ -1,14 +1,14 @@
 title: Document when a merge agent releases the check lock
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: codex
-assignee: mallox
 created: 2026-12-01T19:25:26.294693+00:00
-modified: 2026-12-06T18:52:28.740321+00:00
+modified: 2026-12-06T19:07:07.905596+00:00
 relationships:
   depends_on:
   - DEV-967
+  - standards:STD-649
   related:
   - DEV-967
   - DEV-867
@@ -68,6 +68,20 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:05:32.016576+00:00
+  author: triage
+  text: |-
+    Waits for standards:STD-649: the review passed, but the verdict never reached the ticket.
+
+    - Last review job `job-20261206T185216.768Z-137` on dyson: review result was "passed" (`f14c00069` matches `run_job` and `resume_session_to_end`), but `lotar` is missing on dyson, so no `review-passed` tag
+    - That is infrastructure, not the work (owner 2026-11-15, `docs/decisions/2026-11-15-inbox-triage.md`); STD-649 is the open fix
+    - Continues when STD-649 is done ("Prerequisites done")
+- date: 2026-12-06T19:06:05.086785+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-649. It starts once they are done.'
+- date: 2026-12-06T19:06:20.090119+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-976 yet. DEV-976 waits for standards:STD-649.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A876e871a1c42150c2383aa5c93b1bd4b038e75454b1539b1d42392ecaf3b76b3
 description: 'Found during review of DEV-967: `docs/help/agent.md:526` and `:527` say normal and resumed merge agents hold the check lock until the job ends. DEV-967 releases it after the run and host hand-back, before end rules. Once DEV-967 lands, update both bullets. Check the contract against `run_job` and `resume_session_to_end` in `agent_job_service.rs`, keeping the hand-off and takeover guarantees.'
@@ -178,3 +192,37 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:04:44.643145+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-649"]}'
+- at: 2026-12-06T19:04:48.336286+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-06T19:05:32.016576+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:05:58.901459+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:06:05.086785+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:06:20.090119+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:07:07.905596+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'

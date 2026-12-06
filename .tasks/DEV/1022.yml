@@ -1,12 +1,13 @@
 title: Jobs snapshots use takeover and stall notes as last_message
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: codex
-assignee: mallox
 created: 2026-12-03T12:45:40.401441+00:00
-modified: 2026-12-06T18:50:38.580152+00:00
+modified: 2026-12-06T19:04:23.880932+00:00
 relationships:
+  depends_on:
+  - standards:STD-649
   related:
   - DEV-1013
   - DEV-789
@@ -63,6 +64,20 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:03:49.207332+00:00
+  author: triage
+  text: |-
+    Waits for STD-649: the review passed, but the dyson job couldn't record its verdict.
+
+    - Job `job-20261206T185006.168Z-134` reviewed `52d2b745a`: both Done-when items met, tests, clippy and rustfmt passed.
+    - It ran `/opt/homebrew/opt/lotar/bin/lotar`, which doesn't exist on dyson, so no `review-passed` tag. STD-603 was meant to fix that.
+    - Continues when STD-649 is done ("Prerequisites done").
+- date: 2026-12-06T19:03:58.176660+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: standards:STD-649. It starts once they are done.'
+- date: 2026-12-06T19:04:03.661237+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1022 yet. DEV-1022 waits for standards:STD-649.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
 description: |-
@@ -146,3 +161,37 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:03:15.430620+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-649"]}'
+- at: 2026-12-06T19:03:21.213402+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-06T19:03:49.207332+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:03:55.154887+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:03:58.176660+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:04:03.661237+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:04:23.880932+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'

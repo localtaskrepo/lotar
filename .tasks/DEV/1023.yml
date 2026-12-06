@@ -1,11 +1,11 @@
 title: Document relationship history compaction in repair API schemas
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Feature
 reporter: codex
 assignee: mallox
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-06T18:52:51.528081+00:00
+modified: 2026-12-06T19:08:38.182593+00:00
 relationships:
   related:
   - DEV-1001
@@ -167,3 +167,9 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:08:38.182593+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked

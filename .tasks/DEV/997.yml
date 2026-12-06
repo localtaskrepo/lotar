@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-05T22:23:28.257521+00:00
+modified: 2026-12-06T19:01:53.877127+00:00
 relationships:
   blocks:
   - DEV-1005
@@ -584,6 +584,12 @@ comments:
       result: not_run
       reason: local macOS review
     next: 'Merge agent: rebase onto main and run the merge checks'
+- date: 2026-12-06T19:01:53.877127+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-997` onto `main` conflicts in `.config/nextest.toml`, `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_queue_service.rs`, `crates/lotar-lib/src/routes/jobs.rs`, `crates/lotar-tasks/src/services/relationships.rs`; lotar aborted the rebase, `agent/DEV-997` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - code: crates/lotar-core/src/storage/locator.rs#14-39
 - file: crates/lotar-lib/src/web_server.rs
@@ -1492,3 +1498,7 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
+- at: 2026-12-06T19:01:53.877127+00:00
+  actor: automation
+  changes:
+  - field: comment_added

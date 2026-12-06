@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Low
 type: Bug
 reporter: mallox
-assignee: mallox
+assignee: '@fix'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-06T18:51:30.149702+00:00
+modified: 2026-12-06T19:03:40.919100+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1439,6 +1439,17 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:03:13.033427+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended without a verdict; its text finds only missing before/after screenshots (light and dark at 1920, 1440, 390 px), no code change.
+  answer:
+    to: 2026-12-06T18:51:30.149702+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended without a verdict; its text finds only missing before/after screenshots (light and dark at 1920, 1440, 390 px), no code change.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaefe3355e4ac1d973bed286fd611593efe8c1af8e0acdcf92900ae885806bde4
 - attachment: DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
@@ -1447,6 +1458,7 @@ references:
 description: 'When you try to configure the board view and have a lot of columns, there is no easy way to scroll to the right with a normal mouse to manage the states at the right of the board. '
 tags:
 - ui
+- retry-fix
 history:
 - at: 2026-12-01T16:15:49.462879+00:00
   actor: claude
@@ -2985,3 +2997,19 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:03:13.033427+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:03:13.033634+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:03:40.919100+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ui
+    new: ui, retry-fix

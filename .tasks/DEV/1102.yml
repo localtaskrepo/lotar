@@ -1,19 +1,30 @@
 title: 'Main''s QA is red since 3d3165e8f: check-test-coverage.py rejects nextest''s skipped-default-filter suite status'
-status: Todo
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T18:50:33.408331+00:00
-modified: 2026-12-06T18:57:36.329040+00:00
+modified: 2026-12-06T19:06:10.517576+00:00
 relationships:
   related:
   - DEV-1072
   - DEV-1086
+  - DEV-1103
 comments:
 - date: 2026-12-06T18:57:36.329040+00:00
   author: claude
   text: 'Taken out of the queue (owner 2026-12-06, "Fix it outside"): a T3 child thread fixes it in its own worktree, failing test first, a second agent reviews it, then the chief of staff merges it and the v0.16.9 release (DEV-1072) continues from tagging.'
+- date: 2026-12-06T19:06:07.060938+00:00
+  author: claude
+  text: |-
+    Fixed on branch DEV-1102, commit b51408bbc (worktree ~/.t3/worktrees/lotar/DEV-1102), not merged: waits for the independent review, then the chief of staff merges.
+    - Change: scripts/check-test-coverage.py knows nextest-metadata 0.9.145's three suite statuses (listed, skipped, skipped-default-filter, checked in nextest's source). Unknown statuses still fail, and a selected test in a non-listed suite still fails.
+    - Tests (scripts/tests/test_check_test_coverage.py): test_accepts_every_nextest_suite_status, test_rejects_selected_test_in_default_filter_skipped_suite, and EndToEnd.test_default_filter_skipped_suite_exit_zero. All three failed on main's script and pass now (50/50).
+    - Checks run in the worktree: the QA Rust step `cargo nextest run --cargo-profile ci --all-features --lib --bins --tests` passed (2902 tests), then `--self-test`, then the manifest list and the coverage check: 'OK: 2902 selected tests across 11 binaries'. main's script fails on the same manifest with the QA error. `npm run lint`, test:release, test:hooks and test:seed passed.
+    - Not run: test:ui and `npm run smoke`. Both take the machine's check lock, which the QIS-261 merge agent has held since 16:48 UTC with 14 runs queued. Neither touches the Python script.
+    - Found on the way: a queue test fails locally while the real check lock is held, so I ran the full suite on a private LOTAR_CHECK_LOCK_PORT. Filed as DEV-1103. CI isn't affected.
+    - Still to do after the merge: a green QA run on main.
 description: |-
   Found 2026-12-06 by the DEV-1072 (Release v0.16.9) release run: QA 47686634827 on b44b52e92, job Rust Quality Checks, step 'Enforce full-suite coverage (manifest vs JUnit)':
   `[linux full suite] FAIL: unknown manifest schema: suite 'lotar-lib::performance_test' has unrecognized status 'skipped-default-filter' (known: ['listed', 'skipped'])`
@@ -37,3 +48,18 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-06T19:02:46.485870+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1103"]}'
+- at: 2026-12-06T19:06:07.060938+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:06:10.517576+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress

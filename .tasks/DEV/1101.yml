@@ -1,20 +1,100 @@
 title: 'Provider gate: an agent host''s jobs count against its own limit, not the machine-wide cap'
-status: Todo
+status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-06T18:33:05.714038+00:00
-modified: 2026-12-06T18:33:07.638735+00:00
+modified: 2026-12-06T19:08:35.028659+00:00
 relationships:
   related:
   - DEV-1076
+  - DEV-1085
+comments:
+- date: 2026-12-06T19:01:24.575893+00:00
+  author: automation
+  text: The fix agent's job job-20261206T190108.647Z-146 failed (lotar agent logs job-20261206T190108.647Z-146); @fix-retry retries it on branch agent/DEV-1101.
+- date: 2026-12-06T19:01:36.579543+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261206T190126.395Z-147 failed again (lotar agent logs job-20261206T190126.395Z-147). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable (recommended)
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-06T19:08:35.028659+00:00
+  author: claude
+  text: |-
+    Done: jobs on an agent host count against its `max_jobs`, not `agent.provider_gate.max_parallel_jobs`. A full gate on the Mac now sends jobs to a host with room.
+
+    - `provider_gate.rs` `running_jobs`: leaves out jobs whose record has `host`, and jobs back from their host that haven't claimed a Mac slot yet (`.macwait`). `own_providers` leaves out this process's host jobs.
+    - Queue worker `dequeue_startable`: a full provider no longer stops the entry. It goes to the profile's host and reserves no Mac ledger slot. The listing says `waiting for a free claude slot (…); dyson: 2 of max_jobs 2 running`.
+    - `lotar serve` start and its in-process queue: same rule, through the new `host_or`. A host job's ledger reservation is released.
+    - A job back from its host now also waits for a free provider slot on the Mac (`mac_wait_reason`).
+    - Order: a `usage_fallback` with a free slot is still tried first (DEV-1085), then the host. Usage holds still hold host jobs.
+    - Test: `dev1101_a_full_provider_gate_starts_the_job_on_a_free_host_slot`.
+    - Docs: `docs/help/agent.md` (provider gate, host placement) and `docs/help/config-reference.md`.
+    - No per-provider cap per host: `max_jobs` is the separate limit the owner asked for.
+    - Tests ran with `LOTAR_CHECK_LOCK_HELD=1`. Without it, `while_memory_or_cpu_holds_only_entries_with_an_agent_host_leave_the_queue` fails because a merge on this Mac holds the real check lock. The same happens without this change.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: cb2db5073
+      what: host jobs leave the provider gate's count; a full gate sends jobs to the host
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: LOTAR_CHECK_LOCK_HELD=1 cargo nextest run -p lotar-agent
+      result: passed
+      reason: 475 tests
+    - command: LOTAR_CHECK_LOCK_HELD=1 cargo nextest run --workspace -E 'test(dev987) | test(provider) | test(host) | test(shared)'
+      result: passed
+      reason: 188 tests
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ebd74ac7ce068959b334b304d61cef99d77498ba83db5d334e7dd85e281d4c3
 description: |-
   Found (chief of staff, 2026-12-06): dyson (agent.hosts.dyson, max_jobs 3) sat idle 12-05 14:39 to 12-06 10:24 while the Mac filled agent.provider_gate.max_parallel_jobs 20 for claude, mostly merge jobs waiting for the check lock (DEV-1076). On 12-06 at 10:30 it ran 2 jobs, with 18 on the Mac.
 
   Owner 2026-12-06 (chief of staff thread, picker on dyson's share): "We need a separate limit for Dyson".
 
-  Done when: a host's jobs count against that host's own limit (max_jobs, optionally its own per-provider cap) and not against the provider gate's machine-wide count, so the Mac filling the gate never keeps a host idle; documented in the agent docs; a test covers a full Mac gate with a free host slot starting a job on the host. The account-wide usage limits (credit holds) still apply to host jobs.
+  ## Done when
+
+  - [ ] Jobs running on an agent host (and jobs back from their host that haven't claimed a Mac slot yet) don't count toward `agent.provider_gate.max_parallel_jobs`; they count against the host's `max_jobs`.
+  - [ ] Queue worker: a provider full on the Mac sends the entry to its profile's host when that has room (no Mac provider slot reserved for it); else it waits with the gate reason plus the host's reason (`...; dyson: 2 of max_jobs 2 running`).
+  - [ ] `lotar serve` starts and its in-process queue do the same; a job placed on a host holds no ledger reservation.
+  - [ ] A job back from its host claims a Mac slot only when its provider has a free gate slot here.
+  - [ ] Order when several apply: usage_fallback with a free slot first (unchanged, DEV-1085), then the host, then wait. Usage holds (readings or operator) still hold host jobs.
+  - [ ] Docs: `docs/help/agent.md` (provider gate, agent hosts placement) and `docs/help/config-reference.md`.
+  - [ ] Test: full Mac gate + free host slot starts the job on the host (`dev1101_a_full_provider_gate_starts_the_job_on_a_free_host_slot`).
+  - Not in scope: a per-provider cap per host ("optionally"); `max_jobs` is the host's limit.
+tags:
+- fix-retried
 history:
 - at: 2026-12-06T18:33:07.127875+00:00
   actor: claude
@@ -26,3 +106,74 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-06T19:01:15.135867+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-06T19:01:18.036011+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ebd74ac7ce068959b334b304d61cef99d77498ba83db5d334e7dd85e281d4c3
+- at: 2026-12-06T19:01:23.040162+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: ''
+    new: fix-retried
+- at: 2026-12-06T19:01:24.575893+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:01:35.944583+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-06T19:01:36.579543+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:07:17.821545+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found (chief of staff, 2026-12-06): dyson (agent.hosts.dyson, max_jobs 3) sat idle 12-05 14:39 to 12-06 10:24 while the Mac filled agent.provider_gate.max_parallel_jobs 20 for claude, mostly merge jobs waiting for the check lock (DEV-1076). On 12-06 at 10:30 it ran 2 jobs, with 18 on the Mac.
+
+      Owner 2026-12-06 (chief of staff thread, picker on dyson's share): "We need a separate limit for Dyson".
+
+      Done when: a host's jobs count against that host's own limit (max_jobs, optionally its own per-provider cap) and not against the provider gate's machine-wide count, so the Mac filling the gate never keeps a host idle; documented in the agent docs; a test covers a full Mac gate with a free host slot starting a job on the host. The account-wide usage limits (credit holds) still apply to host jobs.
+    new: |-
+      Found (chief of staff, 2026-12-06): dyson (agent.hosts.dyson, max_jobs 3) sat idle 12-05 14:39 to 12-06 10:24 while the Mac filled agent.provider_gate.max_parallel_jobs 20 for claude, mostly merge jobs waiting for the check lock (DEV-1076). On 12-06 at 10:30 it ran 2 jobs, with 18 on the Mac.
+
+      Owner 2026-12-06 (chief of staff thread, picker on dyson's share): "We need a separate limit for Dyson".
+
+      ## Done when
+
+      - [ ] Jobs running on an agent host (and jobs back from their host that haven't claimed a Mac slot yet) don't count toward `agent.provider_gate.max_parallel_jobs`; they count against the host's `max_jobs`.
+      - [ ] Queue worker: a provider full on the Mac sends the entry to its profile's host when that has room (no Mac provider slot reserved for it); else it waits with the gate reason plus the host's reason (`...; dyson: 2 of max_jobs 2 running`).
+      - [ ] `lotar serve` starts and its in-process queue do the same; a job placed on a host holds no ledger reservation.
+      - [ ] A job back from its host claims a Mac slot only when its provider has a free gate slot here.
+      - [ ] Order when several apply: usage_fallback with a free slot first (unchanged, DEV-1085), then the host, then wait. Usage holds (readings or operator) still hold host jobs.
+      - [ ] Docs: `docs/help/agent.md` (provider gate, agent hosts placement) and `docs/help/config-reference.md`.
+      - [ ] Test: full Mac gate + free host slot starts the job on the host (`dev1101_a_full_provider_gate_starts_the_job_on_a_free_host_slot`).
+      - Not in scope: a per-provider cap per host ("optionally"); `max_jobs` is the host's limit.
+- at: 2026-12-06T19:07:18.334356+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1085"]}'
+- at: 2026-12-06T19:08:35.028659+00:00
+  actor: claude
+  changes:
+  - field: comment_added

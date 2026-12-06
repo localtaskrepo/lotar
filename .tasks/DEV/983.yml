@@ -5,10 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-06T09:27:16.570508+00:00
+modified: 2026-12-06T19:02:20.254332+00:00
 relationships:
   depends_on:
   - DEV-988
+  blocks:
+  - DEV-1018
   related:
   - DEV-964
   - DEV-962
@@ -3557,3 +3559,8 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-06T19:02:20.254332+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1018"]}'

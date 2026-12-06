@@ -36,7 +36,10 @@ from pathlib import Path
 
 SELECTED_STATUS = "matches"
 KNOWN_FILTER_STATUSES = frozenset({"matches", "mismatch"})
-KNOWN_SUITE_STATUSES = frozenset({"listed", "skipped"})
+# nextest-metadata RustTestSuiteStatusSummary: a binary no filter selects is
+# "skipped", one the profile's default-filter excludes "skipped-default-filter".
+# Both list no testcases; only "listed" suites may hold selected tests.
+KNOWN_SUITE_STATUSES = frozenset({"listed", "skipped", "skipped-default-filter"})
 
 
 class CoverageError(Exception):

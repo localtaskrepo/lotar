@@ -1,12 +1,13 @@
 title: 'Agent queue: takeover drops a retry''s fallback reset deadline'
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: codex
-assignee: mallox
 created: 2026-12-03T10:29:50.966834+00:00
-modified: 2026-12-06T18:50:26.273476+00:00
+modified: 2026-12-06T19:03:54.372960+00:00
 relationships:
+  depends_on:
+  - DEV-983
   related:
   - DEV-963
 comments:
@@ -64,6 +65,20 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-06T19:03:01.210440+00:00
+  author: triage
+  text: |-
+    Waits for DEV-983: the review on dyson passed `4825fc7e8` but its lotar CLI there can't see tickets, so no verdict reached this ticket.
+
+    - Job `job-20261206T184954.136Z-133` ended with "Review: passed" (fix keeps `fallback_not_before` on takeover, tests 21/21 and 4/4, clippy clean) and one minor follow-up (`run_again_in_new_session`, `agent_job_service.rs:7393`), all in its log
+    - The infrastructure failed, not the work (owner 2026-11-15, `docs/decisions/2026-11-15-inbox-triage.md`); DEV-983 is the open ticket for it
+    - Continues when DEV-983 is done ("Prerequisites done")
+- date: 2026-12-06T19:03:08.897359+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-983. It starts once they are done.'
+- date: 2026-12-06T19:03:16.147360+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1018 yet. DEV-1018 waits for DEV-983.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ccd3f83a8083ed4b16ae2409e28392219e5f896d890c98ee1e88e52d32754a
 description: |-
@@ -136,3 +151,37 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-06T19:02:20.237768+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-983"]}'
+- at: 2026-12-06T19:02:32.548351+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-06T19:03:01.210440+00:00
+  actor: triage
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:03:07.313989+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-06T19:03:08.897359+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:03:16.147360+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T19:03:54.372960+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'
