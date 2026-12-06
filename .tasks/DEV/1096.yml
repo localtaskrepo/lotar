@@ -1,14 +1,24 @@
 title: Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
-status: InProgress
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-06T21:15:24.364924+00:00
+modified: 2026-12-06T21:15:55.486916+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
+  - harnessmux:HARN-58
+comments:
+- date: 2026-12-06T21:15:45.055837+00:00
+  author: claude
+  text: |-
+    Waits for harnessmux 0.6.1 on crates.io: no change made yet.
+
+    - HARN-55's fix is on harnessmux main (`93549a4`), but `cargo search harnessmux` and the crates.io API still list only `0.6.0`
+    - The release is HARN-57 (bump to 0.6.1, Blocked on STD-646); HARN-58 tags `v0.6.1` and publishes it
+    - Added depends-on `harnessmux:HARN-58`; once 0.6.1 is published: bump `Cargo.toml` to `0.6.1`, `cargo update -p harnessmux`, add the `unifiedWindows.seven_day` test in `crates/lotar-agent`
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 description: |-
@@ -49,3 +59,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
+- at: 2026-12-06T21:15:44.435475+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-58"]}'
+- at: 2026-12-06T21:15:45.055837+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:15:55.486916+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

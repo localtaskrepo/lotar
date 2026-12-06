@@ -243,6 +243,11 @@ pub(super) fn unscoped() -> Option<Arc<Hub>> {
     REQUEST.with_borrow(|req| req.as_ref().filter(|req| req.root.is_none()).map(|req| Arc::clone(&req.hub)))
 }
 
+/// Whether the request's folder owns this ticket; true outside a hub.
+pub(super) fn request_owns_task(id: &str) -> bool {
+    REQUEST.with_borrow(|req| req.as_ref().is_none_or(|req| req.hub.owns_task(req.root.as_deref().unwrap_or_else(|| req.hub.primary()), id)))
+}
+
 pub(super) fn primary_config() -> Option<crate::config::types::ResolvedConfig> {
     let hub = REQUEST.with_borrow(|req| req.as_ref().map(|req| Arc::clone(&req.hub)))?;
     crate::config::resolution::config_for_project(hub.primary(), None).ok()

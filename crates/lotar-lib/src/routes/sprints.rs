@@ -504,7 +504,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
 }
 
 /// The tasks a sprint add/remove request names, plus those its `query`
-/// selects with the shared task query (DEV-236).
+/// selects with the shared task query (DEV-236). In a hub the query skips
+/// tickets another served folder owns, as an explicit ID for one is refused.
 fn assignment_tasks(
     body: &SprintAssignmentRequest,
     storage: &crate::storage::manager::Storage,
@@ -514,7 +515,7 @@ fn assignment_tasks(
     if let Some(search) = body.query.as_deref().filter(|q| !q.trim().is_empty()) {
         let cfg = load_merged_config(resolver)?;
         let selected = crate::services::task_list::select_ids(storage, &cfg, resolver.path.as_path(), search).map_err(|e| bad_request(e.to_string()))?;
-        tasks.extend(selected);
+        tasks.extend(selected.into_iter().filter(|id| super::hub::request_owns_task(id)));
         tasks.sort();
         tasks.dedup();
     }

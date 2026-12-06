@@ -1006,3 +1006,33 @@ fn hub_creates_no_locks_in_a_served_folder_nested_in_its_own() {
     assert!(primary.join(".tasks/FIRST/.task.lock").exists(), "the server's own folder still gets its locks");
     assert!(serve.stop().success());
 }
+
+#[test]
+fn hub_sprint_query_skips_a_nested_served_folders_tickets() {
+    let (_temp, primary, _) = hub_workspace();
+    // The served repo sits inside the server's workspace, so its tasks folder is also a monorepo sibling root.
+    let nested = primary.join("nested");
+    std::fs::create_dir_all(nested.join(".tasks/NEST")).unwrap();
+    write_hub_task(&nested.join(".tasks/NEST/1.yml"), "Nest one", "Todo");
+    write_hub_task(&nested.join(".tasks/NEST/2.yml"), "Nest two", "Todo");
+    std::fs::write(
+        primary.join(".tasks/config.yml"),
+        HUB_CONFIG.replace("  second: ../second\n  alias: ../second/.tasks\n", "  nest: nested\n").replace("[second, alias]", "[nest]"),
+    )
+    .unwrap();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    hub_json(&serve, "POST", "/api/sprints/create", Some(r#"{"label":"One"}"#), 200);
+    let nested_before = tree(&nested);
+    let sprints_before = tree(&primary.join(".tasks/@sprints"));
+
+    hub_json(&serve, "POST", "/api/sprints/add", Some(r#"{"sprint":1,"tasks":["NEST-1"]}"#), 403);
+    hub_json(&serve, "POST", "/api/sprints/add", Some(r#"{"sprint":1,"query":"NEST"}"#), 400);
+    assert!(tree(&primary.join(".tasks/@sprints")) == sprints_before, "a query for the nested folder's tickets changed the hub's sprint");
+
+    let added = hub_json(&serve, "POST", "/api/sprints/add", Some(r#"{"sprint":1,"query":"status=Todo"}"#), 200);
+    assert_eq!(added["data"]["modified"], serde_json::json!(["FIRST-1"]));
+    let removed = hub_json(&serve, "POST", "/api/sprints/remove", Some(r#"{"sprint":1,"query":"status=Todo"}"#), 200);
+    assert_eq!(removed["data"]["modified"], serde_json::json!(["FIRST-1"]));
+    assert!(tree(&nested) == nested_before, "a sprint query wrote into the served folder");
+    assert!(serve.stop().success());
+}

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:04:52.100932+00:00
-modified: 2026-12-06T21:06:43.033868+00:00
+modified: 2026-12-06T21:16:58.133692+00:00
 relationships:
   related:
   - DEV-992
@@ -54,6 +54,38 @@ comments:
     - My screenshots, light and dark at 1920, 1440 and 390 px: charts, legend and axes look right, with no clipping or overflow.
     - Note: the fix agent attached one dark screenshot at 1280 px instead of the full set. The change has no visual effect, and my set covers it, so this doesn't block.
     - No tickets filed.
+- date: 2026-12-06T21:16:56.744570+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1084` is in `main`.
+
+    - Rebase onto `main` changed nothing (`8ea9d4887ed2`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `8ea9d4887ed2`: https://github.com/localtaskrepo/lotar/actions/runs/47701991560
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1084` onto `main` (`53e61f169fa5`): `73e14a3c6d70`
+    - The CI run passed on `8ea9d4887ed2`, and the rebase onto `main` was clean: `73e14a3c6d70` landed without a new run
+    - Fast-forwarded `main` to `73e14a3c6d70`
+    - Amended the pending `.tasks` changes into the merged commit: `e99bc0480c39`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[vite-build:chunk-size-entry]`
+  report:
+    commits:
+    - hash: 53e61f169
+      what: 'DEV-1038 Automation events: archived, deleted, restored, moved, sprint started and closed, released'
+    - hash: e99bc0480
+      what: 'DEV-1084 Web entry chunk is above the 520 kB size limit again: 706 kB on main after DEV-992'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47701991560, on `8ea9d4887ed2` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47701991560, on `8ea9d4887ed2` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47701991560, on `8ea9d4887ed2` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaaec69befa5421259b2f981421e0ff1f7bdc792e3cc63eac56f54d061dccec60
 - attachment: DEV-1084-before.338330c25ac3e589380ab587cf86bce8.png
@@ -66,6 +98,7 @@ description: |-
 tags:
 - health
 - ui
+- live-pending
 custom_fields:
   finding: vite-build:chunk-size-entry
 history:
@@ -135,3 +168,13 @@ history:
   - field: tags
     old: health, ui, review-passed
     new: health, ui
+- at: 2026-12-06T21:16:56.744570+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T21:16:58.133692+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, live-pending

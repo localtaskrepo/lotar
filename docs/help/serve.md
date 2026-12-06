@@ -166,7 +166,7 @@ Paths follow the [repo registry rules](config-reference.md). `serve: all` select
 
 The hub combines task and project lists. A project's prefix identifies its folder, which supplies that project's configuration. Ticket links in task responses use the server's configured `public_url`. Look up a ticket by its full ID or specify its project. If a selected folder is missing or two folders hold the same prefix, startup fails with a diagnostic. The hub notices new projects while running. If a collision appears later, hub API requests return a conflict until it is resolved.
 
-The server's own tasks remain writable. To edit an external ticket or manage an external queue, use that repository's LoTaR CLI or server. Sprint and release views remain scoped to the server folder.
+The server's own tasks remain writable. To edit an external ticket or manage an external queue, use that repository's LoTaR CLI or server. Sprint and release views remain scoped to the server folder. Adding or removing an external ticket in a sprint by ID is refused; a sprint `query` skips the external tickets it matches.
 
 `GET /api/jobs` includes jobs and combined queue counts from every served folder. `data.queues` also contains each folder's queue, holds and counts, keyed by its registered name (`.` for the server folder). When several selected names resolve to the same folder, the first name alphabetically identifies it. Each job, queued entry and parked entry includes its project prefix when the ticket ID identifies one. Combined queue entries preserve the order within each folder's queue. The combined parallel limit is only present if all folders set one. If a queue cannot be read, the request returns an error naming the repository.
 
