@@ -1,0 +1,30 @@
+title: Board Columns dialog opens empty when clicked before the board's statuses load
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-06T23:27:17.423822+00:00
+modified: 2026-12-06T23:27:19.911725+00:00
+relationships:
+  related:
+  - DEV-307
+description: |-
+  Found in the DEV-307 review: opening Columns right after /boards loads (before the board's statuses arrive) shows only 'New column', and the dialog stays empty after the board loads.
+
+  - Cause: `view/components/BoardColumnsDialog.vue:257` copies `props.layout.columns` into the draft only when `open` turns true; `view/pages/Board.vue:22` enables the Columns button before `layoutStatuses` (`Board.vue:922`) has loaded.
+  - Check: Playwright opens `/boards?project=<P>` and clicks `board-columns-button` at once: the dialog lists no columns. Applying then may save an empty layout (not checked).
+  - Done when: the dialog shows the statuses once they load (or the button waits for them), with a unit test that fails before the fix.
+tags:
+- ui
+history:
+- at: 2026-12-06T23:27:19.325686+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-307"]}'
+- at: 2026-12-06T23:27:19.911725+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

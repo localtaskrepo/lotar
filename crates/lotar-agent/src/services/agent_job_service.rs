@@ -991,8 +991,16 @@ impl AgentJobService {
             let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
             (pending.tasks_dir.clone(), pending.scope.clone(), pending.is_merge_job, pending.ticket_id.clone())
         };
-        if let Some(pause) = AgentQueueService::pauses(&tasks_dir).into_iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
-            return Some(pause.waits_for_scope(&scope));
+        let pauses = AgentQueueService::pauses(&tasks_dir);
+        // Why its usage fallback entries don't take it either, as the shared
+        // queue's `waits_for` says (DEV-1091).
+        let with_skipped = |registry: &JobRegistry, reason: String| {
+            let skipped = skipped_fallbacks(registry, job_id, &pauses);
+            if skipped.is_empty() { reason } else { format!("{reason}; usage_fallback skipped {}", skipped.join(", ")) }
+        };
+        if let Some(pause) = pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
+            let registry = JOB_REGISTRY.lock().ok()?;
+            return Some(with_skipped(&registry, pause.waits_for_scope(&scope)));
         }
         if let Some(hold) = crate::services::memory_gate::status(&tasks_dir).hold {
             return Some(format!("it waits for memory or CPU: {}", hold.describe()));
@@ -1010,7 +1018,7 @@ impl AgentJobService {
         }
         let registry = JOB_REGISTRY.lock().ok()?;
         if let Some(reason) = AgentQueueService::provider_slot_wait_reason(&tasks_dir, &scope.provider, &own_providers(&registry)) {
-            return Some(format!("it is {reason}"));
+            return Some(with_skipped(&registry, format!("it is {reason}")));
         }
         let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
         let merge_busy = registry.jobs.iter().any(|(id, state)| id != job_id && holds_merge_slot(state));
@@ -9012,6 +9020,25 @@ fn provider_fallback(
     FallbackChoice { entry: None, why: None, skipped }
 }
 
+/// The usage fallback entries that can't take the job waiting in this
+/// process's queue, each with why, as its dispatch reads them (DEV-1091).
+fn skipped_fallbacks(registry: &JobRegistry, job_id: &str, pauses: &[QueuePause]) -> Vec<String> {
+    let Some((pending, state)) = registry.pending_queue.iter().find(|pending| pending.job_id == job_id).zip(registry.jobs.get(job_id)) else {
+        return Vec::new();
+    };
+    let kept_off = FallbackKeptOff::of(state.fallback_not_before.as_deref(), &state.fallback_limited);
+    let Some(req) = state.request.as_ref().filter(|_| kept_off != FallbackKeptOff::All) else {
+        return Vec::new();
+    };
+    let mut profile = pending.profile.clone();
+    if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, pauses, pending.config.agent_provider_gate.max_parallel_jobs > 0) {
+        selection.apply(&mut profile);
+    }
+    let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
+    let slots = crate::services::provider_gate::ProviderSlots::read(&pending.tasks_dir, &own_providers(registry));
+    provider_fallback(&pending.tasks_dir, req, &profile, &scope, pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)).skipped
+}
+
 /// The job log's note when the queue moved the job to its profile's usage
 /// fallback, and `why`.
 fn usage_fallback_note(agent: Option<&str>, fallback: &crate::config::types::AgentUsageFallback, why: &str) -> String {
@@ -10498,6 +10525,61 @@ mod tests {
         assert_eq!(job.status, "queued");
         process_pending_queue();
         assert!(AgentJobService::waiting_reason(&job.id).unwrap().starts_with("it waits for memory or CPU: macOS reports memory pressure warn"));
+    }
+
+    /// DEV-1091: a job in this process's queue whose provider is full and
+    /// whose usage fallback entries are all full too says why each entry
+    /// doesn't take it, as the shared queue's `waits_for` does.
+    #[test]
+    fn a_full_providers_wait_reason_names_each_skipped_usage_fallback_entry() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join("main").join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n  provider_gate:\n    max_parallel_jobs: 1\nagents:\n  fix:\n    runner: claude\n    model: opus\n    usage_fallback:\n      - provider: codex\n        model: gpt-6.2-sol\n      - provider: antigravity\n        model: pro\n",
+        )
+        .unwrap();
+        Storage::new(&tasks_dir)
+            .add(&crate::storage::task::Task::new(tasks_dir.clone(), "Full job".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+            .unwrap();
+        // SAFETY: test-local overrides (nextest runs each test in its own
+        // process): the queue directory, normal memory, trusted profiles.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+            std::env::set_var("LOTAR_MEMORY_READING", "normal");
+            std::env::set_var(crate::config::trust::TRUST_ALL_ENV, "1");
+        }
+        // Another repository's jobs fill each provider's one slot.
+        let other = tmp.path().join("other").join(".tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        for (job, ticket, provider) in [("job-claude", "OTH-1", "claude"), ("job-codex", "OTH-2", "codex"), ("job-agy", "OTH-3", "antigravity")] {
+            let record: crate::services::agent_active_jobs::ActiveJob = serde_json::from_value(serde_json::json!({
+                "job_id": job, "ticket_id": ticket, "runner": provider, "provider": provider,
+                "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+            }))
+            .unwrap();
+            crate::services::agent_active_jobs::register(&other, &record);
+        }
+
+        let request = AgentJobCreateRequest { agent: Some("fix".to_string()), runner: None, ..dev56_job_request("AJB-1") };
+        let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
+        assert_eq!(job.status, "queued");
+        process_pending_queue();
+        let full = "has no free slot (1 of agent.provider_gate.max_parallel_jobs 1 running)";
+        assert_eq!(
+            AgentJobService::waiting_reason(&job.id).as_deref(),
+            Some(format!(
+                "it is waiting for a free claude slot (1 of agent.provider_gate.max_parallel_jobs 1 running); usage_fallback skipped codex (gpt-6.2-sol) {full}, antigravity (pro) {full}"
+            ))
+            .as_deref()
+        );
+
+        // Claude held by its usage limit: the same entries, skipped.
+        AgentQueueService::hold_provider(&tasks_dir, "claude", "2099-12-01T17:00:00Z").unwrap();
+        let held = AgentJobService::waiting_reason(&job.id).unwrap();
+        assert!(held.contains("2099-12-01T17:00"), "{held}");
+        assert!(held.ends_with(&format!("; usage_fallback skipped codex (gpt-6.2-sol) {full}, antigravity (pro) {full}")), "{held}");
     }
 
     /// DEV-978 review: a start reads the gates under the slot lock, so a

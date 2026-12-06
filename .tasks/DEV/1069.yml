@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T13:46:26.516306+00:00
-modified: 2026-12-06T23:10:44.619856+00:00
+modified: 2026-12-06T23:26:31.216425+00:00
 relationships:
   related:
   - DEV-1061
@@ -43,6 +43,35 @@ comments:
     - Read `07cdc8494`: wording-only change in `view/api/types.ts`, `crates/lotar-core/src/api_types.rs`, `docs/openapi.json`; no other files.
     - Matches `docs/help/task.md:371`; the order claim (list first, then `parent`-named) matches the `.chain(by_parent)` in `crates/lotar-tasks/src/services/epic.rs:143`.
     - `docs/openapi.json` still parses as JSON. I did not rerun lint or tests: only comments and descriptions changed.
+- date: 2026-12-06T23:26:30.284427+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1069` is in `main`.
+
+    - Rebased `agent/DEV-1069` onto `main` (`7047ac38698d`): `1ba02863e931`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `1ba02863e931`: https://github.com/localtaskrepo/lotar/actions/runs/47715255400
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1069` onto `main` (`9b6a8f25a9f1`): `112d72831d6f`
+    - The CI run passed on `1ba02863e931`, and the rebase onto `main` was clean: `112d72831d6f` landed without a new run
+    - Fast-forwarded `main` to `112d72831d6f`
+    - Amended the pending `.tasks` changes into the merged commit: `0e9466af874b`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9b6a8f25a
+      what: 'DEV-1065 Help: task-model.md still lists the built-in types without Epic'
+    - hash: 0e9466af8
+      what: DEV-1069 child_progress docs still say children are only the parent's children list (DEV-1061)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47715255400, on `1ba02863e931` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47715255400, on `1ba02863e931` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47715255400, on `1ba02863e931` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A638403faf2cd97d9bb0e255eb8c40a4cfce824b4cd44f5e81aa254e6ced98279
 description: |-
@@ -55,6 +84,7 @@ description: |-
   Done when the three say "its `children` list plus every task whose `parent` names it", as `docs/help/task.md` already does.
 tags:
 - small-diff
+- live-pending
 history:
 - at: 2026-12-05T13:46:28.845203+00:00
   actor: claude
@@ -113,3 +143,13 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-06T23:26:30.284427+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:26:31.216425+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending

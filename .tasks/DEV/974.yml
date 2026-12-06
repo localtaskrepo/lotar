@@ -1,11 +1,11 @@
 title: 'config validate: a typo in an automation rule says only "data did not match any variant of untagged enum AutomationRuleSet"'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-01T19:02:46.412948+00:00
-modified: 2026-12-06T23:23:34.015290+00:00
+modified: 2026-12-06T23:28:42.281563+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2362,6 +2362,18 @@ comments:
       result: not_run
       reason: no file changed since the last passing lint
     next: Review again (STD-603 lets the reviewer post its verdict), then merge
+- date: 2026-12-06T23:28:28.057078+00:00
+  author: claude
+  text: |-
+    Review: passed. Both file forms now show the misspelled key, the rule's path and the line, and valid files still load.
+
+    - Reviewed commit `8eab2f76c` (68 lines). It adds a custom `Deserialize` for `AutomationRuleSet` in `crates/lotar-agent/src/automation/types.rs` that picks the form by shape (a list, or a map with `rules:`). The test is in `crates/lotar-lib/tests/config_validate_integration_test.rs`.
+    - Ran the ticket's check on two scratch workspaces with `questions: { opne: 0 }`. Map form: `automation.rules[1].when.current.questions: unknown field opne, expected open at line 7`. List form: `automation[1]…` at line 6. Both exit 1, and neither prints "untagged enum".
+    - Fixed the typo in both files: both forms validate with exit 0. Saving still writes the `rules:` form, through `AutomationFileOutput` in `persistence.rs`, which this change doesn't touch. Unknown top-level keys are still accepted, as before.
+    - Not rerun: the new test against the old code. The bug's own output contains "untagged enum", which the test rejects, so it would have failed.
+    - `git merge-tree` against main is clean; the merged `types.rs` keeps the fix.
+    - Checks: `cargo nextest run -p lotar-lib --test integration config_validate` passed 13/13. `cargo nextest run -p lotar-agent automation` passed 79/79. `rustfmt --check` passed. `cargo clippy -p lotar-agent --all-targets` printed no warnings.
+    - No findings and no tickets filed. Not UI work.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aab4c4c435145b450d32de6c50cdfeae05530ac401ebe452890515fb693958f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A460778a5a4c83af5f3437e2ba25a5c27482007f84ea0d6a764b6bef401d6d3a4
@@ -4955,3 +4967,25 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T23:28:28.057078+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:28:28.178552+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: retry-fix
+    new: retry-fix, review-passed
+- at: 2026-12-06T23:28:42.281563+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: retry-fix, review-passed
+    new: retry-fix

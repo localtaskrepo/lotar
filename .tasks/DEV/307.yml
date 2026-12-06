@@ -1,11 +1,11 @@
 title: Board view columns overflow not handled well
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: mallox
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-06T23:19:42.892341+00:00
+modified: 2026-12-06T23:27:49.894104+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -18,6 +18,7 @@ relationships:
   - DEV-988
   - DEV-1016
   - DEV-972
+  - DEV-1123
 comments:
 - date: 2026-12-01T16:15:49.537873+00:00
   author: claude
@@ -1481,6 +1482,18 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review agent checks the screenshots, then merge
+- date: 2026-12-06T23:27:42.924295+00:00
+  author: claude
+  text: |-
+    Review: passed. The mouse wheel reaches the right-hand columns in the Board columns dialog. One minor bug I found while testing was already there before this change; I filed it as DEV-1123.
+
+    - What I reviewed: `595871fec`, the only commit on `agent/DEV-307`. It changes `view/components/BoardColumnsDialog.vue` (a `scrollSideways` wheel handler), adds a unit test and adds a step to `smoke/tests/ui.board-layout.smoke.spec.ts`. Main hasn't changed these 3 files since the branch point. No stray files and no second branch.
+    - Scope: the handler matches the ticket. A plain wheel scrolls the columns down first, then sideways. Shift+wheel and trackpad swipes still work as before. Open menus are `position: fixed` and not scrollable, so the handler doesn't take scrolling away from them.
+    - Test: `npx vitest run --config view/vitest.config.ts view/__tests__/BoardColumnsDialog.spec.ts` passed (8 tests). With `main`'s `BoardColumnsDialog.vue` the new test fails, so it catches the bug. `npm ci` passed first.
+    - The fix agent's screenshots (12 in total, before and after, light and dark, 1920/1440/390): I read several of them, including before and after at light 1440 and after at dark 1920 and 390. Before stays at Backlog; after shows Archived and "New column". I saw no problems.
+    - My own after screenshots: I ran `npm run build:web` and served the build with `lotar serve --web-ui-path target/web` against a scratch workspace with 12 statuses. After 40 wheel steps, `scrollLeft` reached the end at every width (1471 at 1920 and 1440, 2077 at 390), in both light and dark. I saw no problems in the images.
+    - Not rerun: lint, `test:agent` and smoke. The merge runs them.
+    - Minor bug, filed as [DEV-1123](https://lotar.pyxzl.net/task/DEV-1123): if you click Columns before the board's statuses have loaded, the dialog shows no columns and stays empty (`BoardColumnsDialog.vue:257`). This happened before this change too.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaefe3355e4ac1d973bed286fd611593efe8c1af8e0acdcf92900ae885806bde4
 - attachment: DEV-307-before.93120d4327cf8a3f90c114ff49a30221.png
@@ -3141,3 +3154,30 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-06T23:27:19.326099+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1123"]}'
+- at: 2026-12-06T23:27:42.924295+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-06T23:27:43.634480+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, retry-fix
+    new: ui, retry-fix, review-passed
+- at: 2026-12-06T23:27:49.894104+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, retry-fix, review-passed
+    new: ui, retry-fix

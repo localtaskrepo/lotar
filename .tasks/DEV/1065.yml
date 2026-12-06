@@ -3,9 +3,8 @@ status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T13:20:42.771658+00:00
-modified: 2026-12-06T23:25:59.909540+00:00
+modified: 2026-12-06T23:27:13.220563+00:00
 relationships:
   related:
   - DEV-1060
@@ -86,7 +85,6 @@ description: |-
   - [ ] `docs/help/task-model.md` lists Feature, Bug, Chore, Epic as the built-in types (link and consistency check only, docs change).
 tags:
 - small-diff
-- live-pending
 history:
 - at: 2026-12-05T13:20:45.410084+00:00
   actor: claude
@@ -165,3 +163,14 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-06T23:27:11.198705+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-06T23:27:13.220563+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff
