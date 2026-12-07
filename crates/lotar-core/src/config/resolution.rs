@@ -31,6 +31,9 @@ fn config_fingerprint(tasks_dir: Option<&Path>, project: Option<&str>) -> String
         None => crate::utils::paths::tasks_root_from(Path::new(".")),
     };
     let mut parts = vec![file_fingerprint(&crate::utils::paths::global_config_path(&root))];
+    if let Some(instance) = crate::config::instance::layer_root(&root) {
+        parts.push(file_fingerprint(&crate::utils::paths::global_config_path(&instance)));
+    }
     if crate::config::persistence::home_config_honored()
         && let Some(home_dir) = dirs::home_dir()
     {
@@ -72,11 +75,12 @@ fn cache_key_for(tasks_dir: Option<&Path>) -> String {
         Some(p) => p.to_path_buf(),
         None => crate::utils::paths::tasks_root_from(Path::new(".")),
     };
+    let instance = crate::config::instance::serving(&root).map(|path| path.to_string_lossy().into_owned()).unwrap_or_default();
     let root_str = root.canonicalize().unwrap_or(root).to_string_lossy().to_string();
     // Include relevant env overrides in the cache key so runtime env changes create a new entry
     let env_signature = crate::config::env_overrides::env_signature();
     let cli_signature = cli_override_signature();
-    format!("{}|ENV={}|CLI={}", root_str, env_signature, cli_signature)
+    format!("{}|ENV={}|CLI={}|INSTANCE={}", root_str, env_signature, cli_signature, instance)
 }
 
 /// Share configuration freshness with consumers that cache derived values.
@@ -360,29 +364,55 @@ pub fn load_and_merge_configs(tasks_dir: Option<&Path>) -> Result<ResolvedConfig
     Ok(resolved)
 }
 
-/// Build the merged chain defaults -> global -> home -> env -> CLI (no cache).
-fn load_merged_global_chain(tasks_dir: Option<&Path>) -> ResolvedConfig {
-    // Start with built-in defaults
+/// The config files of `root` merged over the defaults, below env and CLI:
+/// repository over home, and for a folder an instance serves repository over
+/// instance over home (DEV-1031). Repository files' `agent.hosts` are dropped
+/// (DEV-901).
+fn file_layers(root: &Path) -> GlobalConfig {
     let mut config = GlobalConfig::default();
+    let home_lowest = crate::config::instance::home_lowest(root);
+    let load_home = || crate::config::persistence::load_home_config();
 
-    // Don't ensure global config exists for read-only operations
-    // Only create it when actually needed for task operations
-
-    // 4. Global config (.tasks/config.yml or custom dir) - lowest priority (after defaults)
-    let tasks_dir_buf = tasks_dir.map(|p| p.to_path_buf());
-    if let Ok(mut global_config) = crate::config::persistence::load_global_config(tasks_dir_buf.as_deref()) {
-        // A host's ssh target and wake command are the user's to set (DEV-901).
-        global_config.agent_hosts.clear();
-        merge_global_config(&mut config, global_config);
-    }
-
-    // 3. Project config (.tasks/{project}/config.yml) - will be handled per-project
-    // For now, we'll use global as base
-
-    // 2. Home config (~/.lotar) - higher priority
-    if let Ok(home_config) = crate::config::persistence::load_home_config() {
+    // Home config (~/.lotar): below the instance and the repository in a served folder
+    if home_lowest && let Ok(home_config) = load_home() {
         merge_global_config_with(&mut config, home_config, &home_layer_keys());
     }
+
+    // Instance config: the hub's `.tasks/config.yml`, for a folder it serves from another folder
+    if let Some(Ok(mut instance_config)) = crate::config::instance::layer_config(root) {
+        // As for the repository's config below: hosts are the user's.
+        instance_config.agent_hosts.clear();
+        let keys = crate::config::instance::layer_root(root)
+            .map(|instance| LayerKeys::from_file(&crate::utils::paths::global_config_path(&instance)).without("agent_hosts"))
+            .unwrap_or_default();
+        merge_global_config_with(&mut config, instance_config, &keys);
+    }
+
+    // Global config (.tasks/config.yml or custom dir)
+    if let Ok(mut global_config) = crate::config::persistence::load_global_config(Some(root)) {
+        // A host's ssh target and wake command are the user's to set (DEV-901).
+        global_config.agent_hosts.clear();
+        // Over home and instance, a value the repository sets wins even when it is the default.
+        let keys = if home_lowest { LayerKeys::from_file(&crate::utils::paths::global_config_path(root)).without("agent_hosts") } else { LayerKeys::default() };
+        merge_global_config_with(&mut config, global_config, &keys);
+    }
+
+    // Home config (~/.lotar) - above the repository's, outside a served folder
+    if !home_lowest && let Ok(home_config) = load_home() {
+        merge_global_config_with(&mut config, home_config, &home_layer_keys());
+    }
+    config
+}
+
+/// Build the merged chain (no cache): defaults -> global -> home -> env ->
+/// CLI, and for a folder an instance serves defaults -> home -> instance ->
+/// global -> env -> CLI (DEV-1031).
+fn load_merged_global_chain(tasks_dir: Option<&Path>) -> ResolvedConfig {
+    // Don't ensure global config exists for read-only operations
+    // Only create it when actually needed for task operations
+    let root = tasks_dir.map(Path::to_path_buf).unwrap_or_else(|| crate::utils::paths::tasks_root_from(Path::new(".")));
+    let home_lowest = crate::config::instance::home_lowest(&root);
+    let mut config = file_layers(&root);
 
     // 1. Environment variables (highest priority)
     let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot();
@@ -399,7 +429,26 @@ fn load_merged_global_chain(tasks_dir: Option<&Path>) -> ResolvedConfig {
         .map(crate::utils::paths::global_config_path)
         .unwrap_or_else(|| crate::utils::paths::global_config_path(&crate::utils::paths::tasks_root_from(Path::new("."))));
     apply_server_port_presence(&mut resolved, Some(&global_file));
+    if home_lowest {
+        apply_served_port_order(&mut resolved, &root, &global_file);
+    }
     resolved
+}
+
+/// In a served folder, a port the repository's or the instance's config
+/// sets wins over the home one; env and `--config` still win (DEV-1031).
+fn apply_served_port_order(resolved: &mut ResolvedConfig, root: &Path, global_file: &Path) {
+    let layers = server_port_layers(Some(global_file));
+    if layers.cli_override.is_some() || layers.env.is_some() {
+        return;
+    }
+    let instance = || {
+        let file = crate::utils::paths::global_config_path(&crate::config::instance::layer_root(root)?);
+        crate::config::persistence::config_file_server_port(&file, "instance config").ok().flatten()
+    };
+    if let Some(port) = layers.global.or_else(instance) {
+        resolved.server_port = port;
+    }
 }
 
 /// The user's own layers without the repository's: defaults -> home -> env
@@ -420,7 +469,7 @@ pub fn own_layers_config() -> ResolvedConfig {
 
 /// Resolve the effective configuration for an optional project scope.
 ///
-/// Precedence: CLI > env > project > home > global > defaults.
+/// Precedence: CLI > env > project > home > global > instance > defaults.
 /// Uses the same in-process cache as [`load_and_merge_configs`]; falls back to
 /// the merged base config when the project config cannot be loaded.
 pub fn config_for_project(tasks_dir: &Path, project: Option<&str>) -> Result<ResolvedConfig, ConfigError> {
@@ -449,6 +498,9 @@ pub fn config_for_project_strict(tasks_dir: &Path, project: Option<&str>) -> Res
         Err(err) => Err(ConfigError::ParseError(format!("{what}: {err}"))),
     };
     check(crate::config::persistence::load_global_config(Some(tasks_dir)), "Invalid global config (.tasks/config.yml)")?;
+    if let Some(instance) = crate::config::instance::layer_config(tasks_dir) {
+        check(instance, "Invalid instance config")?;
+    }
     if crate::config::persistence::home_config_honored() {
         check(crate::config::persistence::load_home_config(), "Invalid home config (~/.lotar)")?;
     }
@@ -490,6 +542,12 @@ impl LayerKeys {
         let mut keys = std::collections::HashSet::new();
         collect_layer_keys(&value, "", &mut keys);
         Self(keys)
+    }
+
+    /// These keys without `field`, for a layer whose value of it is ignored.
+    pub fn without(mut self, field: &str) -> Self {
+        self.0.remove(field);
+        self
     }
 
     /// Whether the layer set this field. Struct-valued fields count as set
@@ -981,22 +1039,14 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
         return Ok(cached.resolved.clone());
     }
 
-    // Precedence: CLI > env > project > home > global > defaults. Env names
+    // Precedence: CLI > env > project > home > global > defaults (in a served
+    // folder: project > global > instance > home). Env names
     // the current process (an agent job, CI), so it outranks the shared
     // project file (DEV-404).
 
-    // 1) Start from defaults -> global
-    let mut base_global = GlobalConfig::default();
-    if let Ok(global_config) = crate::config::persistence::load_global_config(Some(tasks_dir)) {
-        merge_global_config(&mut base_global, global_config);
-    }
-    // Convert to resolved baseline
-    let mut resolved = ResolvedConfig::from_global(base_global.clone());
-
-    // 2) Overlay home config (higher priority than global)
-    if let Ok(home_config) = crate::config::persistence::load_home_config() {
-        overlay_global_into_resolved_with(&mut resolved, home_config, &home_layer_keys());
-    }
+    // 1) The config files: defaults -> global -> home, in a served folder
+    // defaults -> home -> instance -> global
+    let mut resolved = ResolvedConfig::from_global(file_layers(tasks_dir));
 
     // 3) Apply project-specific config over home/global
     let project_config = crate::config::persistence::load_project_config_from_dir(project_name, tasks_dir)?;

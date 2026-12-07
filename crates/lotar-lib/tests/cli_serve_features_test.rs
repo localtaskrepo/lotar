@@ -840,7 +840,8 @@ fn hub_writes_land_in_the_folder_that_holds_the_ticket() {
     assert!(serve.stop().success());
 }
 
-/// A served folder's change runs that folder's rules, under its own trust (DEV-1029).
+/// A served folder's change runs the instance's shared rules and that
+/// folder's own, under its own trust (DEV-1029, DEV-1031).
 #[test]
 fn hub_writes_run_the_folders_own_rules_and_trust() {
     let (temp, primary, second) = hub_workspace();
@@ -868,10 +869,12 @@ fn hub_writes_run_the_folders_own_rules_and_trust() {
 
     post(r#"{"id":"SECOND-1","status":"Todo"}"#);
     let task = get("SECOND-1");
-    assert_eq!(task["tags"], serde_json::json!(["Shipped", "second-rule"]), "{task}");
+    assert_eq!(task["tags"], serde_json::json!(["Shipped", "primary-rule", "second-rule"]), "the shared rule, then the folder's own: {task}");
     let timeline = hub_json(&serve, "GET", "/api/tasks/timeline?id=SECOND-1", None, 200).to_string();
     assert!(timeline.contains("Automation rule 'second-rule' skipped on SECOND-1"), "{timeline}");
+    assert!(timeline.contains("Automation rule 'primary-rule' skipped on SECOND-1"), "{timeline}");
     assert!(!second.join("second-rule-ran").exists(), "the untrusted folder's run must not start");
+    assert!(!second.join("primary-rule-ran").exists(), "nor the shared rule's run in it");
 
     post(r#"{"id":"FIRST-1","status":"InProgress"}"#);
     post(r#"{"id":"FIRST-1","status":"Todo"}"#);

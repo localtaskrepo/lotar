@@ -14,6 +14,18 @@ Rules are loaded from the first file found in this order:
 
 If a project automation file exists it fully replaces the global/home rules for that project.
 
+### Shared rules of a hub
+
+In a folder a `lotar serve` [hub](serve.md#hub) serves, the rules above merge with the server folder's `.tasks/automation.yml`, the rules the instance shares with every folder it serves:
+
+- The shared rules come first, in their order.
+- A rule of the folder's own file with the same `name` takes the shared rule's place; with `enabled: false` it turns the shared rule off.
+- The folder's other rules follow, in their order.
+- `max_iterations` is the folder file's, else the shared file's.
+- A folder without a file of its own runs the shared rules, with the source `instance`. The server folder's own rules are the shared rules; a project file of the server folder merges with them the same way.
+
+`run` actions of the shared rules, like the instance's agent profiles, need the instance's tasks folder trusted as well: a served folder's `run` actions run only when both it and the instance are trusted (`lotar trust --tasks-dir <server folder>/.tasks`).
+
 `run` actions from the repository files (project and global) only run after you trust the repository with [`lotar trust`](trust.md), and again after those files change outside LoTaR. Until then each skipped `run` is reported on stderr, as an `automation_skipped` SSE event and as a comment on the ticket (`Automation rule '<name>' skipped on <ID>. ...`); the rule's other actions (`set`, `add`, `remove`, `comment`, `tell_agent`) still apply. `lotar trust` then runs each skipped `run` as it would have run, unless its rule's `run` changed since (see [trust](trust.md#skipped-runs)). Rules from the home file always run. In a `lotar serve` [hub](serve.md#hub), a change to a served folder's ticket runs that folder's rules, and its `run` actions need that repository to be trusted.
 
 ## Agent job queueing

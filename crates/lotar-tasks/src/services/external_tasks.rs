@@ -6,11 +6,10 @@
 //! relationship graph. A reference that cannot be read, for a repo that is
 //! not registered, missing, or without the task, is unresolved: a
 //! prerequisite stays open, as for a deleted local one.
-use crate::config::types::{GlobalConfig, is_repo_name};
+use crate::config::types::is_repo_name;
 use crate::storage::TaskId;
 use crate::storage::task::Task;
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The repo name and canonical task ID of `repo:ID`, or `None` for anything else.
 pub fn parse(raw: &str) -> Option<(String, String)> {
@@ -62,38 +61,7 @@ pub struct ExternalTask {
     pub url: Option<String>,
 }
 
-/// Registered repos for the tasks folder `local_root`: the home config's,
-/// then the workspace's own, which win for the same name.
-pub fn registry(local_root: &Path) -> BTreeMap<String, String> {
-    let mut repos = BTreeMap::new();
-    if let Ok(home) = crate::config::persistence::load_home_config() {
-        repos.extend(home.repos);
-    }
-    if let Ok(GlobalConfig { repos: local, .. }) = crate::config::persistence::load_global_config(Some(local_root)) {
-        repos.extend(local);
-    }
-    repos
-}
-
-/// The tasks folder of registered repo `name`. Relative paths start at the
-/// repository that holds `local_root`.
-pub fn tasks_dir(local_root: &Path, name: &str) -> Result<PathBuf, String> {
-    let registered = registry(local_root);
-    let raw = registered.get(name).ok_or_else(|| format!("repo '{name}' is not registered in the repos setting"))?;
-    let path = match raw.strip_prefix("~/") {
-        Some(rest) => dirs::home_dir().ok_or("home directory not found")?.join(rest),
-        None => PathBuf::from(raw),
-    };
-    let path = if path.is_relative() { local_root.parent().unwrap_or(local_root).join(path) } else { path };
-    let nested = path.join(".tasks");
-    if nested.is_dir() {
-        return Ok(nested);
-    }
-    if path.is_dir() {
-        return Ok(path);
-    }
-    Err(format!("repo '{name}' has no tasks folder at {}", path.display()))
-}
+pub use crate::config::instance::{repo_tasks_dir as tasks_dir, repos as registry};
 
 /// Read the task `raw` (`repo:ID`) names. Moved tasks are followed to their
 /// new ID; deleted ones are unresolved.

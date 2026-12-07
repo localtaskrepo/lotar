@@ -205,8 +205,11 @@ impl TrustService {
         record.state(&sources)
     }
 
+    /// Whether the repository's commands may run. A folder an instance
+    /// serves also takes the instance's agent profiles, merge checks and
+    /// automation rules, so the instance must be trusted too (DEV-1031).
     pub fn allows_commands(tasks_dir: &Path) -> bool {
-        Self::state(tasks_dir).allows_commands()
+        Self::state(tasks_dir).allows_commands() && crate::config::instance::layer_root(tasks_dir).is_none_or(|root| Self::state(&root).allows_commands())
     }
 
     /// Record the current sources as trusted. Returns false when there was
@@ -267,7 +270,8 @@ impl TrustService {
 
     /// Whether an agent profile name is defined by a repository config file.
     pub fn profile_from_repository(tasks_dir: &Path, profile: &str) -> bool {
-        Self::sources(tasks_dir).iter().filter(|source| source.kind == "agents").any(|source| {
+        let instance = crate::config::instance::layer_root(tasks_dir).map(|root| Self::sources(&root)).unwrap_or_default();
+        Self::sources(tasks_dir).iter().chain(&instance).filter(|source| source.kind == "agents").any(|source| {
             serde_yaml_ng::from_str::<serde_yaml_ng::Value>(&source.content)
                 .ok()
                 .and_then(|value| value.as_mapping().cloned())
@@ -277,6 +281,16 @@ impl TrustService {
 
     /// The message shown when a command from the repository is held back.
     pub fn untrusted_message(tasks_dir: &Path, what: &str) -> String {
+        if Self::state(tasks_dir).allows_commands()
+            && let Some(root) = crate::config::instance::layer_root(tasks_dir)
+        {
+            return format!(
+                "Skipped {what}: the automation rules and agent profiles of the instance that serves this repository, in {}, are not trusted. Review them with `lotar trust --status --tasks-dir {}`, then trust them with `lotar trust --tasks-dir {}`.",
+                root.display(),
+                root.display(),
+                root.display()
+            );
+        }
         let reason = match Self::state(tasks_dir) {
             TrustState::Changed => "have changed since you last trusted them",
             _ => "are not trusted yet",

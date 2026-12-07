@@ -32,16 +32,32 @@ where
     }
 }
 
-fn scope_for_global_value<T>(resolved_value: &T, home_value: Option<&T>, global_value: Option<&T>, default_value: &T) -> &'static str
+fn scope_for_global_value<T>(
+    resolved_value: &T,
+    home_value: Option<&T>,
+    global_value: Option<&T>,
+    instance_value: Option<&T>,
+    default_value: &T,
+    home_lowest: bool,
+) -> &'static str
 where
     T: PartialEq,
 {
-    if home_value.is_some_and(|value| value == resolved_value) {
+    if !home_lowest && home_value.is_some_and(|value| value == resolved_value) {
         return "home";
     }
 
     if global_value.is_some_and(|value| value == resolved_value && value != default_value) {
         return "global";
+    }
+
+    if instance_value.is_some_and(|value| value == resolved_value && value != default_value) {
+        return "instance";
+    }
+
+    // In a served folder, home ranks below the repository and the instance (DEV-1031).
+    if home_lowest && home_value.is_some_and(|value| value == resolved_value) {
+        return "home";
     }
 
     "default"
@@ -51,6 +67,9 @@ struct GlobalScopeContext<'a> {
     base_config: &'a ResolvedConfig,
     global_cfg: &'a Option<GlobalConfig>,
     home_cfg: &'a Option<GlobalConfig>,
+    /// The instance layer of a served folder (DEV-1031).
+    instance_cfg: &'a Option<GlobalConfig>,
+    home_lowest: bool,
     env_resolved: &'a ResolvedConfig,
     env_applied: &'a HashSet<&'static str>,
     global_port_explicit: bool,
@@ -60,14 +79,14 @@ struct GlobalScopeContext<'a> {
 impl<'a> GlobalScopeContext<'a> {
     fn new(
         base_config: &'a ResolvedConfig,
-        global_cfg: &'a Option<GlobalConfig>,
-        home_cfg: &'a Option<GlobalConfig>,
+        layers: Layers<'a>,
         env_resolved: &'a ResolvedConfig,
         env_applied: &'a HashSet<&'static str>,
         global_port_explicit: bool,
     ) -> Self {
+        let Layers { global: global_cfg, home: home_cfg, instance: instance_cfg, home_lowest } = layers;
         let home_keys = if home_cfg.is_some() { crate::config::resolution::home_layer_keys() } else { LayerKeys::default() };
-        Self { base_config, global_cfg, home_cfg, env_resolved, env_applied, global_port_explicit, home_keys }
+        Self { base_config, global_cfg, home_cfg, instance_cfg, home_lowest, env_resolved, env_applied, global_port_explicit, home_keys }
     }
 
     fn global_label(&self, key: &str) -> &'static str {
@@ -89,26 +108,32 @@ fn project_scope_with_global(
     if has_project_override || values_differ { "project".to_string() } else { context.global_label(key).to_string() }
 }
 
+/// The config files a value can come from below env and CLI.
+#[derive(Clone, Copy)]
+pub struct Layers<'a> {
+    pub global: &'a Option<GlobalConfig>,
+    pub home: &'a Option<GlobalConfig>,
+    /// The instance's config, for a folder an instance serves (DEV-1031).
+    pub instance: &'a Option<GlobalConfig>,
+    /// Home ranks below the repository and the instance: the folder is served.
+    pub home_lowest: bool,
+}
+
 pub fn build_global_source_labels(resolved: &ResolvedConfig, global_cfg: &Option<GlobalConfig>, home_cfg: &Option<GlobalConfig>) -> HashMap<String, String> {
-    build_global_source_labels_with_port(resolved, global_cfg, home_cfg, false)
+    build_global_source_labels_with_port(resolved, Layers { global: global_cfg, home: home_cfg, instance: &None, home_lowest: false }, false)
 }
 
 /// Like [`build_global_source_labels`], with the global config FILE's
 /// explicit `server.port` presence supplied by the caller so an explicit
 /// request for the built-in default port is credited to `global` instead of
 /// being mislabeled `default` (which would contradict fallback eligibility).
-pub fn build_global_source_labels_with_port(
-    resolved: &ResolvedConfig,
-    global_cfg: &Option<GlobalConfig>,
-    home_cfg: &Option<GlobalConfig>,
-    global_port_explicit: bool,
-) -> HashMap<String, String> {
+pub fn build_global_source_labels_with_port(resolved: &ResolvedConfig, layers: Layers<'_>, global_port_explicit: bool) -> HashMap<String, String> {
     let snapshot = capture_env_override_snapshot();
     let env_resolved = &snapshot.resolved;
     let env_applied = snapshot.applied_keys();
     let mut labels = HashMap::new();
     populate_source_labels(&mut labels, |entry| {
-        GlobalScopeContext::new(resolved, global_cfg, home_cfg, env_resolved, env_applied, global_port_explicit).global_label(entry.label_key).to_string()
+        GlobalScopeContext::new(resolved, layers, env_resolved, env_applied, global_port_explicit).global_label(entry.label_key).to_string()
     });
     labels
 }
@@ -120,7 +145,13 @@ pub fn build_project_source_labels(
     global_cfg: &Option<GlobalConfig>,
     home_cfg: &Option<GlobalConfig>,
 ) -> HashMap<String, String> {
-    build_project_source_labels_with_port(resolved_project, base_config, project_cfg, global_cfg, home_cfg, false)
+    build_project_source_labels_with_port(
+        resolved_project,
+        base_config,
+        project_cfg,
+        Layers { global: global_cfg, home: home_cfg, instance: &None, home_lowest: false },
+        false,
+    )
 }
 
 /// Like [`build_project_source_labels`], with global-file `server.port`
@@ -130,14 +161,13 @@ pub fn build_project_source_labels_with_port(
     resolved_project: &ResolvedConfig,
     base_config: &ResolvedConfig,
     project_cfg: Option<&ProjectConfig>,
-    global_cfg: &Option<GlobalConfig>,
-    home_cfg: &Option<GlobalConfig>,
+    layers: Layers<'_>,
     global_port_explicit: bool,
 ) -> HashMap<String, String> {
     let snapshot = capture_env_override_snapshot();
     let env_resolved = &snapshot.resolved;
     let env_applied = snapshot.applied_keys();
-    let context = GlobalScopeContext::new(base_config, global_cfg, home_cfg, env_resolved, env_applied, global_port_explicit);
+    let context = GlobalScopeContext::new(base_config, layers, env_resolved, env_applied, global_port_explicit);
     let mut labels = HashMap::new();
     populate_source_labels(&mut labels, |entry| source_label_for_project(entry.label_key, resolved_project, project_cfg, &context));
     labels
@@ -146,7 +176,7 @@ pub fn build_project_source_labels_with_port(
 pub fn collapse_label_to_scope(label: &str) -> &'static str {
     match label {
         "project" => "project",
-        "global" | "home" | "env" | "cli" => "global",
+        "global" | "instance" | "home" | "env" | "cli" => "global",
         _ => "built_in",
     }
 }
@@ -176,6 +206,7 @@ fn source_label_for_global(context: &GlobalScopeContext<'_>, key: &str) -> &'sta
     let home_field = config_source_entries().iter().find(|entry| entry.label_key == key).map_or(key, |entry| entry.inspect_key);
     let home = context.home_cfg.as_ref().filter(|_| context.home_keys.has(home_field));
     let global = context.global_cfg.as_ref();
+    let instance = context.instance_cfg.as_ref();
 
     macro_rules! scope_field {
         ($field:ident) => {
@@ -183,7 +214,9 @@ fn source_label_for_global(context: &GlobalScopeContext<'_>, key: &str) -> &'sta
                 &resolved.$field,
                 home.map(|cfg| &cfg.$field),
                 global.map(|cfg| &cfg.$field),
+                instance.map(|cfg| &cfg.$field),
                 &defaults.$field,
+                context.home_lowest,
             )
         };
         ($field:ident $(.$rest:ident)+) => {
@@ -191,7 +224,9 @@ fn source_label_for_global(context: &GlobalScopeContext<'_>, key: &str) -> &'sta
                 &resolved.$field $(.$rest)+,
                 home.map(|cfg| &cfg.$field $(.$rest)+),
                 global.map(|cfg| &cfg.$field $(.$rest)+),
+                instance.map(|cfg| &cfg.$field $(.$rest)+),
                 &defaults.$field $(.$rest)+,
+                context.home_lowest,
             )
         };
     }
@@ -202,6 +237,14 @@ fn source_label_for_global(context: &GlobalScopeContext<'_>, key: &str) -> &'sta
         // requesting layer, and a default-valued parsed field from a file
         // that does not set the key must not steal credit.
         "server_port" => {
+            if context.home_lowest {
+                if context.global_port_explicit {
+                    return "global";
+                }
+                if instance.is_some_and(|cfg| cfg.server_port == resolved.server_port) && resolved.server_port != defaults.server_port {
+                    return "instance";
+                }
+            }
             if let Some(home_port) = crate::config::persistence::home_config_server_port().ok().flatten()
                 && home_port == resolved.server_port
             {
@@ -272,31 +315,41 @@ fn source_label_for_global(context: &GlobalScopeContext<'_>, key: &str) -> &'sta
             &resolved.sprint_defaults.capacity_points,
             home.map(|cfg| &cfg.sprints.defaults.capacity_points),
             global.map(|cfg| &cfg.sprints.defaults.capacity_points),
+            instance.map(|cfg| &cfg.sprints.defaults.capacity_points),
             &defaults.sprints.defaults.capacity_points,
+            context.home_lowest,
         ),
         "sprints_defaults_capacity_hours" => scope_for_global_value(
             &resolved.sprint_defaults.capacity_hours,
             home.map(|cfg| &cfg.sprints.defaults.capacity_hours),
             global.map(|cfg| &cfg.sprints.defaults.capacity_hours),
+            instance.map(|cfg| &cfg.sprints.defaults.capacity_hours),
             &defaults.sprints.defaults.capacity_hours,
+            context.home_lowest,
         ),
         "sprints_defaults_length" => scope_for_global_value(
             &resolved.sprint_defaults.length,
             home.map(|cfg| &cfg.sprints.defaults.length),
             global.map(|cfg| &cfg.sprints.defaults.length),
+            instance.map(|cfg| &cfg.sprints.defaults.length),
             &defaults.sprints.defaults.length,
+            context.home_lowest,
         ),
         "sprints_defaults_overdue_after" => scope_for_global_value(
             &resolved.sprint_defaults.overdue_after,
             home.map(|cfg| &cfg.sprints.defaults.overdue_after),
             global.map(|cfg| &cfg.sprints.defaults.overdue_after),
+            instance.map(|cfg| &cfg.sprints.defaults.overdue_after),
             &defaults.sprints.defaults.overdue_after,
+            context.home_lowest,
         ),
         "sprints_notifications_enabled" => scope_for_global_value(
             &resolved.sprint_notifications.enabled,
             home.map(|cfg| &cfg.sprints.notifications.enabled),
             global.map(|cfg| &cfg.sprints.notifications.enabled),
+            instance.map(|cfg| &cfg.sprints.notifications.enabled),
             &defaults.sprints.notifications.enabled,
+            context.home_lowest,
         ),
         "branch_type_aliases" => scope_field!(branch_type_aliases),
         "branch_status_aliases" => scope_field!(branch_status_aliases),

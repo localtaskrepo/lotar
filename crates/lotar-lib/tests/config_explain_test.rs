@@ -63,3 +63,38 @@ fn config_show_full_with_home_config_shows_worktree_and_labels_unset_keys_defaul
     assert!(stdout.contains("\n  worktree:\n    enabled: "), "agent.worktree is in the YAML\n{stdout}");
     assert!(stdout.contains("\n    max_parallel_jobs: 3"), "{stdout}");
 }
+
+/// DEV-1031: a folder an instance serves resolves the instance's config
+/// below its own and above home, labelled `instance`.
+#[test]
+fn config_show_in_a_served_folder_labels_instance_values() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let hub = root.join("hub/.tasks");
+    let app = root.join("app/.tasks");
+    std::fs::create_dir_all(&hub).unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(hub.join("config.yml"), "server:\n  serve: [app]\nrepos:\n  app: ../app\ndefault:\n  assignee: hub-person\n").unwrap();
+    std::fs::write(app.join("config.yml"), "default:\n  reporter: app-person\n").unwrap();
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(home.path().join(".lotar"), "default:\n  assignee: home-person\n  priority: Low\n").unwrap();
+
+    let output = crate::common::lotar_cmd()
+        .unwrap()
+        .current_dir(root.join("app"))
+        .env("HOME", home.path())
+        .env("LOTAR_IGNORE_HOME_CONFIG", "0")
+        .env("LOTAR_INSTANCE_DIR", &hub)
+        .args(["config", "show", "--explain"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+
+    let stdout = String::from_utf8_lossy(&output);
+    assert!(stdout.contains("Instance config:"), "names the instance's config file\n{stdout}");
+    assert!(stdout.contains("assignee: hub-person # (instance)"), "the instance's value wins over home, labelled\n{stdout}");
+    assert!(stdout.contains("priority: Low # (home)"), "home fills what neither sets\n{stdout}");
+    assert!(stdout.contains("reporter: app-person # (global)"), "the folder's own value wins\n{stdout}");
+}

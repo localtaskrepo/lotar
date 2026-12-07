@@ -15,6 +15,8 @@ Configuration layers merge in a fixed order (highest wins):
 
 Commands that do not operate on a specific project simply skip step 3, so they evaluate CLI → env → home → global → defaults.
 
+In a folder a `lotar serve` [hub](serve.md#hub) serves, the server folder's own included, the instance's `.tasks/config.yml` joins the chain and home drops to the bottom: CLI → env → project → global → instance → home → defaults. The instance config holds the settings the served repositories share; a value the repository's own files set, even to the default, wins over it, and it wins over home. Home still fills what no repository or instance file sets. The `agent.hosts` of the instance and repository configs are ignored: hosts come from home only.
+
 Notes:
 - The same chain powers CLI, REST, and MCP. Project-aware commands always resolve the project context first, so they inherit project-level overrides while env and CLI values still win. Use `--config KEY=VALUE` to temporarily override any field without editing YAML (existing per-command flags stay available as shorthands).
 - Automation toggles (`auto.set_reporter`, `auto.assign_on_status`, `auto.identity`, `auto.identity_git`, `auto.branch_infer_*`, etc.) default to true when unspecified and honor the same precedence chain.
@@ -23,13 +25,13 @@ Notes:
 
 - For [hub selection](serve.md#hub), the server folder's `server.serve` wins over the home value, including an explicit empty list. A `repos` entry in the server folder wins over a home entry of the same name. These settings are global-only. Routed project reads use the owning folder's normal configuration layers.
 
-Automation rules (`automation.yml`) are resolved separately from config values:
+Automation rules (`automation.yml`) are resolved separately from config values. A folder's own rules come from the first file found:
 1. Project automation file (`.tasks/<PROJECT>/automation.yml`)
 2. Home automation file (`~/.lotar.automation.yml` or `~/.lotar/automation.yml` when the home config is a directory)
 3. Global automation file (`.tasks/automation.yml`)
 4. Built-in defaults
 
-Rules do not merge across scopes; the first file found wins.
+These files don't merge with each other. In a folder a hub serves, the own rules merge with the server folder's `.tasks/automation.yml`, the instance's shared rules: see [shared rules](automation.md#shared-rules-of-a-hub).
 
 ## Identity resolution and @me
 

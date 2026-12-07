@@ -1,7 +1,7 @@
 use super::ConfigHandler;
 use super::render::{YamlRenderOptions, emit_config_yaml};
 use crate::config::ConfigManager;
-use crate::config::source_labels::{build_global_source_labels_with_port, build_project_source_labels};
+use crate::config::source_labels::{Layers, build_global_source_labels_with_port, build_project_source_labels_with_port};
 use crate::output::OutputRenderer;
 use crate::services::attachment_service::AttachmentService;
 use crate::workspace::TasksDirectoryResolver;
@@ -36,6 +36,14 @@ impl ConfigHandler {
             }
             renderer.emit_info(&message);
         }
+        let instance_root = crate::config::instance::layer_root(&effective_read_root);
+        if let Some(root) = &instance_root
+            && !matches!(renderer.format, crate::output::OutputFormat::Json)
+        {
+            renderer.emit_info(format!("Instance config: {} (below this folder's config.yml)", crate::utils::paths::global_config_path(root).display()));
+        }
+        let instance_cfg = crate::config::instance::layer_config(&effective_read_root).and_then(Result::ok);
+        let home_lowest = crate::config::instance::home_lowest(&effective_read_root);
 
         if let Some(project_name) = project {
             let project_prefix = crate::utils::project::resolve_project_input(&project_name, resolver.path.as_path());
@@ -52,7 +60,10 @@ impl ConfigHandler {
             let global_cfg = crate::config::persistence::load_global_config(Some(&effective_read_root)).ok();
             let home_cfg = crate::config::persistence::load_home_config().ok();
             let base_config = config_manager.get_resolved_config().clone();
-            let project_sources = build_project_source_labels(&resolved_project, &base_config, project_cfg_raw.as_ref(), &global_cfg, &home_cfg);
+            let global_port_explicit = crate::config::persistence::global_config_sets_server_port(&effective_read_root);
+            let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest };
+            let project_sources =
+                build_project_source_labels_with_port(&resolved_project, &base_config, project_cfg_raw.as_ref(), layers, global_port_explicit);
 
             const PROJECT_ONLY_SOURCES: &[&str] = &["project"];
             let options = YamlRenderOptions {
@@ -84,6 +95,9 @@ impl ConfigHandler {
             if let Some(resolved) = resolved_tasks_dir.as_ref() {
                 json_meta["paths"]["tasks_dir_resolved"] = serde_json::Value::String(resolved.display().to_string());
             }
+            if let Some(root) = &instance_root {
+                json_meta["paths"]["instance_config"] = serde_json::Value::String(crate::utils::paths::global_config_path(root).display().to_string());
+            }
             match attachments_root {
                 Ok(root) => {
                     json_meta["paths"]["attachments_root"] = serde_json::Value::String(root.display().to_string());
@@ -99,9 +113,10 @@ impl ConfigHandler {
             let global_cfg = crate::config::persistence::load_global_config(Some(&effective_read_root)).ok();
             let home_cfg = crate::config::persistence::load_home_config().ok();
             let global_port_explicit = crate::config::persistence::global_config_sets_server_port(&effective_read_root);
-            let sources = build_global_source_labels_with_port(resolved_config, &global_cfg, &home_cfg, global_port_explicit);
+            let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest };
+            let sources = build_global_source_labels_with_port(resolved_config, layers, global_port_explicit);
 
-            const GLOBAL_SOURCES: &[&str] = &["env", "home", "global", "cli"];
+            const GLOBAL_SOURCES: &[&str] = &["env", "home", "global", "instance", "cli"];
             let options = YamlRenderOptions {
                 include_defaults: full,
                 include_comments: explain,
@@ -130,6 +145,9 @@ impl ConfigHandler {
             });
             if let Some(resolved) = resolved_tasks_dir.as_ref() {
                 json_meta["paths"]["tasks_dir_resolved"] = serde_json::Value::String(resolved.display().to_string());
+            }
+            if let Some(root) = &instance_root {
+                json_meta["paths"]["instance_config"] = serde_json::Value::String(crate::utils::paths::global_config_path(root).display().to_string());
             }
             match attachments_root {
                 Ok(root) => {

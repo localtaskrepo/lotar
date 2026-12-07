@@ -192,7 +192,7 @@ When resolving configuration, LoTaR uses this order (highest wins):
 5. Global config (.tasks/config.yml)
 6. Built-in defaults
 
-Commands that do not operate on a specific project simply skip step 3, so they evaluate CLI → env → home → global → defaults.
+Commands that do not operate on a specific project simply skip step 3, so they evaluate CLI → env → home → global → defaults. In a folder a `lotar serve` [hub](serve.md#hub) serves, the instance's config sits below the global config and home drops below it: CLI → env → project → global → instance → home → defaults.
 
 Notes:
 - Environment variables override project config: they describe the running process (an agent job, CI, a one-off shell), such as `LOTAR_DEFAULT_REPORTER` for who is acting. Project config overrides home/global, so use home for broad personal defaults and commit per-project differences inside `.tasks/<PROJECT>/config.yml`.

@@ -46,6 +46,19 @@ impl ConfigHandler {
             has_errors = true;
         }
 
+        // Instance settings belong in the instance's own tasks folder (DEV-1031).
+        if let Ok(home) = crate::config::persistence::load_home_config()
+            && let Some(content) = dirs::home_dir().and_then(|dir| std::fs::read_to_string(dir.join(".lotar")).ok())
+        {
+            let instance = crate::config::instance::serving(&resolver.path);
+            if instance.is_some() || home.server_serve.is_some() {
+                let target = instance.as_deref().unwrap_or(&resolver.path).join("config.yml");
+                for key in crate::config::instance::instance_settings_in(&content) {
+                    renderer.emit_warning(format_args!("Home config (~/.lotar) sets instance setting '{key}': move it to the instance's {}", target.display()));
+                }
+            }
+        }
+
         if global || project.is_none() {
             renderer.emit_info("Validating global configuration");
             let result = validator.validate_global_config(&global_config);

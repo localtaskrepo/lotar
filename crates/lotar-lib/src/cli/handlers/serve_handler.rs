@@ -213,6 +213,10 @@ impl CommandHandler for ServeHandler {
         // The port check runs first: it names the config layer that does not parse.
         let selection = resolve_serve_port(port, &resolver.path)?;
         let hub = routes::hub::Hub::load(&resolver.absolute_path()?)?;
+        // The hub is the instance its served folders share settings and rules with (DEV-1031).
+        if let Some(hub) = &hub {
+            crate::config::instance::register(hub.primary(), hub.roots().map(Path::to_path_buf));
+        }
         renderer.log_info(format_args!(
             "serve: host={} port={} port_source={} open={} web_ui_path={:?} embedded_only={}",
             host,

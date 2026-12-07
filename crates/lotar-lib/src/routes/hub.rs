@@ -1,9 +1,5 @@
 use super::*;
-use crate::config::{
-    persistence,
-    types::{ConfigError, ServeFolders},
-};
-use crate::storage::{TaskId, locator::StorageLocator};
+use crate::storage::TaskId;
 use crate::workspace::TasksDirectorySource;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -24,42 +20,12 @@ pub(super) struct Folder {
 
 impl Hub {
     pub(crate) fn load(primary: &Path) -> Result<Option<Arc<Self>>, String> {
-        let home = persistence::load_home_config().unwrap_or_default();
-        let local = match persistence::load_global_config(Some(primary)) {
-            Ok(config) => config,
-            Err(ConfigError::FileNotFound(_)) => Default::default(),
-            Err(err) => return Err(format!("Cannot load config at {}: {err}", primary.display())),
-        };
-        let mut names = match local.server_serve.or(home.server_serve) {
-            None => return Ok(None),
-            Some(ServeFolders::Names(names)) => names,
-            Some(ServeFolders::All(_)) => crate::services::external_tasks::registry(primary).into_keys().collect(),
-        };
-        if names.is_empty() {
+        let Some(folders) = crate::config::instance::served_folders(primary)? else {
             return Ok(None);
-        }
-        names.sort();
-        names.dedup();
-        let primary = primary.canonicalize().map_err(|err| format!("{}: {err}", primary.display()))?;
-        let mut folders = vec![Folder { repo: ".".into(), path: primary.clone() }];
-        for name in names {
-            let path = crate::services::external_tasks::tasks_dir(&primary, &name)?;
-            let path = path.canonicalize().map_err(|err| format!("repo '{name}' at {}: {err}", path.display()))?;
-            if !folders.iter().any(|folder| folder.path == path) {
-                folders.push(Folder { repo: name, path });
-            }
-        }
-        // Existing monorepo task roots participate in ownership as well.
-        for index in 0..folders.len() {
-            for (position, path) in StorageLocator::candidate_task_roots(&folders[index].path).into_iter().enumerate() {
-                if !folders.iter().any(|folder| folder.path == path) {
-                    let repo = format!("{}/{position}", folders[index].repo);
-                    folders.push(Folder { repo, path });
-                }
-            }
-        }
+        };
+        let folders: Vec<Folder> = folders.into_iter().map(|(repo, path)| Folder { repo, path }).collect();
         let projects = Self::scan(&folders)?;
-        crate::services::relationships::create_locks_only_in(&primary);
+        crate::services::relationships::create_locks_only_in(&folders[0].path);
         Ok(Some(Arc::new(Self { folders, projects: RwLock::new(Ok(projects)) })))
     }
 
@@ -111,7 +77,7 @@ impl Hub {
         &self.folders
     }
 
-    pub(super) fn primary(&self) -> &Path {
+    pub(crate) fn primary(&self) -> &Path {
         &self.folders[0].path
     }
 

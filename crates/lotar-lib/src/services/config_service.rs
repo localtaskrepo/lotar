@@ -1,7 +1,7 @@
 use crate::api_types::ProjectDTO;
 use crate::config::manager::ConfigManager;
 use crate::config::source_labels::{
-    build_global_source_labels_with_port, build_project_source_labels_with_port, collapse_label_to_scope, config_source_entries,
+    Layers, build_global_source_labels_with_port, build_project_source_labels_with_port, collapse_label_to_scope, config_source_entries,
 };
 use crate::config::types::CustomFieldsFrom;
 use crate::config::validation::errors::ValidationResult;
@@ -61,6 +61,9 @@ impl ConfigService {
         let global_port_explicit = persistence::global_config_sets_server_port(&resolver.path);
         let global_cfg = persistence::load_global_config(Some(&resolver.path)).ok();
         let home_cfg = persistence::load_home_config().ok();
+        let instance_cfg = crate::config::instance::layer_config(&resolver.path).and_then(Result::ok);
+        let home_lowest = crate::config::instance::home_lowest(&resolver.path);
+        let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest };
         let global_raw: GlobalConfig = global_cfg.clone().unwrap_or_default();
 
         let mut project_exists = false;
@@ -78,13 +81,12 @@ impl ConfigService {
                 project_raw_val = serde_json::to_value(cfg).unwrap_or(serde_json::json!({}));
             }
 
-            let sources =
-                build_project_source_labels_with_port(&resolved_project, &resolved_global, project_cfg.as_ref(), &global_cfg, &home_cfg, global_port_explicit);
+            let sources = build_project_source_labels_with_port(&resolved_project, &resolved_global, project_cfg.as_ref(), layers, global_port_explicit);
 
             (effective_val, sources)
         } else {
             let effective_val = serde_json::to_value(&resolved_global).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
-            let sources = build_global_source_labels_with_port(&resolved_global, &global_cfg, &home_cfg, global_port_explicit);
+            let sources = build_global_source_labels_with_port(&resolved_global, layers, global_port_explicit);
             (effective_val, sources)
         };
 

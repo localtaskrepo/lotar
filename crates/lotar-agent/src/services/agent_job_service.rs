@@ -11059,11 +11059,18 @@ mod tests {
         crate::services::agent_hosts::release("job-2");
 
         // Resumed on a host: the current config's definition, else none.
-        std::fs::write(
-            &config,
-            "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n  hosts:\n    dyson:\n      ssh: dyson3\n      t3_environment: dyson3-env\n",
-        )
-        .unwrap();
+        // Hosts come from the home config only (DEV-901).
+        let home = tmp.path().join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(home.join(".lotar"), "agent:\n  hosts:\n    dyson:\n      ssh: dyson3\n      t3_environment: dyson3-env\n").unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("HOME", &home);
+            std::env::remove_var("LOTAR_IGNORE_HOME_CONFIG");
+            std::env::remove_var("LOTAR_TEST_MODE");
+            std::env::remove_var("RUST_TEST_THREADS");
+        }
+        std::fs::write(&config, "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n").unwrap();
         crate::services::agent_hosts::assign_resumed("job-1", "dyson");
         assert_eq!(ssh(placed_host("job-1", &tasks_dir, "AJB-1", &saved)).as_deref(), Some("dyson3"));
         crate::services::agent_hosts::assign_resumed("job-1", "gone");

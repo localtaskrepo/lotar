@@ -21,6 +21,7 @@ pub mod branding;
 pub mod candidate;
 pub mod env_overrides;
 pub mod fields;
+pub mod instance;
 pub mod manager;
 pub mod normalization;
 pub mod operations;

@@ -356,6 +356,8 @@ pub enum AutomationScope {
     Global,
     Home,
     Project,
+    /// The shared rules of the instance that serves the folder (DEV-1031).
+    Instance,
     BuiltIn,
 }
 
@@ -365,6 +367,7 @@ impl AutomationScope {
             AutomationScope::Global => "global",
             AutomationScope::Home => "home",
             AutomationScope::Project => "project",
+            AutomationScope::Instance => "instance",
             AutomationScope::BuiltIn => "built_in",
         }
     }
@@ -386,7 +389,7 @@ impl AutomationService {
             AutomationScope::Project => project.and_then(|p| automation_persistence::load_project_automation(tasks_dir, p).ok()).flatten(),
             AutomationScope::Global => automation_persistence::load_global_automation(tasks_dir)?,
             AutomationScope::Home => automation_persistence::load_home_automation()?,
-            AutomationScope::BuiltIn => None,
+            AutomationScope::Instance | AutomationScope::BuiltIn => None,
         };
 
         let scope_exists = scope_file.is_some();
@@ -1867,7 +1870,51 @@ fn compute_active_sprint_ids(storage: &Storage) -> MatchState {
     }
 }
 
+/// The rules for `project` in `tasks_dir` and where its own come from: the
+/// first file found (project, home, repository) on top of the shared rules
+/// of an instance that serves the folder (DEV-1031).
 fn load_effective_automation(tasks_dir: &Path, project: Option<&str>, _config: Option<&ResolvedConfig>) -> LoTaRResult<(AutomationFile, AutomationScope)> {
+    let (own, scope) = load_own_automation(tasks_dir, project)?;
+    let Some(root) = crate::config::instance::serving(tasks_dir) else {
+        return Ok((own, scope));
+    };
+    // In the instance's own folder, the repository file is the shared file.
+    if scope == AutomationScope::Global && crate::config::instance::layer_root(tasks_dir).is_none() {
+        return Ok((own, scope));
+    }
+    let Some(shared) = automation_persistence::load_global_automation(&root)? else {
+        return Ok((own, scope));
+    };
+    if scope == AutomationScope::BuiltIn {
+        return Ok((shared, AutomationScope::Instance));
+    }
+    Ok((merge_shared_rules(&shared, &own), scope))
+}
+
+/// The instance's shared rules with a folder's own: an own rule with a
+/// shared rule's name takes its place (with `enabled: false`, turns it
+/// off), the other own rules follow, in their order.
+fn merge_shared_rules(shared: &AutomationFile, own: &AutomationFile) -> AutomationFile {
+    let own_rules = own.automation.rules();
+    let named = |rule: &AutomationRule| rule.name.as_deref().map(str::trim).filter(|name| !name.is_empty()).map(str::to_string);
+    let mut replaced = vec![false; own_rules.len()];
+    let mut rules = Vec::with_capacity(shared.automation.rules().len() + own_rules.len());
+    for rule in shared.automation.rules() {
+        let replacement = named(rule).and_then(|name| own_rules.iter().position(|candidate| named(candidate).as_deref() == Some(name.as_str())));
+        match replacement {
+            Some(index) => {
+                replaced[index] = true;
+                rules.push(own_rules[index].clone());
+            }
+            None => rules.push(rule.clone()),
+        }
+    }
+    rules.extend(own_rules.iter().zip(replaced).filter(|(_, replaced)| !replaced).map(|(rule, _)| rule.clone()));
+    let max_iterations = own.automation.max_iterations().or(shared.automation.max_iterations());
+    AutomationFile { automation: crate::automation::types::AutomationRuleSet::Rules { rules, max_iterations } }
+}
+
+fn load_own_automation(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<(AutomationFile, AutomationScope)> {
     if let Some(prefix) = project
         && !prefix.trim().is_empty()
         && let Some(file) = automation_persistence::load_project_automation(tasks_dir, prefix)?
@@ -1903,6 +1950,10 @@ pub(crate) fn build_lotar_env(
 
     env.insert("LOTAR_TASKS_DIR".to_string(), tasks_dir.to_string_lossy().to_string());
     env.insert("LOTAR_WORKSPACE_ROOT".to_string(), workspace_root.to_string_lossy().to_string());
+    // Its lotar commands resolve the instance's settings and rules too (DEV-1031).
+    if let Some(root) = crate::config::instance::serving(tasks_dir) {
+        env.insert(crate::config::instance::INSTANCE_DIR_ENV.to_string(), root.to_string_lossy().to_string());
+    }
     if let Some(label) = event_label {
         env.insert("LOTAR_AUTOMATION_EVENT".to_string(), label.to_string());
     }
@@ -1981,7 +2032,8 @@ fn run_allowed(tasks_dir: &Path, task: &TaskDTO) -> bool {
     let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
     let project_file = !project.is_empty() && crate::utils::paths::project_automation_path(tasks_dir, &project).exists();
     if !project_file && matches!(automation_persistence::load_home_automation(), Ok(Some(_))) {
-        return true;
+        // Shared rules of an instance merge with the home file's: they need its trust.
+        return crate::config::instance::serving(tasks_dir).is_none_or(|root| TrustService::state(&root).allows_commands());
     }
     TrustService::allows_commands(tasks_dir)
 }
@@ -4635,7 +4687,7 @@ mod dev21_cross_root_dependency_tests {
         assert_eq!(run.prompt.as_deref(), Some("Commit \"${{ticket.id}} ${{ticket.title}}\" (was ${{ticket.status}}): see the log"));
     }
 
-    fn dependent_dto(id: &str, deps: &[&str]) -> TaskDTO {
+    pub(super) fn dependent_dto(id: &str, deps: &[&str]) -> TaskDTO {
         TaskDTO {
             url: None,
             task_state: None,
@@ -5374,5 +5426,99 @@ mod pending_outcome_tests {
         ticket("@review", "");
         assert!(!queued_stage_allows_start(&tasks_dir, &job("fix")), "a second fix job after the first one's end");
         assert_eq!(last_comment().as_deref(), Some("The queued @fix job didn't start: PX-1 is assigned to @review now."));
+    }
+}
+
+#[cfg(test)]
+mod instance_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn rule(name: &str, comment: &str) -> String {
+        format!("    - name: {name}\n      on:\n        updated:\n          comment: {comment}\n")
+    }
+
+    /// An instance on `<temp>/hub/.tasks` serving `<temp>/app/.tasks`, with the given automation files.
+    fn setup(shared: Option<&str>, own: Option<&str>) -> (tempfile::TempDir, PathBuf, PathBuf) {
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "1") };
+        let temp = tempfile::tempdir().unwrap();
+        let hub = temp.path().join("hub/.tasks");
+        let app = temp.path().join("app/.tasks");
+        std::fs::create_dir_all(&hub).unwrap();
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(hub.join("config.yml"), "server:\n  serve: [app]\nrepos:\n  app: ../app\n").unwrap();
+        std::fs::write(app.join("config.yml"), "default:\n  project: AP\n").unwrap();
+        if let Some(rules) = shared {
+            std::fs::write(hub.join("automation.yml"), format!("automation:\n  rules:\n{rules}")).unwrap();
+        }
+        if let Some(rules) = own {
+            std::fs::write(app.join("automation.yml"), format!("automation:\n  rules:\n{rules}")).unwrap();
+        }
+        // SAFETY: as above.
+        unsafe { std::env::set_var(crate::config::instance::INSTANCE_DIR_ENV, &hub) };
+        (temp, hub, app)
+    }
+
+    fn effective(tasks_dir: &Path) -> (Vec<(String, bool)>, AutomationScope) {
+        let (file, scope) = load_effective_automation(tasks_dir, None, None).unwrap();
+        let rules = file.automation.rules().iter().map(|rule| (rule.name.clone().unwrap_or_default(), rule.enabled != Some(false))).collect();
+        (rules, scope)
+    }
+
+    #[test]
+    fn own_rules_replace_disable_and_follow_the_shared_rules() {
+        let shared = [rule("Triage", "shared"), rule("Notify", "shared"), rule("Close", "shared")].concat();
+        let own = [rule("Extra", "own"), rule("Notify", "own"), format!("{}      enabled: false\n", rule("Close", "own"))].concat();
+        let (_temp, _hub, app) = setup(Some(&shared), Some(&own));
+        let (file, scope) = load_effective_automation(&app, None, None).unwrap();
+        assert_eq!(scope, AutomationScope::Global);
+        let names: Vec<_> = file.automation.rules().iter().map(|rule| rule.name.clone().unwrap_or_default()).collect();
+        assert_eq!(names, ["Triage", "Notify", "Close", "Extra"]);
+        let yaml = automation_persistence::to_canonical_yaml(&file).unwrap();
+        assert!(yaml.contains("comment: own"), "the own Notify replaces the shared one: {yaml}");
+        assert_eq!(file.automation.rules()[2].enabled, Some(false), "the own Close turns the shared one off");
+    }
+
+    #[test]
+    fn a_folder_without_rules_runs_the_shared_rules() {
+        let (_temp, _hub, app) = setup(Some(&rule("Triage", "shared")), None);
+        assert_eq!(effective(&app), (vec![("Triage".to_string(), true)], AutomationScope::Instance));
+    }
+
+    #[test]
+    fn the_instance_folder_runs_its_own_file_once() {
+        let (_temp, hub, _app) = setup(Some(&rule("Triage", "shared")), None);
+        assert_eq!(effective(&hub), (vec![("Triage".to_string(), true)], AutomationScope::Global));
+    }
+
+    #[test]
+    fn a_project_of_the_instance_folder_merges_with_its_shared_rules() {
+        let (_temp, hub, _app) = setup(Some(&[rule("Triage", "shared"), rule("Notify", "shared")].concat()), None);
+        std::fs::create_dir_all(hub.join("HUB")).unwrap();
+        std::fs::write(hub.join("HUB/automation.yml"), format!("automation:\n  rules:\n{}", rule("Notify", "project"))).unwrap();
+        let (file, scope) = load_effective_automation(&hub, Some("HUB"), None).unwrap();
+        assert_eq!(scope, AutomationScope::Project);
+        let names: Vec<_> = file.automation.rules().iter().map(|rule| rule.name.clone().unwrap_or_default()).collect();
+        assert_eq!(names, ["Triage", "Notify"]);
+        assert!(automation_persistence::to_canonical_yaml(&file).unwrap().contains("comment: project"));
+    }
+
+    #[test]
+    fn a_folder_the_instance_does_not_serve_keeps_its_own_rules() {
+        let (temp, _hub, _app) = setup(Some(&rule("Triage", "shared")), None);
+        let other = temp.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("automation.yml"), format!("automation:\n  rules:\n{}", rule("Mine", "own"))).unwrap();
+        assert_eq!(effective(&other), (vec![("Mine".to_string(), true)], AutomationScope::Global));
+    }
+
+    #[test]
+    fn jobs_and_run_actions_learn_the_instance() {
+        let (_temp, hub, app) = setup(None, None);
+        let config = crate::config::resolution::load_and_merge_configs(Some(&app)).unwrap();
+        let task = super::dev21_cross_root_dependency_tests::dependent_dto("AP-1", &[]);
+        let env = build_lotar_env(&task, &config, &app, None, None);
+        assert_eq!(env.get(crate::config::instance::INSTANCE_DIR_ENV).map(PathBuf::from), Some(hub.canonicalize().unwrap()));
     }
 }

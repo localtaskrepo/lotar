@@ -479,7 +479,7 @@ fn resolve_section_source<'a>(sources: &'a HashMap<String, String>, keys: &[&str
 fn scope_rank(label: &str) -> i32 {
     match label {
         "project" => 3,
-        "global" | "home" | "env" => 2,
+        "global" | "instance" | "home" | "env" => 2,
         "default" | "built_in" => 1,
         _ => 0,
     }

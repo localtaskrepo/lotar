@@ -1,11 +1,11 @@
 title: Release version bump relies on CI's Quality Assurance run, not local lint, test and smoke
-status: Merging
+status: InProgress
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-07T21:49:05.333061+00:00
-modified: 2026-12-07T22:53:22.671022+00:00
+modified: 2026-12-07T22:57:46.670284+00:00
 relationships:
   blocks:
   - DEV-1154
@@ -84,6 +84,29 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47937235435'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T22:57:06.965090+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `4103c7381` on origin.
+
+    - LoTaR fast-forwarded `main` to `aa29e4133`; checks passed on CI (run 47937235435), not rerun.
+    - Amended pending `.tasks/DEV/1031.yml` and `.tasks/DEV/1152.yml` into the merged commit: `4103c7381`.
+    - No rules or config changed, so no `lotar trust` needed.
+    - `git push` (pre-push: nothing to check): `d598b9e50..4103c7381`. Main checkout clean.
+  report:
+    commits:
+    - hash: 4103c7381
+      what: DEV-1152 release bump runs local cargo build only; CI QA is the gate
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on aa29e41339df https://github.com/localtaskrepo/lotar/actions/runs/47937235435
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI on aa29e41339df https://github.com/localtaskrepo/lotar/actions/runs/47937235435
+    - command: npm run -s smoke
+      result: passed
+      reason: CI on aa29e41339df https://github.com/localtaskrepo/lotar/actions/runs/47937235435
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58c6a031bd5f36897cfcc440e21ecf741940589de5dc2e37a591a847adf84c97
 description: |-
@@ -176,3 +199,12 @@ history:
   - field: tags
     old: release, small-diff, review-passed
     new: release, small-diff
+- at: 2026-12-07T22:57:46.670284+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'

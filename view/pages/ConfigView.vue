@@ -1205,6 +1205,8 @@ const automationSourceLabel = computed(() => {
       return 'home automation.yml'
     case 'global':
       return 'global automation.yml'
+    case 'instance':
+      return "the instance's shared automation.yml"
     default:
       return 'built-in defaults'
   }

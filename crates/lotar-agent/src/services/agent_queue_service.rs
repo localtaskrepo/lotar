@@ -2683,6 +2683,10 @@ fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
     let mut cmd = Command::new(exe);
     cmd.arg("--tasks-dir").arg(&tasks_dir).arg("agent").arg("worker");
     cmd.env("LOTAR_TASKS_DIR", &tasks_dir);
+    // The worker starts the jobs of a served folder with the instance's profiles and limits (DEV-1031).
+    if let Some(root) = crate::config::instance::serving(&tasks_dir) {
+        cmd.env(crate::config::instance::INSTANCE_DIR_ENV, root);
+    }
     for key in AGENT_SESSION_VARS {
         cmd.env_remove(key);
     }

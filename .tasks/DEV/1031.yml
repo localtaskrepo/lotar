@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-07T22:51:56.836024+00:00
+modified: 2026-12-07T23:12:08.327654+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -181,6 +181,34 @@ comments:
     - `crates/lotar-core/src/config/resolution.rs:472`: the doc comment says "home > global > instance". In a served folder home sits below both. It is one stale comment line, so I filed no ticket.
 
     Tickets filed: none.
+- date: 2026-12-07T23:12:08.327654+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1156.yml
+    ?? .tasks/DEV/1157.yml
+    ```.
+
+    - Rebased `agent/DEV-1031` onto `main` (`4103c73812e9`): `bf0408356654`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `bf0408356654`: https://github.com/localtaskrepo/lotar/actions/runs/47940259368
+    - Fast-forwarded `main` to `bf0408356654`
+    - Amended the pending `.tasks` changes into the merged commit: `de7d7bbfcdaf`
+  report:
+    commits:
+    - hash: bf0408356
+      what: 'DEV-1031 Single instance, step 4: instance settings in its own tasks folder, shared automation rules merged with project rules'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47940259368'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47940259368'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47940259368'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd88dfa622b56c1ea692de2bc8f45c03e18137d708871ebc0f31a83a8ff46c78
