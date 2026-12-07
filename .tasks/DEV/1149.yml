@@ -1,16 +1,16 @@
 title: 'Web UI phone top nav: a focused link''s ring is cut off at the top'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T16:14:15.591261+00:00
-modified: 2026-12-07T18:01:53.572201+00:00
+modified: 2026-12-07T18:28:28.888634+00:00
 relationships:
   related:
   - DEV-1134
   - DEV-1136
   - DEV-1127
+  - DEV-1132
 comments:
 - date: 2026-12-07T17:29:22.676370+00:00
   author: claude
@@ -58,11 +58,47 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1149` onto `main` conflicts in `.tasks/DEV/1134.yml`; lotar aborted the rebase, `agent/DEV-1149` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-07T18:17:31.753159+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1149 is on main as `a0d1c9706`.
+
+    - **Conflict:** the old DEV-1127 commit `f90b656d3` conflicted in `.tasks/DEV/1134.yml`. Its code was already on main (`3153a61b5`), and main's copy of 1134 is the newer state (Done, more history). I kept main's copy, so the commit became empty and I dropped it.
+    - **Rebased:** `45e0154bb` (only `view/styles.css`). `npm ci` passed.
+    - **Checks:** CI on `merge/DEV-1149` at `45e0154bb` passed every job: https://github.com/localtaskrepo/lotar/actions/runs/47886749057. I deleted the branch afterward.
+    - **Main:** I fast-forwarded it, then amended the pending `.tasks` edits (1132, 1133, 1137, 1149) into the commit, which became `a0d1c9706`. I pushed `5b9447357..a0d1c9706`.
+    - **Trust:** I didn't run it. No rules or config files changed.
+  report:
+    commits:
+    - hash: a0d1c9706
+      what: phone nav top padding so the focus ring shows on all sides
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47886749057 on 45e0154bb
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run https://github.com/localtaskrepo/lotar/actions/runs/47886749057
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run https://github.com/localtaskrepo/lotar/actions/runs/47886749057
+- date: 2026-12-07T18:26:56.692894+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: a0d1c970697bc81436ead5da75223af946094aeb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5df5bd8bbfebf1c71d7fc1c45807d225d48fba936da88f7d6c2560b837627032
 - attachment: DEV-1149-nav-focus-before-after.27bca8ad4bbfea9009511e25497d072b.png
 - attachment: before-light-other.3d4073975a791d67e9a4f221a9ef23e2.png
 - attachment: after-light-other.962788cafde9320703381d08e8414101.png
+releases:
+- 25
 description: |-
   Found in the DEV-1134 review (2026-12-07).
 
@@ -141,4 +177,37 @@ history:
     new: '@merge'
   - field: tags
     old: ui, review-passed
+    new: ui
+- at: 2026-12-07T18:18:09.646619+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-07T18:26:49.230179+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T18:27:11.594639+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T18:27:26.516825+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T18:28:27.151303+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T18:28:28.888634+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
     new: ui

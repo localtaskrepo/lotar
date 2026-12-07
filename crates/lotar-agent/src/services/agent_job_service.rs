@@ -3807,7 +3807,10 @@ fn commit_landed(repo_root: &std::path::Path, rev: &str, branch: &str) -> LoTaRR
 /// (`--commit`), each landed as `commit_landed` says or superseded by a
 /// later commit of the ticket there. A commit the repository doesn't have
 /// (another repository's, or amended and gone) doesn't count, and a ticket
-/// with neither has nothing off main. `None`: no repository, or git failed.
+/// with neither has nothing off main. Landed here, its agent branch with
+/// commits beyond main in another repository it names, as the merge looks
+/// (`merge::work_elsewhere`, DEV-1138), hasn't landed. `None`: no
+/// repository, or git failed here.
 pub(crate) fn ticket_work_landed(
     tasks_dir: &std::path::Path,
     config: &ResolvedConfig,
@@ -3836,7 +3839,7 @@ pub(crate) fn ticket_work_landed(
             return Some(false);
         }
     }
-    Some(true)
+    Some(merge::work_elsewhere(tasks_dir, ticket_id, &repo_root, &branch).is_none())
 }
 
 /// Whether the changes `branch` makes outside `excluded` (a path relative to

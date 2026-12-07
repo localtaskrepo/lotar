@@ -242,3 +242,27 @@ fn only_a_change_that_can_be_refused_asks_git() {
     assert!(calls.contains("cherry"), "{calls}");
     assert_eq!(status(dir, &id), "InProgress");
 }
+
+/// DEV-1138: the ticket's agent branch in another repository its comment
+/// names, ahead of that repository's main, is work not on main yet, as the
+/// merge sees it (DEV-677).
+#[test]
+fn done_waits_for_the_agent_branch_in_another_repository() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Fix in another repository");
+    let other = tempfile::tempdir().unwrap();
+    let other = other.path();
+    git(other, &["init", "-q"]);
+    for (key, value) in [("user.name", "Tests"), ("user.email", "tests@example.com"), ("commit.gpgsign", "false")] {
+        git(other, &["config", key, value]);
+    }
+    git(other, &["commit", "-q", "--allow-empty", "-m", "Initial commit"]);
+    commit_on(other, &format!("agent/{id}"), "fix.txt");
+    run(dir, &["comment", &id, &format!("The fix is in `{}`.", other.display())]);
+    refused(dir, &id, "isn't on main yet");
+
+    git(other, &["merge", "-q", "--ff-only", &format!("agent/{id}")]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}

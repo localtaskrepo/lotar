@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-07T08:51:20.234047+00:00
-modified: 2026-12-07T18:08:48.114469+00:00
+modified: 2026-12-07T18:38:35.869885+00:00
 relationships:
   related:
   - DEV-1078
   - DEV-1076
   - DEV-1020
+  - DEV-1079
 comments:
 - date: 2026-12-07T17:35:35.917269+00:00
   author: claude
@@ -41,8 +42,56 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review, then merge
+- date: 2026-12-07T18:32:13.527043+00:00
+  author: claude
+  text: |-
+    Review: blocking. The logic is right, but the new queue test makes an existing check-lock test fail when the two run in parallel.
+
+    - **Blocking:** `a_merge_on_the_agent_host_does_not_wait_for_the_macs_check_lock` (`crates/lotar-agent/src/services/agent_queue_service.rs:2979`) holds a listener on its `own_check_lock()` port (`:3001`) for the whole test. `a_merge_entry_waits_queued_while_the_check_lock_is_taken` then fails at `:2968` with `waiting for the machine's check lock, held by another check run`, although its own holder is already dropped.
+    - Cause: with `LOTAR_CHECK_LOCK_CORES=1`, `check_lock::taken_on` (`check_lock.rs:254`) checks port P and P+1. `own_check_lock()` (`:2926`) picks one free ephemeral port, and two test processes that start together get ports next to each other. The new test's held port is then the old test's P+1.
+    - Evidence: the filter `test(check_lock) | test(merge) | test(agent_host)` fails on the branch in 4 of 6 runs and passes on main in 4 of 4. Without the new test it passed 3 of 3 on the branch. Only the two tests together: the old one failed 3 of 5. Alone, the old test passes. `test:agent` in the merge would hit this.
+    - Fix: make the ports of check-lock tests unable to overlap. Either `own_check_lock()` reserves P and P+1 (keeps both bound until the test sets up its holder), or the tests that hold check-lock ports go into one serial nextest group in `.config/nextest.toml`. Then rerun the filter above a few times.
+    - Otherwise OK. All 3 gates decide placement first: `start_job` (`agent_job_service.rs:697`), the in-process worker (`:8823`, `:8870`) and `dequeue_startable` / `entries_wait_for`. The `agent.merge.checks` exception (`lotar_merge_checks_here`) is kept. Mac merges still wait for the lock (DEV-1076), and a lock wait doesn't send a merge to the host. A hosted merge doesn't set `merge_waits` / `merge_first` for the rest of its round. The Check lock note is built after host setup, so a merge whose host setup fails gets the Mac's note. Docs agree.
+    - The new queue test fails on main (the held Mac's merge waits there).
+    - `merges land one at a time` (the in-process merge slot `has_active_merge_job` / `has_dispatched_merge_job`, DEV-1079) still holds back a hosted merge in the same process. That rule is about landing, not the check lock, so I read it as in scope to keep.
+    - Branch commit `3283779a6` (DEV-1020) is the same change as main's `2e3538737` (`git cherry` shows it as `+` only because of the context lines), so it drops on the rebase.
+    - Reran: `npm ci` passed. rustfmt check and Prettier on the changed files passed. `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed. Targeted nextest as above. UI: none.
+- date: 2026-12-07T18:32:48.626212+00:00
+  author: claude
+  text: 'Correction to the review above: `3283779a6` and main''s `2e3538737` have the same code changes (`crates/`). `git cherry` shows them as different because main''s commit also carries `.tasks` edits, not because of context lines.'
+- date: 2026-12-07T18:37:40.245034+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the queue's check-lock tests no longer share ports, so they pass together.
+
+    - Review read HEAD `54b6fe604`, so the finding applied.
+    - `own_check_lock()` (`agent_queue_service.rs`) now takes its port from `check_lock::free_test_port()`: the picker `check_lock.rs`'s own tests already use, a random 8-aligned block below the ephemeral range. P and its core P+1 sit in a block no other test picks, so one test's held port is never another's P+1.
+    - The picker now also checks that P itself is free, not only the core ports.
+    - Ran the review's filter 6 times: 6 of 6 passed. Ran the two clashing tests together 8 times: 8 of 8 passed. Before the fix, the review saw 4 of 6 and 3 of 5 fail.
+    - Amended, signed: `b00213d3e`. The diff has more than 20 lines; the ticket has no `small-diff` tag to remove.
+  report:
+    commits:
+    - hash: b00213d3e
+      what: 'DEV-1137 fix, amended: queue check-lock tests take non-overlapping ports'
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(check_lock) | test(merge) | test(agent_host)' --retries 0 (6 runs)
+      result: passed
+      reason: 6 of 6
+    - command: the two clashing tests together (8 runs)
+      result: passed
+      reason: 8 of 8
+    - command: cargo nextest run -p lotar-agent --retries 0
+      result: passed
+      reason: 507 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent and smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bbe540bcd2749d3607b4bf044a3d6fa7dd47d41c334a9cb6ac7412f10f5df10
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afccd172bddf841e820f360202dac3fa16ec623a5b232daa55f707192c65a14f3
 description: |-
   Found reviewing DEV-1078 (owner 2026-12-05: "checks on dyson should not wait for the Mac's lock").
 
@@ -59,7 +108,7 @@ description: |-
   - [ ] The hosted merge agent's Check lock note names the host, its lock and `lotar` on the host's PATH, not the Mac's port or binary; a merge whose host setup fails and runs on the Mac gets the Mac's note.
   - [ ] Tests cover the hosted merge in the shared queue and the hosted Check lock note.
 tags:
-- review-no-verdict
+- review-returned
 history:
 - at: 2026-12-07T08:51:27.418109+00:00
   actor: claude
@@ -112,3 +161,43 @@ history:
   - field: tags
     old: ''
     new: review-no-verdict
+- at: 2026-12-07T18:32:23.321843+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1079"]}'
+- at: 2026-12-07T18:32:31.377378+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-no-verdict
+    new: review-no-verdict, review-blocked
+- at: 2026-12-07T18:33:07.939363+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-no-verdict, review-blocked
+    new: review-returned
+- at: 2026-12-07T18:34:20.837513+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-07T18:34:42.067030+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afccd172bddf841e820f360202dac3fa16ec623a5b232daa55f707192c65a14f3
+- at: 2026-12-07T18:38:35.869885+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
