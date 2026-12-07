@@ -341,7 +341,7 @@ pub fn open_session(
         if resume {
             // The process of the session's last job (an `agent run` whose end rule started this job) owns it until it
             // exits, at the latest until its idle TTL.
-            let until = tokio::time::Instant::now() + SESSION_IDLE_TTL + Duration::from_secs(5);
+            let until = tokio::time::Instant::now() + session_idle_ttl() + Duration::from_secs(5);
             while harnessmux::ipc::owner_running(&registry, name).await && tokio::time::Instant::now() < until {
                 tokio::time::sleep(Duration::from_millis(200)).await;
             }
@@ -349,7 +349,7 @@ pub fn open_session(
             // one of the job that started it: a merge that continues the review's session runs as the merge profile.
             let resume = |registry: harnessmux::Registry| {
                 started(agent, stop, async move {
-                    harnessmux::Session::resume(registry, table, name, Some(SESSION_IDLE_TTL)).await.map_err(|err| match err {
+                    harnessmux::Session::resume(registry, table, name, Some(session_idle_ttl())).await.map_err(|err| match err {
                         harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(err.to_string()),
                         err => OpenSessionError::Other(err.to_string()),
                     })
@@ -413,7 +413,7 @@ pub fn open_session(
             agent: agent.to_string(),
             cwd: cwd.to_path_buf(),
             profile,
-            idle_ttl: Some(SESSION_IDLE_TTL),
+            idle_ttl: Some(session_idle_ttl()),
         };
         started(agent, stop, async { harnessmux::Session::start(registry, table, options).await.map_err(|err| OpenSessionError::Other(err.to_string())) }).await
     })?;
@@ -452,8 +452,11 @@ pub fn takes_mcp_servers(kind: AgentRunnerKind) -> bool {
     !matches!(kind, AgentRunnerKind::Command | AgentRunnerKind::Amp | AgentRunnerKind::T3)
 }
 
-/// How long a session stays open after its job's last turn; then its agent stops and the session stays resumable.
-pub const SESSION_IDLE_TTL: Duration = Duration::from_secs(60);
+/// How long a session stays open without a turn, also before its job's first prompt; then its agent stops and the
+/// session stays resumable. A test that can't wait sets `LOTAR_TEST_SESSION_IDLE_TTL_MS`.
+pub fn session_idle_ttl() -> Duration {
+    std::env::var("LOTAR_TEST_SESSION_IDLE_TTL_MS").ok().and_then(|ms| ms.trim().parse().ok()).map_or(Duration::from_secs(60), Duration::from_millis)
+}
 
 /// Tools of LoTaR's MCP server an agent job may use: reading and updating
 /// tickets, not starting agents, deleting tasks or syncing.

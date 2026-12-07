@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:24:32.577422+00:00
-modified: 2026-12-07T00:39:03.612317+00:00
+modified: 2026-12-07T00:57:09.780715+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   blocks:
   - DEV-1126
   related:
@@ -63,11 +65,50 @@ comments:
     - Not a bug fix, so no test had to fail first. The new test covers the order of the parallel parse results
     - Minor, filed as [DEV-1126](https://lotar.pyxzl.net/task/DEV-1126): the new test sits between the DEV-1117 test's doc comment and that test's `#[test]` (`crates/lotar-tasks/tests/common/dev15_relationship_cases.rs:886-891`)
     - Not rerun: `lotar-lib` integration, `npm test`, smoke (the merge runs them)
+- date: 2026-12-07T00:48:48.416642+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1119` is in `main`.
+
+    - Rebased `agent/DEV-1119` onto `main` (`3b1cc22f295a`): `2bbe694b6b5c`
+    - Waited 54 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `2bbe694b6b5c`: https://github.com/localtaskrepo/lotar/actions/runs/47723787361
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1119` onto `main` (`f9e1d5cdd3fa`): `e180dbb9d3c0`
+    - The CI run passed on `2bbe694b6b5c`, and the rebase onto `main` was clean: `e180dbb9d3c0` landed without a new run
+    - Fast-forwarded `main` to `e180dbb9d3c0`
+    - Amended the pending `.tasks` changes into the merged commit: `0116caaa55f0`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[perf:automation-run-dry-run-vs-list]`
+  report:
+    commits:
+    - hash: 04f0327df
+      what: 'DEV-1125 Listing epics walks the project dir twice per child: 0.3 s of lotar list''s 0.4 s on the DEV backlog'
+    - hash: f9e1d5cdd
+      what: DEV-1123 Board Columns dialog opens empty when clicked before the board's statuses load
+    - hash: 0116caaa5
+      what: 'DEV-1119 automation run --dry-run still takes 3x lotar list after DEV-1117: 2.0 s vs 0.6 s on the DEV backlog'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47723787361, on `2bbe694b6b5c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47723787361, on `2bbe694b6b5c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47723787361, on `2bbe694b6b5c` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-07T00:57:09.780715+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84c2dbe218c9401c2a4d80d52053910ce1341ab88b56dd625cd9a1d19f150b20
 description: 'Found (review of DEV-1117): after the per-ticket inventory reread was fixed, `lotar automation run --dry-run` on the DEV backlog takes 2.0 s (release build of 7568be3a5) against 0.6 s for `lotar list`; DEV-1117''s Done asked for about as long as `lotar list`. Check: `time lotar automation run --dry-run` and `time lotar list` in the lotar checkout; sample the run to find the remaining hotspot. Done: the dry run takes about as long as `lotar list`, or the remaining cost is named as needed.'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: perf:automation-run-dry-run-vs-list
 history:
@@ -151,3 +192,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1126"]}'
+- at: 2026-12-07T00:48:48.416642+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:48:49.818675+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-07T00:56:47.026399+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-07T00:57:09.780715+00:00
+  actor: automation
+  changes:
+  - field: comment_added

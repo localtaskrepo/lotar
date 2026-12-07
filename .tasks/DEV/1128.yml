@@ -1,11 +1,52 @@
 title: 'A t3 job that starts a new session with a handoff fails: ''Could not send the prompt to the session <name>: session <name> has ended'''
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T00:46:07.270340+00:00
-modified: 2026-12-07T00:47:30.657508+00:00
+modified: 2026-12-07T00:58:51.691663+00:00
+comments:
+- date: 2026-12-07T00:55:44.481322+00:00
+  author: claude
+  text: |-
+    Fixed: a t3 job no longer loses its new session while it settles earlier threads.
+
+    - Cause: not the handoff. The new session opened at 00:43:42, then lotar settled 3 earlier T3 threads (`kept::settle_superseded`) for 67 s before sending the prompt. The session's 60 s idle TTL ran out first: `idle for 60s` / `session.ended` at 00:44:42 in `~/.local/state/harnessmux/sessions/standards-04f015-STD-634-fix.events.jsonl`.
+    - Fix: `run_session` in `crates/lotar-agent/src/services/agent_job_service.rs` settles in a scoped thread beside the first prompt; the job still waits for it before it ends, so the own thread is settled after the earlier ones.
+    - Test: `a_slow_settle_of_an_earlier_thread_does_not_end_the_new_session` (fake T3 settle 2.5 s, TTL 1 s via the new test-only `LOTAR_TEST_SESSION_IDLE_TTL_MS`). It failed before the fix with the ticket's error.
+    - Note: integration tests run `target/debug/lotar`; rebuild it with `cargo build --bin lotar` first, or they test a stale binary.
+  report:
+    commits:
+    - hash: 8a425dbe4
+      what: settle earlier T3 threads beside the first prompt, not before it
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test|dev626_resumed_t3_threads_test/)'
+      result: passed
+      reason: 112 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-07T00:58:46.016019+00:00
+  author: claude
+  text: |-
+    Review: passed. The new session no longer ends before its prompt, and the new test failed without the fix.
+
+    - Cause confirmed: in the job log (`lotar agent logs job-20261207T004059.141Z-98`), the session opened at 00:43:42, the 3 settle notes came at 00:44:49, and `standards-04f015-STD-634-fix.events.jsonl` shows `idle for 60s` / `session.ended` at 00:44:42. The handoff and session name were fine.
+    - Fix (`8a425dbe4`): `run_session` in `agent_job_service.rs` runs `kept::settle_superseded` in a `std::thread::scope` thread beside `drive_session`. The scope joins before `run_session` returns, so earlier threads are still settled before the job's own. `own` is loaded at the same point as before. A running thread can't be settled by mistake, because `settle_superseded` only settles threads it finds ended.
+    - `session_idle_ttl()` reads `LOTAR_TEST_SESSION_IDLE_TTL_MS` and falls back to 60 s. It replaces every use of `SESSION_IDLE_TTL`, and nothing else referenced that.
+    - Done when is met: the job's existing session gets the prompt (test `a_slow_settle_of_an_earlier_thread_does_not_end_the_new_session`).
+    - Main's newer commits (`0116caaa5`, `f9e1d5cdd`) don't touch these files.
+    - Reran: `npm ci` ok; `cargo build --bin lotar`; nextest `dev503_harness_jobs_test::` 93/93 passed; nextest `-p lotar-agent settle` 10/10 passed; `rustfmt --check` on the 3 files ok; `cargo clippy -p lotar-agent -p lotar-lib --all-targets -D warnings` clean.
+    - Test fails before the fix: with `agent_job_service.rs` from main, the new test failed with `Could not send the prompt to the session … has ended`. I restored the file and rebuilt, and the worktree is clean.
+    - Not run: full `npm run lint`, `npm test`, smoke (the merge runs them). No UI change.
+    - Not filed: why settling 3 threads took 67 s is unexplained. It no longer blocks the prompt, but the job still waits for it before it ends.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A422c392d3a120b57b617c6b71361d534c73dcd8df3e6078cede5bfdb92a4e7c6
 description: 'Found: standards job job-20261207T004059.141Z-98 (STD-634): the old session standards-04f015-STD-634-fix was idle 409 min, so the job ''starts a new one with a handoff'', but then sent the prompt to the same session name and failed with ''session standards-04f015-STD-634-fix has ended''. Check: lotar agent logs job-20261207T004059.141Z-98 (in ~/Development/standards). Done when: a job whose earlier session is too old starts a fresh session (new name or replaced ended one) and its prompt is delivered.'
@@ -30,3 +71,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A422c392d3a120b57b617c6b71361d534c73dcd8df3e6078cede5bfdb92a4e7c6
+- at: 2026-12-07T00:55:44.481322+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:55:57.428795+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T00:58:46.016019+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:58:46.129141+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-07T00:58:51.691663+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

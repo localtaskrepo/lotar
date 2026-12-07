@@ -6574,28 +6574,35 @@ fn run_session(
         return RunEnd::Stopped;
     }
     mark_starting(tasks_dir, job_id, false);
-    if launch.runner_kind == AgentRunnerKind::T3 {
-        let own = crate::services::agent_runner::registry().load(launch.name).ok().and_then(|record| record.agent_session);
-        for note in kept::settle_superseded(tasks_dir, ticket_id, own.as_deref()) {
+    // Settling the earlier jobs' threads runs beside the first prompt: the
+    // open session stops after its idle TTL without one, and a slow T3 Code
+    // server took longer than that (DEV-1128).
+    std::thread::scope(|scope| {
+        if launch.runner_kind == AgentRunnerKind::T3 {
+            let own = crate::services::agent_runner::registry().load(launch.name).ok().and_then(|record| record.agent_session);
+            scope.spawn(move || {
+                for note in kept::settle_superseded(tasks_dir, ticket_id, own.as_deref()) {
+                    update_job(job_id, |state| {
+                        record_and_emit(state, "agent_job_progress", Some(note.clone()));
+                    });
+                }
+            });
+        }
+        if let Some(title) = t3_rename_to {
+            let t3_env: Vec<(String, String)> =
+                table.get(launch.agent).map(|spec| spec.env.clone()).unwrap_or_default().into_iter().chain(t3_profile_env).collect();
+            let note = rename_continued_t3_thread(launch, &table, &t3_env, resolve_repo_root(tasks_dir).as_deref(), &title);
             update_job(job_id, |state| {
                 record_and_emit(state, "agent_job_progress", Some(note.clone()));
             });
         }
-    }
-    if let Some(title) = t3_rename_to {
-        let t3_env: Vec<(String, String)> =
-            table.get(launch.agent).map(|spec| spec.env.clone()).unwrap_or_default().into_iter().chain(t3_profile_env).collect();
-        let note = rename_continued_t3_thread(launch, &table, &t3_env, resolve_repo_root(tasks_dir).as_deref(), &title);
+        let how = if resumed { "Continuing the session" } else { "Session" };
         update_job(job_id, |state| {
-            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+            let note = format!("{how} {} (`harnessmux attach {}` follows it).", launch.name, launch.name);
+            record_and_emit(state, "agent_job_progress", Some(note));
         });
-    }
-    let how = if resumed { "Continuing the session" } else { "Session" };
-    update_job(job_id, |state| {
-        let note = format!("{how} {} (`harnessmux attach {}` follows it).", launch.name, launch.name);
-        record_and_emit(state, "agent_job_progress", Some(note));
-    });
-    drive_session(job_id, tasks_dir, &session, &prompt.text, &working_dir_prefixes(launch.cwd), profile, context_messages)
+        drive_session(job_id, tasks_dir, &session, &prompt.text, &working_dir_prefixes(launch.cwd), profile, context_messages)
+    })
 }
 
 /// Pass the resolved option through harnessmux's native options because its generic T3 effort always uses `effort`.

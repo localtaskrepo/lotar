@@ -1308,6 +1308,7 @@ fn fake_t3_server(dir: &Path, project: &Path) -> String {
                         continue;
                     }
                     if payload["type"] == "thread.settle" {
+                        settle_delay(&dir);
                         let _ = std::fs::write(threads.join(payload["threadId"].as_str().unwrap_or_default()).join("settled"), "");
                         writeln!(log, "ws_settle {payload}").unwrap();
                     } else {
@@ -1416,6 +1417,7 @@ fn fake_t3_server(dir: &Path, project: &Path) -> String {
                             }
                             "t3_thread_organize" => std::fs::read_to_string(dir.join("organize-error")).map_or_else(
                                 |_| {
+                                    settle_delay(&dir);
                                     let _ = std::fs::write(threads.join(arguments["threadId"].as_str().unwrap_or_default()).join("settled"), "");
                                     Ok(serde_json::json!({"sequence": 1}))
                                 },
@@ -2207,6 +2209,34 @@ fn a_t3_thread_stays_active_while_its_ticket_waits_or_its_job_failed() {
     std::fs::write(root.join("organize-error"), "T3 Code refuses").unwrap();
     run_t3(&fixtures, "review").success();
     assert!(job_logs(&fixtures).contains("The T3 Code thread was not settled: "), "the refusal is a note");
+}
+
+/// A settle in the fake T3 Code server takes the milliseconds its `settle-delay-ms` file names, as a slow T3 Code
+/// server did (DEV-1128).
+fn settle_delay(dir: &Path) {
+    if let Some(ms) = std::fs::read_to_string(dir.join("settle-delay-ms")).ok().and_then(|ms| ms.trim().parse().ok()) {
+        std::thread::sleep(Duration::from_millis(ms));
+    }
+}
+
+/// DEV-1128: settling an earlier job's thread took longer than the new session's idle TTL, before the job sent its
+/// prompt; the session's agent stopped and the job failed with "session … has ended". The job settles beside its
+/// first prompt.
+#[test]
+fn a_slow_settle_of_an_earlier_thread_does_not_end_the_new_session() {
+    let (fixtures, _env) = t3_harness("");
+    let _ttl = EnvVarGuard::set("LOTAR_TEST_SESSION_IDLE_TTL_MS", "1000");
+    let root = fixtures.get_temp_path();
+    std::fs::write(root.join("list-threads"), "").unwrap();
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
+    run_t3(&fixtures, "fix").failure();
+    std::fs::remove_file(root.join("failed-thread-0")).unwrap();
+    std::fs::write(root.join("settle-delay-ms"), "2500").unwrap();
+    run_t3(&fixtures, "review").success();
+    let logs = job_logs(&fixtures);
+    assert!(!logs.contains("has ended"), "the prompt reached the new session: {logs}");
+    assert_eq!(settled_threads(root)[0], "thread-0", "the earlier thread is still settled");
+    assert!(logs.contains("Settled the T3 Code thread https://app.t3.codes/threads/env-test/thread-0"), "the job says so: {logs}");
 }
 
 /// The fake T3 Code server's settled threads, in the order it settled them, through `t3_thread_organize` or the
