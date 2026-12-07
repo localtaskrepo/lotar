@@ -5,11 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T08:39:29.077200+00:00
-modified: 2026-12-07T11:19:00.189575+00:00
+modified: 2026-12-07T11:54:36.519973+00:00
 relationships:
   related:
   - DEV-1059
   - DEV-1122
+  - DEV-1141
+  - DEV-1118
+  - DEV-1142
 comments:
 - date: 2026-12-07T09:15:18.121753+00:00
   author: claude
@@ -68,6 +71,36 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47791319064'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T11:54:07.198075+00:00
+  author: claude
+  text: |-
+    Merged into main as `d1197e402` and pushed.
+
+    - Rebase onto `d7ef6cc4f` conflicted in `view/App.vue` and `view/styles.css` with DEV-1122, which had landed first: it only added the More button's current-page mark. Kept this branch's version (More button removed), as the fix and review comments said, and removed DEV-1122's More test from `view/__tests__/App.spec.ts`. That test file passes locally (14/14).
+    - `npm ci` passed after the rebase.
+    - CI run [47810115477](https://github.com/localtaskrepo/lotar/actions/runs/47810115477) on `3fe711fd7`: every job passed except the Security Audit. It fails on the serde_json advisories that main also has ([DEV-1141](https://lotar.pyxzl.net/task/DEV-1141)). DEV-1142 and DEV-1118 merged past the same failure. I added the yanked `pin-project-lite` warning to DEV-1141. `merge/DEV-1136` is deleted.
+    - Fast-forwarded main, amended the pending `.tasks` files into the commit, pushed `d7ef6cc4f..d1197e402`.
+    - No rule or profile files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: d1197e402
+      what: phone nav back in the top bar (rebased onto d7ef6cc4f; DEV-1122's More-button mark and its test dropped; ticket files amended in)
+    checks:
+    - command: npm ci
+      result: passed
+      reason: in the worktree after the rebase
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47810115477 on 3fe711fd7 (Rust Quality Checks, Workflow Lint)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47810115477 on 3fe711fd7 (Rust Quality Checks, UI Unit Tests)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47810115477 on 3fe711fd7 (Smoke Tests, Windows portable smoke)
+    - command: cargo deny check advisories
+      result: failed
+      reason: serde_json 1.0.154 RUSTSEC-2026-0649/0650 on main too, not this change; tracked in DEV-1141
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb98a3724c63d24a62bb970bd5388e4bf12517723089ee1b0c8ad8c31a8ac883
 - attachment: DEV-1136-before-390-light.ed377d852353738f304594780875c8ff.png
@@ -101,6 +134,7 @@ description: |-
   - [ ] If DEV-1122 lands first, its More-button mark is dropped with the More button (it becomes moot).
 tags:
 - ui
+- live-pending
 history:
 - at: 2026-12-07T08:39:29.860844+00:00
   actor: claude
@@ -201,3 +235,19 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
+- at: 2026-12-07T11:54:01.702763+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1141"]}'
+- at: 2026-12-07T11:54:12.397973+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1118","DEV-1142"]}'
+- at: 2026-12-07T11:54:36.519973+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending

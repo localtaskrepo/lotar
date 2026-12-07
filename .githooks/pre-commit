@@ -25,8 +25,9 @@ fi
 git diff --cached --check || exit 1
 
 # Tasks, configuration and TODO comments as this commit holds them (lotar verify, DEV-138): reads the index, writes
-# nothing, and blocks only on task errors the commit adds. Skipped when the lotar on PATH has no `verify` yet.
-if command -v lotar >/dev/null 2>&1 && lotar help verify >/dev/null 2>&1; then
+# nothing, and blocks only on task errors the commit adds. Skipped when the lotar on PATH has no `verify` yet, or
+# the repository has no .tasks directory (the hook tests' fixture repos, DEV-1140).
+if [ -d "$repo_root/.tasks" ] && command -v lotar >/dev/null 2>&1 && lotar help verify >/dev/null 2>&1; then
   lotar --tasks-dir "$repo_root/.tasks" verify --staged || exit 1
 fi
 

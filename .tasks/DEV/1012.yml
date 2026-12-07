@@ -1,11 +1,11 @@
 title: 'server.serve: lotar config set refuses it although the docs list it as global-only'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-03T01:44:42.912831+00:00
-modified: 2026-12-07T11:10:18.201866+00:00
+modified: 2026-12-07T11:46:59.970264+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -57,6 +57,18 @@ comments:
       result: not_run
       reason: merge runs it
     next: 'Merge agent: land agent/DEV-1012'
+- date: 2026-12-07T11:46:31.139361+00:00
+  author: claude
+  text: |-
+    Review: passed. `e2ffffeb0` makes `lotar config set server.serve … --global` work and adds the missing hub tests.
+
+    - Read: the diff against `main` (`5f2d3c369`, the commit's parent), the ticket, comment #3, DEV-997's `33225806d` (the last change to `fields.rs`/`operations.rs` on main), and `set.rs`'s global-only redirect.
+    - `fields.rs:83` `.global()` plus `parse_serve_folders` in `operations.rs` handle `all`, YAML or comma lists, and `[]`. An empty value removes the key, and an invalid name is refused with a clear error. This matches the `ServeFolders` type and how `normalization.rs` writes it.
+    - **Done when deviation, accepted:** the ticket says a project-scope set should be refused. Instead it goes to the server folder's config with the notice "treating … as global", the same as `server.port` and `server.public_url` (`set.rs:27`). The project config is never written, and `config_set_server_serve_is_global_only` checks that. This keeps behavior consistent with the other keys and needs no owner decision.
+    - Test that failed before the fix: `config_set_server_serve_is_global_only` covers exactly the error the ticket quotes. The home-override (`[]`) and unknown-repo startup tests cover the second Done when.
+    - Reran: `npm ci` ok; `cargo nextest run -p lotar-lib --test integration cli_serve_features` 26/26; `… config_set` 57/57; `cargo nextest run -p lotar-core config::fields` 7/7 and `operations` 10/10; `cargo clippy -p lotar-core -p lotar-lib --all-targets -D warnings` clean; `rustfmt --check` and `prettier --check` on the changed files clean.
+    - Not run: the full suites and smoke (the merge runs them). Not UI work, so no screenshots needed.
+    - No stray files, no second branch. Tickets filed: none.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34c967ef54bd7751b422665e913ad69e95941f904ed2a2e2aec9f73b94c6a81
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa36656223429b648f6ca68002a6ec2815e5f59eb5b5b8b5912a22d762557d367
@@ -135,3 +147,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T11:46:43.777930+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-07T11:46:59.970264+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

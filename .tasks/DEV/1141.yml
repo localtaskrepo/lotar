@@ -1,17 +1,63 @@
 title: 'CI Security Audit fails: serde_json 1.0.154 has advisories RUSTSEC-2026-0649 and RUSTSEC-2026-0650'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T09:49:07.304239+00:00
-modified: 2026-12-07T11:23:12.589861+00:00
+modified: 2026-12-07T11:55:23.806660+00:00
 relationships:
   related:
   - DEV-1122
   - DEV-1118
   - DEV-1070
   - DEV-1142
+  - DEV-1136
+comments:
+- date: 2026-12-07T11:52:25.758957+00:00
+  author: claude
+  text: |-
+    serde_json updated to 1.0.157; `cargo deny check` passes with the version CI uses.
+
+    - `Cargo.lock`: serde_json 1.0.154 → 1.0.157 fixes RUSTSEC-2026-0649/0650; pin-project-lite 0.2.18 → 0.2.19 (0.2.18 was yanked, a warning)
+    - `deny.toml`: the RUSTSEC-2024-0449 ignore is removed. CI installs the latest cargo-deny (0.22.2), which no longer flags `unsafe-libyaml`. The Homebrew cargo-deny 0.20.2 on this Mac still flags it, so local `npm run check:deps` fails until it's updated: `cargo install cargo-deny --locked`
+    - Checked with cargo-deny 0.22.2: advisories, bans, licenses and sources all ok
+  report:
+    commits:
+    - hash: f6f7f69b9
+      what: serde_json 1.0.157, pin-project-lite 0.2.19, stale ignore removed
+    checks:
+    - command: cargo deny check (cargo-deny 0.22.2, CI version)
+      result: passed
+    - command: cargo check --locked --all-features
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: lockfile and deny.toml only, no code changed
+    - command: tests
+      result: not_run
+      reason: patch bump only; the merge runs the suites
+    next: Review, then merge; rerun cargo deny check on main
+- date: 2026-12-07T11:52:35.031797+00:00
+  author: claude
+  text: |-
+    Correction: this Mac's cargo-deny is now 0.22.2, so the merge check on main passes.
+
+    - It was cargo-installed in `~/.cargo/bin`, not Homebrew; I replaced 0.20.2 with the 0.22.2 build; `cargo deny check advisories` → ok
+- date: 2026-12-07T11:53:59.565100+00:00
+  author: claude
+  text: |-
+    Also in the same Security Audit job: `pin-project-lite` 0.2.18 in `Cargo.lock` is yanked (warning, `cargo update -p pin-project-lite`).
+
+    - Seen on run https://github.com/localtaskrepo/lotar/actions/runs/47810115477 (merge/DEV-1136), next to the two serde_json advisories
+- date: 2026-12-07T11:54:57.936768+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Commit `f6f7f69b9` touches only `Cargo.lock` (serde_json 1.0.154→1.0.157, pin-project-lite 0.2.18→0.2.19) and `deny.toml` (stale RUSTSEC-2024-0449 ignore removed).
+    - Reran `cargo deny check`: advisories, bans, licenses and sources ok. Only the existing duplicate-crate warnings remain.
+    - It decides nothing for the owner, adds no stray files, and the diff has no unrelated changes. A lockfile and config change needs no new test.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4c6780b7d29cb81861bf25e646be685f4c4806905b4e874fae1a8d974d73d29
 description: |-
@@ -22,6 +68,7 @@ description: |-
   Done: serde_json updated to a fixed release (or the advisory ignored with a reason, if no fix exists), cargo deny check advisories passes, the stale ignore removed.
 tags:
 - health
+- small-diff
 custom_fields:
   finding: cargo-deny:serde_json
 history:
@@ -61,3 +108,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4c6780b7d29cb81861bf25e646be685f4c4806905b4e874fae1a8d974d73d29
+- at: 2026-12-07T11:52:25.628352+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-07T11:53:33.404768+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-07T11:54:01.705432+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1136"]}'
+- at: 2026-12-07T11:55:11.985401+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-07T11:55:23.806660+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff

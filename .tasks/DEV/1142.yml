@@ -1,11 +1,10 @@
 title: 'Delivery: a ticket is Done once merged and checked on main; the live check moves to the release ticket'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T09:53:33.850472+00:00
-modified: 2026-12-07T11:19:01.829725+00:00
+modified: 2026-12-07T11:54:12.407801+00:00
 relationships:
   blocks:
   - DEV-1144
@@ -17,6 +16,7 @@ relationships:
   - DEV-1070
   - DEV-1118
   - DEV-1141
+  - DEV-1136
 comments:
 - date: 2026-12-07T10:27:40.045841+00:00
   author: claude
@@ -104,6 +104,9 @@ comments:
     - command: cargo deny check advisories
       result: failed
       reason: serde_json 1.0.154 RUSTSEC-2026-0649/0650, not this change; tracked in DEV-1141
+- date: 2026-12-07T11:37:29.456264+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d65f0d088ce073a52081a4ae807b9582e75d78b403914487cc0f2bfd4859ad4
 description: |-
@@ -113,7 +116,6 @@ description: |-
   Done when: a ticket merged after this goes Done without waiting for a release, and the next release ticket runs the live check for what it ships.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: streamline:done-before-release
 history:
@@ -197,3 +199,25 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-07T11:37:32.792380+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T11:38:37.386591+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T11:38:38.424519+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-07T11:54:12.407801+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1136"]}'
