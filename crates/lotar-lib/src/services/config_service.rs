@@ -192,7 +192,7 @@ impl ConfigService {
 
         let _ = Self::set(resolver, &updates, false, Some(&prefix))?;
 
-        Ok(ProjectDTO { name: trimmed.to_string(), prefix, read_only: false })
+        Ok(ProjectDTO { name: trimmed.to_string(), prefix })
     }
 
     /// Set one or more fields with validation; returns aggregate result

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:53:08.961781+00:00
-modified: 2026-12-07T13:12:44.778817+00:00
+modified: 2026-12-07T13:15:05.449222+00:00
 effort: 80.00h
 relationships:
   depends_on:
@@ -101,6 +101,12 @@ comments:
     - **Not rerun:** lint and the vitest runs, because the first review passed them on this same commit.
     - **Split-off work:** the shared queue, `unblocked` across folders, merging in a served repo and a job smoke test are in [DEV-1145](https://lotar.pyxzl.net/task/DEV-1145).
     - The scratch server is stopped and the worktree is clean. No new tickets filed.
+- date: 2026-12-07T13:15:05.449222+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1029` onto `main` conflicts in `view/components/TaskPanel.vue`; lotar aborted the rebase, `agent/DEV-1029` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A769547ae8cc432cf27414d5d244cbe1f2d23b4281bd078dca56627da649f87ab
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b0d9939f7585b0efa7e7bedcdd798ccb39cbc7138ff8da1774f0032ced5ae50

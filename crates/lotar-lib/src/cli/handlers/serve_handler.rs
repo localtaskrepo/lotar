@@ -293,16 +293,27 @@ impl CommandHandler for ServeHandler {
         renderer.emit_warning("Press Ctrl+C to stop the server");
 
         pin_process_tasks_dir(resolver)?;
+        // The server looks after the jobs and queues of every folder it serves (DEV-1029).
+        let folders = match &web_config.hub {
+            Some(hub) => hub.roots().map(Path::to_path_buf).collect(),
+            None => vec![resolver.path.clone()],
+        };
         // Jobs of a worker or server that exited before they ended (DEV-378),
         // now and every 30 s while the server runs (DEV-944); threads T3 Code
         // runs again with no job: T3 Code may come back later (DEV-626).
-        crate::services::agent_job_service::AgentJobService::recover_orphaned_jobs(&resolver.path);
-        let tasks_dir = resolver.path.clone();
+        for tasks_dir in &folders {
+            crate::services::agent_job_service::AgentJobService::recover_orphaned_jobs(tasks_dir);
+        }
+        let watched = folders.clone();
         std::thread::spawn(move || {
             loop {
-                crate::services::agent_job_service::AgentJobService::adopt_resumed_t3_threads(&tasks_dir);
+                for tasks_dir in &watched {
+                    crate::services::agent_job_service::AgentJobService::adopt_resumed_t3_threads(tasks_dir);
+                }
                 std::thread::sleep(std::time::Duration::from_secs(30));
-                crate::services::agent_job_service::AgentJobService::recover_orphaned_jobs(&tasks_dir);
+                for tasks_dir in &watched {
+                    crate::services::agent_job_service::AgentJobService::recover_orphaned_jobs(tasks_dir);
+                }
             }
         });
         // Memory and disk holds and the disk gate's cleanups, whichever
@@ -322,13 +333,19 @@ impl CommandHandler for ServeHandler {
         });
         // Entries a killed worker left behind start now, not at the next
         // enqueue (DEV-592).
-        match crate::services::agent_queue_service::AgentQueueService::resume(&resolver.path) {
-            Ok(outcome) => {
-                if let Some(err) = outcome.error {
-                    renderer.emit_warning(format_args!("Cannot start the agent queue worker for {} queued entries: {err}", outcome.pending));
+        for tasks_dir in &folders {
+            match crate::services::agent_queue_service::AgentQueueService::resume(tasks_dir) {
+                Ok(outcome) => {
+                    if let Some(err) = outcome.error {
+                        renderer.emit_warning(format_args!(
+                            "Cannot start the agent queue worker of {} for {} queued entries: {err}",
+                            tasks_dir.display(),
+                            outcome.pending
+                        ));
+                    }
                 }
+                Err(err) => renderer.emit_warning(format_args!("Cannot read the agent queue of {}: {err}", tasks_dir.display())),
             }
-            Err(err) => renderer.emit_warning(format_args!("Cannot read the agent queue: {err}")),
         }
 
         // DEV-305: let launchd/systemd start the upgraded binary.

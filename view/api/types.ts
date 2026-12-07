@@ -1180,8 +1180,6 @@ export interface SprintVelocityResponse {
 export interface ProjectDTO {
     name: string
     prefix: string
-    /** The project lives in another repository's tasks folder that this server serves read-only (DEV-997). */
-    read_only?: boolean
 }
 export interface ProjectCreateRequest {
     name: string

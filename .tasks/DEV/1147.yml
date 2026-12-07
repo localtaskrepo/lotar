@@ -1,14 +1,16 @@
 title: Hub code reference previews show lines from the server folder's repo
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T11:33:02.047966+00:00
-modified: 2026-12-07T11:34:01.467132+00:00
+modified: 2026-12-07T13:30:38.287396+00:00
 relationships:
   related:
   - DEV-1019
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38b83b010ab4356b1496fb66393c5a3fbf055230db9b1e4eb21ee7e5ef9b9cea
 description: |-
   In a hub, hovering a `code` reference in an external ticket's References tab shows lines from the server's own repository, not the ticket's.
 
@@ -29,3 +31,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T13:30:14.049273+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T13:30:38.287396+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38b83b010ab4356b1496fb66393c5a3fbf055230db9b1e4eb21ee7e5ef9b9cea

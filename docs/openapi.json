@@ -9322,11 +9322,6 @@
           },
           "prefix": {
             "type": "string"
-          },
-          "read_only": {
-            "description": "The project lives in another repository's tasks folder that this server serves read-only (DEV-997).",
-            "type": "boolean",
-            "default": false
           }
         },
         "required": [

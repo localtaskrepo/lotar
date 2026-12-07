@@ -744,7 +744,7 @@ fn hub_json(serve: &ServeChild, method: &str, path: &str, payload: Option<&str>,
 }
 
 #[test]
-fn hub_routes_reads_and_refuses_external_writes() {
+fn hub_routes_reads_and_refuses_writes_across_folders() {
     let (_temp, primary, second) = hub_workspace();
     let mut serve = spawn_serve(&primary, HUB_ARGS);
     let get = |path, status| hub_json(&serve, "GET", path, None, status);
@@ -771,17 +771,207 @@ fn hub_routes_reads_and_refuses_external_writes() {
     let file = second.join(".tasks/SECOND/1.yml");
     let original = std::fs::read(&file).unwrap();
     for (path, payload) in [
-        ("/api/tasks/update", r#"{"id":"SECOND-1","title":"changed"}"#),
-        ("/api/tasks/add?project=FIRST", r#"{"project":"SECOND","title":"changed"}"#),
         ("/api/tasks/move?project=FIRST", r#"{"id":"FIRST-1","project":"SECOND"}"#),
-        ("/api/tasks/delete?project=SECOND", r#"{"id":"1","hard":true}"#),
+        ("/api/relationships/mutate", r#"{"source":"FIRST-1","target":"SECOND-1","kind":"related","operation":"add"}"#),
+        ("/api/sprints/add", r#"{"sprint":"1","tasks":["SECOND-1"]}"#),
     ] {
-        let rejected = hub_json(&serve, "POST", path, Some(payload), 403);
-        assert_eq!(rejected["error"]["code"], "READ_ONLY_FOLDER");
+        let rejected = hub_json(&serve, "POST", path, Some(payload), 400);
+        assert_eq!(rejected["error"]["code"], "CROSS_FOLDER", "{path}");
     }
     assert_eq!(std::fs::read(&file).unwrap(), original);
-    hub_json(&serve, "POST", "/api/tasks/update", Some(r#"{"id":"FIRST-1","title":"changed"}"#), 200);
-    assert_eq!(get("/api/tasks/get?id=FIRST-1", 200)["data"]["title"], "changed");
+    assert!(serve.stop().success());
+}
+
+/// Writes go to the folder that holds the ticket, with its config (DEV-1029).
+#[test]
+fn hub_writes_land_in_the_folder_that_holds_the_ticket() {
+    let (_temp, primary, second) = hub_workspace();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let post = |path, payload: &str| hub_json(&serve, "POST", path, Some(payload), 200);
+    let get = |path| hub_json(&serve, "GET", path, None, 200);
+
+    post("/api/tasks/update", r#"{"id":"SECOND-1","title":"changed"}"#);
+    assert!(std::fs::read_to_string(second.join(".tasks/SECOND/1.yml")).unwrap().contains("title: changed"));
+    // The second folder's own states: Todo is valid there, Done is not.
+    post("/api/tasks/status", r#"{"id":"SECOND-1","status":"Todo"}"#);
+    let (status, body) = serve.http_request("POST", "/api/tasks/status", Some(r#"{"id":"SECOND-1","status":"Done"}"#));
+    assert_eq!(status, 400, "{}", String::from_utf8_lossy(&body));
+    // The page's ?project= filter does not move a new ticket out of the body's project.
+    let added = hub_json(&serve, "POST", "/api/tasks/add?project=FIRST", Some(r#"{"project":"SECOND","title":"new in second"}"#), 201);
+    assert_eq!(added["data"]["id"], "SECOND-2");
+    assert!(second.join(".tasks/SECOND/2.yml").exists());
+    assert!(!primary.join(".tasks/SECOND").exists());
+    post("/api/tasks/comment", r#"{"id":"SECOND-2","text":"hello from the hub"}"#);
+    post("/api/relationships/mutate", r#"{"source":"SECOND-2","target":"SECOND-1","kind":"depends_on","operation":"add"}"#);
+    let uploaded = post("/api/tasks/attachments/upload", r#"{"id":"SECOND-2","filename":"note.txt","content_base64":"aGk="}"#);
+    assert_eq!(uploaded["data"]["attached"], true);
+    let task = get("/api/tasks/get?id=SECOND-2");
+    assert_eq!(task["data"]["comments"][0]["text"], "hello from the hub");
+    assert_eq!(task["data"]["relationships"]["depends_on"][0], "SECOND-1");
+    assert_eq!(task["data"]["references"].as_array().unwrap().len(), 1, "{task}");
+    assert!(std::fs::read_dir(second.join(".tasks/@attachments")).is_ok_and(|mut dir| dir.next().is_some()), "the blob lives in the ticket's folder");
+    assert!(!primary.join(".tasks/@attachments").exists());
+    post("/api/tasks/delete", r#"{"id":"SECOND-2"}"#);
+    hub_json(&serve, "GET", "/api/tasks/get?id=SECOND-2", None, 404);
+    // The server's own folder still takes its writes.
+    post("/api/tasks/update", r#"{"id":"FIRST-1","title":"changed"}"#);
+    assert_eq!(get("/api/tasks/get?id=FIRST-1")["data"]["title"], "changed");
+    assert!(serve.stop().success());
+}
+
+/// A served folder's change runs that folder's rules, under its own trust (DEV-1029).
+#[test]
+fn hub_writes_run_the_folders_own_rules_and_trust() {
+    let (temp, primary, second) = hub_workspace();
+    let rule = |name: &str| {
+        format!(
+            "automation:\n  rules:\n    - name: {name}\n      when:\n        status: Todo\n      on:\n        updated:\n          add:\n            tags: [{name}]\n          run: \"touch {name}-ran\"\n"
+        )
+    };
+    std::fs::write(primary.join(".tasks/automation.yml"), rule("primary-rule")).unwrap();
+    std::fs::write(second.join(".tasks/automation.yml"), rule("second-rule")).unwrap();
+    let trust_file = temp.path().join("trust.yml");
+    let untrusted = |cmd: &mut Command| {
+        cmd.env_remove("LOTAR_TRUST_ALL").env("LOTAR_TRUST_FILE", &trust_file);
+    };
+    let mut trust = Command::new(common::lotar_bin());
+    trust.current_dir(&primary).env_remove("LOTAR_TASKS_DIR").env("LOTAR_IGNORE_HOME_CONFIG", "1").arg("trust");
+    untrusted(&mut trust);
+    let output = trust.output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&primary, HUB_ARGS, untrusted) else {
+        panic!("hub did not start");
+    };
+    let post = |payload: &str| hub_json(&serve, "POST", "/api/tasks/status", Some(payload), 200);
+    let get = |id: &str| hub_json(&serve, "GET", &format!("/api/tasks/get?id={id}"), None, 200)["data"].clone();
+
+    post(r#"{"id":"SECOND-1","status":"Todo"}"#);
+    let task = get("SECOND-1");
+    assert_eq!(task["tags"], serde_json::json!(["Shipped", "second-rule"]), "{task}");
+    let timeline = hub_json(&serve, "GET", "/api/tasks/timeline?id=SECOND-1", None, 200).to_string();
+    assert!(timeline.contains("Automation rule 'second-rule' skipped on SECOND-1"), "{timeline}");
+    assert!(!second.join("second-rule-ran").exists(), "the untrusted folder's run must not start");
+
+    post(r#"{"id":"FIRST-1","status":"InProgress"}"#);
+    post(r#"{"id":"FIRST-1","status":"Todo"}"#);
+    assert_eq!(get("FIRST-1")["tags"], serde_json::json!(["Todo", "primary-rule"]));
+    assert!(primary.join("primary-rule-ran").exists(), "the trusted folder's run starts in its own repository");
+    assert!(serve.stop().success());
+}
+
+fn git(dir: &std::path::Path, args: &[&str]) -> String {
+    let output = Command::new("git").current_dir(dir).args(args).output().unwrap();
+    assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8_lossy(&output.stdout).trim().to_string()
+}
+
+fn init_repo(root: &std::path::Path) {
+    git(root, &["init", "-q"]);
+    for (key, value) in [("user.name", "Agent Tests"), ("user.email", "agent-tests@example.com"), ("commit.gpgsign", "false")] {
+        git(root, &["config", key, value]);
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-qm", "Initial commit"]);
+}
+
+/// The served repository's worktree settings and a `fix` agent that writes
+/// where it ran into `seen`; both repositories are git repositories.
+fn hub_job_workspace() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+    common::require_git();
+    let (temp, primary, second) = hub_workspace();
+    let worktrees = temp.path().join("worktrees");
+    let seen = temp.path().join("seen");
+    std::fs::write(
+        second.join(".tasks/config.yml"),
+        format!(
+            "agent:\n  worktree:\n    enabled: true\n    dir: '{}'\nagents:\n  fix:\n    runner: command\n    command: sh\n    args: [-c, 'git rev-parse --show-toplevel > \"{}\"; git branch --show-current >> \"{}\"']\n",
+            worktrees.display(),
+            seen.display(),
+            seen.display()
+        ),
+    )
+    .unwrap();
+    init_repo(&primary);
+    init_repo(&second);
+    (temp, primary, second, worktrees)
+}
+
+fn await_job_end(serve: &ServeChild, id: &str) -> serde_json::Value {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    loop {
+        let (status, body) = serve.get(&format!("/api/jobs/get?id={id}"));
+        if status == 200 {
+            let job = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["data"]["job"].clone();
+            if matches!(job["status"].as_str(), Some("completed" | "failed" | "cancelled")) {
+                return job;
+            }
+        }
+        assert!(Instant::now() < deadline, "job {id} did not end: {status} {}", String::from_utf8_lossy(&body));
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn assert_ran_in_second_worktree(temp: &std::path::Path, primary: &std::path::Path, second: &std::path::Path, worktrees: &std::path::Path, id: &str) {
+    let seen = std::fs::read_to_string(temp.join("seen")).unwrap();
+    let mut lines = seen.lines();
+    let top = std::path::PathBuf::from(lines.next().unwrap()).canonicalize().unwrap();
+    assert!(top.starts_with(worktrees.canonicalize().unwrap()), "{seen}");
+    assert_eq!(lines.next(), Some("agent/SECOND-1"), "{seen}");
+    assert!(!git(second, &["branch", "--list", "agent/SECOND-1"]).is_empty(), "the branch is in the ticket's repository");
+    assert!(git(primary, &["branch", "--list", "agent/SECOND-1"]).is_empty(), "the server's own repository gets no branch");
+    assert!(second.join(".tasks/@agent-logs").join(format!("{id}.jsonl")).exists(), "the job log stays in the ticket's folder");
+}
+
+/// A job for a served folder's ticket runs in a worktree of that folder's repository (DEV-1029).
+#[test]
+#[cfg(unix)]
+fn hub_job_runs_in_a_worktree_of_the_tickets_repository() {
+    let (temp, primary, second, worktrees) = hub_job_workspace();
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&primary, HUB_ARGS, |cmd| {
+        cmd.env("LOTAR_AGENT_QUEUE_DIR", temp.path().join("queue"));
+    }) else {
+        panic!("hub did not start");
+    };
+    let started = hub_json(&serve, "POST", "/api/jobs", Some(r#"{"ticket_id":"SECOND-1","prompt":"go","agent":"fix"}"#), 201);
+    let id = started["data"]["job"]["id"].as_str().unwrap().to_string();
+    assert_eq!(await_job_end(&serve, &id)["status"], "completed");
+    assert_ran_in_second_worktree(temp.path(), &primary, &second, &worktrees, &id);
+    assert!(serve.stop().success());
+}
+
+/// The server starts what waits in a served folder's queue when it starts (DEV-1029).
+#[test]
+#[cfg(unix)]
+fn hub_starts_a_served_folders_waiting_queue() {
+    let (temp, primary, second, worktrees) = hub_job_workspace();
+    let queue = temp.path().join("queue");
+    let mut enqueue = Command::new(common::lotar_bin());
+    enqueue
+        .current_dir(&second)
+        .env("LOTAR_TASKS_DIR", second.join(".tasks"))
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .env("LOTAR_AGENT_QUEUE_DIR", &queue)
+        .env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1")
+        .args(["agent", "run", "SECOND-1", "go", "--agent", "fix"]);
+    let output = enqueue.output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    // The worker the server starts for the served folder runs the job.
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&primary, HUB_ARGS, |cmd| {
+        cmd.env("LOTAR_AGENT_QUEUE_DIR", &queue).env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER");
+    }) else {
+        panic!("hub did not start");
+    };
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let id = loop {
+        let jobs = hub_json(&serve, "GET", "/api/jobs?ticket_id=SECOND-1", None, 200);
+        if let Some(id) = jobs["data"]["jobs"][0]["id"].as_str() {
+            break id.to_string();
+        }
+        assert!(Instant::now() < deadline, "the queued job never started: {jobs}");
+        thread::sleep(Duration::from_millis(100));
+    };
+    assert_eq!(await_job_end(&serve, &id)["status"], "completed");
+    assert_ran_in_second_worktree(temp.path(), &primary, &second, &worktrees, &id);
     assert!(serve.stop().success());
 }
 
@@ -851,8 +1041,9 @@ fn hub_serves_external_jobs_queues_and_live_changes() {
     assert_eq!(data["queues"]["."]["queue"]["provider_holds"][0]["provider"], "claude");
     let job = hub_json(&serve, "GET", "/api/jobs/get?id=job-hub-remote", None, 200);
     assert_eq!(job["data"]["job"]["ticket_id"], "SECOND-1");
-    let rejected = hub_json(&serve, "POST", "/api/jobs/cancel", Some(r#"{"id":"job-hub-remote"}"#), 403);
-    assert_eq!(rejected["error"]["code"], "READ_ONLY_FOLDER");
+    // The job's controls act in its own folder (DEV-1029); this log has no runner left to stop.
+    let missing = hub_json(&serve, "POST", "/api/jobs/cancel", Some(r#"{"id":"job-hub-remote"}"#), 404);
+    assert_eq!(missing["error"]["code"], "NOT_FOUND");
 
     let mut socket = serve.connect();
     socket.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
@@ -1025,7 +1216,8 @@ fn hub_sprint_query_skips_a_nested_served_folders_tickets() {
     let nested_before = tree(&nested);
     let sprints_before = tree(&primary.join(".tasks/@sprints"));
 
-    hub_json(&serve, "POST", "/api/sprints/add", Some(r#"{"sprint":1,"tasks":["NEST-1"]}"#), 403);
+    let rejected = hub_json(&serve, "POST", "/api/sprints/add", Some(r#"{"sprint":1,"tasks":["NEST-1"]}"#), 400);
+    assert_eq!(rejected["error"]["code"], "CROSS_FOLDER");
     hub_json(&serve, "POST", "/api/sprints/add", Some(r#"{"sprint":1,"query":"NEST"}"#), 400);
     assert!(tree(&primary.join(".tasks/@sprints")) == sprints_before, "a query for the nested folder's tickets changed the hub's sprint");
 

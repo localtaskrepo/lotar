@@ -5,12 +5,13 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T21:39:05.864600+00:00
-modified: 2026-12-07T12:57:41.470474+00:00
+modified: 2026-12-07T13:28:51.743699+00:00
 relationships:
   depends_on:
   - DEV-997
   related:
   - DEV-997
+  - DEV-1141
 comments:
 - date: 2026-12-02T22:48:15.761061+00:00
   author: codex
@@ -129,6 +130,30 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47819270158'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T13:28:22.087194+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1005 is on `main` as `f67a580bd`.
+
+    - The earlier CI failure was the Security Audit: the serde_json advisories that DEV-1141 fixed (`174b19e2e`). The yanked `pin-project-lite` is only a warning.
+    - Rebased onto `174b19e2e` (no conflicts) and ran `npm ci`. CI passed on `733cf75e6`, all jobs green: https://github.com/localtaskrepo/lotar/actions/runs/47825805397. Deleted `merge/DEV-1005` after the run.
+    - `git merge --ff-only` into the main checkout, then amended the pending `.tasks` files into the commit. A second amend picked up a `DEV-1029` write made in between. The result is `f67a580bd`.
+    - `git push`: `174b19e2e..f67a580bd`. The main checkout was clean, and the only unpushed commit was DEV-1005's.
+    - No rule or config files changed, so I didn't run `lotar trust`.
+  report:
+    commits:
+    - hash: f67a580bd
+      what: 'DEV-1005 SSE: an event when the agent queue or its holds change (with pending .tasks files)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47825805397 on 733cf75e6
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47825805397 on 733cf75e6
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47825805397 on 733cf75e6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab377f4063bcbaeded2b1f377c03cb84fe423871c4b8c951c542c769c549df465
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c2925d8f7d593dc7f39860c0884a5a81c187c35e3ca537cea3ee3604912f6a9
@@ -150,7 +175,7 @@ description: |-
 tags:
 - agent
 - backend
-- review-returned
+- live-pending
 history:
 - at: 2026-12-02T21:39:06.411484+00:00
   actor: claude
@@ -296,3 +321,14 @@ history:
   - field: tags
     old: agent, backend, review-returned, review-passed
     new: agent, backend, review-returned
+- at: 2026-12-07T13:28:29.220161+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1141"]}'
+- at: 2026-12-07T13:28:51.743699+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, review-returned
+    new: agent, backend, live-pending

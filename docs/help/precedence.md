@@ -21,7 +21,7 @@ Notes:
 - `agent.worktree` merges key by key: a layer that sets some of its keys keeps the lower layers' other keys (see [Config reference](./config-reference.md)).
 - Fields that cannot be set per project skip the project layer. `tasks_folder` is a special case: only the home config can set it (see [Tasks directory resolution](#tasks-directory-resolution)).
 
-- For [hub selection](serve.md#read-only-hub), the server folder's `server.serve` wins over the home value, including an explicit empty list. A `repos` entry in the server folder wins over a home entry of the same name. These settings are global-only. Routed project reads use the owning folder's normal configuration layers.
+- For [hub selection](serve.md#hub), the server folder's `server.serve` wins over the home value, including an explicit empty list. A `repos` entry in the server folder wins over a home entry of the same name. These settings are global-only. Routed project reads use the owning folder's normal configuration layers.
 
 Automation rules (`automation.yml`) are resolved separately from config values:
 1. Project automation file (`.tasks/<PROJECT>/automation.yml`)

@@ -150,7 +150,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 		- A filesystem watcher monitors `.tasks/**` and emits `project_changed` events whenever YAML files are added/modified/removed, ensuring the UI refreshes even when tasks are edited outside the browser.
 	- Testing aids: set `LOTAR_SSE_READY=1` and pass `?ready=1` to receive a one-time `ready` event when the connection is established (used by the smoke suite).
 
-### Read-only hub
+### Hub
 
 Run one web server across several repositories while each repository keeps its own tasks folder. In the server folder's `config.yml` or in `~/.lotar`, register the paths and select which repos to serve.
 
@@ -166,11 +166,13 @@ Paths follow the [repo registry rules](config-reference.md). `serve: all` select
 
 The hub combines task and project lists. A project's prefix identifies its folder, which supplies that project's configuration. File names in a ticket open from that ticket's repository: the file viewer's address carries its project (`?file=guide.md&fileProject=DESIGN`). Ticket links in task responses use the server's configured `public_url`. Look up a ticket by its full ID or specify its project. If a selected folder is missing or two folders hold the same prefix, startup fails with a diagnostic. The hub notices new projects while running. If a collision appears later, hub API requests return a conflict until it is resolved.
 
-The server's own tasks remain writable. To edit an external ticket or manage an external queue, use that repository's LoTaR CLI or server. Sprint and release views remain scoped to the server folder. Adding or removing an external ticket in a sprint by ID is refused; a sprint `query` skips the external tickets it matches.
+A change goes to the folder that holds its ticket or project: creating, editing, commenting, attaching, linking, archiving and deleting a served folder's ticket write in that repository, with its states, locks, history, attachments, [automation rules](automation.md) and [trust](trust.md). A request whose tickets or projects span several folders, such as moving a ticket into another folder's project or linking tickets of two folders, is refused with `400 CROSS_FOLDER`. Sprint and release views remain scoped to the server folder: adding or removing an external ticket in a sprint by ID is refused the same way, and a sprint `query` skips the external tickets it matches.
 
 `GET /api/jobs` includes jobs and combined queue counts from every served folder. `data.queues` also contains each folder's queue, holds and counts, keyed by its registered name (`.` for the server folder). When several selected names resolve to the same folder, the first name alphabetically identifies it. Each job, queued entry and parked entry includes its project prefix when the ticket ID identifies one. Combined queue entries preserve the order within each folder's queue. The combined parallel limit is only present if all folders set one. If a queue cannot be read, the request returns an error naming the repository.
 
-`GET /api/events` streams task and job changes from the served folders, including when filtered by project. Jobs continue to run in the processes that own their queues.
+`GET /api/events` streams task and job changes from the served folders, including when filtered by project.
+
+Agent jobs started on a served folder's ticket run in that repository, in its worktree when the folder enables worktrees, and write their logs to its `@agent-logs`. Cancelling, messaging or answering a job acts in the folder whose log holds it. Each folder keeps its own queue and parallel limit: at startup and every 30 seconds the server recovers every served folder's orphaned jobs, and at startup it starts the worker of each folder whose queue has waiting entries.
 
 ### Status feed
 

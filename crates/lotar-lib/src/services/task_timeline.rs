@@ -18,7 +18,7 @@ pub struct TaskTimelineService;
 impl TaskTimelineService {
     /// The task's timeline. `threads` adds each job's whole thread.
     pub fn build(tasks_dir: &Path, id: &str, project: Option<&str>, threads: bool) -> LoTaRResult<TaskTimeline> {
-        // A read creates nothing, also in a folder a hub serves read-only (DEV-997).
+        // A read creates nothing, also in a folder a hub serves (DEV-997).
         let storage = Storage::open_read_only(tasks_dir);
         let task = TaskService::get(&storage, id, project)?;
         let mut entries: Vec<TaskTimelineEntry> = Vec::new();

@@ -327,7 +327,7 @@ const taskCommands = computed<PaletteCommand[]>(() => {
     },
   ]
   const commands: PaletteCommand[] = [
-    ...(open.editable ? edits : []),
+    ...edits,
     {
       id: 'task-toggle-view',
       group: 'This task',

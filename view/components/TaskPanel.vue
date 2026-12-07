@@ -48,13 +48,6 @@
               <span v-if="isArchived" class="badge task-panel__deleted-badge" data-testid="task-panel-archived-badge"
                 >Archived</span
               >
-              <span
-                v-if="isExternal"
-                class="badge task-panel__deleted-badge"
-                data-testid="task-panel-read-only-badge"
-                title="This ticket lives in another repository. Use that repository's LoTaR CLI or server to change it."
-                >Read-only</span
-              >
             </div>
             <div class="task-panel__header-actions">
               <UiButton
@@ -145,15 +138,11 @@
             <div v-if="isDeleted" class="task-panel__deleted-banner" role="alert" data-testid="task-deleted-banner">
               <div class="task-panel__deleted-banner-text">
                 <strong>Deleted{{ deletedAtLabel }}</strong>
-                <span v-if="isExternal" class="muted">
-                  This task is in the trash of another repository. Use that repository's LoTaR CLI or server to restore
-                  it.
-                </span>
-                <span v-else class="muted">
+                <span class="muted">
                   This task is in the trash and read-only. Restore it to edit, comment, or attach files.
                 </span>
               </div>
-              <div v-if="!isExternal" class="task-panel__deleted-banner-actions">
+              <div class="task-panel__deleted-banner-actions">
                 <UiButton
                   variant="primary"
                   type="button"
@@ -181,15 +170,9 @@
             >
               <div class="task-panel__deleted-banner-text">
                 <strong>Archived</strong>
-                <span v-if="isExternal" class="muted">
-                  This task is in the archive of another repository. Use that repository's LoTaR CLI or server to
-                  unarchive it.
-                </span>
-                <span v-else class="muted"
-                  >This task is in the project archive and read-only. Unarchive it to change it.</span
-                >
+                <span class="muted">This task is in the project archive and read-only. Unarchive it to change it.</span>
               </div>
-              <div v-if="!isExternal" class="task-panel__deleted-banner-actions">
+              <div class="task-panel__deleted-banner-actions">
                 <UiButton
                   variant="primary"
                   type="button"
@@ -1211,30 +1194,15 @@ const latestReviewComment = computed(() => latestReview(task.comments))
 // DEV-1019: file names in this ticket refer to its project's repository.
 provideFileProject(() => projectPrefixOfTaskId(task.id || props.taskId))
 
-// DEV-997: a ticket of another repository the server serves read-only.
-const isExternal = computed(() => {
-  const prefix = task.id ? projectPrefixOfTaskId(task.id) : ''
-  return Boolean(prefix) && projects.value.some((project) => project.prefix === prefix && project.read_only)
-})
-
 // DEV-198: offer this task's actions to the command palette and remember it
-// as a recent task, while an existing, editable task is shown. A read-only
-// external ticket (DEV-997) offers only its view and copy actions.
+// as a recent task, while an existing, editable task is shown.
 const paletteTaskId = computed(() =>
   mode.value === 'edit' && ready.value && panelTaskId.value && !isDeletedTask(task) && !task.archived
     ? panelTaskId.value
     : '',
 )
 watch(
-  () => [
-    paletteTaskId.value,
-    isExternal.value,
-    task.title,
-    task.status,
-    task.priority,
-    statusOptions.value,
-    priorityOptions.value,
-  ],
+  () => [paletteTaskId.value, task.title, task.status, task.priority, statusOptions.value, priorityOptions.value],
   () => {
     const id = paletteTaskId.value
     if (!id) {
@@ -1249,7 +1217,6 @@ watch(
       priority: task.priority || '',
       statuses: [...statusOptions.value],
       priorities: [...priorityOptions.value],
-      editable: !isExternal.value,
       setStatus: (status) => updateStatus(status),
       setPriority: (priority) => applyPatch({ priority }),
       assignToMe: () => applyPatch({ assignee: '@me' }),
@@ -1269,7 +1236,7 @@ onUnmounted(() => setTaskPanelCommands(null))
 const isDeleted = computed(() => isDeletedTask(task))
 // DEV-4: archived tasks are read-only too, until unarchived.
 const isArchived = computed(() => Boolean(task.archived))
-const isReadOnly = computed(() => isDeleted.value || isArchived.value || isExternal.value)
+const isReadOnly = computed(() => isDeleted.value || isArchived.value)
 
 const archiveSubmitting = ref(false)
 

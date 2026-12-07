@@ -157,6 +157,7 @@ impl Hub {
         let by_project = |project: &str| self.project_index(projects, project);
         let query = |key| req.query.get(key).map(String::as_str);
         let project = value("project").or_else(|| query("project"));
+        let mut write_owner = 0;
         let mut ids = ["task_id", "ticket_id"].into_iter().flat_map(|key| [query(key), value(key)]).flatten().collect::<Vec<_>>();
         if path.starts_with("/api/tasks/") {
             ids.extend([query("id"), value("id")].into_iter().flatten());
@@ -176,20 +177,26 @@ impl Hub {
             } else {
                 None
             };
-            if ids
+            // A body's project wins over the page's `?project=` filter.
+            let mut owners = ids
                 .iter()
                 .filter_map(|id| from_id(id))
-                .chain([query("project"), value("project"), value("prefix"), generated_prefix.as_deref()].into_iter().flatten().filter_map(by_project))
-                .any(|index| index != 0)
-            {
-                return read_only_folder();
+                .chain([project, value("prefix"), generated_prefix.as_deref()].into_iter().flatten().filter_map(by_project))
+                .collect::<Vec<_>>();
+            owners.sort_unstable();
+            owners.dedup();
+            // Sprints and releases are the server's own: hub reads list only its folder's (DEV-997).
+            let own_only = path.starts_with("/api/sprints/") || path.starts_with("/api/releases/");
+            if owners.len() > 1 || (own_only && owners.iter().any(|index| *index != 0)) {
+                return cross_folder(&owners.iter().map(|index| self.folders[*index].path.display().to_string()).collect::<Vec<_>>().join(", "));
             }
+            write_owner = owners.first().copied().unwrap_or(0);
         }
         if project.is_none() && ids.iter().any(|id| id.trim().parse::<u32>().is_ok()) {
             return bad_request("A hub request needs a fully qualified task ID or project prefix".into());
         }
         let selected = if !read {
-            Some(0)
+            Some(write_owner)
         } else if path.starts_with("/api/jobs")
             || matches!(path.as_str(), "/api/projects/list" | "/api/branding")
             || path.starts_with("/api/branding/")
@@ -200,16 +207,17 @@ impl Hub {
         } else {
             ids.iter().find_map(|id| from_id(id)).or_else(|| project.and_then(by_project))
         };
-        let root = selected.map(|index| self.folders[index].path.clone());
+        let mut root = selected.map(|index| self.folders[index].path.clone());
         drop(snapshot);
         if !read
             && matches!(path.as_str(), "/api/jobs/cancel" | "/api/jobs/message" | "/api/jobs/answer")
             && let Some(id) = value("id")
         {
+            // A job's controls act in the folder whose log holds it.
             match super::jobs::find_hub_job(self, id) {
-                Ok(Some(found)) if found.root != self.primary() => return read_only_folder(),
+                Ok(Some(found)) => root = Some(found.root.to_path_buf()),
                 Err(response) => return response,
-                _ => {}
+                Ok(None) => {}
             }
         }
         REQUEST.with(|context| {
@@ -220,10 +228,10 @@ impl Hub {
     }
 }
 
-pub(super) fn read_only_folder() -> HttpResponse {
+fn cross_folder(folders: &str) -> HttpResponse {
     ok_json(
-        403,
-        json!({"error":{"code":"READ_ONLY_FOLDER","message":"This project is served read-only. Use its repository's LoTaR CLI or server to make changes."}}),
+        400,
+        json!({"error":{"code":"CROSS_FOLDER","message":format!("This change spans served folders ({folders}). Change each folder's tickets separately; sprints and releases hold only the server's own folder's tickets.")}}),
     )
 }
 

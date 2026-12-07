@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import { resolveBinaryPath } from '../helpers/binary.js';
 import { startLotarServer } from '../helpers/server.js';
@@ -13,8 +15,8 @@ created: 2026-12-02T10:00:00Z
 modified: 2026-12-02T10:00:00Z
 ${description ? `description: ${JSON.stringify(description)}\n` : ''}`;
 
-describe.skipIf(!existsSync(resolveBinaryPath()))('read-only hub', () => {
-    it('shows tasks from both folders and opens an external task', async ({ expect }) => {
+describe.skipIf(!existsSync(resolveBinaryPath()))('hub', () => {
+    it("shows tasks from both folders and edits a served folder's task in its repository", async ({ expect }) => {
         const external = await SmokeWorkspace.create({
             seedFiles: {
                 '.tasks/SECOND/1.yml': task('External hub ticket'),
@@ -37,7 +39,7 @@ describe.skipIf(!existsSync(resolveBinaryPath()))('read-only hub', () => {
                         const isMac = await page.evaluate(() => /mac/i.test(navigator.platform));
                         const input = page.getByTestId('command-palette-input');
                         const option = (id: string) => page.getByTestId(`command-palette-option-${id}`);
-                        // The palette's actions for the open task: copy and view always, edits only where writable.
+                        // Whether the palette offers this action for the open task.
                         const paletteOffers = async (id: string) => {
                             await page.keyboard.press(isMac ? 'Meta+k' : 'Control+k');
                             await input.waitFor({ state: 'visible' });
@@ -54,21 +56,20 @@ describe.skipIf(!existsSync(resolveBinaryPath()))('read-only hub', () => {
                         const panel = page.locator('.task-panel');
                         await expect.poll(() => panel.innerText()).toContain('SECOND-1');
                         await panel.getByText('External hub ticket', { exact: true }).waitFor();
-                        await panel.getByTestId('task-panel-read-only-badge').waitFor();
-                        expect(await panel.getByTestId('task-archive').count()).toBe(0);
-                        expect(await paletteOffers('task-status-Done')).toBe(false);
-                        expect(await paletteOffers('task-move')).toBe(false);
+                        // DEV-1029: a served folder's ticket is edited in its own repository.
+                        expect(await paletteOffers('task-move')).toBe(true);
+                        await page.keyboard.press(isMac ? 'Meta+k' : 'Control+k');
+                        await option('task-status-Done').click();
+                        const secondFile = join(external.root, '.tasks/SECOND/1.yml');
+                        await expect.poll(() => readFile(secondFile, 'utf8')).toContain('status: Done');
+                        expect(existsSync(join(primary.root, '.tasks/SECOND'))).toBe(false);
                         await page.goto(`${server.url}/task/SECOND-2`);
                         await panel.getByText('Archived external ticket', { exact: true }).waitFor();
-                        await panel.getByTestId('task-archived-banner').waitFor();
-                        await expect
-                            .poll(() => panel.getByTestId('task-archived-banner').innerText())
-                            .toContain('another repository');
-                        expect(await panel.getByTestId('task-unarchive').count()).toBe(0);
+                        await panel.getByTestId('task-unarchive').click();
+                        await expect.poll(() => existsSync(join(external.root, '.tasks/SECOND/2.yml'))).toBe(true);
                         await page.goto(`${server.url}/task/FIRST-1`);
                         await panel.getByText('Local hub ticket', { exact: true }).waitFor();
                         await panel.getByTestId('task-archive').waitFor();
-                        expect(await panel.getByTestId('task-panel-read-only-badge').count()).toBe(0);
                         expect(await paletteOffers('task-status-Done')).toBe(true);
                     });
                 } finally {

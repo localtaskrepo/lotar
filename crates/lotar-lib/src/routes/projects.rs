@@ -47,12 +47,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             hub.roots()
                 .flat_map(|root| {
                     let storage = crate::storage::manager::Storage::open_read_only(root);
-                    let read_only = root != hub.primary();
-                    ProjectService::list(&storage)
-                        .into_iter()
-                        .filter(|project| hub.owns(root, &project.prefix))
-                        .map(|project| crate::api_types::ProjectDTO { read_only, ..project })
-                        .collect::<Vec<_>>()
+                    ProjectService::list(&storage).into_iter().filter(|project| hub.owns(root, &project.prefix)).collect::<Vec<_>>()
                 })
                 .collect()
         } else {

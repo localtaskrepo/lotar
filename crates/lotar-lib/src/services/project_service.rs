@@ -23,7 +23,7 @@ impl ProjectService {
                     Err(_) => prefix.clone(),
                 };
 
-                ProjectDTO { prefix: prefix.clone(), name, read_only: false }
+                ProjectDTO { prefix: prefix.clone(), name }
             })
             .collect()
     }

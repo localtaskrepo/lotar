@@ -2900,9 +2900,6 @@ pub struct ProjectListResponse {
 pub struct ProjectDTO {
     pub name: String,
     pub prefix: String,
-    /// The project lives in another repository's tasks folder that this server serves read-only (DEV-997).
-    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
-    pub read_only: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

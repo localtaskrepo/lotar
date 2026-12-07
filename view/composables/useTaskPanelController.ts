@@ -95,8 +95,6 @@ export interface TaskPanelCommands {
     priority: string
     statuses: string[]
     priorities: string[]
-    /** DEV-997: false for a ticket the server serves read-only; edit commands are hidden. */
-    editable: boolean
     setStatus: (status: string) => Promise<void>
     setPriority: (priority: string) => Promise<void>
     assignToMe: () => Promise<void>
