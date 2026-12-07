@@ -1,11 +1,10 @@
 title: 'Single instance, step 2: writes, agent jobs, queue and automation for every served folder'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T19:53:08.961781+00:00
-modified: 2026-12-07T13:15:05.449222+00:00
+modified: 2026-12-07T14:06:26.553533+00:00
 effort: 80.00h
 relationships:
   depends_on:
@@ -14,6 +13,12 @@ relationships:
   - DEV-1030
   - DEV-1031
   - DEV-1145
+  related:
+  - DEV-1005
+  - DEV-1019
+  - DEV-1132
+  - DEV-1148
+  - DEV-1147
 comments:
 - date: 2026-12-03T19:55:38.730721+00:00
   author: claude
@@ -107,6 +112,40 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1029` onto `main` conflicts in `view/components/TaskPanel.vue`; lotar aborted the rebase, `agent/DEV-1029` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-07T13:53:50.266583+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `a98731afd`.
+
+    - **Conflict:** `view/components/TaskPanel.vue`. Main (DEV-1019) added `provideFileProject(...)` next to the `isExternal` block that this ticket removes. I kept DEV-1019's line and dropped `isExternal`. Both changes stay as they were meant.
+    - **Rebased:** `92c275e13` → `9e082a808` on `f67a580bd`. `npm ci` passed. Prettier and `vue-tsc` passed on the file I resolved.
+    - **Checks:** every CI job passed on `9e082a808` (Rust quality, UI unit tests, smoke, Windows, security audit): [run 47830504264](https://github.com/localtaskrepo/lotar/actions/runs/47830504264). I deleted `merge/DEV-1029` afterwards.
+    - **Main:** fast-forwarded. I amended the open `.tasks` changes (DEV-1005, 1029, 1141, 1147) into the commit, which made it `a98731afd`, then pushed `f67a580bd..a98731afd`.
+    - **Trust:** no rule or config files changed, so I didn't run `lotar trust`.
+  report:
+    commits:
+    - hash: a98731afd
+      what: DEV-1029 single instance, step 2 (rebased onto f67a580bd, tickets amended)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47830504264 on 9e082a808
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47830504264 on 9e082a808
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47830504264 on 9e082a808
+- date: 2026-12-07T13:59:24.558062+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: a98731afdcd54119dd28c64676190d278d7de559
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A769547ae8cc432cf27414d5d244cbe1f2d23b4281bd078dca56627da649f87ab
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b0d9939f7585b0efa7e7bedcdd798ccb39cbc7138ff8da1774f0032ced5ae50
@@ -124,6 +163,7 @@ references:
 - attachment: DEV-1029-SECOND-2-light-390-before-after.e76217bca323268ea6f9b1054a60f444.png
 releases:
 - 21
+- 25
 description: |-
   One `lotar serve` instance should do everything for every folder it serves: writes, agent jobs, the queue and automation, not only reads (DEV-997). Then the real-time view and control over all projects live in one process and one web UI.
 
@@ -160,7 +200,6 @@ tags:
 - backend
 - agent
 - web-ui
-- review-returned
 history:
 - at: 2026-12-03T19:53:17.467789+00:00
   actor: claude
@@ -331,3 +370,52 @@ history:
   - field: tags
     old: backend, agent, web-ui, review-returned, review-passed
     new: backend, agent, web-ui, review-returned
+- at: 2026-12-07T13:53:57.605020+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1005","DEV-1019"]}'
+- at: 2026-12-07T13:54:25.820138+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, web-ui, review-returned
+    new: backend, agent, web-ui, live-pending
+- at: 2026-12-07T13:59:17.657987+00:00
+  actor: automation
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#21, #25'
+- at: 2026-12-07T13:59:32.150040+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T13:59:43.855862+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T14:01:33.836294+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T14:01:36.215300+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, web-ui, live-pending
+    new: backend, agent, web-ui
+- at: 2026-12-07T14:05:48.969511+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1148"]}'
+- at: 2026-12-07T14:06:26.553533+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1147"]}'

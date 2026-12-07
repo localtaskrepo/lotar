@@ -1,0 +1,36 @@
+title: Hub add-code-reference dialog suggests and previews files from the server folder's repo
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T14:05:25.223991+00:00
+modified: 2026-12-07T14:05:58.472188+00:00
+relationships:
+  related:
+  - DEV-1147
+  - DEV-1029
+description: |-
+  In a hub, the add-reference dialog of an external ticket suggests file paths and previews code lines from the server's own repository, not the ticket's.
+
+  - `view/components/task-panel/TaskPanelReferencesTab.vue:760` calls `api.suggestReferenceFiles(cleaned, 30)` and `:821` calls `api.referenceSnippet(payload.code, { before: 6, after: 6 })`, both without a project.
+  - DEV-1147 left these alone because external tickets were read-only; DEV-1029 step 2 (`a98731afd`) made them writable, so the dialog now opens for them.
+  - DEV-1147 added the optional `project` argument to `api.referenceSnippet`; the hub routes GETs by `project` (`crates/lotar-lib/src/routes/hub.rs`). `suggestReferenceFiles` would need the same.
+
+  ## Done when
+
+  - [ ] In an external ticket of a hub, the add-reference dialog's file suggestions and code preview come from that ticket's repository.
+  - [ ] A test with the same path in two repos covers both calls.
+tags:
+- web-ui
+history:
+- at: 2026-12-07T14:05:48.986096+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1029"]}'
+- at: 2026-12-07T14:05:58.472188+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

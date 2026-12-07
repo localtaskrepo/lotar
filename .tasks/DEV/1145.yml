@@ -1,9 +1,11 @@
 title: 'Single instance, step 2b: one queue for every served folder, unblocked across folders, merge in a served repo'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-07T10:47:21.782337+00:00
+modified: 2026-12-07T14:01:18.702449+00:00
 relationships:
   depends_on:
   - DEV-1029
@@ -27,3 +29,15 @@ description: |-
 tags:
 - backend
 - agent
+history:
+- at: 2026-12-07T14:01:13.336967+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-07T14:01:18.702449+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'

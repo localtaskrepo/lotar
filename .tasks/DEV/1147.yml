@@ -1,14 +1,60 @@
 title: Hub code reference previews show lines from the server folder's repo
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T11:33:02.047966+00:00
-modified: 2026-12-07T13:30:38.287396+00:00
+modified: 2026-12-07T14:06:54.145694+00:00
 relationships:
   related:
   - DEV-1019
+  - DEV-1148
+  - DEV-1029
+comments:
+- date: 2026-12-07T13:44:35.714679+00:00
+  author: claude
+  text: |-
+    Hover previews of code references now read the ticket's own repository in a hub, cached per project.
+
+    - `view/api/client.ts`: `referenceSnippet` takes an optional `project`, sent as a query; the hub routes the GET by it
+    - `view/composables/useReferencePreview.ts`: takes a project getter; cache key is project + code
+    - `view/composables/useTaskPanelState.ts`: passes `projectPrefixOfTaskId(task.id || props.taskId)`, as `provideFileProject` does in `TaskPanel.vue`
+    - Test: `view/__tests__/useReferencePreview.spec.ts`, same `src/lib.rs` in projects ONE and TWO, each shows its own lines, no refetch on return
+    - Docs: `project` param in `docs/openapi.json` and `docs/help/api-quick-reference.md`
+    - Left alone: the add-code-reference preview (`TaskPanelReferencesTab.vue:821`) and `ScanView`; hub writes to external projects are read-only and Scan scans the server's own repo
+    - No UI markup or styles changed, so no screenshots
+  report:
+    commits:
+    - hash: a11671b6b
+      what: code reference previews send the ticket's project; cache keyed per project
+    checks:
+    - command: npx vitest run useReferencePreview + TaskPanel reference specs (5 files, 28 tests)
+      result: passed
+    - command: new useReferencePreview.spec.ts against the old composable
+      result: failed
+      reason: as expected, reproduces the bug
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/openapi/)'
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-07T14:06:20.952660+00:00
+  author: claude
+  text: |-
+    Review: passed. The hover preview in an external ticket now reads that ticket's repo, cached per project.
+
+    - Read: `a11671b6b` (only commit in `main..HEAD`), the ticket, DEV-1019, `routes/hub.rs`, `routes/references.rs`, and main's newer `a98731afd` (DEV-1029 step 2, touches `hub.rs`: GETs are still routed by `project`)
+    - Done when: `useReferencePreview` keys its cache by project + code and sends `project`. `useTaskPanelState.ts:193` passes the ticket's prefix. `view/__tests__/useReferencePreview.spec.ts` uses the same `src/lib.rs` in projects ONE and TWO
+    - Test fails on the old code: ran it in a detached copy of `HEAD~1`, got `AssertionError … called with [ 'src/lib.rs', …(2) ]`
+    - Reran: `npm ci` ok; `vitest` on `useReferencePreview.spec.ts` + `TaskPanel.referenceKinds.spec.ts` 8/8 passed; `npm run lint:frontend` ok; prettier check on the changed files ok
+    - Real hub (scratch repos one/two, installed `lotar serve`): `/api/references/snippet?code=src/lib.rs#2` gives `one line …` without `project` and `two line …` with `project=TWO`, so the server needs no change
+    - UI: no markup or styles changed, so no screenshots. Not checked in a browser: the installed server ships main's UI
+    - OpenAPI and `api-quick-reference.md` match the new param. Not in `api_types.rs`/`types.ts`, which have no query-param types
+    - Minor, filed: [DEV-1148](https://lotar.pyxzl.net/task/DEV-1148). The fix agent said external tickets are read-only, but `a98731afd` made them writable. So the add-reference dialog (`TaskPanelReferencesTab.vue:760`, `:821`) still suggests and previews files from the server's repo
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38b83b010ab4356b1496fb66393c5a3fbf055230db9b1e4eb21ee7e5ef9b9cea
 description: |-
@@ -42,3 +88,40 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38b83b010ab4356b1496fb66393c5a3fbf055230db9b1e4eb21ee7e5ef9b9cea
+- at: 2026-12-07T13:45:28.904033+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T14:05:35.200289+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1148"]}'
+- at: 2026-12-07T14:06:26.554867+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1029"]}'
+- at: 2026-12-07T14:06:33.725449+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, backend
+    new: web-ui, backend, review-passed
+- at: 2026-12-07T14:06:54.145694+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web-ui, backend, review-passed
+    new: web-ui, backend

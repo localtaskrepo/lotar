@@ -389,10 +389,22 @@ fn remove_incremental(profile: &Path) -> bool {
     removed
 }
 
+/// A profile's per-unit fingerprint folders in cargo's build-dir layout
+/// since 1.100: `build/<package>/<hash>/fingerprint` (DEV-1143).
+fn unit_fingerprints(profile: &Path) -> impl Iterator<Item = PathBuf> {
+    let subdirs = |dir: PathBuf| {
+        std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir())).map(|entry| entry.path())
+    };
+    subdirs(profile.join("build")).flat_map(subdirs).map(|unit| unit.join("fingerprint")).filter(|path| path.is_dir())
+}
+
 /// The folders in a Rust `target/` that `cargo clean --profile` would
-/// remove: those with a `.fingerprint`, also under a target triple.
+/// remove: those with a `.fingerprint` or, in cargo's layout since 1.100,
+/// a `build/<package>/<hash>/fingerprint`, also under a target triple.
 fn cargo_profiles(target: &Path) -> Vec<String> {
-    let is_profile = |path: &Path| std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir()) && path.join(".fingerprint").is_dir();
+    let is_profile = |path: &Path| {
+        std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir()) && (path.join(".fingerprint").is_dir() || unit_fingerprints(path).next().is_some())
+    };
     let dirs = |dir: &Path| -> Vec<String> {
         std::fs::read_dir(dir)
             .map(|entries| {
@@ -420,7 +432,8 @@ fn cargo_profiles(target: &Path) -> Vec<String> {
 
 /// When the worktree was last worked in: the newest change to its folder,
 /// its git index and HEAD, and its build profiles' folders (cargo rewrites
-/// `deps` and `.fingerprint` on every build).
+/// `deps` and `.fingerprint` on every build, since 1.100 the units'
+/// `build/<package>/<hash>/fingerprint`).
 fn last_work(worktree: &Path, target: &Path, profiles: &[String]) -> SystemTime {
     let git_dir = std::fs::read_to_string(worktree.join(".git")).ok().and_then(|link| link.trim().strip_prefix("gitdir:").map(|dir| PathBuf::from(dir.trim())));
     let mut paths = vec![worktree.to_path_buf()];
@@ -430,6 +443,7 @@ fn last_work(worktree: &Path, target: &Path, profiles: &[String]) -> SystemTime 
     for profile in profiles {
         let dir = target.join(profile);
         paths.extend([".fingerprint", "deps", "build", "incremental"].map(|name| dir.join(name)));
+        paths.extend(unit_fingerprints(&dir));
         paths.push(dir);
     }
     paths.iter().filter_map(|path| std::fs::metadata(path).and_then(|meta| meta.modified()).ok()).max().unwrap_or(SystemTime::UNIX_EPOCH)
@@ -776,6 +790,54 @@ mod tests {
         path
     }
 
+    /// A worktree on `agent/<ticket>` with a debug profile in cargo's
+    /// build-dir layout since 1.100 (no `.fingerprint`, no `deps`), all last
+    /// changed `age` ago (DEV-1143).
+    fn worktree_with_unit_build(repo: &Path, ticket: &str, age: Duration) -> PathBuf {
+        let path = repo.parent().unwrap().join(ticket);
+        git(repo, &["worktree", "add", "-q", "-b", &format!("agent/{ticket}"), path.to_str().unwrap()]);
+        let profile = path.join("target/debug");
+        let units = ["build/lotar/0123abcd", "build/serde/4567ef01"];
+        for unit in units {
+            std::fs::create_dir_all(profile.join(unit).join("fingerprint")).unwrap();
+            std::fs::create_dir_all(profile.join(unit).join("out")).unwrap();
+        }
+        std::fs::write(profile.join("lotar"), "binary").unwrap();
+        let then = SystemTime::now() - age;
+        let git_dir = repo.join(".git/worktrees").join(ticket);
+        let mut paths = vec![path.clone(), git_dir.join("index"), git_dir.join("HEAD"), git_dir.join("logs/HEAD"), profile.clone(), profile.join("build")];
+        for unit in units {
+            paths.extend([profile.join(unit).join("fingerprint"), profile.join(unit), profile.join(unit).parent().unwrap().to_path_buf()]);
+        }
+        for path in paths.iter().filter(|path| path.exists()) {
+            std::fs::File::open(path).unwrap().set_modified(then).unwrap();
+        }
+        path
+    }
+
+    #[test]
+    fn cleanup_removes_idle_builds_in_cargos_unit_layout() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "init"]);
+        let hours = |h: u64| Duration::from_secs(h * 3600);
+        let idle = worktree_with_unit_build(&repo, "T-1", hours(30));
+        let rebuilt = worktree_with_unit_build(&repo, "T-2", hours(30));
+        let fingerprint = rebuilt.join("target/debug/build/lotar/0123abcd/fingerprint");
+        std::fs::File::open(&fingerprint).unwrap().set_modified(SystemTime::now() - hours(1)).unwrap();
+        let target = rebuilt.join("target");
+        assert_eq!(cargo_profiles(&target), ["debug"]);
+        let since = SystemTime::now().duration_since(last_work(&rebuilt, &target, &cargo_profiles(&target))).unwrap();
+        assert!(since < hours(2), "a rebuilt unit's fingerprint counts as work: {since:?}");
+
+        let removed = clean_idle_builds(&repo, "agent/", &HashSet::new(), hours(6), SystemTime::now(), || false);
+        assert!(removed.iter().any(|line| line.contains("build profiles debug") && line.contains("T-1")), "{removed:?}");
+        assert!(!idle.join("target/debug").exists(), "the idle build goes");
+        assert!(rebuilt.join("target/debug/build/lotar/0123abcd/fingerprint").exists(), "a build from an hour ago stays");
+    }
+
     #[test]
     fn cleanup_removes_idle_builds_oldest_first_and_spares_running_and_recent_ones() {
         let dir = tempfile::tempdir().unwrap();
@@ -874,10 +936,17 @@ mod tests {
     fn profiles_are_the_folders_with_a_fingerprint() {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("target");
-        for path in ["debug/.fingerprint", "x86_64-unknown-linux-gnu/debug/.fingerprint", "web/assets", "tmp"] {
+        for path in [
+            "debug/.fingerprint",
+            "x86_64-unknown-linux-gnu/debug/.fingerprint",
+            "release/build/lotar/0123abcd/fingerprint",
+            "aarch64-apple-darwin/release/build/serde/4567ef01/fingerprint",
+            "web/assets",
+            "tmp/build/x/y/out",
+        ] {
             std::fs::create_dir_all(target.join(path)).unwrap();
         }
-        assert_eq!(cargo_profiles(&target), ["debug", "x86_64-unknown-linux-gnu/debug"]);
+        assert_eq!(cargo_profiles(&target), ["aarch64-apple-darwin/release", "debug", "release", "x86_64-unknown-linux-gnu/debug"]);
         assert!(cargo_profiles(&dir.path().join("missing")).is_empty());
     }
 }

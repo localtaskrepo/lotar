@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: codex
 created: 2026-12-03T10:32:32.216580+00:00
-modified: 2026-12-07T12:48:31.869538+00:00
+modified: 2026-12-07T13:53:57.593873+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -16,6 +16,7 @@ relationships:
   - DEV-1141
   - DEV-1142
   - DEV-1132
+  - DEV-1029
 comments:
 - date: 2026-12-07T07:58:19.509796+00:00
   author: claude
@@ -226,3 +227,8 @@ history:
   - field: tags
     old: backend, web-ui, live-pending
     new: backend, web-ui
+- at: 2026-12-07T13:53:57.593873+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1029"]}'

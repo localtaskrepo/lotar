@@ -1,10 +1,11 @@
 title: 'Single instance, step 4: instance settings in its own tasks folder, shared automation rules merged with project rules'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-03T19:55:26.641526+00:00
+modified: 2026-12-07T14:00:55.915518+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -56,3 +57,14 @@ history:
   changes:
   - field: releases
     new: '#21'
+- at: 2026-12-07T14:00:53.079313+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-07T14:00:55.915518+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
