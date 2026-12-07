@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T22:44:46.555711+00:00
-modified: 2026-12-08T00:10:00.048718+00:00
+modified: 2026-12-08T00:13:01.407512+00:00
 relationships:
   blocks:
   - DEV-1157
@@ -81,6 +81,30 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47947229236'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T00:12:38.924234+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `df67ca6ad` on origin.
+
+    - LoTaR had already rebased the branch, run the CI checks (all three passed) and fast-forwarded `main`. It stopped only because `.tasks/DEV/1031.yml` was uncommitted.
+    - Amended the pending `.tasks` changes (`1031.yml`, `1156.yml`) into the merged commit: `fdb5718ab` → `df67ca6ad`. The verify hook passed: 0 errors, 38 old relationship-mirror warnings.
+    - No rules or config changed, so `lotar trust` wasn't needed.
+    - Pushed `3bfa78bfc..df67ca6ad`. The main checkout is clean, and no unpushed work is in progress.
+    - This health finding names no check command; the review already compared the docs with `live.ts` and the rule.
+  report:
+    commits:
+    - hash: df67ca6ad
+      what: 'DEV-1156 release skill step 7 and guide: live-pending tickets closed by live.ts'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47947229236 on e03701dde
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47947229236 on e03701dde
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47947229236 on e03701dde
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb04d494b586a528f67e23c490bec70bfa9075d71ad85310d8aa1124b830ee23
 description: |-
@@ -91,6 +115,7 @@ description: |-
   Done when the skill and the guide say that merged tickets waiting for a release (Merging, live-pending) are closed by live.ts once the release is installed, so step 7 checks for those that they went Done, and only Blocked ones without live-pending go to @fix.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: docs:release-skill-waiting-tickets
 history:
@@ -167,3 +192,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-08T00:13:01.407512+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

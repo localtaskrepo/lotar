@@ -1,11 +1,11 @@
 title: 'Single instance, step 2b: one queue for every served folder, unblocked across folders, merge in a served repo'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T10:47:21.782337+00:00
-modified: 2026-12-07T23:55:49.002541+00:00
+modified: 2026-12-08T00:15:47.376730+00:00
 relationships:
   depends_on:
   - DEV-1029
@@ -86,6 +86,7 @@ comments:
     note: (answered in INBOX-2991)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5bf5c1d7203c1ecdf15150b034da1e9381bbb5a51e284c96b7c689cebe81041
 description: |-
   Split from DEV-1029, which made writes, jobs and automation work in every folder a `lotar serve` hub serves (commit `92c275e13`). Its queue and two checks remain.
 
@@ -141,3 +142,14 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-08T00:14:54.592002+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-08T00:15:47.376730+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5bf5c1d7203c1ecdf15150b034da1e9381bbb5a51e284c96b7c689cebe81041

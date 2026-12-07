@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@review-light-after-claude'
 created: 2026-12-07T23:26:54.180653+00:00
-modified: 2026-12-07T23:53:27.543946+00:00
+modified: 2026-12-08T00:13:23.309419+00:00
 relationships:
   blocks:
   - DEV-1159
@@ -50,6 +50,7 @@ description: |-
 tags:
 - health
 - small-diff
+- review-start-retried
 history:
 - at: 2026-12-07T23:27:12.996729+00:00
   actor: claude
@@ -97,3 +98,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
+- at: 2026-12-08T00:13:23.309419+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-start-retried

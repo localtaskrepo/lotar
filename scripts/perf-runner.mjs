@@ -48,6 +48,7 @@ const EXPECTED_BUDGETS = new Map([
     ['rapid_operation_sequence', 10_000],
     ['error_recovery', 5_000],
     ['full_workflow', 30_000],
+    ['automation_run_x600', 3_000],
 ]);
 
 const CONTROL_PREFIX = 'control_';
