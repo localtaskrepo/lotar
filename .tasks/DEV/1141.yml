@@ -5,10 +5,12 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T09:49:07.304239+00:00
-modified: 2026-12-07T09:49:31.332090+00:00
+modified: 2026-12-07T10:58:09.564215+00:00
 relationships:
   related:
   - DEV-1122
+  - DEV-1118
+  - DEV-1070
 description: |-
   Found: CI's Security Audit job (cargo-deny advisories) failed on merge/DEV-1122, run https://github.com/localtaskrepo/lotar/actions/runs/47792344388: serde_json 1.0.154 in Cargo.lock is hit by RUSTSEC-2026-0649 (Deserializing RawValue from Map skips JSON validation) and RUSTSEC-2026-0650 (Parsing Value from untrusted input can overflow stack). Main's CI at 1bce8b123 passed earlier, so the advisories are new; the failure is not caused by DEV-1122. Also: deny.toml:15 ignores RUSTSEC-2024-0449, which no longer matches any crate (warning).
 
@@ -30,3 +32,13 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T10:50:22.997372+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1118"]}'
+- at: 2026-12-07T10:58:09.564215+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1070"]}'

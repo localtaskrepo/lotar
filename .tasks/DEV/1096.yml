@@ -1,11 +1,11 @@
 title: Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-07T09:20:19.750125+00:00
+modified: 2026-12-07T11:10:49.755749+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -16,6 +16,8 @@ relationships:
   - DEV-1130
   - DEV-1131
   - DEV-1139
+  - DEV-1146
+  - DEV-1118
 comments:
 - date: 2026-12-06T21:15:45.055837+00:00
   author: claude
@@ -187,10 +189,37 @@ comments:
       - No stray files, and the worktree is clean.
     - Not run: lint (the fix agent ran it), and the full suites (the merge runs them).
     - No tickets filed.
+- date: 2026-12-07T11:09:59.499004+00:00
+  author: claude
+  text: |-
+    Review finding confirmed: it needs your choice before I change anything.
+
+    - Review #11 read HEAD `b966fc5e3`.
+    - Confirmed: `fix`, `fix-light`, `fix-fable`, `research` and `fix-retry` in `~/Development/standards/configs/lotar/agents.yml` run `runner: t3` with no `permissions:`. lotar defaults that to `workspace` (`crates/lotar-agent/src/services/agent_runner.rs:507`).
+    - harnessmux 0.6.0 started every T3 thread at `full-access`. 0.6.1 starts `workspace` at `auto-accept-edits`, where T3 Code waits for someone to approve each shell command. After install, these jobs would hang until the 5400 s stall timeout.
+    - **(a) standards config**: add `permissions: full` to the five t3 profiles (an STD change). This is safe to land now: 0.6.0 is full-access anyway. lotar keeps one meaning for `workspace` across runners.
+    - **(b) lotar default**: a t3 profile with no `permissions:` runs at `full`. No config change is needed, but the default differs by runner. Update `docs/help/agent.md:136` and add a test.
+    - Either one must land before lotar's next install.
+- date: 2026-12-07T11:09:59.840885+00:00
+  author: claude
+  text: |-
+    harnessmux 0.6.1 runs t3 profiles with no permissions: in auto-accept-edits, so fix/research/retry threads wait on shell approvals. Which fix should land before the install?
+
+    Options:
+    - config: add permissions: full to the 5 t3 profiles in standards agents.yml (recommended)
+    - default: lotar defaults t3 profiles without permissions: to full
+  question:
+    options:
+    - key: config
+      label: 'add permissions: full to the 5 t3 profiles in standards agents.yml'
+    - key: default
+      label: 'lotar defaults t3 profiles without permissions: to full'
+    recommended: config
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13be1e91929f772f1b82d261ebb08a026feac6b7d3c0579ab23f904232a0eae7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c532a02597be2655c29d7845d592237983d6663eaeab06fe89f34406fe4d426
 description: |-
   For STD-615 (2026-12-06): `lotar --format json usage` has Claude's seven_day reading with `used_percent: null`, because harnessmux 0.6.0 reads only the top-level `utilization` of `_claude/rateLimit`, while Claude Code sends it under `unifiedWindows.<window>.utilization`. HARN-55 fixes the parser and publishes a patch release.
 
@@ -421,3 +450,33 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1139"]}'
+- at: 2026-12-07T10:51:47.647626+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1146"]}'
+- at: 2026-12-07T10:52:11.979929+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1118"]}'
+- at: 2026-12-07T11:08:52.498224+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-07T11:09:37.054724+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c532a02597be2655c29d7845d592237983d6663eaeab06fe89f34406fe4d426
+- at: 2026-12-07T11:10:49.755749+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

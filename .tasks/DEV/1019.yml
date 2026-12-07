@@ -1,11 +1,11 @@
 title: Hub file viewer opens repository references from the server folder
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T10:32:32.216580+00:00
-modified: 2026-12-07T07:58:19.509796+00:00
+modified: 2026-12-07T11:02:09.122970+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -15,6 +15,37 @@ comments:
 - date: 2026-12-07T07:58:19.509796+00:00
   author: claude
   text: 'Stalled since 2026-12-03T10:33Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-07T11:01:36.544158+00:00
+  author: claude
+  text: |-
+    External tickets in the hub now open their own repository's files.
+
+    - The server already routed by `project`; the web UI never sent it. `view/composables/useFileViewer.ts` adds `provideFileProject`/`useFileProject`; `TaskPanel`, `OpenQuestion`, `AgentJobLog` and the Agents page give the ticket's project to `MarkdownContent` and the References tab
+    - Lookups (`/api/files/resolve` body `project`), preview, open-in-tab and download (`/api/files/content?project=`) use it; the lookup cache is keyed by project
+    - The viewer's address carries it: `?file=guide.md&fileProject=SECOND`, so reloads and shared links stay right; `fileProject` is an overlay key, not a list filter (`view/utils/overlayQuery.ts`)
+    - Contract: `FileResolveRequest.project` in `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`; docs in `docs/help/serve.md`, `api-quick-reference.md`
+    - New smoke test in `smoke/tests/ui.hub.smoke.spec.ts`: `guide.md` in both repos, SECOND-1 opens the external one (also after reload), FIRST-1 the primary one
+  report:
+    commits:
+    - hash: d9188256e
+      what: file lookups, viewer, preview and download send the ticket's project
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:smoke:agent -- ui.hub ui.file-viewer
+      result: passed
+      reason: 3 tests, incl. new two-repo guide.md test
+    - command: 'vitest view: fileReferenceProjects, markdownFileReferences, AgentJobLog, OpenQuestion, AgentJobs, TaskPanel*'
+      result: passed
+    - command: cargo nextest integration openapi|dev549|file_viewer|hub
+      result: passed
+      reason: 17 tests
+    - command: npm test (full)
+      result: not_run
+      reason: the merge runs full suites
+    next: Merge agent lands agent/DEV-1019
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb5b95e3f948c4bef5ffd79c8b962bdb32187ade39d2bfada3f40e4b8114db57
 description: |-
   An external ticket can show the wrong repository file in the hub. The ticket file resolver and viewer send no project with their requests (`view/api/client.ts:366-371`). The server then resolves paths against its own repo.
 
@@ -51,3 +82,17 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T10:55:28.640022+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb5b95e3f948c4bef5ffd79c8b962bdb32187ade39d2bfada3f40e4b8114db57
+- at: 2026-12-07T11:02:09.122970+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

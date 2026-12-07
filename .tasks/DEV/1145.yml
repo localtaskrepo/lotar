@@ -1,0 +1,29 @@
+title: 'Single instance, step 2b: one queue for every served folder, unblocked across folders, merge in a served repo'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-07T10:47:21.782337+00:00
+relationships:
+  depends_on:
+  - DEV-1029
+  blocks:
+  - DEV-1030
+description: |-
+  Split from DEV-1029, which made writes, jobs and automation work in every folder a `lotar serve` hub serves (commit `92c275e13`). Its queue and two checks remain.
+
+  ## Plan
+  - **Queue:** the instance holds every served folder's worker lock and runs their queues in its own process with one parallel limit from the instance's folder, so a separate `lotar agent worker` for a served folder refuses to start. Today each folder keeps its own worker process and limit; the server only starts a folder's worker when its queue waits (`serve_handler.rs`, `AgentQueueService::resume`).
+  - **`unblocked` across folders:** hub writes refuse relationships between folders (`CROSS_FOLDER`), but a `lotar:` link written in a repo can still point across. Decide whether the instance fires `unblocked` for such links, and do it.
+  - **Merge:** a test that a served folder's job merges in that repo with the ticket change amended into its merge commit (merge reads `resolve_repo_root(tasks_dir)`, likely works already).
+  - **Smoke:** a job in the second repo in `smoke/tests/ui.hub.smoke.spec.ts` (the edit is covered).
+
+  ## Done when
+  - [ ] One instance runs every served folder's queue with one limit, and a second worker for a served folder refuses to start
+  - [ ] `unblocked` behaviour across folders is decided and tested
+  - [ ] A served folder's job merges in its repo, ticket changes amended
+  - [ ] Smoke test of a job in the second repo
+  - [ ] Docs: `serve.md`, `agent.md`
+tags:
+- backend
+- agent

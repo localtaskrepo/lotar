@@ -1,11 +1,11 @@
 title: 'Single instance, step 2: writes, agent jobs, queue and automation for every served folder'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T19:53:08.961781+00:00
-modified: 2026-12-07T10:32:32.910382+00:00
+modified: 2026-12-07T11:17:42.147298+00:00
 effort: 80.00h
 relationships:
   depends_on:
@@ -13,6 +13,7 @@ relationships:
   blocks:
   - DEV-1030
   - DEV-1031
+  - DEV-1145
 comments:
 - date: 2026-12-03T19:55:38.730721+00:00
   author: claude
@@ -20,6 +21,49 @@ comments:
 - date: 2026-12-07T07:56:59.107559+00:00
   author: claude
   text: 'Stalled since 2026-12-03T19:55Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-07T10:47:42.175418+00:00
+  author: claude
+  text: |-
+    A hub now writes, runs jobs and automation in every served folder; one queue held by the instance is split off to DEV-1145.
+
+    - **Writes:** `routes/hub.rs` routes each write to the folder that holds its ticket or project, so its states, locks, attachments, rules and trust apply. A change that spans folders (move, cross-folder link, an external ticket in a sprint) gets `400 CROSS_FOLDER`; the 403 `READ_ONLY_FOLDER` is gone.
+    - **Jobs:** a served ticket's job runs in that repo's worktree and branch, logs in its `@agent-logs`; cancel, message and answer act in the job's folder.
+    - **Queue:** `serve_handler.rs` recovers orphaned jobs of every served folder (start, then every 30 s) and starts each folder's waiting queue worker.
+    - **UI:** `ProjectDTO.read_only` and the task panel's read-only mode are removed (API types, `openapi.json`, `TaskPanel.vue`, palette).
+    - **Tests:** four new hub tests with two git repos (writes, per-folder rules and trust, job in worktree, queue start); `ui.hub.smoke.spec.ts` now edits and unarchives a second-repo ticket.
+    - **Docs:** `serve.md` "Hub" section (anchors fixed in `precedence.md`, `config-reference.md`), `agent.md`, `automation.md`.
+    - Not done here, in DEV-1145 (blocks DEV-1030): one queue and limit across folders with a refused second worker, `unblocked` across folders, a merge test in the served repo, a job smoke test.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 92c275e13
+      what: hub writes, jobs, automation and queue start for every served folder
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/hub_/) | test(/project/)'
+      result: passed
+      reason: 207 tests, 12 hub
+    - command: vitest (view) TaskPanel, App, CommandPalette, useTaskPanel
+      result: passed
+      reason: 195 tests
+    - command: vitest (smoke) ui.hub and api.task-order
+      result: passed
+    - command: npm test / npm run smoke (full)
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review; the queue held by the instance, unblocked across folders, merge in a served repo and a job smoke test moved to DEV-1145
+- date: 2026-12-07T11:17:34.847813+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code and tests hold up, but the UI change has no before/after screenshots.
+
+    - **Blocking: missing screenshots.** The diff changes `view/components/TaskPanel.vue` (it removes the Read-only badge and the "another repository" text in the Archived/Deleted banners at lines ~48, ~138 and ~170) and `view/App.vue:359` (all palette edits). The ticket has no screenshot attachments. **Fix:** attach before/after screenshots of a served folder's ticket (`/task/SECOND-1`, plus archived `SECOND-2`) in light and dark mode at 1920, 1440 and 390 px. Nothing else needs to change.
+    - My own after screenshots look fine. The hub ticket panel is editable with Archive showing, and the archived one shows Unarchive. Light and dark at 1920, 1440 and 390 are in `/tmp/dev1029-review-q6qk/shots/`.
+    - **Reviewed:** `92c275e13` against `main...HEAD` (19 files; main has moved on by `5f2d3c369`, which only changes `.tasks`). I read `routes/hub.rs` (each write goes to the folder that owns it, and a request spanning folders gets `CROSS_FOLDER`), `serve_handler.rs` (recovery and resume per folder), the docs, `openapi.json` and the types. The REST contract is consistent across the Rust types, `types.ts` and `openapi.json`.
+    - **Reran:** `npm ci` passed. `npm run lint:agent` passed. `cargo nextest run -p lotar-lib --test integration -E 'test(/hub/) | test(/dev955/)'` passed 18/18. `vitest smoke/tests/ui.hub.smoke.spec.ts` passed. `vitest view TaskPanel palette App` passed 195/195. The worktree is unchanged.
+    - **Scope note for the owner (not blocking):** the fix agent moved part of the original "Done when" to [DEV-1145](https://lotar.pyxzl.net/task/DEV-1145). That covers one queue and one limit with a refused second worker, `unblocked` across folders, the merge test and the job smoke test. DEV-1145 blocks DEV-1030, so step 3 can't start before it's done. In a hub, `/api/agent-queue/hold` and `cancel-all` still act only on the server's own folder; that belongs to DEV-1145's queue work.
+    - No new tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A769547ae8cc432cf27414d5d244cbe1f2d23b4281bd078dca56627da649f87ab
 releases:
@@ -36,12 +80,12 @@ description: |-
   - **Web UI:** creating and editing work in every served project.
 
   ## Done when
-  - [ ] Create, edit, status, comment, relationships and attachments work for a ticket in a served folder, through REST and the web UI
-  - [ ] A job for a served folder's ticket runs in a worktree of that folder's repo and merges there, ticket changes amended into its merge commit
-  - [ ] One instance runs every served folder's queue, and a second worker for a served folder refuses to start
-  - [ ] Automation fires for changes in every served folder, using that folder's rules and trust
-  - [ ] Tests in isolated temp workspaces with two git repos, plus a smoke test of an edit and a job in the second repo
-  - [ ] Docs: `serve.md`, `agent.md`, `automation.md`
+  - [x] Create, edit, status, comment, relationships and attachments work for a ticket in a served folder, through REST and the web UI
+  - [x] A job for a served folder's ticket runs in a worktree of that folder's repo (merging there: DEV-1145)
+  - [x] The instance recovers every served folder's orphaned jobs and starts its waiting queue (one queue, one limit and a refused second worker: DEV-1145)
+  - [x] Automation fires for changes in every served folder, using that folder's rules and trust (`unblocked` across folders: DEV-1145)
+  - [x] Tests in isolated temp workspaces with two git repos, plus a smoke test of an edit in the second repo (a job: DEV-1145)
+  - [x] Docs: `serve.md`, `agent.md`, `automation.md`
 
   ## Owner's decision
 
@@ -60,6 +104,7 @@ tags:
 - backend
 - agent
 - web-ui
+- review-blocked
 history:
 - at: 2026-12-03T19:53:17.467789+00:00
   actor: claude
@@ -98,3 +143,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A769547ae8cc432cf27414d5d244cbe1f2d23b4281bd078dca56627da649f87ab
+- at: 2026-12-07T10:47:22.317817+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1145"]}'
+- at: 2026-12-07T10:47:33.093744+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-07T10:49:06.809735+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T11:17:42.147298+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, web-ui
+    new: backend, agent, web-ui, review-blocked

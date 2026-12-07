@@ -1,0 +1,35 @@
+title: Test a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host fails on the Mac, also alone, passes on CI
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T10:51:39.544684+00:00
+modified: 2026-12-07T10:51:53.268807+00:00
+relationships:
+  related:
+  - DEV-1070
+  - DEV-1096
+  - DEV-1118
+  - DEV-1131
+description: |-
+  Found: lotar's local merge checks failed `npm run -s test:agent` on this test for DEV-1070, DEV-1096, DEV-1131 and DEV-1118, also when rerun on its own: panic at `crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083` "the leftover stays on dyson" after about 21 s. The same commits passed it on GitHub CI (for example run 47798694909).
+
+  Check: `cargo nextest run -p lotar-agent a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host` on the Mac.
+
+  Done when: the test passes on the Mac, alone and in the full suite, or the cause is a real bug and is fixed (it is not a load flake: it fails alone, so per AGENTS.md it does not go into the wall-clock group).
+tags:
+- health
+custom_fields:
+  finding: test:agent:hosted-takeover-cancel
+history:
+- at: 2026-12-07T10:51:47.695449+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1070","DEV-1096","DEV-1118","DEV-1131"]}'
+- at: 2026-12-07T10:51:53.268807+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -8,9 +8,10 @@ Work from the open `Release vX.Y.Z` ticket (`lotar list 'title:"Release v" -stat
 this is the order and the gates. Comment each step's result on the release ticket.
 
 1. **The fixes are on main.** `lotar task relationships <release> --kind blocks` lists the
-   tickets waiting for it. For each, find its commit (its comments name it, or
-   `git log main --grep <ID>`) and check `git branch --contains <commit>` lists `main`. A
-   fix not on main: comment it on the release ticket and ask the owner whether to wait.
+   tickets waiting for it; `lotar release show X.Y.Z` the merged ones it ships. For each,
+   find its commit (its comments name it, or `git log main --grep <ID>`) and check
+   `git branch --contains <commit>` lists `main`. A fix not on main: comment it on the
+   release ticket and ask the owner whether to wait.
    `lotar list 'release:X.Y.Z -status:Done'` lists what is still open in its
    [release record](../../../docs/release-guide.md#release-records); add the tickets merged
    since the last tag that are in no release.
@@ -30,7 +31,15 @@ this is the order and the gates. Comment each step's result on the release ticke
 5. **Release workflow green**: every job of the Release run for the tag succeeded
    ([Cutting a Release](../../../docs/release-guide.md#cutting-a-release)). Re-run a failed
    job; report one that fails again.
-6. **Installed here**: `brew upgrade lotar`, then `lotar --version` prints the new version.
+6. **Installed here and checked live**: `brew upgrade lotar`, then `lotar --version` prints
+   the new version. Then run the live check for every ticket the release ships
+   (`lotar release show X.Y.Z`): a merged ticket goes Done once its checks pass on main and
+   joins this record, so this check is its live check (owner 2026-12-07, DEV-1142). For each,
+   its commit is in the tag (`git merge-base --is-ancestor <commit> vX.Y.Z`) and what its
+   "Done when" describes works in the installed lotar. Comment one line per ticket on the
+   release ticket. One that fails live: file a finding,
+   `lotar add "<ID> fails live in vX.Y.Z: <what>" --finding live:<ID> --tag health -D "<found, check, done>"`,
+   relate it to the ticket, and name it in that comment; the release still closes.
 7. **Close the release ticket**: `lotar status <release> Done`. That hands each Blocked
    ticket depending on it to @fix to run its check
    ([Tickets waiting for a release](../../../docs/release-guide.md#tickets-waiting-for-a-release)).
@@ -39,5 +48,5 @@ this is the order and the gates. Comment each step's result on the release ticke
    waiting ticket has one to depend on, and its record: `lotar release create X.Y.(Z+1)`,
    `lotar release add X.Y.(Z+1) <ticket>`.
 
-Done when the release is installed, its ticket is Done, the waiting tickets are with @fix,
-and the next release ticket and record exist.
+Done when the release is installed, what it ships is checked live, its ticket is Done, the
+waiting tickets are with @fix, and the next release ticket and record exist.

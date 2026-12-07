@@ -1,16 +1,23 @@
 title: 'Web UI status mark: statusKind matches substrings, so Inactive looks in progress'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T22:00:23.526400+00:00
-modified: 2026-12-07T10:14:49.018045+00:00
+modified: 2026-12-07T11:02:37.014873+00:00
 relationships:
   depends_on:
   - DEV-1059
   related:
   - DEV-1131
+  - DEV-1018
+  - DEV-1122
+  - DEV-1139
+  - DEV-1141
+  - DEV-1146
+  - DEV-1070
+  - DEV-1096
+  - DEV-1132
 comments:
 - date: 2026-12-07T06:40:56.177870+00:00
   author: claude
@@ -105,8 +112,56 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-07T10:50:18.430746+00:00
+  author: claude
+  text: |-
+    Merged into main as `29fdd883d` and pushed.
+
+    - Rebased onto main `05153916f` (DEV-1018, DEV-1131, DEV-1139 and DEV-1122 had landed). There were no conflicts, and `npm ci` passed.
+    - The checks ran on GitHub CI, run [47798694909](https://github.com/localtaskrepo/lotar/actions/runs/47798694909). Lint, the full Rust nextest, the UI tests and smoke all passed. The hosted takeover test that failed in lotar's local merge passed there.
+    - Only the Security Audit failed: `serde_json` 1.0.154 has advisories RUSTSEC-2026-0649 and 0650. This change didn't cause it, and [DEV-1141](https://lotar.pyxzl.net/task/DEV-1141) already tracks it.
+    - `merge/DEV-1118` is deleted. No rule or profile files changed, so `lotar trust` wasn't needed.
+    - The first `git push` of main hit the 600 s limit in the pre-push hook. The hook only runs the frontend typecheck and lint, so the machine was probably busy. The retry passed and pushed `05153916f..29fdd883d`.
+  report:
+    commits:
+    - hash: 29fdd883d
+      what: statusKind matches whole words (rebased onto 05153916f, ticket files amended in)
+    checks:
+    - command: npm ci
+      result: passed
+      reason: in the worktree after the rebase
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47798694909 on 69e02863e (Rust Quality Checks, UI Unit Tests)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47798694909 on 69e02863e (full nextest in Rust Quality Checks, Vitest in UI Unit Tests)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47798694909 on 69e02863e (Smoke Tests)
+    - command: cargo deny check advisories
+      result: failed
+      reason: CI Security Audit, serde_json 1.0.154 RUSTSEC-2026-0649/0650, not this change; tracked in DEV-1141
+- date: 2026-12-07T10:52:06.441173+00:00
+  author: claude
+  text: |-
+    Filed [DEV-1146](https://lotar.pyxzl.net/task/DEV-1146) for the hosted takeover test that fails in lotar's local merge checks.
+
+    - It failed locally for DEV-1070, DEV-1096, DEV-1131 and this ticket, also on its own, and passed on CI each time. No ticket tracked it before.
+- date: 2026-12-07T11:01:54.497242+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 29fdd883dacbbc690212e3d8de2cc26230773a4e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba3d18f075425bb600c338c3e02756b0e8a2568ca6307fd51116f97d3cba7838
+releases:
+- 25
 description: |-
   Found in the DEV-1059 review: `view/utils/statusKind.ts` matches substrings of the status name, so a status named "Inactive" gets the in-progress mark and any name containing "qa" gets the review mark. Match whole words of the name (split CamelCase, spaces, _ and -) instead.
 
@@ -182,3 +237,51 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1131"]}'
+- at: 2026-12-07T10:50:22.978206+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1018","DEV-1122","DEV-1139","DEV-1141"]}'
+- at: 2026-12-07T10:51:47.674303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1146"]}'
+- at: 2026-12-07T10:52:11.985050+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1070","DEV-1096"]}'
+- at: 2026-12-07T10:52:40.677389+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-07T11:01:52.325107+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T11:01:57.572418+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T11:02:02.267704+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T11:02:36.208260+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T11:02:37.014873+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

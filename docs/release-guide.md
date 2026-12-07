@@ -56,8 +56,15 @@ automation and the manual checks to run after every tag.
 
 ## Tickets waiting for a release
 
+A merged ticket does not wait for a release: once its checks pass on main, the five-minute
+live check (`scripts/live.ts` in the standards repo) adds it to the open release's record and
+sets it Done. The release ticket then runs the live check for every ticket it ships, after
+`brew upgrade lotar`, and files a finding for one that fails live (owner 2026-12-07, DEV-1142;
+[release skill](../.github/skills/release/SKILL.md), step 6).
+
 Some tickets can only be checked once their fix is in an installed release (for example a
-change to how the agent worker restarts after an upgrade). The next release has a ticket,
+change to how the agent worker restarts after an upgrade): an "After the install" section in
+the description keeps them waiting. The next release has a ticket,
 `Release vX.Y.Z` (for example DEV-369), and those tickets wait for it (owner 2026-11-11):
 
 1. After a release ships, create the next one's ticket: `lotar add "Release vX.Y.Z" --type

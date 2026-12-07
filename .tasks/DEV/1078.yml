@@ -1,11 +1,11 @@
 title: 'Check lock sized by cost: light checks run side by side, each machine its own'
-status: Merging
+status: InProgress
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-05T19:30:19.343399+00:00
-modified: 2026-12-07T08:53:04.749743+00:00
+modified: 2026-12-07T11:15:22.847206+00:00
 relationships:
   depends_on:
   - DEV-1077
@@ -16,6 +16,7 @@ relationships:
   - DEV-1079
   - standards:STD-696
   - DEV-1137
+  - DEV-1131
 comments:
 - date: 2026-12-05T19:30:55.550250+00:00
   author: automation
@@ -73,14 +74,106 @@ comments:
       - A merge agent on dyson gets the Check lock note, which names the Mac's lotar binary. The host note tells it to use dyson's lotar. The two notes disagree.
     - Known transition gap (the fix comment names it): older scripts don't wait for runs that hold only a share.
     - No stray files and no second branch. Not UI work.
+- date: 2026-12-07T10:52:57.619623+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (188862432) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  30.573s] 108/2972 tests run: 107 passed, 1 failed, 0 skipped
+            FAIL [  17.300s] (  95/2972) lotar-agent services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+      stdout ───
+
+        running 1 test
+        test services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host ... FAILED
+
+        failures:
+
+        failures:
+            services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 464 filtered out; finished in 17.27s
+
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (188862432) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 2864/2972 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```.
+
+    - Rebased `agent/DEV-1078` onto `main` (`77727d401f65`): `33ae0a4cdd11`
+    - Ran the checks here, under the machine's check lock: `git push` could not run: did not finish within 600s
+    - Waited 85 min for the machine's check lock, held by lotar's merge checks of DEV-1131 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1131 (pid 21958), since 05:16 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-07T11:04:57.149646+00:00
+  author: claude
+  text: |-
+    Merge stopped: on CI, `test:agent` fails in a test this branch changed. Not landed.
+
+    - Rebased onto `main` `5f2d3c369`, giving `d547deacb`. No conflicts.
+    - CI run on `d547deacb`: https://github.com/localtaskrepo/lotar/actions/runs/47804741641. Smoke passed, clippy and formatting passed, Rust tests failed. Branch `merge/DEV-1078` deleted.
+    - Failed: `dev797_one_merge_checks_at_a_time_test::git_required::a_merge_waits_queued_while_another_merge_holds_the_lock` (`dev797_one_merge_checks_at_a_time_test.rs:395`). The merge had to wait 9 s for "another check run" after the test freed the lock.
+    - Likely cause: with `LOTAR_CHECK_LOCK_CORES=1` the lock also binds `port+1`. `test_lock()` only asks the OS for a free `port`, so on a busy runner `port+1` can belong to another socket. That socket sends no line, so the merge sees "another check run". The unit tests' `free_ports` checks the core ports; this test doesn't.
+    - Fix: `test_lock()` picks a port whose `port+1` is free too, as `check_lock.rs` `free_ports` does.
+    - The local failure that lotar reported earlier (`hosted.rs:2083`, "the leftover stays on dyson") is in code this branch doesn't touch. CI stopped before it showed a result for that test.
+- date: 2026-12-07T11:05:00.623230+00:00
+  author: claude
+  text: |-
+    test:agent fails on CI in the dev797 lock test: the test doesn't reserve port+1, which the one-core lock now binds. How should DEV-1078 go on?
+
+    Options:
+    - fix: Send it back to a fix agent to make test_lock() reserve port+1, then merge again (recommended)
+    - hold: Leave it unmerged for now
+  question:
+    options:
+    - key: fix
+      label: Send it back to a fix agent to make test_lock() reserve port+1, then merge again
+    - key: hold
+      label: Leave it unmerged for now
+    recommended: fix
+- date: 2026-12-07T11:10:08.337914+00:00
+  author: triage
+  text: |-
+    Answer: fix (Send it back to a fix agent to make test_lock() reserve port+1, then merge again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI failed in dev797 lock test, test_lock() does not reserve port+1; the fix is known and in scope.
+  answer:
+    to: 2026-12-07T11:05:00.623230+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI failed in dev797 lock test, test_lock() does not reserve port+1; the fix is known and in scope.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06f7d77701a1540ce8f0fac72c13a72bb533244d34164a397babdb54e01b7874
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab00c9835aef33dc98f7b1ebb4fb6f2e384b88d48839b1579315211b680981d8e
 description: |-
   Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
 
   Today one check run at a time runs on the whole Mac (DEV-784, port 47586), whatever it costs: a staff cargo nextest of a minute waits behind lotar's lint:agent, test:agent and smoke. dyson's jobs are prepared here; checks there should not wait for the Mac's lock.
 
   Done when: the lock is a budget of the machine's cores (default its core count) and each repo's merge checks take a share set in its config (for example agent.merge.check_cores, default the whole budget, so nothing changes until a repo sets it); runs that fit run side by side, in DEV-1053's order, without one waiting run being passed forever by smaller ones. A job on an agent host runs its checks under that host's own lock. scripts/check-lock.mjs and the docs follow. Tests cover two small runs side by side and a large run that waits and then goes first. Then set the shares in standards configs (lotar's own large, staff's and others' small).
+tags:
+- retry-fix
 history:
 - at: 2026-12-05T19:30:21.090605+00:00
   actor: claude
@@ -167,3 +260,52 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-07T10:53:03.830499+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1131"]}'
+- at: 2026-12-07T11:05:34.909100+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-07T11:05:38.063469+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-07T11:05:41.273691+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-07T11:10:45.037667+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-07T11:10:56.674490+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ''
+    new: retry-fix
+- at: 2026-12-07T11:14:13.053906+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-07T11:15:22.847206+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab00c9835aef33dc98f7b1ebb4fb6f2e384b88d48839b1579315211b680981d8e

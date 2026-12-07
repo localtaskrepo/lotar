@@ -1,11 +1,10 @@
 title: Refused automation changes leave no note on the ticket
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T14:37:33.777288+00:00
-modified: 2026-12-07T10:30:21.502531+00:00
+modified: 2026-12-07T11:01:42.917222+00:00
 relationships:
   depends_on:
   - DEV-955
@@ -13,6 +12,11 @@ relationships:
   - DEV-955
   - DEV-1025
   - DEV-1131
+  - DEV-1146
+  - DEV-1118
+  - DEV-1018
+  - DEV-1141
+  - DEV-1132
 comments:
 - date: 2026-12-06T20:29:52.644387+00:00
   author: claude
@@ -118,9 +122,45 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-07T10:58:05.319942+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `5f2d3c369` is on main and origin.
+
+    - Rebased onto main (`29fdd883d`, now 5 commits newer), then ran `npm ci`, which passed. The branch's commit changed to `c14cd2d18`.
+    - CI run 47801140239 ran on `merge/DEV-1070`. Rust clippy and fmt, nextest, UI tests, the Windows portable smoke and the smoke suite all passed. The CI branch is deleted.
+    - The local failure `a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host` (`hosted.rs`) passed on CI. This diff doesn't touch hosted jobs, so it was likely load on the machine. Main also gained DEV-1018's takeover fix in this rebase.
+    - Only the CI Security Audit failed: cargo-deny reports serde_json 1.0.154 advisories RUSTSEC-2026-0649/0650. That comes from `Cargo.lock`, which this branch doesn't change, and DEV-1141 already tracks it.
+    - The `.tasks` changes in the main checkout are amended into the merge commit. No rules or config changed, so no `lotar trust` was needed. The push also carried DEV-1118's finished commit.
+  report:
+    commits:
+    - hash: 5f2d3c369
+      what: refused automation changes leave one automation comment
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47801140239 (Rust Quality Checks, UI, workflow lint) on c14cd2d18
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47801140239 (nextest ci profile with full-suite coverage; the hosted.rs takeover test that failed locally passed) on c14cd2d18
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47801140239 (Smoke Tests) on c14cd2d18
+- date: 2026-12-07T11:00:40.300755+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 5f2d3c36985e6c58a24657a361f47971857e1fb0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4f2c453f73b5f4d1194ea08dfaf480901bf45991d71767ec5cc8e4552fad3c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f7eaf7e5f49e7d90ae8b5031f7296b956360ebdea80f3f4d549f3735a3958d2
+releases:
+- 25
 description: |-
   Found in the DEV-955 review: when an `updating` rule refuses a change made by another rule's `set` or by a job's end rules/outcome, the error only goes to stderr and the `automation_failed` event (`rule_failure`, `crates/lotar-agent/src/services/automation_service.rs`; `finish_end_action` drops the rest of the steps). The ticket stays where it was with nothing on it saying why: the silent stuck ticket DEV-955 set out to prevent.
 
@@ -248,3 +288,51 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1131"]}'
+- at: 2026-12-07T10:51:47.623164+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1146"]}'
+- at: 2026-12-07T10:52:11.978940+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1118"]}'
+- at: 2026-12-07T10:58:09.563232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1018","DEV-1141"]}'
+- at: 2026-12-07T10:58:29.990387+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-07T11:00:31.831108+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T11:00:48.780328+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T11:01:01.527774+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T11:01:41.778575+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T11:01:42.917222+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

@@ -1,11 +1,11 @@
 title: 'server.serve: lotar config set refuses it although the docs list it as global-only'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T01:44:42.912831+00:00
-modified: 2026-12-07T07:59:50.579744+00:00
+modified: 2026-12-07T11:10:18.201866+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -24,8 +24,42 @@ comments:
 - date: 2026-12-07T07:59:50.579744+00:00
   author: claude
   text: 'Stalled since 2026-12-03T03:10Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-07T11:07:26.623383+00:00
+  author: claude
+  text: |-
+    `lotar config set server.serve` now works with `--global`; tests cover the home override and an unknown repo name.
+
+    - `crates/lotar-core/src/config/fields.rs`: `server_serve` gets `.global()`, as the docs say.
+    - `crates/lotar-core/src/config/operations.rs`: new `parse_serve_folders`. It takes `all`, a YAML list, or a comma list of repo names. `[]` writes the empty list, an empty value removes the key, and an invalid repo name is refused.
+    - **Differs from Done when:** a project-scope set isn't refused. Like `server.port` and `server.public_url`, it goes to the server folder's `config.yml` with the note "treating … as global configuration field". The project config is never written. The test checks for this.
+    - New tests in `crates/lotar-lib/tests/cli_serve_features_test.rs`:
+      - `config_set_server_serve_is_global_only`
+      - `hub_server_folder_serve_wins_over_home_including_an_empty_list`: the home `[second]` serves 2 tasks; the server folder's `serve: []` brings it back to 1.
+      - `hub_unregistered_repo_name_fails_startup`
+    - `docs/help/config-reference.md`: added `config set` examples for `server.serve`.
+  report:
+    commits:
+    - hash: e2ffffeb0
+      what: server.serve settable with config set --global; tests for home override and unknown repo
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/hub_|config_set_server_serve|dev332|config_set/)'
+      result: passed
+      reason: 70 tests
+    - command: cargo nextest run -p lotar-core -E 'test(/config/)'
+      result: passed
+      reason: 58 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: 'Merge agent: land agent/DEV-1012'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34c967ef54bd7751b422665e913ad69e95941f904ed2a2e2aec9f73b94c6a81
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa36656223429b648f6ca68002a6ec2815e5f59eb5b5b8b5912a22d762557d367
 description: |-
   Found reviewing DEV-997 (`28719ed34`). `crates/lotar-core/src/config/fields.rs:83` registers `field("server_serve")` without `.global()`, so `lotar config set server.serve all --global` fails with "Canonical field 'server.serve' maps to 'server_serve' which is not settable for global configurations". `docs/help/config-reference.md` lists `server.serve` with `server.port` and `server.public_url` as global-only keys, which `config set --global` accepts.
 
@@ -87,3 +121,17 @@ history:
   - field: tags
     old: backend, waits
     new: backend
+- at: 2026-12-07T11:01:01.378957+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa36656223429b648f6ca68002a6ec2815e5f59eb5b5b8b5912a22d762557d367
+- at: 2026-12-07T11:10:18.201866+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
