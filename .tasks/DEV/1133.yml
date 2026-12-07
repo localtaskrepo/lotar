@@ -1,15 +1,17 @@
 title: 'Agent queue: takeover drops a retry''s fallback_limited providers (DEV-1092), so it keeps off every fallback entry'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T06:51:05.461525+00:00
-modified: 2026-12-07T06:51:42.458876+00:00
+modified: 2026-12-07T15:24:30.299585+00:00
 relationships:
   related:
   - DEV-1018
   - DEV-1092
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affdc3263e401d068f5297cd7b56212923b2cbd2a769d42cdd23f85e7a5971f64
 description: 'Found reviewing DEV-1018: its branch persists only `fallback_not_before` in the active-job record. Main since DEV-1092 also keeps `fallback_limited` per job (`agent_job_service.rs:3215` restores it as an empty list on takeover). With the list lost, `FallbackKeptOff::of` (`agent_queue_service.rs:2441`) turns a future `fallback_not_before` into `All`: a taken-over retry keeps off every fallback entry, not only the one whose limit it hit. Done when `ActiveJob` persists and `adopt_orphaned_job` restores `fallback_limited` too, with a test of a taken-over retry that a second fallback entry still takes.'
 tags:
 - health
@@ -24,3 +26,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T15:23:29.748410+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T15:24:30.299585+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affdc3263e401d068f5297cd7b56212923b2cbd2a769d42cdd23f85e7a5971f64

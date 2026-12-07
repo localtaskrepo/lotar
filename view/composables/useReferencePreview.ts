@@ -26,7 +26,11 @@ function clampSnippetContext(value?: number) {
     return Math.floor(value)
 }
 
-export function useReferencePreview() {
+/**
+ * Hover previews of `code` references. `project` names the ticket's project, so a hub
+ * reads the lines from that project's repository; previews are cached per project.
+ */
+export function useReferencePreview(project: () => string | null | undefined = () => undefined) {
     const referencePreviewState = reactive<Record<string, ReferencePreviewEntry>>({})
     const hoveredReferenceCode = ref<string | null>(null)
     const hoveredReferenceAnchor = ref<HTMLElement | null>(null)
@@ -41,6 +45,11 @@ export function useReferencePreview() {
     const referencePreviewElement = ref<HTMLElement | null>(null)
     const referencePreviewRect = ref<{ width: number; height: number } | null>(null)
 
+    function entryKey(code: string) {
+        const prefix = project()
+        return prefix ? `${prefix}\u0000${code}` : code
+    }
+
     let referenceAnchorRaf: number | null = null
     let referencePreviewMeasureRaf: number | null = null
     let referencePreviewResizeObserver: ResizeObserver | null = null
@@ -49,7 +58,7 @@ export function useReferencePreview() {
     const hoveredReferenceEntry = computed(() => {
         const code = hoveredReferenceCode.value
         if (!code) return undefined
-        return referencePreviewState[code]
+        return referencePreviewState[entryKey(code)]
     })
 
     const hoveredReferenceSnippet = computed(() => hoveredReferenceEntry.value?.snippet || null)
@@ -254,9 +263,10 @@ export function useReferencePreview() {
 
     function ensureReferencePreview(code: string, before?: number, after?: number) {
         if (!code) return
+        const key = entryKey(code)
         const entry =
-            referencePreviewState[code] ||
-            (referencePreviewState[code] = {
+            referencePreviewState[key] ||
+            (referencePreviewState[key] = {
                 loading: false,
                 error: null,
                 snippet: null,
@@ -283,9 +293,10 @@ export function useReferencePreview() {
 
     function fetchReferenceSnippet(code: string, before: number, after: number) {
         if (!code) return
+        const key = entryKey(code)
         const entry =
-            referencePreviewState[code] ||
-            (referencePreviewState[code] = {
+            referencePreviewState[key] ||
+            (referencePreviewState[key] = {
                 loading: false,
                 error: null,
                 snippet: null,
@@ -296,10 +307,11 @@ export function useReferencePreview() {
         entry.error = null
         entry.requestedBefore = clampSnippetContext(before)
         entry.requestedAfter = clampSnippetContext(after)
-        api.referenceSnippet(code, {
-            before: entry.requestedBefore,
-            after: entry.requestedAfter,
-        })
+        api.referenceSnippet(
+            code,
+            { before: entry.requestedBefore, after: entry.requestedAfter },
+            project() || undefined,
+        )
             .then((snippet) => {
                 entry.snippet = snippet
                 entry.error = null
@@ -351,7 +363,7 @@ export function useReferencePreview() {
 
     function expandReferenceSnippet(code?: string | null, direction: 'before' | 'after' = 'after') {
         if (!code) return
-        const entry = referencePreviewState[code]
+        const entry = referencePreviewState[entryKey(code)]
         if (!entry) {
             ensureReferencePreview(code)
             return
@@ -373,7 +385,7 @@ export function useReferencePreview() {
     }
 
     function isReferenceLineHighlighted(code: string, lineNumber: number) {
-        const entry = referencePreviewState[code]
+        const entry = referencePreviewState[entryKey(code)]
         if (!entry?.snippet) return false
         const { highlight_start, highlight_end } = entry.snippet
         return lineNumber >= highlight_start && lineNumber <= highlight_end

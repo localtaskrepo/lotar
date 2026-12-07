@@ -1,17 +1,17 @@
 title: Test a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host fails on the Mac, also alone, passes on CI
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T10:51:39.544684+00:00
-modified: 2026-12-07T15:20:16.765913+00:00
+modified: 2026-12-07T15:35:13.494196+00:00
 relationships:
   related:
   - DEV-1070
   - DEV-1096
   - DEV-1118
   - DEV-1131
+  - DEV-1132
 comments:
 - date: 2026-12-07T13:07:14.468823+00:00
   author: claude
@@ -84,8 +84,20 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47828304500, on `e5b4f3cd73e4` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-07T15:33:51.525+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 076fbcf1d049366efd0c99d104f217a329e43e94
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84ac9d139bf8ecc626df69b3a88895f33635d3efb7696fb0b1d54efd59fdeaf4
+releases:
+- 25
 description: |-
   Found: lotar's local merge checks failed `npm run -s test:agent` on this test for DEV-1070, DEV-1096, DEV-1131 and DEV-1118, also when rerun on its own: panic at `crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083` "the leftover stays on dyson" after about 21 s. The same commits passed it on GitHub CI (for example run 47798694909).
 
@@ -95,7 +107,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: test:agent:hosted-takeover-cancel
 history:
@@ -159,3 +170,30 @@ history:
   - field: tags
     old: health, small-diff
     new: health, small-diff, live-pending
+- at: 2026-12-07T15:33:43.430629+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T15:34:03.197177+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T15:34:16.908740+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T15:35:11.070632+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T15:35:13.494196+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

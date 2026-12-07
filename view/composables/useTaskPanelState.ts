@@ -31,7 +31,7 @@ import { useTaskPanelController } from './useTaskPanelController'
 import { useTaskRelationships } from './useTaskRelationships'
 import type { RequestScope } from './useTaskComments'
 import { useTaskStore } from './useTaskStore'
-import { applyTaskSnapshot } from '../utils/text'
+import { applyTaskSnapshot, projectPrefixOfTaskId } from '../utils/text'
 import { relationshipMutation } from '../utils/relationships'
 
 export interface TaskPanelProps {
@@ -190,7 +190,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         isReferenceLineHighlighted,
         setReferencePreviewElement,
         resetReferencePreviews,
-    } = useReferencePreview()
+    } = useReferencePreview(() => projectPrefixOfTaskId(task.id || props.taskId))
 
     const errors = reactive<Record<string, string>>({})
 

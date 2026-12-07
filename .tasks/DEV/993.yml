@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T08:46:30.482092+00:00
-modified: 2026-12-07T15:20:56.063112+00:00
+modified: 2026-12-07T15:33:54.420188+00:00
 relationships:
   depends_on:
   - DEV-974
@@ -94,6 +94,29 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47849543922'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T15:33:21.710897+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `927e05f74` on origin.
+
+    - LoTaR had already fast-forwarded `main` and passed the CI checks (lint, test:agent, smoke). This job only finished the remaining steps.
+    - Amended the ticket changes in `.tasks` (`DEV/1031`, `DEV/1146`, `DEV/993`) into the merged commit, so the main checkout is clean. Pushed `076fbcf1d..927e05f74`, the only unpushed commit.
+    - Trust: not needed. The merge changed no `automation.yml` or `config.yml`.
+    - Health check: the ticket's scratch-workspace check is the 3 cases in `test_config_validate_names_misplaced_automation_keys`, which passed in CI's test:agent. I didn't rerun it by hand: the installed `/opt/homebrew/bin/lotar` predates the fix.
+  report:
+    commits:
+    - hash: 927e05f74
+      what: DEV-993 config validate names misplaced automation keys (pending .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47849543922 on 5dad29094
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47849543922 on 5dad29094
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47849543922 on 5dad29094
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dcb484e33890702d77b7dc6fb10a8598a5beb973aa4fee78d94262f5d94aec9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5cc9aa0dc1017f01adc52833abfa9181330ea045a960a581b50bc1a01348a102
@@ -113,6 +136,7 @@ description: |-
   - [ ] A test in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers the three cases.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: config-validate:automation-unknown-keys
 history:
@@ -207,3 +231,9 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-07T15:33:54.420188+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

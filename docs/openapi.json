@@ -1387,6 +1387,15 @@
               "maximum": 20
             },
             "description": "Override number of lines to include after the highlight."
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Project whose repository holds the file; a hub reads it from that project's folder. The server's own repository when unset."
           }
         ],
         "responses": {

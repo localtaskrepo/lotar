@@ -379,7 +379,7 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
         await fileRow!.trigger('mouseenter')
         await flushPromises()
 
-        expect(apiFixtures.referenceSnippetMock).toHaveBeenCalledWith('docs/notes.txt', { before: 6, after: 6 })
+        expect(apiFixtures.referenceSnippetMock).toHaveBeenCalledWith('docs/notes.txt', { before: 6, after: 6 }, 'TP')
 
         const codeRow = wrapper
             .findAll('.task-panel__reference-item')
@@ -387,7 +387,7 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
         await codeRow!.trigger('mouseenter')
         await flushPromises()
 
-        expect(apiFixtures.referenceSnippetMock).toHaveBeenCalledWith('src/lib.rs#10-12', { before: 6, after: 6 })
+        expect(apiFixtures.referenceSnippetMock).toHaveBeenCalledWith('src/lib.rs#10-12', { before: 6, after: 6 }, 'TP')
 
         // Attachment rows never request a repository snippet.
         const attachmentRow = wrapper

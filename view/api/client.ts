@@ -415,8 +415,12 @@ export const api = {
     suggestReferenceFiles(q: string, limit = 20): Promise<string[]> {
         return get('/api/references/files', { q, limit })
     },
-    referenceSnippet(code: string, context?: number | { before?: number; after?: number }): Promise<ReferenceSnippet> {
-        const params: Record<string, unknown> = { code }
+    referenceSnippet(
+        code: string,
+        context?: number | { before?: number; after?: number },
+        project?: string,
+    ): Promise<ReferenceSnippet> {
+        const params: Record<string, unknown> = { code, project }
         if (typeof context === 'number') {
             params.context = context
         } else if (context) {
