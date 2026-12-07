@@ -74,6 +74,8 @@
           <button
             type="button"
             class="nav__more"
+            :class="{ active: moreCurrent }"
+            :aria-current="moreCurrent ? 'true' : undefined"
             :aria-expanded="navExpanded"
             aria-controls="app-nav"
             @click="navExpanded = !navExpanded"
@@ -232,6 +234,11 @@ function isActive(item: { path: string }) {
   const currentPath = route.path
   return currentPath === item.path || (item.path === '/' && currentPath.startsWith('/task/'))
 }
+
+// On a page whose link the phone bar hides, More stands in as the current item.
+const moreCurrent = computed(
+  () => !navExpanded.value && !navEntries.value.some((item) => item.primary && isActive(item)),
+)
 
 function go(path: string) {
   navExpanded.value = false

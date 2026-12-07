@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:58:21.317146+00:00
-modified: 2026-12-07T09:20:19.751166+00:00
+modified: 2026-12-07T09:50:07.699423+00:00
 relationships:
   depends_on:
   - DEV-1059
@@ -13,6 +13,9 @@ relationships:
   - DEV-1134
   - DEV-1136
   - DEV-1139
+  - DEV-1131
+  - DEV-1141
+  - DEV-1018
 comments:
 - date: 2026-12-07T06:45:12.178127+00:00
   author: claude
@@ -61,6 +64,84 @@ comments:
 - date: 2026-12-07T08:39:31.519331+00:00
   author: claude
   text: Owner 2026-12-07 doesn't want the phone bottom bar (his words on DEV-1136). DEV-1136 puts the nav back in the top bar and removes the bottom bar, so this fix is superseded once DEV-1136 lands; no need to rework it.
+- date: 2026-12-07T09:38:32.685720+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (187862943) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  38.416s] 104/2968 tests run: 103 passed, 1 failed, 0 skipped
+            FAIL [  23.506s] (  91/2968) lotar-agent services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+      stdout ───
+
+        running 1 test
+        test services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host ... FAILED
+
+        failures:
+
+        failures:
+            services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 461 filtered out; finished in 23.23s
+
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (187862943) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 2864/2968 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```.
+
+    - Rebase onto `main` changed nothing (`2f15beb18bd3`)
+    - Ran the checks here, under the machine's check lock: `git push` could not run: did not finish within 600s
+    - Waited 110 min for the machine's check lock, held by lotar's merge checks of DEV-1131 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1131 (pid 21958), since 05:16 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-07T09:50:01.825618+00:00
+  author: claude
+  text: |-
+    Merged into main as `511e9f80c` and pushed.
+
+    - Rebased onto main `1bce8b123` (DEV-1018, DEV-1131, DEV-1139 had landed), no conflicts; `npm ci` passed.
+    - Checks ran on GitHub CI, run [47792344388](https://github.com/localtaskrepo/lotar/actions/runs/47792344388): lint, full Rust nextest, UI tests and smoke passed. The hosted takeover test that failed locally passed there.
+    - Security Audit failed: `serde_json` 1.0.154 hits RUSTSEC-2026-0649/0650. These advisories are new and this change didn't cause the failure, but main's next CI run will fail too. Filed [DEV-1141](https://lotar.pyxzl.net/task/DEV-1141).
+    - No rule or profile files changed, so `lotar trust` wasn't needed. `merge/DEV-1122` deleted.
+  report:
+    commits:
+    - hash: 511e9f80c
+      what: More marks the current page in the phone bottom bar (rebased onto 1bce8b123)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47792344388 on 511e9f80c (Rust Quality Checks, UI Unit Tests)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47792344388 on 511e9f80c (full nextest in Rust Quality Checks, Vitest in UI Unit Tests)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47792344388 on 511e9f80c (Smoke Tests)
+    - command: cargo deny check advisories
+      result: failed
+      reason: CI Security Audit, serde_json advisories published after main's last green run, not this change; filed DEV-1141
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a9bb377759b61b97dcc5b175fb437706d33a4eeb4790299a349de7d1830f009
 - attachment: DEV-1122-after-1440-light-insights.47d14256fbfb66262ef43c25dee92854.png
@@ -211,3 +292,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1139"]}'
+- at: 2026-12-07T09:38:39.502683+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1131"]}'
+- at: 2026-12-07T09:49:24.080931+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1141"]}'
+- at: 2026-12-07T09:50:07.699423+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1018"]}'

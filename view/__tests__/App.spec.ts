@@ -131,6 +131,24 @@ describe('App shell', () => {
         wrapper.unmount()
     })
 
+    it('marks More as current on a page the phone bar hides, not on a primary page or with the sheet open', async () => {
+        const wrapper = await mountApp('/insights')
+        const more = wrapper.get('.nav__more')
+        expect(more.classes()).toContain('active')
+        expect(more.attributes('aria-current')).toBe('true')
+        await more.trigger('click')
+        expect(more.classes()).not.toContain('active')
+        expect(more.attributes('aria-current')).toBeUndefined()
+        await wrapper.get('.nav__link[href="/boards"]').trigger('click')
+        await flushPromises()
+        expect(more.classes()).not.toContain('active')
+        expect(more.attributes('aria-current')).toBeUndefined()
+        await wrapper.vm.$router.push('/task/DEV-7')
+        await flushPromises()
+        expect(more.classes()).not.toContain('active')
+        wrapper.unmount()
+    })
+
     it('keeps Tasks active on task detail URLs', async () => {
         const wrapper = await mountApp('/task/DEV-7')
         expect(wrapper.get('.nav__link[href="/"]').classes()).toContain('active')

@@ -1,11 +1,11 @@
 title: 'SSE: an event when the agent queue or its holds change'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T21:39:05.864600+00:00
-modified: 2026-12-07T08:40:18.196250+00:00
+modified: 2026-12-07T09:50:02.529173+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -28,6 +28,34 @@ comments:
       result: not_run
       reason: hub not in the assigned branch
     next: After DEV-997 lands, implement and test queue events with its per-folder watcher
+- date: 2026-12-07T09:49:16.952900+00:00
+  author: claude
+  text: |-
+    `/api/events` now sends `agent_queue_changed` `{ "repo": "<key>" }` when any served queue or its holds change.
+
+    - `lotar serve` reads each served queue about once a second (100 ms in fast test mode) and compares it with the last reading: `start_queue_watcher` in `crates/lotar-lib/src/web_server.rs`, reading from `AgentQueueService::observe`.
+    - The reading covers waiting, starting and parked entries in order, saved provider and function holds, provider gate holds (also one an operator hold hides in the summary), whether each hold has expired, and the memory hold. So other processes' writes and hold expiry both count.
+    - `repo` is the queue's key in `GET /api/jobs` `queues`: `.` for the server's own folder, the repo name for a hub folder. It never carries a path. The `project` filter always passes it. Events for the same `repo` within one debounce window are merged into one.
+    - A failed read keeps the last reading. The next successful read is compared with it, and a queue unreadable at startup is announced once it can be read.
+    - Contract: `AgentQueueChangedEvent` in `api_types.rs`, `api_events::emit_agent_queue_changed`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/sse.md`. The `kinds` list in OpenAPI was stale, so I updated it to the full set.
+    - Tests: `serve_announces_queue_changes_of_other_processes_and_hold_expiry` covers a standalone server: queue, move, a hold that expires, and remove, all by separate CLI processes. `hub_announces_a_queue_change_in_a_secondary_folder` covers a hold opening and updating in the second folder, then a primary change. Both tests are in the `wall-clock` group. They failed against the old binary and passed 4 runs in a row.
+  report:
+    commits:
+    - hash: 0af8cc426
+      what: agent_queue_changed SSE event for every served queue
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/queue_change/) | test(/cli_serve_features_test::hub_/) | test(/web_api_integration_test::sse_/) | openapi_contract | dev771_ | agent_queue_service::tests | web_server::tests'
+      result: passed
+      reason: 111 tests
+    - command: memory hold end to end
+      result: not_run
+      reason: needs a real memory shortage; covered by the same reading, not by a test
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Merge agent: land the branch'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab377f4063bcbaeded2b1f377c03cb84fe423871c4b8c951c542c769c549df465
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c2925d8f7d593dc7f39860c0884a5a81c187c35e3ca537cea3ee3604912f6a9
@@ -131,3 +159,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c2925d8f7d593dc7f39860c0884a5a81c187c35e3ca537cea3ee3604912f6a9
+- at: 2026-12-07T09:50:02.529173+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -1,0 +1,27 @@
+title: 'Hook tests: three pre-commit tests fail because the fixture repo has no .tasks'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T09:27:48.483525+00:00
+modified: 2026-12-07T09:27:49.241835+00:00
+relationships:
+  related:
+  - DEV-1139
+description: 'Found 2026-12-07 by the chief of staff while fixing DEV-1139: node --test scripts/tests/git-hooks.test.mjs fails 3 pre-commit tests on main (''pre-commit passes clean staged files…'', ''rejects unformatted Rust and TypeScript…'', ''reports oxlint findings…'') with ''Could not verify: Tasks directory not found: <tmp>/lotar-hooks-*/.tasks''. The pre-push tests pass. Done when the hook tests pass (the fixture gets a .tasks dir, or the hook''s verify step skips a repo without one) and npm run test:hooks is green.'
+tags:
+- health
+custom_fields:
+  finding: hook-tests:pre-commit-fixture
+history:
+- at: 2026-12-07T09:27:48.946892+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1139"]}'
+- at: 2026-12-07T09:27:49.241835+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

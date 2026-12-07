@@ -1,0 +1,32 @@
+title: 'CI Security Audit fails: serde_json 1.0.154 has advisories RUSTSEC-2026-0649 and RUSTSEC-2026-0650'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T09:49:07.304239+00:00
+modified: 2026-12-07T09:49:31.332090+00:00
+relationships:
+  related:
+  - DEV-1122
+description: |-
+  Found: CI's Security Audit job (cargo-deny advisories) failed on merge/DEV-1122, run https://github.com/localtaskrepo/lotar/actions/runs/47792344388: serde_json 1.0.154 in Cargo.lock is hit by RUSTSEC-2026-0649 (Deserializing RawValue from Map skips JSON validation) and RUSTSEC-2026-0650 (Parsing Value from untrusted input can overflow stack). Main's CI at 1bce8b123 passed earlier, so the advisories are new; the failure is not caused by DEV-1122. Also: deny.toml:15 ignores RUSTSEC-2024-0449, which no longer matches any crate (warning).
+
+  Check: cargo deny check advisories
+
+  Done: serde_json updated to a fixed release (or the advisory ignored with a reason, if no fix exists), cargo deny check advisories passes, the stale ignore removed.
+tags:
+- health
+custom_fields:
+  finding: cargo-deny:serde_json
+history:
+- at: 2026-12-07T09:49:24.082397+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1122"]}'
+- at: 2026-12-07T09:49:31.332090+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
