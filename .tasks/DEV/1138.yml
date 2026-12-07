@@ -1,16 +1,18 @@
 title: 'work: { landed } ignores the ticket''s branch in other repositories the merge checks'
-status: Todo
+status: InProgress
 priority: Low
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T08:55:58.354033+00:00
-modified: 2026-12-07T08:55:59.311469+00:00
+modified: 2026-12-07T17:12:56.279433+00:00
 relationships:
   related:
   - standards:STD-701
   - DEV-1112
   - DEV-677
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0daff82b7dd22a6fbafa4eb117cf7dce6bca154a94354b183cdc966784189212
 description: |-
   Found (standards STD-701, 2026-12-07): the automation condition `work: { landed: true }` (`ticket_work_landed`, `crates/lotar-agent/src/services/agent_job_service.rs`) checks only agent/<ID> and the hand-off hashes in this repository, and skips hashes it doesn't have. The merge already looks further: `merge::work_elsewhere` (`agent_job_service/merge.rs`) finds agent/<ID> with commits beyond main in the other repositories the ticket names (DEV-677). So a ticket whose only work is that branch in another repo matches `landed: true`. Standards' rule "Fix done without commits: Done" (STD-699) then sets Done, no merge runs and the branch never lands. A refusal of Done with `landed: false` (docs/help/automation.md) lets it through too.
 
@@ -31,3 +33,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T17:11:57.616057+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T17:12:56.279433+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0daff82b7dd22a6fbafa4eb117cf7dce6bca154a94354b183cdc966784189212

@@ -208,3 +208,26 @@ fn a_refused_close_keeps_the_childs_change_and_warns() {
     assert_eq!(epic["status"], "Todo");
     assert!(comments(&epic).is_empty(), "{epic}");
 }
+
+/// DEV-1127: a child whose number is stored twice in its project counts as
+/// `lotar list` shows it, from the first path, though `show` refuses its ID.
+#[test]
+fn a_child_stored_twice_in_its_project_counts_as_the_listing_shows_it() {
+    let tmp = workspace();
+    let dir = tmp.path();
+    let copy = dir.join(".tasks/EP/web");
+    std::fs::create_dir_all(&copy).unwrap();
+    std::fs::write(copy.join("3.yml"), "title: Stale copy\nstatus: Done\npriority: Medium\ntype: Feature\ncreated: 2026-11-01T00:00:00Z\n").unwrap();
+
+    let (found, out) = run(dir, &["show", "EP-3"]);
+    assert!(!found, "a duplicated ID is refused: {out}");
+    let out = ok(dir, &["--format", "json", "list"]);
+    let value: Value = serde_json::from_str(out.trim()).unwrap();
+    let listed = value["tasks"].as_array().unwrap().iter().find(|task| task["id"] == "EP-3").cloned().unwrap();
+    assert_eq!(listed["title"], "Payment form");
+
+    let progress = &show(dir, "EP-1")["child_progress"];
+    assert_eq!(progress["total"], 2);
+    assert_eq!(progress["done"], 0);
+    assert_eq!(progress["children"][0], serde_json::json!({"id": "EP-3", "title": "Payment form", "status": "Todo", "done": false}));
+}

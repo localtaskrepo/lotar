@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T07:03:43.003179+00:00
-modified: 2026-12-07T17:08:23.758872+00:00
+modified: 2026-12-07T17:11:54.691042+00:00
 relationships:
   related:
   - DEV-1122
@@ -87,6 +87,30 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47870738666, on `9460d1014d1d` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T17:11:23.549474+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `e1d84b6da` on origin.
+
+    - LoTaR had already fast-forwarded `main` to the rebased commit and handed off only because `.tasks/DEV/1126.yml` was modified in the main checkout.
+    - Amended the pending `.tasks` changes (`DEV/1126.yml`, `DEV/1134.yml`) into the merged commit: `036b1dc53` → `e1d84b6da`. They belong to no ticket.
+    - `git push`: `2e3538737..e1d84b6da`. The main checkout is clean, and no unpushed commit belongs to work still in progress.
+    - Checks: I didn't rerun them. LoTaR's CI run passed on `9460d1014`, and the rebase that produced `d6b1a05bf` was clean.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: e1d84b6da
+      what: 'DEV-1134 Web UI nav: the current item hides the keyboard focus ring'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47870738666 on 9460d1014; the rebase onto 2e3538737 was clean
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a7e4506998d437758e81a4aa38d5e510be4d17b971fcb2c86fc2b786eec8787
 - attachment: DEV-1134-after-phone-dark.fdde29a0c7ab444a736c4bb1625b2007.png
@@ -113,6 +137,7 @@ description: |-
   - [ ] Before and after screenshots attached.
 tags:
 - ui
+- live-pending
 history:
 - at: 2026-12-07T07:04:24.532338+00:00
   actor: claude
@@ -212,3 +237,9 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
+- at: 2026-12-07T17:11:54.691042+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T00:37:09.232994+00:00
-modified: 2026-12-07T16:42:14.178459+00:00
+modified: 2026-12-07T17:13:10.732931+00:00
 relationships:
   depends_on:
   - DEV-1125
@@ -60,6 +60,42 @@ comments:
     - The test pins the chosen behaviour (`show` refuses the ID; the list and the epic's progress both read `EP/3.yml`). It would not have failed before the change, since the fix is to the doc comment, not the code; that is fine here.
     - Reran: `npm ci` (ok), `cargo nextest run -E 'test(/dev1061|stored_twice/)'` (8 passed), `rustfmt --edition 2024 --check` on both files (ok). Worktree clean afterwards.
     - No stray files, no UI change. No minor tickets filed.
+- date: 2026-12-07T17:13:10.732931+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    MM .tasks/DEV/1134.yml
+     M .tasks/DEV/1138.yml
+    ```.
+
+    - Rebased `agent/DEV-1127` onto `main` (`d0e8350ecd2d`): `0c4f541eee91`
+    - Waited 19 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `0c4f541eee91`: https://github.com/localtaskrepo/lotar/actions/runs/47870268552
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1127` onto `main` (`e1d84b6da2f2`): `e195648f9b64`
+    - The CI run passed on `0c4f541eee91`, and the rebase onto `main` was clean: `e195648f9b64` landed without a new run
+    - Fast-forwarded `main` to `e195648f9b64`
+    - Amended the pending `.tasks` changes into the merged commit: `f90b656d3da2`
+  report:
+    commits:
+    - hash: 2e3538737
+      what: 'DEV-1020 Agent queue: unblocking a dependency loses the fallback retry deadline'
+    - hash: e1d84b6da
+      what: 'DEV-1134 Web UI nav: the current item hides the keyboard focus ring'
+    - hash: e195648f9
+      what: DEV-1127 Epic progress shows a child whose number is stored twice in its project; lookups refuse it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47870268552, on `0c4f541eee91` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47870268552, on `0c4f541eee91` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47870268552, on `0c4f541eee91` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A273dda728ee9d57197a01f1223a43caafe2369c81d9b15b084992fa22d90c8bf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535c63cde10fff0a7d4c9f9917a7e59e3d6a9a9f03c77e41cf59adc358469b79

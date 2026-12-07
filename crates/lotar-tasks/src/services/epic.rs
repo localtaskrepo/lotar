@@ -101,8 +101,11 @@ fn external_child(local_root: &std::path::Path, reference: &str) -> ChildStatusD
 }
 
 /// The scanned tasks by canonical ID, with the tasks root each was read
-/// from; `None` for an ID found in more than one place, which the child
-/// lookup then resolves (and reports) as before.
+/// from; `None` for an ID found in more than one workspace root, which the
+/// child lookup then resolves (and reports) as before. A number stored twice
+/// in one project is listed once by the scan (`layout::unique_numbers`, first
+/// path wins), so the child counts as `lotar list` shows it, though
+/// `lotar show` refuses its ID (DEV-1127).
 type Listing = HashMap<String, Option<(crate::storage::task::Task, PathBuf)>>;
 
 /// Tasks by the parent their own `parent` names (its current, canonical
