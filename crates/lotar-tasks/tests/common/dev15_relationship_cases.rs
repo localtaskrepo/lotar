@@ -883,9 +883,6 @@ fn strict_graph_distinguishes_missing_deleted_and_corrupt() {
     assert_eq!(blocked_dependencies(&f.storage, "AA-1", &[]).unwrap_err().to_string(), "Validation error: Dependency graph is incomplete or ambiguous");
 }
 
-/// A manual automation run read every ticket again per ticket with
-/// prerequisites (DEV-1117): with the memo open, once, and again only after
-/// this thread wrote a task.
 /// Many task files parse on several threads (DEV-1119), each result in its
 /// file's place, an unreadable one `None`.
 #[test]
@@ -906,6 +903,9 @@ fn parse_tasks_keeps_each_result_in_its_place() {
     }
 }
 
+/// A manual automation run read every ticket again per ticket with
+/// prerequisites (DEV-1117): with the memo open, once, and again only after
+/// this thread wrote a task.
 #[test]
 fn dependency_memo_reads_the_inventory_once_until_a_task_is_written() {
     let f = Fixture::new();

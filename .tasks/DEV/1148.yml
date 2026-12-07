@@ -1,11 +1,11 @@
 title: Hub add-code-reference dialog suggests and previews files from the server folder's repo
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T14:05:25.223991+00:00
-modified: 2026-12-07T15:17:18.056123+00:00
+modified: 2026-12-07T16:26:25.140744+00:00
 relationships:
   depends_on:
   - DEV-1147
@@ -44,8 +44,32 @@ comments:
       result: not_run
       reason: the merge runs them
     next: 'After DEV-1147 merges: review, then merge (rebase onto main drops cc6031822)'
+- date: 2026-12-07T16:26:25.140744+00:00
+  author: claude
+  text: |-
+    Ready to merge: DEV-1147 is on main now, and this branch needed no change.
+
+    - DEV-1147 landed as `e8607bce2`. Its code is the same as this branch's cherry-pick `cc6031822`; only `.tasks` differs.
+    - When the branch is rebased onto main, `cc6031822` becomes empty and is dropped, and `a279591fd` applies cleanly. I simulated this with `git merge-tree` and the result matches main's tree.
+    - A plain 3-way merge would hit a conflict in `docs/help/api-quick-reference.md`, so the branch must be rebased, not merged.
+    - The UI spec still passes (4 tests).
+  report:
+    commits:
+    - hash: a279591fd
+      what: dialog suggestions and preview use the ticket's project
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel.addCodeReference.spec.ts
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code change since the last run, which passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Merge agent: rebase onto main (drops cc6031822 as empty), then merge'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13f64593881b20e97f549ad873c1403940321f24db15ce9b77b160a076bf2d6a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98f9bada7d64966d3db2f17b39be390f03f158d2c556f36216401ca18265cbe0
 description: |-
   In a hub, the add-reference dialog of an external ticket suggests file paths and previews code lines from the server's own repository, not the ticket's.
 
@@ -59,7 +83,6 @@ description: |-
   - [ ] A test with the same path in two repos covers both calls.
 tags:
 - web-ui
-- waits
 history:
 - at: 2026-12-07T14:05:48.986096+00:00
   actor: claude
@@ -99,3 +122,17 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-07T16:23:15.780139+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: web-ui, waits
+    new: web-ui
+- at: 2026-12-07T16:25:41.990051+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98f9bada7d64966d3db2f17b39be390f03f158d2c556f36216401ca18265cbe0

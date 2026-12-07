@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T01:44:42.912831+00:00
-modified: 2026-12-07T16:04:26.214279+00:00
+modified: 2026-12-07T16:26:25.585490+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -84,6 +84,30 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47813743555'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T16:26:00.776467+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `93ee35c32` is on `main`.
+
+    - The earlier CI failure (cargo-deny: yanked `pin-project-lite 0.2.18`) did not come from this ticket. Main had since moved to `e8607bce2`, where CI passes.
+    - Rebased onto `e8607bce2`. Fixed one conflict in `docs/help/config-reference.md`: kept main's new `[hub](serve.md#hub)` link and added this branch's `config set` examples.
+    - `npm ci` passed. CI run [47862355596](https://github.com/localtaskrepo/lotar/actions/runs/47862355596) passed every job on `0c26f1f76`, including Security Audit, Rust checks, UI tests and smoke. Deleted `merge/DEV-1012` afterwards.
+    - Fast-forwarded main. The pending `.tasks` changes were amended into the commit, which gives `93ee35c32`. Pushed `e8607bce2..93ee35c32`.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 93ee35c32
+      what: DEV-1012 server.serve config set --global, hub tests
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47862355596 on 0c26f1f76
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47862355596 on 0c26f1f76
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47862355596 on 0c26f1f76
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34c967ef54bd7751b422665e913ad69e95941f904ed2a2e2aec9f73b94c6a81
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa36656223429b648f6ca68002a6ec2815e5f59eb5b5b8b5912a22d762557d367
@@ -97,6 +121,7 @@ description: |-
   - [ ] Tests cover the server folder's `server.serve` overriding home (including `[]`) and an unknown repo name failing `lotar serve`.
 tags:
 - backend
+- live-pending
 history:
 - at: 2026-12-03T01:44:44.197614+00:00
   actor: claude
@@ -180,3 +205,9 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-07T16:26:25.585490+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending

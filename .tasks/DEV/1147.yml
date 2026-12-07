@@ -1,11 +1,10 @@
 title: Hub code reference previews show lines from the server folder's repo
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T11:33:02.047966+00:00
-modified: 2026-12-07T16:04:30.389935+00:00
+modified: 2026-12-07T16:23:40.964111+00:00
 relationships:
   blocks:
   - DEV-1148
@@ -14,6 +13,7 @@ relationships:
   - DEV-1148
   - DEV-1029
   - DEV-1031
+  - DEV-1132
 comments:
 - date: 2026-12-07T13:44:35.714679+00:00
   author: claude
@@ -121,8 +121,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47838599707 on 4f1da4fa8017; clean rebase to f315c973a
+- date: 2026-12-07T16:22:02.317483+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: e8607bce2ceec8a1ae1ead8e61d63f5eb768a6ed
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38b83b010ab4356b1496fb66393c5a3fbf055230db9b1e4eb21ee7e5ef9b9cea
+releases:
+- 25
 description: |-
   In a hub, hovering a `code` reference in an external ticket's References tab shows lines from the server's own repository, not the ticket's.
 
@@ -137,7 +149,6 @@ description: |-
 tags:
 - web-ui
 - backend
-- live-pending
 history:
 - at: 2026-12-07T11:34:01.467132+00:00
   actor: claude
@@ -208,3 +219,30 @@ history:
   - field: tags
     old: web-ui, backend
     new: web-ui, backend, live-pending
+- at: 2026-12-07T16:21:57.180335+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T16:22:08.308636+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T16:22:20.315711+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T16:23:38.127232+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T16:23:40.964111+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, backend, live-pending
+    new: web-ui, backend
