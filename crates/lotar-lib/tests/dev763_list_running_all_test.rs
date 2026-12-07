@@ -21,6 +21,7 @@ fn job(id: &str, ticket: &str, owner_pid: u32, started_at: &str) -> ActiveJob {
         request: None,
         unrouted_request: None,
         fallback_not_before: None,
+        fallback_limited: Vec::new(),
         host: Default::default(),
         provider: None,
         starting_since: None,

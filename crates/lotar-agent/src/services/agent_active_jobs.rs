@@ -56,6 +56,11 @@ pub struct ActiveJob {
     /// resets (DEV-963, DEV-1018).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fallback_not_before: Option<String>,
+    /// The fallback providers whose limits the job keeps off, so a
+    /// takeover's retry still takes the other fallback entries (DEV-1092,
+    /// DEV-1133). Records written before have none: every entry waits.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fallback_limited: Vec<crate::services::agent_queue_service::FallbackLimit>,
     /// The agent host the job runs on (DEV-901): it holds a slot there, none
     /// on the Mac.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -700,6 +705,7 @@ mod tests {
             request: None,
             unrouted_request: None,
             fallback_not_before: None,
+            fallback_limited: Vec::new(),
             host: Default::default(),
             provider: None,
             starting_since: None,

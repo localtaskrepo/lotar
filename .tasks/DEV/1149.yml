@@ -1,15 +1,49 @@
 title: 'Web UI phone top nav: a focused link''s ring is cut off at the top'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T16:14:15.591261+00:00
-modified: 2026-12-07T16:14:47.638447+00:00
+modified: 2026-12-07T17:32:15.653238+00:00
 relationships:
   related:
   - DEV-1134
   - DEV-1136
+  - DEV-1127
+comments:
+- date: 2026-12-07T17:29:22.676370+00:00
+  author: claude
+  text: |-
+    Phone nav focus ring now shows on all four sides; the row doesn't move.
+
+    - `view/styles.css` phone `.nav`: `padding: var(--space-1) var(--space-3)` plus `margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-3)) 0`. The scroll box now clips 4 px higher, and the negative margin pulls the row back up into the 4 px gap above it.
+    - Measured at 390 px, before and after: the link top stays at 56 px and the top bar stays 98 px high. The nav box grows from 41 to 45 px, all of it taken from the gap above.
+    - Screenshots (light/dark × current Tasks/other Sprints): attachments `DEV-1149-nav-focus-before-after.png`, `before-light-other.png`, `after-light-other.png`.
+    - No smoke test added: the fix is purely visual, so before/after screenshots cover it (owner rule). DEV-1134 added none either.
+    - The branch also carries `f90b656d3`, an earlier DEV-1127 commit. Its code matches main's `3153a61b5`; only `.tasks` differs. The merge's rebase sorts it out.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 5d13e8bd2
+      what: phone .nav gets 4px top padding, pulled back by a -4px top margin
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npx prettier --check view/styles.css
+      result: passed
+    - command: Playwright screenshots at 390px, light and dark, Tab onto Tasks (current) and Sprints
+      result: passed
+      reason: whole ring on all four sides
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: CSS-only change, the merge runs the full suites (DEV-797)
+    next: 'Review: compare the before/after screenshots'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5df5bd8bbfebf1c71d7fc1c45807d225d48fba936da88f7d6c2560b837627032
+- attachment: DEV-1149-nav-focus-before-after.27bca8ad4bbfea9009511e25497d072b.png
+- attachment: before-light-other.3d4073975a791d67e9a4f221a9ef23e2.png
+- attachment: after-light-other.962788cafde9320703381d08e8414101.png
 description: |-
   Found in the DEV-1134 review (2026-12-07).
 
@@ -31,3 +65,43 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T17:17:03.523506+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T17:17:49.307489+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5df5bd8bbfebf1c71d7fc1c45807d225d48fba936da88f7d6c2560b837627032
+- at: 2026-12-07T17:29:15.289749+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1149-nav-focus-before-after.27bca8ad4bbfea9009511e25497d072b.png
+- at: 2026-12-07T17:29:15.389809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-other.3d4073975a791d67e9a4f221a9ef23e2.png
+- at: 2026-12-07T17:29:15.511108+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-other.962788cafde9320703381d08e8414101.png
+- at: 2026-12-07T17:29:22.892409+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1127"]}'
+- at: 2026-12-07T17:32:15.653238+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

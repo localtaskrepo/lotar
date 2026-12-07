@@ -1,15 +1,46 @@
 title: A merge job sent to the agent host waits for the Mac's check lock and is told the Mac's lotar path
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T08:51:20.234047+00:00
-modified: 2026-12-07T16:51:20.484083+00:00
+modified: 2026-12-07T17:36:48.228029+00:00
 relationships:
   related:
   - DEV-1078
   - DEV-1076
+  - DEV-1020
+comments:
+- date: 2026-12-07T17:35:35.917269+00:00
+  author: claude
+  text: |-
+    A merge placed on the agent host no longer waits for the Mac's check lock, and its prompt names the host's lock and lotar.
+
+    - All three gates decide placement first, then ask the Mac's lock only for a merge that runs on the Mac: `start_job`, the in-process worker, the shared queue (`dequeue_startable`, listing `entries_wait_for`) in `agent_job_service.rs` / `agent_queue_service.rs`.
+    - Exception kept: lotar's own merge with `agent.merge.checks` (no `ci`) runs them on the Mac first, so it still waits (`lotar_merge_checks_here`).
+    - Placement rule unchanged: a lock wait alone doesn't send a merge to dyson while the Mac has room. A hosted merge taken in a round doesn't make the next Mac merge wait.
+    - `check_lock_note(cores, host)`: on a host it says dyson's own lock and `lotar agent check-lock` with the lotar on dyson's PATH (no Mac port or binary). Built after host setup, so a merge whose setup fails and runs on the Mac gets the Mac's note.
+    - Tests: `a_merge_on_the_agent_host_does_not_wait_for_the_macs_check_lock`, `a_hosted_merge_agents_check_lock_note_names_the_hosts_lock`, `only_lotars_own_merge_with_local_checks_runs_them_here_first`. Docs: `docs/help/agent.md` merge-checks list.
+    - Branch also has `3283779a6` (DEV-1020): the same change is on main as `2e3538737`, so the rebase drops it.
+  report:
+    commits:
+    - hash: 54b6fe604
+      what: placement before the Mac's check lock; hosted Check lock note
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E dev797|dev605|agent_host
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bbe540bcd2749d3607b4bf044a3d6fa7dd47d41c334a9cb6ac7412f10f5df10
 description: |-
@@ -59,3 +90,17 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1076"]}'
+- at: 2026-12-07T17:35:36.245305+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1020"]}'
+- at: 2026-12-07T17:36:48.228029+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

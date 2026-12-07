@@ -1,16 +1,45 @@
 title: 'work: { landed } ignores the ticket''s branch in other repositories the merge checks'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T08:55:58.354033+00:00
-modified: 2026-12-07T17:12:56.279433+00:00
+modified: 2026-12-07T17:40:37.662659+00:00
 relationships:
   related:
   - standards:STD-701
   - DEV-1112
   - DEV-677
+  - DEV-1134
+comments:
+- date: 2026-12-07T17:39:04.388143+00:00
+  author: claude
+  text: |-
+    `work: { landed }` now counts the ticket's agent branch in other repositories, as the merge does.
+
+    - `ticket_work_landed` (`crates/lotar-agent/src/services/agent_job_service.rs`): once this repo says landed, it asks `merge::work_elsewhere` (the merge's own lookup, unchanged). A branch ahead there means `false`. Git failing there leaves this repo's answer.
+    - Git runs for other repos only after this repo says landed, and only when a rule needs the answer (the DEV-1112 gating is unchanged; `only_a_change_that_can_be_refused_asks_git` passes).
+    - New test `dev955_refuse_done_test::done_waits_for_the_agent_branch_in_another_repository`: Done is refused while the other repo's `agent/<ID>` is ahead, and allowed after it merges. It fails without the fix.
+    - Docs: `docs/help/automation.md` "Work conditions".
+    - Note: `git log main..HEAD` also lists `036b1dc53` (DEV-1134), which the local `main` doesn't hold; the branch came with it.
+  report:
+    commits:
+    - hash: 1a508d5c1
+      what: 'work: { landed } asks merge::work_elsewhere'
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev955_refuse_done_test::/) | test(/^dev605_merge_without_agent_test::/) | test(/landed|automation/)'
+      result: passed
+      reason: 261 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0daff82b7dd22a6fbafa4eb117cf7dce6bca154a94354b183cdc966784189212
 description: |-
@@ -44,3 +73,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0daff82b7dd22a6fbafa4eb117cf7dce6bca154a94354b183cdc966784189212
+- at: 2026-12-07T17:39:04.637386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1134"]}'
+- at: 2026-12-07T17:40:37.662659+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

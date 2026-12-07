@@ -1,17 +1,18 @@
 title: Epic progress shows a child whose number is stored twice in its project; lookups refuse it
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T00:37:09.232994+00:00
-modified: 2026-12-07T17:13:10.732931+00:00
+modified: 2026-12-07T17:29:22.891927+00:00
 relationships:
   depends_on:
   - DEV-1125
   related:
   - DEV-1125
   - DEV-5
+  - DEV-1132
+  - DEV-1149
 comments:
 - date: 2026-12-07T00:39:05.033566+00:00
   author: claude
@@ -96,9 +97,46 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47870268552, on `0c4f541eee91` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T17:22:27.125152+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `3153a61b5` on origin.
+
+    - LoTaR had fast-forwarded `main` and stopped before pushing because the main checkout had ticket changes.
+    - Amended the `.tasks` changes (`1127`, `1134`, `1138`) into the merged commit: `f90b656d3` → `3153a61b5`.
+    - `git push` passed its hooks: `e1d84b6da..3153a61b5`.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+    - Checks: they passed on CI run 47870268552. I ran none locally.
+    - Other sessions changed `.tasks/DEV/1133.yml`, `1149.yml` and `993.yml` after the push. I left them in the main checkout.
+  report:
+    commits:
+    - hash: 3153a61b5
+      what: DEV-1127 epic progress follows the listing for in-project duplicates (doc comment, test)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47870268552 on 0c4f541ee; clean rebase to e195648f9
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+- date: 2026-12-07T17:27:17.198548+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 3153a61b5f3c2572cf2507f51c0ad03e3f618f0f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A273dda728ee9d57197a01f1223a43caafe2369c81d9b15b084992fa22d90c8bf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535c63cde10fff0a7d4c9f9917a7e59e3d6a9a9f03c77e41cf59adc358469b79
+releases:
+- 25
 description: 'Found reviewing DEV-1125 (commit 045ed6d47): `scan` in `crates/lotar-tasks/src/services/epic.rs` keys the listing from `search_located`, which runs `layout::unique_numbers`: a number stored twice in one project (two folders, or a folder and `@archive`) is listed once, first path wins. Before, `child_status` used `Storage::get`, which refuses such an ID (`layout::find` returns 2 files), so the child was left out. Now epic progress counts it from the first file. The `Listing` doc comment says an ID found in more than one place falls back to the old lookup; that holds only across workspace roots. Check: a project with `DEV/5.yml` and `DEV/web/5.yml` as children of an epic; `lotar show <epic>` lists DEV-5 before DEV-1125''s fix, not after. Done: decide whether child progress follows the listing (fix the doc comment) or the lookup (mark in-project duplicates as `None` in the scan), with a test.'
 history:
 - at: 2026-12-07T00:37:12.172792+00:00
@@ -187,3 +225,41 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-07T17:23:00.028772+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-07T17:27:10.225248+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T17:27:28.514530+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T17:27:44.948028+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T17:28:55.039153+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T17:28:57.707287+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-07T17:29:22.891927+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1149"]}'

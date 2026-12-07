@@ -1,11 +1,10 @@
 title: 'Agent queue: unblocking a dependency loses the fallback retry deadline'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-03T10:40:41.769043+00:00
-modified: 2026-12-07T17:07:32.817623+00:00
+modified: 2026-12-07T17:35:36.244552+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-963
   - DEV-1092
+  - DEV-1132
+  - DEV-1137
 comments:
 - date: 2026-12-03T10:40:49.011371+00:00
   author: automation
@@ -187,14 +188,25 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47866888124'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-07T17:31:33.577059+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 2e35387370b01a5540619448eeaf904923941498
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e82077e7bb1a4366a2a280b937882a1c3eecedc0af750bfcf60c98777e3b29
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed8c1b065d9010a42215d9378225947ba8e5761dba3967d5bcf0b52cdc37d32e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A391d57157f4b8ddfb07196b0f02ed531c3d258ec4e64620970a3e963359306db
+releases:
+- 25
 description: A DEV-963 retry that reaches dispatch before the fallback provider resets can be parked if a dependency is open. `prerequisites_allow_start` parks the full entry, but `crates/lotar-agent/src/services/agent_queue_service.rs:572` rebuilds it from `request()` when the dependency closes, dropping `fallback_not_before`. If the usual provider is held again at that point, the retry can run on the fallback before its reset. Found by code review of `07e30bd8b`. Preserve the fallback deadline when unparking, and cover requeue through a dependency closing while the usual provider is held.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: provider-hold:dependency-drops-fallback-deadline
 history:
@@ -386,3 +398,35 @@ history:
   - field: tags
     old: health, review-returned
     new: health, live-pending
+- at: 2026-12-07T17:31:25.955558+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T17:31:44.339654+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T17:31:57.428987+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T17:33:03.199350+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T17:33:05.804695+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-07T17:35:36.244552+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1137"]}'

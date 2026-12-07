@@ -56,6 +56,7 @@ fn fail_job_after_hand_back(reporter: &str, hand_back_to: &str) -> (String, Opti
             request: None,
             unrouted_request: None,
             fallback_not_before: None,
+            fallback_limited: Vec::new(),
             host: Default::default(),
             provider: None,
             starting_since: None,

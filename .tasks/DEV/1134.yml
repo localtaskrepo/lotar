@@ -1,16 +1,17 @@
 title: 'Web UI nav: the current item hides the keyboard focus ring'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T07:03:43.003179+00:00
-modified: 2026-12-07T17:11:54.691042+00:00
+modified: 2026-12-07T17:39:04.636858+00:00
 relationships:
   related:
   - DEV-1122
   - DEV-1136
   - DEV-1149
+  - DEV-1132
+  - DEV-1138
 comments:
 - date: 2026-12-07T16:02:41.649120+00:00
   author: claude
@@ -111,6 +112,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: same CI run
+- date: 2026-12-07T17:29:24.072364+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: e1d84b6da2f25593a0df55450232f9fa88ed3963
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a7e4506998d437758e81a4aa38d5e510be4d17b971fcb2c86fc2b786eec8787
 - attachment: DEV-1134-after-phone-dark.fdde29a0c7ab444a736c4bb1625b2007.png
@@ -121,6 +132,8 @@ references:
 - attachment: DEV-1134-before-phone-light.3744ff4d6da8cf9faa62be1633f13ef2.png
 - attachment: DEV-1134-before-sidebar-dark.d0017c0216e68bd24ba684f68eecabb6.png
 - attachment: DEV-1134-before-sidebar-light.770ba6e1b97b988f4d0be732ca2ba9ec.png
+releases:
+- 25
 description: |-
   Found in the DEV-1122 review (2026-12-06).
 
@@ -137,7 +150,6 @@ description: |-
   - [ ] Before and after screenshots attached.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-07T07:04:24.532338+00:00
   actor: claude
@@ -243,3 +255,35 @@ history:
   - field: tags
     old: ui
     new: ui, live-pending
+- at: 2026-12-07T17:29:17.248419+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T17:29:37.349091+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T17:29:51.511047+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T17:31:02.611606+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T17:31:06.364438+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui
+- at: 2026-12-07T17:39:04.636858+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1138"]}'
