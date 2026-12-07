@@ -1,0 +1,31 @@
+title: 'Check: DEV-1142''s delivery held (a merged ticket went Done into the release record; Release v0.16.11 ran their live check)'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-07T10:27:18.092313+00:00
+modified: 2026-12-07T10:27:32.467771+00:00
+due_date: 2026-12-14
+relationships:
+  depends_on:
+  - DEV-1142
+  related:
+  - DEV-1132
+  - DEV-1142
+description: |-
+  Found: DEV-1142 moved lotar's live check from each merged ticket to the release ticket (standards `ad6e71ff`, lotar `ba92421b7`).
+  Check: a lotar ticket merged after 2026-12-07 went Done with comment 'Verified on main. lotar ships in v0.16.11...' and is in `lotar release show 0.16.11`; DEV-1132 (Release v0.16.11) commented one live-check line per shipped ticket in step 6.
+  Done when: both seen, or a ticket filed for what didn't hold.
+tags:
+- waits
+history:
+- at: 2026-12-07T10:27:19.121453+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T10:27:32.467771+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1142"]}'

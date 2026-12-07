@@ -1,15 +1,61 @@
 title: 'Delivery: a ticket is Done once merged and checked on main; the live check moves to the release ticket'
-status: InProgress
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T09:53:33.850472+00:00
-modified: 2026-12-07T10:21:17.231571+00:00
+modified: 2026-12-07T10:33:06.227545+00:00
 relationships:
+  blocks:
+  - DEV-1144
   related:
   - DEV-1087
   - DEV-1139
+  - DEV-1144
+  - DEV-1132
+comments:
+- date: 2026-12-07T10:27:40.045841+00:00
+  author: claude
+  text: |-
+    Merged lotar tickets now go Done after their checks pass on main. The release ticket runs the live check.
+
+    - standards `scripts/live.ts` (`ad6e71ff`, landed and pushed): a release-step ticket goes into the open release record (`lotar release add 0.16.11 <ID>`) and is set Done, with check `live:lotar=not_run: ships in v0.16.11 (DEV-1132)`. A ticket with its own "After the install" checks, or a ticket from another repo, still waits for the release.
+    - standards `scripts/repos.ts`: `live-behind` no longer reports main's commits before the open release's version bump.
+    - lotar `.github/skills/release/SKILL.md` step 6: after `brew upgrade`, it checks each ticket in `lotar release show X.Y.Z` against the installed lotar and files a `live:<ID>` finding for one that fails. Steps 7 and 8 keep their numbers.
+    - `docs/release-guide.md` and standards `configs/lotar/README.md` now describe this.
+    - Predicts: tickets stop waiting in "Merged. Waiting for DEV-<release>…"; a ticket merged after this goes Done within one five-minute run.
+    - Must not change: tickets with after-install checks and explicit release waits still depend on the release ticket; "Prerequisites done" still continues them.
+    - Check on: 2026-12-14 or the next release, in DEV-1144.
+  report:
+    commits:
+    - hash: ba92421b7
+      what: release skill step 6 runs the live check for every ticket the release ships; release guide says merged tickets don't wait
+    - hash: ad6e71ff
+      what: (standards, pushed) live.ts puts a merged lotar ticket into the open release record and sets Done; live-behind leaves pre-bump commits to the open release
+    checks:
+    - command: node --test scripts/live.test.ts scripts/repos.test.ts (standards)
+      result: passed
+    - command: oxlint + oxfmt on changed standards files
+      result: passed
+    - command: npx prettier --check on changed docs
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only change in lotar
+    next: Merge ba92421b7; DEV-1144 checks the next merged ticket and Release v0.16.11 on 2026-12-14
+- date: 2026-12-07T10:32:31.093105+00:00
+  author: claude
+  text: |-
+    Review: passed. The lotar commit and the standards commit it relies on do what the ticket asks, and the targeted checks pass.
+
+    - Read: `ba92421b7` (`.github/skills/release/SKILL.md`, `docs/release-guide.md`), standards `ad6e71ff` (`scripts/live.ts`, `scripts/repos.ts`, `configs/lotar/README.md`), AGENTS.md, and main's recent commits to both files. Main has moved on since the branch (`29fdd883d`), but not in these files.
+    - Done when: `live.ts` adds a merged lotar ticket to the open release record and sets it Done, with `live:lotar=not_run: ships in vX (DEV-R)`. Release skill step 6 runs the live check for each ticket in `lotar release show X.Y.Z` and files a `live:<ID>` finding for one that fails. Tickets with "After the install" checks still wait for the release. DEV-1144 checks that this holds.
+    - Must not change holds: after-install tickets still depend on the release ticket, and "Prerequisites done" is still documented in `docs/release-guide.md`. The Predicts, Must not change and Check on lines are all there.
+    - Release record 0.16.11 exists for DEV-1132 (`lotar release show 0.16.11`). In a scratch workspace, `lotar release add` is idempotent (a second add reports "Unchanged" and exits 0), so a rerun of the five-minute live check won't throw.
+    - Reran: `node --test --test-name-pattern 'release|live-behind' scripts/live.test.ts scripts/repos.test.ts` in standards, 4/4 passed. `npx prettier --check` on both lotar files is clean, and the skill's anchor links resolve.
+    - Noted, not blocking: `coveredByRelease` in standards `scripts/repos.ts:611` now counts every main commit as covered while an open release ticket has no bump, so `live-behind` stays quiet until a release is cut. That is intended (every commit ships in that release), but a release ticket that sits open for a long time hides drift.
+    - No new tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d65f0d088ce073a52081a4ae807b9582e75d78b403914487cc0f2bfd4859ad4
 description: |-
@@ -49,3 +95,45 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d65f0d088ce073a52081a4ae807b9582e75d78b403914487cc0f2bfd4859ad4
+- at: 2026-12-07T10:27:18.644403+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1144"]}'
+- at: 2026-12-07T10:27:32.467319+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1144"]}'
+- at: 2026-12-07T10:28:43.136334+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T10:32:35.936685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T10:32:42.899479+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-07T10:33:06.227545+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T14:37:33.777288+00:00
-modified: 2026-12-07T08:20:12.729112+00:00
+modified: 2026-12-07T10:30:21.502531+00:00
 relationships:
   depends_on:
   - DEV-955
   related:
   - DEV-955
   - DEV-1025
+  - DEV-1131
 comments:
 - date: 2026-12-06T20:29:52.644387+00:00
   author: claude
@@ -65,6 +66,58 @@ comments:
     - The test `a_refused_job_end_done_leaves_one_comment` covers the end-rules Done, a replay through `apply_pending_outcomes`, a repeat job end and a refused recorded outcome. Before the fix there was no comment, so it would have failed. `dev955_refuse_done_test` checks a person's refusal (no comment) and a rule's refusal (one comment).
     - Reran `npm ci` (passed), `cargo nextest run --workspace -E 'test(/pending_outcome_tests/) | test(/done_waits_for_the_live_step/) | test(/refuse/)'` (67 passed) and `npm run lint` (passed). The worktree is clean.
     - Not covered by a test: a failure writing the refusal comment. The fix comment says so, and "Done when" asks for no test there. No new tickets filed.
+- date: 2026-12-07T10:30:18.015562+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (188673197) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  37.469s] 107/2969 tests run: 106 passed, 1 failed, 0 skipped
+            FAIL [  19.418s] (  94/2969) lotar-agent services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+      stdout ───
+
+        running 1 test
+        test services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host ... FAILED
+
+        failures:
+
+        failures:
+            services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 462 filtered out; finished in 19.33s
+
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (188673197) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 2862/2969 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```.
+
+    - Rebase onto `main` changed nothing (`e799aa028040`)
+    - Ran the checks here, under the machine's check lock: `git push` could not run: did not finish within 600s
+    - Waited 99 min for the machine's check lock, held by lotar's merge checks of DEV-1131 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1131 (pid 21958), since 05:16 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4f2c453f73b5f4d1194ea08dfaf480901bf45991d71767ec5cc8e4552fad3c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f7eaf7e5f49e7d90ae8b5031f7296b956360ebdea80f3f4d549f3735a3958d2
@@ -190,3 +243,8 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-07T10:30:21.502531+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1131"]}'

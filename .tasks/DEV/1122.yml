@@ -1,11 +1,10 @@
 title: 'Web UI phone bottom bar: no item marks the current page outside Tasks, Boards and Agents'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T22:58:21.317146+00:00
-modified: 2026-12-07T10:19:47.532272+00:00
+modified: 2026-12-07T10:33:05.096949+00:00
 relationships:
   depends_on:
   - DEV-1059
@@ -16,6 +15,7 @@ relationships:
   - DEV-1131
   - DEV-1141
   - DEV-1018
+  - DEV-1132
 comments:
 - date: 2026-12-07T06:45:12.178127+00:00
   author: claude
@@ -148,6 +148,16 @@ comments:
     Pushed: main is now `05153916f`, which is `511e9f80c` with the ticket files amended in.
 
     - `git push` ran the pre-push frontend checks, which passed. Under a load average of about 54 they took 18 min, so the first try hit its 600 s limit (exit 124); the retry without a limit passed.
+- date: 2026-12-07T10:32:05.114982+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 05153916f50dd786e69552f099f3f94b51ae757a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a9bb377759b61b97dcc5b175fb437706d33a4eeb4790299a349de7d1830f009
 - attachment: DEV-1122-after-1440-light-insights.47d14256fbfb66262ef43c25dee92854.png
@@ -158,6 +168,8 @@ references:
 - attachment: DEV-1122-before-390-dark-insights.9f7befdf70d7e2d5ea748a1c1b1ac946.png
 - attachment: DEV-1122-before-390-light-boards.f35781a12428b14873ed9fa0ecb9f339.png
 - attachment: DEV-1122-before-390-light-insights.7c860fc203bd30ef6591e2672db780d2.png
+releases:
+- 25
 description: |-
   Found in the DEV-1059 review (2026-12-06), at 390 px after the redesign.
 
@@ -176,7 +188,6 @@ description: |-
   - [ ] Screenshots at 390 px, light and dark, before and after, attached.
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-06T22:58:24.316706+00:00
   actor: claude
@@ -320,3 +331,30 @@ history:
   - field: tags
     old: ui
     new: ui, live-pending
+- at: 2026-12-07T10:31:58.793196+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T10:32:10.995705+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T10:32:18.163370+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T10:33:04.386726+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T10:33:05.096949+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui

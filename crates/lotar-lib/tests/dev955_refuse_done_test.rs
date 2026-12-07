@@ -80,6 +80,19 @@ fn status(dir: &Path, id: &str) -> String {
     task["status"].as_str().unwrap().to_string()
 }
 
+/// The texts of the comments automation wrote on `id`.
+fn automation_comments(dir: &Path, id: &str) -> Vec<String> {
+    let task: Value = serde_json::from_str(&run(dir, &["--format", "json", "show", id])).unwrap();
+    let task = task.get("task").unwrap_or(&task);
+    task["comments"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|comment| comment["author"] == "automation")
+        .map(|comment| comment["text"].as_str().unwrap_or_default().to_string())
+        .collect()
+}
+
 /// `lotar status <id> Done` fails with `reason` and leaves the status.
 fn refused(dir: &Path, id: &str, reason: &str) {
     let before = status(dir, id);
@@ -151,11 +164,19 @@ fn done_waits_for_the_live_step_also_from_a_rule() {
     let id = add(dir, "Deployed change");
     run(dir, &["task", "edit", &id, "--tag", "live-pending"]);
     refused(dir, &id, &format!("{id} waits for its live step"));
+    // A person's refusal goes back to them, not onto the ticket (DEV-1070).
+    assert!(automation_comments(dir, &id).is_empty());
 
-    // A rule's own update is refused the same way.
+    // A rule's own update is refused the same way, and says so on the
+    // ticket once (DEV-1070).
     run(dir, &["comment", &id, "--question", "Close it?", "--option", "close: Close", "--option", "keep: Keep"]);
     let _ = lotar(dir, &["comment", &id, "--answer", "close"]);
     assert_eq!(status(dir, &id), "Todo");
+    // The update also auto-assigns the ticket, so the change names both.
+    let notes = automation_comments(dir, &id);
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].starts_with("Automation couldn't set status to Done"), "{notes:?}");
+    assert!(notes[0].ends_with(&format!(": {id} waits for its live step (automation rule 'Live step first')")), "{notes:?}");
 
     // Other changes go through, and Done once the live step ran.
     run(dir, &["status", &id, "InProgress"]);

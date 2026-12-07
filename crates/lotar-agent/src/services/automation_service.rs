@@ -1780,11 +1780,9 @@ impl crate::hooks::UpdateCheck for RefusalCheck {
         let message = TemplateContext::from_task(&next).with_previous(Some(&previous)).expand(text);
         let message = message.trim();
         let rule_name = rule.name.as_deref().map(|name| format!("automation rule '{name}'")).unwrap_or_else(|| "an automation rule".to_string());
-        Err(LoTaRError::ValidationError(if message.is_empty() {
-            format!("{rule_name} refused the change to {task_id}")
-        } else {
-            format!("{message} ({rule_name})")
-        }))
+        let error = if message.is_empty() { format!("{rule_name} refused the change to {task_id}") } else { format!("{message} ({rule_name})") };
+        LAST_REFUSAL.with(|last| *last.borrow_mut() = Some(Refusal { error: error.clone(), change: describe_change(&previous, &next) }));
+        Err(LoTaRError::ValidationError(error))
     }
 
     fn ask_git(&self, storage: &Storage) -> bool {
@@ -1804,6 +1802,58 @@ impl crate::hooks::UpdateCheck for RefusalCheck {
         *work_landed.borrow_mut() = Some(landed);
         true
     }
+}
+
+/// An update an `updating` rule turned down (DEV-1070).
+struct Refusal {
+    /// The error the update failed with.
+    error: String,
+    /// What the update would have changed, for the ticket's comment.
+    change: String,
+}
+
+thread_local! {
+    /// The last update [`RefusalCheck`] turned down on this thread, taken by
+    /// [`noting_refusal`]. A refusal of a person's update stays unread here.
+    static LAST_REFUSAL: RefCell<Option<Refusal>> = const { RefCell::new(None) };
+}
+
+/// The fields a refused update would have set, as "status to Done".
+fn describe_change(previous: &TaskDTO, next: &TaskDTO) -> String {
+    let mut parts = Vec::new();
+    if previous.status != next.status {
+        parts.push(format!("status to {}", next.status));
+    }
+    if previous.assignee != next.assignee {
+        parts.push(next.assignee.as_deref().map_or_else(|| "no assignee".to_string(), |assignee| format!("assignee to {assignee}")));
+    }
+    if previous.priority != next.priority {
+        parts.push(format!("priority to {}", next.priority));
+    }
+    if previous.task_type != next.task_type {
+        parts.push(format!("type to {}", next.task_type));
+    }
+    if parts.is_empty() { "update the ticket".to_string() } else { format!("set {}", parts.join(", ")) }
+}
+
+/// Run an update automation makes, and leave a comment on the ticket when
+/// an `updating` rule refuses it (DEV-1070): otherwise only stderr and
+/// `automation_failed` say why the ticket didn't move. The comment repeats
+/// at most once a day (DEV-1025); a failure to write it is reported the
+/// same way, and the update's own error is returned unchanged.
+fn noting_refusal<T>(storage: &mut Storage, ticket_id: &str, update: impl FnOnce(&mut Storage) -> LoTaRResult<T>) -> LoTaRResult<T> {
+    LAST_REFUSAL.with(|last| last.borrow_mut().take());
+    let result = update(storage);
+    let refusal = LAST_REFUSAL.with(|last| last.borrow_mut().take());
+    if let (Err(LoTaRError::ValidationError(error)), Some(refusal)) = (&result, refusal)
+        && *error == refusal.error
+    {
+        let text = format!("Automation couldn't {}: {error}", refusal.change);
+        if let Err(err) = append_automation_comment(storage, ticket_id, &text) {
+            report_automation_failure(ticket_id, "refusal comment", &format!("{text}. The comment could not be written: {err}"));
+        }
+    }
+    result
 }
 
 fn compute_active_sprint_ids(storage: &Storage) -> MatchState {
@@ -2882,6 +2932,16 @@ fn apply_action(
     action: &AutomationAction,
     action_context: &AutomationActionContext,
 ) -> LoTaRResult<Vec<String>> {
+    noting_refusal(storage, &current.id, |storage| apply_action_steps(storage, current, config, action, action_context))
+}
+
+fn apply_action_steps(
+    storage: &mut Storage,
+    current: &TaskDTO,
+    config: &ResolvedConfig,
+    action: &AutomationAction,
+    action_context: &AutomationActionContext,
+) -> LoTaRResult<Vec<String>> {
     // Compose against the latest persisted state, including side effects of
     // earlier actions in this dispatch (collection commits, sprint
     // assignment, comments).
@@ -3105,7 +3165,8 @@ fn without_outcome_fields<'a>(action: &'a AutomationAction, outcome: Option<&cra
 fn apply_job_outcome(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig, outcome: &crate::api_types::JobOutcome) -> LoTaRResult<()> {
     let base = TaskService::get(storage, ticket_id, None)?;
     let patch = TaskUpdate { status: outcome.status.clone(), assignee: outcome.assignee.clone(), ..TaskUpdate::default() };
-    let receipt = TaskService::update_with_receipt(storage, &base.id, patch, TaskUpdateContext::automation_disabled())?;
+    let receipt =
+        noting_refusal(storage, &base.id, |storage| TaskService::update_with_receipt(storage, &base.id, patch, TaskUpdateContext::automation_disabled()))?;
     if !receipt.changed {
         return Ok(());
     }
@@ -5037,6 +5098,69 @@ mod pending_outcome_tests {
     fn a_step_refused_by_a_full_disk_is_retried() {
         assert!(is_retryable(&LoTaRError::IoError(std::io::Error::from(std::io::ErrorKind::StorageFull))));
         assert!(!is_retryable(&LoTaRError::IoError(std::io::Error::from(std::io::ErrorKind::PermissionDenied))));
+    }
+
+    /// DEV-1070: an `updating` rule refuses the Done a job's end rules and
+    /// its recorded outcome set. The ticket keeps its status and gets one
+    /// comment with the refusal, also when the job end is processed again.
+    #[test]
+    fn a_refused_job_end_done_leaves_one_comment() {
+        let queue = tempfile::tempdir().unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+        let temp = tempfile::tempdir().unwrap();
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "issue:\n  states: [Todo, Done]\nauto:\n  assign_on_status: false\n").unwrap();
+        for (id, tags) in [(1, "[finish]"), (2, "[]")] {
+            std::fs::write(
+                tasks_dir.join(format!("PX/{id}.yml")),
+                format!("title: t\nstatus: Todo\npriority: medium\ntype: task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\ntags: {tags}\n"),
+            )
+            .unwrap();
+        }
+        std::fs::write(
+            tasks_dir.join("automation.yml"),
+            "automation:\n  rules:\n    - name: Not yet\n      when:\n        status: Done\n      on:\n        updating:\n          refuse: \"${{ticket.id}} waits for its live step\"\n    - name: Finish\n      when:\n        current: { tags: { any: [finish] } }\n      on:\n        job_completed:\n          set:\n            status: Done\n",
+        )
+        .unwrap();
+        let job = |id: &str| AutomationJobContext {
+            job_id: id.into(),
+            runner: "t3".into(),
+            agent: None,
+            worktree_path: None,
+            worktree_branch: None,
+            usage: None,
+            assignee_at_start: None,
+            error: None,
+            provider: None,
+            pause: None,
+        };
+        let expected = |id: &str| format!("Automation couldn't set status to Done: {id} waits for its live step (automation rule 'Not yet')");
+        let refusals = |id: &str| {
+            let task = TaskService::get(&Storage::new(&tasks_dir), id, None).unwrap();
+            assert_eq!(task.status.as_str(), "Todo");
+            task.comments.iter().filter(|comment| comment.text == expected(id) && comment.author.as_deref() == Some("automation")).count()
+        };
+
+        // The end rules' Done.
+        let err = AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobCompleted, Some(job("end-rules"))).unwrap_err();
+        assert!(err.to_string().contains("PX-1 waits for its live step"), "{err}");
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        assert_eq!(refusals("PX-1"), 1);
+        assert!(!end_action_path(&tasks_dir, "end-rules").exists(), "a refusal is permanent: no replay");
+        // A second job end the same day repeats the text: left out (DEV-1025).
+        assert!(AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobCompleted, Some(job("again"))).is_err());
+        assert_eq!(refusals("PX-1"), 1);
+        assert_eq!(TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap().comments.len(), 1);
+
+        // The agent's recorded outcome.
+        let outcome = crate::api_types::JobOutcome { job_id: "outcome".into(), status: Some("Done".into()), ..Default::default() };
+        crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
+        let err = AutomationService::apply_job_event(&tasks_dir, "PX-2", AutomationEvent::JobCompleted, Some(job("outcome"))).unwrap_err();
+        assert!(err.to_string().contains("PX-2 waits for its live step"), "{err}");
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        assert_eq!(refusals("PX-2"), 1);
     }
 
     /// DEV-528 on a kept outcome: a hand-back to an agent reporter that an
