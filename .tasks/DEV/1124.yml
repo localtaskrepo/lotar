@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T23:31:56.356659+00:00
-modified: 2026-12-07T00:23:58.831268+00:00
+modified: 2026-12-07T00:32:46.984381+00:00
 relationships:
   related:
   - DEV-1028
@@ -42,6 +42,30 @@ comments:
     - The anchor matches the heading at `docs/help/task.md:469`; the wording agrees with `task.md:170`.
     - MCP has no `task_diff`/`task_at` tool, so naming the CLI commands is right.
     - I only read the diff and didn't rerun checks: the change is docs-only.
+- date: 2026-12-07T00:32:45.518530+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1124` is in `main`.
+
+    - Rebased `agent/DEV-1124` onto `main` (`e8e8c4167151`): `4631f7cdf802`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `4631f7cdf802`: https://github.com/localtaskrepo/lotar/actions/runs/47722146743
+    - Fast-forwarded `main` to `4631f7cdf802`
+    - Amended the pending `.tasks` changes into the merged commit: `9d75d6949d5d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9d75d6949
+      what: 'DEV-1124 Help: mcp-tools.md task_update doesn''t say description history stores only a line count'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47722146743'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47722146743'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47722146743'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc9955706d5e1729d497b31d8728104ed746b4d0dc223d543ff89a88f34c724f
 description: |-
@@ -54,6 +78,7 @@ description: |-
   - [ ] It says the full texts come from git through the CLI `lotar task diff` / `lotar task at` (MCP has no `task_diff`/`task_at` tool; the earlier wording named them), linking to `task.md`.
 tags:
 - small-diff
+- live-pending
 history:
 - at: 2026-12-06T23:31:58.501769+00:00
   actor: claude
@@ -136,3 +161,13 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-07T00:32:45.518530+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:32:46.984381+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending

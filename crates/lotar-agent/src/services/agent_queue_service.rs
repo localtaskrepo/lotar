@@ -2041,11 +2041,17 @@ fn mark_taken(entry: &mut AgentQueueEntry) {
 /// The worker that took an entry still runs: its pid is alive and, when
 /// its start time is known, that process started then. A pid reused after a
 /// crash or reboot is another process (DEV-1052). A start time that can't
-/// be read counts as the same: a live job is never started twice.
+/// be read counts as the same: a live job is never started twice. Start
+/// times within `TAKER_START_TOLERANCE_SECS` match: Linux derives them
+/// from the boot time, which moves when the wall clock is stepped (DEV-1120).
 fn taker_alive(pid: u32, started: Option<u64>) -> bool {
     crate::services::agent_active_jobs::process_alive(pid)
-        && started.is_none_or(|started| crate::services::agent_active_jobs::process_started(pid).is_none_or(|now| now == started))
+        && started.is_none_or(|started| {
+            crate::services::agent_active_jobs::process_started(pid).is_none_or(|now| now.abs_diff(started) <= TAKER_START_TOLERANCE_SECS)
+        })
 }
+
+const TAKER_START_TOLERANCE_SECS: u64 = 5;
 
 /// Queue the taken entries no job holds any more again, ahead of the
 /// others: those of a worker that is gone, and those of this process whose
@@ -3319,6 +3325,14 @@ mod tests {
         owner(None);
         restore_taken(&tasks_dir).unwrap();
         assert_eq!(taken(), 1, "an entry with no start time stays taken while its pid is alive");
+
+        owner(Some(started.saturating_sub(2)));
+        restore_taken(&tasks_dir).unwrap();
+        assert_eq!(taken(), 1, "a start time a clock step moved by seconds is still the worker (DEV-1120)");
+
+        owner(Some(started + 2));
+        restore_taken(&tasks_dir).unwrap();
+        assert_eq!(taken(), 1, "a start time a clock step moved by seconds is still the worker (DEV-1120)");
 
         owner(Some(started.saturating_sub(3600)));
         restore_taken(&tasks_dir).unwrap();
