@@ -29,9 +29,11 @@
 import { computed, ref } from 'vue'
 import { api } from '../api/client'
 import type { TaskDTO } from '../api/types'
+import { provideFileProject } from '../composables/useFileViewer'
 import { useTaskStore } from '../composables/useTaskStore'
 import { errorMessage } from '../utils/errors'
 import { lastOpenQuestion, questionPrompt } from '../utils/questions'
+import { projectOf } from '../utils/text'
 import IconGlyph from './IconGlyph.vue'
 import MarkdownContent from './MarkdownContent.vue'
 import QuestionPrompt from './QuestionPrompt.vue'
@@ -40,6 +42,8 @@ import { showToast } from './toast'
 
 /** DEV-488: a task's newest open question on a board card or list row, answerable in place. */
 const props = defineProps<{ task: Pick<TaskDTO, 'id' | 'comments' | 'open_question'> }>()
+// File names in the question refer to the ticket's repository (DEV-1019).
+provideFileProject(() => projectOf(props.task.id))
 
 const expanded = ref(false)
 const busy = ref(false)

@@ -4676,6 +4676,15 @@
             "description": "Repository-relative path, as returned by `/api/files/resolve`."
           },
           {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Project whose repository holds the file; the server's own when unset. A hub serves several repositories."
+          },
+          {
             "name": "download",
             "in": "query",
             "required": false,
@@ -6386,6 +6395,10 @@
           "base": {
             "type": "string",
             "description": "Directory of the repository file the references appear in, for relative links inside repository markdown."
+          },
+          "project": {
+            "type": "string",
+            "description": "Project whose repository the names refer to; the server's own when unset. A hub serves several repositories."
           },
           "references": {
             "type": "array",

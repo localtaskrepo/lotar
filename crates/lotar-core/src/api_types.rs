@@ -2022,6 +2022,10 @@ pub struct FileResolveRequest {
     /// relative links inside repository markdown.
     #[serde(default)]
     pub base: Option<String>,
+    /// Project whose repository the names refer to; the server's own when
+    /// unset. A hub serves several repositories (DEV-1019).
+    #[serde(default)]
+    pub project: Option<String>,
     pub references: Vec<String>,
 }
 

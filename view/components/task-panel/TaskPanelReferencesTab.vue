@@ -84,7 +84,7 @@
             <a
               v-else-if="reference.file"
               class="task-panel__reference-link"
-              :href="fileHref(parseFileLocation(reference.file))"
+              :href="fileHref(referenceLocation(reference.file))"
               :title="`Repository file: ${reference.file}`"
               @click="openReferenceFile($event, reference.file)"
             >
@@ -117,7 +117,7 @@
             <a
               v-else-if="reference.code"
               class="task-panel__reference-text"
-              :href="fileHref(parseFileLocation(reference.code))"
+              :href="fileHref(referenceLocation(reference.code))"
               @click="openReferenceFile($event, reference.code)"
             >
               {{ reference.code }}
@@ -441,7 +441,7 @@ import UiButton from '../UiButton.vue'
 import UiCard from '../UiCard.vue'
 import UiInput from '../UiInput.vue'
 import UiLoader from '../UiLoader.vue'
-import { useFileViewer } from '../../composables/useFileViewer'
+import { useFileProject, useFileViewer } from '../../composables/useFileViewer'
 import { parseFileLocation } from '../../utils/fileReferences'
 import { projectPrefixOfTaskId } from '../../utils/text'
 import {
@@ -493,12 +493,18 @@ defineEmits<{ (e: 'reload'): void }>()
 const taskId = computed(() => (props.task?.id || '').trim())
 
 const { fileHref, openFile } = useFileViewer()
+const fileProject = useFileProject()
+
+// The file is in the ticket's repository (DEV-1019).
+function referenceLocation(reference: string) {
+  return { ...parseFileLocation(reference), project: fileProject?.value }
+}
 
 function openReferenceFile(event: MouseEvent, reference: string) {
   // Let the browser handle new-tab and new-window clicks.
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
-  void openFile(parseFileLocation(reference))
+  void openFile(referenceLocation(reference))
 }
 
 const configInspect = ref<ConfigInspectResult | null>(null)

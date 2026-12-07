@@ -1,11 +1,10 @@
 title: 'Web UI on phones: bring back the top navigation instead of the bottom tab bar'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T08:39:29.077200+00:00
-modified: 2026-12-07T11:54:36.519973+00:00
+modified: 2026-12-07T12:06:46.166751+00:00
 relationships:
   related:
   - DEV-1059
@@ -13,6 +12,8 @@ relationships:
   - DEV-1141
   - DEV-1118
   - DEV-1142
+  - DEV-1132
+  - DEV-1140
 comments:
 - date: 2026-12-07T09:15:18.121753+00:00
   author: claude
@@ -101,6 +102,16 @@ comments:
     - command: cargo deny check advisories
       result: failed
       reason: serde_json 1.0.154 RUSTSEC-2026-0649/0650 on main too, not this change; tracked in DEV-1141
+- date: 2026-12-07T12:02:00.185695+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: d1197e40275fdfaa456bfd3eff2df8c3ece2325c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb98a3724c63d24a62bb970bd5388e4bf12517723089ee1b0c8ad8c31a8ac883
 - attachment: DEV-1136-before-390-light.ed377d852353738f304594780875c8ff.png
@@ -111,6 +122,8 @@ references:
 - attachment: DEV-1136-after-390-dark.f8127eb1644e021e24bd5001306efe6e.png
 - attachment: DEV-1136-after-768-light.4c17e26fb5abd93cfc5a796588cad032.png
 - attachment: DEV-1136-after-768-dark.656a4d483ccccfa5510eead09f01a160.png
+releases:
+- 25
 description: |-
   ## Owner's feedback (2026-12-07, his words)
   "I'm not a big fan of the bottom tab bar on the lotar UI on mobile. It's now taking up so much more space. The way it was before was actually better and also fit better the style. This doesn't match the rest of the interface"
@@ -134,7 +147,6 @@ description: |-
   - [ ] If DEV-1122 lands first, its More-button mark is dropped with the More button (it becomes moot).
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-07T08:39:29.860844+00:00
   actor: claude
@@ -251,3 +263,35 @@ history:
   - field: tags
     old: ui
     new: ui, live-pending
+- at: 2026-12-07T12:01:55.102665+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T12:02:06.490734+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T12:02:17.398593+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T12:03:05.133318+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T12:03:06.303902+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui
+- at: 2026-12-07T12:06:46.166751+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1140"]}'

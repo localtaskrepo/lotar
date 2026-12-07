@@ -153,7 +153,9 @@
                   >Kept in place</span
                 >
               </div>
-              <div class="queue-row__waits"><MarkdownContent :source="capitalize(entry.waits_for)" /></div>
+              <div class="queue-row__waits">
+                <MarkdownContent :source="capitalize(entry.waits_for)" :file-project="projectOf(entry.ticket_id)" />
+              </div>
             </div>
             <div v-if="!entry.starting" class="queue-row__actions" role="group" :aria-label="`Move ${entry.ticket_id}`">
               <UiButton
@@ -295,6 +297,7 @@
                 </p>
                 <MarkdownContent
                   v-else
+                  :file-project="projectOf(job.ticket_id)"
                   class="job-summary__text"
                   :class="{
                     'job-summary__text--clamped': isLongSummary(job.last_message) && !expandedSummaries[job.id],
@@ -415,6 +418,7 @@ import PageHeader from '../components/PageHeader.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { api } from '../api/client'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
+import { projectOf } from '../utils/text'
 import type {
   AgentJob,
   AgentJobListResponse,

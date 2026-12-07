@@ -214,8 +214,10 @@ import {
   type ToolGroup,
   type ToolLeaf,
 } from '../utils/agentJobLog'
+import { provideFileProject, useFileProject } from '../composables/useFileViewer'
 import { formatDateTime } from '../utils/date'
 import { storageGetJson, storageSetJson } from '../utils/storage'
+import { projectOf } from '../utils/text'
 import AgentJobToolCall from './AgentJobToolCall.vue'
 import AgentRunInputsPanel from './AgentRunInputsPanel.vue'
 import MarkdownContent from './MarkdownContent.vue'
@@ -233,6 +235,10 @@ const props = withDefaults(
   }>(),
   { job: null, viewer: 'agents', instructions: false },
 )
+
+// File names in the log refer to the repository of the job's ticket (DEV-1019).
+const outerProject = useFileProject()
+provideFileProject(() => projectOf(props.job?.ticket_id) || outerProject?.value)
 
 // The chosen view and the thinking toggle, remembered per viewer.
 const storageKey = computed(() => `lotar.agentJobLog.${props.viewer}`)

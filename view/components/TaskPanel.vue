@@ -1038,6 +1038,7 @@ import {
 import { applyTaskSnapshot, isDeletedTask, projectPrefixOfTaskId } from '../utils/text'
 import { useTaskStore } from '../composables/useTaskStore'
 import { setTaskPanelCommands } from '../composables/useTaskPanelController'
+import { provideFileProject } from '../composables/useFileViewer'
 import { recordRecentTask } from '../utils/recentTasks'
 import { statusKind } from '../utils/statusKind'
 import { latestReview } from '../utils/reviews'
@@ -1206,6 +1207,9 @@ const missingProject = computed(() => {
 })
 /** DEV-489: the newest review's verdict shows next to the status. */
 const latestReviewComment = computed(() => latestReview(task.comments))
+
+// DEV-1019: file names in this ticket refer to its project's repository.
+provideFileProject(() => projectPrefixOfTaskId(task.id || props.taskId))
 
 // DEV-997: a ticket of another repository the server serves read-only.
 const isExternal = computed(() => {

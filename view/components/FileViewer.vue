@@ -76,7 +76,7 @@
           >
             <a
               class="file-viewer__number"
-              :href="fileHref({ path: location.path, line: index + 1 })"
+              :href="fileHref({ path: location.path, line: index + 1, project: location.project })"
               :aria-label="`Line ${index + 1}`"
               @click="selectLine($event, index + 1)"
               >{{ index + 1 }}</a
@@ -93,7 +93,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { api } from '../api/client'
-import { useFileViewer } from '../composables/useFileViewer'
+import { provideFileProject, useFileViewer } from '../composables/useFileViewer'
 import { fileDirectory } from '../utils/fileReferences'
 import { highlightLines, languageForPath } from '../utils/highlight'
 import IconGlyph from './IconGlyph.vue'
@@ -112,6 +112,8 @@ type Content =
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg'])
 
 const { location, fileHref, openFile, closeFile } = useFileViewer()
+// Names inside a file refer to files in the same repository.
+provideFileProject(() => location.value?.project)
 
 const content = shallowRef<Content>({ kind: 'loading' })
 const lines = shallowRef<string[]>([])
@@ -124,8 +126,9 @@ const directory = computed(() => fileDirectory(path.value))
 const extension = computed(() => path.value.slice(path.value.lastIndexOf('.') + 1).toLowerCase())
 const isMarkdown = computed(() => extension.value === 'md' || extension.value === 'markdown')
 const showRendered = computed(() => isMarkdown.value && markdownMode.value === 'rendered')
-const rawUrl = computed(() => api.fileContentUrl(path.value))
-const downloadUrl = computed(() => api.fileContentUrl(path.value, { download: true }))
+const project = computed(() => location.value?.project)
+const rawUrl = computed(() => api.fileContentUrl(path.value, { project: project.value }))
+const downloadUrl = computed(() => api.fileContentUrl(path.value, { download: true, project: project.value }))
 
 const lineLabel = computed(() => {
   const { line, endLine } = location.value ?? {}
@@ -151,7 +154,7 @@ async function load(target: string) {
   }
   content.value = { kind: 'loading' }
   try {
-    const response = await fetch(api.fileContentUrl(target))
+    const response = await fetch(rawUrl.value)
     if (token !== loadToken) return
     if (!response.ok) {
       showError(await errorMessage(response))
@@ -193,10 +196,10 @@ function selectLine(event: MouseEvent, line: number) {
   if (event.shiftKey && current.line && current.line !== line) {
     const start = Math.min(current.line, line)
     const end = Math.max(current.endLine ?? current.line, line)
-    void openFile({ path: current.path, line: start, endLine: end }, { replace: true })
+    void openFile({ path: current.path, line: start, endLine: end, project: current.project }, { replace: true })
     return
   }
-  void openFile({ path: current.path, line }, { replace: true })
+  void openFile({ path: current.path, line, project: current.project }, { replace: true })
 }
 
 async function scrollToLine() {
@@ -206,9 +209,10 @@ async function scrollToLine() {
   body.value?.querySelector(`[data-line="${line}"]`)?.scrollIntoView({ block: 'center' })
 }
 
+// The same path in another project's repository is another file.
 watch(
-  path,
-  (next) => {
+  [path, project],
+  ([next]) => {
     if (!next) return
     // A reference to a line means the source; otherwise markdown reads rendered.
     markdownMode.value = location.value?.line ? 'source' : 'rendered'

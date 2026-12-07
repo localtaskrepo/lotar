@@ -337,6 +337,8 @@ export interface AttachmentInfoResponse {
 export interface FileResolveRequest {
     /** Directory of the repository file the references appear in. */
     base?: string
+    /** Project whose repository the names refer to; the server's own when unset (DEV-1019). */
+    project?: string
     references: string[]
 }
 

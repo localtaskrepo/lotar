@@ -3,6 +3,8 @@ export interface FileLocation {
     path: string
     line?: number
     endLine?: number
+    /** Project whose repository holds the file; the server's own when unset. */
+    project?: string
 }
 
 // `path:12`, `path:12-20`, `path:12:5` (line and column), `path#L12`,

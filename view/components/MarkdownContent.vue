@@ -57,7 +57,7 @@ import { computed, defineAsyncComponent, inject, shallowRef, useTemplateRef, wat
 import { routerKey } from 'vue-router'
 import { api } from '../api/client'
 import { lookupFile } from '../composables/useFileReferences'
-import { useFileViewer } from '../composables/useFileViewer'
+import { useFileProject, useFileViewer } from '../composables/useFileViewer'
 import { useProjectNames } from '../composables/useProjectNames'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
 import { loadWithInPlaceRecovery } from '../utils/chunkLoad'
@@ -91,14 +91,18 @@ const props = withDefaults(
     fileReferences?: boolean
     /** Directory of the repository file this text comes from, for its relative links. */
     fileBase?: string
+    /** Project whose repository the file names refer to; else the one provided above, else the server's. */
+    fileProject?: string
   }>(),
-  { attachmentTaskId: null, taskReferences: true, fileReferences: true, fileBase: '' },
+  { attachmentTaskId: null, taskReferences: true, fileReferences: true, fileBase: '', fileProject: undefined },
 )
 
 const router = inject(routerKey, null)
 const { isProject } = useProjectNames()
 const { navigateTask } = useTaskPanelController()
 const { fileHref, openFile } = useFileViewer()
+const providedProject = useFileProject()
+const project = computed(() => props.fileProject || providedProject?.value || undefined)
 
 function taskHref(id: string) {
   const path = `/task/${encodeURIComponent(id)}`
@@ -111,9 +115,9 @@ const html = computed(() =>
     taskReferences: props.taskReferences ? { isProject, href: taskHref } : undefined,
     fileReferences: props.fileReferences
       ? {
-          resolve: (reference) => lookupFile(reference, props.fileBase),
-          href: fileHref,
-          src: (path) => api.fileContentUrl(path),
+          resolve: (reference) => lookupFile(reference, props.fileBase, project.value),
+          href: (location) => fileHref({ ...location, project: project.value }),
+          src: (path) => api.fileContentUrl(path, { project: project.value }),
         }
       : undefined,
   }),
@@ -155,7 +159,7 @@ function onClick(event: MouseEvent) {
     const path = file.getAttribute(FILE_REFERENCE_ATTRIBUTE)
     const line = Number(file.getAttribute(FILE_LINE_ATTRIBUTE)) || undefined
     const endLine = Number(file.getAttribute(FILE_END_LINE_ATTRIBUTE)) || undefined
-    if (path) void openFile({ path, line, endLine })
+    if (path) void openFile({ path, line, endLine, project: project.value })
     return
   }
   const id = link?.getAttribute(TASK_REFERENCE_ATTRIBUTE)

@@ -5,13 +5,13 @@ import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
-const task = (title: string) => `title: ${title}
+const task = (title: string, description?: string) => `title: ${title}
 status: Todo
 priority: Medium
 type: Feature
 created: 2026-12-02T10:00:00Z
 modified: 2026-12-02T10:00:00Z
-`;
+${description ? `description: ${JSON.stringify(description)}\n` : ''}`;
 
 describe.skipIf(!existsSync(resolveBinaryPath()))('read-only hub', () => {
     it('shows tasks from both folders and opens an external task', async ({ expect }) => {
@@ -70,6 +70,65 @@ describe.skipIf(!existsSync(resolveBinaryPath()))('read-only hub', () => {
                         await panel.getByTestId('task-archive').waitFor();
                         expect(await panel.getByTestId('task-panel-read-only-badge').count()).toBe(0);
                         expect(await paletteOffers('task-status-Done')).toBe(true);
+                    });
+                } finally {
+                    await server.stop();
+                }
+            } finally {
+                await primary.dispose();
+            }
+        } finally {
+            await external.dispose();
+        }
+    });
+
+    // DEV-1019: both repos have a guide.md; each ticket opens its own.
+    it('opens a file named in an external ticket from its own repository', async ({ expect }) => {
+        const external = await SmokeWorkspace.create({
+            seedFiles: {
+                '.tasks/SECOND/1.yml': task('External guide ticket', 'Read guide.md first.'),
+                'guide.md': '# External guide\n',
+            },
+        });
+        try {
+            const primary = await SmokeWorkspace.create({
+                seedFiles: {
+                    '.tasks/config.yml': `repos:\n  external: ${JSON.stringify(external.root)}\nserver:\n  serve: [external]\n`,
+                    '.tasks/FIRST/1.yml': task('Local guide ticket', 'Read guide.md first.'),
+                    'guide.md': '# Primary guide\n',
+                },
+            });
+            try {
+                await Promise.all([primary.initGit(), external.initGit()]);
+                const server = await startLotarServer(primary);
+                try {
+                    await withBrowser({}, async (context) => {
+                        const page = await context.newPage();
+                        const openGuide = async (id: string, heading: string) => {
+                            await page.goto(`${server.url}/task/${id}`);
+                            const link = page.locator('.task-panel__description-display a.file-ref', {
+                                hasText: 'guide.md',
+                            });
+                            await link.waitFor({ timeout: 15_000 });
+                            await link.click();
+                            const viewer = page.getByRole('dialog', { name: 'File guide.md' });
+                            await viewer.getByRole('heading', { name: heading }).waitFor({ timeout: 15_000 });
+                            return viewer;
+                        };
+
+                        const viewer = await openGuide('SECOND-1', 'External guide');
+                        expect(new URL(page.url()).searchParams.get('fileProject')).toBe('SECOND');
+                        expect(await viewer.getByRole('link', { name: 'Download' }).getAttribute('href')).toContain(
+                            'project=SECOND',
+                        );
+                        // A reload of the shared address still shows the external file.
+                        await page.reload();
+                        await page
+                            .getByRole('dialog', { name: 'File guide.md' })
+                            .getByRole('heading', { name: 'External guide' })
+                            .waitFor({ timeout: 15_000 });
+
+                        await openGuide('FIRST-1', 'Primary guide');
                     });
                 } finally {
                     await server.stop();

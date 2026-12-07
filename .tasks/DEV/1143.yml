@@ -1,14 +1,52 @@
 title: disk gate finds no cargo build profile since cargo 1.100's build-dir layout, so idle job builds are never removed
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T10:00:37.921342+00:00
-modified: 2026-12-07T10:00:39.249420+00:00
+modified: 2026-12-07T12:12:46.054112+00:00
 relationships:
   related:
   - DEV-182
+  - DEV-1131
+  - DEV-898
+comments:
+- date: 2026-12-07T11:59:40.382824+00:00
+  author: claude
+  text: |-
+    Disk gate now finds cargo profiles in the 1.100 layout; idle job builds get removed again.
+
+    - Check confirmed: `/Volumes/Builds/jobs/lotar/DEV-182/debug/.fingerprint` missing, `debug/build/*/*/fingerprint` present
+    - `crates/lotar-agent/src/services/disk_gate.rs`: new `unit_fingerprints()`; `cargo_profiles` accepts `.fingerprint` or `build/*/*/fingerprint`; `last_work` also reads the unit fingerprints, so a recent rebuild still counts as work
+    - Tests: `profiles_are_the_folders_with_a_fingerprint` covers both layouts; new `cleanup_removes_idle_builds_in_cargos_unit_layout` removes an idle new-layout build and spares one rebuilt an hour ago
+  report:
+    commits:
+    - hash: 295ab80c4
+      what: disk gate recognises cargo 1.100's build/<pkg>/<hash>/fingerprint layout
+    checks:
+    - command: cargo nextest run -p lotar-agent disk_gate
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    next: Review, then merge; after that the gate's next cleanup under clean_below_gb removes idle job builds on /Volumes/Builds
+- date: 2026-12-07T12:12:14.853817+00:00
+  author: claude
+  text: |-
+    Review: passed. `295ab80c4` makes `cargo_profiles` and `last_work` read cargo 1.100's `build/<pkg>/<hash>/fingerprint` layout and adds tests for both layouts.
+
+    - Read: the ticket, the fix comment, `git diff main...HEAD` (only `crates/lotar-agent/src/services/disk_gate.rs`), and the last 5 main commits to that file (DEV-1131 and DEV-898 still hold).
+    - Checked against the real builds: `target` symlinks to `/Volumes/Builds/jobs/lotar/<ID>`. `DEV-182/debug` has only `build/*/*/fingerprint`. `nextest`, `tmp` and `web` have no fingerprint folders, so only `debug` counts as a profile.
+    - A rebuild updates the unit `fingerprint` folders' timestamps (`DEV-1143/debug/build/lotar-lib/*/fingerprint`, 03:59), so `last_work` sees recent builds. The new layout has no `deps` folder, which this change doesn't need.
+    - Both tests would fail on main, because main requires `.fingerprint`.
+    - Reran: `npm ci` ok; `cargo nextest run -p lotar-agent disk_gate` 11/11 passed; `rustfmt --check` on the file ok; `cargo clippy -p lotar-agent --all-targets -D warnings` clean.
+    - Not seen yet: removing a real idle build under `clean_below_gb`. That happens at the gate's first cleanup after this lands.
+    - No new findings, no tickets filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf995a4a26c58f32415c651b53e9282049f5e2c0dc3c215d7eb705d239eb1fac
 description: 'Found 2026-12-07 in standards STD-706: cargo 1.100.1 keeps fingerprints under target/debug/build/<pkg>/<hash>/fingerprint; no build on /Volumes/Builds has target/debug/.fingerprint any more (every jobs/lotar/DEV-*, jobs/staff/STAF-*, main/*). crates/lotar-agent/src/services/disk_gate.rs cargo_profiles() detects a profile by .fingerprint, so the disk gate and agent.disk_gate.clean_below_gb (STD-677) remove nothing: /Volumes/Builds/jobs/lotar/DEV-182 and 22 other lotar job builds (8-12 GB each, CoW-shared) and 9 staff job builds (~29 GB each) remain. Check: ls -d /Volumes/Builds/jobs/lotar/DEV-182/debug/.fingerprint (missing) vs ls /Volumes/Builds/jobs/lotar/DEV-182/debug/build/*/*/fingerprint. Done when cargo_profiles also recognises the new layout (a profile folder with build/*/*/fingerprint; last_work also reads it), with a test for both layouts, and an idle job''s build is removed under the clean_below_gb floor.'
 tags:
 - health
@@ -25,3 +63,46 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T11:56:37.950208+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T11:57:18.251643+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf995a4a26c58f32415c651b53e9282049f5e2c0dc3c215d7eb705d239eb1fac
+- at: 2026-12-07T12:00:21.026798+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T12:12:19.408487+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1131","DEV-898"]}'
+- at: 2026-12-07T12:12:25.664388+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-07T12:12:46.054112+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

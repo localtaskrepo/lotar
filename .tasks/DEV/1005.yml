@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-02T21:39:05.864600+00:00
-modified: 2026-12-07T10:21:45.789539+00:00
+modified: 2026-12-07T12:13:34.332411+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -71,9 +71,42 @@ comments:
     - Repro: a scratch repo with `memory_gate.enabled: true` and a saved held state whose `checked_at` is 2 hours old. `lotar serve` ran with `LOTAR_AGENT_QUEUE_DISABLE_WORKER=1` and `LOTAR_MEMORY_READING=pressure=warn`, and `curl /api/events?kinds=agent_queue_changed` received **6 events in 8 s** with nothing changed. The same run with `pressure=normal` received 0.
     - Each of those readings also runs the memory and load reading again (for real: `sysctl`/`memory_pressure`), once a second per served folder.
     - Possible fix: build the memory part of `observe` from the saved gate state (`held_since`, `held_reason`, and whether it is stale), not from a new reading. Or have `status` keep the saved `held_since` when it reads again. Add a test: a stale held state with memory still short sends no repeated events.
+- date: 2026-12-07T12:12:36.272993+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: a stale memory hold no longer makes `agent_queue_changed` fire every second.
+
+    - Review read `0af8cc426`, which was HEAD.
+    - `AgentQueueService::observe` now uses the new `memory_gate::observe`. It reads the saved gate state (hold, error, and whether it went stale) and never measures memory, so `sysctl` doesn't run every second. A held state that nobody reads again sends one event when it goes stale after 60 s, then nothing.
+    - `memory_gate::status` (what `GET /api/jobs` shows) now keeps the saved `held_since` when its new reading still finds the hold. Before, the snapshot's `since` jumped to the current time on every request.
+    - New test `a_stale_hold_keeps_its_start_and_observes_the_same_each_time`. It fails on the old `status`.
+    - Repro as in the review (`pressure=warn`, saved hold 2 h old, no worker): **0 events in 10 s**. `/api/jobs` shows `since` `2026-12-07T08:00:00Z`.
+    - `docs/help/sse.md` explains how the memory hold counts.
+  report:
+    commits:
+    - hash: 4e0100789
+      what: SSE agent_queue_changed; the watcher reads the saved memory hold, no flicker
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(memory_gate)'
+      result: passed
+    - command: cargo nextest run -p lotar-lib -E 'test(queue_changed_keeps_the_last_reading) | test(serve_announces_queue_changes) | test(hub_announces_a_queue_change)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: 'manual repro: stale held memory state, pressure=warn, curl /api/events 10 s'
+      result: passed
+      reason: 0 events (review saw 6 in 8 s)
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab377f4063bcbaeded2b1f377c03cb84fe423871c4b8c951c542c769c549df465
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c2925d8f7d593dc7f39860c0884a5a81c187c35e3ca537cea3ee3604912f6a9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72e6abec24d58a832e357e325c81e691c27de338bb099b2c8167cdfbd2e33e21
 description: |-
   Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner picked "Add to DEV-997 (Recommended)", including tickets for gaps the overview found in the API.
 
@@ -199,3 +232,23 @@ history:
   - field: tags
     old: agent, backend, review-blocked
     new: agent, backend, review-returned
+- at: 2026-12-07T12:08:20.247070+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-07T12:08:52.992584+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72e6abec24d58a832e357e325c81e691c27de338bb099b2c8167cdfbd2e33e21
+- at: 2026-12-07T12:13:34.332411+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
