@@ -1,14 +1,51 @@
 title: 'automation run --dry-run still takes 3x lotar list after DEV-1117: 2.0 s vs 0.6 s on the DEV backlog'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-06T22:24:32.577422+00:00
-modified: 2026-12-07T00:05:22.645752+00:00
+modified: 2026-12-07T00:21:24.056837+00:00
 relationships:
   related:
   - DEV-1117
+  - DEV-1125
+comments:
+- date: 2026-12-07T00:20:48.672689+00:00
+  author: claude
+  text: |-
+    Dry run on the DEV backlog: 1.43 s → 0.68 s, same output (`lotar list`: ~0.4 s). The rest is named below.
+
+    - Profiled with `xctrace record --template 'Time Profiler' --launch` (`sample` attaches too late to see the start)
+    - Inventory parse ran on one thread: ~400 ms. `Scan::finish` now parses on every core (`parse_tasks` in `crates/lotar-tasks/src/services/relationships.rs`, inline under 64 files)
+    - `run_manual` cloned the cached config and rules for every ticket: 145 ms. They are borrowed now
+    - `prerequisites_of` read every unblocked ticket's prerequisites even when no `unblocked` rule matched: 132 ms. It now runs only once a rule matches
+    - `matches:` regexes were compiled on every check: 49 ms. Now compiled once per thread (`automation_matching.rs`)
+    - Still left: ~300 ms of epic `child_status` lookups (`layout::find` walks the project dir per child), which `lotar list` pays as well, plus ~140 ms to read and hash every ticket for the inventory. That second part is what the dependency check needs
+    - New test `parse_tasks_keeps_each_result_in_its_place`
+  report:
+    commits:
+    - hash: f86c5f090
+      what: parallel inventory parse, no per-ticket rule clone, lazy prerequisites, cached match regexes
+    checks:
+    - command: time lotar automation run --dry-run (DEV backlog, release build)
+      result: passed
+      reason: 1.43 s -> 0.68 s, output identical; lotar list 0.38-0.46 s
+    - command: cargo nextest run -p lotar-tasks -p lotar-agent (relationship/automation/matching filter)
+      result: passed
+      reason: 168 tests
+    - command: cargo nextest run -p lotar-lib --test integration (automation, epic, cross-repo filter)
+      result: passed
+      reason: 100 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge; recheck time lotar automation run --dry-run in the main checkout
+- date: 2026-12-07T00:21:06.177832+00:00
+  author: claude
+  text: Filed the shared child_status cost as [DEV-1125](https://lotar.pyxzl.net/task/DEV-1125).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84c2dbe218c9401c2a4d80d52053910ce1341ab88b56dd625cd9a1d19f150b20
 description: 'Found (review of DEV-1117): after the per-ticket inventory reread was fixed, `lotar automation run --dry-run` on the DEV backlog takes 2.0 s (release build of 7568be3a5) against 0.6 s for `lotar list`; DEV-1117''s Done asked for about as long as `lotar list`. Check: `time lotar automation run --dry-run` and `time lotar list` in the lotar checkout; sample the run to find the remaining hotspot. Done: the dry run takes about as long as `lotar list`, or the remaining cost is named as needed.'
@@ -38,3 +75,25 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84c2dbe218c9401c2a4d80d52053910ce1341ab88b56dd625cd9a1d19f150b20
+- at: 2026-12-07T00:20:48.672689+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:21:01.323736+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1125"]}'
+- at: 2026-12-07T00:21:06.177832+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:21:24.056837+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -20,8 +20,14 @@ use std::sync::OnceLock;
 pub trait UpdateCheck {
     /// The update would turn the task into the second DTO
     /// `before_and_after` builds: `Err` when an automation rule refuses it,
-    /// before anything is saved. Runs under the locks, without git.
+    /// before anything is saved. Runs under the locks, without git: when a
+    /// rule's answer depends on git (DEV-1112), it fails and
+    /// [`Self::ask_git`] says so.
     fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (TaskDTO, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()>;
+    /// After `check` failed, outside the locks: ask git what the check
+    /// needed and return `true`, so the update tries again; `false` when
+    /// the failure didn't come from that.
+    fn ask_git(&self, storage: &Storage) -> bool;
 }
 
 /// A change to a whole ticket, a sprint or a release that automation rules

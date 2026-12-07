@@ -1,21 +1,49 @@
 title: 'Help: mcp-tools.md task_update doesn''t say description history stores only a line count'
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light-after-claude'
 created: 2026-12-06T23:31:56.356659+00:00
-modified: 2026-12-06T23:31:59.250836+00:00
+modified: 2026-12-07T00:14:10.072965+00:00
 relationships:
   related:
   - DEV-1028
+comments:
+- date: 2026-12-07T00:14:00.580031+00:00
+  author: claude
+  text: |-
+    `mcp-tools.md` `task_update` now says what description history stores.
+
+    - Added to the Behavior bullet in `docs/help/mcp-tools.md`: a description change records only `+3 -1 lines`, not the texts; `lotar task diff` / `lotar task at` read them from git, linked to `task.md#git-history-helpers-history-history-field-diff-at`
+    - Done when corrected: MCP has no `task_diff`/`task_at` tool, so the doc names the CLI commands
+    - `grep -n 'lines' docs/help/mcp-tools.md` now hits line 46 (`task_update`)
+    - No other running thread touches this file
+  report:
+    commits:
+    - hash: 0edeee5ec
+      what: task_update says description history keeps a line count, texts via lotar task diff/at
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev280
+      result: passed
+    - command: npx prettier --check docs/help/mcp-tools.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only change, no code
+    next: Light review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc9955706d5e1729d497b31d8728104ed746b4d0dc223d543ff89a88f34c724f
 description: |-
   **Found** in the DEV-1028 review, 2026-12-06. DEV-1028's Done when asks `docs/help/task.md` and `docs/help/mcp-tools.md` to say what description history stores. `task.md` does (`+3 -1 lines`, full texts via `lotar task diff` / `lotar task at`). `mcp-tools.md` only says `relationship_repair` compacts description history (line 154). `task_update` (line 44) doesn't say what a description edit records.
 
   **Check:** `grep -n 'lines' docs/help/mcp-tools.md` finds the summary format in the `task_update` section.
 
   ## Done when
-  - [ ] `docs/help/mcp-tools.md` `task_update` says a description edit records `+<added> -<removed> lines`, not the texts, and that `task_diff`/`task_at` read them from git.
+  - [ ] `docs/help/mcp-tools.md` `task_update` says a description edit records `+<added> -<removed> lines` in history, not the texts.
+  - [ ] It says the full texts come from git through the CLI `lotar task diff` / `lotar task at` (MCP has no `task_diff`/`task_at` tool; the earlier wording named them), linking to `task.md`.
+tags:
+- small-diff
 history:
 - at: 2026-12-06T23:31:58.501769+00:00
   actor: claude
@@ -27,3 +55,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T00:12:43.265596+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T00:12:47.427470+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc9955706d5e1729d497b31d8728104ed746b4d0dc223d543ff89a88f34c724f
+- at: 2026-12-07T00:13:06.382950+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      **Found** in the DEV-1028 review, 2026-12-06. DEV-1028's Done when asks `docs/help/task.md` and `docs/help/mcp-tools.md` to say what description history stores. `task.md` does (`+3 -1 lines`, full texts via `lotar task diff` / `lotar task at`). `mcp-tools.md` only says `relationship_repair` compacts description history (line 154). `task_update` (line 44) doesn't say what a description edit records.
+
+      **Check:** `grep -n 'lines' docs/help/mcp-tools.md` finds the summary format in the `task_update` section.
+
+      ## Done when
+      - [ ] `docs/help/mcp-tools.md` `task_update` says a description edit records `+<added> -<removed> lines`, not the texts, and that `task_diff`/`task_at` read them from git.
+    new: |-
+      **Found** in the DEV-1028 review, 2026-12-06. DEV-1028's Done when asks `docs/help/task.md` and `docs/help/mcp-tools.md` to say what description history stores. `task.md` does (`+3 -1 lines`, full texts via `lotar task diff` / `lotar task at`). `mcp-tools.md` only says `relationship_repair` compacts description history (line 154). `task_update` (line 44) doesn't say what a description edit records.
+
+      **Check:** `grep -n 'lines' docs/help/mcp-tools.md` finds the summary format in the `task_update` section.
+
+      ## Done when
+      - [ ] `docs/help/mcp-tools.md` `task_update` says a description edit records `+<added> -<removed> lines` in history, not the texts.
+      - [ ] It says the full texts come from git through the CLI `lotar task diff` / `lotar task at` (MCP has no `task_diff`/`task_at` tool; the earlier wording named them), linking to `task.md`.
+- at: 2026-12-07T00:14:00.391408+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-07T00:14:00.580031+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:14:10.072965+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

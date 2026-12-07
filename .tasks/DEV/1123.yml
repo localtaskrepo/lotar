@@ -1,20 +1,53 @@
 title: Board Columns dialog opens empty when clicked before the board's statuses load
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-06T23:27:17.423822+00:00
-modified: 2026-12-06T23:27:19.911725+00:00
+modified: 2026-12-07T00:19:43.864734+00:00
 relationships:
   related:
   - DEV-307
+comments:
+- date: 2026-12-07T00:19:30.676031+00:00
+  author: claude
+  text: |-
+    Fixed: the Columns dialog fills in once the board's statuses arrive.
+
+    - `view/components/BoardColumnsDialog.vue`: new watch on `props.layout` re-seeds the draft while open, only if the draft is still empty, so edits are never thrown away
+    - Test `fills the columns when the statuses arrive after it opened (DEV-1123)` failed before the fix (`[]`), passes now; a second test checks an edited draft survives a layout change
+    - Screenshots (seeded DEMO, API delayed 2.5 s, Columns clicked at once): `DEV-1123-before.png` empty dialog with only New column, `DEV-1123-after.png` five status columns
+    - Added a `## Done when` checklist to the description; untagged `small-diff` (30 lines, ui)
+  report:
+    commits:
+    - hash: aed6960df
+      what: dialog takes the columns when the statuses arrive after it opened
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/BoardColumnsDialog.spec.ts
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: Playwright before/after on seeded DEMO with delayed API
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05c1a5904c4a652b938420f5b9fd1831dc717852583a7218b592848a36899e6a
+- attachment: DEV-1123-before.be950afd3054280f501a47d55c93ef2b.png
+- attachment: DEV-1123-after.9559d26ab7c0d7368066ad1d1a204f2b.png
 description: |-
   Found in the DEV-307 review: opening Columns right after /boards loads (before the board's statuses arrive) shows only 'New column', and the dialog stays empty after the board loads.
 
   - Cause: `view/components/BoardColumnsDialog.vue:257` copies `props.layout.columns` into the draft only when `open` turns true; `view/pages/Board.vue:22` enables the Columns button before `layoutStatuses` (`Board.vue:922`) has loaded.
   - Check: Playwright opens `/boards?project=<P>` and clicks `board-columns-button` at once: the dialog lists no columns. Applying then may save an empty layout (not checked).
-  - Done when: the dialog shows the statuses once they load (or the button waits for them), with a unit test that fails before the fix.
+
+  ## Done when
+  - [ ] Dialog opened before the statuses load shows one column per status once they arrive
+  - [ ] A draft that already has columns keeps the user's edits when the layout changes while open
+  - [ ] Unit test in `view/__tests__/BoardColumnsDialog.spec.ts` fails before the fix, passes after
 tags:
 - ui
 history:
@@ -28,3 +61,57 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T00:12:41.727174+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T00:12:46.466194+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05c1a5904c4a652b938420f5b9fd1831dc717852583a7218b592848a36899e6a
+- at: 2026-12-07T00:19:21.184284+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1123-before.be950afd3054280f501a47d55c93ef2b.png
+- at: 2026-12-07T00:19:21.256151+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1123-after.9559d26ab7c0d7368066ad1d1a204f2b.png
+- at: 2026-12-07T00:19:30.461083+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found in the DEV-307 review: opening Columns right after /boards loads (before the board's statuses arrive) shows only 'New column', and the dialog stays empty after the board loads.
+
+      - Cause: `view/components/BoardColumnsDialog.vue:257` copies `props.layout.columns` into the draft only when `open` turns true; `view/pages/Board.vue:22` enables the Columns button before `layoutStatuses` (`Board.vue:922`) has loaded.
+      - Check: Playwright opens `/boards?project=<P>` and clicks `board-columns-button` at once: the dialog lists no columns. Applying then may save an empty layout (not checked).
+      - Done when: the dialog shows the statuses once they load (or the button waits for them), with a unit test that fails before the fix.
+    new: |-
+      Found in the DEV-307 review: opening Columns right after /boards loads (before the board's statuses arrive) shows only 'New column', and the dialog stays empty after the board loads.
+
+      - Cause: `view/components/BoardColumnsDialog.vue:257` copies `props.layout.columns` into the draft only when `open` turns true; `view/pages/Board.vue:22` enables the Columns button before `layoutStatuses` (`Board.vue:922`) has loaded.
+      - Check: Playwright opens `/boards?project=<P>` and clicks `board-columns-button` at once: the dialog lists no columns. Applying then may save an empty layout (not checked).
+
+      ## Done when
+      - [ ] Dialog opened before the statuses load shows one column per status once they arrive
+      - [ ] A draft that already has columns keeps the user's edits when the layout changes while open
+      - [ ] Unit test in `view/__tests__/BoardColumnsDialog.spec.ts` fails before the fix, passes after
+- at: 2026-12-07T00:19:30.676031+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:19:43.864734+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

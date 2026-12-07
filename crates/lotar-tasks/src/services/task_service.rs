@@ -1160,19 +1160,27 @@ impl TaskService {
         let update_check = Self::follow_moves(storage, id, None).ok().and_then(|(current, _)| {
             crate::hooks::get().prepare_update_check(storage, &TaskId::parse(&current).map_or(current.clone(), |parsed| parsed.canonical()))
         });
-        let (attempt_storage, attempt_deferred) = (&mut *storage, &mut deferred);
-        let mut receipt = crate::services::relationships::with_cache(&cache, move |cache| {
-            *attempt_deferred = None;
-            Self::update_composed_inner(
-                attempt_storage,
-                id,
-                patch.clone(),
-                context.clone(),
-                relationship_delta.as_ref(),
-                attempt_deferred,
-                BeforeLocks { cache, update_check: update_check.as_deref() },
-            )
-        })?;
+        let (check, cache) = (update_check.as_deref(), &cache);
+        let attempt = move |storage: &mut Storage, deferred: &mut Option<crate::api_types::JobOutcome>| {
+            crate::services::relationships::with_cache(cache, |cache| {
+                *deferred = None;
+                Self::update_composed_inner(
+                    storage,
+                    id,
+                    patch.clone(),
+                    context.clone(),
+                    relationship_delta.as_ref(),
+                    deferred,
+                    BeforeLocks { cache, update_check: check },
+                )
+            })
+        };
+        // The check asks git only when a refusal rule's answer depends on
+        // it, then the update tries once more (DEV-1112).
+        let mut receipt = match attempt(storage, &mut deferred) {
+            Err(_) if check.is_some_and(|check| check.ask_git(storage)) => attempt(storage, &mut deferred),
+            result => result,
+        }?;
         if let Some(outcome) = deferred {
             if answering {
                 held.status.clone_from(&outcome.status);

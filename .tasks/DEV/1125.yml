@@ -1,0 +1,28 @@
+title: 'Listing epics walks the project dir twice per child: 0.3 s of lotar list''s 0.4 s on the DEV backlog'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T00:20:59.448756+00:00
+modified: 2026-12-07T00:21:01.913391+00:00
+relationships:
+  related:
+  - DEV-1119
+  - DEV-255
+description: 'Found (DEV-1119 profile): `epic::child_status` resolves each child with `identity::resolve` and `Storage::get`, and both walk the project directory through `layout::find` (readdir + stat). It costs ~300 ms of main-thread time in `lotar list` and `lotar automation run --dry-run`, the same kind of per-result relocation DEV-255 fixed for listing. Check: `xctrace record --template ''Time Profiler'' --launch -- lotar list` in the lotar checkout, time under `child_status`. Done: child status reads the children from one listing (or one located read each), and `lotar list` time drops.'
+tags:
+- health
+custom_fields:
+  finding: perf:epic-child-status-walk
+history:
+- at: 2026-12-07T00:21:01.324211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1119","DEV-255"]}'
+- at: 2026-12-07T00:21:01.913391+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

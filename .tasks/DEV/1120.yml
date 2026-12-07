@@ -1,23 +1,115 @@
 title: 'Agent queue on Linux: a wall-clock step after a worker starts makes its pid look reused'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light-after-claude'
 created: 2026-12-06T22:46:43.499952+00:00
-modified: 2026-12-06T22:46:46.549267+00:00
+modified: 2026-12-07T00:14:34.888843+00:00
 relationships:
   related:
   - DEV-1052
+comments:
+- date: 2026-12-07T00:14:25.250176+00:00
+  author: claude
+  text: |-
+    Taker start times now match within 5 s, so a Linux clock step no longer requeues a live worker's entry
+
+    - `taker_alive` in `crates/lotar-agent/src/services/agent_queue_service.rs` compares with `abs_diff <= TAKER_START_TOLERANCE_SECS` (5) instead of `==`
+    - Test `an_entry_whose_worker_pid_was_reused_is_queued_again` adds ±2 s (stays taken); 1 h off is still requeued. Before the fix it failed at the new ±2 s case.
+    - `process_started` has no other callers in the repo
+  report:
+    commits:
+    - hash: cca59a5a0
+      what: taker start times match within 5 s
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_queue_service
+      result: passed
+      reason: 68 tests
+    - command: cargo clippy -p lotar-agent --all-targets -D warnings
+      result: passed
+    - command: rustfmt --check agent_queue_service.rs
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: Rust-only change, clippy and rustfmt ran for the changed crate
+    - command: Linux clock step
+      result: not_run
+      reason: macOS machine, covered by the unit test
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0246d16b000ab674672da29aea0733b7ddc414d949f0a9ee769b6ecf35a2e304
 description: |-
   Found reviewing DEV-1052: `taker_alive` (`crates/lotar-agent/src/services/agent_queue_service.rs`) compares the stored `taken_started` with `process_started(pid)` for exact equality. On Linux sysinfo 0.40 computes a process's start time as `btime` from `/proc/stat` plus its start ticks. The kernel shifts `btime` when the wall clock is stepped, for example the first NTP sync on a machine without a real-time clock. After such a step a live worker's start time reads differently, so `restore_taken` treats its pid as reused. An entry it took whose job hasn't registered yet (`taken_over` doesn't catch it) is queued again and can start twice. macOS (`pbi_start_tvsec`) and Windows (creation time) store a fixed start time and aren't affected.
 
   Check: on Linux, a taken entry whose `taken_started` differs from the live taker's start time by a second or two stays taken.
 
   Done: compare the start times with a small tolerance (a few seconds), or use a value that doesn't move with the clock (Linux: `start_time_raw` ticks since boot plus the boot id), with a test.
+
+  ## Done when
+
+  - [ ] `taker_alive` treats a live pid whose start time is within 5 seconds of `taken_started` (either direction) as the worker: its taken entry stays taken (ticket: "compare the start times with a small tolerance (a few seconds)").
+  - [ ] A live pid whose start time differs by more than 5 seconds is still another process: the entry is queued again, as in DEV-1052.
+  - [ ] Unchanged: no stored start time, or a start time that can't be read, counts as the same worker; a gone pid is gone.
+  - [ ] A unit test in `agent_queue_service.rs` covers 2 s off (stays taken) and an hour off (queued again).
+tags:
+- small-diff
 history:
 - at: 2026-12-06T22:46:46.549267+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T00:12:39.852840+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T00:12:44.920743+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0246d16b000ab674672da29aea0733b7ddc414d949f0a9ee769b6ecf35a2e304
+- at: 2026-12-07T00:13:09.587706+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      Found reviewing DEV-1052: `taker_alive` (`crates/lotar-agent/src/services/agent_queue_service.rs`) compares the stored `taken_started` with `process_started(pid)` for exact equality. On Linux sysinfo 0.40 computes a process's start time as `btime` from `/proc/stat` plus its start ticks. The kernel shifts `btime` when the wall clock is stepped, for example the first NTP sync on a machine without a real-time clock. After such a step a live worker's start time reads differently, so `restore_taken` treats its pid as reused. An entry it took whose job hasn't registered yet (`taken_over` doesn't catch it) is queued again and can start twice. macOS (`pbi_start_tvsec`) and Windows (creation time) store a fixed start time and aren't affected.
+
+      Check: on Linux, a taken entry whose `taken_started` differs from the live taker's start time by a second or two stays taken.
+
+      Done: compare the start times with a small tolerance (a few seconds), or use a value that doesn't move with the clock (Linux: `start_time_raw` ticks since boot plus the boot id), with a test.
+    new: |-
+      Found reviewing DEV-1052: `taker_alive` (`crates/lotar-agent/src/services/agent_queue_service.rs`) compares the stored `taken_started` with `process_started(pid)` for exact equality. On Linux sysinfo 0.40 computes a process's start time as `btime` from `/proc/stat` plus its start ticks. The kernel shifts `btime` when the wall clock is stepped, for example the first NTP sync on a machine without a real-time clock. After such a step a live worker's start time reads differently, so `restore_taken` treats its pid as reused. An entry it took whose job hasn't registered yet (`taken_over` doesn't catch it) is queued again and can start twice. macOS (`pbi_start_tvsec`) and Windows (creation time) store a fixed start time and aren't affected.
+
+      Check: on Linux, a taken entry whose `taken_started` differs from the live taker's start time by a second or two stays taken.
+
+      Done: compare the start times with a small tolerance (a few seconds), or use a value that doesn't move with the clock (Linux: `start_time_raw` ticks since boot plus the boot id), with a test.
+
+      ## Done when
+
+      - [ ] `taker_alive` treats a live pid whose start time is within 5 seconds of `taken_started` (either direction) as the worker: its taken entry stays taken (ticket: "compare the start times with a small tolerance (a few seconds)").
+      - [ ] A live pid whose start time differs by more than 5 seconds is still another process: the entry is queued again, as in DEV-1052.
+      - [ ] Unchanged: no stored start time, or a start time that can't be read, counts as the same worker; a gone pid is gone.
+      - [ ] A unit test in `agent_queue_service.rs` covers 2 s off (stays taken) and an hour off (queued again).
+- at: 2026-12-07T00:14:25.098657+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-07T00:14:25.250176+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:14:34.888843+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

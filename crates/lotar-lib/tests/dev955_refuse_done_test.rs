@@ -182,3 +182,42 @@ fn config_validate_keeps_refuse_on_updating() {
     assert!(report.contains("Rule 'Wrong hook': refuse works only on updating"), "{report}");
     assert!(report.contains("Rule 'Wrong action' (updating): its only action is refuse"), "{report}");
 }
+
+/// DEV-1112: an edit that can't match a refusal rule's other conditions
+/// runs no git; a change to Done still asks it.
+#[cfg(unix)]
+#[test]
+fn only_a_change_that_can_be_refused_asks_git() {
+    use std::os::unix::fs::PermissionsExt;
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    commit_on(dir, &format!("agent/{id}"), "feature.txt");
+
+    // A `git` that logs its calls before it runs the real one.
+    let real = String::from_utf8(Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    let bin = dir.join("bin");
+    let log = dir.join("git.log");
+    std::fs::create_dir(&bin).unwrap();
+    let wrapper = bin.join("git");
+    std::fs::write(&wrapper, format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.trim())).unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+    let logged = |args: &[&str]| {
+        let _ = std::fs::remove_file(&log);
+        let out = common::lotar_cmd().unwrap().current_dir(dir).env("LOTAR_DEFAULT_REPORTER", "mallox").env("PATH", &path).args(args).output().unwrap();
+        (out, std::fs::read_to_string(&log).unwrap_or_default())
+    };
+
+    for args in [&["task", "edit", &id, "--tag", "docs"][..], &["task", "edit", &id, "--title", "Feature, renamed"], &["status", &id, "InProgress"]] {
+        let (out, calls) = logged(args);
+        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        assert!(!calls.contains("cherry"), "{args:?} asked whether the work landed:\n{calls}");
+    }
+
+    let (out, calls) = logged(&["status", &id, "Done"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("isn't on main yet"));
+    assert!(calls.contains("cherry"), "{calls}");
+    assert_eq!(status(dir, &id), "InProgress");
+}

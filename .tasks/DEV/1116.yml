@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T21:24:52.829154+00:00
-modified: 2026-12-07T00:04:36.041754+00:00
+modified: 2026-12-07T00:11:51.145020+00:00
 relationships:
   related:
   - DEV-1090
@@ -40,6 +40,42 @@ comments:
     - Read `9170616f1` (one test file, +8/-1): `{}` posted to `/api/config/set` before the seed write asserts 200, `updated:false`, no `config_updated` event and no `.tasks/config.yml`. That covers both "Done when" items.
     - Reran `cargo nextest run -p lotar-lib -E 'test(/dev102_config/)'`: 12 passed. `rustfmt --check` is clean.
     - No stray files; the later empty-set check on the existing file is kept.
+- date: 2026-12-07T00:11:49.802697+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1116` is in `main`.
+
+    - Rebased `agent/DEV-1116` onto `main` (`2e5e8f039fc9`): `0ca9181da4e4`
+    - Waited 10 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 7 min on `0ca9181da4e4`: https://github.com/localtaskrepo/lotar/actions/runs/47720017810
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1116` onto `main` (`9b5b016a52df`): `ab4b4b6d69c1`
+    - The CI run passed on `0ca9181da4e4`, and the rebase onto `main` was clean: `ab4b4b6d69c1` landed without a new run
+    - Fast-forwarded `main` to `ab4b4b6d69c1`
+    - Amended the pending `.tasks` changes into the merged commit: `f7545b0ce1c4`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 37cd7e80c
+      what: DEV-1022 Jobs snapshots use takeover and stall notes as last_message
+    - hash: 2df603535
+      what: DEV-982 Merge check-lock tests can leave their scratch directory behind
+    - hash: 98bb9dd41
+      what: 'DEV-999 CPU gate: skip the load sample when max_load_per_core is zero'
+    - hash: 9b5b016a5
+      what: DEV-1023 Document relationship history compaction in repair API schemas
+    - hash: f7545b0ce
+      what: 'DEV-1116 Config no-op test: empty REST config set no longer checked not to create config.yml'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47720017810, on `0ca9181da4e4` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47720017810, on `0ca9181da4e4` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47720017810, on `0ca9181da4e4` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71c0bc1ae279e6c841615a388603d628d1232074d539df643535eb3b5adbd9fb
 description: |-
@@ -50,6 +86,7 @@ description: |-
   - [ ] `cargo nextest run -p lotar-lib -E 'test(/dev102_config/)'` passes.
 tags:
 - small-diff
+- live-pending
 history:
 - at: 2026-12-06T21:24:53.536597+00:00
   actor: claude
@@ -113,3 +150,13 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-07T00:11:49.802697+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:11:51.145020+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending
