@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T10:51:39.544684+00:00
-modified: 2026-12-07T13:12:09.128437+00:00
+modified: 2026-12-07T15:20:16.765913+00:00
 relationships:
   related:
   - DEV-1070
@@ -47,6 +47,43 @@ comments:
     - The test's fake agent starts 1 s late, so it always takes the failing path. The fix agent reports it failed that way before the fix.
     - Reran `cargo nextest run -p lotar-agent a_headless_job_cancelled_during_its_takeover`: passed (14.7 s).
     - No stray files, nothing beyond the ticket's scope.
+- date: 2026-12-07T15:20:04.426418+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1146` is in `main`.
+
+    - Rebased `agent/DEV-1146` onto `main` (`f67a580bd859`): `e5b4f3cd73e4`
+    - Waited 99 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `e5b4f3cd73e4`: https://github.com/localtaskrepo/lotar/actions/runs/47828304500
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1146` onto `main` (`ba2915174063`): `72e9fd115ea4`
+    - The CI run passed on `e5b4f3cd73e4`, and the rebase onto `main` was clean: `72e9fd115ea4` landed without a new run
+    - Fast-forwarded `main` to `72e9fd115ea4`
+    - Amended the pending `.tasks` changes into the merged commit: `076fbcf1d049`
+    - Pushed 4 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test:agent:hosted-takeover-cancel]`
+  report:
+    commits:
+    - hash: a98731afd
+      what: 'DEV-1029 Single instance, step 2: writes, agent jobs, queue and automation for every served folder'
+    - hash: 6ae3f86d3
+      what: DEV-1143 disk gate finds no cargo build profile since cargo 1.100's build-dir layout, so idle job builds are never removed
+    - hash: ba2915174
+      what: 'DEV-1078 Check lock sized by cost: light checks run side by side, each machine its own'
+    - hash: 076fbcf1d
+      what: DEV-1146 Test a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host fails on the Mac, also alone, passes on CI
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47828304500, on `e5b4f3cd73e4` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47828304500, on `e5b4f3cd73e4` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47828304500, on `e5b4f3cd73e4` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84ac9d139bf8ecc626df69b3a88895f33635d3efb7696fb0b1d54efd59fdeaf4
 description: |-
@@ -58,6 +95,7 @@ description: |-
 tags:
 - health
 - small-diff
+- live-pending
 custom_fields:
   finding: test:agent:hosted-takeover-cancel
 history:
@@ -115,3 +153,9 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-07T15:20:16.765913+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending

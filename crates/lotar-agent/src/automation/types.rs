@@ -23,6 +23,7 @@ pub enum AutomationRuleSet {
 impl<'de> Deserialize<'de> for AutomationRuleSet {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
         struct RulesForm {
             rules: Vec<AutomationRule>,
             #[serde(default)]
@@ -82,6 +83,7 @@ impl AutomationRuleSet {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationRule {
     #[serde(default)]
     pub name: Option<String>,
@@ -350,12 +352,47 @@ pub struct AutomationChangeCondition {
     pub to: Option<AutomationFieldCondition>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum AutomationFieldCondition {
     Scalar(String),
     List(Vec<String>),
     Map(Box<AutomationFieldConditionMap>),
+}
+
+/// Picks the form by the value's shape, so a misspelled key in the map form names the key instead of serde's "did
+/// not match any variant" (DEV-993).
+impl<'de> Deserialize<'de> for AutomationFieldCondition {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ShapeVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for ShapeVisitor {
+            type Value = AutomationFieldCondition;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a string, a list of strings or a condition map")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(AutomationFieldCondition::Scalar(value.to_string()))
+            }
+
+            fn visit_string<E: serde::de::Error>(self, value: String) -> Result<Self::Value, E> {
+                Ok(AutomationFieldCondition::Scalar(value))
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+                Vec::deserialize(serde::de::value::SeqAccessDeserializer::new(seq)).map(AutomationFieldCondition::List)
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                AutomationFieldConditionMap::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    .map(|map| AutomationFieldCondition::Map(Box::new(map)))
+            }
+        }
+
+        deserializer.deserialize_any(ShapeVisitor)
+    }
 }
 
 impl PartialEq for AutomationFieldCondition {
@@ -383,6 +420,7 @@ impl AutomationFieldCondition {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationFieldConditionMap {
     #[serde(default)]
     pub equals: Option<String>,

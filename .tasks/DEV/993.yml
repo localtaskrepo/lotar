@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T08:46:30.482092+00:00
-modified: 2026-12-07T14:12:26.453313+00:00
+modified: 2026-12-07T15:20:56.063112+00:00
 relationships:
   depends_on:
   - DEV-974
@@ -65,6 +65,35 @@ comments:
     - Scratch check against v0.16.10: the three cases now fail with key and line. A typo under `changes.status.to` also fails now, with the full path `when.changes.status.to`. A valid map, list or `exists` condition still passes. `priority: 3` failed before and still fails, now with a clearer message.
     - Repo files: `.tasks/DEV/automation.yml` validates, with the same `unknown type 'Change'` warning as before. There is no `.tasks/automation.yml` in the repo, so the global check has no file to read.
     - The test is new and would fail without the change: the old binary accepts the three cases, as the scratch check shows. No stray files, single commit.
+- date: 2026-12-07T15:20:56.063112+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1031.yml
+     M .tasks/DEV/1146.yml
+    ```.
+
+    - Rebased `agent/DEV-993` onto `main` (`076fbcf1d049`): `5dad29094074`
+    - Waited 6 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `5dad29094074`: https://github.com/localtaskrepo/lotar/actions/runs/47849543922
+    - Fast-forwarded `main` to `5dad29094074`
+    - Amended the pending `.tasks` changes into the merged commit: `20d5b721038e`
+  report:
+    commits:
+    - hash: 5dad29094
+      what: 'DEV-993 config validate: a misplaced or misspelled key on an automation rule or in a field condition is ignored without an error'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47849543922'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47849543922'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47849543922'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dcb484e33890702d77b7dc6fb10a8598a5beb973aa4fee78d94262f5d94aec9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5cc9aa0dc1017f01adc52833abfa9181330ea045a960a581b50bc1a01348a102

@@ -1,11 +1,10 @@
 title: 'Check lock sized by cost: light checks run side by side, each machine its own'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T19:30:19.343399+00:00
-modified: 2026-12-07T15:01:59.839282+00:00
+modified: 2026-12-07T15:16:29.604161+00:00
 relationships:
   depends_on:
   - DEV-1077
@@ -18,6 +17,7 @@ relationships:
   - DEV-1137
   - DEV-1131
   - DEV-1141
+  - DEV-1132
 comments:
 - date: 2026-12-05T19:30:55.550250+00:00
   author: automation
@@ -239,17 +239,27 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47839981554 on 33b30ec3f
+- date: 2026-12-07T15:15:28.113074+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: ba2915174063d054e43c0380490cdb79369d2f5b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06f7d77701a1540ce8f0fac72c13a72bb533244d34164a397babdb54e01b7874
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab00c9835aef33dc98f7b1ebb4fb6f2e384b88d48839b1579315211b680981d8e
+releases:
+- 25
 description: |-
   Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
 
   Today one check run at a time runs on the whole Mac (DEV-784, port 47586), whatever it costs: a staff cargo nextest of a minute waits behind lotar's lint:agent, test:agent and smoke. dyson's jobs are prepared here; checks there should not wait for the Mac's lock.
 
   Done when: the lock is a budget of the machine's cores (default its core count) and each repo's merge checks take a share set in its config (for example agent.merge.check_cores, default the whole budget, so nothing changes until a repo sets it); runs that fit run side by side, in DEV-1053's order, without one waiting run being passed forever by smaller ones. A job on an agent host runs its checks under that host's own lock. scripts/check-lock.mjs and the docs follow. Tests cover two small runs side by side and a large run that waits and then goes first. Then set the shares in standards configs (lotar's own large, staff's and others' small).
-tags:
-- live-pending
 history:
 - at: 2026-12-05T19:30:21.090605+00:00
   actor: claude
@@ -423,3 +433,30 @@ history:
   - field: tags
     old: retry-fix
     new: live-pending
+- at: 2026-12-07T15:15:21.850250+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T15:15:34.315727+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T15:15:42.493735+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T15:16:28.545563+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T15:16:29.604161+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

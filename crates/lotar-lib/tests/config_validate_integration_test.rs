@@ -390,3 +390,39 @@ fn test_config_validate_names_misspelled_automation_key() {
         assert!(all.contains(" at line "), "{form}: {all}");
     }
 }
+
+/// DEV-993: a key on the rule itself, a stray key beside `rules:` and a typo inside a field condition were accepted
+/// without a word. Validate now fails on each with the key, its path and the line.
+#[test]
+fn test_config_validate_names_misplaced_automation_keys() {
+    for (case, rules, expected) in [
+        (
+            "rule key",
+            "automation:\n  rules:\n    - name: First\n      when:\n        status: Done\n      current:\n        status: Done\n      on: { updated: { comment: done } }\n",
+            "rules[0]: unknown field `current`",
+        ),
+        ("rules key", "automation:\n  rules: []\n  max_iteration: 3\n", "unknown field `max_iteration`"),
+        (
+            "field condition",
+            "automation:\n  rules:\n    - name: First\n      when:\n        status: { equls: Done }\n      on: { updated: { comment: done } }\n",
+            "unknown field `equls`",
+        ),
+    ] {
+        let temp_dir = TempDir::new().unwrap();
+        let tasks_dir = temp_dir.path().join(".tasks");
+        fs::create_dir_all(&tasks_dir).unwrap();
+        fs::write(tasks_dir.join("automation.yml"), rules).unwrap();
+
+        let output = Command::new(get_test_binary_path())
+            .args(["config", "validate", "--global"])
+            .arg("--tasks-dir")
+            .arg(&tasks_dir)
+            .output()
+            .expect("Failed to execute command");
+        let all = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        assert!(!output.status.success(), "{case}: {all}");
+        assert!(!all.contains("untagged enum"), "{case}: {all}");
+        assert!(all.contains(expected), "{case}: {all}");
+        assert!(all.contains(" at line "), "{case}: {all}");
+    }
+}

@@ -1,17 +1,58 @@
 title: 'Single instance, step 4: instance settings in its own tasks folder, shared automation rules merged with project rules'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-07T14:16:15.197094+00:00
+modified: 2026-12-07T15:20:54.470511+00:00
 effort: 40.00h
 relationships:
   depends_on:
   - DEV-1029
   related:
   - DEV-997
+  - DEV-1030
+  - DEV-901
+comments:
+- date: 2026-12-07T15:20:04.270642+00:00
+  author: claude
+  text: |-
+    **Done:** a served folder resolves the instance's `config.yml` below its own and merges the instance's `automation.yml` with its own rules.
+
+    - New `crates/lotar-core/src/config/instance.rs`: `lotar serve` registers the instance and passes `LOTAR_INSTANCE_DIR` to queue workers, agent jobs and `run` actions. The hub's served-folder lookup and the `repos` registry moved here. The registry reads home, then instance, then the local config, and a relative path counts from the repository that registers it.
+    - Config order: CLI > env > project > home > repo global > **instance** > defaults. A value the repo sets explicitly, even to the default, beats the instance. `config show --explain` labels such values `instance` and prints `Instance config: <path>`.
+    - Automation: the shared rules come first. An own rule with the same `name` replaces a shared rule, and `enabled: false` turns it off. Other own rules follow. A folder with no rules file runs the shared rules (source `instance`).
+    - Trust: a served folder's `run` actions and repo agent profiles also need the instance trusted. The skip message names the instance folder.
+    - `config validate` warns when the home config holds `server.serve`, `server.public_url`, `agent.merge` or `agents` while an instance applies.
+    - Updated DEV-1029's hub trust test: a served folder now also runs the shared rules.
+    - Docs: `precedence.md`, `automation.md` (new "Shared rules of a hub" section), `serve.md`, `environment.md`, `config-reference.md`.
+
+    **Deviations, please check:**
+    - Home stays above repo global and instance, as today. The ticket put home below the instance; I didn't reorder it.
+    - `agent.hosts` in the instance config are ignored, like any repository config (DEV-901). Changing that would change security policy.
+    - A `lotar` command in a plain shell sees the instance only with `LOTAR_INSTANCE_DIR` set (documented). DEV-1030 routes writes through the instance.
+    - The config-set preview validation doesn't include the instance layer (it has no tasks folder).
+  report:
+    commits:
+    - hash: e17fe40e9
+      what: instance config layer, shared automation rules, instance trust, validate warning, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-agent -p lotar-tasks
+      result: passed
+      reason: 890 tests
+    - command: cargo nextest run -p lotar-lib -E 'test(/config|hub|serve|trust|automation|external|repo|precedence|explain|validate/)'
+      result: passed
+      reason: 861 tests
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Owner review of the deviations below; then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e
 releases:
@@ -75,3 +116,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e
+- at: 2026-12-07T15:20:04.552983+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1030","DEV-901"]}'
+- at: 2026-12-07T15:20:54.470511+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
