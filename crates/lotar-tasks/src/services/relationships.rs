@@ -289,6 +289,24 @@ fn parse_task(bytes: &[u8]) -> Option<Arc<Task>> {
     serde_yaml_ng::from_slice::<Task>(bytes).ok().map(Arc::new)
 }
 
+/// [`parse_task`] for each, on every core once there are many: parsed one
+/// after another, the first dependency check of a manual automation run took
+/// 0.4 s of its 1.4 s on 1100 tickets (DEV-1119).
+fn parse_tasks(unparsed: &[(String, usize, Vec<u8>)]) -> Vec<Option<Arc<Task>>> {
+    const PER_THREAD: usize = 64;
+    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get).min(unparsed.len().div_ceil(PER_THREAD));
+    if threads <= 1 {
+        return unparsed.iter().map(|(_, _, bytes)| parse_task(bytes)).collect();
+    }
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = unparsed
+            .chunks(unparsed.len().div_ceil(threads))
+            .map(|chunk| scope.spawn(move || chunk.iter().map(|(_, _, bytes)| parse_task(bytes)).collect::<Vec<_>>()))
+            .collect();
+        workers.into_iter().flat_map(|worker| worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).collect()
+    })
+}
+
 struct Inventory {
     records: BTreeMap<String, Vec<Record>>,
     /// Move stubs (DEV-183): old ID -> the ID its task moved to.
@@ -561,8 +579,8 @@ struct Scan {
 
 impl Scan {
     fn finish(mut self) -> LoTaRResult<Inventory> {
-        for (id, index, bytes) in self.unparsed {
-            let task = parse_task(&bytes);
+        let tasks = parse_tasks(&self.unparsed);
+        for ((id, index, bytes), task) in self.unparsed.into_iter().zip(tasks) {
             if let Some(record) = self.inventory.records.get_mut(&id).and_then(|records| records.get_mut(index)) {
                 self.inventory.parsed.insert(record.path.clone(), (blake3::hash(&bytes), task.clone()));
                 record.task = task;

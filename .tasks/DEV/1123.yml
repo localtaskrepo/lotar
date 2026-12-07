@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T23:27:17.423822+00:00
-modified: 2026-12-07T00:29:23.510038+00:00
+modified: 2026-12-07T00:47:51.252153+00:00
 relationships:
   related:
   - DEV-307
@@ -47,6 +47,36 @@ comments:
     - **Screenshot rule:** the fix agent attached one before/after pair, not the full light/dark × 3-width set. I didn't block on that: the change adds a watch and no styling, and my six screenshots above cover all the sizes and modes.
     - **Not run:** `npm test` and smoke. The merge runs them.
     - **Tickets filed:** none.
+- date: 2026-12-07T00:47:50.045666+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1123` is in `main`.
+
+    - Rebased `agent/DEV-1123` onto `main` (`3b1cc22f295a`): `6f46349db0dc`
+    - Waited 39 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `6f46349db0dc`: https://github.com/localtaskrepo/lotar/actions/runs/47723815414
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1123` onto `main` (`04f0327df72f`): `d25d94738f7e`
+    - The CI run passed on `6f46349db0dc`, and the rebase onto `main` was clean: `d25d94738f7e` landed without a new run
+    - Fast-forwarded `main` to `d25d94738f7e`
+    - Amended the pending `.tasks` changes into the merged commit: `f9e1d5cdd3fa`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 04f0327df
+      what: 'DEV-1125 Listing epics walks the project dir twice per child: 0.3 s of lotar list''s 0.4 s on the DEV backlog'
+    - hash: f9e1d5cdd
+      what: DEV-1123 Board Columns dialog opens empty when clicked before the board's statuses load
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47723815414, on `6f46349db0dc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47723815414, on `6f46349db0dc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47723815414, on `6f46349db0dc` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05c1a5904c4a652b938420f5b9fd1831dc717852583a7218b592848a36899e6a
 - attachment: DEV-1123-before.be950afd3054280f501a47d55c93ef2b.png
@@ -63,6 +93,7 @@ description: |-
   - [ ] Unit test in `view/__tests__/BoardColumnsDialog.spec.ts` fails before the fix, passes after
 tags:
 - ui
+- live-pending
 history:
 - at: 2026-12-06T23:27:19.325686+00:00
   actor: claude
@@ -150,3 +181,13 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
+- at: 2026-12-07T00:47:50.045666+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:47:51.252153+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending

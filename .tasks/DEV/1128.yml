@@ -1,11 +1,13 @@
 title: 'A t3 job that starts a new session with a handoff fails: ''Could not send the prompt to the session <name>: session <name> has ended'''
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T00:46:07.270340+00:00
-modified: 2026-12-07T00:46:09.389611+00:00
+modified: 2026-12-07T00:47:30.657508+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A422c392d3a120b57b617c6b71361d534c73dcd8df3e6078cede5bfdb92a4e7c6
 description: 'Found: standards job job-20261207T004059.141Z-98 (STD-634): the old session standards-04f015-STD-634-fix was idle 409 min, so the job ''starts a new one with a handoff'', but then sent the prompt to the same session name and failed with ''session standards-04f015-STD-634-fix has ended''. Check: lotar agent logs job-20261207T004059.141Z-98 (in ~/Development/standards). Done when: a job whose earlier session is too old starts a fresh session (new name or replaced ended one) and its prompt is delivered.'
 tags:
 - health
@@ -17,3 +19,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T00:47:28.566553+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T00:47:30.657508+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A422c392d3a120b57b617c6b71361d534c73dcd8df3e6078cede5bfdb92a4e7c6

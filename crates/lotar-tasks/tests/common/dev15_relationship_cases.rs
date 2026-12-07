@@ -886,6 +886,26 @@ fn strict_graph_distinguishes_missing_deleted_and_corrupt() {
 /// A manual automation run read every ticket again per ticket with
 /// prerequisites (DEV-1117): with the memo open, once, and again only after
 /// this thread wrote a task.
+/// Many task files parse on several threads (DEV-1119), each result in its
+/// file's place, an unreadable one `None`.
+#[test]
+fn parse_tasks_keeps_each_result_in_its_place() {
+    let unparsed: Vec<(String, usize, Vec<u8>)> = (0..300)
+        .map(|n| {
+            let yaml = if n % 7 == 0 { "title: [unclosed".to_string() } else { format!("title: Task {n}\nstatus: Todo\ncreated: 2026-01-01T00:00:00Z\n") };
+            (format!("AA-{n}"), 0, yaml.into_bytes())
+        })
+        .collect();
+    let parsed = parse_tasks(&unparsed);
+    assert_eq!(parsed.len(), unparsed.len());
+    for (n, task) in parsed.iter().enumerate() {
+        match task {
+            Some(task) => assert_eq!(task.title, format!("Task {n}")),
+            None => assert_eq!(n % 7, 0, "task {n} parses"),
+        }
+    }
+}
+
 #[test]
 fn dependency_memo_reads_the_inventory_once_until_a_task_is_written() {
     let f = Fixture::new();

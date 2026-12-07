@@ -1087,7 +1087,8 @@ impl AutomationService {
                 let (file, _) = load_effective_automation(&tasks_dir, Some(&project), None)?;
                 cache.insert(project.clone(), (config, file));
             }
-            let (config, file) = cache.get(&project).expect("cached above").clone();
+            // Borrowed: a clone per task was a tenth of a dry run (DEV-1119).
+            let (config, file) = cache.get(&project).expect("cached above");
             for (index, rule) in file.automation.rules().iter().enumerate() {
                 if rule.on.manual.is_none() && rule.on.unblocked.is_none() {
                     continue;
@@ -1107,7 +1108,7 @@ impl AutomationService {
                     continue;
                 };
                 let changes = ChangeSet::empty(&task);
-                if !matches_rule(rule, &task, &changes, MatchMode::Current, &config, &active_sprints) {
+                if !matches_rule(rule, &task, &changes, MatchMode::Current, config, &active_sprints) {
                     continue;
                 }
                 let key = rule_identity(rule, index);
@@ -1115,7 +1116,7 @@ impl AutomationService {
                     continue;
                 }
                 let mut preview = PreviewContext::new(&task);
-                let actions = describe_action(action, &task, AutomationEvent::Manual, &config, &mut preview);
+                let actions = describe_action(action, &task, AutomationEvent::Manual, config, &mut preview);
                 let mut entry = ManualRunEntry {
                     rule: name.clone(),
                     task: task.id.clone(),
@@ -1133,7 +1134,7 @@ impl AutomationService {
                         rule: name.clone(),
                         vars: Vec::new(),
                     };
-                    match apply_action(storage, &task, &config, action, &context) {
+                    match apply_action(storage, &task, config, action, &context) {
                         Ok(note) => {
                             entry.warnings.extend(note);
                             changed = true;
@@ -1144,7 +1145,7 @@ impl AutomationService {
                 }
                 entries.push(entry);
             }
-            entries.extend(Self::run_unblocked(storage, &task, changed, &config, &file, &wanted, dry_run));
+            entries.extend(Self::run_unblocked(storage, &task, changed, config, file, &wanted, dry_run));
             if wanted.is_empty() || wanted.iter().any(|name| name == EPIC_CLOSE) {
                 found.insert(EPIC_CLOSE.into());
                 entries.extend(Self::run_epic_close(storage, &task, changed, dry_run));
@@ -1237,7 +1238,8 @@ impl AutomationService {
         if held {
             return entries;
         }
-        let by = prerequisites_of(storage, task);
+        // Read for the first rule that matches: most match no ticket (DEV-1119).
+        let mut by = None;
         let active_sprints = compute_active_sprint_ids(storage);
         for (index, rule) in file.automation.rules().iter().enumerate() {
             let Some(action) = rule.on.unblocked.as_ref() else {
@@ -1254,8 +1256,9 @@ impl AutomationService {
             if !dry_run && !cooldown_allows(rule, &key, &task.id, &tasks_dir) {
                 continue;
             }
+            let by = by.get_or_insert_with(|| prerequisites_of(storage, task));
             let mut preview = PreviewContext::new(task);
-            preview.tmpl = std::mem::take(&mut preview.tmpl).with_unblocked(&by);
+            preview.tmpl = std::mem::take(&mut preview.tmpl).with_unblocked(by);
             let actions = describe_action(action, task, AutomationEvent::Unblocked, config, &mut preview);
             let mut entry = ManualRunEntry {
                 rule: name.clone(),

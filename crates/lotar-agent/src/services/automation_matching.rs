@@ -724,6 +724,17 @@ fn matches_assignee_placeholder_str(condition: &AutomationFieldCondition, assign
 
 // ── Value matching ──────────────────────────────────────────────────────────
 
+thread_local! {
+    /// Compiled `matches` patterns: a manual run checks every ticket against
+    /// the same few (DEV-1119).
+    static PATTERNS: std::cell::RefCell<HashMap<String, Option<Regex>>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// `pattern` compiled once per thread; `None` when it is not a valid regex.
+fn compiled(pattern: &str) -> Option<Regex> {
+    PATTERNS.with(|patterns| patterns.borrow_mut().entry(pattern.to_string()).or_insert_with(|| Regex::new(pattern).ok()).clone())
+}
+
 fn matches_value_condition(condition: &AutomationFieldCondition, value: Option<&AutomationValue>) -> bool {
     let map = condition.as_map();
     let Some(value) = value else {
@@ -775,7 +786,7 @@ fn matches_value_condition(condition: &AutomationFieldCondition, value: Option<&
         }
     }
     if let Some(pattern) = map.matches.as_ref() {
-        if let Ok(regex) = Regex::new(pattern) {
+        if let Some(regex) = compiled(pattern) {
             if !value_matches_regex(value, &regex) {
                 return false;
             }
