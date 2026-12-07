@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-07T08:51:20.234047+00:00
-modified: 2026-12-07T17:36:48.228029+00:00
+modified: 2026-12-07T18:08:48.114469+00:00
 relationships:
   related:
   - DEV-1078
@@ -58,6 +58,8 @@ description: |-
   - [ ] A hosted merge taken in a round doesn't make the next Mac merge in that round wait.
   - [ ] The hosted merge agent's Check lock note names the host, its lock and `lotar` on the host's PATH, not the Mac's port or binary; a merge whose host setup fails and runs on the Mac gets the Mac's note.
   - [ ] Tests cover the hosted merge in the shared queue and the hosted Check lock note.
+tags:
+- review-no-verdict
 history:
 - at: 2026-12-07T08:51:27.418109+00:00
   actor: claude
@@ -104,3 +106,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T18:08:48.114469+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ''
+    new: review-no-verdict

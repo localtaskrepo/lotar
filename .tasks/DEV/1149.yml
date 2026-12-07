@@ -1,11 +1,11 @@
 title: 'Web UI phone top nav: a focused link''s ring is cut off at the top'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-07T16:14:15.591261+00:00
-modified: 2026-12-07T17:32:15.653238+00:00
+modified: 2026-12-07T18:01:53.572201+00:00
 relationships:
   related:
   - DEV-1134
@@ -39,6 +39,25 @@ comments:
       result: not_run
       reason: CSS-only change, the merge runs the full suites (DEV-797)
     next: 'Review: compare the before/after screenshots'
+- date: 2026-12-07T17:53:41.129256+00:00
+  author: claude
+  text: |-
+    Review: passed. On phones a focused nav link shows its whole ring, and the row doesn't move.
+
+    - **Diff** (`5d13e8bd2`): one rule in `view/styles.css:726-737`, phone `.nav`. It gets 4 px of top padding and a −4 px top margin. Nothing else changed. Desktop (≥ 901 px) is untouched because the rule is inside the `max-width: 900px` block.
+    - **My own screenshots** (Playwright, real Tab sequence, light and dark): at 390 and 900 px, Tasks (current, with underline) and Sprints both show the ring on all four sides. At 901 px the sidebar is unchanged.
+    - **Row stays put:** at 390 and 900 px the link top is 56 px and the top bar is 98 px high, as the fix comment says. The 4 px comes out of the existing gap above the row.
+    - **Fix agent's screenshots:** I read the attached `DEV-1149-nav-focus-before-after.png`. "Before" shows the top edge missing in all four cases, "after" shows the full ring. All three "Done when" points are met.
+    - **Test:** the fix is purely visual, so before/after screenshots stand in for a failing test (owner rule).
+    - **Extra commit on the branch:** `f90b656d3` (DEV-1127) has the same code as main's `3153a61b5`; only `.tasks` differs, and those lines are already on main. On rebase it becomes empty and git drops it. Not blocking.
+    - **Checks:** `npm ci` passed. `npx prettier --check view/styles.css` passed. I stopped `lint:frontend` (vue-tsc) after 15 min: the machine load was at 116 and the check doesn't cover CSS. The merge runs it.
+    - No minor findings and no tickets filed.
+- date: 2026-12-07T18:01:53.572201+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1149` onto `main` conflicts in `.tasks/DEV/1134.yml`; lotar aborted the rebase, `agent/DEV-1149` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5df5bd8bbfebf1c71d7fc1c45807d225d48fba936da88f7d6c2560b837627032
 - attachment: DEV-1149-nav-focus-before-after.27bca8ad4bbfea9009511e25497d072b.png
@@ -105,3 +124,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T17:54:17.861233+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-07T17:54:49.351193+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui

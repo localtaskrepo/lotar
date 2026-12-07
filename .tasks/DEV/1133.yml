@@ -1,17 +1,17 @@
 title: 'Agent queue: takeover drops a retry''s fallback_limited providers (DEV-1092), so it keeps off every fallback entry'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T06:51:05.461525+00:00
-modified: 2026-12-07T17:25:50.232188+00:00
+modified: 2026-12-07T18:00:13.086825+00:00
 relationships:
   related:
   - DEV-1018
   - DEV-1092
   - DEV-963
   - DEV-993
+  - DEV-1132
 comments:
 - date: 2026-12-07T16:28:14.799552+00:00
   author: claude
@@ -59,8 +59,44 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1133` onto `main` conflicts in `.tasks/DEV/1020.yml`, `.tasks/DEV/1031.yml`, `.tasks/DEV/1132.yml`, `.tasks/DEV/1146.yml`, `.tasks/DEV/1147.yml`, `.tasks/DEV/1148.yml`; lotar aborted the rebase, `agent/DEV-1133` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-07T17:45:35.275402+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1133 is on `main` as `5b9447357`.
+
+    - Rebase conflicts came only from the stale DEV-993 copy `20d5b7210` (main has it as `927e05f74`, same code, only `.tasks` differ). Rebased just the DEV-1133 commit: `git rebase --onto main 20d5b7210`.
+    - `npm ci` ran on the rebased lockfile.
+    - CI on `294bf5de0` passed (all jobs): https://github.com/localtaskrepo/lotar/actions/runs/47879433373. Branch `merge/DEV-1133` deleted.
+    - Fast-forwarded main, folded the main checkout's `.tasks` changes into the commit, pushed `3153a61b5..5b9447357`.
+    - No rules or config changed: no `lotar trust` needed. No finding check commands to rerun.
+  report:
+    commits:
+    - hash: 5b9447357
+      what: DEV-1133 takeover keeps fallback_limited (rebased; .tasks folded in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47879433373 on 294bf5de0
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47879433373 on 294bf5de0
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47879433373 on 294bf5de0
+- date: 2026-12-07T17:58:36.409334+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 5b9447357e9b31aa5a0b0efc858f9e99d746e51f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affdc3263e401d068f5297cd7b56212923b2cbd2a769d42cdd23f85e7a5971f64
+releases:
+- 25
 description: 'Found reviewing DEV-1018: its branch persists only `fallback_not_before` in the active-job record. Main since DEV-1092 also keeps `fallback_limited` per job (`agent_job_service.rs:3215` restores it as an empty list on takeover). With the list lost, `FallbackKeptOff::of` (`agent_queue_service.rs:2441`) turns a future `fallback_not_before` into `All`: a taken-over retry keeps off every fallback entry, not only the one whose limit it hit. Done when `ActiveJob` persists and `adopt_orphaned_job` restores `fallback_limited` too, with a test of a taken-over retry that a second fallback entry still takes.'
 tags:
 - health
@@ -122,4 +158,37 @@ history:
     new: '@merge'
   - field: tags
     old: health, review-passed
+    new: health
+- at: 2026-12-07T17:46:07.282525+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-07T17:58:30.543761+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T17:58:44.183123+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T17:58:55.926480+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T18:00:09.884656+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T18:00:13.086825+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
     new: health

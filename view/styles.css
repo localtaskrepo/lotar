@@ -727,8 +727,10 @@ main.container {
 		flex: 1 0 100%;
 		flex-direction: row;
 		gap: var(--space-1);
-		margin-inline: calc(-1 * var(--space-3));
-		padding: 0 var(--space-3) var(--space-1);
+		/* The scroll box clips at its padding edge: the top padding keeps the
+		   4px focus ring visible, the negative margin keeps the row in place. */
+		margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-3)) 0;
+		padding: var(--space-1) var(--space-3);
 		overflow-x: auto;
 		scrollbar-width: thin;
 		-webkit-overflow-scrolling: touch;
