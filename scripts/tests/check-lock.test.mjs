@@ -2,7 +2,7 @@
 // (DEV-1053), a run under it doesn't wait again, filtered Vitest runs don't take it.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createServer } from 'node:net';
+import { createConnection, createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -142,6 +142,38 @@ test('places read as ordinals', () => {
         '23rd',
         '111th',
     ]);
+});
+
+// lotar's queue worker connects and drops the stream without reading (DEV-1076); the holder's answer then meets a
+// reset, which killed the whole npm test or smoke run holding the lock (DEV-1130).
+test('a probe that resets its connection leaves the holder running', async (t) => {
+    const port = await freePort();
+    const release = await acquireCheckLock({ label: 'holder', port, queueDir: queueDir(t), env: {}, log: () => {} });
+    try {
+        await new Promise((resolve, reject) => {
+            const probe = createConnection({ port, host: '127.0.0.1' }, () => {
+                probe.resetAndDestroy();
+                resolve();
+            });
+            probe.once('error', reject);
+        });
+        await sleep(100);
+        const logs = [];
+        await assert.rejects(
+            acquireCheckLock({
+                label: 'waiter',
+                port,
+                queueDir: queueDir(t),
+                env: {},
+                log: (line) => logs.push(line),
+                maxWaitMs: 0,
+            }),
+            /stayed held/,
+        );
+        assert.match(logs[0] ?? '', /held by holder in /);
+    } finally {
+        await release();
+    }
 });
 
 test('a run under a holder does not wait for the lock again', async (t) => {

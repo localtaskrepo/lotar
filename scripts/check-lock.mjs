@@ -99,7 +99,9 @@ export function inLine(place) {
 /** @returns {Promise<{ server: import('node:net').Server } | { busy: true } | { error: Error }>} */
 function listen(port, line) {
     return new Promise((resolve) => {
-        const server = createServer((socket) => socket.end(`${line}\n`));
+        // A probe that drops its connection unread (lotar's queue worker) resets it: ignored, else it ends the
+        // run that holds the lock (DEV-1130).
+        const server = createServer((socket) => socket.on('error', () => {}).end(`${line}\n`));
         server.once('error', (/** @type {NodeJS.ErrnoException} */ error) =>
             resolve(error.code === 'EADDRINUSE' ? { busy: true } : { error }),
         );

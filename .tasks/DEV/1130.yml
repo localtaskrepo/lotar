@@ -1,0 +1,30 @@
+title: 'Check lock holder crashes with ECONNRESET when a waiter drops its probe: npm test and smoke die after taking the lock'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: claude
+created: 2026-12-07T02:25:36.245167+00:00
+modified: 2026-12-07T02:25:38.094946+00:00
+relationships:
+  related:
+  - DEV-1059
+  - DEV-1076
+  - DEV-1107
+description: |-
+  ## Found
+  Releasing v0.16.10 (DEV-1107), `npm test` and `npm run smoke` both died right after "Took the check lock" with an unhandled `Error: read ECONNRESET` on a Socket. DEV-1059's `npm run test:ui:agent` died the same way after 49 min in line.
+
+  `scripts/check-lock.mjs` `listen()` answers each connection with `socket.end(line)` and has no `error` handler on the accepted socket. lotar's queue worker (`taken_on` in `crates/lotar-agent/src/services/agent_job_service/check_lock.rs`, DEV-1076) connects to the port and drops the stream without reading, so the holder's write meets a reset; Node raises it as an uncaught error and the whole test run exits.
+
+  ## Fix
+  Ignore errors on the holder's accepted sockets: a probe that goes away changes nothing about the lock. Test: a probe that resets its connection leaves the holder alive and still answering.
+
+  ## Done when
+  `node --test scripts/tests/check-lock.test.mjs` passes with the new test (which fails without the fix), and a full `npm test` and `npm run smoke` run to the end while merges queue.
+history:
+- at: 2026-12-07T02:25:38.094946+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1059","DEV-1076","DEV-1107"]}'
