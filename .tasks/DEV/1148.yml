@@ -1,11 +1,10 @@
 title: Hub add-code-reference dialog suggests and previews files from the server folder's repo
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T14:05:25.223991+00:00
-modified: 2026-12-07T20:12:36.344736+00:00
+modified: 2026-12-07T20:55:59.414346+00:00
 relationships:
   depends_on:
   - DEV-1147
@@ -136,9 +135,21 @@ comments:
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47891632809 on 9346bea31785; clean rebase to 042ae8468
     - command: git push (pre-push hook)
       result: passed
+- date: 2026-12-07T20:54:44.855885+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 820744e00ee438dfcdc35a708b79b95a3017ae14
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13f64593881b20e97f549ad873c1403940321f24db15ce9b77b160a076bf2d6a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98f9bada7d64966d3db2f17b39be390f03f158d2c556f36216401ca18265cbe0
+releases:
+- 25
 description: |-
   In a hub, the add-reference dialog of an external ticket suggests file paths and previews code lines from the server's own repository, not the ticket's.
 
@@ -152,7 +163,6 @@ description: |-
   - [ ] A test with the same path in two repos covers both calls.
 tags:
 - web-ui
-- live-pending
 history:
 - at: 2026-12-07T14:05:48.986096+00:00
   actor: claude
@@ -249,3 +259,25 @@ history:
   - field: tags
     old: web-ui
     new: web-ui, live-pending
+- at: 2026-12-07T20:54:30.362550+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T20:55:19.303165+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T20:55:54.419111+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T20:55:59.414346+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, live-pending
+    new: web-ui

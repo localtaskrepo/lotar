@@ -1,0 +1,30 @@
+title: Release version bump relies on CI's Quality Assurance run, not local lint, test and smoke
+status: Todo
+priority: High
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T21:49:05.333061+00:00
+modified: 2026-12-07T21:49:06.310479+00:00
+relationships:
+  related:
+  - DEV-1132
+description: |-
+  Owner 2026-12-07, picker "CI only (Recommended)": releases skip the full local quality gates for the version bump.
+
+  Why: v0.16.11 (DEV-1132) spent 90 minutes on local checks under machine load 50-60. Lint took 29 min and npm test 61 min, of which 37 min was compiling and 2 min 42 s the 2,994 tests. Smoke then waited for the check lock. CI's Quality Assurance run did the same for 820744e00's successor in ~7 min, and the release already waits for it (Pre-Release Checklist step 4, release skill step 3). CI's smoke_tests job runs when Rust changes.
+
+  Done when: docs/release-guide.md Pre-Release Checklist step 2 and .github/skills/release/SKILL.md step 2 replace 'npm run lint / npm test / npm run smoke' with a quick local check (cargo check or build so Cargo.lock updates) and say CI's Quality Assurance run, including smoke_tests, is the gate. Confirm the QA workflow runs smoke and the full Rust suite for a Cargo.toml-only commit (its path filters); if not, make it.
+tags:
+- release
+history:
+- at: 2026-12-07T21:49:05.950517+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T21:49:06.310479+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

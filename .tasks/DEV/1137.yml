@@ -1,17 +1,18 @@
 title: A merge job sent to the agent host waits for the Mac's check lock and is told the Mac's lotar path
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T08:51:20.234047+00:00
-modified: 2026-12-07T20:45:05.103267+00:00
+modified: 2026-12-07T21:26:20.552323+00:00
 relationships:
   related:
   - DEV-1078
   - DEV-1076
   - DEV-1020
   - DEV-1079
+  - DEV-1150
+  - DEV-1132
 comments:
 - date: 2026-12-07T17:35:35.917269+00:00
   author: claude
@@ -129,9 +130,45 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47912467539'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T20:51:21.236315+00:00
+  author: claude
+  text: |-
+    Merged into `main` as `eba4007eb`; not pushed: the main checkout has uncommitted changes that aren't mine.
+
+    - LoTaR rebased, ran the checks on CI (all passed, run 47912467539) and fast-forwarded `main`; I redid none of that.
+    - New `.tasks` changes (`DEV/1096.yml`, `DEV/1137.yml`) appeared after LoTaR's amend; amended them in: `1743bb9db` → `eba4007eb`.
+    - Not pushed: `Cargo.toml` and `Cargo.lock` are modified in the main checkout (workspace version `0.16.10` → `0.16.11`, likely a release in progress). The push needs a clean checkout, so `eba4007eb` waits for whoever owns that bump.
+    - Trust: not needed, the merge changes no rules or config files.
+  report:
+    commits:
+    - hash: eba4007eb
+      what: DEV-1137 merged into main (pending .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 5014ac5cd https://github.com/localtaskrepo/lotar/actions/runs/47912467539
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI on 5014ac5cd https://github.com/localtaskrepo/lotar/actions/runs/47912467539
+    - command: npm run -s smoke
+      result: passed
+      reason: CI on 5014ac5cd https://github.com/localtaskrepo/lotar/actions/runs/47912467539
+    next: Push main once the uncommitted Cargo version bump in the main checkout is committed or gone
+- date: 2026-12-07T21:24:06.970344+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: eba4007eba7cf7c520c430f63689ec0af937496e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bbe540bcd2749d3607b4bf044a3d6fa7dd47d41c334a9cb6ac7412f10f5df10
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afccd172bddf841e820f360202dac3fa16ec623a5b232daa55f707192c65a14f3
+releases:
+- 25
 description: |-
   Found reviewing DEV-1078 (owner 2026-12-05: "checks on dyson should not wait for the Mac's lock").
 
@@ -147,8 +184,6 @@ description: |-
   - [ ] A hosted merge taken in a round doesn't make the next Mac merge in that round wait.
   - [ ] The hosted merge agent's Check lock note names the host, its lock and `lotar` on the host's PATH, not the Mac's port or binary; a merge whose host setup fails and runs on the Mac gets the Mac's note.
   - [ ] Tests cover the hosted merge in the shared queue and the hosted Check lock note.
-tags:
-- review-returned
 history:
 - at: 2026-12-07T08:51:27.418109+00:00
   actor: claude
@@ -259,3 +294,41 @@ history:
   - field: tags
     old: review-returned, review-passed
     new: review-returned
+- at: 2026-12-07T20:51:58.210477+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending
+- at: 2026-12-07T21:14:43.550588+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1150"]}'
+- at: 2026-12-07T21:23:54.829360+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T21:24:20.149783+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T21:24:36.969048+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T21:26:16.791862+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T21:26:20.552323+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''

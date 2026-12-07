@@ -1,11 +1,10 @@
 title: 'Repo health 2026-12-07: Commits only on this Mac: branches and 4 more'
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-07T19:21:01.430197+00:00
-modified: 2026-12-07T20:39:59.460125+00:00
+modified: 2026-12-07T21:18:10.899955+00:00
 relationships:
   related:
   - DEV-1031
@@ -14,6 +13,27 @@ relationships:
   - DEV-1145
   - DEV-636
   - DEV-976
+  - DEV-1077
+  - DEV-1137
+  - DEV-633
+comments:
+- date: 2026-12-07T21:14:34.209036+00:00
+  author: claude
+  text: |-
+    Fixed with no file changes. All 5 findings are gone; the only one left is main's DEV-1137 commit, and the merge job is still landing it.
+
+    - `agent/DEV-636`: a stale pre-rebase copy of DEV-633 (`bb7cc8371`). Its code and ticket edits are on main as `9c10760fa`. I archived it to `refs/archive/DEV-636/...` and deleted the branch.
+    - DEV-976: DEV-1077 (`9aea17a6a`) replaced the branch's work. I archived `f14c00069` to `refs/archive/DEV-976/...` and removed its worktree and branch.
+    - main: the 1 commit is DEV-1137 (`eba4007eb`). It's in Merging with @merge, which pushes when it finishes. I left it alone.
+    - DEV-1031 is Reviewing and DEV-1096 now has an open question, so both have moved on.
+    - DEV-1145 was already in the inbox as INBOX-2991 (`repos.ts --inbox DEV-1145`).
+    - Why DEV-1075 didn't hold: it pushed different branches. Each time it's a new leftover branch whose commits were rebased onto main.
+    - The new run also flags `[inbox:DEV-1096]`, `[ci-red:performance.yml]` and the automation.yml drift. They're new findings, not part of this ticket.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: only main's in-flight DEV-1137 merge commit is left of this ticket's findings
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c706dc392c3e730daa7f738a2d78ab3b9d2879983c6ec104822d8569ff92a62
 description: |-
@@ -87,3 +107,16 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c706dc392c3e730daa7f738a2d78ab3b9d2879983c6ec104822d8569ff92a62
+- at: 2026-12-07T21:14:43.559552+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1077","DEV-1137","DEV-633"]}'
+- at: 2026-12-07T21:18:10.899955+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

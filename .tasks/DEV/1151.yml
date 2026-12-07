@@ -1,0 +1,27 @@
+title: 'Performance Budgets red: perf-runner doesn''t expect the automation_run_x600 budget'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T21:44:50.812683+00:00
+modified: 2026-12-07T21:44:51.824663+00:00
+relationships:
+  related:
+  - DEV-400
+description: 'Found: the weekly performance.yml run 47905065082 on main (33506aa8b, 2026-12-07) fails with exit 3: all 19 tests pass and every budget is OK, but scripts/perf-runner.mjs reports ''unexpected budget label automation_run_x600'' (added by DEV-400 df85817c in performance_test, never added to perf-runner''s EXPECTED_BUDGETS). Check: gh run list -R localtaskrepo/lotar -b main -w performance.yml. Done when: automation_run_x600 is in the expected set and a workflow_dispatch run of performance.yml is green.'
+tags:
+- health
+custom_fields:
+  finding: ci-red:.github/workflows/performance.yml
+history:
+- at: 2026-12-07T21:44:51.465605+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-400"]}'
+- at: 2026-12-07T21:44:51.824663+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
