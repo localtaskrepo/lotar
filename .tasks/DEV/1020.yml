@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-03T10:40:41.769043+00:00
-modified: 2026-12-07T16:23:28.264798+00:00
+modified: 2026-12-07T17:07:32.817623+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -159,6 +159,34 @@ comments:
     - Reran: `cargo build --bin lotar`, then `cargo nextest run -p lotar-agent -p lotar-lib -E 'test(unpark_moves_the_parked_job_to_the_queue) | test(/dev1020|dev963/)'`: 7 of 7 passed. `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings` and `rustfmt --check` on both files passed
     - Not rerun: the full suites (the merge runs them)
     - No minor findings, no tickets filed
+- date: 2026-12-07T17:07:14.338294+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1020` is in `main`.
+
+    - Rebased `agent/DEV-1020` onto `main` (`d0e8350ecd2d`): `3283779a6d81`
+    - Waited 10 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `3283779a6d81`: https://github.com/localtaskrepo/lotar/actions/runs/47866888124
+    - Fast-forwarded `main` to `3283779a6d81`
+    - Amended the pending `.tasks` changes into the merged commit: `2e35387370b0`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[provider-hold:dependency-drops-fallback-deadline]`
+  report:
+    commits:
+    - hash: 2e3538737
+      what: 'DEV-1020 Agent queue: unblocking a dependency loses the fallback retry deadline'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47866888124'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47866888124'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47866888124'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e82077e7bb1a4366a2a280b937882a1c3eecedc0af750bfcf60c98777e3b29
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed8c1b065d9010a42215d9378225947ba8e5761dba3967d5bcf0b52cdc37d32e
@@ -166,7 +194,7 @@ references:
 description: A DEV-963 retry that reaches dispatch before the fallback provider resets can be parked if a dependency is open. `prerequisites_allow_start` parks the full entry, but `crates/lotar-agent/src/services/agent_queue_service.rs:572` rebuilds it from `request()` when the dependency closes, dropping `fallback_not_before`. If the usual provider is held again at that point, the retry can run on the fallback before its reset. Found by code review of `07e30bd8b`. Preserve the fallback deadline when unparking, and cover requeue through a dependency closing while the usual provider is held.
 tags:
 - health
-- review-returned
+- live-pending
 custom_fields:
   finding: provider-hold:dependency-drops-fallback-deadline
 history:
@@ -352,3 +380,9 @@ history:
   - field: tags
     old: health, review-returned, review-passed
     new: health, review-returned
+- at: 2026-12-07T17:07:32.817623+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, live-pending
