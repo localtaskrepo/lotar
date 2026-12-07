@@ -5,11 +5,12 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.711139+00:00
-modified: 2026-11-24T18:57:03.641531+00:00
+modified: 2026-12-07T00:37:12.173038+00:00
 relationships:
   related:
   - DEV-230
   - DEV-825
+  - DEV-1127
 comments:
 - date: 2026-09-06T11:21:52.630479+00:00
   text: 'Backlog reconciliation: Remains Todo for a general AND/OR/NOT custom-query language with defined precedence/grouping. Current repeated key/value filters and automation conditions are not equivalent. DEV-57 and DEV-75 cover current query parity/basic documented predicates; preserve this broader feature as a separate scope.'
@@ -92,3 +93,8 @@ history:
   - field: relationships
     old: '{"related":["DEV-230"]}'
     new: '{"related":["DEV-230","DEV-825"]}'
+- at: 2026-12-07T00:37:12.173038+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1127"]}'

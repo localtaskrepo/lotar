@@ -1,0 +1,19 @@
+title: 'A t3 job that starts a new session with a handoff fails: ''Could not send the prompt to the session <name>: session <name> has ended'''
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T00:46:07.270340+00:00
+modified: 2026-12-07T00:46:09.389611+00:00
+description: 'Found: standards job job-20261207T004059.141Z-98 (STD-634): the old session standards-04f015-STD-634-fix was idle 409 min, so the job ''starts a new one with a handoff'', but then sent the prompt to the same session name and failed with ''session standards-04f015-STD-634-fix has ended''. Check: lotar agent logs job-20261207T004059.141Z-98 (in ~/Development/standards). Done when: a job whose earlier session is too old starts a fresh session (new name or replaced ended one) and its prompt is delivered.'
+tags:
+- health
+custom_fields:
+  finding: agent:t3-handoff-session-ended
+history:
+- at: 2026-12-07T00:46:09.389611+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

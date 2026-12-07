@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:24:32.577422+00:00
-modified: 2026-12-07T00:27:36.686914+00:00
+modified: 2026-12-07T00:39:03.612317+00:00
 relationships:
+  blocks:
+  - DEV-1126
   related:
   - DEV-1117
   - DEV-1125
@@ -144,3 +146,8 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-07T00:39:03.612317+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1126"]}'

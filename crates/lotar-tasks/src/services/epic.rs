@@ -55,17 +55,26 @@ impl ConfigCache {
 
 /// The child `raw` names: its current ID, title and status, or `None` when
 /// it is missing, deleted or unreadable.
-fn child_status(storage: &Storage, raw: &str, configs: &mut ConfigCache) -> Option<ChildStatusDTO> {
+///
+/// A child is read from `listed` when the scan found it there, so listing
+/// epics does not walk the project folders again per child (DEV-1125).
+fn child_status(storage: &Storage, raw: &str, listed: &Listing, configs: &mut ConfigCache) -> Option<ChildStatusDTO> {
     if let Some(reference) = crate::services::external_tasks::canonical(raw) {
         return Some(external_child(&storage.root_path, &reference));
     }
     let id = crate::storage::moves::follow(&storage.root_path, raw).ok()?.unwrap_or_else(|| raw.to_string());
     let parsed = TaskId::parse(&id).ok()?;
-    let task = storage.get(&id, &parsed.project)?;
+    let (task, root) = match listed.get(&parsed.canonical()) {
+        Some(Some((task, root))) => (task.clone(), root.clone()),
+        _ => {
+            let task = storage.get(&id, &parsed.project)?;
+            let root = storage.resolve_task_location(&id).map(|location| location.root.clone()).unwrap_or_else(|_| storage.root_path.clone());
+            (task, root)
+        }
+    };
     if task.deleted_at.is_some() || task.moved_to.is_some() {
         return None;
     }
-    let root = storage.resolve_task_location(&id).map(|location| location.root.clone()).unwrap_or_else(|_| storage.root_path.clone());
     let config = configs.get(root, &parsed.project);
     let done =
         crate::services::completion::effective_done_statuses(config).contains(&task.status.as_str().to_ascii_lowercase()) || is_wont_do(task.status.as_str());
@@ -91,29 +100,45 @@ fn external_child(local_root: &std::path::Path, reference: &str) -> ChildStatusD
     }
 }
 
+/// The scanned tasks by canonical ID, with the tasks root each was read
+/// from; `None` for an ID found in more than one place, which the child
+/// lookup then resolves (and reports) as before.
+type Listing = HashMap<String, Option<(crate::storage::task::Task, PathBuf)>>;
+
 /// Tasks by the parent their own `parent` names (its current, canonical
-/// ID), read in one scan; the parse cache makes it cheap in the server.
-fn parent_index(storage: &Storage) -> HashMap<String, Vec<String>> {
+/// ID), and every task the scan read, in one scan; the parse cache makes it
+/// cheap in the server.
+fn scan(storage: &Storage) -> (HashMap<String, Vec<String>>, Listing) {
     let mut index: HashMap<String, Vec<String>> = HashMap::new();
-    for (id, task, _) in storage.search_located(&crate::storage::TaskFilter::default()) {
-        let Some(parent) = task.relationships.parent.as_deref().filter(|_| task.moved_to.is_none()) else {
-            continue;
-        };
-        let parent = crate::storage::moves::follow(&storage.root_path, parent).ok().flatten().unwrap_or_else(|| parent.to_string());
-        if let Ok(parsed) = TaskId::parse(&parent) {
-            index.entry(parsed.canonical()).or_default().push(id);
+    let mut listed = Listing::new();
+    for (id, task, root) in storage.search_located(&crate::storage::TaskFilter::default()) {
+        let parent = task
+            .relationships
+            .parent
+            .as_deref()
+            .filter(|_| task.moved_to.is_none())
+            .map(|parent| crate::storage::moves::follow(&storage.root_path, parent).ok().flatten().unwrap_or_else(|| parent.to_string()));
+        if let Some(parsed) = parent.and_then(|parent| TaskId::parse(&parent).ok()) {
+            index.entry(parsed.canonical()).or_default().push(id.clone());
         }
+        let key = TaskId::parse(&id).map(|parsed| parsed.canonical()).unwrap_or(id);
+        listed.entry(key).and_modify(|entry| *entry = None).or_insert(Some((task, root)));
     }
-    index
+    (index, listed)
 }
 
 /// The children `children` names, and how many are finished; `None` without
 /// (readable) children.
-fn child_progress<'a>(storage: &Storage, children: impl IntoIterator<Item = &'a str>, configs: &mut ConfigCache) -> Option<ChildProgressDTO> {
+fn child_progress<'a>(
+    storage: &Storage,
+    children: impl IntoIterator<Item = &'a str>,
+    scanned: &Listing,
+    configs: &mut ConfigCache,
+) -> Option<ChildProgressDTO> {
     let mut seen: Vec<String> = Vec::new();
     let mut listed = Vec::new();
     for raw in children {
-        let Some(child) = child_status(storage, raw, configs) else {
+        let Some(child) = child_status(storage, raw, scanned, configs) else {
             continue;
         };
         if seen.contains(&child.id) {
@@ -132,7 +157,7 @@ fn child_progress<'a>(storage: &Storage, children: impl IntoIterator<Item = &'a 
 /// list or naming it as their `parent`.
 pub fn attach_progress<'a>(storage: &Storage, tasks: impl IntoIterator<Item = &'a mut TaskDTO>) {
     let mut configs = ConfigCache::default();
-    let named_parent = parent_index(storage);
+    let (named_parent, listed) = scan(storage);
     for task in tasks {
         let by_parent = named_parent.get(&task.id).map(Vec::as_slice).unwrap_or_default();
         if task.relationships.children.is_empty() && by_parent.is_empty() {
@@ -141,7 +166,7 @@ pub fn attach_progress<'a>(storage: &Storage, tasks: impl IntoIterator<Item = &'
         let own_id = task.id.clone();
         let children =
             task.relationships.children.iter().chain(by_parent).map(String::as_str).filter(|child| !crate::storage::identity::aliases_match(child, &own_id));
-        task.child_progress = child_progress(storage, children, &mut configs);
+        task.child_progress = child_progress(storage, children, &listed, &mut configs);
     }
 }
 

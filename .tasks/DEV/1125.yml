@@ -1,15 +1,20 @@
 title: 'Listing epics walks the project dir twice per child: 0.3 s of lotar list''s 0.4 s on the DEV backlog'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-07T00:20:59.448756+00:00
-modified: 2026-12-07T00:30:32.305883+00:00
+modified: 2026-12-07T00:39:04.144619+00:00
 relationships:
+  blocks:
+  - DEV-1127
   related:
   - DEV-1119
   - DEV-255
+  - DEV-1127
+  - DEV-1063
+  - DEV-1126
 comments:
 - date: 2026-12-07T00:30:20.316947+00:00
   author: claude
@@ -39,6 +44,19 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review, then merge
+- date: 2026-12-07T00:37:23.800913+00:00
+  author: claude
+  text: |-
+    Review: passed. Epic progress reads each child from the scan it already makes; `lotar list` output is unchanged and it runs about twice as fast.
+
+    - Read: commit `045ed6d47` (only `crates/lotar-tasks/src/services/epic.rs`), the ticket, DEV-1119 and DEV-255, and how `Storage::get`, `identity::resolve`, `search_located` and `layout::find` look tasks up. No other commits to this file on main since DEV-1063.
+    - `npm ci`: passed.
+    - `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1061|dev1063|epic|relationship|parent|child/)'`: 63 passed. The epic filter across the workspace: 14 passed. `npm run lint`: passed.
+    - `lotar list --format json --page-size 5000 --include-deleted` on the main checkout's backlog (includes an epic with 31 children): byte-identical between the installed 0.16.9 and this build.
+    - Timing, 5 runs of `lotar list` in the main checkout: 2.15 s with the installed build, 1.04 s with the release build of this branch.
+    - Lookups that differ from before still use the old code: children the scan doesn't read (deleted, archived), IDs given as aliases or moved, and IDs found in more than one workspace root.
+    - Minor, filed as [DEV-1127](https://lotar.pyxzl.net/task/DEV-1127): when one project stores the same task number twice, the epic now counts that child from the first file. Before, the lookup refused that ID and left the child out. The `Listing` doc comment says such duplicates use the old lookup, but that is true only across workspace roots.
+    - No regression test was added. This is a speed fix with the same behavior, and the existing epic tests cover that behavior.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A149f3ccc1f2812a1e5ae0e8caed8c6152f5d341e2206704da3d440ba0ceceaa1
 description: 'Found (DEV-1119 profile): `epic::child_status` resolves each child with `identity::resolve` and `Storage::get`, and both walk the project directory through `layout::find` (readdir + stat). It costs ~300 ms of main-thread time in `lotar list` and `lotar automation run --dry-run`, the same kind of per-result relocation DEV-255 fixed for listing. Check: `xctrace record --template ''Time Profiler'' --launch -- lotar list` in the lotar checkout, time under `child_status`. Done: child status reads the children from one listing (or one located read each), and `lotar list` time drops.'
@@ -81,3 +99,66 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T00:37:11.176745+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1127"]}'
+- at: 2026-12-07T00:37:23.800913+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:37:24.363649+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1063","DEV-1126"]}'
+- at: 2026-12-07T00:37:24.979812+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-07T00:37:34.223136+00:00
+  actor: claude
+  changes:
+  - field: comment#2
+    old: |-
+      Review: passed. Epic progress reads each child from the scan it already makes; `lotar list` output is unchanged and it runs about twice as fast.
+
+      - Read: commit `045ed6d47` (only `crates/lotar-tasks/src/services/epic.rs`), the ticket, DEV-1119 and DEV-255, and how `Storage::get`, `identity::resolve`, `search_located` and `layout::find` look tasks up. No other commits to this file on main since DEV-1063.
+      - `npm ci`: passed.
+      - `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1061|dev1063|epic|relationship|parent|child/)'`: 63 passed. The epic filter across the workspace: 14 passed. `npm run lint`: passed.
+      - `lotar list --format json --page-size 5000 --include-deleted` on the main checkout's backlog (includes an epic with 31 children): byte-identical between the installed 0.16.9 and this build.
+      - Timing, 5 runs of `lotar list` in the main checkout: 2.15 s with the installed build, 1.04 s with the release build of this branch.
+      - Lookups that differ from before still use the old code: children the scan doesn't read (deleted, archived), IDs given as aliases or moved, and IDs found in more than one workspace root.
+      - Minor, filed as [DEV-1126](https://lotar.pyxzl.net/task/DEV-1126): when one project stores the same task number twice, the epic now counts that child from the first file. Before, the lookup refused that ID and left the child out. The `Listing` doc comment says such duplicates use the old lookup, but that is true only across workspace roots.
+      - No regression test was added. This is a speed fix with the same behavior, and the existing epic tests cover that behavior.
+    new: |-
+      Review: passed. Epic progress reads each child from the scan it already makes; `lotar list` output is unchanged and it runs about twice as fast.
+
+      - Read: commit `045ed6d47` (only `crates/lotar-tasks/src/services/epic.rs`), the ticket, DEV-1119 and DEV-255, and how `Storage::get`, `identity::resolve`, `search_located` and `layout::find` look tasks up. No other commits to this file on main since DEV-1063.
+      - `npm ci`: passed.
+      - `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1061|dev1063|epic|relationship|parent|child/)'`: 63 passed. The epic filter across the workspace: 14 passed. `npm run lint`: passed.
+      - `lotar list --format json --page-size 5000 --include-deleted` on the main checkout's backlog (includes an epic with 31 children): byte-identical between the installed 0.16.9 and this build.
+      - Timing, 5 runs of `lotar list` in the main checkout: 2.15 s with the installed build, 1.04 s with the release build of this branch.
+      - Lookups that differ from before still use the old code: children the scan doesn't read (deleted, archived), IDs given as aliases or moved, and IDs found in more than one workspace root.
+      - Minor, filed as [DEV-1127](https://lotar.pyxzl.net/task/DEV-1127): when one project stores the same task number twice, the epic now counts that child from the first file. Before, the lookup refused that ID and left the child out. The `Listing` doc comment says such duplicates use the old lookup, but that is true only across workspace roots.
+      - No regression test was added. This is a speed fix with the same behavior, and the existing epic tests cover that behavior.
+- at: 2026-12-07T00:37:42.263155+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+- at: 2026-12-07T00:39:04.144619+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1127"]}'

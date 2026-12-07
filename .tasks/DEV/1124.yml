@@ -1,11 +1,10 @@
 title: 'Help: mcp-tools.md task_update doesn''t say description history stores only a line count'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-06T23:31:56.356659+00:00
-modified: 2026-12-07T00:32:46.984381+00:00
+modified: 2026-12-07T00:41:09.285172+00:00
 relationships:
   related:
   - DEV-1028
@@ -66,6 +65,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47722146743'
+- date: 2026-12-07T00:40:06.504353+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc9955706d5e1729d497b31d8728104ed746b4d0dc223d543ff89a88f34c724f
 description: |-
@@ -78,7 +80,6 @@ description: |-
   - [ ] It says the full texts come from git through the CLI `lotar task diff` / `lotar task at` (MCP has no `task_diff`/`task_at` tool; the earlier wording named them), linking to `task.md`.
 tags:
 - small-diff
-- live-pending
 history:
 - at: 2026-12-06T23:31:58.501769+00:00
   actor: claude
@@ -171,3 +172,24 @@ history:
   - field: tags
     old: small-diff
     new: small-diff, live-pending
+- at: 2026-12-07T00:40:06.504353+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:40:10.233572+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T00:41:08.457068+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T00:41:09.285172+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff

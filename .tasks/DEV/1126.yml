@@ -1,21 +1,36 @@
 title: DEV-1119's test took the DEV-1117 test's doc comment
-status: Todo
+status: Blocked
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T00:27:15.476573+00:00
-modified: 2026-12-07T00:27:19.415036+00:00
+modified: 2026-12-07T00:39:14.260776+00:00
 relationships:
+  depends_on:
+  - DEV-1119
   related:
   - DEV-1119
   - DEV-1117
+  - DEV-1125
+comments:
+- date: 2026-12-07T00:39:04.362142+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1119's merge: the misplaced doc comment isn't on main yet.
+
+    - `parse_tasks_keeps_each_result_in_its_place` comes only from `2bbe694b6` (DEV-1119, status Merging), on `agent/DEV-1119` and `origin/merge/DEV-1119`, not on `main` (`3b1cc22f2`)
+    - On main the check `grep -n -A6 "A manual automation run read every ticket" crates/lotar-tasks/tests/common/dev15_relationship_cases.rs` already shows the comment right above the DEV-1117 test
+    - Next: once DEV-1119 lands, move lines 886-888 below the new test, right above `dependency_memo_reads_the_inventory_once_until_a_task_is_written`'s `#[test]`
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af82ecc18d442483f21c8b256bb89bca8776d75a3fffc2dcc390f4575b81d5623
 description: |-
   Found (review of DEV-1119, `f86c5f090`): `parse_tasks_keeps_each_result_in_its_place` was inserted in `crates/lotar-tasks/tests/common/dev15_relationship_cases.rs:886-891` between the DEV-1117 test's doc comment and its `#[test]`. The new test now carries both doc comments, and `dependency_memo_reads_the_inventory_once_until_a_task_is_written` (line 909) has none.
   Check: `grep -n -A6 "A manual automation run read every ticket" crates/lotar-tasks/tests/common/dev15_relationship_cases.rs`.
   Done: lines 886-888 sit above `dependency_memo_reads_the_inventory_once_until_a_task_is_written`'s `#[test]`, and the new test has only its own doc comment.
 tags:
 - health
+- waits
 custom_fields:
   finding: review:dev15-relationship-cases-doc-comment
 history:
@@ -29,3 +44,40 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T00:37:24.363928+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1125"]}'
+- at: 2026-12-07T00:38:40.811505+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T00:38:44.614359+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af82ecc18d442483f21c8b256bb89bca8776d75a3fffc2dcc390f4575b81d5623
+- at: 2026-12-07T00:39:03.612856+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1119"]}'
+- at: 2026-12-07T00:39:04.237390+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-07T00:39:04.362142+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:39:14.260776+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

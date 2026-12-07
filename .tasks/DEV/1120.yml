@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:46:43.499952+00:00
-modified: 2026-12-07T00:24:01.017328+00:00
+modified: 2026-12-07T00:39:37.194291+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-1052
 comments:
@@ -45,6 +47,38 @@ comments:
     - Read `cca59a5a0`: `taker_alive` in `crates/lotar-agent/src/services/agent_queue_service.rs` now matches start times within 5 s (`abs_diff`), either direction; no start time or unreadable start still counts as the same worker; gone pid unchanged.
     - Test `an_entry_whose_worker_pid_was_reused_is_queued_again` covers ±2 s (stays taken) and 1 h off (requeued). Reran with `cargo nextest run -p lotar-agent an_entry_whose_worker_pid_was_reused`: passed.
     - Only that file changed; no stray files. Not run: a real Linux clock step.
+- date: 2026-12-07T00:33:12.156880+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1120` is in `main`.
+
+    - Rebased `agent/DEV-1120` onto `main` (`e8e8c4167151`): `05819482b1eb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `05819482b1eb`: https://github.com/localtaskrepo/lotar/actions/runs/47722185728
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1120` onto `main` (`9d75d6949d5d`): `0e94a4c08423`
+    - The CI run passed on `05819482b1eb`, and the rebase onto `main` was clean: `0e94a4c08423` landed without a new run
+    - Fast-forwarded `main` to `0e94a4c08423`
+    - Amended the pending `.tasks` changes into the merged commit: `3b1cc22f295a`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9d75d6949
+      what: 'DEV-1124 Help: mcp-tools.md task_update doesn''t say description history stores only a line count'
+    - hash: 3b1cc22f2
+      what: 'DEV-1120 Agent queue on Linux: a wall-clock step after a worker starts makes its pid look reused'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47722185728, on `05819482b1eb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47722185728, on `05819482b1eb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47722185728, on `05819482b1eb` before a clean rebase'
+- date: 2026-12-07T00:39:37.194291+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0246d16b000ab674672da29aea0733b7ddc414d949f0a9ee769b6ecf35a2e304
 description: |-
@@ -62,6 +96,7 @@ description: |-
   - [ ] A unit test in `agent_queue_service.rs` covers 2 s off (stays taken) and an hour off (queued again).
 tags:
 - small-diff
+- live-pending
 history:
 - at: 2026-12-06T22:46:46.549267+00:00
   actor: claude
@@ -143,3 +178,22 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-07T00:33:12.156880+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:33:13.566203+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending
+- at: 2026-12-07T00:39:26.333221+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-07T00:39:37.194291+00:00
+  actor: automation
+  changes:
+  - field: comment_added
