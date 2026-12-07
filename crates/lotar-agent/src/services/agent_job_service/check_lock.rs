@@ -28,12 +28,17 @@
 //! queue of files in [`queue_dir`] that `scripts/check-lock.mjs` shares.
 //! Only the first in line tries to take its share, so a large run that
 //! waits for enough free cores goes before the smaller runs behind it.
+//!
+//! A check under `lotar agent check-lock` holds it for a limited time
+//! (DEV-1153, [`Limits`]): one that runs past `LOTAR_CHECK_LOCK_MAX` or
+//! makes no CPU progress for `LOTAR_CHECK_LOCK_STALL` is ended with its
+//! process tree, so a stalled check can't hold every merge behind it.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -51,15 +56,42 @@ const RETRY: Duration = Duration::from_millis(500);
 const HOLDER_TIMEOUT: Duration = Duration::from_secs(1);
 /// A queue entry no waiting run touched for this long belongs to a run that ended.
 const STALE: Duration = Duration::from_secs(30);
+/// How long a check may hold the lock (DEV-1153): minutes, or with `s`, `m` or `h`; `0` without a limit.
+pub(super) const MAX_ENV: &str = "LOTAR_CHECK_LOCK_MAX";
+/// How long a check may hold the lock without CPU progress, read as [`MAX_ENV`].
+pub(super) const STALL_ENV: &str = "LOTAR_CHECK_LOCK_STALL";
+/// [`MAX_ENV`] when unset: well above a full suite.
+const MAX: Duration = Duration::from_secs(90 * 60);
+/// [`STALL_ENV`] when unset.
+const STALL: Duration = Duration::from_secs(10 * 60);
+/// How often a holder looks at its check's CPU time.
+const SAMPLE: Duration = Duration::from_secs(10);
+/// The exit code of a check the lock's limits ended, as `timeout(1)`'s.
+pub(super) const ENDED: i32 = 124;
+/// How often a waiting run asks the holders again, so its log hears a stalled one.
+const RECHECK: Duration = if cfg!(test) { Duration::from_millis(100) } else { Duration::from_secs(60) };
 
 /// The held lock; dropping it frees its ports.
 pub(super) struct CheckLock {
     /// How long the run waited for it, `None` when it was free.
     pub waited: Option<Duration>,
+    /// The holder's line it answers with, without its newline.
+    holder: String,
+    line: Arc<Mutex<String>>,
     stop: Arc<AtomicBool>,
     server: Option<JoinHandle<()>>,
     /// Kept here when the listeners can't serve the holder's line.
     _listeners: Vec<TcpListener>,
+}
+
+impl CheckLock {
+    /// Answer with the holder's line and `note` after it (DEV-1153), so waiters see a stalled holder.
+    fn note(&self, note: &str) {
+        let line = if note.is_empty() { format!("{}\n", self.holder) } else { format!("{}, {note}\n", self.holder) };
+        if let Ok(mut held) = self.line.lock() {
+            *held = line;
+        }
+    }
 }
 
 impl Drop for CheckLock {
@@ -188,6 +220,7 @@ fn waiting_line(ports: Ports, cores: usize, wait: &Waiting) -> String {
             format!("Waiting for {}, held by {holder}{place}", ports.wanted(cores))
         }
         Waiting::Moved(place) => format!("Now {} in line for the machine's check lock", in_line(*place)),
+        Waiting::Holder(holder) => format!("Still waiting for the machine's check lock, held by {holder}"),
     }
 }
 
@@ -196,17 +229,18 @@ fn waiting_line(ports: Ports, cores: usize, wait: &Waiting) -> String {
 /// for the lock, runs with `HELD_ENV=1`, so the scripts it runs don't wait
 /// for it again, and lets the next run go once it ends. Under `HELD_ENV=1`
 /// it runs at once; where the port can't be opened it runs without the
-/// lock. `progress` hears the wait. The command's exit code (128 + the
-/// signal that ended it), or why it couldn't start.
+/// lock. `progress` hears the wait. A command that holds the lock past its
+/// [`Limits`] is ended (DEV-1153). The command's exit code (128 + the
+/// signal that ended it, [`ENDED`] past a limit), or why it couldn't start.
 pub(super) fn run_command(command: &[String], cores: Option<usize>, progress: impl Fn(&str)) -> Result<i32, String> {
     if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
-        return run_in(None, command);
+        return run_in(None, command, Limits::machine(), progress);
     }
     let ports = Ports::machine();
-    run_on(ports, ports.share(cores), &queue_dir(ports.port), command, progress)
+    run_on(ports, ports.share(cores), &queue_dir(ports.port), command, Limits::machine(), progress)
 }
 
-fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], progress: impl Fn(&str)) -> Result<i32, String> {
+fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], limits: Limits, progress: impl Fn(&str)) -> Result<i32, String> {
     let dir = std::env::current_dir().map(|dir| dir.display().to_string()).unwrap_or_default();
     let holder = format!("the check `{}` in {dir} (pid {}), since {}", command.join(" "), std::process::id(), jiff::Timestamp::now().strftime("%H:%M UTC"));
     let lock = match acquire(ports, cores, queue, &holder, |wait| progress(&waiting_line(ports, cores, &wait)), || false) {
@@ -222,18 +256,126 @@ fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], progress
         }
         Acquired::Cancelled => return Err("the wait for the machine's check lock was cancelled".to_string()),
     };
-    run_in(lock, command)
+    run_in(lock, command, limits, progress)
 }
 
-/// Run `command` while `_lock` is held, then free it.
-fn run_in(_lock: Option<CheckLock>, command: &[String]) -> Result<i32, String> {
+/// How long a check may hold the lock (DEV-1153): past `max`, or without
+/// CPU progress for `stall`, it is ended; `None` sets no such limit.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Limits {
+    max: Option<Duration>,
+    stall: Option<Duration>,
+    /// How often the check's CPU time is read.
+    every: Duration,
+}
+
+impl Limits {
+    /// `LOTAR_CHECK_LOCK_MAX` and `LOTAR_CHECK_LOCK_STALL`, else [`MAX`] and [`STALL`].
+    fn machine() -> Self {
+        let read = |name: &str, default: Duration| std::env::var(name).ok().and_then(|value| limit(&value)).unwrap_or(Some(default));
+        Self { max: read(MAX_ENV, MAX), stall: read(STALL_ENV, STALL), every: SAMPLE }
+    }
+}
+
+/// A limit's setting: minutes, or a number with `s`, `m` or `h`; `0` is no
+/// limit (`Some(None)`); `None` when it doesn't read as one.
+fn limit(value: &str) -> Option<Option<Duration>> {
+    let value = value.trim();
+    let (number, unit) = match value.char_indices().last()? {
+        (at, 's') => (&value[..at], 1),
+        (at, 'm') => (&value[..at], 60),
+        (at, 'h') => (&value[..at], 3600),
+        _ => (value, 60),
+    };
+    let secs: u64 = number.trim().parse().ok()?;
+    Some((secs > 0).then(|| Duration::from_secs(secs.saturating_mul(unit))))
+}
+
+/// What a check's CPU time since its last progress says.
+struct Progress {
+    /// When the check last gained [`Limits::stall`] / 100 of CPU time.
+    at: Instant,
+    at_wall: jiff::Timestamp,
+    /// Its process tree's CPU time then, in ms.
+    cpu: u64,
+}
+
+/// The CPU time of `root` and every process below it, in ms; `None` without a process list.
+fn tree_cpu(system: &mut sysinfo::System, root: u32) -> Option<u64> {
+    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing().with_cpu());
+    let mut tree = vec![sysinfo::Pid::from_u32(root)];
+    let mut found = 0;
+    while found < tree.len() {
+        let parent = tree[found];
+        found += 1;
+        tree.extend(system.processes().iter().filter(|(_, process)| process.parent() == Some(parent)).map(|(pid, _)| *pid));
+    }
+    system.process(tree[0])?;
+    Some(tree.iter().filter_map(|pid| system.process(*pid)).map(sysinfo::Process::accumulated_cpu_time).sum())
+}
+
+/// Run `command` while `lock` is held, then free it. Past `limits` the
+/// command and every process below it are killed and it exits with
+/// [`ENDED`]; the holder's line says how long it held the lock and since
+/// when it made no CPU progress, so waiters can tell (DEV-1153).
+fn run_in(lock: Option<CheckLock>, command: &[String], limits: Limits, progress: impl Fn(&str)) -> Result<i32, String> {
     let (program, args) = command.split_first().ok_or("Name the command after `--`")?;
-    let status = std::process::Command::new(program).args(args).env(HELD_ENV, "1").status().map_err(|err| format!("`{program}` could not run: {err}"))?;
+    let mut child = std::process::Command::new(program).args(args).env(HELD_ENV, "1").spawn().map_err(|err| format!("`{program}` could not run: {err}"))?;
+    let started = Instant::now();
+    let mut system = sysinfo::System::new().ok();
+    let mut last = Progress { at: started, at_wall: jiff::Timestamp::now(), cpu: 0 };
+    let status = loop {
+        let waited = Instant::now();
+        while waited.elapsed() < limits.every {
+            if let Some(status) = child.try_wait().map_err(|err| format!("`{program}` could not be waited for: {err}"))? {
+                return Ok(exit_code(status));
+            }
+            std::thread::sleep(limits.every.min(Duration::from_millis(50)));
+        }
+        let held = started.elapsed();
+        if let Some(stall) = limits.stall {
+            match system.as_mut().and_then(|system| tree_cpu(system, child.id())) {
+                // A process of the check ended and took its CPU time along.
+                Some(cpu) if cpu < last.cpu => last.cpu = cpu,
+                Some(cpu) if u128::from(cpu - last.cpu) < (stall / 100).as_millis() => {}
+                // Progress, or no process list to tell: no stall.
+                cpu => last = Progress { at: Instant::now(), at_wall: jiff::Timestamp::now(), cpu: cpu.unwrap_or(last.cpu) },
+            }
+        }
+        let idle = last.at.elapsed();
+        let since = format!("no CPU progress since {}", last.at_wall.strftime("%H:%M UTC"));
+        let reason = match (limits.max, limits.stall) {
+            (Some(max), _) if held >= max => Some(format!("it ran past {MAX_ENV} ({})", duration_text(max))),
+            (_, Some(stall)) if idle >= stall => Some(format!("{since} ({STALL_ENV}: {})", duration_text(stall))),
+            _ => None,
+        };
+        if let Some(lock) = &lock {
+            let mut notes = Vec::new();
+            if held >= Duration::from_secs(60) {
+                notes.push(format!("held {}", duration_text(held)));
+            }
+            if limits.stall.is_some_and(|stall| idle >= stall / 2) {
+                notes.push(since.clone());
+            }
+            lock.note(&notes.join(", "));
+        }
+        if let Some(reason) = reason {
+            crate::utils::git::kill_process_group(&mut child);
+            progress(&format!("Ended the check `{}` after {}, which held the machine's check lock: {reason}", command.join(" "), duration_text(held)));
+            break ENDED;
+        }
+    };
+    drop(lock);
+    Ok(status)
+}
+
+/// A finished command's exit code: 128 + the signal that ended it.
+fn exit_code(status: std::process::ExitStatus) -> i32 {
     #[cfg(unix)]
     let signal = std::os::unix::process::ExitStatusExt::signal(&status);
     #[cfg(not(unix))]
     let signal: Option<i32> = None;
-    Ok(status.code().or(signal.map(|signal| 128 + signal)).unwrap_or(1))
+    status.code().or(signal.map(|signal| 128 + signal)).unwrap_or(1)
 }
 
 /// Whom a merge job that takes `cores` of the lock (unset: all of it) and
@@ -298,6 +440,8 @@ pub(super) enum Waiting<'a> {
     Started { holder: &'a str, place: Option<usize> },
     /// The run moved up to this place in line.
     Moved(usize),
+    /// The holders answer with another line than before: a check that held it long or stalled (DEV-1153).
+    Holder(&'a str),
 }
 
 /// Take `cores` of the lock on `ports`, waiting while other runs hold too
@@ -317,6 +461,7 @@ pub(super) fn acquire(
     let started = Instant::now();
     let entry = Entry::join(queue, &line);
     let (mut told, mut asked, mut last_place) = (false, false, None);
+    let (mut named_holder, mut asked_at) = (None::<String>, Instant::now());
     loop {
         // Without a queue (its folder can't be written) a run tries the ports each time.
         let place = entry.as_ref().and_then(Entry::place);
@@ -324,7 +469,7 @@ pub(super) fn acquire(
             match take(ports, cores) {
                 Take::Held(listeners) => {
                     let waited = told.then(|| started.elapsed());
-                    return Acquired::Held(serve(listeners, format!("{line}\n"), waited));
+                    return Acquired::Held(serve(listeners, line, waited));
                 }
                 Take::Busy => {}
                 Take::Unavailable(err) => return Acquired::Unavailable(err),
@@ -340,11 +485,19 @@ pub(super) fn acquire(
             }
             let holder = named.unwrap_or_else(|| "another check run".to_string());
             waiting(Waiting::Started { holder: &holder, place });
-            told = true;
+            (told, named_holder, asked_at) = (true, Some(holder), Instant::now());
         } else if let (Some(now), Some(before)) = (place, last_place)
             && now < before
         {
             waiting(Waiting::Moved(now));
+        } else if asked_at.elapsed() >= RECHECK {
+            asked_at = Instant::now();
+            if let Some(holder) = holders(ports)
+                && named_holder.as_deref() != Some(holder.as_str())
+            {
+                waiting(Waiting::Holder(&holder));
+                named_holder = Some(holder);
+            }
         }
         last_place = place.or(last_place);
         if cancelled() {
@@ -498,19 +651,21 @@ impl Drop for Entry {
     }
 }
 
-/// Answer each connection on `listeners` with `line` until the lock is dropped.
-fn serve(listeners: Vec<TcpListener>, line: String, waited: Option<Duration>) -> CheckLock {
+/// Answer each connection on `listeners` with the holder's line until the lock is dropped.
+fn serve(listeners: Vec<TcpListener>, holder: String, waited: Option<Duration>) -> CheckLock {
     let stop = Arc::new(AtomicBool::new(false));
+    let line = Arc::new(Mutex::new(format!("{holder}\n")));
     if listeners.iter().any(|listener| listener.set_nonblocking(true).is_err()) {
-        return CheckLock { waited, stop, server: None, _listeners: listeners };
+        return CheckLock { waited, holder, line, stop, server: None, _listeners: listeners };
     }
-    let stopped = Arc::clone(&stop);
+    let (stopped, answer) = (Arc::clone(&stop), Arc::clone(&line));
     let server = std::thread::spawn(move || {
         while !stopped.load(Ordering::Relaxed) {
             let mut answered = false;
             for listener in &listeners {
                 if let Ok((mut stream, _)) = listener.accept() {
                     let _ = stream.set_nonblocking(false);
+                    let line = answer.lock().map(|line| line.clone()).unwrap_or_default();
                     let _ = stream.write_all(line.as_bytes());
                     answered = true;
                 }
@@ -520,7 +675,7 @@ fn serve(listeners: Vec<TcpListener>, line: String, waited: Option<Duration>) ->
             }
         }
     });
-    CheckLock { waited, stop, server: Some(server), _listeners: Vec::new() }
+    CheckLock { waited, holder, line, stop, server: Some(server), _listeners: Vec::new() }
 }
 
 /// The holder's line, `None` when no run holds the port or it sends none (an older smoke run).
@@ -553,7 +708,6 @@ pub(crate) fn free_test_port() -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
 
     /// The ports of a lock with `budget` cores (at most 7) that no run
     /// holds: a block of 8 picked at random below the ephemeral range, so
@@ -586,7 +740,7 @@ mod tests {
     fn started(wait: &Waiting) -> Option<String> {
         match wait {
             Waiting::Started { holder, .. } => Some(holder.to_string()),
-            Waiting::Moved(_) => None,
+            Waiting::Moved(_) | Waiting::Holder(_) => None,
         }
     }
 
@@ -640,6 +794,7 @@ mod tests {
                     let place = match wait {
                         Waiting::Started { place, .. } => place,
                         Waiting::Moved(place) => Some(place),
+                        Waiting::Holder(_) => return,
                     };
                     let _ = places_tx.send((name, place));
                 };
@@ -815,7 +970,7 @@ mod tests {
         let lines = Arc::new(Mutex::new(Vec::<String>::new()));
         let check = {
             let (queue, lines) = (queue.path().to_path_buf(), Arc::clone(&lines));
-            std::thread::spawn(move || run_on(port, port.budget, &queue, &command, |line| lines.lock().expect("lines").push(line.to_string())))
+            std::thread::spawn(move || run_on(port, port.budget, &queue, &command, NO_LIMITS, |line| lines.lock().expect("lines").push(line.to_string())))
         };
         let deadline = Instant::now() + Duration::from_secs(10);
         while lines.lock().expect("lines").is_empty() {
@@ -829,6 +984,75 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).expect("the check ran"), "held=1\n");
         assert!(lines.lock().expect("lines").iter().any(|line| line.starts_with("Took the check lock after")), "{lines:?}");
         assert!(matches!(acquire(port, port.budget, queue.path(), "next", |_| {}, || true), Acquired::Held(_)), "the check freed the lock");
+    }
+
+    const NO_LIMITS: Limits = Limits { max: None, stall: None, every: Duration::from_millis(50) };
+
+    fn sh(script: &str) -> Vec<String> {
+        vec!["sh".to_string(), "-c".to_string(), script.to_string()]
+    }
+
+    fn alive(pid: &str) -> bool {
+        std::process::Command::new("kill").args(["-0", pid.trim()]).status().is_ok_and(|status| status.success())
+    }
+
+    /// DEV-1153: a check that runs past `LOTAR_CHECK_LOCK_MAX` is ended
+    /// with the processes it started, exits non-zero and frees the lock.
+    #[test]
+    fn a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock() {
+        let (port, queue, out) = (free_port(), queue(), tempfile::tempdir().expect("out"));
+        let pid = out.path().join("pid");
+        let command = sh(&format!("sleep 60 & echo $! > '{}'; wait", pid.display()));
+        let limits = Limits { max: Some(Duration::from_secs(1)), ..NO_LIMITS };
+        let lines = Mutex::new(Vec::<String>::new());
+        let started = Instant::now();
+        let code = run_on(port, port.budget, queue.path(), &command, limits, |line| lines.lock().expect("lines").push(line.to_string()));
+        assert_eq!(code, Ok(ENDED));
+        assert!(started.elapsed() < Duration::from_secs(30), "ended at its limit, not when it finished");
+        let lines = lines.into_inner().expect("lines");
+        assert!(lines.iter().any(|line| line.contains("it ran past LOTAR_CHECK_LOCK_MAX (1 s)")), "{lines:?}");
+        assert!(!alive(&std::fs::read_to_string(&pid).expect("the check started its sleep")), "the check's child was killed too");
+        assert!(matches!(acquire(port, port.budget, queue.path(), "next", |_| {}, || true), Acquired::Held(_)), "the check freed the lock");
+    }
+
+    /// DEV-1153: a check that makes no CPU progress is named so to the runs
+    /// waiting for the lock, then ended, and the waiter takes the lock.
+    #[test]
+    fn a_stalled_check_is_named_to_its_waiters_and_ended() {
+        let (port, queue) = (free_port(), queue());
+        let limits = Limits { stall: Some(Duration::from_secs(2)), ..NO_LIMITS };
+        let check = {
+            let queue = queue.path().to_path_buf();
+            std::thread::spawn(move || run_on(port, port.budget, &queue, &sh("sleep 60"), limits, |_| {}))
+        };
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while holders(port).is_none() {
+            assert!(Instant::now() < deadline, "the check didn't take the lock");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let mut lines = Vec::new();
+        let waiter = acquire(port, port.budget, queue.path(), "next", |wait| lines.push(waiting_line(port, port.budget, &wait)), || false);
+        assert!(matches!(waiter, Acquired::Held(_)), "the waiter took the lock once the check ended");
+        assert_eq!(check.join().expect("check"), Ok(ENDED));
+        assert!(lines.iter().any(|line| line.contains("the check `sh -c sleep 60`") && line.contains("no CPU progress since")), "{lines:?}");
+    }
+
+    /// DEV-1153: a check that keeps a core busy is no stalled one.
+    #[test]
+    fn a_busy_check_runs_to_its_end() {
+        let (port, queue) = (free_port(), queue());
+        let limits = Limits { stall: Some(Duration::from_secs(1)), ..NO_LIMITS };
+        let busy = sh("end=$(($(date +%s) + 3)); while [ $(date +%s) -lt $end ]; do i=0; while [ $i -lt 1000 ]; do i=$((i + 1)); done; done; exit 5");
+        assert_eq!(run_on(port, port.budget, queue.path(), &busy, limits, |_| {}), Ok(5));
+    }
+
+    #[test]
+    fn limits_read_in_minutes_or_with_a_unit() {
+        assert_eq!(limit("90"), Some(Some(Duration::from_secs(5400))));
+        assert_eq!(limit("30s"), Some(Some(Duration::from_secs(30))));
+        assert_eq!(limit("2h"), Some(Some(Duration::from_secs(7200))));
+        assert_eq!(limit("0"), Some(None), "no limit");
+        assert_eq!(limit("soon"), None);
     }
 
     #[test]

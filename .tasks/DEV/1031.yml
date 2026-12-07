@@ -1,11 +1,10 @@
 title: 'Single instance, step 4: instance settings in its own tasks folder, shared automation rules merged with project rules'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-08T00:09:01.059459+00:00
+modified: 2026-12-08T00:26:59.135656+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -22,6 +21,7 @@ relationships:
   - DEV-1152
   - DEV-1156
   - DEV-1157
+  - DEV-1155
 comments:
 - date: 2026-12-07T15:20:04.270642+00:00
   author: claude
@@ -236,11 +236,22 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47940259368
+- date: 2026-12-08T00:25:02.741758+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: 3bfa78bfceb1558ba0013baeb57a76b4384cf3f3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd88dfa622b56c1ea692de2bc8f45c03e18137d708871ebc0f31a83a8ff46c78
 releases:
 - 21
+- 26
 description: |-
   An instance's settings should live in its own tasks folder, tracked in git, instead of in the home config (`~/.lotar`, which has no history). The settings are the served folders, agent profiles, queue limits, hosts and gates, server settings, and the automation rules shared by all served projects. Each project keeps its own settings and rules in its repo.
 
@@ -272,7 +283,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-03T19:53:20.004338+00:00
   actor: claude
@@ -425,3 +435,31 @@ history:
   - field: tags
     old: backend, agent, review-returned
     new: backend, agent, live-pending
+- at: 2026-12-08T00:24:52.224824+00:00
+  actor: automation
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#21, #26'
+- at: 2026-12-08T00:25:18.337103+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T00:25:40.035432+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T00:26:54.840818+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T00:26:59.135656+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent

@@ -1,11 +1,10 @@
 title: Release skill step 7 expects Blocked tickets for @fix; tickets waiting for a release sit at Merging with live-pending and live.ts closes them
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T22:44:46.555711+00:00
-modified: 2026-12-08T00:13:01.407512+00:00
+modified: 2026-12-08T00:24:17.938716+00:00
 relationships:
   blocks:
   - DEV-1157
@@ -105,6 +104,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47947229236 on e03701dde
+- date: 2026-12-08T00:22:06.988175+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb04d494b586a528f67e23c490bec70bfa9075d71ad85310d8aa1124b830ee23
 description: |-
@@ -115,7 +117,6 @@ description: |-
   Done when the skill and the guide say that merged tickets waiting for a release (Merging, live-pending) are closed by live.ts once the release is installed, so step 7 checks for those that they went Done, and only Blocked ones without live-pending go to @fix.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: docs:release-skill-waiting-tickets
 history:
@@ -198,3 +199,20 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-08T00:22:15.012729+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T00:24:11.881629+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T00:24:17.938716+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

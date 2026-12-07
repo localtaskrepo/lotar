@@ -5,12 +5,13 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-07T22:31:55.601755+00:00
-modified: 2026-12-07T22:44:59.015818+00:00
+modified: 2026-12-08T00:25:18.369397+00:00
 relationships:
   related:
   - DEV-1142
   - DEV-1152
   - DEV-1132
+  - DEV-1031
 releases:
 - 26
 description: |-
@@ -39,3 +40,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-08T00:25:18.369397+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'

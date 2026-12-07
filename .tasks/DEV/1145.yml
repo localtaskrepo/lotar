@@ -1,11 +1,11 @@
 title: 'Single instance, step 2b: one queue for every served folder, unblocked across folders, merge in a served repo'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T10:47:21.782337+00:00
-modified: 2026-12-08T00:15:47.376730+00:00
+modified: 2026-12-08T00:53:23.787837+00:00
 relationships:
   depends_on:
   - DEV-1029
@@ -13,6 +13,7 @@ relationships:
   - DEV-1030
   related:
   - DEV-1150
+  - DEV-1151
 comments:
 - date: 2026-12-07T14:51:50.719971+00:00
   author: claude
@@ -84,6 +85,39 @@ comments:
     choice:
     - C
     note: (answered in INBOX-2991)
+- date: 2026-12-08T00:41:10.896452+00:00
+  author: claude
+  text: |-
+    Done: one worker process runs every served folder's queue with one limit (option C), amended into `8e98fd126`.
+
+    - `lotar serve` records its served folders, its own first, next to the queue (`instance-<hash>.json` in the queue dir), with its pid. `crates/lotar-agent/src/services/instance.rs`
+    - The worker takes the server folder's lock first and then every served folder's lock, and runs all their queues. It is a separate process, so its jobs keep running through server upgrades. `run_worker_with`, `worker_pass` in `agent_queue_service.rs`
+    - Starting a worker for any served folder (`ensure_worker`, `resume`, a CLI enqueue) starts that one worker. `lotar agent worker` for a served folder fails with a message while it runs.
+    - One limit: slots count the jobs of all served folders against the server folder's global `max_parallel_jobs`. Project limits still apply, and the Mac-slots lock is shared.
+    - A folder's own worker from before the server started finishes first; then the shared worker takes the folder over. Records of a server that is gone are ignored.
+    - Tests: `served_folders_share_one_worker_and_the_instance_folders_limit`, `a_record_whose_instance_is_gone_is_skipped`, and `the_instance_worker_runs_the_queue_of_another_served_folder`, which fails without the change.
+    - Docs: `docs/help/serve.md` (Hub), `docs/help/agent.md`
+    - Limit: two served folders that use the same ticket IDs can still mark each other's tickets busy. This was already true before.
+  report:
+    commits:
+    - hash: 8e98fd126
+      what: one queue worker for every served folder under the server folder's limit; unblocked across folders, served-repo merge test, hub smoke, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent --lib
+      result: passed
+      reason: 467 tests
+    - command: cargo nextest run -p lotar-lib (agent automation, dev503, dev592, serve, hub, worker, slot, queue filters)
+      result: passed
+      reason: 139 + 148 tests
+    - command: npm run test:smoke:agent -- smoke/tests/ui.hub.smoke.spec.ts
+      result: passed
+      reason: 3 tests
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Merge runs the full suites and lands agent/DEV-1145
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5bf5c1d7203c1ecdf15150b034da1e9381bbb5a51e284c96b7c689cebe81041
@@ -153,3 +187,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5bf5c1d7203c1ecdf15150b034da1e9381bbb5a51e284c96b7c689cebe81041
+- at: 2026-12-08T00:42:03.654886+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T00:53:23.787837+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1151"]}'

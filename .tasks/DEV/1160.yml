@@ -1,11 +1,11 @@
 title: 'Web UI phone top nav: Preferences and Activity show as text instead of their gear and activity icons'
-status: Reviewing
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-07T23:58:01.797897+00:00
-modified: 2026-12-08T00:08:37.255013+00:00
+modified: 2026-12-08T00:57:33.222372+00:00
 relationships:
   related:
   - DEV-1059
@@ -40,6 +40,42 @@ comments:
       result: not_run
       reason: merge runs it; smoke finds these by accessible name, which stays
     next: Review against 7047ac386^ using the attached side-by-side screenshots
+- date: 2026-12-08T00:48:59.162254+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T002547.197Z-22 failed (lotar agent logs job-20261208T002547.197Z-22), so the work on branch agent/DEV-1160 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-08T00:54:37.446393+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job failed because the antigravity session did not start within 300s; the work itself was not reviewed.
+  answer:
+    to: 2026-12-08T00:48:59.162254+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job failed because the antigravity session did not start within 300s; the work itself was not reviewed.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4585c9ecf47fea1cab80074354b2dc5b88ee3a94b8ead9b96193d1ef555de08e
 - attachment: DEV-1160-390-dark.69a53f4c5c98f4836a218ea7f0aef908.png
@@ -67,6 +103,7 @@ description: |-
 tags:
 - web
 - ui
+- retry-fix
 history:
 - at: 2026-12-07T23:58:02.264167+00:00
   actor: claude
@@ -124,3 +161,39 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-08T00:23:31.173513+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, ui
+    new: web, ui, review-start-retried
+- at: 2026-12-08T00:48:26.894323+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: web, ui, review-start-retried
+    new: web, ui
+- at: 2026-12-08T00:54:37.446497+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T00:56:30.267327+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: web, ui
+    new: web, ui, retry-fix
+- at: 2026-12-08T00:57:33.222372+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress

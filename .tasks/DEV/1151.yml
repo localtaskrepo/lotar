@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T21:44:50.812683+00:00
-modified: 2026-12-08T00:14:15.128151+00:00
+modified: 2026-12-08T00:54:13.661107+00:00
 relationships:
   related:
   - DEV-400
+  - DEV-1145
 comments:
 - date: 2026-12-07T23:31:50.199369+00:00
   author: claude
@@ -77,12 +78,40 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47948095022, on `92d11d9cba9e` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T00:53:08.758658+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` at `3747be265`; performance.yml is green again.
+
+    - LoTaR had fast-forwarded `main` to `b8c9907f1`; I amended the leftover `.tasks` changes (DEV-1145, 1151, 1158) into it: `3747be265`
+    - Pushed `df67ca6ad..3747be265` to `origin/main`; main checkout clean
+    - No rules or config files changed: no `lotar trust` needed
+    - Checks: lint, test:agent, smoke passed on CI run `47948095022` (LoTaR's step, not rerun)
+    - Health check: `workflow_dispatch` of `performance.yml` on `3747be265` passed (run `47957065677`), no more `unexpected budget label`
+  report:
+    commits:
+    - hash: 3747be265
+      what: perf-runner expects automation_run_x600 (DEV-1151)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47948095022 on 92d11d9cb, clean rebase to b8c9907f1
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+    - command: gh workflow run performance.yml (health check)
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/47957065677 on 3747be265
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf98b538f745adf6b43c4b126d77098f6a4940e28c6cc51392a51d3b364dec5a
 description: 'Found: the weekly performance.yml run 47905065082 on main (33506aa8b, 2026-12-07) fails with exit 3: all 19 tests pass and every budget is OK, but scripts/perf-runner.mjs reports ''unexpected budget label automation_run_x600'' (added by DEV-400 df85817c in performance_test, never added to perf-runner''s EXPECTED_BUDGETS). Check: gh run list -R localtaskrepo/lotar -b main -w performance.yml. Done when: automation_run_x600 is in the expected set and a workflow_dispatch run of performance.yml is green.'
 tags:
 - health
 - small-diff
+- live-pending
 custom_fields:
   finding: ci-red:.github/workflows/performance.yml
 history:
@@ -140,3 +169,14 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-08T00:53:23.865909+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1145"]}'
+- at: 2026-12-08T00:54:13.661107+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
