@@ -1,11 +1,11 @@
 title: 'Read-only hub: GET requests write config.yml and lock files into served folders'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T01:44:40.307373+00:00
-modified: 2026-12-07T07:50:47.985404+00:00
+modified: 2026-12-07T10:25:43.928533+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -29,8 +29,24 @@ comments:
 
     - Timeline and `config/show` open storage read-only; relationship graph/check lock only existing locks in folders the hub serves read-only.
     - Test `hub_reads_create_no_files_in_an_external_folder` (`cli_serve_features_test.rs`) checks the external tree stays byte-identical. Close this once DEV-997 is on `main`.
+- date: 2026-12-07T10:25:07.010661+00:00
+  author: claude
+  text: |-
+    Done: the fix landed on `main` with DEV-997 (`33225806d`); no new changes needed.
+
+    - `hub_reads_create_no_files_in_an_external_folder` (`crates/lotar-lib/tests/cli_serve_features_test.rs:965`) serves a folder without `config.yml`, calls timeline, `config/show`, relationship graph/check, and checks the tree stays byte-identical.
+    - It passes on `main` `05153916f`: `cargo nextest run -p lotar-lib --test integration hub_reads_create_no_files`.
+    - No commit: this branch has nothing beyond `main`.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration hub_reads_create_no_files
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no files changed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fbdd2ddd30593ff067e6e22cfe3e8b4349ed142a9b60f4dbd5e7f7bd2dc76a1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7a1b4e5191cc41189bdf4f41dec62d09e5b2d843c835bf1bab9c2e1f77baf12
 description: |-
   Found reviewing DEV-997 (`28719ed34`). The hub is meant to read other repos' `.tasks` folders without writing to them, but some GET handlers still open the external folder with write-capable storage or config bootstrap.
 
@@ -102,3 +118,17 @@ history:
   - field: tags
     old: backend, waits
     new: backend
+- at: 2026-12-07T10:24:17.665164+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7a1b4e5191cc41189bdf4f41dec62d09e5b2d843c835bf1bab9c2e1f77baf12
+- at: 2026-12-07T10:25:43.928533+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

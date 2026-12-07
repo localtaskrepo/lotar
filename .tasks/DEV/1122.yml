@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:58:21.317146+00:00
-modified: 2026-12-07T09:50:07.699423+00:00
+modified: 2026-12-07T10:19:47.532272+00:00
 relationships:
   depends_on:
   - DEV-1059
@@ -142,6 +142,12 @@ comments:
     - command: cargo deny check advisories
       result: failed
       reason: CI Security Audit, serde_json advisories published after main's last green run, not this change; filed DEV-1141
+- date: 2026-12-07T10:19:32.392604+00:00
+  author: claude
+  text: |-
+    Pushed: main is now `05153916f`, which is `511e9f80c` with the ticket files amended in.
+
+    - `git push` ran the pre-push frontend checks, which passed. Under a load average of about 54 they took 18 min, so the first try hit its 600 s limit (exit 124); the retry without a limit passed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a9bb377759b61b97dcc5b175fb437706d33a4eeb4790299a349de7d1830f009
 - attachment: DEV-1122-after-1440-light-insights.47d14256fbfb66262ef43c25dee92854.png
@@ -170,6 +176,7 @@ description: |-
   - [ ] Screenshots at 390 px, light and dark, before and after, attached.
 tags:
 - ui
+- live-pending
 history:
 - at: 2026-12-06T22:58:24.316706+00:00
   actor: claude
@@ -307,3 +314,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1018"]}'
+- at: 2026-12-07T10:19:47.532272+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending

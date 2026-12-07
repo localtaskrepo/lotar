@@ -5,10 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:00:23.526400+00:00
-modified: 2026-12-07T07:18:37.208650+00:00
+modified: 2026-12-07T10:14:49.018045+00:00
 relationships:
   depends_on:
   - DEV-1059
+  related:
+  - DEV-1131
 comments:
 - date: 2026-12-07T06:40:56.177870+00:00
   author: claude
@@ -51,6 +53,58 @@ comments:
     - Reran: `npm ci` passed. `npm run test:ui:agent -- view/__tests__/statusKind.spec.ts view/__tests__/TaskTable.spec.ts view/__tests__/TaskPanel.statusBadge.spec.ts` passed (18 tests). `npm run lint:frontend` passed. `npx oxlint` and `npx prettier --check` on both files passed.
     - UI review skipped: the change is in a helper, not a page, component or style, and the project's own status names keep the same mark, so the screen looks the same. The ticket has no `ui` tag.
     - No stray files, and no second branch with the same fix.
+- date: 2026-12-07T10:14:44.411940+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (188325239) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  36.279s] 105/2968 tests run: 104 passed, 1 failed, 0 skipped
+            FAIL [  21.044s] (  92/2968) lotar-agent services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+      stdout ───
+
+        running 1 test
+        test services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host ... FAILED
+
+        failures:
+
+        failures:
+            services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 461 filtered out; finished in 20.93s
+
+      stderr ───
+
+        thread 'services::agent_job_service::hosted::tests::a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host' (188325239) panicked at crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083:9:
+        the leftover stays on dyson
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 2863/2968 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```.
+
+    - Rebase onto `main` changed nothing (`f66e5c8e3fab`)
+    - Ran the checks here, under the machine's check lock: `git push` could not run: did not finish within 600s
+    - Waited 126 min for the machine's check lock, held by lotar's merge checks of DEV-1131 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-1131 (pid 21958), since 05:16 UTC
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba3d18f075425bb600c338c3e02756b0e8a2568ca6307fd51116f97d3cba7838
 description: |-
@@ -123,3 +177,8 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-07T10:14:49.018045+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1131"]}'

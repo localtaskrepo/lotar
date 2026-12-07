@@ -1,0 +1,51 @@
+title: 'Delivery: a ticket is Done once merged and checked on main; the live check moves to the release ticket'
+status: InProgress
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T09:53:33.850472+00:00
+modified: 2026-12-07T10:21:17.231571+00:00
+relationships:
+  related:
+  - DEV-1087
+  - DEV-1139
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d65f0d088ce073a52081a4ae807b9582e75d78b403914487cc0f2bfd4859ad4
+description: |-
+  Owner 2026-12-07, picking from the chief of staff's streamlining review (after DEV-1139): "1+2 CI decides merges (Recommended), 3 Shared build cache, 4 Lighter review for small changes, 5 Close without waiting for a release".
+  Why: tickets wait in 'Merged. Waiting for DEV-<release> to ship the patch release' until the next release; DEV-1087 merged 12:37 UTC on 2026-12-06 and was verified only at 19:49 UTC.
+  Do: after the merge's checks on main pass, set the ticket Done; the release ticket carries the live check for every ticket it ships and reopens or files a finding for one that fails live. Keep live checks for tickets whose change only shows live (deploys) where the repo needs them.
+  Done when: a ticket merged after this goes Done without waiting for a release, and the next release ticket runs the live check for what it ships.
+tags:
+- health
+custom_fields:
+  finding: streamline:done-before-release
+history:
+- at: 2026-12-07T09:53:34.294001+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1087","DEV-1139"]}'
+- at: 2026-12-07T09:53:34.710339+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-07T09:55:25.464188+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: Medium
+    new: High
+- at: 2026-12-07T10:20:58.782699+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T10:21:17.231571+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d65f0d088ce073a52081a4ae807b9582e75d78b403914487cc0f2bfd4859ad4

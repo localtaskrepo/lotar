@@ -5,10 +5,11 @@ type: Chore
 reporter: mallox
 assignee: mallox
 created: 2026-10-25T02:35:38.565868+00:00
-modified: 2026-12-07T03:16:25.688426+00:00
+modified: 2026-12-07T10:00:38.892862+00:00
 relationships:
   related:
   - DEV-268
+  - DEV-1143
 comments:
 - date: 2026-10-25T18:40:49.423860+00:00
   text: |-
@@ -143,3 +144,8 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-07T10:00:38.892862+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1143"]}'

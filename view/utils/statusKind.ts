@@ -9,15 +9,31 @@
  */
 export type StatusKind = 'open' | 'active' | 'review' | 'blocked' | 'done'
 
+/** The name's words, lower case: CamelCase (also `QAReview`), spaces, `_` and `-` split it. */
+function statusWords(status: string): string[] {
+    return status
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+        .toLowerCase()
+        .split(/[^a-z0-9']+/)
+        .map((word) => word.replace(/'/g, ''))
+        .filter(Boolean)
+}
+
+/** A keyword matches at the start of a word only, so "Inactive" is not active and "Aqua" not QA. */
+function hasWord(words: string[], stems: string[]): boolean {
+    return words.some((word) => stems.some((stem) => word.startsWith(stem)))
+}
+
+const DONE_NAMES = new Set(['done', 'closed', 'wontdo', 'resolved', 'cancelled'])
+
 export function statusKind(status: string | null | undefined, isDone?: boolean | null): StatusKind {
     if (isDone) return 'done'
-    const key = (status ?? '').toLowerCase().replace(/[\s_-]+/g, '')
-    if (!key) return 'open'
-    if (key.includes('block') || key.includes('help') || key.includes('wait')) return 'blocked'
-    if (key.includes('review') || key.includes('verify') || key.includes('qa')) return 'review'
-    if (key.includes('progress') || key.includes('doing') || key.includes('active') || key.includes('started'))
-        return 'active'
-    if (key === 'done' || key === 'closed' || key === 'wontdo' || key === 'resolved' || key === 'cancelled')
-        return 'done'
+    const words = statusWords(status ?? '')
+    if (words.length === 0) return 'open'
+    if (hasWord(words, ['block', 'help', 'wait'])) return 'blocked'
+    if (hasWord(words, ['review', 'verif', 'qa'])) return 'review'
+    if (hasWord(words, ['progress', 'doing', 'active', 'started'])) return 'active'
+    if (DONE_NAMES.has(words.join(''))) return 'done'
     return 'open'
 }

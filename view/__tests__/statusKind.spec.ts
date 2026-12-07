@@ -23,4 +23,27 @@ describe('statusKind (DEV-1059)', () => {
         expect(statusKind('')).toBe('open')
         expect(statusKind(undefined)).toBe('open')
     })
+
+    it('matches whole words, not letters inside a word (DEV-1118)', () => {
+        expect(statusKind('Inactive')).toBe('open')
+        expect(statusKind('Aqua')).not.toBe('review')
+        expect(statusKind('Aqua')).toBe('open')
+        expect(statusKind('Unblocked')).toBe('open')
+        expect(statusKind('Prewait')).toBe('open')
+    })
+
+    it('splits CamelCase, acronyms, spaces, _ and - into words (DEV-1118)', () => {
+        expect(statusKind('QA')).toBe('review')
+        expect(statusKind('QAReview')).toBe('review')
+        expect(statusKind('in-qa')).toBe('review')
+        expect(statusKind('Verified')).toBe('review')
+        expect(statusKind('Doing')).toBe('active')
+        expect(statusKind('Active')).toBe('active')
+        expect(statusKind('Started')).toBe('active')
+        expect(statusKind('in progress')).toBe('active')
+        expect(statusKind('Waiting')).toBe('blocked')
+        expect(statusKind('Wont Do')).toBe('done')
+        expect(statusKind("Won't Do")).toBe('done')
+        expect(statusKind('Closed')).toBe('done')
+    })
 })

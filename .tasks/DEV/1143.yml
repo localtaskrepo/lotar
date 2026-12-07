@@ -1,0 +1,27 @@
+title: disk gate finds no cargo build profile since cargo 1.100's build-dir layout, so idle job builds are never removed
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T10:00:37.921342+00:00
+modified: 2026-12-07T10:00:39.249420+00:00
+relationships:
+  related:
+  - DEV-182
+description: 'Found 2026-12-07 in standards STD-706: cargo 1.100.1 keeps fingerprints under target/debug/build/<pkg>/<hash>/fingerprint; no build on /Volumes/Builds has target/debug/.fingerprint any more (every jobs/lotar/DEV-*, jobs/staff/STAF-*, main/*). crates/lotar-agent/src/services/disk_gate.rs cargo_profiles() detects a profile by .fingerprint, so the disk gate and agent.disk_gate.clean_below_gb (STD-677) remove nothing: /Volumes/Builds/jobs/lotar/DEV-182 and 22 other lotar job builds (8-12 GB each, CoW-shared) and 9 staff job builds (~29 GB each) remain. Check: ls -d /Volumes/Builds/jobs/lotar/DEV-182/debug/.fingerprint (missing) vs ls /Volumes/Builds/jobs/lotar/DEV-182/debug/build/*/*/fingerprint. Done when cargo_profiles also recognises the new layout (a profile folder with build/*/*/fingerprint; last_work also reads it), with a test for both layouts, and an idle job''s build is removed under the clean_below_gb floor.'
+tags:
+- health
+custom_fields:
+  finding: disk-gate:cargo-build-dir-layout
+history:
+- at: 2026-12-07T10:00:38.891581+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-182"]}'
+- at: 2026-12-07T10:00:39.249420+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
