@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-06T19:39:35.299177+00:00
-modified: 2026-12-07T00:15:08.134185+00:00
+modified: 2026-12-07T00:29:11.673331+00:00
 relationships:
   blocks:
   - DEV-1105
@@ -54,6 +54,12 @@ relationships:
   - DEV-974
   - DEV-1028
   - DEV-1024
+  - DEV-1116
+  - DEV-1023
+  - DEV-999
+  - DEV-982
+  - DEV-1022
+  - DEV-900
 releases:
 - 24
 description: |-
@@ -301,3 +307,33 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1024"]}'
+- at: 2026-12-07T00:25:37.850789+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1116"]}'
+- at: 2026-12-07T00:26:12.291929+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1023"]}'
+- at: 2026-12-07T00:27:04.117045+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-999"]}'
+- at: 2026-12-07T00:28:25.680981+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-982"]}'
+- at: 2026-12-07T00:28:50.649636+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1022"]}'
+- at: 2026-12-07T00:29:11.673331+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-900"]}'

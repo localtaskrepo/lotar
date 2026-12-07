@@ -1,15 +1,17 @@
 title: 'automation run --dry-run still takes 3x lotar list after DEV-1117: 2.0 s vs 0.6 s on the DEV backlog'
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-06T22:24:32.577422+00:00
-modified: 2026-12-07T00:21:24.056837+00:00
+modified: 2026-12-07T00:27:36.686914+00:00
 relationships:
   related:
   - DEV-1117
   - DEV-1125
+  - DEV-1126
+  - DEV-1112
 comments:
 - date: 2026-12-07T00:20:48.672689+00:00
   author: claude
@@ -46,6 +48,19 @@ comments:
 - date: 2026-12-07T00:21:06.177832+00:00
   author: claude
   text: Filed the shared child_status cost as [DEV-1125](https://lotar.pyxzl.net/task/DEV-1125).
+- date: 2026-12-07T00:27:28.216646+00:00
+  author: claude
+  text: |-
+    Review: passed. On the DEV backlog the dry run takes 0.58–0.91 s with the same output; `lotar list` takes 0.37–0.43 s. The time that's left is named (DEV-1125 and the inventory read), as Done allows.
+
+    - Reviewed `f86c5f090` (the only commit in `main..HEAD`): parallel `parse_tasks` in `relationships.rs`, cached config borrowed instead of cloned in `run_manual`, `prerequisites_of` read only once an `unblocked` rule matches (still before `apply_action`, so a real run behaves the same), and `matches:` regexes cached per thread in `automation_matching.rs`
+    - Timing on the main checkout's backlog, release build of the branch: `automation run --dry-run` 0.91 / 0.61 / 0.58 s; `list` 0.37–0.43 s. The output (1624 lines) is identical to the installed `lotar` 0.16.9 (that build takes ~40 s, so it predates DEV-1117 and isn't a timing baseline)
+    - Reran `cargo nextest run -p lotar-tasks -p lotar-agent` (relationship/automation/matching/parse_tasks/dependency filter): 169 passed. `rustfmt --check` on the 4 touched files: clean. `cargo clippy -p lotar-tasks -p lotar-agent --all-targets`: no findings
+    - It merges cleanly onto `main` `e8e8c4167`. DEV-1112 touched `automation_service.rs` after this branch's base
+    - `npm ci`: ok
+    - Not a bug fix, so no test had to fail first. The new test covers the order of the parallel parse results
+    - Minor, filed as [DEV-1126](https://lotar.pyxzl.net/task/DEV-1126): the new test sits between the DEV-1117 test's doc comment and that test's `#[test]` (`crates/lotar-tasks/tests/common/dev15_relationship_cases.rs:886-891`)
+    - Not rerun: `lotar-lib` integration, `npm test`, smoke (the merge runs them)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84c2dbe218c9401c2a4d80d52053910ce1341ab88b56dd625cd9a1d19f150b20
 description: 'Found (review of DEV-1117): after the per-ticket inventory reread was fixed, `lotar automation run --dry-run` on the DEV backlog takes 2.0 s (release build of 7568be3a5) against 0.6 s for `lotar list`; DEV-1117''s Done asked for about as long as `lotar list`. Check: `time lotar automation run --dry-run` and `time lotar list` in the lotar checkout; sample the run to find the remaining hotspot. Done: the dry run takes about as long as `lotar list`, or the remaining cost is named as needed.'
@@ -97,3 +112,35 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T00:27:17.680627+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1126"]}'
+- at: 2026-12-07T00:27:28.216646+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:27:28.931416+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1112"]}'
+- at: 2026-12-07T00:27:29.552871+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-07T00:27:36.686914+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

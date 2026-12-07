@@ -1,15 +1,46 @@
 title: 'Listing epics walks the project dir twice per child: 0.3 s of lotar list''s 0.4 s on the DEV backlog'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T00:20:59.448756+00:00
-modified: 2026-12-07T00:21:01.913391+00:00
+modified: 2026-12-07T00:30:32.305883+00:00
 relationships:
   related:
   - DEV-1119
   - DEV-255
+comments:
+- date: 2026-12-07T00:30:20.316947+00:00
+  author: claude
+  text: |-
+    Fixed: epic progress reads each child from the scan it already makes, so `lotar list` takes ~0.13 s instead of ~0.37 s on the DEV backlog.
+
+    - `crates/lotar-tasks/src/services/epic.rs`: `parent_index` became `scan`, which also returns every scanned task with its tasks root. `child_status` uses that instead of `Storage::get` + `resolve_task_location`, which each walked the project dir. An ID the scan missed (e.g. archived) or found twice is looked up as before.
+    - `moves::follow` stays per child: it checks `<project>/<n>.yml` directly first, with no dir walk.
+    - Timing, 5 runs of `lotar list` in the main checkout: 1.85 s with the installed build, 0.66 s with this one. `lotar list --format json` output is byte-identical.
+    - The first test run failed 3 `dev1063` tests, also without this change: the tests run `target/debug/lotar`, and that binary was from yesterday. After `cargo build --bin lotar` all 48 pass.
+  report:
+    commits:
+    - hash: 045ed6d47
+      what: epic child status reads children from the one scan
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev1061|dev1063|epic|relationship/)'
+      result: passed
+      reason: 48 tests, after cargo build --bin lotar
+    - command: cargo nextest run -p lotar-tasks epic
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A149f3ccc1f2812a1e5ae0e8caed8c6152f5d341e2206704da3d440ba0ceceaa1
 description: 'Found (DEV-1119 profile): `epic::child_status` resolves each child with `identity::resolve` and `Storage::get`, and both walk the project directory through `layout::find` (readdir + stat). It costs ~300 ms of main-thread time in `lotar list` and `lotar automation run --dry-run`, the same kind of per-result relocation DEV-255 fixed for listing. Check: `xctrace record --template ''Time Profiler'' --launch -- lotar list` in the lotar checkout, time under `child_status`. Done: child status reads the children from one listing (or one located read each), and `lotar list` time drops.'
 tags:
 - health
@@ -26,3 +57,27 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T00:23:49.502579+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T00:23:52.604182+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A149f3ccc1f2812a1e5ae0e8caed8c6152f5d341e2206704da3d440ba0ceceaa1
+- at: 2026-12-07T00:30:20.316947+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:30:32.305883+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

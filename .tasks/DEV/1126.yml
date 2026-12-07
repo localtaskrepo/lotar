@@ -1,0 +1,31 @@
+title: DEV-1119's test took the DEV-1117 test's doc comment
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T00:27:15.476573+00:00
+modified: 2026-12-07T00:27:19.415036+00:00
+relationships:
+  related:
+  - DEV-1119
+  - DEV-1117
+description: |-
+  Found (review of DEV-1119, `f86c5f090`): `parse_tasks_keeps_each_result_in_its_place` was inserted in `crates/lotar-tasks/tests/common/dev15_relationship_cases.rs:886-891` between the DEV-1117 test's doc comment and its `#[test]`. The new test now carries both doc comments, and `dependency_memo_reads_the_inventory_once_until_a_task_is_written` (line 909) has none.
+  Check: `grep -n -A6 "A manual automation run read every ticket" crates/lotar-tasks/tests/common/dev15_relationship_cases.rs`.
+  Done: lines 886-888 sit above `dependency_memo_reads_the_inventory_once_until_a_task_is_written`'s `#[test]`, and the new test has only its own doc comment.
+tags:
+- health
+custom_fields:
+  finding: review:dev15-relationship-cases-doc-comment
+history:
+- at: 2026-12-07T00:27:18.837012+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1117"]}'
+- at: 2026-12-07T00:27:19.415036+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
