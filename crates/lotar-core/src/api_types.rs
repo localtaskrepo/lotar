@@ -1161,6 +1161,15 @@ pub struct AgentFolderQueue {
     pub queue: AgentQueueOverview,
 }
 
+/// The `agent_queue_changed` SSE event (DEV-1005): a served folder's queue
+/// changed, so the `GET /api/jobs` snapshot is stale.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AgentQueueChangedEvent {
+    /// The queue's key in `GET /api/jobs` `queues`: `.` for the server's own folder.
+    pub repo: String,
+}
+
 /// The agent queue as `lotar agent queue` shows it (DEV-771).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]

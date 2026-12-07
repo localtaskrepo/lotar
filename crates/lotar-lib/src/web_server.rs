@@ -854,7 +854,7 @@ fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<String, String>
                             // workspace-wide config, which concerns every
                             // project. Order and sprint changes span projects.
                             "config_updated" => evt.data.get("project").and_then(|v| v.as_str()).is_none_or(|name| name == pf),
-                            "task_order_changed" | "sprint_changed" | "release_changed" => true,
+                            "task_order_changed" | "sprint_changed" | "release_changed" | "agent_queue_changed" => true,
                             // Task events include { id: "PREFIX-N" }; compare
                             // against the canonical ID prefix (final numeric
                             // suffix split) so hyphenated prefixes match.
@@ -922,6 +922,7 @@ fn coalesce_into(buffer: &mut Vec<crate::api_events::ApiEvent>, evt: crate::api_
     let key_field = match evt.kind.as_str() {
         "task_updated" => "id",
         "project_changed" => "name",
+        "agent_queue_changed" => "repo",
         _ => {
             buffer.push(evt);
             return;
@@ -1084,6 +1085,11 @@ fn wait_for_watcher_settled(max: Duration) {
 
 fn start_tasks_watchers(hub: Option<&Arc<crate::routes::hub::Hub>>) {
     let settled = Arc::new(WatcherSettled);
+    let queues: Vec<(String, PathBuf)> = match hub {
+        Some(hub) => hub.repos().map(|(repo, root)| (repo.to_string(), root.to_path_buf())).collect(),
+        None => resolve_server_tasks_dir().filter(|root| root.exists()).map(|root| (".".to_string(), root)).into_iter().collect(),
+    };
+    start_queue_watcher(queues);
     if let Some(hub) = hub {
         for (index, root) in hub.roots().enumerate() {
             start_tasks_watcher(root.to_path_buf(), Arc::clone(&settled), Some(Arc::clone(hub)), index != 0);
@@ -1254,6 +1260,43 @@ fn start_tasks_watcher(tasks_dir: PathBuf, settled: Arc<WatcherSettled>, hub: Op
 
         drop(poll_watcher);
     });
+}
+
+/// Announce `agent_queue_changed` with the `repo` key of `GET /api/jobs`
+/// when a served folder's queue changes (DEV-1005). Queues live outside the
+/// tasks folders and a hold also ends by its deadline, so each queue is read
+/// again on an interval and compared with its last reading. A failed read
+/// keeps that reading; the next successful one is compared with it, and a
+/// queue unreadable at startup is announced once it reads.
+fn start_queue_watcher(queues: Vec<(String, PathBuf)>) {
+    if queues.is_empty() {
+        return;
+    }
+    let fast = matches!(std::env::var("LOTAR_TEST_FAST_IO"), Ok(ref v) if v == "1");
+    let interval = Duration::from_millis(if fast { 100 } else { 1000 });
+    std::thread::spawn(move || {
+        use crate::services::agent_queue_service::AgentQueueService;
+        let mut seen: Vec<Option<Vec<u8>>> = queues.iter().map(|(_, root)| AgentQueueService::observe(root).ok()).collect();
+        loop {
+            std::thread::sleep(interval);
+            for ((repo, root), last) in queues.iter().zip(seen.iter_mut()) {
+                if queue_changed(last, AgentQueueService::observe(root)) {
+                    crate::api_events::emit_agent_queue_changed(repo);
+                }
+            }
+        }
+    });
+}
+
+/// Whether a queue reading differs from the last one, which it replaces. A
+/// failed reading keeps the last one and changes nothing.
+fn queue_changed<E>(last: &mut Option<Vec<u8>>, reading: Result<Vec<u8>, E>) -> bool {
+    let Ok(reading) = reading else {
+        return false;
+    };
+    let changed = last.as_ref() != Some(&reading);
+    *last = Some(reading);
+    changed
 }
 
 /// A watcher batch ends after this much quiet, or after `WATCH_BATCH_MAX`.
@@ -1523,7 +1566,7 @@ fn emit_watched_sprint(
 
 #[cfg(test)]
 mod tests {
-    use super::{content_type_for, host_is_allowed, is_safe_rel_path, parse_path_and_query, reason_phrase, url_decode};
+    use super::{content_type_for, host_is_allowed, is_safe_rel_path, parse_path_and_query, queue_changed, reason_phrase, url_decode};
 
     /// Hands out scripted reads: bytes or an error kind per call, then EOF.
     struct ScriptedReader(std::collections::VecDeque<Result<&'static [u8], std::io::ErrorKind>>);
@@ -1759,6 +1802,19 @@ mod tests {
         // Extension matching is case-sensitive, matching Vite's lowercase
         // output; anything else must not claim a type it cannot prove.
         assert_eq!(content_type_for("assets/UPPER.SVG"), "application/octet-stream");
+    }
+
+    #[test]
+    fn queue_changed_keeps_the_last_reading_through_a_failed_one() {
+        let mut last = None;
+        // A queue unreadable at startup is announced once it reads.
+        assert!(queue_changed(&mut last, Ok::<_, ()>(b"a".to_vec())));
+        assert!(!queue_changed(&mut last, Ok::<_, ()>(b"a".to_vec())));
+        assert!(!queue_changed(&mut last, Err(())));
+        assert_eq!(last.as_deref(), Some(&b"a"[..]));
+        assert!(!queue_changed(&mut last, Ok::<_, ()>(b"a".to_vec())));
+        assert!(!queue_changed(&mut last, Err(())));
+        assert!(queue_changed(&mut last, Ok::<_, ()>(b"b".to_vec())));
     }
 
     #[test]

@@ -1,11 +1,10 @@
 title: Hub file viewer opens repository references from the server folder
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-03T10:32:32.216580+00:00
-modified: 2026-12-07T12:35:50.563716+00:00
+modified: 2026-12-07T12:48:31.869538+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -16,6 +15,7 @@ relationships:
   - DEV-1140
   - DEV-1141
   - DEV-1142
+  - DEV-1132
 comments:
 - date: 2026-12-07T07:58:19.509796+00:00
   author: claude
@@ -101,8 +101,20 @@ comments:
     - command: cargo deny check advisories
       result: failed
       reason: serde_json 1.0.154 RUSTSEC-2026-0649/0650, fails on main too, not this change; fixed by DEV-1141
+- date: 2026-12-07T12:46:29.682644+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 71add65e745acd96e9bb86b12ce0c5db43406fab
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb5b95e3f948c4bef5ffd79c8b962bdb32187ade39d2bfada3f40e4b8114db57
+releases:
+- 25
 description: |-
   An external ticket can show the wrong repository file in the hub. The ticket file resolver and viewer send no project with their requests (`view/api/client.ts:366-371`). The server then resolves paths against its own repo.
 
@@ -115,7 +127,6 @@ description: |-
 tags:
 - backend
 - web-ui
-- live-pending
 history:
 - at: 2026-12-03T10:32:38.447913+00:00
   actor: codex
@@ -188,3 +199,30 @@ history:
   - field: tags
     old: backend, web-ui
     new: backend, web-ui, live-pending
+- at: 2026-12-07T12:46:20.763207+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T12:46:41.411778+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T12:46:59.635818+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T12:48:30.418873+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T12:48:31.869538+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, web-ui, live-pending
+    new: backend, web-ui

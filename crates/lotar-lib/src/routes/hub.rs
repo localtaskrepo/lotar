@@ -102,6 +102,11 @@ impl Hub {
         self.folders.iter().map(|folder| folder.path.as_path())
     }
 
+    /// Each served folder with the name `GET /api/jobs` keys its queue by.
+    pub(crate) fn repos(&self) -> impl Iterator<Item = (&str, &Path)> {
+        self.folders.iter().map(|folder| (folder.repo.as_str(), folder.path.as_path()))
+    }
+
     pub(super) fn folders(&self) -> &[Folder] {
         &self.folders
     }

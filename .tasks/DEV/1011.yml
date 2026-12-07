@@ -1,17 +1,17 @@
 title: 'Read-only hub: GET requests write config.yml and lock files into served folders'
-status: InProgress
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-03T01:44:40.307373+00:00
-modified: 2026-12-07T12:37:34.920256+00:00
+modified: 2026-12-07T12:57:18.702026+00:00
 relationships:
   depends_on:
   - DEV-997
   related:
   - DEV-997
   - DEV-972
+  - DEV-1141
 comments:
 - date: 2026-12-03T03:09:42.378418+00:00
   author: claude
@@ -58,9 +58,17 @@ comments:
 - date: 2026-12-07T10:29:39.356790+00:00
   author: automation
   text: The merge agent's job job-20261207T102823.191Z-29 failed (lotar agent logs job-20261207T102823.191Z-29); the fix agent retries it on branch agent/DEV-1011.
+- date: 2026-12-07T12:38:22.327480+00:00
+  author: claude
+  text: |-
+    Done: nothing to merge, the fix and its test are on `main` already (DEV-997, `33225806d`).
+
+    - `agent/DEV-1011` has no commits beyond `main` (`140756c09`), so the merge job had nothing to land.
+    - `cargo nextest run -p lotar-lib --test integration hub_reads_create_no_files` passes (1 test).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fbdd2ddd30593ff067e6e22cfe3e8b4349ed142a9b60f4dbd5e7f7bd2dc76a1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7a1b4e5191cc41189bdf4f41dec62d09e5b2d843c835bf1bab9c2e1f77baf12
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6f83daeb61089e0aacfac2c1183704ca9bfde73298bd9e287f99dd823c2feb3
 description: |-
   Found reviewing DEV-997 (`28719ed34`). The hub is meant to read other repos' `.tasks` folders without writing to them, but some GET handlers still open the external folder with write-capable storage or config bootstrap.
 
@@ -74,7 +82,6 @@ description: |-
   - [ ] Hub reads of an external folder create no files there (config, locks, `@sprints`); a test serves a folder without `config.yml`, calls these GETs, and checks the folder is unchanged.
 tags:
 - backend
-- merge-retried
 history:
 - at: 2026-12-03T01:44:42.487077+00:00
   actor: claude
@@ -180,3 +187,27 @@ history:
   - field: status
     old: Merging
     new: InProgress
+- at: 2026-12-07T12:38:14.363632+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6f83daeb61089e0aacfac2c1183704ca9bfde73298bd9e287f99dd823c2feb3
+- at: 2026-12-07T12:39:12.968889+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-07T12:39:22.529992+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, merge-retried
+    new: backend
+- at: 2026-12-07T12:57:18.702026+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1141"]}'

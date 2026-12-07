@@ -1,11 +1,11 @@
 title: 'Single instance, step 2: writes, agent jobs, queue and automation for every served folder'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-03T19:53:08.961781+00:00
-modified: 2026-12-07T11:18:00.592739+00:00
+modified: 2026-12-07T13:12:44.778817+00:00
 effort: 80.00h
 relationships:
   depends_on:
@@ -64,8 +64,58 @@ comments:
     - **Reran:** `npm ci` passed. `npm run lint:agent` passed. `cargo nextest run -p lotar-lib --test integration -E 'test(/hub/) | test(/dev955/)'` passed 18/18. `vitest smoke/tests/ui.hub.smoke.spec.ts` passed. `vitest view TaskPanel palette App` passed 195/195. The worktree is unchanged.
     - **Scope note for the owner (not blocking):** the fix agent moved part of the original "Done when" to [DEV-1145](https://lotar.pyxzl.net/task/DEV-1145). That covers one queue and one limit with a refused second worker, `unblocked` across folders, the merge test and the job smoke test. DEV-1145 blocks DEV-1030, so step 3 can't start before it's done. In a hub, `/api/agent-queue/hold` and `cancel-all` still act only on the server's own folder; that belongs to DEV-1145's queue work.
     - No new tickets filed.
+- date: 2026-12-07T13:01:35.724905+00:00
+  author: claude
+  text: |-
+    Fixed: the before/after screenshots are attached. No code changed, so the commit stays `92c275e13`.
+
+    - **Finding (missing screenshots):** 12 side-by-side images (before left, after right): `SECOND-1` and archived `SECOND-2`, light and dark, at 1920, 1440 and 390 px. Files are named `DEV-1029-<ticket>-<theme>-<width>-before-after.png`.
+    - **Before:** brew `lotar 0.16.10` (it has DEV-997's read-only hub; `TaskPanel.vue` differs from main by 4 lines that don't touch this). It shows the Read-only badge, greyed-out fields and "in the archive of another repository".
+    - **After:** `target/debug/lotar` built from `92c275e13`. The panel is editable, shows Archive and Attachments, and the archived ticket has an Unarchive button.
+    - Setup: the reviewer's two-folder hub (`server.serve: [external]`), copied for each build and served with `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT LOTAR_IGNORE_HOME_CONFIG=1`. Both servers are stopped now.
+    - The review read HEAD `92c275e13`.
+  report:
+    commits:
+    - hash: 92c275e13
+      what: unchanged, review finding needed no code change
+    checks:
+    - command: before/after screenshots (agent-browser, two-folder hub)
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed since the review reran lint:agent on 92c275e13
+    - command: hub tests
+      result: not_run
+      reason: no code changed since the review ran them on 92c275e13
+    next: Review again
+- date: 2026-12-07T13:12:09.065752+00:00
+  author: claude
+  text: |-
+    Review: passed. The screenshots fix the only blocking finding. The code is unchanged at `92c275e13`.
+
+    - **Commit:** HEAD is still `92c275e13`, and the ticket branch has no newer commits. `main...HEAD` changes 19 files, the same diff the first review passed apart from the screenshots.
+    - **Attached screenshots:** I read `SECOND-1` light 1920 and dark 390, and `SECOND-2` dark 1440 and light 390. Before shows the Read-only badge, greyed-out fields and "archive of another repository". After shows an editable panel with Archive and Attachments, and the archived ticket has Unarchive. Nothing looks wrong.
+    - **My own after screenshots:** I served `target/debug/lotar` from `92c275e13` on a copied two-folder hub (`server.serve: [external]`), light and dark at 1920, 1440 and 390. They match the attachments. At 390 the Archive and close buttons sit on their own row, but that header layout isn't changed here (`TaskPanel.vue` only drops the badge and the banner text).
+    - **REST write:** `POST /api/tasks/update` on `SECOND-1` changed `second/.tasks/SECOND/1.yml`, the file in the folder that holds the ticket.
+    - **Reran:** `cargo nextest run -p lotar-lib --test integration -E 'test(/hub/) | test(/dev955/)'` passed 18/18.
+    - **Not rerun:** lint and the vitest runs, because the first review passed them on this same commit.
+    - **Split-off work:** the shared queue, `unblocked` across folders, merging in a served repo and a job smoke test are in [DEV-1145](https://lotar.pyxzl.net/task/DEV-1145).
+    - The scratch server is stopped and the worktree is clean. No new tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A769547ae8cc432cf27414d5d244cbe1f2d23b4281bd078dca56627da649f87ab
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b0d9939f7585b0efa7e7bedcdd798ccb39cbc7138ff8da1774f0032ced5ae50
+- attachment: DEV-1029-SECOND-1-dark-1440-before-after.17fe93bb74282e669d87ff89ce7670ea.png
+- attachment: DEV-1029-SECOND-1-dark-1920-before-after.213723c1b2fad8fc9dc2b22bf2e1fc66.png
+- attachment: DEV-1029-SECOND-1-dark-390-before-after.3f0d63f0e9c9c714844ae4dfd7852bee.png
+- attachment: DEV-1029-SECOND-1-light-1440-before-after.7d7436da378cfc89a6a64f8d7df07dca.png
+- attachment: DEV-1029-SECOND-1-light-1920-before-after.955de3c7a512d8602199219c663e203f.png
+- attachment: DEV-1029-SECOND-1-light-390-before-after.1c673c6135458f615c29c4910fd49b1d.png
+- attachment: DEV-1029-SECOND-2-dark-1440-before-after.c3caec888d275819b8698153202cc0ec.png
+- attachment: DEV-1029-SECOND-2-dark-1920-before-after.ac4acca3a2dd539e4fe37509841263f3.png
+- attachment: DEV-1029-SECOND-2-dark-390-before-after.76daa30cac9eb9851a772943a46a78bc.png
+- attachment: DEV-1029-SECOND-2-light-1440-before-after.4a0ff5465f9066e811f66492d8cd6473.png
+- attachment: DEV-1029-SECOND-2-light-1920-before-after.c41dd45251f25de037b7662c3b61c51d.png
+- attachment: DEV-1029-SECOND-2-light-390-before-after.e76217bca323268ea6f9b1054a60f444.png
 releases:
 - 21
 description: |-
@@ -176,4 +226,102 @@ history:
     new: '@fix'
   - field: tags
     old: backend, agent, web-ui, review-blocked
+    new: backend, agent, web-ui, review-returned
+- at: 2026-12-07T12:58:57.897553+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-07T12:59:32.298419+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b0d9939f7585b0efa7e7bedcdd798ccb39cbc7138ff8da1774f0032ced5ae50
+- at: 2026-12-07T13:01:26.659231+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-1-dark-1440-before-after.17fe93bb74282e669d87ff89ce7670ea.png
+- at: 2026-12-07T13:01:26.735330+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-1-dark-1920-before-after.213723c1b2fad8fc9dc2b22bf2e1fc66.png
+- at: 2026-12-07T13:01:26.815206+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-1-dark-390-before-after.3f0d63f0e9c9c714844ae4dfd7852bee.png
+- at: 2026-12-07T13:01:26.892942+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-1-light-1440-before-after.7d7436da378cfc89a6a64f8d7df07dca.png
+- at: 2026-12-07T13:01:26.967719+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-1-light-1920-before-after.955de3c7a512d8602199219c663e203f.png
+- at: 2026-12-07T13:01:27.045908+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-1-light-390-before-after.1c673c6135458f615c29c4910fd49b1d.png
+- at: 2026-12-07T13:01:27.113868+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-2-dark-1440-before-after.c3caec888d275819b8698153202cc0ec.png
+- at: 2026-12-07T13:01:27.178961+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-2-dark-1920-before-after.ac4acca3a2dd539e4fe37509841263f3.png
+- at: 2026-12-07T13:01:27.254787+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-2-dark-390-before-after.76daa30cac9eb9851a772943a46a78bc.png
+- at: 2026-12-07T13:01:27.330712+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-2-light-1440-before-after.4a0ff5465f9066e811f66492d8cd6473.png
+- at: 2026-12-07T13:01:27.402734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-2-light-1920-before-after.c41dd45251f25de037b7662c3b61c51d.png
+- at: 2026-12-07T13:01:27.474661+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1029-SECOND-2-light-390-before-after.e76217bca323268ea6f9b1054a60f444.png
+- at: 2026-12-07T13:02:52.273131+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T13:12:19.939956+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, web-ui, review-returned
+    new: backend, agent, web-ui, review-returned, review-passed
+- at: 2026-12-07T13:12:44.778817+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, web-ui, review-returned, review-passed
     new: backend, agent, web-ui, review-returned

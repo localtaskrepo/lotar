@@ -219,19 +219,48 @@ fn record_ended(path: &Path, ended: &EndedHold, limit: usize) {
 
 /// The last reading's hold and error. A held or failed reading that no
 /// process read again for 60 s is replaced by a reading of its own, which
-/// is not saved: only `check` moves the gate on.
+/// is not saved: only `check` moves the gate on. A hold it still finds keeps
+/// its start.
 pub fn status(tasks_dir: &Path) -> GateStatus {
     let config = gate_config(tasks_dir);
     if !config.is_enabled() {
         return GateStatus::default();
     }
-    let mut state = load(&state_path(tasks_dir));
-    let now = Timestamp::now();
-    let stale = state.checked_at.is_none_or(|at| now - at > seconds(STALE_AFTER_SECS));
-    if stale && (state.held_since.is_some() || state.error.is_some()) {
-        state = decide(&GateState::default(), read_memory(&config), now, &config);
-    }
+    status_of(load(&state_path(tasks_dir)), || read_memory(&config), Timestamp::now(), &config)
+}
+
+fn status_of(saved: GateState, read: impl FnOnce() -> Result<MemoryReading, String>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateStatus {
+    let state = if is_stale(&saved, now) {
+        let fresh = decide(&GateState::default(), read(), now, config);
+        GateState { held_since: fresh.held_since.and(saved.held_since).or(fresh.held_since), ..fresh }
+    } else {
+        saved
+    };
     GateStatus { hold: hold_of(&state), error: state.error }
+}
+
+/// A held or failed reading no process read again for 60 s.
+fn is_stale(state: &GateState, now: Timestamp) -> bool {
+    (state.held_since.is_some() || state.error.is_some()) && state.checked_at.is_none_or(|at| now - at > seconds(STALE_AFTER_SECS))
+}
+
+/// The saved gate state as `lotar serve` compares it to announce
+/// `agent_queue_changed` (DEV-1005): its hold, error and whether it went
+/// stale, without reading memory, so an unchanged stale hold reads the same
+/// each time. `None` with the gate off.
+pub fn observe(tasks_dir: &Path) -> Option<serde_json::Value> {
+    if !gate_config(tasks_dir).is_enabled() {
+        return None;
+    }
+    Some(observe_state(&load(&state_path(tasks_dir)), Timestamp::now()))
+}
+
+fn observe_state(state: &GateState, now: Timestamp) -> serde_json::Value {
+    serde_json::json!({
+        "hold": hold_of(state).map(|hold| hold.to_api()),
+        "error": state.error,
+        "stale": is_stale(state, now),
+    })
 }
 
 fn decide(previous: &GateState, reading: Result<MemoryReading, String>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateState {
@@ -790,6 +819,23 @@ mod tests {
         let settling = check(&tasks_dir).unwrap();
         assert!(settling.reason.starts_with("memory and load are normal again since"), "{}", settling.reason);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_stale_hold_keeps_its_start_and_observes_the_same_each_time() {
+        // A worker held new jobs, then stopped reading memory; memory is still short.
+        let saved = GateState { checked_at: Some(at(0)), held_since: Some(at(0)), reason: Some("swap 9.4 of 10 GB".to_string()), ..GateState::default() };
+        let first = status_of(saved.clone(), || reading("pressure=warn,swap=9.5/10"), at(100), &config());
+        let second = status_of(saved.clone(), || reading("pressure=warn,swap=9.6/10"), at(101), &config());
+        assert_eq!(first.hold.as_ref().map(|hold| hold.since), Some(at(0)));
+        assert_eq!(second.hold.as_ref().map(|hold| hold.since), Some(at(0)));
+        // A hold the new reading doesn't find is gone.
+        assert_eq!(status_of(saved.clone(), || reading("normal"), at(100), &config()), GateStatus::default());
+        // Observed from the saved state alone: it changes once, as the hold goes stale.
+        assert_eq!(observe_state(&saved, at(10))["stale"], false);
+        assert_eq!(observe_state(&saved, at(100)), observe_state(&saved, at(101)));
+        assert_eq!(observe_state(&saved, at(100))["stale"], true);
+        assert_eq!(observe_state(&saved, at(100))["hold"]["since"], observe_state(&saved, at(10))["hold"]["since"]);
     }
 
     #[test]

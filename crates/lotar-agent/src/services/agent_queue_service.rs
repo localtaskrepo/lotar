@@ -1256,6 +1256,19 @@ impl AgentQueueService {
         with_gate_holds(tasks_dir, read_state(tasks_dir).map(|state| state.pauses).unwrap_or_default())
     }
 
+    /// What the queue holds now, as `lotar serve` compares it to announce
+    /// `agent_queue_changed` (DEV-1005): its waiting, starting and parked
+    /// entries in order, every hold with whether it ran out (also a hold
+    /// another one hides in the overview), and the saved memory hold, not a
+    /// new memory reading. An error: the queue could not be read.
+    pub fn observe(tasks_dir: &Path) -> LoTaRResult<Vec<u8>> {
+        let (pending, taken, parked, saved) = read_queue(tasks_dir)?.map(|state| (state.pending, state.taken, state.parked, state.pauses)).unwrap_or_default();
+        let holds: Vec<(bool, QueuePause)> =
+            saved.into_iter().chain(crate::services::provider_gate::usage_holds(tasks_dir)).map(|pause| (pause.expired(), pause)).collect();
+        let memory = crate::services::memory_gate::observe(tasks_dir);
+        serde_json::to_vec(&(pending, taken, parked, holds, memory)).map_err(|err| LoTaRError::SerializationError(err.to_string()))
+    }
+
     /// Why a job on `provider` waits for a slot under
     /// `agent.provider_gate.max_parallel_jobs`, counted across every tasks
     /// folder on this machine; `own` are this process's jobs (job id,

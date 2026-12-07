@@ -2128,6 +2128,12 @@ export interface AgentFolderQueue {
     queue: AgentQueueOverview
 }
 
+/** The `agent_queue_changed` SSE event (DEV-1005): a served folder's queue changed, so the `GET /api/jobs` snapshot is stale. */
+export interface AgentQueueChangedEvent {
+    /** The queue's key in `GET /api/jobs` `queues`: `.` for the server's own folder. */
+    repo: string
+}
+
 export interface AgentJobListResponse {
     jobs: AgentJob[]
     queue_stats?: AgentQueueStats | null

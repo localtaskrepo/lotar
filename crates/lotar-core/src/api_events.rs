@@ -114,6 +114,12 @@ pub fn emit_config_updated(triggered_by: Option<&str>) {
     emit(&ApiEvent { kind: "config_updated".into(), data: payload });
 }
 
+/// A served folder's agent queue changed (DEV-1005); `repo` is its key in `GET /api/jobs` `queues`.
+pub fn emit_agent_queue_changed(repo: &str) {
+    let payload = crate::api_types::AgentQueueChangedEvent { repo: repo.to_string() };
+    emit(&ApiEvent { kind: "agent_queue_changed".into(), data: serde_json::to_value(payload).unwrap_or(JsonValue::Null) });
+}
+
 /// Emit a task_error event when a file change is detected but the task can't be parsed.
 /// The UI can show a user-friendly notification with the error details.
 pub fn emit_task_error(id: &str, message: &str) {

@@ -3391,7 +3391,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of kinds: task_created, task_updated, task_deleted, config_updated, project_changed, sync_started, sync_progress, sync_completed, sync_failed"
+            "description": "CSV of kinds: task_created, task_updated, task_deleted, task_error, task_order_changed, sprint_changed, release_changed, automation_failed, automation_skipped, config_updated, project_changed, sync_started, sync_progress, sync_completed, sync_failed, agent_queue_changed, agent_job_started, agent_job_progress, agent_job_message, agent_job_thought, agent_job_tool, agent_job_plan, agent_job_input, agent_job_completed, agent_job_failed, agent_job_stalled, agent_job_orphaned, agent_job_cancelled, agent_job_paused, agent_job_transcript (payloads in docs/help/sse.md). agent_queue_changed carries an AgentQueueChangedEvent."
           },
           {
             "name": "project",
@@ -3399,7 +3399,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Project prefix filter"
+            "description": "Project prefix filter. task_order_changed, sprint_changed, release_changed and agent_queue_changed span projects and always pass."
           },
           {
             "name": "ready",
@@ -11118,6 +11118,19 @@
           "until": { "type": "string", "format": "date-time" }
         },
         "required": ["provider", "since", "until"]
+      },
+      "AgentQueueChangedEvent": {
+        "type": "object",
+        "description": "The agent_queue_changed SSE event (DEV-1005): a served folder's queue changed (an entry queued, moved, started or removed; a provider or memory hold opened, changed, lifted or ran out), so the GET /api/jobs snapshot is stale.",
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "The queue's key in GET /api/jobs queues: . for the server's own folder."
+          }
+        },
+        "required": [
+          "repo"
+        ]
       },
       "AgentFolderQueue": {
         "type": "object",

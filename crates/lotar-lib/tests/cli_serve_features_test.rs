@@ -1036,3 +1036,105 @@ fn hub_sprint_query_skips_a_nested_served_folders_tickets() {
     assert!(tree(&nested) == nested_before, "a sprint query wrote into the served folder");
     assert!(serve.stop().success());
 }
+
+/// `lotar serve` settings for queue tests: a private queue, no worker.
+fn queue_env(queue: std::path::PathBuf) -> impl Fn(&mut Command) {
+    move |cmd: &mut Command| {
+        cmd.env("LOTAR_AGENT_QUEUE_DIR", &queue).env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1").env("LOTAR_SSE_READY", "1").env("LOTAR_TEST_FAST_IO", "1");
+    }
+}
+
+/// Run a CLI command in `repo` as a separate process, as the workers do.
+fn queue_cli(repo: &std::path::Path, configure: &impl Fn(&mut Command), args: &[&str]) {
+    let mut cmd = Command::new(common::lotar_bin());
+    cmd.current_dir(repo).env("LOTAR_TASKS_DIR", repo.join(".tasks")).env("LOTAR_IGNORE_HOME_CONFIG", "1").args(args);
+    configure(&mut cmd);
+    let output = cmd.output().unwrap();
+    assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+}
+
+fn queue_events(serve: &ServeChild) -> BufReader<TcpStream> {
+    let mut socket = serve.connect();
+    socket.set_read_timeout(Some(RESPONSE_TIMEOUT)).unwrap();
+    write!(socket, "GET /api/events?ready=1&project=FIRST&kinds=agent_queue_changed HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+    let mut reader = BufReader::new(socket);
+    await_event(&mut reader, "ready");
+    reader
+}
+
+/// The next `agent_queue_changed`, within `RESPONSE_TIMEOUT`: heartbeats keep the stream's reads from timing out.
+fn await_queue_event(reader: &mut BufReader<TcpStream>) -> serde_json::Value {
+    let deadline = Instant::now() + RESPONSE_TIMEOUT;
+    loop {
+        let mut line = String::new();
+        assert_ne!(reader.read_line(&mut line).unwrap(), 0, "SSE closed before agent_queue_changed");
+        if line.trim_end() == "event: agent_queue_changed" {
+            line.clear();
+            assert_ne!(reader.read_line(&mut line).unwrap(), 0);
+            return serde_json::from_str(line.strip_prefix("data: ").unwrap()).unwrap();
+        }
+        assert!(Instant::now() < deadline, "no agent_queue_changed within {RESPONSE_TIMEOUT:?}");
+    }
+}
+
+#[test]
+fn serve_announces_queue_changes_of_other_processes_and_hold_expiry() {
+    let temp = tempfile::tempdir().unwrap();
+    let repo = temp.path().join("repo");
+    std::fs::create_dir_all(repo.join(".tasks/FIRST")).unwrap();
+    std::fs::write(repo.join(".tasks/config.yml"), "agents:\n  quick:\n    runner: command\n    command: 'true'\n").unwrap();
+    write_hub_task(&repo.join(".tasks/FIRST/1.yml"), "One", "Todo");
+    write_hub_task(&repo.join(".tasks/FIRST/2.yml"), "Two", "Todo");
+    let configure = queue_env(temp.path().join("queue"));
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&repo, HUB_ARGS, &configure) else {
+        panic!("serve did not start");
+    };
+    let mut reader = queue_events(&serve);
+    let changed = serde_json::json!({ "repo": "." });
+
+    queue_cli(&repo, &configure, &["agent", "run", "FIRST-1", "go", "--agent", "quick"]);
+    assert_eq!(await_queue_event(&mut reader), changed);
+    queue_cli(&repo, &configure, &["agent", "run", "FIRST-2", "go", "--agent", "quick"]);
+    assert_eq!(await_queue_event(&mut reader), changed);
+    queue_cli(&repo, &configure, &["agent", "queue", "move", "FIRST-2", "--first"]);
+    assert_eq!(await_queue_event(&mut reader), changed);
+    let pending = hub_json(&serve, "GET", "/api/jobs", None, 200)["data"]["queue"]["pending"].clone();
+    assert_eq!(pending[0]["ticket_id"], "FIRST-2");
+
+    // A hold that runs out changes the queue with no process writing it.
+    let until = (jiff::Timestamp::now() + jiff::SignedDuration::from_secs(4)).to_string();
+    queue_cli(&repo, &configure, &["agent", "queue", "hold", "claude", "--until", &until]);
+    assert_eq!(await_queue_event(&mut reader), changed);
+    let held = Instant::now();
+    assert_eq!(await_queue_event(&mut reader), changed);
+    assert!(jiff::Timestamp::now() >= until.parse::<jiff::Timestamp>().unwrap(), "announced {:?} after the hold, before its deadline", held.elapsed());
+
+    queue_cli(&repo, &configure, &["agent", "queue", "remove", "FIRST-1"]);
+    assert_eq!(await_queue_event(&mut reader), changed);
+    drop(reader);
+    assert!(serve.stop().success());
+}
+
+#[test]
+fn hub_announces_a_queue_change_in_a_secondary_folder() {
+    let (temp, primary, second) = hub_workspace();
+    let configure = queue_env(temp.path().join("queue"));
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&primary, HUB_ARGS, &configure) else {
+        panic!("hub did not start");
+    };
+    // The project filter keeps queue events: a queue spans projects.
+    let mut reader = queue_events(&serve);
+
+    queue_cli(&second, &configure, &["agent", "queue", "hold", "codex", "--until", "2099-12-02T10:00:00Z"]);
+    // Keyed as `GET /api/jobs` keys the folder's queue, without its path.
+    assert_eq!(await_queue_event(&mut reader), serde_json::json!({ "repo": "alias" }));
+    let queues = hub_json(&serve, "GET", "/api/jobs", None, 200)["data"]["queues"].clone();
+    assert_eq!(queues["alias"]["queue"]["provider_holds"][0]["until"], "2099-12-02T10:00:00+00:00");
+    queue_cli(&second, &configure, &["agent", "queue", "hold", "codex", "--until", "2098-12-02T10:00:00Z", "--reason", "moved up"]);
+    assert_eq!(await_queue_event(&mut reader), serde_json::json!({ "repo": "alias" }));
+
+    queue_cli(&primary, &configure, &["agent", "run", "FIRST-1", "go", "--agent", "quick"]);
+    assert_eq!(await_queue_event(&mut reader), serde_json::json!({ "repo": "." }));
+    drop(reader);
+    assert!(serve.stop().success());
+}

@@ -1,17 +1,54 @@
 title: Test a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host fails on the Mac, also alone, passes on CI
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T10:51:39.544684+00:00
-modified: 2026-12-07T10:51:53.268807+00:00
+modified: 2026-12-07T13:12:09.128437+00:00
 relationships:
   related:
   - DEV-1070
   - DEV-1096
   - DEV-1118
   - DEV-1131
+comments:
+- date: 2026-12-07T13:07:14.468823+00:00
+  author: claude
+  text: |-
+    Fixed: a real race, not the Mac. A job cancelled while its takeover resumed the session had its leftovers committed and brought back.
+
+    - Cause: `resume_session_to_end` opens the session with `stop = should_stop_job`; for a cancelled job the start gives up at its first 200 ms poll when the agent (ssh + `python3` guard) isn't up yet. That error path ran `bring_back(ticket, true)`, which commits what the agent left: "the leftover stays on dyson" fails, the agent log is empty (DEV-1096's variant). Fast machines (CI, my runs: 0.8 s) won the race.
+    - Fix (`agent_job_service.rs`): a resume that fails because the job is cancelled ends like "cancelled meanwhile" right after it: `finish_on_host(.., RunEnd::Stopped, ..)`, commits back, leftover stays, slot frees, status stays Cancelled.
+    - Test (`hosted.rs`): the fake agent starts 1 s late (`FAKE_SLOW_START`), so the test always takes this path; it failed the same way before the fix.
+  report:
+    commits:
+    - hash: 62bd03b97
+      what: a cancel during the takeover's resume keeps the leftover on the host; test made deterministic
+    checks:
+    - command: cargo nextest run -p lotar-agent a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host
+      result: passed
+      reason: 3 of 3, failed before the fix with the slow start
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 499 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-07T13:11:51.835514+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `62bd03b97` diff (`agent_job_service.rs`, `hosted.rs`). The new early return in `resume_session_to_end` matches the existing "cancelled meanwhile" path (`finish_on_host(.., RunEnd::Stopped, ..)`), so cancel no longer commits leftovers or retries.
+    - The test's fake agent starts 1 s late, so it always takes the failing path. The fix agent reports it failed that way before the fix.
+    - Reran `cargo nextest run -p lotar-agent a_headless_job_cancelled_during_its_takeover`: passed (14.7 s).
+    - No stray files, nothing beyond the ticket's scope.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84ac9d139bf8ecc626df69b3a88895f33635d3efb7696fb0b1d54efd59fdeaf4
 description: |-
   Found: lotar's local merge checks failed `npm run -s test:agent` on this test for DEV-1070, DEV-1096, DEV-1131 and DEV-1118, also when rerun on its own: panic at `crates/lotar-agent/src/services/agent_job_service/hosted.rs:2083` "the leftover stays on dyson" after about 21 s. The same commits passed it on GitHub CI (for example run 47798694909).
 
@@ -20,6 +57,7 @@ description: |-
   Done when: the test passes on the Mac, alone and in the full suite, or the cause is a real bug and is fixed (it is not a load flake: it fails alone, so per AGENTS.md it does not go into the wall-clock group).
 tags:
 - health
+- small-diff
 custom_fields:
   finding: test:agent:hosted-takeover-cancel
 history:
@@ -33,3 +71,47 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T12:43:18.320366+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T12:43:54.611885+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84ac9d139bf8ecc626df69b3a88895f33635d3efb7696fb0b1d54efd59fdeaf4
+- at: 2026-12-07T13:07:14.235295+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-07T13:08:30.308974+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-07T13:11:56.453225+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-07T13:12:09.128437+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff
