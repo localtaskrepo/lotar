@@ -266,6 +266,17 @@ watch(
   { immediate: true },
 )
 
+// Opened before the board's statuses loaded (DEV-1123): take the columns once
+// they arrive. A draft that already has columns keeps the user's edits.
+watch(
+  () => props.layout,
+  (layout) => {
+    if (!props.open || draft.value.length > 0) return
+    draft.value = layout.columns.map(toDraft)
+    hidden.value = new Set(layout.hidden)
+  },
+)
+
 const labelOf = (key: string) => props.statuses.find((status) => status.key === key)?.label ?? key
 const defaultTitle = (column: DraftColumn) => column.statuses.map(labelOf).join(' · ')
 const displayTitle = (column: DraftColumn) => column.name.trim() || defaultTitle(column)

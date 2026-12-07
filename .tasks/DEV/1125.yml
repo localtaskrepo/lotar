@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T00:20:59.448756+00:00
-modified: 2026-12-07T00:39:04.144619+00:00
+modified: 2026-12-07T00:47:22.277294+00:00
 relationships:
   blocks:
   - DEV-1127
@@ -57,11 +57,39 @@ comments:
     - Lookups that differ from before still use the old code: children the scan doesn't read (deleted, archived), IDs given as aliases or moved, and IDs found in more than one workspace root.
     - Minor, filed as [DEV-1127](https://lotar.pyxzl.net/task/DEV-1127): when one project stores the same task number twice, the epic now counts that child from the first file. Before, the lookup refused that ID and left the child out. The `Listing` doc comment says such duplicates use the old lookup, but that is true only across workspace roots.
     - No regression test was added. This is a speed fix with the same behavior, and the existing epic tests cover that behavior.
+- date: 2026-12-07T00:47:21.119361+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1125` is in `main`.
+
+    - Rebased `agent/DEV-1125` onto `main` (`3b1cc22f295a`): `cc6dac827b9c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `cc6dac827b9c`: https://github.com/localtaskrepo/lotar/actions/runs/47723785708
+    - Fast-forwarded `main` to `cc6dac827b9c`
+    - Amended the pending `.tasks` changes into the merged commit: `04f0327df72f`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[perf:epic-child-status-walk]`
+  report:
+    commits:
+    - hash: 04f0327df
+      what: 'DEV-1125 Listing epics walks the project dir twice per child: 0.3 s of lotar list''s 0.4 s on the DEV backlog'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47723785708'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47723785708'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47723785708'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A149f3ccc1f2812a1e5ae0e8caed8c6152f5d341e2206704da3d440ba0ceceaa1
 description: 'Found (DEV-1119 profile): `epic::child_status` resolves each child with `identity::resolve` and `Storage::get`, and both walk the project directory through `layout::find` (readdir + stat). It costs ~300 ms of main-thread time in `lotar list` and `lotar automation run --dry-run`, the same kind of per-result relocation DEV-255 fixed for listing. Check: `xctrace record --template ''Time Profiler'' --launch -- lotar list` in the lotar checkout, time under `child_status`. Done: child status reads the children from one listing (or one located read each), and `lotar list` time drops.'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: perf:epic-child-status-walk
 history:
@@ -162,3 +190,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1127"]}'
+- at: 2026-12-07T00:47:21.119361+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T00:47:22.277294+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

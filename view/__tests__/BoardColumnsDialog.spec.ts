@@ -183,4 +183,23 @@ describe('BoardColumnsDialog (DEV-130)', () => {
         expect(stacks(reset)).toEqual(['todo', 'doing', 'review', 'done'])
         expect(reset.hidden).toEqual([])
     })
+    it('fills the columns when the statuses arrive after it opened (DEV-1123)', async () => {
+        const wrapper = mount(BoardColumnsDialog, {
+            props: { open: true, statuses: [], layout: { columns: [], hidden: [] } },
+            global: { stubs: { teleport: true } },
+        })
+        await flushPromises()
+        expect(titles(wrapper)).toEqual([])
+        await wrapper.setProps({ statuses, layout: plain })
+        expect(titles(wrapper)).toEqual(['Todo', 'Doing', 'Review', 'Done'])
+        expect(stacks(await applied(wrapper))).toEqual(['todo', 'doing', 'review', 'done'])
+    })
+
+    it('keeps the edited draft when the layout changes while it is open', async () => {
+        const wrapper = mountDialog()
+        await flushPromises()
+        await menuMove(wrapper, 'Done', 'Move to Todo')
+        await wrapper.setProps({ layout: { ...plain } })
+        expect(stacks(await applied(wrapper))).toEqual(['todo+done', 'doing', 'review'])
+    })
 })
