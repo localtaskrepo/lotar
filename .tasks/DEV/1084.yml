@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T01:04:52.100932+00:00
-modified: 2026-12-06T21:21:30.147095+00:00
+modified: 2026-12-07T01:42:56.219718+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -94,6 +94,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaaec69befa5421259b2f981421e0ff1f7bdc792e3cc63eac56f54d061dccec60
 - attachment: DEV-1084-before.338330c25ac3e589380ab587cf86bce8.png
+releases:
+- 24
 description: |-
   Found: `npx vite build` on main `3251353ed` warns: `index-*.js` 706.46 kB (gzip 237.74 kB), above the 520 kB limit. DEV-992 had cut it to ~500 kB; a later commit on main grew it back (not DEV-952, which adds 1.46 kB).
 
@@ -192,3 +194,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:56.219718+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

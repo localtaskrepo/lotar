@@ -1,0 +1,281 @@
+title: A lotar test leaves an orphaned TEST-1 job in the machine's real running-jobs list
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-07T01:31:33.499535+00:00
+modified: 2026-12-07T01:48:06.897026+00:00
+relationships:
+  related:
+  - DEV-380
+comments:
+- date: 2026-12-07T01:38:19.481078+00:00
+  author: claude
+  text: |-
+    Unit tests now keep the agent queue in their scratch folder; the stale TEST-1 entry is gone.
+
+    - Cause: `tests/common` (integration) set `LOTAR_AGENT_QUEUE_DIR` to its scratch (DEV-380), but the unit-test env shared by lotar-core/-tasks/-agent/-lib (`crates/lotar-core/tests/common/unit_test_environment.rs`) didn't; tests without their own folder, and code after the 18 `remove_var("LOTAR_AGENT_QUEUE_DIR")` cleanups, used `~/Library/Caches/lotar/agent-queue`
+    - Fix: the ctor sets it to `<scratch>/agent-queue` (dtor removes it); the 18 unsets are gone
+    - Guard: `agent_queue_service::tests::tests_never_use_the_machines_real_queue_dir` fails if the test env's queue dir is outside the scratch or the real cache dir (verified failing without the fix)
+    - Cleanup: moved the TEST-1 record plus 1,202 `queue-*.json` files whose `tasks_dir` was a gone `.lotar-test-scratch` folder out of the real queue dir; `lotar agent list-running --all` no longer lists TEST-1. Real folders untouched
+    - Also found: the standards repo's `automation.test.ts` left 1,512 queue files there: filed [STD-682](https://standards.pyxzl.net/task/STD-682)
+  report:
+    commits:
+    - hash: 20a2eee63
+      what: unit-test env isolates LOTAR_AGENT_QUEUE_DIR, drops 18 unsets, adds guard test
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib
+      result: passed
+      reason: 462/462
+    - command: cargo nextest run -p lotar-core -p lotar-tasks --lib
+      result: passed
+      reason: 379/379
+    - command: cargo nextest run --manifest-path crates/lotar-lib/Cargo.toml --lib
+      result: passed
+      reason: 243/243
+    - command: guard test with the ctor line commented out
+      result: failed
+      reason: expected, real queue dir reported outside the scratch
+    - command: npm run lint
+      result: passed
+    - command: npm test, smoke, lotar-lib integration tests
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge
+- date: 2026-12-07T01:40:15.692711+00:00
+  author: claude
+  text: |-
+    Review: passed. Unit tests keep the agent queue in their scratch folder, and the real queue holds no test records.
+
+    - Read: commit `20a2eee63` (5 files), the ticket's Done when, the fix comment, DEV-380's `tests/common` redirect, and `queue_base_dir` in `crates/lotar-agent/src/services/agent_queue_service.rs:2755`
+    - Done when 1: `crates/lotar-core/tests/common/unit_test_environment.rs` sets `LOTAR_AGENT_QUEUE_DIR=<scratch>/agent-queue` in the ctor that lotar-core, -tasks, -agent and -lib (plus lotar-agent's integration tests) include through `#[path]`. The dtor removes that folder
+    - Done when 2: `grep remove_var.*AGENT_QUEUE_DIR` finds no hits. The `EnvGuard`/`EnvVarGuard` helpers put back the previous value, which is now the scratch folder
+    - Done when 3: `tests_never_use_the_machines_real_queue_dir` would fail without the ctor line, because the queue dir would then fall back to `~/Library/Caches/lotar`. I didn't rerun it with the fix reverted
+    - Done when 4: `grep -rl lotar-test-scratch ~/Library/Caches/lotar/agent-queue` finds 0 files, and `lotar agent list-running --all --format json` shows no TEST-1 and no scratch tasks_dir
+    - Reran: `cargo nextest run -p lotar-agent --lib` on the touched modules: 108 passed. Before and after the run I compared a listing of the real queue: the only changes came from the live workers of standards, local, quarter-inch-studio, gairola and harnessmux (gate and queue heartbeats). No test wrote there
+    - Also ran: `rustfmt --check` on the changed files, `cargo clippy -p lotar-core -p lotar-tasks -p lotar-agent -p lotar-lib --all-targets -D warnings` (clean), and `npm ci` (ok)
+    - Findings: none blocking, no tickets filed
+- date: 2026-12-07T01:44:48.561783+00:00
+  author: automation
+  text: The merge agent's job job-20261207T014022.968Z-3 failed (lotar agent logs job-20261207T014022.968Z-3); the fix agent retries it on branch agent/DEV-1129.
+- date: 2026-12-07T01:45:14.924778+00:00
+  author: claude
+  text: |-
+    Merge retry: no change needed; the merge failed because its lotar process exited, not because of the work.
+
+    - `lotar agent logs job-20261207T014022.968Z-3`: the merge pushed `20a2eee63` and was waiting on CI run 47730559740 when its lotar process (pid 17223) exited; the job failed before the claude session started
+    - That CI run: every finished job passed (UI tests, build, workflow lint, security audit, release builds); Rust checks and smoke were still running
+    - Branch unchanged: `20a2eee63` is still the only commit beyond main; nothing new to commit
+    - Real queue dir still holds 0 test-scratch records
+  report:
+    commits:
+    - hash: 20a2eee63
+      what: unit-test env keeps LOTAR_AGENT_QUEUE_DIR in the process scratch; guard test; 18 unsets removed
+    checks:
+    - command: merge CI run 47730559740
+      result: not_run
+      reason: still in progress when its lotar process exited; finished jobs all passed
+    - command: grep -rl lotar-test-scratch ~/Library/Caches/lotar/agent-queue
+      result: passed
+      reason: 0 files
+    next: 'Merge again: the branch is unchanged'
+- date: 2026-12-07T01:46:09.509748+00:00
+  author: claude
+  text: |-
+    Review: passed. After the merge retry the branch is unchanged, and unit tests still keep the agent queue in their own scratch folder.
+
+    - Read: `20a2eee63` (the only commit beyond `main`, 5 files), the Done when list, comments 1–4, and `queue_base_dir` in `crates/lotar-agent/src/services/agent_queue_service.rs:2755`. `LOTAR_AGENT_QUEUE_DIR` wins over `XDG_RUNTIME_DIR` and the cache dir
+    - Done when 1: the ctor in `crates/lotar-core/tests/common/unit_test_environment.rs:55` sets the variable to `<scratch>/agent-queue`. The dtor removes that folder. lotar-core, -tasks, -agent and -lib include the file through `#[path]`, and so do lotar-agent's integration tests
+    - Done when 2: `grep remove_var.*AGENT_QUEUE_DIR` finds nothing. The only remaining `remove_var` calls clear `..._DISABLE_WORKER`
+    - Done when 3: `tests_never_use_the_machines_real_queue_dir` (`agent_queue_service.rs:2821`) checks that the dir is under temp and not under `cache_dir/lotar`. Without the ctor line it would fall back to `~/Library/Caches/lotar`. I didn't rerun it with the fix reverted
+    - Done when 4: `grep -rl lotar-test-scratch ~/Library/Caches/lotar/agent-queue` finds 0 files. `lotar agent list-running --all --format json` shows no TEST-1 and no scratch tasks_dir
+    - Reran: `cargo nextest run -p lotar-agent --lib` on the touched test modules (the new test, pending_outcome, dev21, agent_active_jobs, dev520): 40 passed. The file listing of the real queue dir was the same before and after the run
+    - Findings: none. No tickets filed
+- date: 2026-12-07T01:48:06.897026+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M Cargo.lock
+     M Cargo.toml
+    ```.
+
+    - Rebase onto `main` changed nothing (`20a2eee63bab`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 2 min on `20a2eee63bab`: https://github.com/localtaskrepo/lotar/actions/runs/47730559740
+    - Fast-forwarded `main` to `20a2eee63bab`
+    - Amended the pending `.tasks` changes into the merged commit: `81ec9382a7b9`
+  report:
+    commits:
+    - hash: 20a2eee63
+      what: DEV-1129 A lotar test leaves an orphaned TEST-1 job in the machine's real running-jobs list
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47730559740'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47730559740'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47730559740'
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa08592981fd758d5502ca62223631d7cdbbc043a2efb95174f6730cfe6841fa6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd85b97b441a57f6549e48139b75e2f3b2580c73cfeae0c861bfb993cf5555ce
+description: |-
+  **Found** 2026-12-06 by the chief of staff: `lotar agent list-running --all` has listed TEST-1 (job `job-dev1010-restart`, runner t3, pid 0, `orphaned: true`) since 2026-12-05 18:48 UTC. Its tasks_dir is a test scratch folder under /private/var/folders/.../.lotar-test-scratch/. The job id comes from the test at crates/lotar-agent/src/services/agent_job_service.rs:11605 (`orphan_record("job-dev1010-restart", ...)`), so a test run wrote its record where real lotar processes read it.
+
+  **Cause:** the integration tests point `LOTAR_AGENT_QUEUE_DIR` at their process scratch (`tests/common`, DEV-380), but the unit-test environment the lotar crates share (`crates/lotar-core/tests/common/unit_test_environment.rs`) does not. Unit tests that don't set it, and tests that unset it when they finish, fall back to the machine's real dir (`~/Library/Caches/lotar/agent-queue`): 1,200+ files there name a test scratch folder.
+
+  **Check:** `lotar agent list-running --all --format json` has no entry whose tasks_dir is a test scratch folder; a test run leaves the machine's real job registry unchanged.
+
+  ## Done when
+  - [ ] The unit-test environment points `LOTAR_AGENT_QUEUE_DIR` at the process's scratch folder (as `tests/common` does), so every unit test of lotar-core, -tasks, -agent and -lib writes job records, queue files and usage readings there; its destructor removes that folder.
+  - [ ] No unit test unsets `LOTAR_AGENT_QUEUE_DIR` when it ends (that re-exposed the real dir to later code in the process); a test that sets its own folder keeps it until the process ends.
+  - [ ] A unit test fails when the test environment's queue dir is the machine's real one (outside the process scratch).
+  - [ ] The stale TEST-1 entry and the other records in the real queue dir whose tasks_dir is a test scratch folder are removed; `lotar agent list-running --all` no longer lists TEST-1. Records of real tasks folders stay untouched.
+tags:
+- merge-retried
+history:
+- at: 2026-12-07T01:31:35.514852+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-07T01:31:43.823127+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T01:31:45.756980+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa08592981fd758d5502ca62223631d7cdbbc043a2efb95174f6730cfe6841fa6
+- at: 2026-12-07T01:33:37.123218+00:00
+  actor: claude
+  changes:
+  - field: description
+    old: |-
+      **Found** 2026-12-06 by the chief of staff: `lotar agent list-running --all` has listed TEST-1 (job `job-dev1010-restart`, runner t3, pid 0, `orphaned: true`) since 2026-12-05 18:48 UTC. Its tasks_dir is a test scratch folder under /private/var/folders/.../.lotar-test-scratch/. The job id comes from the test at crates/lotar-agent/src/services/agent_job_service.rs:11605 (`orphan_record("job-dev1010-restart", ...)`), so a test run wrote its record where real lotar processes read it.
+
+      **Check:** `lotar agent list-running --all --format json` has no entry whose tasks_dir is a test scratch folder; a test run leaves the machine's real job registry unchanged.
+
+      **Done when:** that test (and any others like it) uses an isolated registry, the stale TEST-1 entry is gone, and a test fails if a test writes to the real registry.
+    new: |-
+      **Found** 2026-12-06 by the chief of staff: `lotar agent list-running --all` has listed TEST-1 (job `job-dev1010-restart`, runner t3, pid 0, `orphaned: true`) since 2026-12-05 18:48 UTC. Its tasks_dir is a test scratch folder under /private/var/folders/.../.lotar-test-scratch/. The job id comes from the test at crates/lotar-agent/src/services/agent_job_service.rs:11605 (`orphan_record("job-dev1010-restart", ...)`), so a test run wrote its record where real lotar processes read it.
+
+      **Cause:** the integration tests point `LOTAR_AGENT_QUEUE_DIR` at their process scratch (`tests/common`, DEV-380), but the unit-test environment the lotar crates share (`crates/lotar-core/tests/common/unit_test_environment.rs`) does not. Unit tests that don't set it, and tests that unset it when they finish, fall back to the machine's real dir (`~/Library/Caches/lotar/agent-queue`): 1,200+ files there name a test scratch folder.
+
+      **Check:** `lotar agent list-running --all --format json` has no entry whose tasks_dir is a test scratch folder; a test run leaves the machine's real job registry unchanged.
+
+      ## Done when
+      - [ ] The unit-test environment points `LOTAR_AGENT_QUEUE_DIR` at the process's scratch folder (as `tests/common` does), so every unit test of lotar-core, -tasks, -agent and -lib writes job records, queue files and usage readings there; its destructor removes that folder.
+      - [ ] No unit test unsets `LOTAR_AGENT_QUEUE_DIR` when it ends (that re-exposed the real dir to later code in the process); a test that sets its own folder keeps it until the process ends.
+      - [ ] A unit test fails when the test environment's queue dir is the machine's real one (outside the process scratch).
+      - [ ] The stale TEST-1 entry and the other records in the real queue dir whose tasks_dir is a test scratch folder are removed; `lotar agent list-running --all` no longer lists TEST-1. Records of real tasks folders stay untouched.
+- at: 2026-12-07T01:33:37.663589+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-380"]}'
+- at: 2026-12-07T01:38:19.481078+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:38:32.088693+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T01:40:15.692711+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:40:16.361921+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-07T01:40:21.570725+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+- at: 2026-12-07T01:44:47.015953+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: ''
+    new: merge-retried
+- at: 2026-12-07T01:44:48.561783+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:44:50.666814+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-07T01:44:53.027358+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd85b97b441a57f6549e48139b75e2f3b2580c73cfeae0c861bfb993cf5555ce
+- at: 2026-12-07T01:45:14.924778+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:45:23.837497+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T01:46:09.509748+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:46:10.226492+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: merge-retried
+    new: merge-retried, review-passed
+- at: 2026-12-07T01:46:15.863409+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: merge-retried, review-passed
+    new: merge-retried
+- at: 2026-12-07T01:48:06.897026+00:00
+  actor: automation
+  changes:
+  - field: comment_added

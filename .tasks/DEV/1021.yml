@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T10:50:54.250361+00:00
-modified: 2026-12-06T21:08:25.484136+00:00
+modified: 2026-12-07T01:42:53.581675+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -351,6 +351,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea43f43b056ebfa37630b5c13919c74a5a518a5393f6bd6b841e485be349b1e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af11012151177a5586be2cb3fb75a4705f6b1c632a2eb3e0a14243ebb4329c8af
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb89986e2040dca9344ddaadab953cc60e2cb14155fb47d80dbfca6e086dcc76
+releases:
+- 24
 description: |-
   Found (DEV-963 review, 2026-12-03): a t3 command with arguments (`command = ["env", "t3"]`, or a profile `command: /usr/bin/env` with `args: [t3]`) loses them on most T3 calls.
 
@@ -649,3 +651,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:53.581675+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

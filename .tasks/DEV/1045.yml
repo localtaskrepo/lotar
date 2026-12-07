@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-05T03:02:40.295904+00:00
-modified: 2026-12-06T20:22:35.612440+00:00
+modified: 2026-12-07T01:42:54.396141+00:00
 relationships:
   related:
   - DEV-873
@@ -102,6 +102,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A11a691f80db65c04bc232f055f3395ffd5ad36b5d416cdcce66efe0649e47017
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8c2beb9643f5d070ad5f7f4918169f3fb11ee3e0784f1263ff233857a366c1d
+releases:
+- 24
 description: |-
   `smoke/tests/ui.relationships.smoke.spec.ts` "preserves plot height and page/plot scroll through a delayed root reload" fails again with the DEV-873 symptom: `plotTop` moves 262 px (`expected 262 to be less than 2`, line 1346).
 
@@ -279,3 +281,8 @@ history:
   - field: tags
     old: health, flaky, small-diff, live-pending
     new: health, flaky, small-diff
+- at: 2026-12-07T01:42:54.396141+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

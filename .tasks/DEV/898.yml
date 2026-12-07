@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T13:56:07.744941+00:00
-modified: 2026-12-07T00:10:01.910724+00:00
+modified: 2026-12-07T01:42:58.849017+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -307,6 +307,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb7225345e988ea049db748695c12c04996ee72af53357041bfd7646ef159ffb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A334c55583f73f30589d0d10bec7a2d93617aa49742555cc864c7df4840d8d05c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55318175ef1183420ba46e6a2fc6149fdae4e79d9d94b0c89d3beb95d9290233
+releases:
+- 24
 description: |-
   Found in the review of DEV-887.
 
@@ -623,3 +625,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:58.849017+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

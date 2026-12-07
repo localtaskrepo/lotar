@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T12:41:38.547389+00:00
-modified: 2026-12-06T23:28:18.079084+00:00
+modified: 2026-12-07T01:42:55.250596+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -263,6 +263,8 @@ references:
 - attachment: prototype-open-dark-1440.92499fcee6054620eff5e05854e976b8.png
 - attachment: after-more-sheet-light-390.6014a052d2a0f897a5f34e0787c1aa97.png
 - attachment: after-more-sheet-dark-390.50505bb0c09dc5100aae605bbac06a94.png
+releases:
+- 24
 description: |-
   Redesign lotar's web UI (view/). It is public, so other people run it for their own projects. Scope: the task list, a task, the board, and the agent jobs and their logs; add other screens once the selected direction holds up. The main task is seeing what is going on and acting on one ticket quickly, on a computer and on a phone.
 
@@ -843,3 +845,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:55.250596+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

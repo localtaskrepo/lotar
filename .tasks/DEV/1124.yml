@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-06T23:31:56.356659+00:00
-modified: 2026-12-07T00:41:09.285172+00:00
+modified: 2026-12-07T01:42:58.348523+00:00
 relationships:
   related:
   - DEV-1028
@@ -70,6 +70,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc9955706d5e1729d497b31d8728104ed746b4d0dc223d543ff89a88f34c724f
+releases:
+- 24
 description: |-
   **Found** in the DEV-1028 review, 2026-12-06. DEV-1028's Done when asks `docs/help/task.md` and `docs/help/mcp-tools.md` to say what description history stores. `task.md` does (`+3 -1 lines`, full texts via `lotar task diff` / `lotar task at`). `mcp-tools.md` only says `relationship_repair` compacts description history (line 154). `task_update` (line 44) doesn't say what a description edit records.
 
@@ -193,3 +195,8 @@ history:
   - field: tags
     old: small-diff, live-pending
     new: small-diff
+- at: 2026-12-07T01:42:58.348523+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

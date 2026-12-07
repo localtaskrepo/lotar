@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-06T21:15:55.486916+00:00
+modified: 2026-12-07T01:31:30.113916+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -19,6 +19,16 @@ comments:
     - HARN-55's fix is on harnessmux main (`93549a4`), but `cargo search harnessmux` and the crates.io API still list only `0.6.0`
     - The release is HARN-57 (bump to 0.6.1, Blocked on STD-646); HARN-58 tags `v0.6.1` and publishes it
     - Added depends-on `harnessmux:HARN-58`; once 0.6.1 is published: bump `Cargo.toml` to `0.6.1`, `cargo update -p harnessmux`, add the `unifiedWindows.seven_day` test in `crates/lotar-agent`
+- date: 2026-12-07T01:12:08.177174+00:00
+  author: claude
+  text: |-
+    harnessmux 0.6.1 is on crates.io now: this ticket can go ahead.
+
+    - Release run `47726848154` passed; crates.io `max_version` is `0.6.1` (HARN-58)
+    - lotar `Cargo.toml:23` still has `harnessmux = "0.6.0"`
+- date: 2026-12-07T01:31:18.463206+00:00
+  author: claude
+  text: 'Unblocked: HARN-55 is Done and harnessmux 0.6.1 is on crates.io (comment #2), but the ticket stayed Blocked. Back to Todo for @fix (chief of staff, 2026-12-06 17:40 PST).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 description: |-
@@ -29,8 +39,6 @@ description: |-
   - [ ] `Cargo.toml` takes the harnessmux release with HARN-55 (0.6.1 or later); `Cargo.lock` updated; lotar's checks pass.
   - [ ] A test in `crates/lotar-agent` (next to `provider_usage.rs:671`) feeds a `_claude/rateLimit` with only `unifiedWindows.seven_day.utilization: 0.35` and gets `used_percent` 35.0.
   - [ ] After install, a Claude job's reading in `lotar --format json usage` has a number for `used_percent` (seven_day).
-tags:
-- waits
 history:
 - at: 2026-12-06T07:14:45.855977+00:00
   actor: claude
@@ -73,4 +81,30 @@ history:
   changes:
   - field: status
     old: InProgress
+    new: Blocked
+- at: 2026-12-07T01:12:08.177174+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:31:18.320651+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-07T01:31:18.463206+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:31:22.345396+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-07T01:31:30.113916+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
     new: Blocked

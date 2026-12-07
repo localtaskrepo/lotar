@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T09:37:04.455586+00:00
-modified: 2026-12-06T22:58:39.999185+00:00
+modified: 2026-12-07T01:42:54.966172+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -87,6 +87,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A87160819ad1c77507839d08a50ab818d3b79df4d9d4522ceb4605d0ed850df84
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2a15345a5677140166be7bc3e76483be1aeb298a46262d84dbe56a389568a0d
+releases:
+- 24
 description: |-
   The question count line in view/components/task-panel/TaskPanelCommentsTab.vue (DEV-973) has no aria-live, so a screen reader doesn't announce the new count after an answer.
 
@@ -236,3 +238,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1059"]}'
+- at: 2026-12-07T01:42:54.966172+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

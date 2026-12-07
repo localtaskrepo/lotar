@@ -5,7 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T00:46:07.270340+00:00
-modified: 2026-12-07T00:58:51.691663+00:00
+modified: 2026-12-07T01:42:58.540599+00:00
+relationships:
+  depends_on:
+  - DEV-1107
 comments:
 - date: 2026-12-07T00:55:44.481322+00:00
   author: claude
@@ -47,11 +50,44 @@ comments:
     - Test fails before the fix: with `agent_job_service.rs` from main, the new test failed with `Could not send the prompt to the session … has ended`. I restored the file and rebuilt, and the worktree is clean.
     - Not run: full `npm run lint`, `npm test`, smoke (the merge runs them). No UI change.
     - Not filed: why settling 3 threads took 67 s is unexplained. It no longer blocks the prompt, but the job still waits for it before it ends.
+- date: 2026-12-07T01:08:10.570100+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1128` is in `main`.
+
+    - Rebased `agent/DEV-1128` onto `main` (`0116caaa55f0`): `547bed2806ef`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `547bed2806ef`: https://github.com/localtaskrepo/lotar/actions/runs/47725992292
+    - Fast-forwarded `main` to `547bed2806ef`
+    - Amended the pending `.tasks` changes into the merged commit: `48134fcd911f`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[agent:t3-handoff-session-ended]`
+  report:
+    commits:
+    - hash: 48134fcd9
+      what: 'DEV-1128 A t3 job that starts a new session with a handoff fails: ''Could not send the prompt to the session <name>: session <name> has ended'''
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47725992292'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47725992292'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47725992292'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-07T01:27:32.672197+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A422c392d3a120b57b617c6b71361d534c73dcd8df3e6078cede5bfdb92a4e7c6
+releases:
+- 24
 description: 'Found: standards job job-20261207T004059.141Z-98 (STD-634): the old session standards-04f015-STD-634-fix was idle 409 min, so the job ''starts a new one with a handoff'', but then sent the prompt to the same session name and failed with ''session standards-04f015-STD-634-fix has ended''. Check: lotar agent logs job-20261207T004059.141Z-98 (in ~/Development/standards). Done when: a job whose earlier session is too old starts a fresh session (new name or replaced ended one) and its prompt is delivered.'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: agent:t3-handoff-session-ended
 history:
@@ -106,3 +142,27 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-07T01:08:10.570100+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:08:12.625577+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-07T01:27:01.309414+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-07T01:27:32.672197+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:42:58.540599+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

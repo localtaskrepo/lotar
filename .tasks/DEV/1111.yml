@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T20:37:01.645912+00:00
-modified: 2026-12-06T22:51:24.630047+00:00
+modified: 2026-12-07T01:42:57.519569+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -124,6 +124,8 @@ references:
 - attachment: DEV-1111-before-dark-1440.57b9fbe5fb3421b649f1a4d204e4cc1d.png
 - attachment: DEV-1111-before-dark-390-retake.fbcc9305fa21c4e983800c3ce5b1c97c.png
 - attachment: DEV-1111-after-dark-390-retake.b620af26b76a7717061b883139d7165d.png
+releases:
+- 24
 description: |-
   Found while taking DEV-1038's screenshots: on the Automations page, Simulator tab, at 390px wide the Ticket ID input sticks out past the card and the page scrolls sideways (page width 399px). Same on main (`view/pages/AutomationView.vue`), so not from DEV-1038. See attachments DEV-1038-before-simulator-light-390 / dark-390 on DEV-1038.
   Check: open /automations, Simulator, at 390px wide.
@@ -303,3 +305,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:57.519569+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T18:33:05.714038+00:00
-modified: 2026-12-06T23:57:02.212338+00:00
+modified: 2026-12-07T01:42:56.974477+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -212,6 +212,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ebd74ac7ce068959b334b304d61cef99d77498ba83db5d334e7dd85e281d4c3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab2efcd2780a6e6cd0e3e4cd5bf9f3fefc7b1d986e6adb3304cae790652e3e49
+releases:
+- 24
 description: |-
   Found (chief of staff, 2026-12-06): dyson (agent.hosts.dyson, max_jobs 3) sat idle 12-05 14:39 to 12-06 10:24 while the Mac filled agent.provider_gate.max_parallel_jobs 20 for claude, mostly merge jobs waiting for the check lock (DEV-1076). On 12-06 at 10:30 it ran 2 jobs, with 18 on the Mac.
 
@@ -454,3 +456,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-999"]}'
+- at: 2026-12-07T01:42:56.974477+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

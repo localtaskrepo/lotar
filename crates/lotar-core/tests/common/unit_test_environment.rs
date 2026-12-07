@@ -44,6 +44,7 @@ unsafe fn isolate_tmpdir_under_owned_scratch() {
     // Retry: a finishing process removes the base once it is empty,
     // which can happen between creating the base and the scratch.
     if !(0..3).any(|_| std::fs::create_dir_all(&scratch).is_ok()) {
+        isolate_agent_queue(&std::env::temp_dir());
         return; // keep the shared temp dir behavior on unusable filesystems
     }
     // Manipulating process-wide env vars requires `unsafe`. Keep scope
@@ -51,12 +52,29 @@ unsafe fn isolate_tmpdir_under_owned_scratch() {
     unsafe {
         std::env::set_var("TMPDIR", &scratch);
     }
+    isolate_agent_queue(&scratch);
     let _ = OWNED_SCRATCH.set(scratch);
+}
+
+/// The agent queue's folder, under the process scratch.
+const AGENT_QUEUE_NAME: &str = "agent-queue";
+
+/// Keep job records, queue files and usage readings out of the machine's
+/// real queue folder, which running lotar processes read (DEV-1129), as
+/// `tests/common` does (DEV-380). A test that needs its own folder sets the
+/// variable again and leaves it set: unsetting it would expose the real one.
+fn isolate_agent_queue(root: &std::path::Path) {
+    // Manipulating process-wide env vars requires `unsafe`. Keep scope
+    // tiny; the ctor runs before any test thread exists.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", root.join(AGENT_QUEUE_NAME));
+    }
 }
 
 #[dtor::dtor(unsafe)]
 unsafe fn cleanup_owned_scratch() {
     if let Some(scratch) = OWNED_SCRATCH.get() {
+        let _ = std::fs::remove_dir_all(scratch.join(AGENT_QUEUE_NAME));
         let _ = std::fs::remove_dir(scratch);
         if let Some(base) = scratch.parent() {
             let _ = std::fs::remove_dir(base); // only succeeds once no other process uses it

@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-05T06:27:28.599108+00:00
-modified: 2026-12-06T21:54:28.899900+00:00
+modified: 2026-12-07T01:42:54.677568+00:00
 comments:
 - date: 2026-12-06T19:57:13.664986+00:00
   author: automation
@@ -110,6 +110,8 @@ references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Aa9fffdf14398fddf83f7f2bdb471b954eed02ceaa95cd5066fc18959d64ce781
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8fed8832a3fa9ae9994dd9d66de418ac8438f8441bb0e59c9652157921d922
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa08d4f0bb70fbb5a26184ad70be549596d972823ced663b1f107fa4840e115c6
+releases:
+- 24
 description: |-
   Found: the main checkout's .tasks holds SAN (members author@example.com, from the fixture in crates/lotar-lib/tests/cli_serve_features_test.rs) and TL (name tmp.LEAnR214lI, a temp folder name); both config.yml last written 2026-11-30 15:36, so one test run wrote into the real .tasks instead of its temp dir. Gitignored, so only the checkout is cluttered; I deleted both folders.
   Check: run the full test suite from the main checkout; .tasks gains no project folders and no changed config.
@@ -256,3 +258,8 @@ history:
   - field: tags
     old: health, merge-retried, fix-retried
     new: health
+- at: 2026-12-07T01:42:54.677568+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

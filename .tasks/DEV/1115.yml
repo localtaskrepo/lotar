@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T21:22:37.657386+00:00
-modified: 2026-12-06T22:29:42.236025+00:00
+modified: 2026-12-07T01:42:57.791834+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -86,6 +86,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f3e215dc9374574538506cf461c3334712449e895990fee36c899e1b68be3c4
+releases:
+- 24
 description: |-
   Found: reviewing DEV-983. `finish_on_host` (`crates/lotar-agent/src/services/agent_job_service.rs`) now fails a headless claude/codex job taken over after a restart (no bridge, `!hosted.has_mcp()`), but skips `hosted.thread`. A t3 thread that `Hosted::attach` takes over has no MCP connection either (its `.mcp.json` socket was forwarded by the old ssh connection), so its ticket changes (status, comments, review tags) can be missing while the job still ends `Exited(0)` and counts as done. Reviews run as claude/codex today, so DEV-983's review case is covered; fix threads are not.
 
@@ -171,3 +173,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:57.791834+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

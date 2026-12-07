@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-06T21:20:09.241194+00:00
-modified: 2026-12-06T22:24:19.020288+00:00
+modified: 2026-12-07T01:42:57.702411+00:00
 relationships:
   related:
   - DEV-1090
@@ -89,6 +89,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac56929824c6f9460a258ef27e30d7dd05b5701270047d95b51b6ab7f96c73e39
+releases:
+- 24
 description: |-
   Found in DEV-1090 (`uvx zizmor@1.33.1 --offline .github/workflows`, regular persona): artipacked x16, cache-poisoning x4, adhoc-packages x2, superfluous-actions x2. `.github/zizmor.yml` disables these four audits so the new Workflow Lint job (ci.yml `workflow_lint`) gates only on what passes today, mainly `unpinned-uses` (hash-pin).
 
@@ -187,3 +189,8 @@ history:
   - field: tags
     old: health, live-pending
     new: health
+- at: 2026-12-07T01:42:57.702411+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

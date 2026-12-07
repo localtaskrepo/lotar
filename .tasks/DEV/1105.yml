@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T19:13:02.535442+00:00
-modified: 2026-12-06T20:21:24.604650+00:00
+modified: 2026-12-07T01:42:57.244723+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -184,6 +184,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d573e5b3841a908253c13e900325d718205b0ba8e10a7e86e923dbbda37132
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7ce11dc5903ac8340adc83bfa6b158d07b8ebbd4eebf139a21ad4b4eb45f1ab
+releases:
+- 24
 description: |-
   Found 2026-12-06 by the DEV-1072 (Release v0.16.9) release run. ci.yml's 'Changed paths' (DEV-493) diffs github.event.before..GITHUB_SHA, so each push only runs the jobs for its own diff. With cancel-in-progress, a newer push cancels the older run, and the older push's changes are never checked: run 47688758191 (5c7b66e44, DEV-973: view/, smoke/, docs/help/comment.md) was cancelled by 47689608091 (2a24d4a53, DEV-1102: scripts/ only), which went green with Rust Quality Checks and Smoke Tests skipped. release.yml's 'Ensure QA succeeded' accepts that run, so a release could ship Rust and smoke changes no CI run checked. Worked around for v0.16.9 with a full run on merge/DEV-1072-qa (run 47690021925).
 
@@ -331,3 +333,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:57.244723+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

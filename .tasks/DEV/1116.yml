@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T21:24:52.829154+00:00
-modified: 2026-12-07T00:25:51.754996+00:00
+modified: 2026-12-07T01:42:57.885857+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -83,6 +83,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71c0bc1ae279e6c841615a388603d628d1232074d539df643535eb3b5adbd9fb
+releases:
+- 24
 description: |-
   Found in the DEV-1090 review: `dev102_rest_empty_values_updated_false_no_event` (removed in `90ee44ac2`) asserted that an empty `/api/config/set` body on a workspace without `.tasks/config.yml` creates no file. Its assertion moved into `dev102_rest_noop_reports_updated_false_and_emits_no_event` (`crates/lotar-lib/tests/dev102_config_noop_test.rs:319`), but there the file already exists, so the 'creates no file' case is no longer covered.
 
@@ -174,3 +176,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:57.885857+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T23:27:17.423822+00:00
-modified: 2026-12-07T00:57:48.665085+00:00
+modified: 2026-12-07T01:42:58.251929+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -86,6 +86,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05c1a5904c4a652b938420f5b9fd1831dc717852583a7218b592848a36899e6a
 - attachment: DEV-1123-before.be950afd3054280f501a47d55c93ef2b.png
 - attachment: DEV-1123-after.9559d26ab7c0d7368066ad1d1a204f2b.png
+releases:
+- 24
 description: |-
   Found in the DEV-307 review: opening Columns right after /boards loads (before the board's statuses arrive) shows only 'New column', and the dialog stays empty after the board loads.
 
@@ -205,3 +207,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:58.251929+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

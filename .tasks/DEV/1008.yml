@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T22:15:23.890094+00:00
-modified: 2026-12-06T21:06:02.344408+00:00
+modified: 2026-12-07T01:42:53.404755+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -395,6 +395,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d7ec7e9391a0d5602bff2227513a8dec1b9cfedece59ed9c6766c7f73aa7ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a8816c63dcbaacc47ab700a09fa1adc9dd2bdb247db594a1a2710adb1f9897e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af65c81e946b1d987c7bcc37026fe64eeaa6a73296503f89df48253ee72ddaf2e
+releases:
+- 24
 description: |-
   ## Found
   `crates/lotar-lib/tests/web_api_integration_test.rs:1456` opens a filtered stream for an existing DEMO directory with `ready=1`. Under those conditions `crates/lotar-lib/src/web_server.rs:762` emits a synthetic `project_changed` inline and on the bus just after `ready`. Either copy can satisfy the assertion at line 1474 even when the watcher emits nothing. This was already possible on main before DEV-989.
@@ -787,3 +789,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:53.404755+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

@@ -4391,7 +4391,6 @@ mod dev21_cross_root_dependency_tests {
             prerequisites_allow_start(&tasks, &AgentQueueEntry::retry_of(&req, None, None), false),
             prerequisites_allow_start(&tasks, &AgentQueueEntry::retry_of(&req, None, None), true),
         ];
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
         assert!(results.iter().all(Result::is_err), "{results:?}");
         let task = TaskService::get(&Storage::new(&tasks), "PX-2", None).unwrap();
         assert_eq!(task.status.as_str(), "Reviewing");
@@ -4441,7 +4440,6 @@ mod dev21_cross_root_dependency_tests {
         let feature = TaskService::get(&storage, "PX-2", None).unwrap();
         assert_eq!(maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &feature, &config, AgentRunSettings::default()), None);
         assert_eq!(AgentQueueService::list_pending(&tasks).unwrap().len(), 1, "other types keep their jobs");
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     /// A ticket PX-2 that waits for PX-1 (done now) with a parked @review
@@ -4862,7 +4860,6 @@ mod pending_outcome_tests {
         let task = TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap();
         assert_eq!(task.status.as_str(), "Done");
         assert_eq!(task.comments.iter().map(|comment| comment.text.as_str()).collect::<Vec<_>>(), vec!["first", "second"]);
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     #[test]
@@ -4938,7 +4935,6 @@ mod pending_outcome_tests {
         let task = TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap();
         assert_eq!(task.status.as_str(), "Todo", "completed patch must not replay");
         assert_eq!(task.comments.iter().filter(|comment| comment.text == "finished partial").count(), 1);
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     /// DEV-633: a full disk refused the checkpoint's lock file, and the end
@@ -4984,7 +4980,6 @@ mod pending_outcome_tests {
         assert!(!has_unsaved_end_actions());
         AutomationService::apply_pending_outcomes(&tasks_dir);
         assert_eq!(TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap().comments.len(), 1);
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     /// DEV-642: only a full disk keeps the end rules. A permanent error (a
@@ -5036,7 +5031,6 @@ mod pending_outcome_tests {
         assert!(!err.to_string().contains("kept"), "{err}");
         assert!(!has_unsaved_end_actions());
         assert_eq!(TaskService::get(&Storage::new(&tasks_dir), "PX-2", None).unwrap().status.as_str(), "Todo");
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     #[test]
@@ -5096,7 +5090,6 @@ mod pending_outcome_tests {
         let task = TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap();
         assert_eq!((task.status.as_str(), task.assignee.as_deref()), ("Todo", Some("dev")), "the rule decides, not the dropped hand-back");
         assert!(crate::services::agent_active_jobs::pending_outcomes(&tasks_dir).is_empty());
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     /// DEV-543: the lock frees between the end rules' busy step and the
@@ -5162,7 +5155,6 @@ mod pending_outcome_tests {
         assert_eq!(task.status.as_str(), "Done");
         assert_eq!(task.comments.iter().map(|comment| comment.text.as_str()).collect::<Vec<_>>(), vec!["end", "outcome"]);
         assert!(crate::services::agent_active_jobs::pending_outcomes(&tasks_dir).is_empty(), "applied once");
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     /// DEV-467: the ticket's lock stays busy past every retry of a job's end,
@@ -5208,7 +5200,6 @@ mod pending_outcome_tests {
         AutomationService::apply_pending_outcomes(&tasks_dir);
         assert_eq!(status(), "Done");
         assert!(crate::services::agent_active_jobs::pending_outcomes(&tasks_dir).is_empty(), "applied once");
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     /// DEV-566: a queued job doesn't start once its ticket moved to another

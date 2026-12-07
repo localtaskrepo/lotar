@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-02T21:16:06.519638+00:00
-modified: 2026-12-07T00:27:28.689438+00:00
+modified: 2026-12-07T01:42:59.618024+00:00
 relationships:
   depends_on:
   - DEV-978
@@ -157,6 +157,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab210809044e6852c403de003426c18e7cf0e003308291d2ac23a77f8a913c780
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ad0e3a5604cf171e23a0c7a2bdda2903337fe6e2f75fa16ea3de8467e8f22e77d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada57078aaad49b8712b6394686dd5397b6f8a88cbfb1f80ffa7d56ff76996a52
+releases:
+- 24
 description: |-
   Found in review of `390798faf`: `docs/help/config-reference.md` says `agent.memory_gate.max_load_per_core: 0` turns the load reading off, but `crates/lotar-agent/src/services/memory_gate.rs:400` still samples load, including a new sysctl subprocess on macOS. The decision ignores the sample afterward.
 
@@ -363,3 +365,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:59.618024+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

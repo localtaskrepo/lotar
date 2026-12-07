@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:24:32.577422+00:00
-modified: 2026-12-07T00:57:09.780715+00:00
+modified: 2026-12-07T01:42:58.068769+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -105,6 +105,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84c2dbe218c9401c2a4d80d52053910ce1341ab88b56dd625cd9a1d19f150b20
+releases:
+- 24
 description: 'Found (review of DEV-1117): after the per-ticket inventory reread was fixed, `lotar automation run --dry-run` on the DEV backlog takes 2.0 s (release build of 7568be3a5) against 0.6 s for `lotar list`; DEV-1117''s Done asked for about as long as `lotar list`. Check: `time lotar automation run --dry-run` and `time lotar list` in the lotar checkout; sample the run to find the remaining hotspot. Done: the dry run takes about as long as `lotar list`, or the remaining cost is named as needed.'
 tags:
 - health
@@ -211,3 +213,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:58.068769+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

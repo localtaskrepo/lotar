@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: '@merge'
 created: 2026-12-03T13:16:14.685306+00:00
-modified: 2026-12-07T00:26:26.907743+00:00
+modified: 2026-12-07T01:42:53.796757+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -113,6 +113,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcba06d79b4d7de4a5aad279b62701fe10a3edd3b4ff5e5c36d23f1164e21c4c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac134ba8cec810d3008e7d3d11521e21c9d179c08a2f1c6f1c29b4293701c285e
+releases:
+- 24
 description: |-
   Found in review of DEV-1001 at 6f94eaf6c. Batch relationship repair now includes history-only changes in the revision-guarded preview and apply, even when there are no relationship diagnostics. The REST operation description (docs/openapi.json:94) and MCP tool description (crates/lotar-lib/src/mcp/server/tools.rs:220) both still say repair only handles assertion repairs.
 
@@ -308,3 +310,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:53.796757+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

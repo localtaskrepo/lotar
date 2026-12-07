@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-01T20:48:26.928096+00:00
-modified: 2026-12-07T00:28:32.919639+00:00
+modified: 2026-12-07T01:42:59.423441+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1342,6 +1342,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9d01f7072018101ce407089db0f5eeefe8c0ff80d29a90036fcc8de0156ced4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcfc045ef6c604070473759a3bf8dd5c7377e0fb809eab339bc6232e27e9d32c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8d3c09e061deff6f50a52eb06afd0224caf2b6faacb8ded239344ca34f78571
+releases:
+- 24
 description: |-
   In the DEV-967 review, the nextest assertions passed but the Rust runner failed its temp guard with `.lotar-test-scratch` left behind. Reproduced with the new DEV-967 test excluded and then individually on `lotars_merge_waits_for_another_merges_checks` and `a_merge_agent_waits_for_another_merges_checks_and_holds_the_lock_while_it_runs` in `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`. The new DEV-967 test on its own passed the same guard.
 
@@ -2815,3 +2817,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:59.423441+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

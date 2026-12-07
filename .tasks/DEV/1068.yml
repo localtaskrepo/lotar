@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T13:29:53.178968+00:00
-modified: 2026-12-06T21:05:38.756459+00:00
+modified: 2026-12-07T01:42:55.743543+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -111,6 +111,8 @@ references:
 - attachment: DEV-1068-before-light-1440.2d256dfe6a5b289b1b731de6f364d4e9.png
 - attachment: DEV-1068-before-light-1920.7101bc5417b259f4da7838083341a9ed.png
 - attachment: DEV-1068-before-light-390.597a74dc5ab4349132b53c0d71df3cf1.png
+releases:
+- 24
 description: |-
   Found in the review of DEV-1061. `view/pages/Board.vue:1091` groups a card by its own `relationships.parent` only. With `auto.reciprocal_relationships: false`, a child that only its parent's `children` list names goes to `(none)`, but `parent:` and the epic close do find it. `groupLabel` (`view/pages/Board.vue:1131`) takes the title from the loaded tasks, so when a filter hides the parent, its lane heading is only `<ID>`. The ticket asks for `<ID> <title>`.
 
@@ -284,3 +286,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:55.743543+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

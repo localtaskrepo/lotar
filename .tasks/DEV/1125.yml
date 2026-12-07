@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T00:20:59.448756+00:00
-modified: 2026-12-07T00:58:25.541294+00:00
+modified: 2026-12-07T01:42:58.448028+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -91,6 +91,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A149f3ccc1f2812a1e5ae0e8caed8c6152f5d341e2206704da3d440ba0ceceaa1
+releases:
+- 24
 description: 'Found (DEV-1119 profile): `epic::child_status` resolves each child with `identity::resolve` and `Storage::get`, and both walk the project directory through `layout::find` (readdir + stat). It costs ~300 ms of main-thread time in `lotar list` and `lotar automation run --dry-run`, the same kind of per-result relocation DEV-255 fixed for listing. Check: `xctrace record --template ''Time Profiler'' --launch -- lotar list` in the lotar checkout, time under `child_status`. Done: child status reads the children from one listing (or one located read each), and `lotar list` time drops.'
 tags:
 - health
@@ -214,3 +216,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:58.448028+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

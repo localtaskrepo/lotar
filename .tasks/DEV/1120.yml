@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:46:43.499952+00:00
-modified: 2026-12-07T00:39:37.194291+00:00
+modified: 2026-12-07T01:42:58.159670+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -81,6 +81,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0246d16b000ab674672da29aea0733b7ddc414d949f0a9ee769b6ecf35a2e304
+releases:
+- 24
 description: |-
   Found reviewing DEV-1052: `taker_alive` (`crates/lotar-agent/src/services/agent_queue_service.rs`) compares the stored `taken_started` with `process_started(pid)` for exact equality. On Linux sysinfo 0.40 computes a process's start time as `btime` from `/proc/stat` plus its start ticks. The kernel shifts `btime` when the wall clock is stepped, for example the first NTP sync on a machine without a real-time clock. After such a step a live worker's start time reads differently, so `restore_taken` treats its pid as reused. An entry it took whose job hasn't registered yet (`taken_over` doesn't catch it) is queued again and can start twice. macOS (`pbi_start_tvsec`) and Windows (creation time) store a fixed start time and aren't affected.
 
@@ -197,3 +199,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:58.159670+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

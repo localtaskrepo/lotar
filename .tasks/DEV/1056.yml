@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T10:40:55.888353+00:00
-modified: 2026-12-06T21:56:02.625963+00:00
+modified: 2026-12-07T01:42:55.058708+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -100,6 +100,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A50f84ad0f13036d15bfb171a93f03a67e6bbae298c9401f93729ab212dca64ff
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c9d4b12845588ebd2d36a452257701360e66ca4831873a5933b24002b06488d
+releases:
+- 24
 description: |-
   Found in the review of DEV-138. Its ticket asks to test "unreadable" inputs and "partially staged files", but `crates/lotar-lib/tests/dev138_verify_test.rs` only covers:
 
@@ -313,3 +315,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:55.058708+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

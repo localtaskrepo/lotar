@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T07:19:17.026138+00:00
-modified: 2026-12-06T23:13:10.015966+00:00
+modified: 2026-12-07T01:42:54.769430+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -83,6 +83,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4d88eda181342f1c0911dbda56635fa43e0f8ba4aa1e2c10733a826f8c7f785
+releases:
+- 24
 description: |-
   Found reviewing DEV-964: the queue entry now stays in `taken` until the runner launches, which can take minutes (STD-441). `AgentQueueService::list_pending` includes `taken`, so `queue_stats` (`combined_stats`, `agent_queue_service.rs`) adds the entry to `queued` while `AgentJobService::queue_stats` already counts the job in `running_count`. `lotar agent queue` and the Agents page show one starting job twice in the counts.
 
@@ -191,3 +193,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:54.769430+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

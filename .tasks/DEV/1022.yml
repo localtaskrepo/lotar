@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-03T12:45:40.401441+00:00
-modified: 2026-12-07T00:28:55.217333+00:00
+modified: 2026-12-07T01:42:53.688783+00:00
 relationships:
   depends_on:
   - standards:STD-649
@@ -154,6 +154,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab006bf742d2cb87f58766fdb5e9eca2887e118b06aaea0993e87d9ab74e59579
+releases:
+- 24
 description: |-
   A saved job's REST snapshot can replace its progress line with a takeover or stall note. The live Jobs card preserves progress through both notes, so a reload can change its summary.
 
@@ -349,3 +351,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:53.688783+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

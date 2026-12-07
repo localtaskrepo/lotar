@@ -5,7 +5,7 @@ type: Bug
 reporter: mallox
 assignee: '@merge'
 created: 2026-11-06T01:19:00.724523+00:00
-modified: 2026-12-07T00:11:57.666882+00:00
+modified: 2026-12-07T01:42:58.740340+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1553,6 +1553,8 @@ references:
 - attachment: DEV-307-before-light-1440.2c76a9c57cef14232052871fb4d26f03.png
 - attachment: DEV-307-before-light-1920.9cdb13c39345898ba9e0b330e842577b.png
 - attachment: DEV-307-before-light-390.237700d7207ff5b0c3f9badc6a48c731.png
+releases:
+- 24
 description: 'When you try to configure the board view and have a lot of columns, there is no easy way to scroll to the right with a normal mouse to manage the states at the right of the board. '
 tags:
 - ui
@@ -3241,3 +3243,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:58.740340+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T14:24:34.014434+00:00
-modified: 2026-12-06T20:58:32.716405+00:00
+modified: 2026-12-07T01:42:54.093799+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -171,6 +171,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a4c0e7216776f90444a0b445e1a839b3dc7d4082d817b7749dbd8800df89623
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b603ad8c94896cc17c9a616050b7cc609535479bd366a93f5358920c4689166
+releases:
+- 24
 description: |-
   Ticket files keep growing until the commit gate refuses them (QIS-280, STD-512). Ravi asked on 2026-12-03 whether lotar could compress what a ticket records: "It's not always relevant to get each individual time stamp, I think some operations and notes could possibly combined to save some space. Not sure if that's actually worth it though so we may need some guestimates or measure it to determine. Basically I'm wondering if we can take advantage of the fast that we don't solidify a tickets state until the git commit and can run a pre-commit hook to clean things up if we need to" (quarter-inch-studio session in the QIS-280 worktree). The agent there started measuring, was interrupted twice and never answered. Found by product development (2026-12-04), which made the measurement.
 
@@ -381,3 +383,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-955"]}'
+- at: 2026-12-07T01:42:54.093799+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

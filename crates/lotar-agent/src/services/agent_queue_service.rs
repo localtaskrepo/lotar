@@ -2815,6 +2815,18 @@ mod tests {
         assert_eq!(merge_paths("", "/usr/bin"), "/usr/bin");
     }
 
+    /// DEV-1129: tests write job records and queue files to the process's
+    /// scratch folder, never to the machine's real queue that running lotar
+    /// processes read.
+    #[test]
+    fn tests_never_use_the_machines_real_queue_dir() {
+        let dir = queue_dir();
+        assert!(dir.starts_with(env::temp_dir()), "the test environment's queue dir {} is outside the test scratch", dir.display());
+        if let Some(cache) = dirs::cache_dir() {
+            assert!(!dir.starts_with(cache.join("lotar")), "the test environment uses the real queue dir {}", dir.display());
+        }
+    }
+
     struct EnvGuard {
         key: &'static str,
         prev: Option<String>,

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:26:17.311405+00:00
-modified: 2026-12-07T00:14:45.957523+00:00
+modified: 2026-12-07T01:42:53.991955+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -164,6 +164,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b4bcfa4a15d4738d3c9360a9ff61e8f6381cae115c1a1d1a32ef742b3f7c17
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b0fb27dbbac5265f64f1ef682336d79d24a15749cf8ad20a51e588711add38
+releases:
+- 24
 description: |-
   **Found** by claude in QIS-280, 2026-12-03. In quarter-inch-studio's `.tasks/QIS`, 51 `description` history entries take 112 KB: each stores the whole old and new description, which git already keeps. Same growth pattern as DEV-1001 for relationships.
 
@@ -371,3 +373,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:53.991955+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

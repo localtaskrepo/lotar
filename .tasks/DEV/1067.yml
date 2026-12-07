@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T13:29:50.563875+00:00
-modified: 2026-12-06T20:36:57.714877+00:00
+modified: 2026-12-07T01:42:55.641654+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -86,6 +86,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f26db4d1f59214395de44de757f533ad9687c1c956018ae3ea8f4a76e00b885
+releases:
+- 24
 description: |-
   Found in the review of DEV-1061. Its "Done when" says a refused epic close keeps the child's change, warns on stderr and emits `automation_failed`, and writes no comment. The code does this (`crates/lotar-tasks/src/services/epic.rs:636-649`), but no test covers it: `crates/lotar-lib/tests/dev1061_epic_progress_test.rs` tests only the closes that succeed.
 
@@ -165,3 +167,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:55.641654+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

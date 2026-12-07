@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-06T19:09:10.260903+00:00
-modified: 2026-12-06T22:16:16.160507+00:00
+modified: 2026-12-07T01:42:57.154832+00:00
 relationships:
   related:
   - DEV-1086
@@ -93,6 +93,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f9893fce03b439a07cf0d1fedd28ff205309e04f99759102967dd1553b21e9a
+releases:
+- 24
 description: 'Found in DEV-1102''s review (2026-12-06): since 3d3165e8f (DEV-1086) the nextest default and gitless profiles exclude performance_test, test:agent (the merge checks) does too, and .github/workflows/performance.yml runs only on workflow_dispatch. Before, every CI run executed its 19 tests (budgets off, they still prove commands work on big data). A regression in big-data listing can now merge unseen. DEV-1086 chose the move on purpose (''no test lost except the perf move''). Done when performance_test runs automatically somewhere again (e.g. a scheduled trigger on performance.yml, or CI running it with budgets off) and the coverage gate checks it there.'
 tags:
 - health
@@ -184,3 +186,8 @@ history:
   - field: tags
     old: health, live-pending
     new: health
+- at: 2026-12-07T01:42:57.154832+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

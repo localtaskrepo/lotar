@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T03:42:14.642208+00:00
-modified: 2026-12-06T22:50:30.341547+00:00
+modified: 2026-12-07T01:42:54.583879+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -86,6 +86,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A297ab33443a8775722cbb3619f6776097381b3829acfedcdb54c735d59ffc256
+releases:
+- 24
 description: |-
   Found in the review of DEV-1037 (claude, 2026-12-04).
 
@@ -177,3 +179,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:54.583879+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

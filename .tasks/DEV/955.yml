@@ -5,7 +5,7 @@ type: Feature
 reporter: codex
 assignee: '@merge'
 created: 2026-11-30T01:11:39.931735+00:00
-modified: 2026-12-06T21:11:51.086664+00:00
+modified: 2026-12-07T01:42:59.141130+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -334,6 +334,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9966e382fd94704c0ee9a8f3bed4dbe05d8eab89d66647ca953e1148094c9c0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa352d91051a26a7033a55ba1c2c891bda9f5c6c59ade8aa143f63a9d58bcf09e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3257b3e3d0258a638c0955e3119b390268af8c8ce3b090e3dc05482b3f6411a5
+releases:
+- 24
 description: |-
   Owner 2026-11-29: "this was an example of a work thread that just got abandoned and if I hadn't asked this would've never continued or be used. I'm worried that we have more such examples and our ticketing system [doesn't] capture this properly. We may want to revisit how [tasks] and conversations flow in our system and get [finished] and brought to the right attention." On the proposal: "File as proposed".
 
@@ -672,3 +674,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1038"]}'
+- at: 2026-12-07T01:42:59.141130+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

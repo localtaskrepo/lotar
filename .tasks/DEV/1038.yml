@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-04T21:28:28.499232+00:00
-modified: 2026-12-06T21:39:23.570970+00:00
+modified: 2026-12-07T01:42:54.189925+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -191,6 +191,8 @@ references:
 - attachment: DEV-1038-before-simulator-light-1440.7717ffc715e163cd3dbef9a7fdf7f4f8.png
 - attachment: DEV-1038-before-simulator-light-1920.5835446d385eec8dfe62779dede8463d.png
 - attachment: DEV-1038-before-simulator-light-390.c57cea0ebcee806398a493d0fbbbe026.png
+releases:
+- 24
 description: |-
   Ravi wants automation rules to fire on more events, so that work like compacting a ticket can run when a ticket is archived or deleted, or when a sprint ends. He said, on 2026-12-04 in the product development thread about DEV-1035: "maybe no compression but still add additional event triggers if we don't have them yet. The ones I mentioned and maybe a few others that may be useful". The ones he mentioned: "on sprint end, on archive, on delete, etc." He decided against compressing ticket files on disk: git already compresses them, and a compressed file would break diffs, merges of `.tasks` and agents reading tickets.
 
@@ -697,3 +699,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1099"]}'
+- at: 2026-12-07T01:42:54.189925+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

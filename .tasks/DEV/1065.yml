@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-05T13:20:42.771658+00:00
-modified: 2026-12-06T23:27:13.220563+00:00
+modified: 2026-12-07T01:42:55.545741+00:00
 relationships:
   related:
   - DEV-1060
@@ -78,6 +78,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40a452a5cbcee26258c39a63cc1949846556a26f4a1682fe3fe1a6fef89cfb76
+releases:
+- 24
 description: |-
   Found in the DEV-1060 review: `docs/help/task-model.md:105` says "`issue_types`: built-in `Feature`, `Bug`, `Chore`." DEV-1060 made the built-in list Feature, Bug, Chore, Epic (`crates/lotar-core/src/config/types.rs:1665`) and updated the other help pages.
 
@@ -174,3 +176,8 @@ history:
   - field: tags
     old: small-diff, live-pending
     new: small-diff
+- at: 2026-12-07T01:42:55.545741+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

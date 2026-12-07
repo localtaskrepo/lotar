@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T17:02:54.919494+00:00
-modified: 2026-12-06T21:57:01.384097+00:00
+modified: 2026-12-07T01:42:56.883630+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -88,6 +88,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5442dd85fd5099b1d50cd9d6ab916c85d655371a1fccbef15f9f0617c0806703
+releases:
+- 24
 description: |-
   Found (DEV-1049 review): crates/lotar-lib/src/cli/handlers/config/set.rs only checks for an explicit --project. When .tasks/config.yml has default.project QQQ and no QQQ folder exists, 'lotar config set issue.types Feature' exits 0 and creates .tasks/QQQ/config.yml.
   Check: in a scratch repo with only STD and default.project QQQ, that command fails with the 'create it first' hint and leaves .tasks unchanged.
@@ -173,3 +175,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:56.883630+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

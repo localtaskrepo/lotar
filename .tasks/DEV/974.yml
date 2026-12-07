@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-01T19:02:46.412948+00:00
-modified: 2026-12-07T00:13:52.822380+00:00
+modified: 2026-12-07T01:42:59.232097+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -2417,6 +2417,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aab4c4c435145b450d32de6c50cdfeae05530ac401ebe452890515fb693958f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A460778a5a4c83af5f3437e2ba25a5c27482007f84ea0d6a764b6bef401d6d3a4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A200b9aca6405e3c984185b7a9040ad72dde8a189c8d57b4029b848db6ccc32ad
+releases:
+- 24
 description: |-
   Found reviewing DEV-950. A misspelled key in `automation.yml`, e.g. `current: { questions: { opne: 0 } }`, makes `lotar config validate` print `Automation (global): could not read the rules: Serialization error: data did not match any variant of untagged enum AutomationRuleSet`: no rule name, no key, no line. The untagged `AutomationRuleSet` swallows serde's real error (`unknown field opne`).
 
@@ -5047,3 +5049,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:59.232097+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

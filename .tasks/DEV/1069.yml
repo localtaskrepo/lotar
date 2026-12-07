@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T13:46:26.516306+00:00
-modified: 2026-12-06T23:40:58.026741+00:00
+modified: 2026-12-07T01:42:55.842647+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -79,6 +79,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A638403faf2cd97d9bb0e255eb8c40a4cfce824b4cd44f5e81aa254e6ced98279
+releases:
+- 24
 description: |-
   Found in the review of DEV-1061: the rework counts both sides (the parent's `children` list plus every task whose `parent` names it), but three API descriptions still say only the list.
 
@@ -167,3 +169,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:55.842647+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

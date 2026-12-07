@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-05T11:28:42.520100+00:00
-modified: 2026-12-06T22:07:22.877822+00:00
+modified: 2026-12-07T01:42:55.157620+00:00
 relationships:
   related:
   - DEV-138
@@ -123,6 +123,8 @@ references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A7413351fb00b7ecbd0321327823932f397008ba3bf629b589f8719fba15198a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64df9daa752c5e8ba5f8c4cab9e11c8bf1676ab60e99daac97f83f7659b911f1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc1fc8e1c43828db6db1dbfe8c75c4be0971183af750ded6310f14c9208481c8
+releases:
+- 24
 description: |-
   Found by the DEV-138 merge job (2026-12-05) on `agent/DEV-138` rebased onto `365f182c7`; DEV-138 changes no UI or smoke files.
 
@@ -284,3 +286,8 @@ history:
   - field: tags
     old: health, merge-retried, fix-retried
     new: health
+- at: 2026-12-07T01:42:55.157620+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

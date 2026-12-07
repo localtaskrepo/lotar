@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T07:19:23.836642+00:00
-modified: 2026-12-06T23:30:49.980605+00:00
+modified: 2026-12-07T01:42:54.866505+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -102,6 +102,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70912589510a9f233837e21c0f52c00a9d61abec49d5703aab173f02f98b75a0
+releases:
+- 24
 description: |-
   Found reviewing DEV-964: `restore_taken` (`agent_queue_service.rs`) now leaves a taken entry alone while `process_alive(taken_by)` is true. Before DEV-964 a worker restored every taken entry when it started. After a crash or reboot, an unrelated process can reuse the old worker's pid. The entry then stays taken and shows as starting until that process exits, and no job runs it.
 
@@ -227,3 +229,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:54.866505+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

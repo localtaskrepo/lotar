@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T04:15:52.788245+00:00
-modified: 2026-12-06T23:40:32.298247+00:00
+modified: 2026-12-07T01:42:56.413185+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -110,6 +110,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5a8527b4a95c74622b29b6fcd018a1a5661db9210924155f3bcecf29e898b60
+releases:
+- 24
 description: |-
   Found in the review of DEV-1085. The shared queue's `waits_for` ends with `; usage_fallback skipped <entry> <why>, …`, but `AgentJobService::waiting_reason` (`crates/lotar-agent/src/services/agent_job_service.rs:935`), which feeds automation's "Agent job X is queued: <reason>" note (`automation_service.rs:3366`, `:3441`), doesn't list the skipped entries. The fix agent named this as a limit.
 
@@ -194,3 +196,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:56.413185+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

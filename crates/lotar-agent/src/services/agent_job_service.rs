@@ -10097,7 +10097,6 @@ mod tests {
 
         JOB_REGISTRY.lock().unwrap().jobs.remove("dev1051-own");
         assert_eq!(queued(), 3, "STA-1 no job holds any more");
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
         unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER") };
     }
 
@@ -10195,7 +10194,6 @@ mod tests {
         for id in ["dev964-free", "dev964-late", "dev964-direct", "dev964-unsaved"] {
             JOB_REGISTRY.lock().unwrap().jobs.remove(id);
         }
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
         unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER") };
     }
 
@@ -10235,7 +10233,6 @@ mod tests {
         }
         drop(registry);
         assert_eq!(update.join().unwrap().unwrap().title, "Locks renamed");
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     /// A job whose pause wasn't saved fails, and its end applies what the
@@ -10276,7 +10273,6 @@ mod tests {
         let ended = crate::services::agent_active_jobs::end_and_take_outcome(&tasks_dir, "job-1", &task.id, Some);
         assert_eq!(ended, Some(crate::api_types::JobOutcome { assignee: None, ..recorded }), "the owner's assignee stays");
         crate::services::agent_active_jobs::settle_outcome(&tasks_dir, "job-1");
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     #[test]
@@ -12680,7 +12676,6 @@ mod dev520_session_events_tests {
         let usage = EventBody::Usage(Usage { rate_limit: Some(limit), ..Usage::default() });
         assert!(matches!(ends_idle_after(vec![usage, finished()], dir.path()), RunEnd::Exited(Some(0))));
         let readings = crate::services::provider_usage::readings().unwrap();
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
         let [reading] = readings.as_slice() else { panic!("one reading: {readings:?}") };
         assert_eq!((reading.provider.as_str(), reading.window.as_deref(), reading.used_percent), ("fake", Some("seven_day"), Some(89.0)));
         assert_eq!((reading.resets_at.as_deref(), reading.job_id.as_deref()), (Some("2026-12-01T16:00:00.000Z"), Some("dev644-test")));

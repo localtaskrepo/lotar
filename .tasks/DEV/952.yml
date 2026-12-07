@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-29T21:12:24.516668+00:00
-modified: 2026-12-06T22:16:25.488708+00:00
+modified: 2026-12-07T01:42:59.042120+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -718,6 +718,8 @@ references:
 - attachment: DEV-952-flowchart-load-error-light-390.047d6e83426afa75f09ac7dea915c518.png
 - attachment: DEV-952-flowchart-load-error-dark-390.e5b90613f2a7cea8421e8c557a05e161.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86de9be815b8636b143a2032010c6aef6d6c8179bbfd1e45ec7bae2f3024380
+releases:
+- 24
 description: |-
   Agents describe flows, architectures and alternatives to the owner in prose and lists; lotar comments render Markdown and images, no diagrams. Owner 2026-11-29 picked Mermaid diagrams in comments next to lotar's own chart blocks (DEV-951 for ```chart; standards docs/decisions/2026-11-29-agent-questions.md, STD-413).
 
@@ -1492,3 +1494,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:59.042120+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

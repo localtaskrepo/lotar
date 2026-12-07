@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T22:05:02.394821+00:00
-modified: 2026-12-06T23:29:58.491870+00:00
+modified: 2026-12-07T01:42:56.032127+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -202,6 +202,8 @@ references:
 - attachment: DEV-1080-after-dark-1920.06037d3f3b704212b9a09543c59e25b6.png
 - attachment: DEV-1080-after-dark-1440.28be8547eda1c0fccf7d7a6a4e90ed3b.png
 - attachment: DEV-1080-after-dark-390.cffb9ddad9eaaa7c77ad261519bdef26.png
+releases:
+- 24
 description: 'Found: the owner reported 2026-12-05 (STAF-61, answer from INBOX-2802 on standards.pyxzl.net) that the link to STAF-61 in the lotar web UI inbox is broken and loads nothing. STAF lives in the staff repo (/Users/mallox/Development/staff/.tasks), served elsewhere than the inbox. Check: open INBOX-2802 in the inbox web UI, follow the STAF-61 link. Done: the link opens STAF-61 (on the server that serves the staff tickets, or the inbox shows it).'
 tags:
 - health
@@ -442,3 +444,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:56.032127+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

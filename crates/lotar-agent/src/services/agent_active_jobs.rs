@@ -717,7 +717,6 @@ mod tests {
         assert_eq!((claimed.owner_pid, claimed.session_id.as_deref()), (std::process::id(), orphan.session_id.as_deref()));
         assert!(claim(tasks.path(), "job-2").is_none(), "a live owner keeps it");
         assert!(orphaned(tasks.path()).is_empty());
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     #[cfg(unix)]
@@ -743,7 +742,6 @@ mod tests {
         assert!(!dir(tasks.path()).join("dead.queued").exists(), "a dead process's record is removed");
         unregister_queued(tasks.path(), "own");
         assert!(!dir(tasks.path()).join("own.queued").exists());
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     #[test]
@@ -779,7 +777,6 @@ mod tests {
         assert_eq!(record_outcome(tasks.path(), &sam).unwrap(), Some(sam.clone()), "after the reopen");
         assert_eq!(end_and_take_outcome(tasks.path(), "job-4", "T-1", Some), Some(sam));
         settle_outcome(tasks.path(), "job-4");
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 
     #[test]
@@ -803,6 +800,5 @@ mod tests {
         assert_eq!(pending_outcomes(tasks.path()).len(), 1, "its owner exited before applying it");
         settle_outcome(tasks.path(), "job-1");
         assert!(pending_outcomes(tasks.path()).is_empty());
-        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 }

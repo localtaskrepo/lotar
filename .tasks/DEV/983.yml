@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-02T00:27:08.143150+00:00
-modified: 2026-12-06T21:44:51.113456+00:00
+modified: 2026-12-07T01:42:59.519669+00:00
 relationships:
   depends_on:
   - DEV-988
@@ -1762,6 +1762,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a6f9c51d4617ed0f3ab4ef02123bc7df7a7d483ced6786c091a053ae0985d29
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A025c59f741929d5b4abda7b9044687633e84c01f4d92b676d4267c91a253c434
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08203aff7c6ba9f3816578558f7f3b5c42cb89ed43fc4bdc6fa91878d48f0ee9
+releases:
+- 24
 description: |-
   Found: DEV-964's review ran on dyson (session lotar-95e687-DEV-964-review-after-claude, ended 2026-12-01T21:00Z). Its reply was 'Review: blocking' with two findings, but it said 'The LoTaR CLI and live ticket were unavailable on Dyson': no comment and no review-blocked tag reached the ticket, so the rules sent DEV-964 to the merge.
 
@@ -3728,3 +3730,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:59.519669+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

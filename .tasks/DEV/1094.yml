@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T04:57:22.410960+00:00
-modified: 2026-12-06T23:29:14.420994+00:00
+modified: 2026-12-07T01:42:56.599562+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -121,6 +121,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40377d9dfe581c10a785e1db35e394450201dd459738dfb69adac8693ee4f822
+releases:
+- 24
 description: |-
   From standards STD-624 (owner 2026-12-05, STD-619: move the lotar-worker tests out of standards' scripts/automation.test.ts). Standards' rules depend on two job-rule contracts no lotar test pins down; standards now checks only its side in the simulator.
 
@@ -248,3 +250,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:56.599562+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

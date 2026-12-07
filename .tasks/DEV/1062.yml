@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-05T12:48:21.165845+00:00
-modified: 2026-12-06T21:54:04.957044+00:00
+modified: 2026-12-07T01:42:55.345291+00:00
 relationships:
   related:
   - DEV-997
@@ -119,6 +119,8 @@ references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A852d6d223957c28fcdefee337b600e39dd4d875d0b7722d4236a9533021f94d6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeda9c8ef8ae8a914103bee44826b8fdf2bbc67a061a737dbf86c5d698a8a1fc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11eab5f05067f5926f73901aef18c6f26aced6808c4782c9be2d83e43f9225b3
+releases:
+- 24
 description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
@@ -266,3 +268,8 @@ history:
   - field: tags
     old: merge-retried, fix-retried
     new: ''
+- at: 2026-12-07T01:42:55.345291+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

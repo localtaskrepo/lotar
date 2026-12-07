@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-01T20:44:10.160050+00:00
-modified: 2026-12-06T23:39:57.276891+00:00
+modified: 2026-12-07T01:42:59.328202+00:00
 relationships:
   depends_on:
   - DEV-967
@@ -221,6 +221,8 @@ references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3Ab39d0a96fb890ec580be245845e5beb84efba6dce175da9f427c1037c7c348a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bb29d5ba24cb4c5b72bde5f7046d2c506e8882231d06d7302a1e92de97ea740
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abb83634808b1f255f964e7319741726577dde06e54f31f611db3e1c7524c56dd
+releases:
+- 24
 description: |-
   The Git-dependent cases in `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs`, including the regression reviewed in DEV-967, call `require_git()` outside a `git_required` module. The nextest `gitless` profile therefore selects cases that are guaranteed to fail when its Git probe cannot initialize a repo.
 
@@ -485,3 +487,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:42:59.328202+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T12:48:22.327109+00:00
-modified: 2026-12-07T00:37:24.363319+00:00
+modified: 2026-12-07T01:42:55.443151+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -50,6 +50,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/df0bc75a-3e57-4de0-8f74-cc6a9b69658d/mcp%3Alaunch%3A6f88594132256e708e6b7032598f996adcc35475b1a6a8d65a3e498f696e4281
+releases:
+- 24
 description: |-
   Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
 
@@ -125,3 +127,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1125"]}'
+- at: 2026-12-07T01:42:55.443151+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

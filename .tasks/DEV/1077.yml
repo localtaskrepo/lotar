@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T19:30:16.335765+00:00
-modified: 2026-12-06T23:35:05.157466+00:00
+modified: 2026-12-07T01:42:55.936412+00:00
 relationships:
   depends_on:
   - DEV-1076
@@ -110,6 +110,8 @@ comments:
   text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92d01dd463325b3a40a3ea7a50ad62ee33bb651fecba7c442763c99bc6a805a9
+releases:
+- 24
 description: |-
   Owner 2026-12-05 11:20 PST, on reviewing how jobs queue and block: chose "1 merges wait in queue, 2 lock only the tests, 3 lock sized by cost" (not 4, merging in batches).
 
@@ -241,3 +243,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-976"]}'
+- at: 2026-12-07T01:42:55.936412+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'
