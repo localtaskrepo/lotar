@@ -6,6 +6,7 @@ use jiff::Timestamp;
 
 use crate::common::TestFixtures;
 use crate::common::env_mutex::EnvVarGuard;
+use crate::common::fake_t3_code::FakeT3Code;
 use lotar::api_types::TaskCreate;
 use lotar::services::agent_job_service::AgentJobService;
 use lotar::services::task_service::TaskService;
@@ -13,16 +14,17 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// `t3 thread start` appends its prompt to `prompts`, names thread t1, prints "Started." and exits with `start-exit` after `start-sleep` seconds;
-/// `thread send` prints "Sent."; `thread show` prints `show.json`; `thread list` prints `list.json` (or fails while
-/// `list-fail` exists); `auth session issue` prints session s1's token. Every call goes to `calls`, with its arguments
-/// to `args`.
+/// `t3 thread start`, which the fake T3 Code server runs for `t3_thread_launch` ([`FakeT3Code`]), appends its prompt to
+/// `prompts` and names thread t1; `thread send` prints "Sent."; `thread show` prints `show.json`; `thread list` prints
+/// `list.json` (or fails while `list-fail` exists); `auth session issue` prints session s1's token and `auth pairing
+/// create` a pairing code. Every call goes to `calls`, with its arguments to `args`.
 const FAKE_T3: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 echo "$1 $2" >> "$dir/calls"
 echo "$*" >> "$dir/args"
 case "$1 $2" in
-  "thread start") cat >> "$dir/prompts"; echo "Thread t1" >&2; sleep "$(cat "$dir/start-sleep")"; echo "Started."; exit "$(cat "$dir/start-exit")" ;;
+  "thread start") cat >> "$dir/prompts"; echo "Thread t1" >&2 ;;
+  "auth pairing") echo '{"credential":"pair-1"}' ;;
   "thread send") cat > /dev/null; echo "Sent." ;;
   "thread show") cat "$dir/show.json" ;;
   "auth session") if [ "$3" = issue ]; then echo '{"sessionId":"s1","token":"secret"}'; else echo "Revoked session $4."; fi ;;
@@ -38,7 +40,7 @@ struct Harness {
     _env: Vec<EnvVarGuard>,
 }
 
-fn harness(start_exit: u8, start_sleep: u32) -> Harness {
+fn harness() -> Harness {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path().to_path_buf();
     let dir = root.join("t3");
@@ -46,8 +48,7 @@ fn harness(start_exit: u8, start_sleep: u32) -> Harness {
     let script = dir.join("t3");
     std::fs::write(&script, FAKE_T3).unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    std::fs::write(dir.join("start-exit"), start_exit.to_string()).unwrap();
-    std::fs::write(dir.join("start-sleep"), start_sleep.to_string()).unwrap();
+    FakeT3Code::start(&script, &root.join("t3home"), &root);
     let home = root.join("harnessmux");
     std::fs::create_dir_all(home.join("config")).unwrap();
     std::fs::write(home.join("config/agents.toml"), format!("[agents.t3]\nkind = \"t3\"\ncommand = [\"{}\"]\n", script.display())).unwrap();
@@ -136,7 +137,7 @@ fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
 
 #[test]
 fn a_t3_job_links_its_thread_on_the_ticket() {
-    let harness = harness(0, 0);
+    let harness = harness();
     harness.show("completed", "null", 0, "Started.");
     harness.command().assert().success();
     assert!(harness.linked(), "{:?}", harness.task().references);
@@ -145,7 +146,7 @@ fn a_t3_job_links_its_thread_on_the_ticket() {
 /// DEV-621: a rework past `continue_within_minutes` starts a new thread, and its handoff names the old thread.
 #[test]
 fn a_t3_handoff_names_the_skipped_sessions_thread() {
-    let harness = harness(0, 0);
+    let harness = harness();
     harness.show("completed", "null", 0, "Started.");
     harness.command().assert().success();
     assert!(harness.thread_saved());
@@ -169,7 +170,7 @@ fn a_t3_handoff_names_the_skipped_sessions_thread() {
 
 #[test]
 fn a_new_thread_is_named_id_and_title_without_thread_name() {
-    let harness = harness(0, 0);
+    let harness = harness();
     harness.show("completed", "null", 0, "Started.");
     harness.command().assert().success();
     assert!(harness.args().contains("--title TEST-1 Thread job "), "{}", harness.args());
@@ -177,7 +178,7 @@ fn a_new_thread_is_named_id_and_title_without_thread_name() {
 
 #[test]
 fn a_new_thread_takes_the_profiles_thread_name_with_the_tickets_templates_filled_in() {
-    let harness = harness(0, 0);
+    let harness = harness();
     harness.show("completed", "null", 0, "Started.");
     let mut cmd = crate::common::lotar_cmd().unwrap();
     cmd.current_dir(harness.fixtures.get_temp_path()).args(["agent", "run", "TEST-1", "Fix it", "--agent", "named", "--wait"]);
@@ -187,7 +188,7 @@ fn a_new_thread_takes_the_profiles_thread_name_with_the_tickets_templates_filled
 
 #[test]
 fn a_thread_that_waits_for_an_answer_hands_the_ticket_back_with_its_link() {
-    let harness = harness(2, 0);
+    let harness = harness();
     harness.show("running", "\"r1\"", 1, "Which one?");
     harness.command().assert().failure();
     let task = harness.task();
@@ -242,7 +243,7 @@ fn a_taken_over_t3_job_whose_session_cant_be_resumed_fails_without_a_second_thre
 /// thread or turn either way. `forget_thread`: lotar died before harnessmux saved the thread's id; `list_fails`: T3
 /// can't list its threads then; `lose_session`: the session's record is gone, so it can't be resumed.
 fn take_over(forget_thread: bool, list_fails: bool, lose_session: bool) -> (Harness, lotar::api_types::AgentJob) {
-    let harness = harness(0, 30);
+    let harness = harness();
     harness.show("running", "\"r1\"", 0, "Working.");
     // A `job_failed` rule notes each run in `rule-failed`.
     let _trust = EnvVarGuard::set("LOTAR_TRUST_ALL", "1");
@@ -306,7 +307,7 @@ fn take_over(forget_thread: bool, list_fails: bool, lose_session: bool) -> (Harn
 /// once; `agent status` and `list-jobs` show it failed.
 #[test]
 fn a_t3_job_killed_before_its_session_started_fails_once_taken_over() {
-    let harness = harness(0, 0);
+    let harness = harness();
     let _trust = EnvVarGuard::set("LOTAR_TRUST_ALL", "1");
     let (started, failed) = (harness.dir.join("rule-started"), harness.dir.join("rule-failed"));
     std::fs::write(
@@ -380,7 +381,7 @@ fn with_worktrees(harness: &Harness) {
 /// `job_failed` rules once; `agent status` and `list-jobs` show it failed. A `git` on PATH holds the setup.
 #[test]
 fn a_t3_job_killed_during_its_worktree_setup_fails_once_taken_over() {
-    let harness = harness(0, 0);
+    let harness = harness();
     with_worktrees(&harness);
     let _trust = EnvVarGuard::set("LOTAR_TRUST_ALL", "1");
     let (setup, failed) = (harness.dir.join("setup"), harness.dir.join("rule-failed"));
@@ -446,7 +447,7 @@ fn a_t3_job_killed_during_its_worktree_setup_fails_once_taken_over() {
 /// DEV-598: a worktree setup that fails (here: no git repository) leaves a job log, so `agent status` shows why.
 #[test]
 fn a_job_whose_worktree_setup_fails_logs_the_failure() {
-    let harness = harness(0, 0);
+    let harness = harness();
     let config = harness.fixtures.tasks_root.join("config.yml");
     let text = std::fs::read_to_string(&config).unwrap();
     std::fs::write(&config, format!("{text}agent:\n  worktree:\n    enabled: true\n")).unwrap();

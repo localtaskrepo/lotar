@@ -217,8 +217,13 @@ fn due<'a>(threads: &'a [Thread], listed: &'a resumed::Listing, done: bool) -> V
         .collect()
 }
 
+/// The T3 runtime modes harnessmux launches a job's thread in, by the profile's
+/// permissions: read-only, workspace (the default) and full. Threads from before
+/// harnessmux 0.6.1 all ran in `full-access` (DEV-1096).
+const JOB_RUNTIME_MODES: [&str; 3] = ["approval-required", "auto-accept-edits", "full-access"];
+
 /// The job threads `listed` shows that no job log names: unsettled, their run
-/// ended in any way ([`ended`], DEV-876), run in `full-access` as a job's thread is (the owner's own run in `auto`),
+/// ended in any way ([`ended`], DEV-876), run in a [`JOB_RUNTIME_MODES`] mode as a job's thread does (the owner's own run in `auto`),
 /// and titled with the ID of a done ticket of the tasks directory, as a job
 /// names its thread (`<ID> <title>`, or `<ID> fix: <title>` by `thread_name`).
 /// The title's second word names the profile when one of that name is configured.
@@ -227,7 +232,7 @@ fn unlogged(tasks_dir: &Path, logged: &BTreeMap<String, Vec<Thread>>, listed: &H
     let mut done: HashMap<String, bool> = HashMap::new();
     let mut found = Vec::new();
     for (id, shown) in listed {
-        if known.contains(id.as_str()) || shown.settled || !ended(&shown.status) || shown.runtime_mode != "full-access" {
+        if known.contains(id.as_str()) || shown.settled || !ended(&shown.status) || !JOB_RUNTIME_MODES.contains(&shown.runtime_mode.as_str()) {
             continue;
         }
         let mut words = shown.title.split_whitespace();

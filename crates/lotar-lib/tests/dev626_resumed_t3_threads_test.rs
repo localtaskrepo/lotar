@@ -8,6 +8,7 @@
 
 use crate::common::TestFixtures;
 use crate::common::env_mutex::EnvVarGuard;
+use crate::common::fake_t3_code::FakeT3Code;
 use lotar::api_types::TaskCreate;
 use lotar::services::agent_job_service::AgentJobService;
 use lotar::services::task_service::TaskService;
@@ -15,17 +16,19 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// `t3 thread start` names the thread after `thread-id` and prints "Started."; `thread show <id>` prints
-/// `show-<id>.json`, after hanging for 20s when `hang-<id>` and `ended` exist ([`Harness::hang`]); `thread list` prints
-/// `list.json`; `auth session issue` prints a session. A start runs while the process `hold` names does. Every call
-/// goes to `calls`.
+/// `t3 thread start`, which the fake T3 Code server runs for `t3_thread_launch` ([`FakeT3Code`]), names the thread
+/// after `thread-id`; it and `thread send` show the thread as `turn-<id>.json` says from then on, when that is there;
+/// `thread show <id>` prints `show-<id>.json`, after hanging for 20s when `hang-<id>` and `ended`
+/// exist ([`Harness::hang`]); `thread list` prints `list.json`; `auth session issue` prints a session and `auth pairing
+/// create` a pairing code. Every call goes to `calls`.
 const FAKE_T3: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 echo "$1 $2" >> "$dir/calls"
 case "$1 $2" in
-  "thread start") cat > /dev/null; echo "Thread $(cat "$dir/thread-id")" >&2
-    while [ -f "$dir/hold" ] && kill -0 "$(cat "$dir/hold")" 2>/dev/null; do sleep 0.05; done; echo "Started." ;;
-  "thread send") cat > /dev/null; echo "Sent." ;;
+  "thread start") cat > /dev/null; id=$(cat "$dir/thread-id")
+    [ -f "$dir/turn-$id.json" ] && mv "$dir/turn-$id.json" "$dir/show-$id.json"; echo "Thread $id" >&2 ;;
+  "auth pairing") echo '{"credential":"pair-1"}' ;;
+  "thread send") cat > /dev/null; [ -f "$dir/turn-$3.json" ] && mv "$dir/turn-$3.json" "$dir/show-$3.json"; echo "Sent." ;;
   "thread show") [ -f "$dir/hang-$3" ] && [ -f "$dir/ended" ] && sleep 20; cat "$dir/show-$3.json" ;;
   "thread list") cat "$dir/list.json" ;;
   "auth session") [ "$3" = issue ] && echo '{"sessionId":"s1","token":"secret"}' ;;
@@ -40,6 +43,7 @@ struct Harness {
     fixtures: TestFixtures,
     dir: PathBuf,
     rule_ran: PathBuf,
+    t3: FakeT3Code,
     _env: Vec<EnvVarGuard>,
 }
 
@@ -59,9 +63,9 @@ fn harness() -> Harness {
         &fixtures.tasks_root,
         "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, Done]\nagents:\n  fixer:\n    runner: t3\n  other:\n    runner: t3\n",
     );
-    // T3 Code's server, which the internal API reaches, runs only where a test starts its fake.
+    // T3 Code's server: its internal API answers only where a test serves it ([`Harness::serve_t3`]).
     let t3_home = root.join("t3-home");
-    std::fs::create_dir_all(t3_home.join("userdata")).unwrap();
+    let t3 = FakeT3Code::start(&script, &t3_home, &root);
     let rule_ran = dir.join("rule-ran");
     std::fs::write(
         fixtures.tasks_root.join("automation.yml"),
@@ -80,7 +84,7 @@ fn harness() -> Harness {
     ];
     let create = TaskCreate { title: "Thread job".into(), project: Some("TEST".into()), reporter: Some("owner".into()), ..Default::default() };
     TaskService::create(&mut fixtures.create_storage(), create).unwrap();
-    Harness { fixtures, dir, rule_ran, _env: guards }
+    Harness { fixtures, dir, rule_ran, t3, _env: guards }
 }
 
 impl Harness {
@@ -112,32 +116,26 @@ impl Harness {
         cmd.assert().success();
     }
 
-    /// Start a fake of T3 Code's server: its `/ws` answers each command with success and logs its payload in
-    /// `commands`; it refuses the thread list, so lotar falls back to `t3 thread list`.
+    /// Serve T3 Code's internal API: its `/ws` answers each command with success and logs its payload in `commands`;
+    /// it refuses the thread list, so lotar falls back to `t3 thread list`.
     fn serve_t3(&self) {
         use std::io::Write as _;
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let runtime = serde_json::json!({"origin": format!("http://{}", listener.local_addr().unwrap())});
-        let home = self.fixtures.get_temp_path().join("t3-home/userdata/server-runtime.json");
-        std::fs::write(home, runtime.to_string()).unwrap();
         let log = self.dir.join("commands");
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut socket) = stream.map_err(|_| ()).and_then(|stream| tungstenite::accept(stream).map_err(|_| ())) else { continue };
-                if let Ok(tungstenite::Message::Text(text)) = socket.read() {
-                    let request: serde_json::Value = serde_json::from_str(text.as_str()).unwrap();
-                    if request["tag"] == "orchestration.subscribeShell" {
-                        // No thread list here: lotar lists the threads with the fake `t3 thread list`.
-                        let refused = serde_json::json!({"_tag": "Exit", "requestId": request["id"], "exit": {"_tag": "Failure", "cause": [{"_tag": "Fail", "error": {"message": "no list"}}]}});
-                        let _ = socket.send(tungstenite::Message::text(refused.to_string()));
-                        continue;
-                    }
-                    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&log).unwrap();
-                    writeln!(file, "{}", request["payload"]).unwrap();
-                    let answer = serde_json::json!({"_tag": "Exit", "requestId": request["id"], "exit": {"_tag": "Success", "value": {"sequence": 1}}});
-                    let _ = socket.send(tungstenite::Message::text(answer.to_string()));
-                    let _ = socket.read();
+        self.t3.serve_ws(move |stream| {
+            let Ok(mut socket) = tungstenite::accept(stream) else { return };
+            if let Ok(tungstenite::Message::Text(text)) = socket.read() {
+                let request: serde_json::Value = serde_json::from_str(text.as_str()).unwrap();
+                if request["tag"] == "orchestration.subscribeShell" {
+                    // No thread list here: lotar lists the threads with the fake `t3 thread list`.
+                    let refused = serde_json::json!({"_tag": "Exit", "requestId": request["id"], "exit": {"_tag": "Failure", "cause": [{"_tag": "Fail", "error": {"message": "no list"}}]}});
+                    let _ = socket.send(tungstenite::Message::text(refused.to_string()));
+                    return;
                 }
+                let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&log).unwrap();
+                writeln!(file, "{}", request["payload"]).unwrap();
+                let answer = serde_json::json!({"_tag": "Exit", "requestId": request["id"], "exit": {"_tag": "Success", "value": {"sequence": 1}}});
+                let _ = socket.send(tungstenite::Message::text(answer.to_string()));
+                let _ = socket.read();
             }
         });
     }
@@ -583,10 +581,12 @@ fn settling_kept_threads_as_a_job_ends_stops_at_its_budget() {
 fn cancel_a_job_in(harness: &Harness, thread: &str) -> Vec<String> {
     let tasks_dir = harness.fixtures.tasks_root.clone();
     std::fs::write(harness.dir.join("thread-id"), thread).unwrap();
-    let starts = harness.calls().matches("thread start").count();
+    // A new thread, or a send to the profile's continued one.
+    let turns = || harness.calls().matches("thread start").count() + harness.calls().matches("thread send").count();
+    let starts = turns();
     // The job's turn runs until the cancel.
-    let hold = harness.dir.join("hold");
-    std::fs::write(&hold, std::process::id().to_string()).unwrap();
+    harness.show(thread, "running", Some("r3"), 0, "Working.");
+    std::fs::rename(harness.dir.join(format!("show-{thread}.json")), harness.dir.join(format!("turn-{thread}.json"))).unwrap();
     let mut runner = std::process::Command::new(crate::common::lotar_bin())
         .current_dir(harness.fixtures.get_temp_path())
         .env_remove("RUST_TEST_THREADS")
@@ -599,7 +599,7 @@ fn cancel_a_job_in(harness: &Harness, thread: &str) -> Vec<String> {
     let mut job = None;
     wait_for("the job's thread", || {
         job = lotar::services::agent_active_jobs::for_ticket(&tasks_dir, "TEST-1").map(|job| job.job_id);
-        harness.calls().matches("thread start").count() == starts + 1
+        turns() == starts + 1
     });
     let job = job.expect("the job runs");
     // T3 Code's server, which takes the stop.
@@ -607,7 +607,6 @@ fn cancel_a_job_in(harness: &Harness, thread: &str) -> Vec<String> {
     let mut cancel = crate::common::lotar_cmd().unwrap();
     cancel.current_dir(harness.fixtures.get_temp_path()).args(["agent", "cancel", &job]).assert().success();
     wait_for("the job's end", || runner.try_wait().unwrap().is_some());
-    std::fs::remove_file(&hold).unwrap();
     harness.commands().into_iter().filter(|command| command.starts_with("thread.stop ")).collect()
 }
 

@@ -1,11 +1,11 @@
 title: 'Two served-folder registries: services::instance (DEV-1145) beside config::instance (DEV-1031)'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T01:58:40.736747+00:00
-modified: 2026-12-08T02:21:53.027930+00:00
+modified: 2026-12-08T04:48:09.992402+00:00
 relationships:
   depends_on:
   - DEV-1145
@@ -23,6 +23,7 @@ comments:
     - No changes made, no commits.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c7974a5112170f09bbad63f3571f6ad11de7a14d851d2172ea91098859f854b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fe5a68685ed8b4e6cba5b184f3b386cd68fe3c225dcc7e1846d5afbb7d782f7
 description: |-
   Found in the DEV-1145 review.
 
@@ -33,7 +34,6 @@ description: |-
   Fix: keep the in-process list in `config::instance` only; `services::instance` keeps the on-disk `instance-<hash>.json` record for other processes.
 tags:
 - backend
-- waits
 history:
 - at: 2026-12-08T01:59:25.969130+00:00
   actor: claude
@@ -73,3 +73,17 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-08T04:29:09.077459+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, waits
+    new: backend
+- at: 2026-12-08T04:48:09.992402+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fe5a68685ed8b4e6cba5b184f3b386cd68fe3c225dcc7e1846d5afbb7d782f7

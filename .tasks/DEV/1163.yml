@@ -1,16 +1,17 @@
 title: 'Shared queue worker keeps the served folders it started with: a folder added later or a worker started before lotar serve leaves its entries waiting'
-status: Blocked
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T01:57:47.982253+00:00
-modified: 2026-12-08T02:18:57.828383+00:00
+modified: 2026-12-08T04:37:28.777552+00:00
 relationships:
   depends_on:
   - DEV-1145
   related:
   - DEV-1145
+  - DEV-1160
 comments:
 - date: 2026-12-08T02:17:25.248762+00:00
   author: claude
@@ -20,8 +21,37 @@ comments:
     - `worker_folders` and `record_instance` come from DEV-1145 (`5568e8c53`, status Merging); `main` (`89e6f6847`) has neither, `run_worker_with` there still runs one folder.
     - Added depends-on DEV-1145 and tag `waits`; no code changed, no commits on `agent/DEV-1163`.
     - Next: once DEV-1145 is on main, rebase this branch and do the fix as the description says.
+- date: 2026-12-08T04:36:51.953672+00:00
+  author: claude
+  text: |-
+    Fixed: the shared queue worker now picks up served folders that join after it started.
+
+    - `run_worker_with` (`crates/lotar-agent/src/services/agent_queue_service.rs`): each loop pass `join_new_folders` re-reads `worker_folders(own)` and adds folders it neither holds nor waits for; at exit it checks the fresh list plus the folders it ran before `ensure_worker`.
+    - Test `a_worker_started_before_the_instance_runs_a_served_folder_queued_later` (`crates/lotar-lib/tests/agent_automation_integration_test.rs`): worker starts on a busy own job, then `record_instance` and an entry in a second folder; it runs. Fails without the fix.
+    - `docs/help/serve.md` (Hub): a worker that ran before the server now also runs the served folders no other worker runs.
+    - Branch reset to `main` (`e956e05e9`, has DEV-1145) first: its only commit was DEV-1160's earlier copy, re-landed on main as `810b3c921`.
+  report:
+    commits:
+    - hash: b0bf64a96
+      what: the queue worker re-reads its instance's folders each pass and before it exits
+    checks:
+    - command: cargo nextest run -p lotar-lib a_worker_started_before_the_instance (without the fix)
+      result: failed
+      reason: expected, 0 of 1 jobs ran
+    - command: cargo nextest run -p lotar-lib -E 'test(/worker|queue|served/) & binary(integration)'
+      result: passed
+      reason: 80 tests
+    - command: cargo nextest run -p lotar-agent -E 'test(agent_queue_service::) | test(instance::)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Merge agent lands agent/DEV-1163
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc456034c67ca60cd719c910c319d0b259b88ef7e4bf88245dd2f0c255c1205
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d32e93747223b0d32d29c8adc36723b6fd8698bdebf6a269bbd0b90f220adbd
 description: |-
   Found in the DEV-1145 review.
 
@@ -34,7 +64,6 @@ description: |-
 tags:
 - backend
 - agent
-- waits
 history:
 - at: 2026-12-08T01:58:23.494321+00:00
   actor: claude
@@ -69,3 +98,31 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-08T04:28:55.580981+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, agent, waits
+    new: backend, agent
+- at: 2026-12-08T04:31:15.686730+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d32e93747223b0d32d29c8adc36723b6fd8698bdebf6a269bbd0b90f220adbd
+- at: 2026-12-08T04:36:52.197844+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1160"]}'
+- at: 2026-12-08T04:37:28.777552+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

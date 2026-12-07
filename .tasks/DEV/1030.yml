@@ -1,10 +1,11 @@
 title: 'Single instance, step 3: the CLI and MCP write through the running instance'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-03T19:53:16.945985+00:00
-modified: 2026-12-07T15:20:04.552714+00:00
+modified: 2026-12-08T04:34:10.435306+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -13,6 +14,18 @@ relationships:
   related:
   - DEV-997
   - DEV-1031
+comments:
+- date: 2026-12-08T04:34:10.435306+00:00
+  author: claude
+  text: |-
+    Plan: the instance record finds the instance; CLI and MCP task writes go through its REST API.
+
+    - Finding the instance: the record `lotar serve` already writes beside the queue (`instance-<hash>.json`, DEV-1145) gains the server's `url` and is written for every served folder, also a single one. Nothing in the repo, no gitignore, works on Windows. A dead process or a refused connection: write the files as today (`--verbose` says so).
+    - Author: the CLI sends `X-Lotar-Actor`; the server uses it as the request's identity, so history, comments and live events carry the CLI's author.
+    - A refused connection falls back; an error after the request was sent doesn't (it would write twice).
+    - First: field updates (`status`, `assignee`, `priority`, `effort`, `due-date`, `task edit`) and `comment`, in CLI and MCP. Then `add`, relationships, sprint/release, agent run/cancel.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86ab98bb0b04a4de9fa9e23a82507bc48e9e856956afa072579854804ae6c6e
 releases:
 - 21
 description: |-
@@ -69,3 +82,19 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-08T04:28:43.174128+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-08T04:28:44.765337+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T04:31:26.384505+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86ab98bb0b04a4de9fa9e23a82507bc48e9e856956afa072579854804ae6c6e

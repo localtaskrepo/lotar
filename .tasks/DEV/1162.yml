@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T01:25:42.086946+00:00
-modified: 2026-12-08T04:13:57.542439+00:00
+modified: 2026-12-08T04:44:43.400994+00:00
 relationships:
   related:
   - DEV-1059
@@ -100,6 +100,29 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1162` onto `main` conflicts in `.tasks/DEV/1031.yml`, `.tasks/DEV/1096.yml`, `.tasks/DEV/1145.yml`, `.tasks/DEV/1158.yml`, `.tasks/DEV/1160.yml`, `.tasks/DEV/1161.yml`, `.tasks/DEV/1162.yml`, `.tasks/DEV/1163.yml`, `.tasks/DEV/1164.yml`, `.tasks/DEV/1165.yml`; lotar aborted the rebase, `agent/DEV-1162` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-08T04:44:14.475034+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1162 is on `main` as `e956e05e9`.
+
+    - The rebase conflicts came from the branch's older DEV-1160 commit `89e6f6847`. DEV-1160 was already on main as `810b3c921`, with the same code and all its `.tasks` files, so I rebased only the DEV-1162 commit: `git rebase --onto main 89e6f6847`. That gave `bc4474579`, with no conflicts and only the 4 view/smoke files.
+    - `npm ci` passed. CI ran on `bc4474579` and passed every job: [run 47985632943](https://github.com/localtaskrepo/lotar/actions/runs/47985632943). I deleted `merge/DEV-1162` afterwards.
+    - `git merge --ff-only` worked, and I amended the main checkout's `.tasks` changes into it (`e956e05e9`). The pre-push checks passed and the push went through.
+    - No rules or config changed, so no `lotar trust` was needed.
+  report:
+    commits:
+    - hash: e956e05e9
+      what: DEV-1162 page-end version line on phones (rebased, ticket files amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/47985632943 on bc4474579
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/47985632943 on bc4474579
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/47985632943 on bc4474579
 references:
 - attachment: before-agents-390-light-full.2ff125615b7faa748916c680429a6253.png
 - attachment: after-agents-390-light-full.6e7ea5afbc71a9a53ec7c8bec0841cf7.png
@@ -133,7 +156,7 @@ description: |-
 tags:
 - regression
 - ui
-- review-returned
+- live-pending
 history:
 - at: 2026-12-08T01:25:43.351076+00:00
   actor: claude
@@ -294,3 +317,9 @@ history:
   - field: tags
     old: regression, ui, review-returned, review-passed
     new: regression, ui, review-returned
+- at: 2026-12-08T04:44:43.400994+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: regression, ui, review-returned
+    new: regression, ui, live-pending

@@ -992,9 +992,9 @@ dependencies = [
 
 [[package]]
 name = "harnessmux"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fd34824ddb7f2611d761c15fc7bb1db76b6ba1653988461fdfcfd42813ece255"
+checksum = "8ff794b8e1ab505b4690da76ed1f9da0e83bbf4b9bcc1027c76d19cb3ededb21"
 dependencies = [
  "agent-client-protocol",
  "clap",

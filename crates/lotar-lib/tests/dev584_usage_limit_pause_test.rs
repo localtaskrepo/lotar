@@ -8,6 +8,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::fake_t3_code::FakeT3Code;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -20,10 +21,13 @@ use lotar::services::agent_queue_service::AgentQueueService;
 const CODEX_LIMIT_2099: &str = "You've hit your usage limit. Upgrade to Pro or try again at Nov 20th, 2099 7:43 PM.";
 const CLAUDE_LIMIT: &str = "Claude API rate limit reached. Try again later.";
 
-/// `t3 thread start` counts its runs in `starts`; while that count is at
-/// most `limited`'s, it prints `message` to stderr and exits 1 as T3's CLI
-/// does when the provider refuses the turn. Otherwise the thread starts and
-/// completes, or with a `fail` file prints it to stderr and exits 1.
+/// `t3 thread start`, which the fake T3 Code server runs for `t3_thread_launch`
+/// ([`FakeT3Code`]), counts its runs in `starts`; while that count is at most
+/// `limited`'s, it prints `message` to stderr and exits 1, so T3 Code refuses
+/// the launch with the provider's message. Otherwise the thread t1 starts and
+/// completes, or with a `fail` file the launch fails with it. `thread show`
+/// prints `show.json`, or a failed run while `failed` is there, whose error
+/// `thread activity` gives: `message`. `auth pairing create` prints a code.
 const FAKE_T3: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 case "$1 $2" in
@@ -31,11 +35,12 @@ case "$1 $2" in
     cat > /dev/null
     echo x >> "$dir/starts"
     if [ "$(wc -l < "$dir/starts")" -le "$(cat "$dir/limited")" ]; then cat "$dir/message" >&2; exit 1; fi
-    echo "Thread t1" >&2
     if [ -f "$dir/fail" ]; then cat "$dir/fail" >&2; exit 1; fi
-    echo "Started."; exit 0 ;;
-  "thread send") cat > /dev/null; echo "Sent." ;;
-  "thread show") cat "$dir/show.json" ;;
+    echo "Thread t1" >&2 ;;
+  "thread send") cat > /dev/null; rm -f "$dir/failed"; echo "Sent." ;;
+  "thread show") if [ -f "$dir/failed" ]; then sed 's/"completed"/"failed"/; s/"r1"/"r0"/g' "$dir/show.json"; else cat "$dir/show.json"; fi ;;
+  "thread activity") printf '{"items":[{"type":"error","runId":"r0","text":"%s"}]}' "$(cat "$dir/message")" ;;
+  "auth pairing") echo '{"credential":"pair-1"}' ;;
   "thread list") echo "[]" ;;
   "auth session") if [ "$3" = issue ]; then echo '{"sessionId":"s1","token":"secret"}'; else echo "Revoked session $4."; fi ;;
 esac
@@ -110,6 +115,7 @@ fn workspace_on(fake: &str, agent: &str, runner: &str) -> Workspace {
         r#"{"thread":{"threadId":"t1","link":"https://app.t3.codes/threads/env/t1","status":"completed","activeRunId":null,"latestRunId":"r1","pendingRequestCount":0},"messages":[{"role":"assistant","runId":"r1","text":"Fixed."}]}"#,
     )
     .unwrap();
+    FakeT3Code::start(&script, &root.join("t3home"), &root);
     let home = root.join("harnessmux");
     std::fs::create_dir_all(home.join("config")).unwrap();
     std::fs::write(home.join("config/agents.toml"), format!("{agent}command = [\"{}\"]\n", script.display())).unwrap();
@@ -559,7 +565,8 @@ fn a_headless_reviews_fallback_that_hits_its_limit_retries_on_the_usual_route() 
 /// also past `continue_within_minutes`: no second thread starts.
 #[test]
 fn a_t3_jobs_retry_after_a_usage_limit_continues_the_paused_thread() {
-    let limited_thread = FAKE_T3.replace(r#"cat "$dir/message" >&2; exit 1; fi"#, r#"echo "Thread t1" >&2; cat "$dir/message" >&2; exit 1; fi"#);
+    // The limited run fails in its thread t1.
+    let limited_thread = FAKE_T3.replace(r#"cat "$dir/message" >&2; exit 1; fi"#, r#"touch "$dir/failed"; echo "Thread t1" >&2; exit 0; fi"#);
     let ws = workspace_on(
         &limited_thread,
         "[agents.t3]\nkind = \"t3\"\n",

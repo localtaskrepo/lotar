@@ -1,11 +1,10 @@
 title: 'Single instance, step 2b: one queue for every served folder, unblocked across folders, merge in a served repo'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T10:47:21.782337+00:00
-modified: 2026-12-08T04:12:41.820251+00:00
+modified: 2026-12-08T04:29:20.673951+00:00
 relationships:
   depends_on:
   - DEV-1029
@@ -20,6 +19,7 @@ relationships:
   - DEV-1164
   - DEV-1031
   - DEV-1161
+  - DEV-1155
 comments:
 - date: 2026-12-07T14:51:50.719971+00:00
   author: claude
@@ -197,9 +197,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: same CI run
+- date: 2026-12-08T04:27:36.931+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: a123ad04b0b66b242fbfca1b257bdd93da3028e7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5bf5c1d7203c1ecdf15150b034da1e9381bbb5a51e284c96b7c689cebe81041
+releases:
+- 26
 description: |-
   Split from DEV-1029, which made writes, jobs and automation work in every folder a `lotar serve` hub serves (commit `92c275e13`). Its queue and two checks remain.
 
@@ -218,7 +230,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-07T14:01:13.336967+00:00
   actor: automation
@@ -335,3 +346,30 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, live-pending
+- at: 2026-12-08T04:27:31.271960+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T04:27:43.841231+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T04:27:50.338450+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T04:29:19.329957+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T04:29:20.673951+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent

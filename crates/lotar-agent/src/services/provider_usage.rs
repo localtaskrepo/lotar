@@ -694,6 +694,21 @@ mod tests {
     }
 
     #[test]
+    fn dev1096_claude_sends_the_used_share_under_unified_windows() {
+        let source = Source { provider: "claude".into(), account: None };
+        let now: Timestamp = "2026-12-06T12:00:00Z".parse().unwrap();
+        let info = serde_json::json!({
+            "status": "allowed",
+            "rateLimitType": "seven_day",
+            "resetsAt": 1_796_745_600,
+            "unifiedWindows": {"seven_day": {"utilization": 0.35, "resetsAt": 1_796_745_600, "status": "allowed"}}
+        });
+        let limit = harnessmux::failure::rate_limit(&info).expect("a rate limit");
+        let reading = UsageReading::from_rate_limit(&source, &limit, "job-1", now);
+        assert_eq!((reading.window.as_deref(), reading.used_percent), (Some("seven_day"), Some(35.0)));
+    }
+
+    #[test]
     fn the_newest_reading_per_window_wins() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("usage.json");

@@ -20,6 +20,9 @@ pub mod env_mutex;
 // Compiled into every test binary via `mod common`; only contract tests use it.
 pub mod openapi_semantics;
 
+// A fake T3 Code server that starts threads with a test's fake `t3` script (DEV-1096).
+pub mod fake_t3_code;
+
 /// Test fixtures to create isolated work directories per test.
 pub struct TestFixtures {
     pub temp_dir: TempDir,

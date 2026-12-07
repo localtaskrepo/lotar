@@ -301,9 +301,7 @@ impl PromptInputs<'_> {
         let context = AgentContextService::load(tasks_dir, config, ticket_id)?;
         let template = instruction_template(tasks_dir, config, task, job_id, runner_kind, agent);
         let instructions = resolve_agent_instructions(tasks_dir, config, profile)?.map(|text| template.expand(&text));
-        // A T3 Code thread runs in its project's runtime mode, whatever the
-        // profile's permissions say.
-        let read_only = runner_kind != AgentRunnerKind::T3 && profile.permissions == Some(crate::config::types::AgentPermissions::ReadOnly);
+        let read_only = profile.permissions == Some(crate::config::types::AgentPermissions::ReadOnly);
         let lotar_mcp = profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar) && crate::services::agent_runner::takes_mcp_servers(runner_kind);
         let mut notes = job_notes(tasks_dir, config, ticket_id, is_merge_job, read_only, lotar_mcp);
         if runner_kind == AgentRunnerKind::T3 {
@@ -486,7 +484,7 @@ impl AgentJobService {
         if let Some(selection) = &t3_default {
             selection.apply(&mut profile);
         }
-        let commits = profile.runner.parse::<AgentRunnerKind>().ok().is_none_or(|kind| job_commits_with(config, &profile, kind));
+        let commits = profile.runner.parse::<AgentRunnerKind>().is_err() || job_commits_with(config, &profile);
         let scope = JobScope { commits, provider: job_provider(&profile), function: job_function(Some(req), &profile) };
         let resumes_thread = not_before.is_some() && headless_runner(&profile.runner).is_none();
         let own_wait = not_before.and_then(|at| time::parse_rfc3339(at).ok()).filter(|at| *at > Timestamp::now());
@@ -609,8 +607,7 @@ impl AgentJobService {
 
         let tasks_dir_buf = tasks_dir.to_path_buf();
         let (job_model, job_effort) = (profile.model.clone(), profile.effort.clone());
-        let scope =
-            JobScope { commits: job_commits_with(&config, &profile, runner_kind), provider: job_provider(&profile), function: req.quota_function.clone() };
+        let scope = JobScope { commits: job_commits_with(&config, &profile), provider: job_provider(&profile), function: req.quota_function.clone() };
         // A paused queue holds the job back until it resumes or the job takes
         // its due try (DEV-604). A job the queue worker starts took it there.
         let held = pauses.iter().any(|pause| pause.holds(&scope));
@@ -8943,8 +8940,8 @@ fn process_pending_queue() {
 
 /// Whether a job commits, so a signing pause holds it: it runs in an agent
 /// worktree, and its agent may write there.
-fn job_commits_with(config: &ResolvedConfig, profile: &AgentProfileDetail, runner_kind: AgentRunnerKind) -> bool {
-    let read_only = runner_kind != AgentRunnerKind::T3 && profile.permissions == Some(crate::config::types::AgentPermissions::ReadOnly);
+fn job_commits_with(config: &ResolvedConfig, profile: &AgentProfileDetail) -> bool {
+    let read_only = profile.permissions == Some(crate::config::types::AgentPermissions::ReadOnly);
     config.agent_worktree.enabled && !read_only
 }
 

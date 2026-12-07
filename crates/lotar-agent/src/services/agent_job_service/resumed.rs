@@ -164,7 +164,8 @@ pub(super) struct Listed {
     /// Settled in T3 Code's sidebar (DEV-747).
     pub(super) settled: bool,
     pub(super) title: String,
-    /// `full-access` for a job's thread, `auto` for the owner's own (DEV-810).
+    /// The runtime mode of the profile's permissions for a job's thread (`full-access` before harnessmux 0.6.1),
+    /// `auto` for the owner's own (DEV-810, DEV-1096).
     pub(super) runtime_mode: String,
 }
 
@@ -793,11 +794,7 @@ fn adopt(
                 commit_retry: None,
                 carried_outcome: None,
                 after_limit: false,
-                scope: super::JobScope {
-                    commits: super::job_commits_with(&config, &profile, AgentRunnerKind::T3),
-                    provider: super::job_provider(&profile),
-                    function,
-                },
+                scope: super::JobScope { commits: super::job_commits_with(&config, &profile), provider: super::job_provider(&profile), function },
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,

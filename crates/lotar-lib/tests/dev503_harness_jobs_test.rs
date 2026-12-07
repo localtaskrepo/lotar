@@ -1115,10 +1115,9 @@ fn a_ticket_hands_its_context_from_harness_to_harness_through_its_states() {
 /// status `failed` while `failed-<id>` is (the status in `listed-<id>` while that is), and as waiting on a background command (status `waiting`,
 /// `pendingBackgroundTasks`) for as many more shows as the number in `background-<id>`; it logs `show <id>` to `t3-show.log` there.
 /// While `list-threads` is there, `thread list` lists the threads with those statuses, their title (`title` in the
-/// thread's folder), their creation time (`created` there, when it is), their runtime mode (`auto` while a file `auto` is there, else `full-access`) and whether they are settled,
+/// thread's folder), their creation time (`created` there, when it is), their runtime mode (`auto` while a file `auto` is there, else the launch's, in `mode` there, or `full-access`) and whether they are settled,
 /// leaving out each thread with a file `hidden-<id>` next to the script, as T3 Code leaves out older settled and archived ones;
-/// it fails as many times as the number in `list-fails` says. `thread start` (a session in the
-/// main checkout, before DEV-652) makes a thread in the project and runs it the same way. `auth pairing create` prints
+/// it fails as many times as the number in `list-fails` says. `auth pairing create` prints
 /// the pairing code `pair-1`.
 const FAKE_T3: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
@@ -1139,18 +1138,6 @@ run_pending() {
 }
 case "$1 $2" in
   "auth pairing") echo '{"credential":"pair-1","expiresAt":"2099-01-01T00:02:00.000Z","id":"p","label":"harnessmux","scopes":[]}'; exit 0 ;;
-  "thread start")
-    mkdir -p "$threads"
-    id="thread-$(ls "$threads" | wc -l | tr -d ' ')"
-    mkdir "$threads/$id"
-    echo "$3" > "$threads/$id/tree"
-    echo launch > "$threads/$id/kind"
-    cat > "$threads/$id/message"
-    echo r0 > "$threads/$id/pending"
-    echo "Thread $id" >&2
-    run_pending "$id"
-    echo "Done in $id"
-    exit 0 ;;
   "thread show") ;;
   "thread list")
     fails=$(cat "$dir/list-fails" 2>/dev/null || echo 0)
@@ -1166,7 +1153,7 @@ case "$1 $2" in
       [ -f "$dir/failed-$id" ] && status=failed
       [ -f "$dir/listed-$id" ] && status=$(cat "$dir/listed-$id")
       [ -f "$t/settled" ] && settled=true
-      mode=full-access
+      mode=$(cat "$t/mode" 2>/dev/null || echo full-access)
       [ -f "$t/auto" ] && mode=auto
       created=''
       [ -f "$t/created" ] && created=",\"createdAt\":\"$(cat "$t/created")\""
@@ -1200,7 +1187,7 @@ printf '{"thread":{"threadId":"%s","link":"https://t3.test/%s","status":"%s","ac
 
 /// A fake T3 Code server for the fake `t3` in `dir`, with one project, the repository at `project`: the MCP OAuth
 /// sign-in with the pairing code `pair-1`, and `/mcp`. `t3_thread_launch` makes thread `thread-<n>` in its
-/// `existing_worktree` (the same thread for a repeated `clientRequestId`), or fails with the text in `launch-error` while
+/// `existing_worktree`, or in the project without one (the same thread for a repeated `clientRequestId`), or fails with the text in `launch-error` while
 /// that file is there, and `t3_thread_send` gives a thread a run;
 /// the fake `t3 thread show` does it. `t3_thread_organize` fails with the text in `organize-error` while that file is
 /// there; else it marks the thread settled. `t3_thread_read` gives the thread's latest run the error in `limit-<id>` while
@@ -1232,7 +1219,7 @@ fn shell_snapshot(dir: &Path, project: &Path) -> serde_json::Value {
             serde_json::json!({
                 "id": id, "projectId": "p1", "title": read(t.join("title")).unwrap_or_default(), "status": status,
                 "activityRunStatus": null, "latestRunId": read(t.join("latest")), "pendingBackgroundTasks": [],
-                "runtimeMode": if t.join("auto").exists() { "auto" } else { "full-access" },
+                "runtimeMode": if t.join("auto").exists() { "auto".to_string() } else { read(t.join("mode")).unwrap_or_else(|| "full-access".to_string()) },
                 "settledOverride": if t.join("settled").exists() { serde_json::json!("settled") } else { serde_json::Value::Null },
                 "lineage": {"relationshipToParent": null},
             })
@@ -1378,8 +1365,13 @@ fn fake_t3_server(dir: &Path, project: &Path) -> String {
                             std::fs::create_dir_all(&thread).unwrap();
                             if let Some(tree) = tree {
                                 std::fs::write(thread.join("tree"), tree).unwrap();
+                            } else if kind == "launch" {
+                                std::fs::write(thread.join("tree"), project.display().to_string()).unwrap();
                             }
                             std::fs::write(thread.join("kind"), kind).unwrap();
+                            if let Some(mode) = arguments["runtimeMode"].as_str() {
+                                std::fs::write(thread.join("mode"), mode).unwrap();
+                            }
                             if let Some(title) = arguments["title"].as_str() {
                                 std::fs::write(thread.join("title"), title).unwrap();
                             }
@@ -2274,7 +2266,7 @@ fn every_t3_thread_of_a_ticket_runs_in_its_worktree_on_its_branch() {
     for launch in &launches {
         assert_eq!(launch["workspaceStrategy"], serde_json::json!({"type": "existing_worktree", "worktreePath": tree.display().to_string()}), "{launch}");
         assert_eq!(launch["title"], "TEST-1 Rework", "{launch}");
-        assert_eq!(launch["runtimeMode"], "full-access", "{launch}");
+        assert_eq!(launch["runtimeMode"], "auto-accept-edits", "the runtime mode of workspace permissions: {launch}");
     }
     let worktrees = std::process::Command::new("git").args(["worktree", "list", "--porcelain"]).current_dir(root).output().unwrap();
     let worktrees = String::from_utf8_lossy(&worktrees.stdout).lines().filter(|line| line.starts_with("worktree ")).count();
@@ -2296,13 +2288,15 @@ fn a_thread_from_before_ticket_worktrees_hands_off_to_a_new_one_in_the_worktree(
     let config = std::fs::read_to_string(&config_path).unwrap();
     std::fs::write(&config_path, config.replace("    enabled: true\n", "    enabled: false\n")).unwrap();
     run_t3(&fixtures, "fix").success();
-    assert!(mcp_calls(root, "t3_thread_launch").is_empty(), "the old job's thread started from the main checkout");
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches.len(), 1, "{launches:?}");
+    assert!(launches[0]["workspaceStrategy"]["worktreePath"].is_null(), "the old job's thread started from the main checkout: {launches:?}");
     std::fs::write(&config_path, &config).unwrap();
     run_t3(&fixtures, "fix").success();
     let launches = mcp_calls(root, "t3_thread_launch");
     let tree = std::fs::canonicalize(ticket_worktree(&fixtures)).unwrap();
-    assert_eq!(launches.len(), 1, "{launches:?}");
-    assert_eq!(launches[0]["workspaceStrategy"]["worktreePath"], tree.display().to_string());
+    assert_eq!(launches.len(), 2, "{launches:?}");
+    assert_eq!(launches[1]["workspaceStrategy"]["worktreePath"], tree.display().to_string());
     assert!(
         job_logs(&fixtures).contains("T3 Code thread runs in a worktree T3 Code made; this job starts a new thread in the ticket's worktree, with a handoff."),
         "the job says why"
@@ -2579,7 +2573,9 @@ fn a_kept_thread_whose_worktree_is_gone_is_settled() {
 }
 
 /// DEV-810: a job thread no job log names any more (logs pruned, harnessmux record gone) is found by its title in
-/// `t3 thread list` and settled once its ticket is done, also one whose run failed (DEV-876). One of an open ticket,
+/// `t3 thread list` and settled once its ticket is done, also one whose run failed (DEV-876), in the runtime mode of
+/// its profile's permissions (thread-0, `auto-accept-edits`) or in `full-access` (thread-9, before harnessmux 0.6.1,
+/// DEV-1096). One of an open ticket,
 /// one in auto mode (not a job's), and one that still runs stay as they are.
 #[test]
 fn a_done_tickets_job_thread_without_a_job_log_is_settled_by_its_title() {
@@ -3305,11 +3301,13 @@ fn a_logged_branch_name_another_ticket_reuses_is_not_the_tickets_work() {
     assert_eq!(rev(root, "main"), main, "main stays where it was");
 }
 
-/// `t3` whose server stops answering: `thread start` names thread-1 and exits 1 with T3's error, and `thread show`
-/// fails the same way while `$FAKE_DOWN` holds a number above 0, then shows the thread completed.
+/// `t3` whose server stops answering once the thread started: the launch (`thread start` behind
+/// [`FakeT3Code`]) names thread-1, and `thread show` fails with T3's error while `$FAKE_DOWN` holds a number above 0,
+/// then shows the thread completed.
 const FAKE_T3_OUTAGE: &str = r#"#!/bin/sh
 case "$1 $2" in
-  "thread start") cat > /dev/null; echo "Thread thread-1" >&2; echo "Could not reach the T3 Code server at http://127.0.0.1:3773" >&2; exit 1 ;;
+  "auth pairing") echo '{"credential":"pair-1"}' ;;
+  "thread start") cat > /dev/null; echo "Thread thread-1" >&2 ;;
   "thread show")
     down=$(cat "$FAKE_DOWN" 2>/dev/null || echo 0)
     if [ "$down" -gt 0 ]; then
@@ -3332,7 +3330,13 @@ fn a_t3_job_that_loses_the_server_completes_from_its_thread_and_runs_its_end_rul
     std::fs::set_permissions(&t3, std::fs::Permissions::from_mode(0o755)).unwrap();
     let home = root.join("harnessmux");
     std::fs::create_dir_all(home.join("config")).unwrap();
-    std::fs::write(home.join("config/agents.toml"), format!("[agents.t3]\ncommand = [\"{}\"]\n", t3.display())).unwrap();
+    let t3_home = root.join("t3home");
+    let _server = crate::common::fake_t3_code::FakeT3Code::start(&t3, &t3_home, &root);
+    std::fs::write(
+        home.join("config/agents.toml"),
+        format!("[agents.t3]\ncommand = [{:?}]\nenv = {{ T3CODE_HOME = {:?} }}\n", t3.display().to_string(), t3_home.display().to_string()),
+    )
+    .unwrap();
     let down = root.join("down");
     std::fs::write(&down, "2").unwrap();
     fixtures.create_config_in_dir(

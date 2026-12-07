@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-08T04:25:44.126443+00:00
+modified: 2026-12-08T04:45:28.254751+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -377,6 +377,34 @@ comments:
     - No stray files, and the worktree is clean.
     - **Not run:** lint, `npm test` and smoke. The fix agent ran lint, and the merge runs the full suites.
     - No findings, no tickets filed.
+- date: 2026-12-08T04:45:28.254751+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1162.yml
+    ```.
+
+    - Rebased `agent/DEV-1096` onto `main` (`e956e05e9432`): `771359db2c73`
+    - Waited 8 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `771359db2c73`: https://github.com/localtaskrepo/lotar/actions/runs/47986796631
+    - Fast-forwarded `main` to `771359db2c73`
+    - Amended the pending `.tasks` changes into the merged commit: `ebe65fd9360e`
+  report:
+    commits:
+    - hash: 771359db2
+      what: DEV-1096 Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47986796631'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47986796631'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47986796631'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
