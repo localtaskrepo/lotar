@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T01:31:33.499535+00:00
-modified: 2026-12-07T01:48:06.897026+00:00
+modified: 2026-12-07T05:58:40.758708+00:00
 relationships:
+  depends_on:
+  - DEV-1107
   related:
   - DEV-380
 comments:
@@ -120,9 +122,42 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47730559740'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T01:48:26.584881+00:00
+  author: claude
+  text: |-
+    Merged into `main` as `170de216f`; not pushed, because the main checkout has someone else's uncommitted version bump.
+
+    - LoTaR had already fast-forwarded `main` to `20a2eee63` after CI passed (run 47730559740); I amended the newer `.tasks` changes into it: `170de216f`
+    - Checks not rerun: the rebase changed nothing, and CI passed lint, tests and smoke on that same commit
+    - Not pushed: `Cargo.toml` and `Cargo.lock` are uncommitted in the main checkout (version `0.16.9` → `0.16.10`, not from this ticket). I left them alone
+    - No rule or config files changed, so `lotar trust` wasn't needed
+  report:
+    commits:
+    - hash: 170de216f
+      what: DEV-1129 unit tests keep the agent queue in their own scratch folder (fix + .tasks)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47730559740 on 20a2eee63
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47730559740 on 20a2eee63
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47730559740 on 20a2eee63
+    next: Push main once the uncommitted 0.16.10 version bump in Cargo.toml/Cargo.lock is committed
+- date: 2026-12-07T02:19:00.523003+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-1129` is in `main` already.
+- date: 2026-12-07T02:25:41.148909+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1107 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa08592981fd758d5502ca62223631d7cdbbc043a2efb95174f6730cfe6841fa6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd85b97b441a57f6549e48139b75e2f3b2580c73cfeae0c861bfb993cf5555ce
+releases:
+- 24
 description: |-
   **Found** 2026-12-06 by the chief of staff: `lotar agent list-running --all` has listed TEST-1 (job `job-dev1010-restart`, runner t3, pid 0, `orphaned: true`) since 2026-12-05 18:48 UTC. Its tasks_dir is a test scratch folder under /private/var/folders/.../.lotar-test-scratch/. The job id comes from the test at crates/lotar-agent/src/services/agent_job_service.rs:11605 (`orphan_record("job-dev1010-restart", ...)`), so a test run wrote its record where real lotar processes read it.
 
@@ -136,7 +171,7 @@ description: |-
   - [ ] A unit test fails when the test environment's queue dir is the machine's real one (outside the process scratch).
   - [ ] The stale TEST-1 entry and the other records in the real queue dir whose tasks_dir is a test scratch folder are removed; `lotar agent list-running --all` no longer lists TEST-1. Records of real tasks folders stay untouched.
 tags:
-- merge-retried
+- live-pending
 history:
 - at: 2026-12-07T01:31:35.514852+00:00
   actor: claude
@@ -279,3 +314,31 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T01:48:26.584881+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T01:48:32.200879+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: merge-retried
+    new: live-pending
+- at: 2026-12-07T02:19:00.523003+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T02:25:28.812031+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1107"]}'
+- at: 2026-12-07T02:25:41.148909+00:00
+  actor: automation
+  changes:
+  - field: comment_added
+- at: 2026-12-07T05:58:40.758708+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'

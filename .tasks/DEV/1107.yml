@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-06T19:39:35.299177+00:00
-modified: 2026-12-07T01:43:09.206321+00:00
+modified: 2026-12-07T02:27:28.008778+00:00
 relationships:
   blocks:
   - DEV-1105
@@ -66,6 +66,9 @@ relationships:
   - DEV-1123
   - DEV-1125
   - DEV-1128
+  - DEV-1129
+  related:
+  - DEV-1130
 comments:
 - date: 2026-12-07T01:41:26.019805+00:00
   author: claude
@@ -77,6 +80,13 @@ comments:
     - All 58 tickets DEV-1107 blocks have their commit on `main` (`git log origin/main --grep <ID>`); each sits in Merging + live-pending, which live.ts closes once 0.16.10 is installed.
     - Release record 0.16.10: added the 65 tickets merged since `v0.16.9` that were in no release (66 with DEV-1107; 8 already Done, 57 Merging).
     - DEV-997 (single instance step 1) is merged too but stays in its planned 0.17.0 record; its code ships in 0.16.10.
+- date: 2026-12-07T02:27:28.008778+00:00
+  author: claude
+  text: |-
+    Step 2 (version bump): local checks first failed, fixed in DEV-1130.
+    - `npm run lint` passed.
+    - `npm test` and `npm run smoke` died right after taking the machine's check lock: unhandled `read ECONNRESET` in `scripts/check-lock.mjs` (the holder has no error handler; lotar's queue worker probes the port and drops the stream). Same crash as DEV-1059's test:ui:agent.
+    - Fixed with a failing test first in DEV-1130 (`ec684b02a`, ships in 0.16.10); full `npm test` and `npm run smoke` rerunning now.
 releases:
 - 24
 description: |-
@@ -389,6 +399,20 @@ history:
   changes:
   - field: comment_added
 - at: 2026-12-07T01:43:09.206321+00:00
+  actor: claude
+  changes:
+  - field: comment_added
+- at: 2026-12-07T02:25:28.802888+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1129"]}'
+- at: 2026-12-07T02:25:38.094477+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1130"]}'
+- at: 2026-12-07T02:27:28.008778+00:00
   actor: claude
   changes:
   - field: comment_added

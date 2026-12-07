@@ -5,12 +5,14 @@ type: Bug
 reporter: claude
 assignee: claude
 created: 2026-12-07T02:25:36.245167+00:00
-modified: 2026-12-07T02:25:38.094946+00:00
+modified: 2026-12-07T05:58:40.864867+00:00
 relationships:
   related:
   - DEV-1059
   - DEV-1076
   - DEV-1107
+releases:
+- 24
 description: |-
   ## Found
   Releasing v0.16.10 (DEV-1107), `npm test` and `npm run smoke` both died right after "Took the check lock" with an unhandled `Error: read ECONNRESET` on a Socket. DEV-1059's `npm run test:ui:agent` died the same way after 49 min in line.
@@ -28,3 +30,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1059","DEV-1076","DEV-1107"]}'
+- at: 2026-12-07T05:58:40.864867+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#24'
