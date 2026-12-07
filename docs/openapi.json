@@ -1444,6 +1444,15 @@
               "default": 20
             },
             "description": "Maximum number of suggestions to return."
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Project whose repository to search; a hub searches that project's folder. The server's own repository when unset."
           }
         ],
         "responses": {

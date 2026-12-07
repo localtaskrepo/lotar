@@ -39,7 +39,7 @@ const apiFixtures = vi.hoisted(() => {
 
     const getTaskMock = vi.fn(async () => clone(state.task))
 
-    const referenceSnippetMock = vi.fn(async () => ({
+    const referenceSnippetMock = vi.fn(async (_code: string, _context?: unknown, _project?: string) => ({
         path: 'src/lib.rs',
         start_line: 8,
         end_line: 14,
@@ -59,7 +59,10 @@ const apiFixtures = vi.hoisted(() => {
         total_lines: 14,
     }))
 
-    const suggestReferenceFilesMock = vi.fn(async () => ['src/lib.rs', 'src/main.rs'])
+    const suggestReferenceFilesMock = vi.fn(async (_q: string, _limit?: number, _project?: string) => [
+        'src/lib.rs',
+        'src/main.rs',
+    ])
 
     const addTaskCodeReferenceMock = vi.fn(async (_payload: any) => {
         const next = {
@@ -265,11 +268,11 @@ vi.mock('../composables/useConfig', () => {
 
 const wrappers: VueWrapper[] = []
 
-const mountTaskPanel = async () => {
+const mountTaskPanel = async (taskId = 'DEMO-123') => {
     const wrapper = mount(TaskPanel, {
         props: {
             open: true,
-            taskId: 'DEMO-123',
+            taskId,
         },
         global: {
             stubs: {
@@ -327,7 +330,11 @@ describe('TaskPanel add code reference dialog', () => {
         await flushPromises()
 
         expect(apiFixtures.suggestReferenceFilesMock).toHaveBeenCalled()
-        expect(apiFixtures.referenceSnippetMock).toHaveBeenCalledWith('src/lib.rs#10-12', { before: 6, after: 6 })
+        expect(apiFixtures.referenceSnippetMock).toHaveBeenCalledWith(
+            'src/lib.rs#10-12',
+            { before: 6, after: 6 },
+            'DEMO',
+        )
 
         await dialog.find('form').trigger('submit')
         await flushPromises()
@@ -337,6 +344,55 @@ describe('TaskPanel add code reference dialog', () => {
         const referenceItems = wrapper.findAll('.task-panel__reference-item')
         expect(referenceItems.length).toBeGreaterThan(0)
         expect(wrapper.text()).toContain('src/lib.rs#10-12')
+    })
+
+    // DEV-1148: in a hub the same path exists in each served repository; the dialog reads the ticket's.
+    it.each(['DEMO', 'SECOND'])('suggests and previews files from the repository of a %s ticket', async (project) => {
+        const id = `${project}-1`
+        apiFixtures.state.task.id = id
+        apiFixtures.suggestReferenceFilesMock.mockImplementation(async (_q: string, _limit?: number, from?: string) => [
+            `src/${from}.rs`,
+        ])
+        apiFixtures.referenceSnippetMock.mockImplementation(
+            async (_code: string, _context?: unknown, from?: string) => ({
+                path: 'src/lib.rs',
+                start_line: 1,
+                end_line: 1,
+                highlight_start: 1,
+                highlight_end: 1,
+                lines: [{ number: 1, text: `fn ${from}_only() {}` }],
+                has_more_before: false,
+                has_more_after: false,
+                total_lines: 1,
+            }),
+        )
+        const wrapper = await mountTaskPanel(id)
+
+        const referencesTab = wrapper.findAll('.task-panel__tab').find((tab) => tab.text().includes('References'))
+        await referencesTab!.trigger('click')
+        await wrapper.find('[data-testid="references-add"]').trigger('click')
+        await nextTick()
+        await wrapper.find('[data-testid="references-add-tab-code"]').trigger('click')
+        await nextTick()
+        const dialog = wrapper.find('[data-testid="references-add-dialog"]')
+        await dialog.find('#task-panel-add-code-file-input').setValue('src/lib.rs')
+        await dialog.find('#task-panel-add-code-start').setValue('1')
+
+        vi.runAllTimers()
+        await flushPromises()
+
+        expect(apiFixtures.suggestReferenceFilesMock).toHaveBeenLastCalledWith('src/lib.rs', 30, project)
+        expect(apiFixtures.referenceSnippetMock).toHaveBeenLastCalledWith(
+            'src/lib.rs#1',
+            { before: 6, after: 6 },
+            project,
+        )
+        // The preview scrolls to the line in an animation frame before it stops loading.
+        vi.runAllTimers()
+        await flushPromises()
+        const text = wrapper.find('[data-testid="references-add-dialog"]').html()
+        expect(text).toContain(`src/${project}.rs`)
+        expect(text).toContain(`fn ${project}_only() {}`)
     })
 
     it('removes a code reference via the references list', async () => {

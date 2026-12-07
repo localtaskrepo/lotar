@@ -1,17 +1,18 @@
 title: 'work: { landed } ignores the ticket''s branch in other repositories the merge checks'
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T08:55:58.354033+00:00
-modified: 2026-12-07T18:33:45.365487+00:00
+modified: 2026-12-07T19:01:29.034901+00:00
 relationships:
   related:
   - standards:STD-701
   - DEV-1112
   - DEV-677
   - DEV-1134
+  - DEV-1079
+  - DEV-1132
 comments:
 - date: 2026-12-07T17:39:04.388143+00:00
   author: claude
@@ -61,8 +62,43 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1138` onto `main` conflicts in `.tasks/DEV/1020.yml`, `.tasks/DEV/1126.yml`, `.tasks/DEV/1132.yml`, `.tasks/DEV/1137.yml`; lotar aborted the rebase, `agent/DEV-1138` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-07T18:49:15.905101+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `33506aa8b` is on `main` and `origin/main`.
+
+    - **Rebase conflict:** `036b1dc53` (DEV-1134) was an older copy of `e1d84b6da`, which is already on main. Its `view/styles.css` change is identical, and main's `.tasks` edits contain all of its edits. I dropped it (`git rebase --onto main 036b1dc53`), and the fix rebased cleanly to `de6309f36`.
+    - **Checks:** `npm ci` passed locally. CI run [47892461565](https://github.com/localtaskrepo/lotar/actions/runs/47892461565) passed on `de6309f36`: Rust quality, UI unit tests, smoke, the release builds and the Windows smoke. `merge/DEV-1138` is deleted.
+    - **Main checkout:** fast-forwarded. Its pending `.tasks` edits (DEV-1079, 1132, 1137, 1138, 1148, 1149) are amended into the commit. It is clean now.
+    - **Trust:** not needed. No rule or config files changed.
+  report:
+    commits:
+    - hash: 33506aa8b
+      what: 'DEV-1138 work: { landed } counts agent/<ID> in other repositories'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/47892461565 on de6309f36
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/47892461565 on de6309f36
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/47892461565 on de6309f36
+- date: 2026-12-07T18:59:05.945031+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 33506aa8baf374814d7cf4cfaf0ea18da495cf10
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0daff82b7dd22a6fbafa4eb117cf7dce6bca154a94354b183cdc966784189212
+releases:
+- 25
 description: |-
   Found (standards STD-701, 2026-12-07): the automation condition `work: { landed: true }` (`ticket_work_landed`, `crates/lotar-agent/src/services/agent_job_service.rs`) checks only agent/<ID> and the hand-off hashes in this repository, and skips hashes it doesn't have. The merge already looks further: `merge::work_elsewhere` (`agent_job_service/merge.rs`) finds agent/<ID> with commits beyond main in the other repositories the ticket names (DEV-677). So a ticket whose only work is that branch in another repo matches `landed: true`. Standards' rule "Fix done without commits: Done" (STD-699) then sets Done, no merge runs and the branch never lands. A refusal of Done with `landed: false` (docs/help/automation.md) lets it through too.
 
@@ -125,4 +161,42 @@ history:
     new: '@merge'
   - field: tags
     old: review-passed
+    new: ''
+- at: 2026-12-07T18:49:29.264521+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1079"]}'
+- at: 2026-12-07T18:50:10.149348+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-07T18:58:52.785361+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T18:59:23.772401+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T18:59:44.295074+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T19:01:24.319768+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T19:01:29.034901+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
     new: ''

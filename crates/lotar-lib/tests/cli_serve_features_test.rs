@@ -782,6 +782,27 @@ fn hub_routes_reads_and_refuses_writes_across_folders() {
     assert!(serve.stop().success());
 }
 
+/// The add-reference dialog's file suggestions and snippet come from the ticket's repository (DEV-1148).
+#[test]
+fn hub_reference_files_and_snippets_come_from_the_projects_repository() {
+    let (_temp, primary, second) = hub_workspace();
+    for (root, name) in [(&primary, "first"), (&second, "second")] {
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("src/lib.rs"), format!("fn {name}() {{}}\n")).unwrap();
+        std::fs::write(root.join(format!("src/{name}_only.rs")), "").unwrap();
+    }
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let get = |path: &str| hub_json(&serve, "GET", path, None, 200);
+    for (project, name, other) in [("FIRST", "first", "second"), ("SECOND", "second", "first")] {
+        let files = get(&format!("/api/references/files?q=src&project={project}"))["data"].to_string();
+        assert!(files.contains(&format!("src/{name}_only.rs")) && !files.contains(other), "{project}: {files}");
+        let snippet = get(&format!("/api/references/snippet?code=src/lib.rs%231&project={project}"));
+        assert_eq!(snippet["data"]["lines"][0]["text"], format!("fn {name}() {{}}"), "{project}");
+    }
+    assert!(serve.stop().success());
+}
+
 /// Writes go to the folder that holds the ticket, with its config (DEV-1029).
 #[test]
 fn hub_writes_land_in_the_folder_that_holds_the_ticket() {

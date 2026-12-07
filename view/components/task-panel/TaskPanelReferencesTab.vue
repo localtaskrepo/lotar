@@ -495,7 +495,8 @@ const taskId = computed(() => (props.task?.id || '').trim())
 const { fileHref, openFile } = useFileViewer()
 const fileProject = useFileProject()
 
-// The file is in the ticket's repository (DEV-1019).
+// The file is in the ticket's repository (DEV-1019); the add dialog's suggestions
+// and preview read that repository too (DEV-1148).
 function referenceLocation(reference: string) {
   return { ...parseFileLocation(reference), project: fileProject?.value }
 }
@@ -757,7 +758,7 @@ async function refreshFileSuggestions(query: string, target: 'code' | 'file') {
     return
   }
   try {
-    const suggestions = await api.suggestReferenceFiles(cleaned, 30)
+    const suggestions = await api.suggestReferenceFiles(cleaned, 30, fileProject?.value)
     if (target === 'code') addCodeFileSuggestions.value = suggestions
     else addFileSuggestions.value = suggestions
   } catch {
@@ -818,7 +819,7 @@ async function fetchAddCodePreview() {
   addCodePreviewLoading.value = true
   addCodePreviewError.value = null
   try {
-    addCodePreviewSnippet.value = await api.referenceSnippet(payload.code, { before: 6, after: 6 })
+    addCodePreviewSnippet.value = await api.referenceSnippet(payload.code, { before: 6, after: 6 }, fileProject?.value)
     const focus = addCodePreviewScrollFocus.value
     if (focus) {
       addCodePreviewScrollFocus.value = null

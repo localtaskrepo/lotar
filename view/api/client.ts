@@ -412,8 +412,8 @@ export const api = {
     taskValues(project?: string): Promise<TaskValuesDTO> {
         return get('/api/tasks/values', { project })
     },
-    suggestReferenceFiles(q: string, limit = 20): Promise<string[]> {
-        return get('/api/references/files', { q, limit })
+    suggestReferenceFiles(q: string, limit = 20, project?: string): Promise<string[]> {
+        return get('/api/references/files', { q, limit, project })
     },
     referenceSnippet(
         code: string,

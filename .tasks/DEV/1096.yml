@@ -1,11 +1,11 @@
 title: Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@review-after-claude'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-07T11:10:49.755749+00:00
+modified: 2026-12-07T18:58:14.155696+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -215,11 +215,48 @@ comments:
     - key: default
       label: 'lotar defaults t3 profiles without permissions: to full'
     recommended: config
+- date: 2026-12-07T18:49:44.651284+00:00
+  author: mallox
+  text: |-
+    Answer: config (add permissions: full to the 5 t3 profiles in standards agents.yml)
+
+    (answered in INBOX-2972)
+  answer:
+    to: 2026-12-07T11:09:59.840885+00:00
+    choice:
+    - config
+    note: (answered in INBOX-2972)
+- date: 2026-12-07T18:56:46.956893+00:00
+  author: claude
+  text: |-
+    Your answer is done: the 5 t3 profiles in standards now set `permissions: full` (STD-721, `472a8aec`, pushed). lotar's branch is unchanged.
+
+    - `fix`, `fix-light`, `fix-fable`, `research` and `fix-retry` in `configs/lotar/agents.yml` now set `permissions: full`, with a comment quoting your answer.
+    - Not in `~/.lotar` yet: standards AGENTS.md says to show you the diff before installing. `node scripts/global.ts diff` also carries STD-677's `clean_below_gb: 55`. One question on [STD-721](https://standards.pyxzl.net/task/STD-721) asks you to OK `node scripts/global.ts install`.
+    - Installing is safe now (0.6.0 already gives full-access). It must happen before lotar installs with this branch's harnessmux 0.6.1.
+    - The review's blocking finding is therefore resolved in config. lotar commit `b966fc5e3` stays as reviewed.
+  report:
+    commits:
+    - hash: b966fc5e3
+      what: harnessmux 0.6.1 with HARN-55 (unchanged this round)
+    checks:
+    - command: node --test scripts/automation.test.ts scripts/global.test.ts scripts/inbox.test.ts (standards)
+      result: passed
+    - command: node gate/gate.ts check (standards)
+      result: passed
+    - command: npm run lint / lotar tests
+      result: not_run
+      reason: no lotar change this round
+    - command: node scripts/global.ts install (standards)
+      result: not_run
+      reason: needs the owner's OK, asked in STD-721
+    next: Review again; before lotar installs with harnessmux 0.6.1, the owner installs STD-721's config (node scripts/global.ts install)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13be1e91929f772f1b82d261ebb08a026feac6b7d3c0579ab23f904232a0eae7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c532a02597be2655c29d7845d592237983d6663eaeab06fe89f34406fe4d426
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afaa6beb86eb8d11735124f7e0041226e72d9fd9c101dc5b72bbdf319da1e7f92
 description: |-
   For STD-615 (2026-12-06): `lotar --format json usage` has Claude's seven_day reading with `used_percent: null`, because harnessmux 0.6.0 reads only the top-level `utilization` of `_claude/rateLimit`, while Claude Code sends it under `unifiedWindows.<window>.utilization`. HARN-55 fixes the parser and publishes a patch release.
 
@@ -480,3 +517,29 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-07T18:49:45.736314+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-07T18:53:22.212866+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-07T18:54:23.480637+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afaa6beb86eb8d11735124f7e0041226e72d9fd9c101dc5b72bbdf319da1e7f92
+- at: 2026-12-07T18:58:14.155696+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

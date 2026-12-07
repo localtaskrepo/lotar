@@ -112,7 +112,7 @@ Sprints
 
 Activity and references
 - GET  /api/activity/feed, /api/activity/series, /api/activity/authors, /api/activity/changed_tasks[?since&until&project...] -> { data }; activity for the Insights pages
-- GET  /api/references/files?q=TEXT[&limit=N] -> { data }; repository file paths for reference pickers
+- GET  /api/references/files?q=TEXT[&limit=N][&project=PREFIX] -> { data }; repository file paths for reference pickers, from the repository of `project` (the server's own when unset)
 - GET  /api/references/snippet?code=PATH#LINES[&context=N][&project=PREFIX] -> { data }; the lines a code reference points to, from the repository of `project` (the server's own when unset)
 - POST /api/files/resolve ({ base?, project?, references: [names] }) -> { data: { items: [{ reference, path }] } }; repository files that names in ticket text refer to; none while git doesn't name its global excludes file within 5 s. Both look in the repository of `project` (the server's own when unset), so a hub opens an external ticket's files from its repo
 - GET  /api/files/content?path=PATH[&project=PREFIX][&download=1] -> file bytes; a repository file for the file viewer (no ignored files, at most 2 MiB)

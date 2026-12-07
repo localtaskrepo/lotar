@@ -1,11 +1,11 @@
 title: 'Single instance, step 4: instance settings in its own tasks folder, shared automation rules merged with project rules'
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@review-after-claude'
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-07T16:04:00.837037+00:00
+modified: 2026-12-07T18:59:16.126812+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -120,8 +120,41 @@ comments:
     - key: trusted
       label: Take the instance's agent.hosts when its tasks folder is trusted (lotar trust); repo configs stay ignored
     recommended: home
+- date: 2026-12-07T18:53:48.067826+00:00
+  author: mallox
+  text: |-
+    Answer: home (Hosts stay home-only, as DEV-901 says; the instance holds everything else)
+
+    (answered in INBOX-2984)
+  answer:
+    to: 2026-12-07T15:54:30.436758+00:00
+    choice:
+    - home
+    note: (answered in INBOX-2984)
+- date: 2026-12-07T18:57:10.669983+00:00
+  author: claude
+  text: |-
+    **Hosts stay home-only, as you answered:** the branch already does this, so no code change this round.
+
+    - `agent.hosts` in the instance's and the repo's config.yml are ignored; hosts come from home only (`crates/lotar-core/src/config/resolution.rs`, DEV-901).
+    - Docs already say so: `docs/help/precedence.md` and `docs/help/config-reference.md`.
+    - Everything else the ticket lists (served folders, agent profiles, queue, gates, server settings, shared automation rules) lives in the instance's config. The ticket's "hosts and gates" now means gates only.
+    - HEAD stays `d97c00f2c`; no new commit. Nothing else is waiting for your answer.
+  report:
+    commits:
+    - hash: d97c00f2c
+      what: served folders use the plan's order; hosts stay home-only
+    checks:
+    - command: cargo nextest (instance, config, explain, validate tests)
+      result: passed
+      reason: last round, code unchanged since
+    - command: npm run lint
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd88dfa622b56c1ea692de2bc8f45c03e18137d708871ebc0f31a83a8ff46c78
 releases:
 - 21
 description: |-
@@ -233,3 +266,29 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1147"]}'
+- at: 2026-12-07T18:53:49.234734+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-07T18:56:16.029639+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-07T18:57:04.657710+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd88dfa622b56c1ea692de2bc8f45c03e18137d708871ebc0f31a83a8ff46c78
+- at: 2026-12-07T18:59:16.126812+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
