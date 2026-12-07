@@ -56,7 +56,7 @@ The same card has the attachment and link options: show attachments, show link r
 
 ## Navigation
 
-Hide tabs you do not use to reduce clutter in the main navigation. On wide screens the navigation is a sidebar grouped into Work, Overview, Automation, Repository and You; at 900 px and narrower it is a bottom bar with Tasks, Boards and Agents, and **More** opens the rest. Uncheck a tab on the Preferences page and it disappears from the nav immediately; the page itself stays reachable by URL. Preferences is always visible so you can restore tabs. The setting persists in `localStorage` (key `lotar.preferences.hiddenTabs`).
+Hide tabs you do not use to reduce clutter in the main navigation. On wide screens the navigation is a sidebar grouped into Work, Overview, Automation, Repository and You; at 900 px and narrower it is a row of links in the top bar that scrolls sideways. Uncheck a tab on the Preferences page and it disappears from the nav immediately; the page itself stays reachable by URL. Preferences is always visible so you can restore tabs. The setting persists in `localStorage` (key `lotar.preferences.hiddenTabs`).
 
 **Dependencies** is visible by default and can be hidden or restored with its Navigation checkbox. Hiding it does not block direct access to `/dependencies`. Existing hidden-tab choices are preserved when new tabs are added. Table and filter resets do not change these choices; clearing browser site data restores default visibility.
 

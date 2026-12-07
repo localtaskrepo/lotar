@@ -1,11 +1,11 @@
 title: 'Check lock sized by cost: light checks run side by side, each machine its own'
-status: InProgress
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T19:30:19.343399+00:00
-modified: 2026-12-07T11:15:22.847206+00:00
+modified: 2026-12-07T11:18:33.875920+00:00
 relationships:
   depends_on:
   - DEV-1077
@@ -163,6 +163,30 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI failed in dev797 lock test, test_lock() does not reserve port+1; the fix is known and in scope.'
+- date: 2026-12-07T11:18:05.237759+00:00
+  author: claude
+  text: |-
+    Fixed the dev797 lock test as answered: `test_lock()` now makes sure `port+1` is free too.
+
+    - `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs` `test_lock()`: picks a port in 20001–31997 where both `port` and `port+1` bind, like `check_lock.rs` `free_ports`. That range is below the Linux (32768+) and macOS (49152+) ephemeral ranges, so no outgoing connection takes `port+1` while the test runs.
+    - Amended into the branch commit, now `32a06b32e`.
+  report:
+    commits:
+    - hash: 32a06b32e
+      what: test_lock() picks a port whose next port is free too
+    checks:
+    - command: cargo nextest run --test integration -E 'test(dev797) | test(check_lock)'
+      result: passed
+      reason: 10/10
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge again; CI reruns test:agent
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06f7d77701a1540ce8f0fac72c13a72bb533244d34164a397babdb54e01b7874
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab00c9835aef33dc98f7b1ebb4fb6f2e384b88d48839b1579315211b680981d8e
@@ -309,3 +333,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab00c9835aef33dc98f7b1ebb4fb6f2e384b88d48839b1579315211b680981d8e
+- at: 2026-12-07T11:18:33.875920+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

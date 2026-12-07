@@ -55,12 +55,12 @@
             </UiButton>
           </div>
         </div>
-        <nav id="app-nav" ref="navElement" class="nav" :class="{ 'nav--expanded': navExpanded }" aria-label="Main">
+        <nav ref="navElement" class="nav" aria-label="Main">
           <template v-for="item in navEntries" :key="item.path">
             <span v-if="item.groupStart" class="nav__group" aria-hidden="true">{{ item.groupStart }}</span>
             <a
               class="nav__link"
-              :class="{ active: isActive(item), 'nav__link--primary': item.primary }"
+              :class="{ active: isActive(item) }"
               :href="item.path"
               :aria-current="isActive(item) ? 'page' : undefined"
               @click.prevent="go(item.path)"
@@ -70,17 +70,6 @@
           </template>
           <button type="button" class="nav__activity" @click="activityOpen = true">
             <span class="nav__label">Activity</span>
-          </button>
-          <button
-            type="button"
-            class="nav__more"
-            :class="{ active: moreCurrent }"
-            :aria-current="moreCurrent ? 'true' : undefined"
-            :aria-expanded="navExpanded"
-            aria-controls="app-nav"
-            @click="navExpanded = !navExpanded"
-          >
-            {{ navExpanded ? 'Close' : 'More' }}
           </button>
           <small class="nav__version muted">LoTaR v{{ version }}</small>
         </nav>
@@ -195,9 +184,9 @@ function openGlobalNewTask() {
 }
 
 const { visibleTabs } = useNavTabs()
-// DEV-1059: the nav is a sidebar on wide screens and a bottom bar on phones.
-// Links stay in NAV_TABS order; a group label precedes the first visible link
-// of each group. The phone bar shows the primary links plus More.
+// DEV-1059: the nav is a sidebar on wide screens; DEV-1136: on phones it is a
+// row in the top bar that scrolls sideways. Links stay in NAV_TABS order; a
+// group label precedes the first visible link of each group (sidebar only).
 const NAV_GROUP: Record<string, string> = {
   '/': 'Work',
   '/sprints': 'Work',
@@ -210,66 +199,48 @@ const NAV_GROUP: Record<string, string> = {
   '/automations': 'Automation',
   '/preferences': 'You',
 }
-const PRIMARY_PATHS = new Set(['/', '/boards', '/agents'])
 interface NavEntry {
   label: string
   path: string
-  primary: boolean
   groupStart?: string
 }
 const navEntries = computed<NavEntry[]>(() => {
   let previous = ''
   return [...visibleTabs.value, { label: 'Preferences', path: '/preferences' }].map((item) => {
     const group = NAV_GROUP[item.path] ?? 'Repository'
-    const entry: NavEntry = { label: item.label, path: item.path, primary: PRIMARY_PATHS.has(item.path) }
+    const entry: NavEntry = { label: item.label, path: item.path }
     if (group !== previous) entry.groupStart = group
     previous = group
     return entry
   })
 })
-const navExpanded = ref(false)
-const navElement = ref<HTMLElement | null>(null)
 
 function isActive(item: { path: string }) {
   const currentPath = route.path
   return currentPath === item.path || (item.path === '/' && currentPath.startsWith('/task/'))
 }
 
-// On a page whose link the phone bar hides, More stands in as the current item.
-const moreCurrent = computed(
-  () => !navExpanded.value && !navEntries.value.some((item) => item.primary && isActive(item)),
-)
-
 function go(path: string) {
-  navExpanded.value = false
   router.push(path)
 }
 
-// The phone More sheet closes on Escape and on a tap outside the nav.
-function closeNavOnEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape') navExpanded.value = false
+// On phones the nav row scrolls sideways: keep the current page's link in view.
+const navElement = ref<HTMLElement | null>(null)
+function revealActiveNavLink() {
+  const nav = navElement.value
+  const link = nav?.querySelector<HTMLElement>('.nav__link.active')
+  if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return
+  const navBox = nav.getBoundingClientRect()
+  const linkBox = link.getBoundingClientRect()
+  const margin = 16
+  if (linkBox.left < navBox.left) nav.scrollLeft -= navBox.left - linkBox.left + margin
+  else if (linkBox.right > navBox.right) nav.scrollLeft += linkBox.right - navBox.right + margin
 }
-function closeNavOnOutsideTap(event: PointerEvent) {
-  if (!(event.target instanceof Node) || !navElement.value?.contains(event.target)) {
-    navExpanded.value = false
-  }
-}
-function stopNavListeners() {
-  document.removeEventListener('keydown', closeNavOnEscape)
-  document.removeEventListener('pointerdown', closeNavOnOutsideTap)
-}
-watch(navExpanded, (open) => {
-  if (!open) return stopNavListeners()
-  document.addEventListener('keydown', closeNavOnEscape)
-  document.addEventListener('pointerdown', closeNavOnOutsideTap)
-})
-onUnmounted(stopNavListeners)
+onMounted(revealActiveNavLink)
+watch(() => route.path, revealActiveNavLink, { flush: 'post' })
 
 watch(activityOpen, (open) => {
-  if (open) {
-    navExpanded.value = false
-    closeTaskPanel()
-  }
+  if (open) closeTaskPanel()
 })
 
 // -- Keyboard shortcuts and command palette (DEV-158) ---------------------------------

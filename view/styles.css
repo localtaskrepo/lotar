@@ -585,9 +585,9 @@ select.input.toolbar-select {
 /* App chrome (DEV-1059) ---------------------------------------------------
    Wide screens: a sidebar holds the brand, the new-task and search buttons
    and the grouped nav; pages sit flat beside it, only as wide as they need.
-   Phones and narrow windows: a slim top bar with the brand and buttons, and
-   the nav as a bottom bar (Tasks, Boards, Agents, More) that More expands
-   into the full list. It is one <nav> in both layouts. */
+   Phones and narrow windows (DEV-1136): a sticky top bar with the brand and
+   buttons, and below them the whole nav as one row that scrolls sideways.
+   It is one <nav> in both layouts. */
 .app-shell {
 	display: grid;
 	grid-template-columns: 13rem minmax(0, 1fr);
@@ -658,8 +658,7 @@ select.input.toolbar-select {
 }
 
 .nav__link:focus-visible,
-.nav__activity:focus-visible,
-.nav__more:focus-visible {
+.nav__activity:focus-visible {
 	outline: none;
 	box-shadow: var(--focus-ring);
 }
@@ -670,10 +669,6 @@ select.input.toolbar-select {
 	background: color-mix(in oklab, var(--topbar-accent) 12%, transparent);
 	box-shadow: inset 2px 0 0 var(--topbar-accent);
 	font-weight: 600;
-}
-
-.nav__more {
-	display: none;
 }
 
 .nav__version {
@@ -698,10 +693,9 @@ main.container {
 
 @media (max-width: 900px) {
 	/* Scrolling an element into view (keyboard focus, links, drag targets)
-	   stops clear of the sticky top bar and the fixed bottom nav. */
+	   stops clear of the sticky two-row top bar. */
 	html {
-		scroll-padding-top: 3.5rem;
-		scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+		scroll-padding-top: 6.5rem;
 	}
 
 	.app-shell {
@@ -717,104 +711,43 @@ main.container {
 	}
 
 	.topbar-inner {
-		flex-direction: row;
+		flex-flow: row wrap;
 		align-items: center;
+		gap: var(--space-1);
 		min-height: 0;
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-3) 0;
 	}
 
 	.nav {
-		position: fixed;
-		right: 0;
-		bottom: 0;
-		left: 0;
-		z-index: var(--z-sticky);
+		flex: 1 0 100%;
 		flex-direction: row;
-		justify-content: space-around;
 		gap: var(--space-1);
-		padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom));
-		background: var(--color-bg);
-		border-top: 1px solid var(--topbar-border);
+		margin-inline: calc(-1 * var(--space-3));
+		padding: 0 var(--space-3) var(--space-1);
+		overflow-x: auto;
+		scrollbar-width: thin;
+		-webkit-overflow-scrolling: touch;
 	}
 
-	.nav > :not(.nav__link--primary, .nav__more) {
+	.nav__group,
+	.nav__version {
 		display: none;
 	}
 
 	.nav__link,
-	.nav__more {
-		display: flex;
-		flex: 1;
-		align-items: center;
-		justify-content: center;
-		min-height: 2.75rem;
-		padding: var(--space-2) var(--space-1);
-		border: 0;
-		border-radius: var(--radius-sm);
-		background: none;
-		color: var(--topbar-fg);
-		font: inherit;
-		text-align: center;
-		cursor: pointer;
-	}
-
-	.nav__link.active,
-	.nav__more.active {
-		color: var(--topbar-accent);
-		background: color-mix(in oklab, var(--topbar-accent) 12%, transparent);
-		box-shadow: inset 0 2px 0 var(--topbar-accent);
-		font-weight: 600;
-	}
-
-	/* More: the whole nav as a sheet above the bar. */
-	.nav.nav--expanded {
-		flex-direction: column;
-		justify-content: flex-start;
-		max-height: 80vh;
-		overflow-y: auto;
-		box-shadow: var(--shadow-lg);
-	}
-
-	.nav.nav--expanded > * {
-		display: flex;
-		flex: none;
-		justify-content: flex-start;
-		text-align: left;
-	}
-
-	.nav.nav--expanded .nav__link,
-	.nav.nav--expanded .nav__activity {
-		min-height: 2.5rem;
-		padding: 0 var(--space-2);
-		align-items: center;
-	}
-
-	.nav.nav--expanded .nav__group {
-		padding: var(--space-2) var(--space-2) 0;
-	}
-
-	.nav.nav--expanded .nav__link.active {
-		box-shadow: inset 2px 0 0 var(--topbar-accent);
-	}
-
-	.nav.nav--expanded .nav__version {
-		order: 1;
+	.nav__activity {
+		flex-shrink: 0;
 		padding: var(--space-2);
+		white-space: nowrap;
 	}
 
-	/* Close leads the sheet, so it is reachable without scrolling. */
-	.nav.nav--expanded .nav__more {
-		position: sticky;
-		top: calc(-1 * var(--space-1));
-		order: -1;
-		justify-content: center;
-		background: var(--color-bg);
-		border-bottom: 1px solid var(--topbar-border);
-		border-radius: 0;
+	/* The current page: an underline instead of the sidebar's leading bar. */
+	.nav__link.active {
+		box-shadow: inset 0 -2px 0 var(--topbar-accent);
 	}
 
 	main.container {
-		padding: var(--space-4) var(--space-3) calc(4.5rem + env(safe-area-inset-bottom));
+		padding: var(--space-4) var(--space-3) var(--space-8);
 	}
 }
 

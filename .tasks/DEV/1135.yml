@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T07:53:03.254196+00:00
-modified: 2026-12-07T09:20:20.897598+00:00
+modified: 2026-12-07T11:18:11.875914+00:00
 relationships:
   related:
   - DEV-1077
@@ -46,6 +46,9 @@ comments:
 - date: 2026-12-07T09:20:20.501539+00:00
   author: claude
   text: 'Correction (chief of staff, 01:20 PST): the old 0.16.9 worker (pid 21958) has since exited by itself; the worker now running (pid 77530, started 22:35 PST) is 0.16.10, so DEV-1077 is live and no restart is needed. I withdraw the question. The slow merges have another cause, filed separately (merge push to CI times out).'
+- date: 2026-12-07T11:18:11.875914+00:00
+  author: automation
+  text: 'The queued @fix job left the queue without starting: DEV-1135 went WontDo while it waited.'
 description: 'Found 2026-12-07 after the v0.16.10 release (DEV-1107): brew upgrade installed 0.16.10 at 22:24 PST, but the queue worker (pid 21958, started 18:34 PST, /opt/homebrew/bin/lotar agent worker) still runs 0.16.9 from memory and holds the machine''s check lock (port 47586). So DEV-1077 (lock held only while a check runs) isn''t in effect until the worker restarts; merges in standards, local, gairola and QIS still wait their turn behind lotar''s merges. Nothing in the docs says the worker picks up a new build. Done when: the running worker is on 0.16.10 (his OK to restart it), and lotar restarts its worker by itself after an upgrade, between jobs.'
 history:
 - at: 2026-12-07T07:53:03.845039+00:00

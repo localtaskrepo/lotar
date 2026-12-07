@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-03T19:53:08.961781+00:00
-modified: 2026-12-07T11:17:42.147298+00:00
+modified: 2026-12-07T11:18:00.592739+00:00
 effort: 80.00h
 relationships:
   depends_on:
@@ -104,7 +104,7 @@ tags:
 - backend
 - agent
 - web-ui
-- review-blocked
+- review-returned
 history:
 - at: 2026-12-03T19:53:17.467789+00:00
   actor: claude
@@ -168,3 +168,12 @@ history:
   - field: tags
     old: backend, agent, web-ui
     new: backend, agent, web-ui, review-blocked
+- at: 2026-12-07T11:18:00.592739+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, web-ui, review-blocked
+    new: backend, agent, web-ui, review-returned

@@ -1,0 +1,31 @@
+title: Hub code reference previews show lines from the server folder's repo
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T11:33:02.047966+00:00
+modified: 2026-12-07T11:34:01.467132+00:00
+relationships:
+  related:
+  - DEV-1019
+description: |-
+  In a hub, hovering a `code` reference in an external ticket's References tab shows lines from the server's own repository, not the ticket's.
+
+  - `view/composables/useReferencePreview.ts:299` calls `api.referenceSnippet(code, …)` with no project; `view/api/client.ts:418` has no project parameter, so `/api/references/snippet` resolves against the primary folder (`crates/lotar-lib/src/routes/references.rs:20`). The hub routes GETs by `project` (`crates/lotar-lib/src/routes/hub.rs`), so sending it is enough.
+  - The preview cache `referencePreviewState` is keyed by `code` only, so the same path in two repos shares one entry.
+  - Found in the review of DEV-1019, which fixed the same for the file viewer (`provideFileProject`/`useFileProject` in `view/composables/useFileViewer.ts`).
+
+  ## Done when
+
+  - [ ] A code reference preview in an external ticket shows that ticket's repository lines, cached per project.
+  - [ ] A two-repo test with the same path in both repos covers it.
+tags:
+- web-ui
+- backend
+history:
+- at: 2026-12-07T11:34:01.467132+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

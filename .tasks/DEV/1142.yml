@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T09:53:33.850472+00:00
-modified: 2026-12-07T11:05:29.854364+00:00
+modified: 2026-12-07T11:19:01.829725+00:00
 relationships:
   blocks:
   - DEV-1144
@@ -14,6 +14,9 @@ relationships:
   - DEV-1139
   - DEV-1144
   - DEV-1132
+  - DEV-1070
+  - DEV-1118
+  - DEV-1141
 comments:
 - date: 2026-12-07T10:27:40.045841+00:00
   author: claude
@@ -71,6 +74,36 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47801398096'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T11:18:38.824352+00:00
+  author: claude
+  text: |-
+    Merged into main as `d7ef6cc4f` and pushed.
+
+    - The first CI failure was only the Security Audit: `serde_json` 1.0.154 has advisories RUSTSEC-2026-0649 and 0650. It fails on main too (run `47805325414`), this docs-only change didn't cause it, and [DEV-1141](https://lotar.pyxzl.net/task/DEV-1141) tracks it. DEV-1118 merged the same way.
+    - Main had moved to `5f2d3c369` (DEV-1070): rebased without conflicts, `npm ci` passed.
+    - CI run [47807396866](https://github.com/localtaskrepo/lotar/actions/runs/47807396866) on `2830ed572`: every job passed except the Security Audit (same two advisories). `merge/DEV-1142` is deleted.
+    - Fast-forwarded main, amended the ticket files in, pushed `5f2d3c369..d7ef6cc4f`. Other jobs' ticket edits still arrive in `.tasks/` and stay uncommitted.
+    - No rule or profile files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: d7ef6cc4f
+      what: release skill step 6 runs the live check per shipped ticket; guide describes Done after merge (rebased onto 5f2d3c369, ticket files amended in)
+    checks:
+    - command: npm ci
+      result: passed
+      reason: in the worktree after the rebase
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47807396866 on 2830ed572 (Rust Quality Checks, Workflow Lint)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47807396866 on 2830ed572 (Rust Quality Checks, UI Unit Tests)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47807396866 on 2830ed572 (Smoke Tests, Windows portable smoke)
+    - command: cargo deny check advisories
+      result: failed
+      reason: serde_json 1.0.154 RUSTSEC-2026-0649/0650, not this change; tracked in DEV-1141
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d65f0d088ce073a52081a4ae807b9582e75d78b403914487cc0f2bfd4859ad4
 description: |-
@@ -80,6 +113,7 @@ description: |-
   Done when: a ticket merged after this goes Done without waiting for a release, and the next release ticket runs the live check for what it ships.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: streamline:done-before-release
 history:
@@ -152,3 +186,14 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-07T11:18:43.034378+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1070","DEV-1118","DEV-1141"]}'
+- at: 2026-12-07T11:19:01.829725+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
