@@ -302,6 +302,11 @@ impl CommandHandler for ServeHandler {
             Some(hub) => hub.roots().map(Path::to_path_buf).collect(),
             None => vec![resolver.path.clone()],
         };
+        crate::services::instance::set_served(&folders);
+        // One worker runs every served folder's queue, under this folder's limit (DEV-1145).
+        if let Err(err) = crate::services::instance::record_instance(&folders) {
+            renderer.emit_warning(format_args!("Cannot record the served folders for their shared queue worker: {err}"));
+        }
         // Jobs of a worker or server that exited before they ended (DEV-378),
         // now and every 30 s while the server runs (DEV-944); threads T3 Code
         // runs again with no job: T3 Code may come back later (DEV-626).

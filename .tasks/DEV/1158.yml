@@ -5,13 +5,15 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T23:26:54.180653+00:00
-modified: 2026-12-08T02:29:16.155174+00:00
+modified: 2026-12-08T03:23:12.161811+00:00
 relationships:
   blocks:
   - DEV-1159
   related:
   - DEV-1156
   - DEV-1159
+  - DEV-1167
+  - DEV-1160
 comments:
 - date: 2026-12-07T23:50:47.710772+00:00
   author: claude
@@ -174,6 +176,31 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1158` onto `main` conflicts in `.github/skills/release/SKILL.md`; lotar aborted the rebase, `agent/DEV-1158` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-08T03:22:05.603793+00:00
+  author: claude
+  text: |-
+    Merged to main and pushed as `f21291732`.
+
+    - Rebase conflicted in `.github/skills/release/SKILL.md` step 7 with DEV-1156 (`df67ca6ad`). DEV-1156 had rewritten step 7 for `live-pending` tickets, and this ticket adds what to do when one doesn't go Done. Both fit together. I kept DEV-1156's text, appended this ticket's follow-up and dropped the repeated sentence.
+    - `docs/release-guide.md`: DEV-1156's paragraph now says the live check closes a ticket only when no other item is open. I also cut this ticket's repeated "tagged `live-pending`" opening.
+    - CI Quality Assurance passed on `d3194cd88`: https://github.com/localtaskrepo/lotar/actions/runs/47971464527. Branch `merge/DEV-1158` deleted.
+    - The finding is still covered: standards `scripts/live.ts` line 248 ticks only install/deploy/release/upgrade items, the `live-confirmed` tag is at line 46 and the error at line 805. The text matches.
+    - The lotar files in the main checkout at merge time were amended into the commit. No rule or config files changed, so no `lotar trust` was needed.
+    - The first push was rejected because another session pushed DEV-1160 at the same time. The second push went through.
+  report:
+    commits:
+    - hash: f21291732
+      what: 'release guide and skill step 7: live-pending tickets with other after-install checks need them run and live-confirmed before live.ts closes them'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47971464527 on d3194cd88 (same tree; main's commit only adds .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47971464527
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47971464527
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77458f4b82987cb84f20f59b1cbd80aefb38b80971773e983a8e31c76df5693b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1af7b8f6ae53833b32f7a683bfe37dcab4b12170e3d6145cf058bb847a07e50b
@@ -187,8 +214,7 @@ description: |-
 tags:
 - health
 - small-diff
-- retry-fix
-- retry-fable
+- live-pending
 history:
 - at: 2026-12-07T23:27:12.996729+00:00
   actor: claude
@@ -354,3 +380,19 @@ history:
   - field: tags
     old: health, small-diff, retry-fix, retry-fable, review-passed
     new: health, small-diff, retry-fix, retry-fable
+- at: 2026-12-08T02:57:18.582602+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1167"]}'
+- at: 2026-12-08T03:22:25.458959+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1160"]}'
+- at: 2026-12-08T03:23:12.161811+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, retry-fix, retry-fable
+    new: health, small-diff, live-pending

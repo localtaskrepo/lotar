@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-08T01:25:42.086946+00:00
-modified: 2026-12-08T02:30:13.608923+00:00
+modified: 2026-12-08T02:54:39.485452+00:00
 relationships:
   related:
   - DEV-1059
@@ -44,6 +44,19 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review, then merge
+- date: 2026-12-08T02:53:55.621071+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code is right, but the screenshot set is incomplete: dark mode, 1440 px and 1920 px are missing.
+
+    - **Blocking:** the ticket has only light screenshots at 390 and 1280 px. The review rule asks for before and after of each changed page in light and dark at 1920, 1440 and 390 px. To fix: attach the Agents page before and after in dark at 390 px, and in light and dark at 1440 and 1920 px. No code change is needed.
+    - **Code (`267021ef4`):** `view/App.vue:93` adds `<footer class="page-version">` as the last element in `main`. `view/styles.css:693` hides it, and `view/styles.css:768` shows it at ≤ 900 px, the same breakpoint that hides `.nav__version`. It isn't fixed to the screen, so it scrolls with the page. This meets all four "Done when" points.
+    - **Test fails without the fix:** with `view/App.vue` from `HEAD^`, `ends the page with the app version…` fails (`Unable to get main .page-version`). With the fix, `npx vitest run --config view/vitest.config.ts view/__tests__/App.spec.ts` passes 16 of 16.
+    - **Format and lint:** `npx prettier --check` and `npx oxlint` pass on the 4 changed files. `npm ci` ran without errors.
+    - **My own screenshots:** I built the UI (`vite build`) and ran it with `lotar serve --web-ui-path` against a scratch workspace. I looked at Tasks and Agents in light and dark at 390, 768, 1440 and 1920 px. At 390 and 768 px the line reads `LoTaR v0.16.11` under the page. At 1440 and 1920 px only the sidebar shows the version. Nav and top bar look unchanged, with no visible problem.
+    - **Not rerun:** `ui.phone-layout.smoke.spec.ts`, because it needs the smoke build, which takes longer than a few minutes. The merge runs it.
+    - **Note:** the branch still holds `89e6f6847` (DEV-1160). Main already has it as `810b3c921`, with the same code and different `.tasks` only. The rebase at merge should drop it.
+    - **Tickets filed:** none.
 references:
 - attachment: before-agents-390-light-full.2ff125615b7faa748916c680429a6253.png
 - attachment: after-agents-390-light-full.6e7ea5afbc71a9a53ec7c8bec0841cf7.png
@@ -69,6 +82,7 @@ description: |-
 tags:
 - regression
 - ui
+- review-returned
 history:
 - at: 2026-12-08T01:25:43.351076+00:00
   actor: claude
@@ -141,3 +155,18 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-08T02:54:09.484381+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: regression, ui
+    new: regression, ui, review-blocked
+- at: 2026-12-08T02:54:39.485452+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: regression, ui, review-blocked
+    new: regression, ui, review-returned

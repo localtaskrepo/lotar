@@ -1,0 +1,34 @@
+title: Antigravity review sessions don't start within 300s, again and again on 2026-12-07/08
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T02:57:17.896186+00:00
+modified: 2026-12-08T02:57:18.913801+00:00
+relationships:
+  related:
+  - DEV-1046
+  - DEV-1158
+  - DEV-1160
+description: |-
+  **Found:** on 2026-12-07/08, review jobs on antigravity failed with "the antigravity agent did not start its session within 300s". It happened twice in a row on QIS-311 (`lotar agent logs job-20261208T015653.195Z-8`, `job-20261208T023335.348Z-18`). The second one continued session `quarter-inch-studio-fc6886-QIS-311-review-after-claude`. The same text shows up on STAF-99, DEV-1158, DEV-1160 and INBOX-3008/3010/3011/3016. DEV-1046 (burst start hang) is Done, so this is either a different cause or it came back.
+
+  **Check:** `grep -rl 'did not start its session within 300s' ~/Development/*/.tasks`, plus the job logs above.
+
+  **Done:** antigravity review sessions start again, or reviews fall back to another model after one failed start, so a ticket doesn't bounce to the owner over and over.
+tags:
+- health
+custom_fields:
+  finding: agent-start:antigravity-review
+history:
+- at: 2026-12-08T02:57:18.583471+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1046","DEV-1158","DEV-1160"]}'
+- at: 2026-12-08T02:57:18.913801+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

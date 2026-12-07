@@ -883,6 +883,38 @@ fn hub_writes_run_the_folders_own_rules_and_trust() {
     assert!(serve.stop().success());
 }
 
+/// A ticket that depends on a served folder's ticket as `repo:ID` gets its
+/// folder's `unblocked` rule once that one is done through the hub (DEV-1145).
+#[test]
+fn hub_fires_unblocked_for_a_prerequisite_in_another_served_folder() {
+    let (_temp, primary, second) = hub_workspace();
+    std::fs::write(
+        primary.join(".tasks/FIRST/2.yml"),
+        format!(
+            "title: Waits\nstatus: Blocked\npriority: Medium\ntype: Feature\nrelationships:\n  depends_on: ['second:SECOND-1']\ncreated: {AT}\nmodified: {AT}\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(primary.join(".tasks/FIRST/config.yml"), "issue:\n  states: [Todo, Blocked, InProgress, Done]\n").unwrap();
+    std::fs::write(
+        primary.join(".tasks/automation.yml"),
+        "automation:\n  rules:\n    - name: Prerequisites done\n      when:\n        status: Blocked\n      on:\n        unblocked:\n          set:\n            status: InProgress\n          comment: \"Waited for ${{unblocked.by}}\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        second.join(".tasks/SECOND/1.yml"),
+        format!("title: Prerequisite\nstatus: Todo\npriority: Medium\ntype: Feature\ncreated: {AT}\nmodified: {AT}\n"),
+    )
+    .unwrap();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+
+    hub_json(&serve, "POST", "/api/tasks/status", Some(r#"{"id":"SECOND-1","status":"Shipped"}"#), 200);
+    let waiting = hub_json(&serve, "GET", "/api/tasks/get?id=FIRST-2", None, 200)["data"].clone();
+    assert_eq!(waiting["status"], "InProgress", "{waiting}");
+    assert_eq!(waiting["comments"][0]["text"], "Waited for second:SECOND-1 (Prerequisite)", "{waiting}");
+    assert!(serve.stop().success());
+}
+
 fn git(dir: &std::path::Path, args: &[&str]) -> String {
     let output = Command::new("git").current_dir(dir).args(args).output().unwrap();
     assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
@@ -961,6 +993,50 @@ fn hub_job_runs_in_a_worktree_of_the_tickets_repository() {
     assert_eq!(await_job_end(&serve, &id)["status"], "completed");
     assert_ran_in_second_worktree(temp.path(), &primary, &second, &worktrees, &id);
     assert!(serve.stop().success());
+}
+
+/// A served folder's merge job merges in that folder's repository, with its
+/// pending ticket changes amended into the merge commit (DEV-1145).
+#[test]
+#[cfg(unix)]
+fn hub_merge_lands_in_the_served_folders_repository() {
+    let (temp, primary, second, worktrees) = hub_job_workspace();
+    let config = second.join(".tasks/config.yml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text = text
+        .replace("agents:\n", "  merge:\n    checks: ['test -f feature.txt']\n    push: true\nagents:\n  merge:\n    runner: command\n    command: 'false'\n");
+    std::fs::write(&config, text).unwrap();
+    git(&second, &["add", "-A"]);
+    git(&second, &["commit", "-qm", "Merge settings"]);
+    let main = git(&second, &["symbolic-ref", "--short", "HEAD"]);
+    let remote = temp.path().join("origin.git");
+    git(temp.path(), &["init", "-q", "--bare", &remote.to_string_lossy()]);
+    git(&second, &["remote", "add", "origin", &remote.to_string_lossy()]);
+    git(&second, &["push", "-q", "-u", "origin", &main]);
+    let fix = worktrees.join("fix");
+    git(&second, &["worktree", "add", "-q", "-b", "agent/SECOND-1", &fix.to_string_lossy()]);
+    std::fs::write(fix.join("feature.txt"), "feature\n").unwrap();
+    git(&fix, &["add", "feature.txt"]);
+    git(&fix, &["commit", "-qm", "SECOND-1 Alpha external"]);
+    write_hub_task(&second.join(".tasks/SECOND/2.yml"), "Pending ticket", "Todo");
+    let primary_head = git(&primary, &["rev-parse", "HEAD"]);
+
+    let ServeStart::Ready(mut serve) = try_spawn_serve_with(&primary, HUB_ARGS, |cmd| {
+        cmd.env("LOTAR_AGENT_QUEUE_DIR", temp.path().join("queue"));
+    }) else {
+        panic!("hub did not start");
+    };
+    let started = hub_json(&serve, "POST", "/api/jobs", Some(r#"{"ticket_id":"SECOND-1","prompt":"merge","agent":"merge"}"#), 201);
+    let id = started["data"]["job"]["id"].as_str().unwrap().to_string();
+    let job = await_job_end(&serve, &id);
+    assert!(serve.stop().success());
+
+    assert_eq!(job["status"], "completed", "{job}");
+    let files = git(&second, &["show", "--name-only", "--format=", "HEAD"]);
+    assert!(files.lines().any(|file| file == "feature.txt"), "the fix landed on the served repository's main: {files}");
+    assert!(files.lines().any(|file| file == ".tasks/SECOND/2.yml"), "the pending ticket change is amended into the merge commit: {files}");
+    assert_eq!(git(&remote, &["rev-parse", &main]), git(&second, &["rev-parse", "HEAD"]), "the served repository's main is pushed");
+    assert_eq!(git(&primary, &["rev-parse", "HEAD"]), primary_head, "the server's own repository is untouched");
 }
 
 /// The server starts what waits in a served folder's queue when it starts (DEV-1029).

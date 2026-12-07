@@ -668,9 +668,10 @@ impl Drop for MacSlots {
 /// it has its record, by every start that takes one: a job back from its
 /// agent host, `lotar serve`'s and the queue worker's starts (DEV-978). So
 /// two processes don't take the same slot. A thread that holds it already
-/// (the queue worker starting the jobs it took) gets it again.
+/// (the queue worker starting the jobs it took) gets it again. A `lotar
+/// serve` instance's folders share their slots and this lock (DEV-1145).
 pub fn lock_mac_slots(tasks_dir: &Path) -> Option<MacSlots> {
-    let dir = dir(tasks_dir);
+    let dir = dir(&crate::services::instance::worker_folder(tasks_dir));
     if MAC_SLOTS_HELD.with(|held| held.borrow().contains(&dir)) {
         return Some(MacSlots { held: None });
     }

@@ -637,31 +637,68 @@ impl AutomationService {
             }
         }
         for id in dependents {
-            let Ok(dependent) = TaskService::get(storage, &id, None) else {
+            Self::unblock_dependent(storage, &id, Some(current));
+        }
+        // A `lotar serve` instance also unblocks the tickets of the other
+        // folders it serves that depend on this one as `repo:ID` (DEV-1145).
+        for folder in crate::services::instance::other_served(&storage.root_path) {
+            let Some(mut other) = Storage::try_open(&folder) else {
                 continue;
             };
-            if is_done(&dependent) {
-                continue;
+            let here = storage.root_path.canonicalize().unwrap_or_else(|_| storage.root_path.clone());
+            let mut repos: HashMap<String, bool> = HashMap::new();
+            let mut names_current = |dep: &str| {
+                let Some((repo, id)) = crate::services::external_tasks::parse(dep) else {
+                    return false;
+                };
+                crate::storage::identity::aliases_match(&id, &current.id)
+                    && *repos.entry(repo).or_insert_with_key(|repo| {
+                        crate::services::external_tasks::tasks_dir(&folder, repo).ok().and_then(|path| path.canonicalize().ok()).as_ref() == Some(&here)
+                    })
+            };
+            let dependents: Vec<String> = other
+                .search_located(&crate::storage::TaskFilter::default())
+                .into_iter()
+                .filter(|(_, task, _)| {
+                    task.deleted_at.is_none() && task.moved_to.is_none() && task.relationships.depends_on.iter().any(|dep| names_current(dep))
+                })
+                .map(|(id, ..)| id)
+                .collect();
+            for id in dependents {
+                Self::unblock_dependent(&mut other, &id, None);
             }
-            match find_blocked_dependencies(storage, &dependent) {
-                Ok(open) if open.is_empty() => {}
-                Ok(_) => continue,
-                Err(err) => {
-                    report_automation_failure(&dependent.id, "unblocked", &format!("its prerequisites could not be checked: {err}"));
-                    continue;
-                }
-            }
-            let mut by: Vec<Prerequisite> =
-                prerequisites_of(storage, &dependent).into_iter().filter(|dep| !crate::storage::identity::aliases_match(&dep.id, &current.id)).collect();
-            by.push(Prerequisite::from(current));
-            // A held-back job continues the ticket itself; the rules are for
-            // tickets that wait without one.
-            if resume_parked_job(storage, &dependent.id) {
-                continue;
-            }
-            // Each failed rule already reported itself (rule_failure).
-            let _ = Self::apply_unblocked_event(storage, &dependent.id, &by);
         }
+    }
+
+    /// Fire `unblocked` on the open dependent `id` once all its
+    /// prerequisites are done; `current` is the local one that just was.
+    fn unblock_dependent(storage: &mut Storage, id: &str, current: Option<&TaskDTO>) {
+        let Ok(dependent) = TaskService::get(storage, id, None) else {
+            return;
+        };
+        if dependent.task_state.as_ref().is_some_and(|state| state.is_done) {
+            return;
+        }
+        match find_blocked_dependencies(storage, &dependent) {
+            Ok(open) if open.is_empty() => {}
+            Ok(_) => return,
+            Err(err) => {
+                report_automation_failure(&dependent.id, "unblocked", &format!("its prerequisites could not be checked: {err}"));
+                return;
+            }
+        }
+        let mut by = prerequisites_of(storage, &dependent);
+        if let Some(current) = current {
+            by.retain(|dep| !crate::storage::identity::aliases_match(&dep.id, &current.id));
+            by.push(Prerequisite::from(current));
+        }
+        // A held-back job continues the ticket itself; the rules are for
+        // tickets that wait without one.
+        if resume_parked_job(storage, &dependent.id) {
+            return;
+        }
+        // Each failed rule already reported itself (rule_failure).
+        let _ = Self::apply_unblocked_event(storage, &dependent.id, &by);
     }
 
     /// Fire the `unblocked` rules of `dependent_id` (DEV-385); `by` are the

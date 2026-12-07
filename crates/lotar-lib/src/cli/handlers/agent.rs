@@ -655,7 +655,16 @@ impl AgentHandler {
 
     fn worker(_args: AgentWorkerArgs, resolver: &TasksDirectoryResolver) -> Result<(), String> {
         AgentJobService::set_orchestrator_mode(crate::services::agent_job_service::AgentOrchestratorMode::Worker);
-        AgentQueueService::run_worker_process(resolver.path.as_path()).map_err(|e| e.to_string())
+        let tasks_dir = resolver.path.as_path();
+        if AgentQueueService::run_worker_process(tasks_dir).map_err(|e| e.to_string())? {
+            return Ok(());
+        }
+        // A served folder's queue runs in its `lotar serve` instance's worker (DEV-1145).
+        let folders = crate::services::instance::worker_folders(tasks_dir);
+        if folders.len() > 1 {
+            return Err(format!("The queue worker of the lotar serve instance of {} runs this folder's queue already", folders[0].display()));
+        }
+        Ok(())
     }
 
     fn check(args: &AgentCheckArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {

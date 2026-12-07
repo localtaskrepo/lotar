@@ -250,7 +250,7 @@ A job runs inside the process that started it: `lotar serve`, the background que
 
 When an MCP session ends (or reloads after an upgrade), it cancels and finishes the jobs it started instead of leaving agents running unsupervised.
 
-A `lotar serve` [hub](serve.md#hub) starts jobs on a served folder's ticket in that repository and, as it starts, the worker of each served folder whose queue has waiting entries.
+A `lotar serve` [hub](serve.md#hub) starts jobs on a served folder's ticket in that repository. One queue worker runs the queues of all its served folders, under the server folder's global limit ([Hub](serve.md#hub)).
 
 `lotar serve` shows every job live, whichever process runs it. A job it runs itself streams its events from memory. For the others it follows the job logs (see [Notes](#notes)): each new complete line becomes the same `agent_job_*` SSE event the job's own process sends, with the same `sequence` and the job's fields from the log's header and latest status line, within about a second. So the Agents page, the task panel's Timeline tab and the board's activity pill show the messages, tool lines, questions and end of a queue-worker, `agent run --wait` or MCP job without a reload. Lines already in a log when the server starts are not sent again. The log folders followed are the ones configured when the server starts; with logging `off` the server doesn't see other processes' jobs at all. A question of such a job shows (the activity pill says **Asks**), but only the job's own process can answer it: its card has no buttons. After a reload too: while the last line of a running job's log is its `agent_job_question` and no end follows, `GET /api/jobs` and `GET /api/jobs/get?id=<JOB_ID>` give the job a `question` whose `title` is that line's message, with no `options` and an empty `request`.
 
@@ -561,7 +561,7 @@ agent:
     waiting_run: [cargo, clean, --workspace] # Runs in a ticket's worktrees when it is left waiting (default: none)
 ```
 
-Change these on the Config page (Agents) or with `config set`, globally or per project, for example `lotar config set agent_worktree_max_parallel_jobs 2 --global` or `lotar config set agent_worktree_cleanup_on_done true -p APP`. A job limit of `0` pauses new jobs; an empty value removes the limit. The queue worker, `lotar serve` (web, MCP, automation) and `agent run --wait` apply the same two limits: the global one caps all running jobs together, and a project's own limit caps that project's jobs on top of it. They count the running jobs of every lotar process (the queue worker, `lotar serve`, `agent run --wait`, jobs taken over after a restart). A job without a free slot waits in its process and starts once a slot frees, also when the job that ends ran in another process; its ticket says which limit holds it. A job that waited in its process (for a slot, memory or a paused queue) builds its prompt when it starts, from the ticket as it is then; if the ticket can't be read at that point, it starts with the prompt built when it was queued.
+Change these on the Config page (Agents) or with `config set`, globally or per project, for example `lotar config set agent_worktree_max_parallel_jobs 2 --global` or `lotar config set agent_worktree_cleanup_on_done true -p APP`. A job limit of `0` pauses new jobs; an empty value removes the limit. The queue worker, `lotar serve` (web, MCP, automation) and `agent run --wait` apply the same two limits: the global one caps all running jobs together, and a project's own limit caps that project's jobs on top of it. They count the running jobs of every lotar process (the queue worker, `lotar serve`, `agent run --wait`, jobs taken over after a restart). The folders a `lotar serve` [hub](serve.md#hub) serves share its folder's global limit, counted across them all. A job without a free slot waits in its process and starts once a slot frees, also when the job that ends ran in another process; its ticket says which limit holds it. A job that waited in its process (for a slot, memory or a paused queue) builds its prompt when it starts, from the ticket as it is then; if the ticket can't be read at that point, it starts with the prompt built when it was queued.
 
 When enabled:
 - Each ticket gets a dedicated worktree at `<dir>/<repo>/<ticket-id>`
@@ -586,7 +586,7 @@ When enabled:
 
 ### lotar's own merge
 
-With `agent.merge` in the config, a merge job (profile `merge`, or no profile on a ticket in `Merging`) merges without an agent first, the steps a merge agent's prompt names:
+With `agent.merge` in the config, a merge job (profile `merge`, or no profile on a ticket in `Merging`) merges without an agent first, in the repository of the ticket's tasks folder (also a folder a [hub](serve.md#hub) serves), the steps a merge agent's prompt names:
 
 ```yaml
 agent:

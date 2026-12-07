@@ -141,4 +141,55 @@ describe.skipIf(!existsSync(resolveBinaryPath()))('hub', () => {
             await external.dispose();
         }
     });
+
+    // DEV-1145: a job on a served folder's ticket runs in that repository.
+    it("runs a job on a served folder's ticket in its repository", async ({ expect }) => {
+        const agents =
+            'agent:\n  worktree:\n    enabled: false\nagents:\n  run:\n    runner: command\n    command: sh\n    args: [-c, "pwd > ran.txt"]\n';
+        const external = await SmokeWorkspace.create({
+            seedFiles: {
+                '.tasks/config.yml': agents,
+                '.tasks/SECOND/1.yml': task('External job ticket'),
+            },
+        });
+        try {
+            const primary = await SmokeWorkspace.create({
+                seedFiles: {
+                    '.tasks/config.yml': `repos:\n  external: ${JSON.stringify(external.root)}\nserver:\n  serve: [external]\n${agents}`,
+                    '.tasks/FIRST/1.yml': task('Local job ticket'),
+                },
+            });
+            try {
+                await Promise.all([primary.initGit(), external.initGit()]);
+                const server = await startLotarServer(primary);
+                try {
+                    await withBrowser({}, async (context) => {
+                        const page = await context.newPage();
+                        await page.goto(`${server.url}/agents`);
+                        await page.getByRole('button', { name: 'Run agent', exact: true }).click();
+                        const dialog = page.getByTestId('agent-run-dialog');
+                        await dialog.locator('#agent-run-ticket').fill('SECOND-1');
+                        await expect
+                            .poll(() => dialog.locator('#agent-run-agent').getAttribute('data-value'))
+                            .toBe('@run');
+                        await dialog.getByRole('button', { name: 'Start job', exact: true }).click();
+                        await page.waitForSelector('.job-card.job-completed', { timeout: 20_000 });
+                        await expect
+                            .poll(() => page.locator('.ticket-group-card__header').first().textContent())
+                            .toContain('External job ticket');
+                    });
+                    const ran = await readFile(join(external.root, 'ran.txt'), 'utf8');
+                    expect(ran.trim()).toContain(external.root.split('/').pop());
+                    expect(existsSync(join(primary.root, 'ran.txt'))).toBe(false);
+                    expect(existsSync(join(external.root, '.tasks/@agent-logs'))).toBe(true);
+                } finally {
+                    await server.stop();
+                }
+            } finally {
+                await primary.dispose();
+            }
+        } finally {
+            await external.dispose();
+        }
+    });
 });

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T23:58:01.797897+00:00
-modified: 2026-12-08T02:19:40.209275+00:00
+modified: 2026-12-08T03:22:25.492116+00:00
 relationships:
   related:
   - DEV-1059
@@ -14,6 +14,8 @@ relationships:
   - DEV-1149
   - DEV-1153
   - DEV-1162
+  - DEV-1167
+  - DEV-1158
 comments:
 - date: 2026-12-08T00:07:51.375661+00:00
   author: claude
@@ -143,6 +145,33 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47967434738'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T03:06:06.537221+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `810b3c921` on origin.
+
+    - LoTaR had rebased, run the checks on CI and fast-forwarded `main`. Its `git push` hit the 600 s limit.
+    - Amended the newer `.tasks` changes into the merged commit (`89e6f6847` became `810b3c921`). No code changed.
+    - `git push` passed the pre-push hook (frontend typecheck, oxlint, ESLint, Prettier) and pushed `4c493fa15..810b3c921`. The hook took 41 min, which is why LoTaR's push ran out of time.
+    - No rule or config files changed, so no `lotar trust` was needed.
+    - `.tasks/DEV/1158.yml` is still modified in the main checkout by another session. I left it alone.
+  report:
+    commits:
+    - hash: 810b3c921
+      what: DEV-1160 phone top nav shows Preferences and Activity as gear and activity icons again
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 36c4feee61f9, https://github.com/localtaskrepo/lotar/actions/runs/47967434738
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI on 36c4feee61f9, https://github.com/localtaskrepo/lotar/actions/runs/47967434738
+    - command: npm run -s smoke
+      result: passed
+      reason: CI on 36c4feee61f9, https://github.com/localtaskrepo/lotar/actions/runs/47967434738
+- date: 2026-12-08T03:12:21.144046+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-1160 is assigned to @merge now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4585c9ecf47fea1cab80074354b2dc5b88ee3a94b8ead9b96193d1ef555de08e
 - attachment: DEV-1160-390-dark.69a53f4c5c98f4836a218ea7f0aef908.png
@@ -171,7 +200,7 @@ description: |-
 tags:
 - web
 - ui
-- retry-fix
+- live-pending
 history:
 - at: 2026-12-07T23:58:02.264167+00:00
   actor: claude
@@ -307,3 +336,19 @@ history:
   - field: tags
     old: web, ui, retry-fix, review-passed
     new: web, ui, retry-fix
+- at: 2026-12-08T02:57:18.583071+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1167"]}'
+- at: 2026-12-08T03:06:33.297651+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, ui, retry-fix
+    new: web, ui, live-pending
+- at: 2026-12-08T03:22:25.492116+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1158"]}'

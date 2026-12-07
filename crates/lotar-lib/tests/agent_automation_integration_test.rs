@@ -4170,3 +4170,39 @@ fn a_held_back_job_is_dropped_when_its_ticket_is_closed() {
     assert!(failure.data["message"].as_str().is_some_and(|message| message.contains("lotar agent queue remove")), "{failure:?}");
     assert!(parked(&unreadable.id), "the job stays for `lotar agent queue remove`");
 }
+
+/// DEV-1145: one worker runs the queues of every folder a `lotar serve`
+/// instance serves: the worker of the instance's folder starts a job
+/// queued in another served folder.
+#[cfg(unix)]
+#[test]
+fn the_instance_worker_runs_the_queue_of_another_served_folder() {
+    let _guard = lock_agent_tests();
+    enable_server_mode();
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let _queue = common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let second = root.join("second/.tasks");
+    fs::create_dir_all(&second).expect("second folder");
+    let script = write_stub_agent_script(root, "cmd-runner.sh", "#!/bin/sh\necho 'ran in the second folder'\nexit 0\n");
+    fs::write(
+        second.join("config.yml"),
+        format!("default:\n  project: TWO\nagents:\n  lint-cmd:\n    runner: command\n    command: \"{}\"\n", script.display()),
+    )
+    .expect("second config");
+    let mut storage = lotar::Storage::new(&second);
+    let ticket = TaskService::create(
+        &mut storage,
+        TaskCreate { title: "Queued in the second folder".to_string(), project: Some("TWO".to_string()), ..Default::default() },
+    )
+    .expect("create task");
+    lotar::services::instance::record_instance(&[fixtures.tasks_root.clone(), second.clone()]).expect("record the instance");
+    let req = AgentJobCreateRequest { ticket_id: ticket.id.clone(), prompt: "lint".to_string(), agent: Some("lint-cmd".to_string()), ..Default::default() };
+    AgentQueueService::enqueue(&second, req).expect("enqueue");
+
+    AgentQueueService::run_worker(&fixtures.tasks_root).expect("run worker");
+    let jobs = wait_for_completed_jobs(&ticket.id, 1, 10_000);
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    assert!(AgentQueueService::list_pending(&second).expect("pending").is_empty());
+}

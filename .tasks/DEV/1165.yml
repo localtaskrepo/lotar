@@ -1,14 +1,51 @@
 title: 'Automation: one unknown key in an automation file switches off every rule in it, with only a warning'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T02:05:44.167304+00:00
-modified: 2026-12-08T02:26:06.590344+00:00
+modified: 2026-12-08T02:45:25.987261+00:00
 relationships:
   related:
   - DEV-993
+  - DEV-1166
+comments:
+- date: 2026-12-08T02:42:39.943219+00:00
+  author: claude
+  text: |-
+    Fixed: a rule with an unknown key is skipped with a warning; the file's other rules run. `config validate` still fails on it.
+
+    - Chose "skip only the bad rule": a typo in a condition (`status: { equls: Done }`) would otherwise drop the condition and fire on more tickets.
+    - `crates/lotar-agent/src/automation/persistence.rs`: `parse_lenient` loads rule by rule when the strict parse fails; a stray key beside `rules:` is ignored; non-YAML or no rule list still fails as before. One `[lotar][warn]` line per problem, once per process.
+    - `validate_scope` reads strictly (`load_*_automation_strict`); `lotar trust` lists the run commands of rules that load instead of "(file does not parse)".
+    - Scratch check: file with `description:` on rule 1 and a stray key: `lotar add` warns twice (key, rule 1), ticket gets tag `auto`; `config validate` exits 1.
+    - Docs: `docs/help/automation.md` Validation section.
+    - Unrelated failing test filed as [DEV-1166](https://lotar.pyxzl.net/task/DEV-1166).
+  report:
+    commits:
+    - hash: ebd5ce0fb
+      what: runtime skips only the rule with an unknown key; validate stays strict
+    checks:
+    - command: cargo nextest run -p lotar-agent persistence
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E test(automation)
+      result: passed
+      reason: 91 tests
+    - command: cargo nextest run -p lotar-lib -E test(config_validate)|test(trust)
+      result: passed
+      reason: 25 tests, minus hub_writes_run_the_folders_own_rules_and_trust
+    - command: hub_writes_run_the_folders_own_rules_and_trust
+      result: failed
+      reason: fails on the branch without this change too, filed DEV-1166
+    - command: npm run lint
+      result: passed
+    - command: scratch workspace with built binary
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0632e87cd369c1f923d318e0cbdfbb4dcd8299abf2dd393aa0a7375080b1a92e
 description: |-
@@ -55,3 +92,17 @@ history:
   changes:
   - field: description
     new: +12 -0 lines
+- at: 2026-12-08T02:42:32.465320+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1166"]}'
+- at: 2026-12-08T02:45:25.987261+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

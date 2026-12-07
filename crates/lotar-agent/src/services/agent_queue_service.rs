@@ -976,7 +976,7 @@ impl AgentQueueService {
         let queued = pending.iter().filter(|entry| !taken.iter().any(|item| same_entry(item, entry) && !stranded(item))).count();
         let mut stats = combined_stats(own, crate::services::agent_active_jobs::list(tasks_dir).len(), queued);
         if stats.max_parallel.is_none() {
-            stats.max_parallel = ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir)
+            stats.max_parallel = ConfigManager::new_manager_with_tasks_dir_readonly(&crate::services::instance::worker_folder(tasks_dir))
                 .ok()
                 .and_then(|config| config.get_resolved_config().agent_worktree.max_parallel_jobs);
         }
@@ -1373,34 +1373,37 @@ impl AgentQueueService {
 
     /// The queue worker run in process, as tests do: it keeps PATH as it is.
     pub fn run_worker(tasks_dir: &Path) -> LoTaRResult<()> {
-        Self::run_worker_with(tasks_dir, false)
+        Self::run_worker_with(tasks_dir, false).map(|_| ())
     }
 
     /// The `lotar agent worker` process: before it starts any thread it adds
     /// the login shell's PATH entries, which its jobs inherit (DEV-731). In
     /// process, other threads may run, so `run_worker` leaves PATH alone
     /// (DEV-746).
-    pub fn run_worker_process(tasks_dir: &Path) -> LoTaRResult<()> {
+    /// False: another worker runs the queue, and this one did not start.
+    pub fn run_worker_process(tasks_dir: &Path) -> LoTaRResult<bool> {
         Self::run_worker_with(tasks_dir, true)
     }
 
-    fn run_worker_with(tasks_dir: &Path, login_path: bool) -> LoTaRResult<()> {
-        let Some(lock_path) = worker_lock_path(tasks_dir) else {
-            return Ok(());
+    fn run_worker_with(tasks_dir: &Path, login_path: bool) -> LoTaRResult<bool> {
+        // A `lotar serve` instance's folders share this one worker, its own
+        // folder's lock first: who holds that runs them all (DEV-1145).
+        let folders = crate::services::instance::worker_folders(tasks_dir);
+        let Some(first) = try_worker_lock(&folders[0])? else {
+            return Ok(false);
         };
-        if let Some(parent) = lock_path.parent() {
-            std::fs::create_dir_all(parent).map_err(LoTaRError::IoError)?;
-        }
-        let lock_file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&lock_path).map_err(LoTaRError::IoError)?;
-
-        if lock_file.try_lock_exclusive().is_err() {
-            return Ok(());
-        }
+        let mut held = vec![(folders[0].clone(), first)];
+        // A folder's own worker, started before its instance, runs its queue
+        // until it exits; this worker takes the folder over then.
+        let mut waiting: Vec<PathBuf> = folders[1..].to_vec();
+        take_free_locks(&mut held, &mut waiting);
         if login_path {
             complete_path_from_login_shell();
         }
         // Entries a worker that died took: this worker starts them.
-        restore_taken(tasks_dir)?;
+        for (folder, _) in &held {
+            restore_taken(folder)?;
+        }
 
         // After an upgrade, take no new entries and hand the queue to a
         // worker from the new build at once (DEV-361, DEV-806): this one
@@ -1408,78 +1411,36 @@ impl AgentQueueService {
         let upgraded = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&upgraded);
         crate::utils::binary_watch::spawn_watcher(move || flag.store(true, Ordering::SeqCst));
-        let mut lock_file = Some(lock_file);
+        let mut handed_off = false;
         let result = (|| {
             let mut exhausted_error = None;
             loop {
                 let upgraded = upgraded.load(Ordering::SeqCst);
-                if upgraded && let Some(lock) = lock_file.take() {
-                    hand_off_queue(tasks_dir, lock);
+                if upgraded && !handed_off {
+                    handed_off = true;
+                    hand_off_queue(&folders[0], std::mem::take(&mut held));
                 }
-                // Jobs of a worker or server that exited before they ended
-                // run here from now on (DEV-378).
                 if !upgraded {
-                    // Entries whose job ended before its runner launched,
-                    // and that couldn't go back then (DEV-964).
-                    restore_taken(tasks_dir)?;
-                    AgentJobService::recover_orphaned_jobs(tasks_dir);
-                    // Threads T3 Code runs again with no job (DEV-626).
-                    AgentJobService::adopt_resumed_t3_threads(tasks_dir);
+                    take_free_locks(&mut held, &mut waiting);
                 }
-                // Short of memory, CPU or disk: entries stay queued, unchanged
-                // (DEV-623, DEV-837), but while memory or CPU holds the Mac
-                // those whose profile has an agent host go there (DEV-978).
-                // Under the disk floor, idle builds go first, here and not
-                // under the job registry's lock; merge entries still start,
-                // as a merge frees its worktree.
-                if !upgraded && pending_count(tasks_dir)? > 0 {
-                    if crate::services::memory_gate::check(tasks_dir).is_none() {
-                        crate::services::disk_gate::clean(tasks_dir);
-                    }
-                    // From reading the gates until the taken entries' jobs
-                    // have their records, no other start takes this Mac's
-                    // slots (DEV-978): a hold recorded before the lock counts.
-                    let slots_lock = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir);
-                    let entries = if slots_lock.is_some() {
-                        let memory_held = crate::services::memory_gate::check(tasks_dir).is_some();
-                        let disk_held = crate::services::disk_gate::check(tasks_dir).is_some();
-                        dequeue_startable(tasks_dir, memory_held, disk_held)?
-                    } else {
-                        Vec::new()
-                    };
-                    for entry in entries {
-                        let started = start_entry(tasks_dir, entry.clone());
-                        // A placement its job didn't take ends with the start.
-                        let _ = crate::services::agent_hosts::take_reserved(&entry.ticket_id);
-                        match started {
-                            // The job settles its entry when its runner launches (DEV-964).
-                            Ok(true) => {}
-                            Ok(false) => {
-                                settle_taken(tasks_dir, &entry, None)?;
-                            }
-                            // The ticket's previous job is still running
-                            // (maybe in another process): wait for it rather
-                            // than spend retries (DEV-279).
-                            Err(err) if is_ticket_busy(&err) => {
-                                let mut entry = entry;
-                                if err.to_string().contains("the T3 Code thread") {
-                                    say_why_entry_waits(tasks_dir, &mut entry);
-                                }
-                                settle_taken(tasks_dir, &entry, Some(&entry))?;
-                            }
-                            Err(err) => {
-                                if !requeue_entry(tasks_dir, entry, &err)? {
-                                    exhausted_error = Some(err);
-                                }
-                            }
-                        }
+                for (folder, _) in &held {
+                    if let Some(err) = Self::worker_pass(folder, upgraded)? {
+                        exhausted_error = Some(err);
                     }
                 }
 
                 let stats = AgentJobService::queue_stats();
                 // End rules a full disk kept from their checkpoint live only in this process (DEV-633).
                 let unsaved_end_rules = crate::services::automation_service::has_unsaved_end_actions();
-                if stats.running == 0 && stats.queued == 0 && !unsaved_end_rules && (upgraded || pending_count(tasks_dir)? == 0) {
+                let idle = || -> LoTaRResult<bool> {
+                    for (folder, _) in &held {
+                        if pending_count(folder)? > 0 {
+                            return Ok(false);
+                        }
+                    }
+                    Ok(true)
+                };
+                if stats.running == 0 && stats.queued == 0 && !unsaved_end_rules && (upgraded || idle()?) {
                     break;
                 }
 
@@ -1498,18 +1459,85 @@ impl AgentQueueService {
         }
         // A worker that handed the queue on leaves the taken entries to the
         // next one: they may be that worker's, mid-start.
-        if let Some(lock) = lock_file {
+        for (folder, lock) in held {
             // Entries a failed queue write left taken go back for the next worker.
-            let _ = restore_taken(tasks_dir);
+            let _ = restore_taken(&folder);
             // An entry queued while this worker was exiting saw the lock held and
             // spawned no worker; start the next one now (DEV-279).
             let _ = lock.unlock();
         }
         // Also when the worker it handed the queue to did not start.
-        if pending_count(tasks_dir).unwrap_or(0) > 0 {
-            let _ = Self::ensure_worker(tasks_dir);
+        if folders.iter().any(|folder| pending_count(folder).unwrap_or(0) > 0) {
+            let _ = Self::ensure_worker(&folders[0]);
         }
-        result
+        result.map(|()| true)
+    }
+
+    /// One pass of the worker over a folder's queue: it starts the entries
+    /// that may start. `Some`: the error of an entry out of tries.
+    fn worker_pass(tasks_dir: &Path, upgraded: bool) -> LoTaRResult<Option<LoTaRError>> {
+        let mut exhausted_error = None;
+        // Jobs of a worker or server that exited before they ended
+        // run here from now on (DEV-378).
+        if !upgraded {
+            // Entries whose job ended before its runner launched,
+            // and that couldn't go back then (DEV-964).
+            restore_taken(tasks_dir)?;
+            AgentJobService::recover_orphaned_jobs(tasks_dir);
+            // Threads T3 Code runs again with no job (DEV-626).
+            AgentJobService::adopt_resumed_t3_threads(tasks_dir);
+        }
+        // Short of memory, CPU or disk: entries stay queued, unchanged
+        // (DEV-623, DEV-837), but while memory or CPU holds the Mac
+        // those whose profile has an agent host go there (DEV-978).
+        // Under the disk floor, idle builds go first, here and not
+        // under the job registry's lock; merge entries still start,
+        // as a merge frees its worktree.
+        if !upgraded && pending_count(tasks_dir)? > 0 {
+            if crate::services::memory_gate::check(tasks_dir).is_none() {
+                crate::services::disk_gate::clean(tasks_dir);
+            }
+            // From reading the gates until the taken entries' jobs
+            // have their records, no other start takes this Mac's
+            // slots (DEV-978): a hold recorded before the lock counts.
+            let slots_lock = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir);
+            let entries = if slots_lock.is_some() {
+                let memory_held = crate::services::memory_gate::check(tasks_dir).is_some();
+                let disk_held = crate::services::disk_gate::check(tasks_dir).is_some();
+                dequeue_startable(tasks_dir, memory_held, disk_held)?
+            } else {
+                Vec::new()
+            };
+            for entry in entries {
+                let started = start_entry(tasks_dir, entry.clone());
+                // A placement its job didn't take ends with the start.
+                let _ = crate::services::agent_hosts::take_reserved(&entry.ticket_id);
+                match started {
+                    // The job settles its entry when its runner launches (DEV-964).
+                    Ok(true) => {}
+                    Ok(false) => {
+                        settle_taken(tasks_dir, &entry, None)?;
+                    }
+                    // The ticket's previous job is still running
+                    // (maybe in another process): wait for it rather
+                    // than spend retries (DEV-279).
+                    Err(err) if is_ticket_busy(&err) => {
+                        let mut entry = entry;
+                        if err.to_string().contains("the T3 Code thread") {
+                            say_why_entry_waits(tasks_dir, &mut entry);
+                        }
+                        settle_taken(tasks_dir, &entry, Some(&entry))?;
+                    }
+                    Err(err) => {
+                        if !requeue_entry(tasks_dir, entry, &err)? {
+                            exhausted_error = Some(err);
+                        }
+                    }
+                }
+            }
+        }
+
+        Ok(exhausted_error)
     }
 }
 
@@ -1694,34 +1722,57 @@ fn entries_wait_for(
         .collect()
 }
 
-/// Give up the worker lock after an upgrade and, with entries queued, start
+/// Give up the worker locks after an upgrade and, with entries queued, start
 /// a worker from the upgraded binary to run them while this one finishes
 /// its jobs (DEV-806). Entries whose jobs still start stay taken by this
 /// process; the next worker leaves them alone while it runs (DEV-964).
-fn hand_off_queue(tasks_dir: &Path, lock: std::fs::File) {
-    let _ = lock.unlock();
-    drop(lock);
-    if pending_count(tasks_dir).unwrap_or(0) > 0 {
-        let _ = AgentQueueService::ensure_worker(tasks_dir);
+fn hand_off_queue(first: &Path, held: Vec<(PathBuf, std::fs::File)>) {
+    let mut pending = false;
+    for (folder, lock) in held {
+        let _ = lock.unlock();
+        pending |= pending_count(&folder).unwrap_or(0) > 0;
+    }
+    if pending {
+        let _ = AgentQueueService::ensure_worker(first);
     }
 }
 
-/// True when workers are enabled and no worker holds this tasks directory's lock.
-fn worker_slot_free(tasks_dir: &Path) -> LoTaRResult<bool> {
-    if std::env::var("LOTAR_AGENT_QUEUE_DISABLE_WORKER").is_ok() {
-        return Ok(false);
-    }
+/// The worker lock of `tasks_dir`, taken; `None` while another worker holds it.
+fn try_worker_lock(tasks_dir: &Path) -> LoTaRResult<Option<std::fs::File>> {
     let Some(lock_path) = worker_lock_path(tasks_dir) else {
-        return Ok(false);
+        return Ok(None);
     };
     if let Some(parent) = lock_path.parent() {
         std::fs::create_dir_all(parent).map_err(LoTaRError::IoError)?;
     }
     let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&lock_path).map_err(LoTaRError::IoError)?;
     if file.try_lock_exclusive().is_err() {
+        return Ok(None);
+    }
+    Ok(Some(file))
+}
+
+/// Take the locks of the `waiting` folders no other worker holds now.
+fn take_free_locks(held: &mut Vec<(PathBuf, std::fs::File)>, waiting: &mut Vec<PathBuf>) {
+    waiting.retain(|folder| match try_worker_lock(folder) {
+        Ok(Some(lock)) => {
+            held.push((folder.clone(), lock));
+            false
+        }
+        _ => true,
+    });
+}
+
+/// True when workers are enabled and no worker holds this tasks directory's lock.
+/// A served folder's worker is its instance's (DEV-1145).
+fn worker_slot_free(tasks_dir: &Path) -> LoTaRResult<bool> {
+    if std::env::var("LOTAR_AGENT_QUEUE_DISABLE_WORKER").is_ok() {
         return Ok(false);
     }
-    let _ = file.unlock();
+    let Some(lock) = try_worker_lock(&crate::services::instance::worker_folder(tasks_dir))? else {
+        return Ok(false);
+    };
+    let _ = lock.unlock();
     Ok(true)
 }
 
@@ -2072,7 +2123,7 @@ fn mark_taken(entry: &mut AgentQueueEntry) {
 /// be read counts as the same: a live job is never started twice. Start
 /// times within `TAKER_START_TOLERANCE_SECS` match: Linux derives them
 /// from the boot time, which moves when the wall clock is stepped (DEV-1120).
-fn taker_alive(pid: u32, started: Option<u64>) -> bool {
+pub(crate) fn taker_alive(pid: u32, started: Option<u64>) -> bool {
     crate::services::agent_active_jobs::process_alive(pid)
         && started.is_none_or(|started| {
             crate::services::agent_active_jobs::process_started(pid).is_none_or(|now| now.abs_diff(started) <= TAKER_START_TOLERANCE_SECS)
@@ -2367,12 +2418,14 @@ fn job_slots(tasks_dir: &Path, entries: &[AgentQueueEntry], own_jobs: Vec<(Strin
 /// its agent host holds none until it claims one (DEV-978).
 fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_jobs: Vec<(String, String)>, except: Option<&str>) -> LoTaRResult<JobSlots> {
     let mut jobs: HashSet<(String, String)> = own_jobs.into_iter().collect();
-    let others = crate::services::agent_active_jobs::list(tasks_dir);
+    // A `lotar serve` instance's folders share its folder's global limit (DEV-1145).
+    let folders = crate::services::instance::worker_folders(tasks_dir);
+    let others: Vec<_> = folders.iter().flat_map(|folder| crate::services::agent_active_jobs::list(folder)).collect();
     jobs.extend(others.iter().map(|job| (job.ticket_id.clone(), job.job_id.clone())));
-    let waiting = crate::services::agent_active_jobs::mac_waiting(tasks_dir);
+    let waiting: HashSet<String> = folders.iter().flat_map(|folder| crate::services::agent_active_jobs::mac_waiting(folder)).collect();
     // A job on an agent host holds a slot there, not here (DEV-901).
     jobs.retain(|(_, job)| !crate::services::agent_hosts::on_host(job, &others) && !waiting.contains(job) && Some(job.as_str()) != except);
-    let global = ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+    let global = ConfigManager::new_manager_with_tasks_dir_readonly(&folders[0]).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
     let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent_worktree.max_parallel_jobs };
     let mut slots = HashMap::new();
     for project in projects {
@@ -2679,7 +2732,8 @@ fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
     // The path lotar was started as, so an upgraded install starts the new
     // build (DEV-361).
     let exe = crate::utils::binary_watch::watched_path().ok_or_else(|| LoTaRError::ValidationError("cannot locate the lotar executable".to_string()))?;
-    let tasks_dir = std::path::absolute(tasks_dir).map_err(LoTaRError::IoError)?;
+    // A served folder's queue runs in its instance's worker (DEV-1145).
+    let tasks_dir = std::path::absolute(crate::services::instance::worker_folder(tasks_dir)).map_err(LoTaRError::IoError)?;
     let mut cmd = Command::new(exe);
     cmd.arg("--tasks-dir").arg(&tasks_dir).arg("agent").arg("worker");
     cmd.env("LOTAR_TASKS_DIR", &tasks_dir);
@@ -4660,6 +4714,38 @@ mod tests {
         let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLA-2", running[..1].to_vec()).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 of GLA's agent.worktree.max_parallel_jobs 1 running)"));
         assert_eq!(AgentQueueService::slot_wait_reason(&tasks_dir, "GLB-3", running[..1].to_vec()).unwrap(), None);
+    }
+
+    /// DEV-1145: one worker runs the queues of every folder a `lotar serve`
+    /// instance serves, under the instance's folder's global limit; another
+    /// worker for a served folder doesn't start.
+    #[test]
+    fn served_folders_share_one_worker_and_the_instance_folders_limit() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let first = dir.path().join("first/.tasks");
+        let second = dir.path().join("second/.tasks");
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        std::fs::write(first.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 1\n").unwrap();
+        std::fs::write(second.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 5\n").unwrap();
+        let running = vec![("ONE-1".to_string(), "job-one".to_string())];
+        assert_eq!(AgentQueueService::slot_wait_reason(&second, "TWO-1", running.clone()).unwrap(), None, "unserved, each folder has its own limit");
+
+        crate::services::instance::record_instance(&[first.clone(), second.clone()]).unwrap();
+        let folders = crate::services::instance::worker_folders(&second);
+        assert_eq!(folders, [canonical_tasks_dir(&first), canonical_tasks_dir(&second)]);
+        let reason = AgentQueueService::slot_wait_reason(&second, "TWO-1", running).unwrap();
+        assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)"));
+
+        // The instance's worker holds its folder's lock: no worker starts for the other folder.
+        let lock = try_worker_lock(&first).unwrap().expect("first lock");
+        assert!(!worker_slot_free(&second).unwrap());
+        assert!(!AgentQueueService::run_worker_with(&second, false).unwrap(), "a second worker refuses to start");
+        assert!(!AgentQueueService::is_worker_running(&second), "it took no lock");
+        lock.unlock().unwrap();
+        drop(lock);
+        assert!(worker_slot_free(&second).unwrap());
     }
 
     /// DEV-865: this process's queued jobs and the queue file's tickets are
