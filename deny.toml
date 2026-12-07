@@ -9,11 +9,7 @@ all-features = true
 # RustSec advisories fail the check. Add an `ignore` entry (with the
 # advisory ID and a reason) only for an advisory that cannot affect LoTaR.
 yanked = "warn"
-ignore = [
-    # unsafe-libyaml (via serde_yaml_ng) is unmaintained, not unsound.
-    # Accepted in DEV-122 (2026-10-21); revisit if YAML handling changes.
-    { id = "RUSTSEC-2024-0449", reason = "informational; accepted in DEV-122" },
-]
+ignore = []
 
 [licenses]
 # Every license currently in the dependency tree; a new license needs an

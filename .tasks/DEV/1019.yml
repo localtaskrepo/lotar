@@ -5,13 +5,17 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-03T10:32:32.216580+00:00
-modified: 2026-12-07T12:07:10.172318+00:00
+modified: 2026-12-07T12:35:50.563716+00:00
 relationships:
   depends_on:
   - DEV-997
   related:
   - DEV-997
   - DEV-1147
+  - DEV-1136
+  - DEV-1140
+  - DEV-1141
+  - DEV-1142
 comments:
 - date: 2026-12-07T07:58:19.509796+00:00
   author: claude
@@ -71,6 +75,32 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47812340864'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T12:35:24.542885+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is at `71add65e7`.
+
+    - The first CI run failed only in Security Audit. The cause is `serde_json` 1.0.154 (RUSTSEC-2026-0649/0650), not this change. [DEV-1141](https://lotar.pyxzl.net/task/DEV-1141) fixes it and is merging now. DEV-1136, DEV-1142 and DEV-1140 landed with the same failure.
+    - Main had moved to `8ccd66861`, so I rebased the branch onto it (`5c65d1e32`), with no conflicts. CI run 47817059801 on that commit passed every job except the same Security Audit failure.
+    - Fast-forwarded main, amended the pending `.tasks` files into the commit, and ran `git push` (`8ccd66861..71add65e7`). I deleted `merge/DEV-1019` from GitHub.
+    - No rules or config changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 71add65e7
+      what: DEV-1019 hub file viewer sends the ticket's project (was 8bfa6221b, rebased onto 8ccd66861, plus pending .tasks files)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47817059801 on 5c65d1e32 (Rust Quality Checks, Workflow Lint)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47817059801 on 5c65d1e32 (Rust Quality Checks, UI Unit Tests)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47817059801 on 5c65d1e32 (Smoke Tests, Windows portable smoke)
+    - command: cargo deny check advisories
+      result: failed
+      reason: serde_json 1.0.154 RUSTSEC-2026-0649/0650, fails on main too, not this change; fixed by DEV-1141
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb5b95e3f948c4bef5ffd79c8b962bdb32187ade39d2bfada3f40e4b8114db57
 description: |-
@@ -85,6 +115,7 @@ description: |-
 tags:
 - backend
 - web-ui
+- live-pending
 history:
 - at: 2026-12-03T10:32:38.447913+00:00
   actor: codex
@@ -146,3 +177,14 @@ history:
   - field: tags
     old: backend, web-ui, review-passed
     new: backend, web-ui
+- at: 2026-12-07T12:35:29.044680+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1136","DEV-1140","DEV-1141","DEV-1142"]}'
+- at: 2026-12-07T12:35:50.563716+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, web-ui
+    new: backend, web-ui, live-pending

@@ -1,11 +1,11 @@
 title: 'SSE: an event when the agent queue or its holds change'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-02T21:39:05.864600+00:00
-modified: 2026-12-07T12:13:34.332411+00:00
+modified: 2026-12-07T12:19:51.843+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -103,6 +103,17 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review again
+- date: 2026-12-07T12:19:27.508016+00:00
+  author: claude
+  text: |-
+    Review: passed. The stale memory hold no longer makes the event fire every second, and everything in "Done when" is covered.
+
+    - Reviewed `4e0100789` (the only commit on `main...HEAD`), which is HEAD. Read the ticket, its comments, [DEV-997](https://lotar.pyxzl.net/task/DEV-997), AGENTS.md and the diff. `npm ci` ran. The branch merges onto main (8 commits ahead) without conflicts.
+    - Fix checked: `AgentQueueService::observe` reads only the saved memory state through `memory_gate::observe` (`crates/lotar-agent/src/services/memory_gate.rs:82`). A stale hold changes the reading once, when it goes stale. A worker that is still running rewrites the hold reason at most every 30 s (`HELD_RECHECK_SECS`), which counts as a real hold update. `status_of` keeps the saved `held_since`. The new test would fail on the old `status`, which set `since` to the current time.
+    - Other readings stay steady between changes: provider gate holds are sorted (`provider_gate.rs:187`), and `updated_at` is not part of the reading.
+    - Reran: `cargo nextest run -p lotar-agent -E 'test(memory_gate)'`: 19 passed. `cargo nextest run -p lotar-lib -E 'test(queue_changed_keeps_the_last_reading) | test(serve_announces_queue_changes) | test(hub_announces_a_queue_change)'`: 3 passed. `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - Not run: `npm run lint`, `npm test`, smoke (the merge runs them), and the manual stale-hold repro (the unit test `a_stale_hold_keeps_its_start_and_observes_the_same_each_time` covers the same thing).
+    - No UI change. No minor findings, so no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab377f4063bcbaeded2b1f377c03cb84fe423871c4b8c951c542c769c549df465
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c2925d8f7d593dc7f39860c0884a5a81c187c35e3ca537cea3ee3604912f6a9
@@ -252,3 +263,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T12:19:37.591304+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, review-returned
+    new: agent, backend, review-returned, review-passed
+- at: 2026-12-07T12:19:51.843+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, backend, review-returned, review-passed
+    new: agent, backend, review-returned
