@@ -56,9 +56,10 @@ impl AgentHandler {
 
     /// `lotar agent check-lock -- <command>`: a merge agent's check holds
     /// the machine's check lock only while it runs (DEV-1077); lotar exits
-    /// with the command's exit code.
+    /// with the command's exit code. `--cores` takes that share of it
+    /// (DEV-1078).
     fn check_lock(args: &AgentCheckLockArgs) -> Result<(), String> {
-        match AgentJobService::run_in_check_lock(&args.command)? {
+        match AgentJobService::run_in_check_lock(&args.command, args.cores)? {
             0 => Ok(()),
             code => std::process::exit(code),
         }

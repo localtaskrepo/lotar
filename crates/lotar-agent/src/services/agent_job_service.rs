@@ -650,7 +650,7 @@ impl AgentJobService {
         let merge_lock_wait = respect_limits
             && is_merge_job
             && Self::merge_takes_check_lock(tasks_dir, &ticket_id)
-            && Self::merge_waits_for_check_lock(tasks_dir, false).is_some();
+            && Self::merge_waits_for_check_lock(tasks_dir, &ticket_id, false).is_some();
         let should_queue: bool;
         let queued_at: Option<String>;
         let mut setup = None;
@@ -1011,8 +1011,9 @@ impl AgentJobService {
         if let Some(pause) = AgentQueueService::holding(&tasks_dir, &scope) {
             return Some(format!("it waits while the queue is {}", pause.summary()));
         }
-        if let Some(reason) =
-            (is_merge_job && Self::merge_takes_check_lock(&tasks_dir, &ticket_id)).then(|| Self::merge_waits_for_check_lock(&tasks_dir, true)).flatten()
+        if let Some(reason) = (is_merge_job && Self::merge_takes_check_lock(&tasks_dir, &ticket_id))
+            .then(|| Self::merge_waits_for_check_lock(&tasks_dir, &ticket_id, true))
+            .flatten()
         {
             return Some(format!("it is {reason}"));
         }
@@ -5014,7 +5015,7 @@ fn run_job(
     // checks run while it reads and edits (DEV-1077). A job that only
     // commits runs no agent.
     if is_merge_job && commit_retry.is_none() {
-        prompt.append("Check lock", &check_lock_note());
+        prompt.append("Check lock", &check_lock_note(config.agent_merge.as_ref().and_then(|merge| merge.check_cores)));
     }
     let fallback_note = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(&job_id)?.fallback_note.clone());
     for note in fallback_note.into_iter().chain(followed_note).chain(session_reason).chain(worktree_context.note.clone()) {
@@ -5954,6 +5955,12 @@ fn launch_gate(job_id: &str, tasks_dir: &std::path::Path) -> Option<RunEnd> {
     }
 }
 
+/// The `agent.merge` settings of `ticket_id`'s project.
+fn merge_settings(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<crate::config::types::AgentMergeConfig> {
+    let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
+    crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent_merge
+}
+
 /// Whether a merge job waits for the machine's check lock before it starts
 /// (DEV-1076): not where `agent.merge.ci` runs the checks on GitHub Actions
 /// (DEV-1079); its local full runs take the lock through the repository's
@@ -5964,13 +5971,19 @@ fn merge_agent_takes_check_lock(merge: Option<&crate::config::types::AgentMergeC
 
 /// What a merge agent reads about the check lock: it holds it only while a
 /// check runs (DEV-1077), through `lotar agent check-lock`, which waits in
-/// line for it, runs the check with `LOTAR_CHECK_LOCK_HELD=1` and frees it.
-fn check_lock_note() -> String {
+/// line for it, runs the check with `LOTAR_CHECK_LOCK_HELD=1` and frees it;
+/// with the repository's `agent.merge.check_cores`, that share of it
+/// (DEV-1078).
+fn check_lock_note(cores: Option<usize>) -> String {
     let lotar = current_lotar_binary().map_or_else(|| "lotar".to_string(), |bin| bin.display().to_string());
+    let (share, cores) = match cores {
+        Some(cores) => (format!(", {cores} of its cores for this repository's checks"), format!(" --cores {cores}")),
+        None => (", all of its cores for this repository's checks".to_string(), String::new()),
+    };
     format!(
-        "\nCheck lock:\nOne merge at a time runs its checks on this machine, under its check lock (port {}, lotar DEV-797). Take it only \
-while a check runs, never while you read or edit: run each check through `{lotar} agent check-lock -- <check>` \
-(`{lotar} agent check-lock -- npm run test:agent`; a shell line: `{lotar} agent check-lock -- sh -c '<line>'`). It waits in line \
+        "\nCheck lock:\nMerge checks on this machine run under its check lock (port {}{share}, lotar DEV-797, DEV-1078). Take it only \
+while a check runs, never while you read or edit: run each check through `{lotar} agent check-lock{cores} -- <check>` \
+(`{lotar} agent check-lock{cores} -- npm run test:agent`; a shell line: `{lotar} agent check-lock{cores} -- sh -c '<line>'`). It waits in line \
 for the lock, runs the check with LOTAR_CHECK_LOCK_HELD=1, so the repository's scripts that take the same lock don't wait again, \
 and frees it when the check ends. Never set LOTAR_CHECK_LOCK_HELD=1 yourself.\n",
         check_lock::port()
@@ -6645,7 +6658,9 @@ fn host_note(host: &str, lotar_mcp: bool) -> String {
     };
     format!(
         "\nAgent host:\nThis thread runs on {host}, a second machine, in a worktree at the same path as on the Mac; lotar brings your commits back. {tickets} \
-{host} holds no secrets, credentials or opgate: when the work needs one, stop and say so in your last message.\n"
+{host} holds no secrets, credentials or opgate: when the work needs one, stop and say so in your last message. \
+Checks you run there take {host}'s own check lock, not the Mac's: through the repository's scripts that take it, or `lotar agent check-lock -- <check>` \
+with the lotar on {host}'s PATH.\n"
     )
 }
 
@@ -8773,7 +8788,7 @@ fn process_pending_queue() {
                     if pending.is_merge_job
                         && (merge_busy
                             || (AgentJobService::merge_takes_check_lock(&pending.tasks_dir, &pending.ticket_id)
-                                && AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, false).is_some()))
+                                && AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, &pending.ticket_id, false).is_some()))
                     {
                         return None;
                     }
@@ -9341,17 +9356,16 @@ impl AgentJobService {
     /// checks on GitHub Actions (DEV-1079), so several merges check at once.
     /// A local check in its round still takes the lock inside the job.
     pub fn merge_takes_check_lock(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
-        let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
-        let config = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok();
-        merge_agent_takes_check_lock(config.as_ref().and_then(|config| config.agent_merge.as_ref()))
+        merge_agent_takes_check_lock(merge_settings(tasks_dir, ticket_id).as_ref())
     }
 
-    /// Run `command` under the machine's check lock (`lotar agent
-    /// check-lock`, DEV-1077): wait in line for it, run the command with
-    /// `LOTAR_CHECK_LOCK_HELD=1` and free the lock when it ends. The wait
-    /// goes to stderr. The command's exit code, or why it couldn't start.
-    pub fn run_in_check_lock(command: &[String]) -> Result<i32, String> {
-        check_lock::run_command(command, |line| eprintln!("{line}"))
+    /// Run `command` under `cores` of the machine's check lock (unset: all
+    /// of it; `lotar agent check-lock`, DEV-1077, DEV-1078): wait in line
+    /// for it, run the command with `LOTAR_CHECK_LOCK_HELD=1` and free the
+    /// lock when it ends. The wait goes to stderr. The command's exit code,
+    /// or why it couldn't start.
+    pub fn run_in_check_lock(command: &[String], cores: Option<usize>) -> Result<i32, String> {
+        check_lock::run_command(command, cores, |line| eprintln!("{line}"))
     }
 
     /// Why a merge job of `tasks_dir` that started now would wait for the
@@ -9362,11 +9376,12 @@ impl AgentJobService {
     /// holder and its line (DEV-1053). `named` asks the holder its name.
     /// A merge whose checks run on GitHub Actions doesn't ask: see
     /// [`Self::merge_takes_check_lock`].
-    pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, named: bool) -> Option<String> {
+    pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, ticket_id: &str, named: bool) -> Option<String> {
         if let Some(job) = crate::services::agent_active_jobs::list(tasks_dir).into_iter().find(|job| takes_over_as_merge_job(job) && job.host.is_none()) {
             return Some(format!("waiting for the merge job {} of {} to end: one merge at a time takes the machine's check lock", job.job_id, job.ticket_id));
         }
-        check_lock::taken_by(named).map(|taken| format!("waiting for the machine's check lock, {taken}"))
+        let cores = merge_settings(tasks_dir, ticket_id).and_then(|merge| merge.check_cores);
+        check_lock::taken_by(cores, named).map(|taken| format!("waiting for the machine's check lock, {taken}"))
     }
 }
 
@@ -11445,10 +11460,15 @@ mod tests {
     /// for each check only, through `lotar agent check-lock`.
     #[test]
     fn the_check_lock_note_takes_the_lock_only_while_a_check_runs() {
-        let note = check_lock_note();
+        let note = check_lock_note(None);
         assert!(note.contains("lotar agent check-lock -- <check>"), "{note}");
+        assert!(note.contains("all of its cores"), "{note}");
         assert!(note.contains("never while you read or edit"), "{note}");
         assert!(!note.contains("until it ends"), "{note}");
+        // DEV-1078: a repository's share of the cores.
+        let note = check_lock_note(Some(4));
+        assert!(note.contains("lotar agent check-lock --cores 4 -- <check>"), "{note}");
+        assert!(note.contains(", 4 of its cores for this repository's checks"), "{note}");
     }
 
     /// DEV-793 (DEV-780): lotar's own merge logs no branch; a taken-over

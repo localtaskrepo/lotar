@@ -1,5 +1,6 @@
 // The machine's check lock (DEV-784): full runs never overlap, waiters take it in the order they started waiting
-// (DEV-1053), a run under it doesn't wait again, filtered Vitest runs don't take it.
+// (DEV-1053), runs whose shares of the cores fit run side by side (DEV-1078), a run under it doesn't wait again,
+// filtered Vitest runs don't take it.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createConnection, createServer } from 'node:net';
@@ -7,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { acquireCheckLock, CHECK_LOCK_HELD_ENV, inLine, isFilteredRun } from '../check-lock.mjs';
+import { acquireCheckLock, CHECK_LOCK_BUDGET, CHECK_LOCK_HELD_ENV, inLine, isFilteredRun } from '../check-lock.mjs';
 
 /** A queue folder of the test's own, removed after it. */
 function queueDir(t) {
@@ -16,15 +17,26 @@ function queueDir(t) {
     return dir;
 }
 
-function freePort() {
-    return new Promise((resolve, reject) => {
+function isFree(port) {
+    return new Promise((resolve) => {
         const server = createServer();
-        server.once('error', reject);
-        server.listen({ port: 0, host: '127.0.0.1' }, () => {
-            const { port } = server.address();
-            server.close(() => resolve(port));
-        });
+        server.once('error', () => resolve(false));
+        server.listen({ port, host: '127.0.0.1', exclusive: true }, () => server.close(() => resolve(true)));
     });
+}
+
+/**
+ * A lock port with the machine's budget of free core ports after it: a block picked at random below the ephemeral
+ * range (lotar's Rust tests pick theirs from 20000 up), so other test files and the OS's outgoing ports take others.
+ */
+async function freePort() {
+    const size = CHECK_LOCK_BUDGET + 1;
+    for (let tries = 0; tries < 100; tries += 1) {
+        const port = 10_000 + Math.floor(Math.random() * Math.floor(10_000 / size)) * size;
+        const ports = Array.from({ length: size }, (_, index) => port + index);
+        if ((await Promise.all(ports.map(isFree))).every(Boolean)) return port;
+    }
+    throw new Error('no free block of ports');
 }
 
 test('two runs never hold the lock at once, and the waiting one names the holder', async (t) => {
@@ -106,6 +118,73 @@ test('three waiters take the lock in the order they started waiting', async (t) 
         logs.join('\n'),
     );
     assert.ok(logs.includes("third: Now next in line for the machine's check lock"), logs.join('\n'));
+});
+
+test('two small runs run side by side, and the whole budget waits for them', async (t) => {
+    const port = await freePort();
+    const queue = queueDir(t);
+    const options = { port, budget: 4, queueDir: queue, retryMs: 20 };
+    const logs = [];
+    const log = (line) => logs.push(line);
+    const one = await acquireCheckLock({ ...options, label: 'small one', cores: 2, env: {}, log });
+    const two = await acquireCheckLock({ ...options, label: 'small two', cores: 2, env: {}, log });
+    assert.deepEqual(logs, [], 'neither run waited');
+    assert.equal(await isFree(port), true, 'runs with a share leave the base port free');
+    const whole = acquireCheckLock({ ...options, label: 'whole', env: {}, log });
+    await sleep(200);
+    assert.match(
+        logs[0] ?? '',
+        /^Waiting for the machine's check lock \(port \d+\), held by small one in .* and small two in /,
+    );
+    assert.match(logs[0] ?? '', /, with 2 of 4 cores and small two/);
+    await one();
+    await two();
+    const free = await whole;
+    assert.equal(await isFree(port), false, 'a run with the whole budget holds the base port');
+    await free();
+});
+
+test('a large run that waits goes before the smaller runs behind it', async (t) => {
+    const port = await freePort();
+    const queue = queueDir(t);
+    const options = { port, budget: 4, queueDir: queue, retryMs: 20 };
+    const holder = await acquireCheckLock({ ...options, label: 'small holder', cores: 2, env: {}, log: () => {} });
+    const order = [];
+    const logs = [];
+    const runs = [];
+    for (const [label, cores] of [
+        ['large', 4],
+        ['small', 1],
+    ]) {
+        let queued;
+        const inQueue = new Promise((resolve) => {
+            queued = resolve;
+        });
+        const log = (line) => {
+            logs.push(`${label}: ${line}`);
+            if (line.startsWith('Waiting for')) queued();
+        };
+        runs.push(
+            acquireCheckLock({ ...options, label, cores, env: {}, log }).then(async (free) => {
+                order.push(label);
+                await sleep(100);
+                await free();
+            }),
+        );
+        await inQueue;
+    }
+    // The small run's core is free all along: it waits only for the large run ahead of it.
+    await sleep(300);
+    assert.deepEqual(order, [], 'nobody passed the large run');
+    assert.ok(
+        logs.some((line) =>
+            /^small: Waiting for 1 of the 4 cores .* held by small holder in .*; 2nd in line$/.test(line),
+        ),
+        logs.join('\n'),
+    );
+    await holder();
+    await Promise.all(runs);
+    assert.deepEqual(order, ['large', 'small']);
 });
 
 test('a stale entry does not hold up the line', async (t) => {

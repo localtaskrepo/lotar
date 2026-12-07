@@ -1639,7 +1639,7 @@ fn entries_wait_for(
                 if let Some(first) = &merge_first {
                     return format!("waiting for the machine's check lock: the merge of {first} starts before it");
                 }
-                if let Some(reason) = merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, true)) {
+                if let Some(reason) = merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, &entry.ticket_id, true)) {
                     return reason.clone();
                 }
             }
@@ -2184,7 +2184,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
             // A merge that would wait for the check lock waits here, holding
             // no slot (DEV-1076); a merge taken this round takes it first.
             let merge = entry.takes_check_lock(tasks_dir);
-            if merge && *merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, false).is_some()) {
+            if merge && *merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, &entry.ticket_id, false).is_some()) {
                 keep.push(entry);
                 continue;
             }
@@ -2897,9 +2897,17 @@ mod tests {
 
     /// The machine's check lock on a port of the test's own, free unless
     /// the test holds it, and no lock held by the run that started the tests.
-    fn own_check_lock() -> (u16, [EnvGuard; 2]) {
+    /// One core (DEV-1078), so the lock takes only the port after it too.
+    fn own_check_lock() -> (u16, [EnvGuard; 3]) {
         let port = std::net::TcpListener::bind(("127.0.0.1", 0)).and_then(|listener| listener.local_addr()).map(|addr| addr.port()).unwrap();
-        (port, [EnvGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()), EnvGuard::set("LOTAR_CHECK_LOCK_HELD", "0")])
+        (
+            port,
+            [
+                EnvGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()),
+                EnvGuard::set("LOTAR_CHECK_LOCK_HELD", "0"),
+                EnvGuard::set("LOTAR_CHECK_LOCK_CORES", "1"),
+            ],
+        )
     }
 
     /// DEV-1076: a merge entry that would wait for the check lock stays

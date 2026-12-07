@@ -5,13 +5,15 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-07T14:00:55.915518+00:00
+modified: 2026-12-07T14:16:15.197094+00:00
 effort: 40.00h
 relationships:
   depends_on:
   - DEV-1029
   related:
   - DEV-997
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e
 releases:
 - 21
 description: |-
@@ -68,3 +70,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T14:16:15.197094+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e

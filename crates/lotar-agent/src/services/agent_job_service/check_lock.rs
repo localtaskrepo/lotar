@@ -1,13 +1,21 @@
-//! The machine's check lock (DEV-784): one heavy check run at a time across
-//! jobs, worktrees and processes. Several jobs that run the full suites at
-//! once load the machine far beyond its cores, and timing tests then fail.
+//! The machine's check lock (DEV-784): heavy check runs share the machine's
+//! cores across jobs, worktrees and processes. Several jobs that run the
+//! full suites at once load the machine far beyond its cores, and timing
+//! tests then fail.
 //!
-//! The lock is a listening socket on `127.0.0.1:PORT`, so the OS frees it
-//! when its holder ends or is killed. The repository's scripts take the
-//! same port (`scripts/check-lock.mjs`); a holder answers a connection with
-//! one line that says who it is, which a waiting run logs. A run that holds
-//! the lock gives its commands `HELD_ENV=1`, so the scripts they run don't
-//! wait for it again.
+//! The lock is a budget of the machine's cores (DEV-1078): [`budget`], its
+//! core count unless `LOTAR_CHECK_LOCK_CORES` says otherwise. A run takes a
+//! share of it (a repository's `agent.merge.check_cores`, default the whole
+//! budget), and runs whose shares fit run side by side. Each core is a
+//! listening socket on `127.0.0.1:PORT + n` (n = 1..=budget), so the OS
+//! frees it when its holder ends or is killed; a run with the whole budget
+//! also holds `PORT` itself, which older lotar builds and scripts take as
+//! the whole lock, and a run with a share waits while one of those holds it.
+//! The repository's scripts take the same ports (`scripts/check-lock.mjs`);
+//! a holder answers a connection with one line that says who it is, which a
+//! waiting run logs. A run that holds the lock gives its commands
+//! `HELD_ENV=1`, so the scripts they run don't wait for it again. On an
+//! agent host the ports are that machine's: its own lock.
 //!
 //! Every merge job takes it (DEV-797): lotar's own merge around a round's
 //! checks, and a merge agent only while one of its checks runs, through
@@ -18,6 +26,8 @@
 //!
 //! Waiters take it in the order they started waiting (DEV-1053), through a
 //! queue of files in [`queue_dir`] that `scripts/check-lock.mjs` shares.
+//! Only the first in line tries to take its share, so a large run that
+//! waits for enough free cores goes before the smaller runs behind it.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
@@ -33,6 +43,8 @@ pub(super) const PORT: u16 = 47_586;
 pub(super) const PORT_ENV: &str = "LOTAR_CHECK_LOCK_PORT";
 /// Set for the commands of a run that holds the lock.
 pub(super) const HELD_ENV: &str = "LOTAR_CHECK_LOCK_HELD";
+/// Another budget of cores than the machine's core count.
+pub(super) const CORES_ENV: &str = "LOTAR_CHECK_LOCK_CORES";
 /// How often a waiting run tries again.
 const RETRY: Duration = Duration::from_millis(500);
 /// How long a waiting run waits for the holder's line.
@@ -40,14 +52,14 @@ const HOLDER_TIMEOUT: Duration = Duration::from_secs(1);
 /// A queue entry no waiting run touched for this long belongs to a run that ended.
 const STALE: Duration = Duration::from_secs(30);
 
-/// The held lock; dropping it frees the port.
+/// The held lock; dropping it frees its ports.
 pub(super) struct CheckLock {
     /// How long the run waited for it, `None` when it was free.
     pub waited: Option<Duration>,
     stop: Arc<AtomicBool>,
     server: Option<JoinHandle<()>>,
-    /// Kept here when the listener can't serve the holder's line.
-    _listener: Option<TcpListener>,
+    /// Kept here when the listeners can't serve the holder's line.
+    _listeners: Vec<TcpListener>,
 }
 
 impl Drop for CheckLock {
@@ -61,7 +73,7 @@ impl Drop for CheckLock {
 
 pub(super) enum Acquired {
     Held(CheckLock),
-    /// The port can't be opened for another reason than being in use.
+    /// A port can't be opened for another reason than being in use.
     Unavailable(String),
     Cancelled,
 }
@@ -69,6 +81,62 @@ pub(super) enum Acquired {
 /// The lock's port: `LOTAR_CHECK_LOCK_PORT` when set, else [`PORT`].
 pub(super) fn port() -> u16 {
     std::env::var(PORT_ENV).ok().and_then(|port| port.parse().ok()).unwrap_or(PORT)
+}
+
+/// The machine's budget of cores: `LOTAR_CHECK_LOCK_CORES` when set, else
+/// its core count, as `scripts/check-lock.mjs` reads it.
+pub(super) fn budget() -> usize {
+    std::env::var(CORES_ENV)
+        .ok()
+        .and_then(|cores| cores.parse().ok())
+        .filter(|cores| *cores > 0)
+        .or_else(|| std::thread::available_parallelism().ok().map(usize::from))
+        .unwrap_or(1)
+}
+
+/// The lock's ports: `port`, which a run with the whole budget holds too,
+/// and one port per core of the budget after it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Ports {
+    port: u16,
+    budget: usize,
+}
+
+impl Ports {
+    /// This machine's: [`port`] and [`budget`].
+    pub(super) fn machine() -> Self {
+        Self::new(port(), budget())
+    }
+
+    fn new(port: u16, budget: usize) -> Self {
+        Self { port, budget: budget.clamp(1, usize::from(u16::MAX - port).max(1)) }
+    }
+
+    /// The port of each core.
+    fn cores(self) -> impl Iterator<Item = u16> {
+        (1..=self.budget).filter_map(move |core| u16::try_from(core).ok().and_then(|core| self.port.checked_add(core)))
+    }
+
+    /// The cores a run takes: `cores`, at least one and at most the budget,
+    /// or the whole budget when unset.
+    pub(super) fn share(self, cores: Option<usize>) -> usize {
+        cores.map_or(self.budget, |cores| cores.clamp(1, self.budget))
+    }
+
+    /// The holder's line a run with `cores` serves: a share says how many cores it holds.
+    fn line(self, holder: &str, cores: usize) -> String {
+        if cores < self.budget { format!("{holder}, with {cores} of {} cores", self.budget) } else { holder.to_string() }
+    }
+
+    /// What a waiting run waits for: the lock, or a share of it.
+    fn wanted(self, cores: usize) -> String {
+        let port = self.port;
+        if cores < self.budget {
+            format!("{cores} of the {} cores of the machine's check lock (port {port})", self.budget)
+        } else {
+            format!("the machine's check lock (port {port})")
+        }
+    }
 }
 
 /// What a job's wait for the lock ended with.
@@ -82,22 +150,24 @@ pub(super) enum ForJob {
     Cancelled,
 }
 
-/// Take the lock for job `job_id` as `holder`, waiting while another run
-/// holds it; `progress` logs the wait and each step up in line. Cancelling
-/// the job ends the wait, also `lotar agent cancel` from another process.
-pub(super) fn for_job(job_id: &str, tasks_dir: &Path, holder: &str, progress: impl Fn(&str)) -> ForJob {
+/// Take `cores` of the lock (unset: all of it) for job `job_id` as
+/// `holder`, waiting while other runs hold too many; `progress` logs the
+/// wait and each step up in line. Cancelling the job ends the wait, also
+/// `lotar agent cancel` from another process.
+pub(super) fn for_job(job_id: &str, tasks_dir: &Path, cores: Option<usize>, holder: &str, progress: impl Fn(&str)) -> ForJob {
     if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
         return ForJob::HeldAbove;
     }
-    let port = port();
+    let ports = Ports::machine();
+    let cores = ports.share(cores);
     let mut held_by = String::new();
     let waiting = |wait: Waiting| {
         if let Waiting::Started { holder, .. } = &wait {
             held_by = holder.to_string();
         }
-        progress(&waiting_line(port, &wait));
+        progress(&waiting_line(ports, cores, &wait));
     };
-    match acquire(port, &queue_dir(port), holder, waiting, || super::wait_cancelled(job_id, tasks_dir)) {
+    match acquire(ports, cores, &queue_dir(ports.port), holder, waiting, || super::wait_cancelled(job_id, tasks_dir)) {
         Acquired::Held(lock) => {
             let waited = lock.waited.map(|waited| {
                 progress(&format!("Took the check lock after {}", duration_text(waited)));
@@ -105,41 +175,41 @@ pub(super) fn for_job(job_id: &str, tasks_dir: &Path, holder: &str, progress: im
             });
             ForJob::Held(lock, waited)
         }
-        Acquired::Unavailable(err) => ForJob::Unavailable(format!("port {port} can't be opened ({err})")),
+        Acquired::Unavailable(err) => ForJob::Unavailable(format!("port {} can't be opened ({err})", ports.port)),
         Acquired::Cancelled => ForJob::Cancelled,
     }
 }
 
 /// The line a waiting run logs when its wait starts or it moves up in line.
-fn waiting_line(port: u16, wait: &Waiting) -> String {
+fn waiting_line(ports: Ports, cores: usize, wait: &Waiting) -> String {
     match wait {
         Waiting::Started { holder, place } => {
             let place = place.map(|place| format!("; {} in line", in_line(place))).unwrap_or_default();
-            format!("Waiting for the machine's check lock (port {port}), held by {holder}{place}")
+            format!("Waiting for {}, held by {holder}{place}", ports.wanted(cores))
         }
         Waiting::Moved(place) => format!("Now {} in line for the machine's check lock", in_line(*place)),
     }
 }
 
-/// Run `command` under the lock and free it when the command ends
-/// (DEV-1077): a merge agent's check waits in line for the lock, runs with
-/// `HELD_ENV=1`, so the scripts it runs don't wait for it again, and lets
-/// the next run go once it ends. Under `HELD_ENV=1` it runs at once; where
-/// the port can't be opened it runs without the lock. `progress` hears the
-/// wait. The command's exit code (128 + the signal that ended it), or why
-/// it couldn't start.
-pub(super) fn run_command(command: &[String], progress: impl Fn(&str)) -> Result<i32, String> {
+/// Run `command` under `cores` of the lock (unset: all of it) and free it
+/// when the command ends (DEV-1077): a merge agent's check waits in line
+/// for the lock, runs with `HELD_ENV=1`, so the scripts it runs don't wait
+/// for it again, and lets the next run go once it ends. Under `HELD_ENV=1`
+/// it runs at once; where the port can't be opened it runs without the
+/// lock. `progress` hears the wait. The command's exit code (128 + the
+/// signal that ended it), or why it couldn't start.
+pub(super) fn run_command(command: &[String], cores: Option<usize>, progress: impl Fn(&str)) -> Result<i32, String> {
     if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
         return run_in(None, command);
     }
-    let port = port();
-    run_on(port, &queue_dir(port), command, progress)
+    let ports = Ports::machine();
+    run_on(ports, ports.share(cores), &queue_dir(ports.port), command, progress)
 }
 
-fn run_on(port: u16, queue: &Path, command: &[String], progress: impl Fn(&str)) -> Result<i32, String> {
+fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], progress: impl Fn(&str)) -> Result<i32, String> {
     let dir = std::env::current_dir().map(|dir| dir.display().to_string()).unwrap_or_default();
     let holder = format!("the check `{}` in {dir} (pid {}), since {}", command.join(" "), std::process::id(), jiff::Timestamp::now().strftime("%H:%M UTC"));
-    let lock = match acquire(port, queue, &holder, |wait| progress(&waiting_line(port, &wait)), || false) {
+    let lock = match acquire(ports, cores, queue, &holder, |wait| progress(&waiting_line(ports, cores, &wait)), || false) {
         Acquired::Held(lock) => {
             if let Some(waited) = lock.waited {
                 progress(&format!("Took the check lock after {}", duration_text(waited)));
@@ -147,7 +217,7 @@ fn run_on(port: u16, queue: &Path, command: &[String], progress: impl Fn(&str)) 
             Some(lock)
         }
         Acquired::Unavailable(err) => {
-            progress(&format!("Running without the machine's check lock: port {port} can't be opened ({err})"));
+            progress(&format!("Running without the machine's check lock: port {} can't be opened ({err})", ports.port));
             None
         }
         Acquired::Cancelled => return Err("the wait for the machine's check lock was cancelled".to_string()),
@@ -166,24 +236,25 @@ fn run_in(_lock: Option<CheckLock>, command: &[String]) -> Result<i32, String> {
     Ok(status.code().or(signal.map(|signal| 128 + signal)).unwrap_or(1))
 }
 
-/// Whom a merge job that started now would wait for at the lock (DEV-1076):
-/// its holder (`named`: the holder's line, else "another check run"), or
-/// the first run in its line; `None` when it is free and no run waits, or
-/// the lotar run that started this one holds it. It reads without joining
-/// the line, so a queue worker keeps a merge entry queued, holding no slot,
+/// Whom a merge job that takes `cores` of the lock (unset: all of it) and
+/// started now would wait for (DEV-1076): the holders of the cores it
+/// lacks (`named`: their lines, else "another check run"), or the first run
+/// in its line; `None` when its share is free and no run waits, or the
+/// lotar run that started this one holds it. It reads without joining the
+/// line, so a queue worker keeps a merge entry queued, holding no slot,
 /// until the job would take the lock at once.
-pub(super) fn taken_by(named: bool) -> Option<String> {
+pub(super) fn taken_by(cores: Option<usize>, named: bool) -> Option<String> {
     if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
         return None;
     }
-    let port = port();
-    taken_on(port, &queue_dir(port), named)
+    let ports = Ports::machine();
+    taken_on(ports, ports.share(cores), &queue_dir(ports.port), named)
 }
 
-fn taken_on(port: u16, queue: &Path, named: bool) -> Option<String> {
-    let addr = SocketAddr::from(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port));
-    if TcpStream::connect_timeout(&addr, HOLDER_TIMEOUT).is_ok() {
-        let holder = named.then(|| holder_of(addr)).flatten().unwrap_or_else(|| "another check run".to_string());
+fn taken_on(ports: Ports, cores: usize, queue: &Path, named: bool) -> Option<String> {
+    let answers = |port: u16| TcpStream::connect_timeout(&address(port), HOLDER_TIMEOUT).is_ok();
+    if answers(ports.port) || ports.cores().filter(|core| !answers(*core)).count() < cores {
+        let holder = named.then(|| holders(ports)).flatten().unwrap_or_else(|| "another check run".to_string());
         return Some(format!("held by {holder}"));
     }
     first_in_line(queue).map(|first| format!("{first} waits for it first"))
@@ -229,31 +300,39 @@ pub(super) enum Waiting<'a> {
     Moved(usize),
 }
 
-/// Take the lock on `port`, waiting while another run holds it. Waiters
-/// take it in the order they started waiting (DEV-1053): each joins the
-/// queue in `queue`, and only the first one tries the port. `waiting` hears
-/// the wait start and each step up in line; `cancelled` ends the wait.
-pub(super) fn acquire(port: u16, queue: &Path, holder: &str, mut waiting: impl FnMut(Waiting), mut cancelled: impl FnMut() -> bool) -> Acquired {
-    let addr = SocketAddrV4::new(Ipv4Addr::LOCALHOST, port);
+/// Take `cores` of the lock on `ports`, waiting while other runs hold too
+/// many. Waiters take it in the order they started waiting (DEV-1053):
+/// each joins the queue in `queue`, and only the first one tries to take
+/// its share, so smaller runs behind a large one never pass it. `waiting`
+/// hears the wait start and each step up in line; `cancelled` ends the wait.
+pub(super) fn acquire(
+    ports: Ports,
+    cores: usize,
+    queue: &Path,
+    holder: &str,
+    mut waiting: impl FnMut(Waiting),
+    mut cancelled: impl FnMut() -> bool,
+) -> Acquired {
+    let line = ports.line(holder, cores);
     let started = Instant::now();
-    let entry = Entry::join(queue, holder);
+    let entry = Entry::join(queue, &line);
     let (mut told, mut asked, mut last_place) = (false, false, None);
     loop {
-        // Without a queue (its folder can't be written) a run tries the port each time.
+        // Without a queue (its folder can't be written) a run tries the ports each time.
         let place = entry.as_ref().and_then(Entry::place);
         if place.is_none_or(|place| place <= 1) {
-            match TcpListener::bind(addr) {
-                Ok(listener) => {
+            match take(ports, cores) {
+                Take::Held(listeners) => {
                     let waited = told.then(|| started.elapsed());
-                    return Acquired::Held(serve(listener, format!("{holder}\n"), waited));
+                    return Acquired::Held(serve(listeners, format!("{line}\n"), waited));
                 }
-                Err(err) if err.kind() == ErrorKind::AddrInUse => {}
-                Err(err) => return Acquired::Unavailable(err.to_string()),
+                Take::Busy => {}
+                Take::Unavailable(err) => return Acquired::Unavailable(err),
             }
         }
         if !told {
             // A run behind others in line can look before the first one took the port (DEV-1057).
-            let named = holder_of(addr.into()).or_else(|| entry.as_ref().and_then(Entry::first_ahead));
+            let named = holders(ports).or_else(|| entry.as_ref().and_then(Entry::first_ahead));
             if named.is_none() && !asked {
                 // The holder may have let go since this run tried the port: try it again first.
                 asked = true;
@@ -273,6 +352,70 @@ pub(super) fn acquire(port: u16, queue: &Path, holder: &str, mut waiting: impl F
         }
         std::thread::sleep(RETRY);
     }
+}
+
+/// What a try to take a share ended with.
+enum Take {
+    Held(Vec<TcpListener>),
+    /// Other runs hold too many cores, or a run of an older lotar the whole lock.
+    Busy,
+    Unavailable(String),
+}
+
+/// Take `cores` of the budget at once, or none. A run with the whole budget
+/// holds `ports.port` too, so older lotar builds and scripts wait for it; a
+/// run with a share only checks that none of those holds it.
+fn take(ports: Ports, cores: usize) -> Take {
+    let mut held = Vec::new();
+    match bind(ports.port) {
+        Ok(Some(listener)) if cores >= ports.budget => held.push(listener),
+        Ok(Some(_)) => {}
+        Ok(None) => return Take::Busy,
+        Err(err) => return Take::Unavailable(err),
+    }
+    let mut taken = 0;
+    for core in ports.cores() {
+        if taken == cores {
+            break;
+        }
+        match bind(core) {
+            Ok(Some(listener)) => {
+                held.push(listener);
+                taken += 1;
+            }
+            Ok(None) => {}
+            Err(err) => return Take::Unavailable(err),
+        }
+    }
+    if taken == cores { Take::Held(held) } else { Take::Busy }
+}
+
+/// Listen on `port`: `None` when another run does.
+fn bind(port: u16) -> Result<Option<TcpListener>, String> {
+    match TcpListener::bind(address(port)) {
+        Ok(listener) => Ok(Some(listener)),
+        Err(err) if err.kind() == ErrorKind::AddrInUse => Ok(None),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+fn address(port: u16) -> SocketAddr {
+    SocketAddr::from(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port))
+}
+
+/// Who holds the lock: the line of a run that holds it all, else those of
+/// the runs that hold cores of it; `None` when none answers with a line.
+fn holders(ports: Ports) -> Option<String> {
+    if let Some(line) = holder_of(address(ports.port)) {
+        return Some(line);
+    }
+    let mut lines: Vec<String> = Vec::new();
+    for line in ports.cores().filter_map(|core| holder_of(address(core))) {
+        if !lines.contains(&line) {
+            lines.push(line);
+        }
+    }
+    (!lines.is_empty()).then(|| lines.join(" and "))
 }
 
 /// The machine's queue of runs waiting for the lock on `port`: a folder
@@ -355,25 +498,29 @@ impl Drop for Entry {
     }
 }
 
-/// Answer each connection with `line` until the lock is dropped.
-fn serve(listener: TcpListener, line: String, waited: Option<Duration>) -> CheckLock {
+/// Answer each connection on `listeners` with `line` until the lock is dropped.
+fn serve(listeners: Vec<TcpListener>, line: String, waited: Option<Duration>) -> CheckLock {
     let stop = Arc::new(AtomicBool::new(false));
-    if listener.set_nonblocking(true).is_err() {
-        return CheckLock { waited, stop, server: None, _listener: Some(listener) };
+    if listeners.iter().any(|listener| listener.set_nonblocking(true).is_err()) {
+        return CheckLock { waited, stop, server: None, _listeners: listeners };
     }
     let stopped = Arc::clone(&stop);
     let server = std::thread::spawn(move || {
         while !stopped.load(Ordering::Relaxed) {
-            match listener.accept() {
-                Ok((mut stream, _)) => {
+            let mut answered = false;
+            for listener in &listeners {
+                if let Ok((mut stream, _)) = listener.accept() {
                     let _ = stream.set_nonblocking(false);
                     let _ = stream.write_all(line.as_bytes());
+                    answered = true;
                 }
-                Err(_) => std::thread::sleep(Duration::from_millis(50)),
+            }
+            if !answered {
+                std::thread::sleep(Duration::from_millis(50));
             }
         }
     });
-    CheckLock { waited, stop, server: Some(server), _listener: None }
+    CheckLock { waited, stop, server: Some(server), _listeners: Vec::new() }
 }
 
 /// The holder's line, `None` when no run holds the port or it sends none (an older smoke run).
@@ -401,8 +548,27 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
 
-    fn free_port() -> u16 {
-        TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|listener| listener.local_addr()).map(|addr| addr.port()).expect("a free port")
+    /// The ports of a lock with `budget` cores (at most 7) that no run
+    /// holds: a block of 8 picked at random below the ephemeral range, so
+    /// tests in other processes and the OS's outgoing ports take others.
+    fn free_ports(budget: usize) -> Ports {
+        static PICKS: AtomicU32 = AtomicU32::new(0);
+        for _ in 0..100 {
+            let seed = SystemTime::now().duration_since(UNIX_EPOCH).map(|since| since.subsec_nanos()).unwrap_or_default()
+                ^ std::process::id().rotate_left(16)
+                ^ PICKS.fetch_add(0x9E37_79B9, Ordering::Relaxed);
+            let block = u16::try_from(seed.wrapping_mul(2_654_435_761) % 2_500).expect("a block");
+            let ports = Ports::new(20_000 + block * 8, budget);
+            if ports.cores().count() == budget && ports.cores().all(|core| TcpListener::bind(address(core)).is_ok()) {
+                return ports;
+            }
+        }
+        panic!("no {budget} free ports in a row");
+    }
+
+    /// The ports of a lock with one core, as before shares (DEV-1078).
+    fn free_port() -> Ports {
+        free_ports(1)
     }
 
     fn queue() -> tempfile::TempDir {
@@ -427,7 +593,9 @@ mod tests {
                 let (spans, waits, queue) = (Arc::clone(&spans), Arc::clone(&waits), queue.path().to_path_buf());
                 std::thread::spawn(move || {
                     let holder = format!("run {run} (pid 1)");
-                    let Acquired::Held(lock) = acquire(port, &queue, &holder, |wait| waits.lock().expect("waits").extend(started(&wait)), || false) else {
+                    let Acquired::Held(lock) =
+                        acquire(port, port.budget, &queue, &holder, |wait| waits.lock().expect("waits").extend(started(&wait)), || false)
+                    else {
                         panic!("run {run} didn't get the lock");
                     };
                     let start = Instant::now();
@@ -454,7 +622,7 @@ mod tests {
     #[test]
     fn three_waiters_take_the_lock_in_the_order_they_started_waiting() {
         let (port, queue) = (free_port(), queue());
-        let Acquired::Held(holder) = acquire(port, queue.path(), "holder", |_| {}, || false) else { panic!("the free lock") };
+        let Acquired::Held(holder) = acquire(port, port.budget, queue.path(), "holder", |_| {}, || false) else { panic!("the free lock") };
         let order = Arc::new(Mutex::new(Vec::<&str>::new()));
         let (places_tx, places) = std::sync::mpsc::channel::<(&str, Option<usize>)>();
         let mut waiters = Vec::new();
@@ -468,7 +636,7 @@ mod tests {
                     };
                     let _ = places_tx.send((name, place));
                 };
-                let Acquired::Held(lock) = acquire(port, &queue, name, tell, || false) else { panic!("{name} didn't get the lock") };
+                let Acquired::Held(lock) = acquire(port, port.budget, &queue, name, tell, || false) else { panic!("{name} didn't get the lock") };
                 order.lock().expect("order").push(name);
                 std::thread::sleep(Duration::from_millis(50));
                 drop(lock);
@@ -492,7 +660,7 @@ mod tests {
         let file = std::fs::File::options().write(true).open(&stale).expect("open");
         file.set_modified(SystemTime::now() - STALE * 2).expect("age it");
         let mut told = None;
-        let Acquired::Held(_lock) = acquire(port, queue.path(), "me", |wait| told = started(&wait), || false) else { panic!("the lock") };
+        let Acquired::Held(_lock) = acquire(port, port.budget, queue.path(), "me", |wait| told = started(&wait), || false) else { panic!("the lock") };
         assert_eq!(told, None, "the run didn't wait");
         assert!(!stale.exists(), "the stale entry is gone");
     }
@@ -500,21 +668,21 @@ mod tests {
     #[test]
     fn a_cancelled_wait_gives_up_and_a_dropped_lock_is_free_again() {
         let (port, queue) = (free_port(), queue());
-        let Acquired::Held(lock) = acquire(port, queue.path(), "first", |_| {}, || false) else { panic!("the free lock") };
+        let Acquired::Held(lock) = acquire(port, port.budget, queue.path(), "first", |_| {}, || false) else { panic!("the free lock") };
         assert_eq!(lock.waited, None);
         let mut told = None;
-        assert!(matches!(acquire(port, queue.path(), "second", |wait| told = started(&wait), || true), Acquired::Cancelled));
+        assert!(matches!(acquire(port, port.budget, queue.path(), "second", |wait| told = started(&wait), || true), Acquired::Cancelled));
         assert_eq!(told.as_deref(), Some("first"));
         assert!(!queue.path().exists(), "the cancelled run left the queue");
         drop(lock);
-        assert!(matches!(acquire(port, queue.path(), "third", |_| {}, || false), Acquired::Held(_)));
+        assert!(matches!(acquire(port, port.budget, queue.path(), "third", |_| {}, || false), Acquired::Held(_)));
     }
 
     #[test]
     fn a_run_without_a_queue_still_takes_the_lock() {
         let port = free_port();
         let file = tempfile::NamedTempFile::new().expect("a file where the queue folder would be");
-        assert!(matches!(acquire(port, file.path(), "me", |_| {}, || false), Acquired::Held(_)));
+        assert!(matches!(acquire(port, port.budget, file.path(), "me", |_| {}, || false), Acquired::Held(_)));
     }
 
     #[test]
@@ -522,34 +690,106 @@ mod tests {
         let (port, queue) = (free_port(), queue());
         std::fs::write(queue.path().join("000000000000001-0000000001-0000"), "run ahead (pid 1)").expect("entry ahead");
         let mut told = None;
-        assert!(matches!(acquire(port, queue.path(), "me", |wait| told = started(&wait), || true), Acquired::Cancelled));
+        assert!(matches!(acquire(port, port.budget, queue.path(), "me", |wait| told = started(&wait), || true), Acquired::Cancelled));
         assert_eq!(told.as_deref(), Some("run ahead (pid 1)"));
     }
 
+    /// An older lotar or script holds only the base port and sends no line:
+    /// a run with a share waits for it too (DEV-1078).
     #[test]
     fn a_holder_that_sends_no_line_is_another_check_run() {
-        let queue = queue();
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind");
-        let addr = listener.local_addr().expect("addr");
+        let (port, queue) = (free_ports(4), queue());
+        let _older = TcpListener::bind(address(port.port)).expect("bind");
         let mut told = None;
-        assert!(matches!(acquire(addr.port(), queue.path(), "me", |wait| told = started(&wait), || true), Acquired::Cancelled));
+        assert!(matches!(acquire(port, 1, queue.path(), "me", |wait| told = started(&wait), || true), Acquired::Cancelled));
         assert_eq!(told.as_deref(), Some("another check run"));
+    }
+
+    /// DEV-1078: two runs whose shares fit run side by side, and a run with
+    /// the whole budget waits for them while older lotar builds wait for it.
+    #[test]
+    fn two_small_runs_run_side_by_side() {
+        let (port, queue) = (free_ports(4), queue());
+        let Acquired::Held(first) = acquire(port, 2, queue.path(), "small one", |_| {}, || false) else { panic!("the first share") };
+        let mut told = None;
+        let Acquired::Held(second) = acquire(port, 2, queue.path(), "small two", |wait| told = started(&wait), || false) else { panic!("the second share") };
+        assert_eq!(told, None, "the second run didn't wait");
+        assert_eq!(first.waited, None);
+        assert_eq!(second.waited, None);
+        assert!(TcpStream::connect_timeout(&address(port.port), HOLDER_TIMEOUT).is_err(), "runs with a share leave the base port free");
+        let held = taken_on(port, 4, queue.path(), true).expect("the whole budget is taken");
+        assert!(held.contains("small one, with 2 of 4 cores") && held.contains("small two, with 2 of 4 cores"), "{held}");
+        assert_eq!(taken_on(port, 1, queue.path(), true).as_deref(), Some("held by small one, with 2 of 4 cores and small two, with 2 of 4 cores"));
+        drop(first);
+        assert_eq!(taken_on(port, 2, queue.path(), true), None, "two cores are free again");
+        drop(second);
+        let Acquired::Held(_whole) = acquire(port, 4, queue.path(), "whole", |_| {}, || false) else { panic!("the whole budget") };
+        assert!(TcpStream::connect_timeout(&address(port.port), HOLDER_TIMEOUT).is_ok(), "a run with the whole budget holds the base port");
+    }
+
+    /// DEV-1078: a large run that waits for cores goes before the small runs
+    /// that started waiting after it, though their shares would fit first.
+    #[test]
+    fn a_large_run_waits_and_then_goes_first() {
+        let (port, queue) = (free_ports(4), queue());
+        let Acquired::Held(small) = acquire(port, 2, queue.path(), "small holder", |_| {}, || false) else { panic!("the first share") };
+        let order = Arc::new(Mutex::new(Vec::<&str>::new()));
+        let (waits_tx, waits) = std::sync::mpsc::channel::<(&str, String)>();
+        let mut runs = Vec::new();
+        for (name, cores) in [("large", 4), ("small", 1)] {
+            let (order, queue, waits_tx) = (Arc::clone(&order), queue.path().to_path_buf(), waits_tx.clone());
+            runs.push(std::thread::spawn(move || {
+                let tell = |wait: Waiting| {
+                    if let Some(holder) = started(&wait) {
+                        let _ = waits_tx.send((name, holder));
+                    }
+                };
+                let Acquired::Held(lock) = acquire(port, cores, &queue, name, tell, || false) else { panic!("{name} didn't get the lock") };
+                order.lock().expect("order").push(name);
+                std::thread::sleep(Duration::from_millis(100));
+                drop(lock);
+            }));
+            let (waiter, holder) = waits.recv_timeout(Duration::from_secs(5)).expect("the run waits");
+            assert_eq!(waiter, name);
+            assert_eq!(holder, "small holder, with 2 of 4 cores", "{name} names the holder");
+        }
+        // The small run's core is free all along: it waits only for the large run ahead of it.
+        std::thread::sleep(Duration::from_millis(1200));
+        assert!(order.lock().expect("order").is_empty(), "nobody passed the large run");
+        drop(small);
+        for run in runs {
+            run.join().expect("run");
+        }
+        assert_eq!(*order.lock().expect("order"), ["large", "small"]);
+    }
+
+    #[test]
+    fn a_share_is_one_core_to_the_whole_budget() {
+        let ports = Ports::new(40_000, 8);
+        assert_eq!(ports.share(None), 8);
+        assert_eq!(ports.share(Some(0)), 1);
+        assert_eq!(ports.share(Some(3)), 3);
+        assert_eq!(ports.share(Some(20)), 8);
+        assert_eq!(ports.cores().collect::<Vec<_>>(), (40_001..=40_008).collect::<Vec<_>>());
+        assert_eq!(Ports::new(u16::MAX - 2, 8).cores().count(), 2, "no core port past the last port");
     }
 
     #[test]
     fn a_free_lock_with_no_line_is_taken_by_nobody_a_holder_or_a_waiter_is_named() {
         let (port, queue) = (free_port(), queue());
-        assert_eq!(taken_on(port, queue.path(), true), None, "free, nobody waits");
+        assert_eq!(taken_on(port, port.budget, queue.path(), true), None, "free, nobody waits");
         let stale = queue.path().join("000000000000001-0000000001-0000");
         std::fs::write(&stale, "a run that ended").expect("stale entry");
         std::fs::File::options().write(true).open(&stale).expect("open").set_modified(SystemTime::now() - STALE * 2).expect("age it");
         std::fs::write(queue.path().join("000000000000002-0000000001-0000"), "DEV-1's merge checks (pid 1)").expect("waiter");
         std::fs::write(queue.path().join("000000000000003-0000000001-0000"), "DEV-2's merge checks (pid 2)").expect("waiter");
-        assert_eq!(taken_on(port, queue.path(), true).as_deref(), Some("DEV-1's merge checks (pid 1) waits for it first"));
+        assert_eq!(taken_on(port, port.budget, queue.path(), true).as_deref(), Some("DEV-1's merge checks (pid 1) waits for it first"));
         assert!(stale.exists(), "a reading leaves the line as it is");
-        let Acquired::Held(lock) = acquire(port, &queue.path().join("own"), "DEV-3's merge checks (pid 3)", |_| {}, || false) else { panic!("the free lock") };
-        assert_eq!(taken_on(port, queue.path(), true).as_deref(), Some("held by DEV-3's merge checks (pid 3)"));
-        assert_eq!(taken_on(port, queue.path(), false).as_deref(), Some("held by another check run"), "unnamed: no wait for the holder's line");
+        let Acquired::Held(lock) = acquire(port, port.budget, &queue.path().join("own"), "DEV-3's merge checks (pid 3)", |_| {}, || false) else {
+            panic!("the free lock")
+        };
+        assert_eq!(taken_on(port, port.budget, queue.path(), true).as_deref(), Some("held by DEV-3's merge checks (pid 3)"));
+        assert_eq!(taken_on(port, port.budget, queue.path(), false).as_deref(), Some("held by another check run"), "unnamed: no wait for the holder's line");
         drop(lock);
     }
 
@@ -558,7 +798,9 @@ mod tests {
     #[test]
     fn a_check_waits_for_the_lock_runs_in_it_and_frees_it() {
         let (port, queue) = (free_port(), queue());
-        let Acquired::Held(other) = acquire(port, queue.path(), "OTHER-1's merge checks (pid 1)", |_| {}, || false) else { panic!("the free lock") };
+        let Acquired::Held(other) = acquire(port, port.budget, queue.path(), "OTHER-1's merge checks (pid 1)", |_| {}, || false) else {
+            panic!("the free lock")
+        };
         let out = tempfile::tempdir().expect("out");
         let file = out.path().join("held");
         let script = format!("echo held=${HELD_ENV} > '{}'; exit 3", file.display());
@@ -566,7 +808,7 @@ mod tests {
         let lines = Arc::new(Mutex::new(Vec::<String>::new()));
         let check = {
             let (queue, lines) = (queue.path().to_path_buf(), Arc::clone(&lines));
-            std::thread::spawn(move || run_on(port, &queue, &command, |line| lines.lock().expect("lines").push(line.to_string())))
+            std::thread::spawn(move || run_on(port, port.budget, &queue, &command, |line| lines.lock().expect("lines").push(line.to_string())))
         };
         let deadline = Instant::now() + Duration::from_secs(10);
         while lines.lock().expect("lines").is_empty() {
@@ -579,7 +821,7 @@ mod tests {
         assert_eq!(check.join().expect("check"), Ok(3), "the check's exit code");
         assert_eq!(std::fs::read_to_string(&file).expect("the check ran"), "held=1\n");
         assert!(lines.lock().expect("lines").iter().any(|line| line.starts_with("Took the check lock after")), "{lines:?}");
-        assert!(matches!(acquire(port, queue.path(), "next", |_| {}, || true), Acquired::Held(_)), "the check freed the lock");
+        assert!(matches!(acquire(port, port.budget, queue.path(), "next", |_| {}, || true), Acquired::Held(_)), "the check freed the lock");
     }
 
     #[test]

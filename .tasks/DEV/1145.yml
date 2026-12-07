@@ -5,12 +5,14 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T10:47:21.782337+00:00
-modified: 2026-12-07T14:01:18.702449+00:00
+modified: 2026-12-07T14:17:43.442737+00:00
 relationships:
   depends_on:
   - DEV-1029
   blocks:
   - DEV-1030
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65
 description: |-
   Split from DEV-1029, which made writes, jobs and automation work in every folder a `lotar serve` hub serves (commit `92c275e13`). Its queue and two checks remain.
 
@@ -41,3 +43,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T14:17:43.442737+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65

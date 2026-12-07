@@ -5,12 +5,13 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T10:00:37.921342+00:00
-modified: 2026-12-07T13:54:21.543286+00:00
+modified: 2026-12-07T14:13:42.425738+00:00
 relationships:
   related:
   - DEV-182
   - DEV-1131
   - DEV-898
+  - DEV-1141
 comments:
 - date: 2026-12-07T11:59:40.382824+00:00
   author: claude
@@ -60,11 +61,37 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47817991895'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T14:13:02.361806+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `6ae3f86d3` on main.
+
+    - The earlier CI failure was cargo-deny's yanked `pin-project-lite 0.2.18`; main already moved to 0.2.19 (DEV-1141 era), so a rebase onto `a98731afd` fixed it, no change of mine.
+    - CI on the rebased `dbff21bef` passed: https://github.com/localtaskrepo/lotar/actions/runs/47836201441; `merge/DEV-1143` deleted after.
+    - `npm ci` ran in the worktree; the main checkout's `.tasks` changes were amended into the commit (hash `6ae3f86d3`), then `git push` to `origin/main`.
+    - No rules or config changed, so no `lotar trust` needed.
+    - Ticket check rerun: `DEV-182/debug/.fingerprint` still missing, 713 `debug/build/*/*/fingerprint` folders; the merged code now detects these. Actual removal waits for the gate's first cleanup on a lotar build that has this commit.
+  report:
+    commits:
+    - hash: 6ae3f86d3
+      what: disk gate reads cargo 1.100's build/<pkg>/<hash>/fingerprint layout
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47836201441 on dbff21bef
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47836201441 on dbff21bef
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47836201441 on dbff21bef
+    next: After the next lotar install, check that the disk gate removes idle builds such as /Volumes/Builds/jobs/lotar/DEV-182 under clean_below_gb
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf995a4a26c58f32415c651b53e9282049f5e2c0dc3c215d7eb705d239eb1fac
 description: 'Found 2026-12-07 in standards STD-706: cargo 1.100.1 keeps fingerprints under target/debug/build/<pkg>/<hash>/fingerprint; no build on /Volumes/Builds has target/debug/.fingerprint any more (every jobs/lotar/DEV-*, jobs/staff/STAF-*, main/*). crates/lotar-agent/src/services/disk_gate.rs cargo_profiles() detects a profile by .fingerprint, so the disk gate and agent.disk_gate.clean_below_gb (STD-677) remove nothing: /Volumes/Builds/jobs/lotar/DEV-182 and 22 other lotar job builds (8-12 GB each, CoW-shared) and 9 staff job builds (~29 GB each) remain. Check: ls -d /Volumes/Builds/jobs/lotar/DEV-182/debug/.fingerprint (missing) vs ls /Volumes/Builds/jobs/lotar/DEV-182/debug/build/*/*/fingerprint. Done when cargo_profiles also recognises the new layout (a profile folder with build/*/*/fingerprint; last_work also reads it), with a test for both layouts, and an idle job''s build is removed under the clean_below_gb floor.'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: disk-gate:cargo-build-dir-layout
 history:
@@ -121,3 +148,14 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-07T14:13:11.502665+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1141"]}'
+- at: 2026-12-07T14:13:42.425738+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

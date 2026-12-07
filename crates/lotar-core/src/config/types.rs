@@ -532,6 +532,11 @@ pub struct AgentMergeConfig {
     /// DEV-1079): without it, or when GitHub can't be used, they run here.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub ci: Option<AgentMergeCiConfig>,
+    /// The cores of the machine's check lock the checks take (lotar
+    /// DEV-1078): runs whose shares fit run side by side. Unset: all of
+    /// them, one check run at a time.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub check_cores: Option<usize>,
 }
 
 /// `agent.merge.ci`: the merge pushes the rebased branch to

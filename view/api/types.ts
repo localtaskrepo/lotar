@@ -1437,6 +1437,8 @@ export interface AgentMergeConfig {
     push?: boolean
     finding_check?: string | null
     ci?: AgentMergeCiConfig | null
+    /** The cores of the machine's check lock the checks take (DEV-1078); absent: all of them. */
+    check_cores?: number | null
 }
 
 /** `agent.merge.ci` (DEV-1079): the merge's checks run on GitHub Actions from a temporary `merge/<ticket>` branch. */

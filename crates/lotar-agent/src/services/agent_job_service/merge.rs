@@ -742,7 +742,8 @@ impl Merge<'_> {
         Ok(())
     }
 
-    /// Take the machine's check lock for this round's checks (DEV-784);
+    /// Take the machine's check lock for this round's checks (DEV-784),
+    /// `agent.merge.check_cores` of it (DEV-1078);
     /// whether the checks' own scripts are to be told it is held. Under a
     /// run that holds it already (`LOTAR_CHECK_LOCK_HELD=1`) the checks run
     /// in it; when the port can't be opened, without it. The merge comment
@@ -755,7 +756,7 @@ impl Merge<'_> {
             std::process::id(),
             jiff::Timestamp::now().strftime("%H:%M UTC")
         );
-        match check_lock::for_job(self.job_id, self.tasks_dir, &holder, |line| self.progress(line)) {
+        match check_lock::for_job(self.job_id, self.tasks_dir, self.settings.check_cores, &holder, |line| self.progress(line)) {
             check_lock::ForJob::Held(lock, waited) => {
                 if let Some((held_by, waited)) = waited {
                     self.done.push(format!("Waited {} for the machine's check lock, held by {held_by}", check_lock::duration_text(waited)));
