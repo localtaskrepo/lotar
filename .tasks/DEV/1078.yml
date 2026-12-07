@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T19:30:19.343399+00:00
-modified: 2026-12-07T14:13:37.689314+00:00
+modified: 2026-12-07T15:01:59.839282+00:00
 relationships:
   depends_on:
   - DEV-1077
@@ -17,6 +17,7 @@ relationships:
   - standards:STD-696
   - DEV-1137
   - DEV-1131
+  - DEV-1141
 comments:
 - date: 2026-12-05T19:30:55.550250+00:00
   author: automation
@@ -213,6 +214,31 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47813991919'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T15:01:20.149565+00:00
+  author: claude
+  text: |-
+    Merged into main as `ba2915174` and pushed.
+
+    - The earlier CI failure was cargo-deny, not this work: serde_json advisories RUSTSEC-2026-0649/0650. Main had already fixed them in DEV-1141.
+    - Rebased onto main `6ae3f86d3` with no conflicts. Then `npm ci` passed.
+    - CI on `merge/DEV-1078` passed every job: [run 47839981554](https://github.com/localtaskrepo/lotar/actions/runs/47839981554). That includes Security Audit, Rust Quality Checks, UI Unit Tests and Smoke Tests. The branch is deleted.
+    - `git merge --ff-only`, then amended the pending `.tasks` changes into the commit, as the merge steps say.
+    - No rule or config changes, so `lotar trust` wasn't needed.
+    - Pushed `6ae3f86d3..ba2915174` with the pre-push hook. Only this commit was unpushed. The InProgress tickets run in their own worktrees.
+  report:
+    commits:
+    - hash: ba2915174
+      what: DEV-1078 check lock sized by cost, rebased onto main 6ae3f86d3
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47839981554 on 33b30ec3f (same tree as ba2915174 plus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47839981554 on 33b30ec3f
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47839981554 on 33b30ec3f
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06f7d77701a1540ce8f0fac72c13a72bb533244d34164a397babdb54e01b7874
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab00c9835aef33dc98f7b1ebb4fb6f2e384b88d48839b1579315211b680981d8e
@@ -223,7 +249,7 @@ description: |-
 
   Done when: the lock is a budget of the machine's cores (default its core count) and each repo's merge checks take a share set in its config (for example agent.merge.check_cores, default the whole budget, so nothing changes until a repo sets it); runs that fit run side by side, in DEV-1053's order, without one waiting run being passed forever by smaller ones. A job on an agent host runs its checks under that host's own lock. scripts/check-lock.mjs and the docs follow. Tests cover two small runs side by side and a large run that waits and then goes first. Then set the shares in standards configs (lotar's own large, staff's and others' small).
 tags:
-- retry-fix
+- live-pending
 history:
 - at: 2026-12-05T19:30:21.090605+00:00
   actor: claude
@@ -386,3 +412,14 @@ history:
   - field: tags
     old: retry-fix, review-passed
     new: retry-fix
+- at: 2026-12-07T15:01:28.012147+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1141"]}'
+- at: 2026-12-07T15:01:59.839282+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: retry-fix
+    new: live-pending

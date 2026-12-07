@@ -1,16 +1,76 @@
 title: 'Single instance, step 2b: one queue for every served folder, unblocked across folders, merge in a served repo'
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-07T10:47:21.782337+00:00
-modified: 2026-12-07T14:17:43.442737+00:00
+modified: 2026-12-07T14:53:04.491866+00:00
 relationships:
   depends_on:
   - DEV-1029
   blocks:
   - DEV-1030
+comments:
+- date: 2026-12-07T14:51:50.719971+00:00
+  author: claude
+  text: |-
+    Done except the shared queue: `unblocked` across folders, served-repo merge, smoke and docs are in `b4efbd87c`.
+
+    - **unblocked across folders:** closing a ticket through the hub now fires `unblocked` on dependents in the other served folders (`depends_on: [second:SECOND-1]`), with their own rules. `crates/lotar-agent/src/services/instance.rs` records the served folders; `fire_unblocked_dependents` checks them. Test: `hub_fires_unblocked_for_a_prerequisite_in_another_served_folder`.
+    - **Merge:** already worked. A new test, `hub_merge_lands_in_the_served_folders_repository`, shows it lands in the served repo, amends its pending `.tasks` change, pushes, and leaves the primary repo alone.
+    - **Smoke:** `runs a job on a served folder's ticket in its repository` in `smoke/tests/ui.hub.smoke.spec.ts`.
+    - **Docs:** `serve.md` (Hub), `automation.md` (When prerequisites are done), `agent.md` (lotar's own merge).
+    - **Not done:** one queue with one limit for every served folder. It needs your decision below.
+  report:
+    commits:
+    - hash: b4efbd87c
+      what: unblocked across served folders, merge test in a served repo, hub job smoke, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/hub_|unblock|prerequisite/)'
+      result: passed
+      reason: 33 tests
+    - command: vitest smoke/tests/ui.hub.smoke.spec.ts
+      result: passed
+      reason: 3 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Owner picks where the shared queue runs (question below), then build the queue part
+- date: 2026-12-07T14:51:58.137963+00:00
+  author: claude
+  text: |-
+    Background for the queue question:
+
+    - Today each served folder has its own worker process (`lotar agent worker`), with its own limit. The server only starts them.
+    - One queue with one limit means one place runs every served folder's queue. The plan was the server itself.
+    - The catch: when lotar's binary is replaced, the server cancels the jobs it runs and exits (`shutdown_jobs`). Queue jobs in the server would be cancelled on every upgrade. Workers survive that today; their jobs hand over.
+    - **A:** on upgrade the server starts no new jobs and exits once its running jobs end. Upgrades wait for long jobs.
+    - **B:** the server exits at once without cancelling. The new server takes over the orphans: session jobs resume, command jobs fail.
+    - **C:** one worker process for all served folders. The server starts it; it holds every folder's lock and one limit, and it survives server restarts. This is closest to today.
+- date: 2026-12-07T14:51:58.482632+00:00
+  author: claude
+  text: |-
+    Where should one queue for all served folders run, given server upgrades cancel the server's own jobs?
+
+    Options:
+    - C: One worker process for all folders, started by the server (recommended)
+    - A: In the server; upgrades wait for running jobs
+    - B: In the server; upgrades exit and the new server takes over jobs
+  question:
+    options:
+    - key: C
+      label: One worker process for all folders, started by the server
+    - key: A
+      label: In the server; upgrades wait for running jobs
+    - key: B
+      label: In the server; upgrades exit and the new server takes over jobs
+    recommended: C
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65
 description: |-
@@ -48,3 +108,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65
+- at: 2026-12-07T14:53:04.491866+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

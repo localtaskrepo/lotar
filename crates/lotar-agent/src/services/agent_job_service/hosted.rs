@@ -1429,6 +1429,7 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
     /// `release` file there says the loss reaches lotar.
     const FAKE_ACP_AGENT: &str = r#"#!/bin/sh
 printf 'runs in %s\n' "$PWD" >> "$FAKE_LOG"
+[ -n "$FAKE_SLOW_START" ] && sleep "$FAKE_SLOW_START"
 respond() { printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$1" "$2"; }
 while IFS= read -r line; do
   id=$(printf '%s' "$line" | sed -nE 's/.*"id":("[^"]*"|[0-9]+).*/\1/p')
@@ -2052,13 +2053,14 @@ done
     /// DEV-936: a headless job on dyson cancelled while the takeover resumes
     /// its session gets no turn; its commits come back, its slot frees, and
     /// what it left uncommitted stays in dyson's worktree, which is kept.
+    /// Its agent starts slowly, so the cancel stops the resume (DEV-1146).
     #[test]
     fn a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host() {
         use crate::config::types::AgentRunnerKind;
         use crate::services::agent_job_service::{AgentJobStatus, JOB_REGISTRY, resume_session_to_end};
         let fixture = fixture();
         let job_id = "job-dev936-cancelled";
-        let (tasks_dir, name, profile) = headless_job_to_take_over(&fixture, job_id, &[]);
+        let (tasks_dir, name, profile) = headless_job_to_take_over(&fixture, job_id, &[("FAKE_SLOW_START", "1")]);
         JOB_REGISTRY.lock().expect("registry").jobs.get_mut(job_id).expect("job").record.status = AgentJobStatus::Cancelled;
 
         resume_session_to_end(
@@ -2075,7 +2077,7 @@ done
         );
 
         let agent_log = std::fs::read_to_string(fixture.root.join("agent.log")).expect("agent log");
-        assert!(agent_log.contains("session/resume") && !agent_log.contains("session/prompt"), "its session resumed, the agent got no turn: {agent_log}");
+        assert!(!agent_log.contains("session/prompt"), "the agent got no turn: {agent_log}");
         let worktree = fixture.root.join("mac/wt");
         assert!(worktree.join("work.txt").is_file(), "its commits came back: {:?}", progress(job_id));
         assert!(run_git(&worktree, &["cat-file", "commit", "HEAD"]).contains("gpgsig"), "signed here");

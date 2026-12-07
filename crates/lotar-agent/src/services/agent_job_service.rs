@@ -3329,6 +3329,14 @@ fn resume_session_to_end(
     })();
     let session = match session {
         Ok(session) => session,
+        // Cancelled while it resumed (DEV-1146): as when cancelled once it
+        // resumed, below; what it left uncommitted stays on its host.
+        Err(_) if should_stop_job(job_id) => {
+            if let Some(hosted) = on_host {
+                finish_on_host(job_id, ticket_id, hosted, RunEnd::Stopped, name);
+            }
+            return;
+        }
         Err(err) => {
             let mut message = format!("{why}, and its session {name} could not be resumed: {err}");
             // A t3 thread may still run in T3 Code, unless its host cut it

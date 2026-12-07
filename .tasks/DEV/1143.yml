@@ -1,17 +1,17 @@
 title: disk gate finds no cargo build profile since cargo 1.100's build-dir layout, so idle job builds are never removed
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T10:00:37.921342+00:00
-modified: 2026-12-07T14:13:42.425738+00:00
+modified: 2026-12-07T14:33:26.895368+00:00
 relationships:
   related:
   - DEV-182
   - DEV-1131
   - DEV-898
   - DEV-1141
+  - DEV-1132
 comments:
 - date: 2026-12-07T11:59:40.382824+00:00
   author: claude
@@ -86,12 +86,23 @@ comments:
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47836201441 on dbff21bef
     next: After the next lotar install, check that the disk gate removes idle builds such as /Volumes/Builds/jobs/lotar/DEV-182 under clean_below_gb
+- date: 2026-12-07T14:31:45.712846+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 6ae3f86d3f3c65c1ba129a63684f093ca00d3f60
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf995a4a26c58f32415c651b53e9282049f5e2c0dc3c215d7eb705d239eb1fac
+releases:
+- 25
 description: 'Found 2026-12-07 in standards STD-706: cargo 1.100.1 keeps fingerprints under target/debug/build/<pkg>/<hash>/fingerprint; no build on /Volumes/Builds has target/debug/.fingerprint any more (every jobs/lotar/DEV-*, jobs/staff/STAF-*, main/*). crates/lotar-agent/src/services/disk_gate.rs cargo_profiles() detects a profile by .fingerprint, so the disk gate and agent.disk_gate.clean_below_gb (STD-677) remove nothing: /Volumes/Builds/jobs/lotar/DEV-182 and 22 other lotar job builds (8-12 GB each, CoW-shared) and 9 staff job builds (~29 GB each) remain. Check: ls -d /Volumes/Builds/jobs/lotar/DEV-182/debug/.fingerprint (missing) vs ls /Volumes/Builds/jobs/lotar/DEV-182/debug/build/*/*/fingerprint. Done when cargo_profiles also recognises the new layout (a profile folder with build/*/*/fingerprint; last_work also reads it), with a test for both layouts, and an idle job''s build is removed under the clean_below_gb floor.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: disk-gate:cargo-build-dir-layout
 history:
@@ -159,3 +170,30 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-07T14:31:36.765801+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T14:31:56.447715+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T14:32:12.706908+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T14:33:24.663526+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T14:33:26.895368+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
