@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-02T21:39:05.864600+00:00
-modified: 2026-12-07T07:50:15.501755+00:00
+modified: 2026-12-07T08:40:18.196250+00:00
 relationships:
   depends_on:
   - DEV-997
@@ -30,6 +30,7 @@ comments:
     next: After DEV-997 lands, implement and test queue events with its per-folder watcher
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab377f4063bcbaeded2b1f377c03cb84fe423871c4b8c951c542c769c549df465
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c2925d8f7d593dc7f39860c0884a5a81c187c35e3ca537cea3ee3604912f6a9
 description: |-
   Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner picked "Add to DEV-997 (Recommended)", including tickets for gaps the overview found in the API.
 
@@ -125,3 +126,8 @@ history:
   - field: tags
     old: agent, backend, waits
     new: agent, backend
+- at: 2026-12-07T08:40:18.196250+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c2925d8f7d593dc7f39860c0884a5a81c187c35e3ca537cea3ee3604912f6a9

@@ -5,7 +5,8 @@
 //! Under the floor, or under `agent.disk_gate.clean_below_gb` when that is
 //! higher (DEV-1083), the queue worker first removes the cargo build
 //! profiles of idle job worktrees, oldest first, until there is room again
-//! ([`clean`]). It never removes a worktree or anything but build output,
+//! ([`clean`]), then, still short, the `incremental` caches of the other
+//! job worktrees with no running job (DEV-1131). It never removes a worktree or anything but build output,
 //! and it runs outside the job registry's lock: [`check`] only reads free
 //! space.
 //!
@@ -183,7 +184,8 @@ pub fn check(tasks_dir: &Path) -> Option<DiskHold> {
 
 /// Under the cleanup threshold (the floor or `clean_below_gb`, whichever is
 /// higher), remove the cargo build profiles of idle job worktrees, oldest
-/// first, until free space is back over it; at most every 10 min.
+/// first, then the incremental caches of recent ones with no running job,
+/// until free space is back over it; at most every 10 min.
 /// The queue worker calls it before it reads the gate, outside any lock: it
 /// may remove many GB. The next [`check`] reads free space again.
 pub fn clean(tasks_dir: &Path) {
@@ -323,7 +325,10 @@ fn running_branches(tasks_dir: &Path, prefix: &str) -> HashSet<String> {
 
 /// Remove the cargo build profiles of job worktrees whose ticket has no
 /// running job and in which nothing was built or committed for `idle`,
-/// oldest first, until `enough` says there is room. Returns what it removed.
+/// oldest first, until `enough` says there is room. Still short (on a busy
+/// day every build is recent, DEV-1131), remove the profiles' `incremental`
+/// caches of the other worktrees with no running job, oldest first: cargo
+/// rebuilds them, a little slower. Returns what it removed.
 fn clean_idle_builds(
     repo_root: &Path,
     prefix: &str,
@@ -335,7 +340,7 @@ fn clean_idle_builds(
     let Ok(worktrees) = jobs::agent_worktrees(repo_root, prefix) else {
         return Vec::new();
     };
-    let mut idle_builds: Vec<(SystemTime, PathBuf, Vec<String>)> = worktrees
+    let mut builds: Vec<(SystemTime, PathBuf, Vec<String>)> = worktrees
         .into_iter()
         .filter(|worktree| !running.contains(&worktree.ticket_branch))
         .filter_map(|worktree| {
@@ -344,20 +349,42 @@ fn clean_idle_builds(
             if profiles.is_empty() {
                 return None;
             }
-            let last = last_work(&worktree.path, &target, &profiles);
-            now.duration_since(last).is_ok_and(|since| since >= idle).then_some((last, target, profiles))
+            Some((last_work(&worktree.path, &target, &profiles), target, profiles))
         })
         .collect();
-    idle_builds.sort_by_key(|(last, _, _)| *last);
+    builds.sort_by_key(|(last, _, _)| *last);
+    let (idle_builds, recent_builds): (Vec<_>, Vec<_>) =
+        builds.into_iter().partition(|(last, _, _)| now.duration_since(*last).is_ok_and(|since| since >= idle));
     let mut removed = Vec::new();
     for (_, target, profiles) in idle_builds {
         if enough() {
-            break;
+            return removed;
         }
         let gone: Vec<String> = profiles.into_iter().filter(|profile| std::fs::remove_dir_all(target.join(profile)).is_ok()).collect();
         if !gone.is_empty() {
             removed.push(format!("removed the cargo build profiles {} from {}", gone.join(", "), target.display()));
         }
+    }
+    for (_, target, profiles) in recent_builds {
+        if enough() {
+            break;
+        }
+        let gone: Vec<String> = profiles.into_iter().filter(|profile| remove_incremental(&target.join(profile))).collect();
+        if !gone.is_empty() {
+            removed.push(format!("removed the incremental caches of {} from {}", gone.join(", "), target.display()));
+        }
+    }
+    removed
+}
+
+/// Remove a profile's `incremental` cache and set the profile folder's
+/// modified time back: [`last_work`] counts it, and a removal that looked
+/// like a build would spare the profile for another `idle_hours`.
+fn remove_incremental(profile: &Path) -> bool {
+    let modified = std::fs::metadata(profile).and_then(|meta| meta.modified()).ok();
+    let removed = std::fs::remove_dir_all(profile.join("incremental")).is_ok();
+    if let Some(modified) = modified {
+        let _ = std::fs::File::open(profile).and_then(|dir| dir.set_modified(modified));
     }
     removed
 }
@@ -729,10 +756,11 @@ mod tests {
         let path = repo.parent().unwrap().join(ticket);
         git(repo, &["worktree", "add", "-q", "-b", &format!("agent/{ticket}"), path.to_str().unwrap()]);
         for profile in ["debug", "aarch64-apple-darwin/release"] {
-            for sub in [".fingerprint", "deps"] {
+            for sub in [".fingerprint", "deps", "incremental/lotar-1"] {
                 std::fs::create_dir_all(path.join("target").join(profile).join(sub)).unwrap();
             }
             std::fs::write(path.join("target").join(profile).join("deps/liblotar.rlib"), "build").unwrap();
+            std::fs::write(path.join("target").join(profile).join("incremental/lotar-1/query-cache.bin"), "cache").unwrap();
         }
         std::fs::write(path.join("notes.txt"), "uncommitted work").unwrap();
         let then = SystemTime::now() - age;
@@ -740,7 +768,7 @@ mod tests {
         let mut paths = vec![path.clone(), git_dir.join("index"), git_dir.join("HEAD"), git_dir.join("logs/HEAD")];
         for profile in ["debug", "aarch64-apple-darwin/release"] {
             let dir = path.join("target").join(profile);
-            paths.extend([dir.join(".fingerprint"), dir.join("deps"), dir.clone()]);
+            paths.extend([dir.join(".fingerprint"), dir.join("deps"), dir.join("incremental/lotar-1"), dir.join("incremental"), dir.clone()]);
         }
         for path in paths.iter().filter(|path| path.exists()) {
             std::fs::File::open(path).unwrap().set_modified(then).unwrap();
@@ -772,13 +800,24 @@ mod tests {
         assert!(removed[0].contains("aarch64-apple-darwin/release, debug"), "{removed:?}");
         assert!(!oldest.join("target/debug").exists() && !oldest.join("target/aarch64-apple-darwin/release").exists());
         assert!(older.join("target/debug/deps/liblotar.rlib").exists());
+        assert!(recent.join("target/debug/incremental").exists(), "with room after the idle builds, recent caches stay");
+        let recent_profiles = cargo_profiles(&recent.join("target"));
+        let recent_work = last_work(&recent, &recent.join("target"), &recent_profiles);
 
-        // Never enough: every idle build goes, the running and the recent one stay.
+        // Never enough: every idle build goes, then the incremental caches of
+        // recent builds with no running job (DEV-1131); the running one stays.
         let removed = clean_idle_builds(&repo, "agent/", &running_branches, hours(6), SystemTime::now(), || false);
-        assert_eq!(removed.len(), 1, "{removed:?}");
+        assert_eq!(removed.len(), 2, "{removed:?}");
         assert!(!older.join("target/debug").exists());
-        assert!(running.join("target/debug/deps/liblotar.rlib").exists(), "a worktree with a running job stays untouched");
-        assert!(recent.join("target/debug/deps/liblotar.rlib").exists(), "a build from an hour ago stays");
+        assert!(removed[1].contains("incremental caches of aarch64-apple-darwin/release, debug"), "{removed:?}");
+        assert!(running.join("target/debug/incremental/lotar-1/query-cache.bin").exists(), "a worktree with a running job stays untouched");
+        assert!(recent.join("target/debug/deps/liblotar.rlib").exists(), "a build from an hour ago keeps its profiles");
+        assert!(!recent.join("target/debug/incremental").exists() && !recent.join("target/aarch64-apple-darwin/release/incremental").exists());
+        assert_eq!(
+            last_work(&recent, &recent.join("target"), &recent_profiles),
+            recent_work,
+            "removing a cache doesn't make the build look newer, so it still goes once idle"
+        );
         // The worktrees and their uncommitted work stay.
         for worktree in [&running, &oldest, &older, &recent] {
             assert_eq!(std::fs::read_to_string(worktree.join("notes.txt")).unwrap(), "uncommitted work");

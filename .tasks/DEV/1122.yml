@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:58:21.317146+00:00
-modified: 2026-12-07T07:05:39.186209+00:00
+modified: 2026-12-07T08:39:31.519331+00:00
 relationships:
   depends_on:
   - DEV-1059
   related:
   - DEV-1134
+  - DEV-1136
 comments:
 - date: 2026-12-07T06:45:12.178127+00:00
   author: claude
@@ -56,6 +57,9 @@ comments:
     - Not run: Rust checks (no Rust changed), full `npm test` and smoke (the merge runs them).
     - The test doesn't mount `/` itself: it covers Tasks through `/task/DEV-7` and Boards by clicking. Same code path, so it isn't blocking.
     - Minor, filed: [DEV-1134](https://lotar.pyxzl.net/task/DEV-1134). `.active` replaces the `:focus-visible` box-shadow, so the current nav item, now including More, shows no keyboard focus ring.
+- date: 2026-12-07T08:39:31.519331+00:00
+  author: claude
+  text: Owner 2026-12-07 doesn't want the phone bottom bar (his words on DEV-1136). DEV-1136 puts the nav back in the top bar and removes the bottom bar, so this fix is superseded once DEV-1136 lands; no need to rework it.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a9bb377759b61b97dcc5b175fb437706d33a4eeb4790299a349de7d1830f009
 - attachment: DEV-1122-after-1440-light-insights.47d14256fbfb66262ef43c25dee92854.png
@@ -196,3 +200,8 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
+- at: 2026-12-07T08:39:29.860437+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1136"]}'

@@ -1,0 +1,29 @@
+title: A merge job sent to the agent host waits for the Mac's check lock and is told the Mac's lotar path
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T08:51:20.234047+00:00
+modified: 2026-12-07T08:51:32.745598+00:00
+relationships:
+  related:
+  - DEV-1078
+description: |-
+  Found reviewing DEV-1078 (owner 2026-12-05: checks on dyson should not wait for the Mac's lock).
+
+  - The queue gate `merge_waits_for_check_lock` runs before host placement (`crates/lotar-agent/src/services/agent_job_service.rs` ~650 and ~8787), so a merge job that then goes to dyson first waits for the Mac's lock, also in repos without `agent.merge`, where its checks run only on dyson.
+  - A hosted merge agent gets both the Check lock note (`check_lock_note`, ~5974: 'Merge checks on this machine', the Mac's absolute lotar binary) and the host note (~6658: use the lotar on dyson's PATH): they disagree.
+
+  Done when: a merge placed on an agent host doesn't wait in the Mac's queue for the Mac's lock unless lotar's own merge runs checks on the Mac first, and the hosted agent's Check lock note names the host's lock and lotar; a test covers it.
+history:
+- at: 2026-12-07T08:51:27.418109+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1078"]}'
+- at: 2026-12-07T08:51:32.745598+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

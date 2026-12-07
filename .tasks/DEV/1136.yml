@@ -1,0 +1,36 @@
+title: 'Web UI on phones: bring back the top navigation instead of the bottom tab bar'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T08:39:29.077200+00:00
+modified: 2026-12-07T08:39:30.333603+00:00
+relationships:
+  related:
+  - DEV-1059
+  - DEV-1122
+description: |-
+  ## Owner's feedback (2026-12-07, his words)
+  "I'm not a big fan of the bottom tab bar on the lotar UI on mobile. It's now taking up so much more space. The way it was before was actually better and also fit better the style. This doesn't match the rest of the interface"
+
+  ## Change
+  DEV-1059 (7047ac386) turned the phone nav into a fixed bottom bar with a More button (view/App.vue navEntries/navExpanded, view/styles.css). Before it (7047ac386^), phones kept the nav in the sticky top bar: one row of icon + label links that scrolls sideways (styles.css @media (max-width: 900px): .nav nowrap, overflow-x auto, thin scrollbar).
+
+  - On phones, put the nav back in the top bar the way it was before DEV-1059, styled to match the redesigned top bar and pages.
+  - Remove the bottom bar, the More button and the phone scroll-padding added for the bottom bar. Keep the rest of DEV-1059 (sidebar on wide screens, tables, cards, board, jobs).
+  - DEV-1122 (current-page mark in the bottom bar) becomes moot: the top nav marks the current page for every link, as before.
+  - Purely visual: before/after screenshots at 390px and 768px, light and dark, on the ticket. Smoke tests that assumed the bottom bar (ui.backlog-order drag at 390px) adapted.
+
+  Done when: on a 390px phone the nav sits in the top bar, takes no space at the bottom, marks the current page, and the screenshots are on the ticket.
+history:
+- at: 2026-12-07T08:39:29.860844+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1059","DEV-1122"]}'
+- at: 2026-12-07T08:39:30.333603+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

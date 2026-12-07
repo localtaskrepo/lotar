@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-07T07:53:03.254196+00:00
-modified: 2026-12-07T07:53:07.005308+00:00
+modified: 2026-12-07T08:37:39.463632+00:00
 relationships:
   related:
   - DEV-1077
@@ -32,6 +32,17 @@ comments:
     - key: wait
       label: Leave it
     recommended: restart
+- date: 2026-12-07T08:37:38.213626+00:00
+  author: mallox
+  text: |-
+    Answer: restart (Restart the worker once no merge runs in it (jobs finish first; nothing is cancelled), then @fix makes lotar do this itself after an upgrade (recommended))
+
+    (answered in INBOX-2965)
+  answer:
+    to: 2026-12-07T07:53:07.005308+00:00
+    choice:
+    - restart
+    note: (answered in INBOX-2965)
 description: 'Found 2026-12-07 after the v0.16.10 release (DEV-1107): brew upgrade installed 0.16.10 at 22:24 PST, but the queue worker (pid 21958, started 18:34 PST, /opt/homebrew/bin/lotar agent worker) still runs 0.16.9 from memory and holds the machine''s check lock (port 47586). So DEV-1077 (lock held only while a check runs) isn''t in effect until the worker restarts; merges in standards, local, gairola and QIS still wait their turn behind lotar''s merges. Nothing in the docs says the worker picks up a new build. Done when: the running worker is on 0.16.10 (his OK to restart it), and lotar restarts its worker by itself after an upgrade, between jobs.'
 history:
 - at: 2026-12-07T07:53:03.845039+00:00
@@ -39,3 +50,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1077","DEV-1107"]}'
+- at: 2026-12-07T08:37:39.463632+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

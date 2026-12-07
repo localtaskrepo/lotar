@@ -5,10 +5,11 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-03T10:29:50.966834+00:00
-modified: 2026-12-07T07:03:19.676977+00:00
+modified: 2026-12-07T08:47:17.808911+00:00
 relationships:
   depends_on:
   - DEV-983
+  - DEV-1132
   related:
   - DEV-963
   - DEV-1133
@@ -121,6 +122,34 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1018` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-lib/tests/dev881_status_feed_test.rs`; lotar aborted the rebase, `agent/DEV-1018` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-07T08:36:39.457968+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `958f67942` is on `main` and `origin/main`.
+
+    - Rebase conflicts resolved, keeping both sides: `adopt_orphaned_job` restores `job.fallback_not_before` and keeps main's `fallback_limited` and `fallback_note`. `dev881_status_feed_test.rs` keeps main's `host`, `provider` and `starting_since` and adds `fallback_not_before: None`
+    - Added `fallback_not_before: None` to the 6 `ActiveJob` literals main added (`agent_job_service.rs`, `agent_queue_service.rs`), and `provider`/`starting_since` to the branch's DEV-1018 test literal
+    - Locally: `cargo check --workspace --all-targets` clean; `cargo nextest run --workspace -E 'test(dev1018) | test(dev963) | test(dev881) | test(dev1092)'` 9/9 passed; `npm ci` ran
+    - CI on the rebased commit `3271420a7` passed every job (Rust quality, UI unit, smoke, Windows): https://github.com/localtaskrepo/lotar/actions/runs/47779784812. The `merge/DEV-1018` branch is deleted
+    - Pending `.tasks` changes amended into the merge commit (`3271420a7` became `958f67942`), as the merge steps say; no rule or config changes, so no `lotar trust`
+    - The ticket names no health check commands to rerun
+  report:
+    commits:
+    - hash: 958f67942
+      what: DEV-1018 fix, rebased onto main
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47779784812 on 3271420a7 (same tree; .tasks only added on main)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47779784812
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47779784812
+- date: 2026-12-07T08:47:17.808911+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1132 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ccd3f83a8083ed4b16ae2409e28392219e5f896d890c98ee1e88e52d32754a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad73b19f596ed13e578a075ab55fd7558612115ee57bc58bbf27d64371616dc90
@@ -130,6 +159,7 @@ description: |-
   `agent_job_service.rs:2679` restores `fallback_not_before` as `None`. Persist and restore that per-job deadline in the active-job record, and cover a taken-over normal-route retry that pauses again before its fallback resets.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: provider-hold:takeover-drops-fallback-deadline
 history:
@@ -281,3 +311,14 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-07T08:37:23.880129+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-07T08:47:12.865742+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1132"]}'
