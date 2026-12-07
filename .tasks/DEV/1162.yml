@@ -1,21 +1,58 @@
 title: 'Web UI on phones: the app version shows nowhere since the redesign'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T01:25:42.086946+00:00
-modified: 2026-12-08T02:16:31.540187+00:00
+modified: 2026-12-08T02:30:13.608923+00:00
 relationships:
   related:
   - DEV-1059
   - DEV-1136
   - DEV-1160
+comments:
+- date: 2026-12-08T02:29:24.696880+00:00
+  author: claude
+  text: |-
+    Phones now end every page with a small muted `LoTaR v0.16.11` line, as the footer did before DEV-1059; wide screens keep it in the sidebar only.
+
+    - `view/App.vue`: `<footer class="page-version">` at the end of `main`, after the page
+    - `view/styles.css`: `.page-version` hidden by default, shown at ≤ 900 px (scrolls with the page, nothing fixed)
+    - Tests: `view/__tests__/App.spec.ts` (line renders, same text as the sidebar), `smoke/tests/ui.phone-layout.smoke.spec.ts` (visible at 390 px; at 1280 px sidebar version visible, page line hidden)
+    - Screenshots (Agents, light): [before 390](DEV-1162-before-agents-390-light.534546d84f109e13d42b140719886233.png), [after 390](DEV-1162-after-agents-390-light.8c90c10f9ee00c5d88dc025236a59620.png), [before 1280](DEV-1162-before-agents-1280-light.c7e13e3d7e4a4599c5ab12af0b40b0c3.png), [after 1280](DEV-1162-after-agents-1280-light.024778ba9c80c834de8ea97263f6319f.png); 1280 unchanged
+    - Added "## Done when"; tagged `ui` (no small-diff)
+    - Branch also holds `89e6f6847` (DEV-1160), not yet on local `main`
+    - Guidance: no durable finding. Note: `npm run smoke:ui -- <spec>` doesn't forward the spec, it runs the full suite
+  report:
+    commits:
+    - hash: 267021ef4
+      what: page-end version line on phones
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/App.spec.ts
+      result: passed
+      reason: 16/16, new test failed before the fix
+    - command: vitest smoke/tests/ui.phone-layout.smoke.spec.ts (LOTAR_WEB_UI_PATH=target/web)
+      result: passed
+      reason: failed before the fix
+    - command: prettier, oxlint, eslint, vue-tsc, smoke tsc on changed files
+      result: passed
+    - command: npm run lint (clippy, cargo fmt)
+      result: not_run
+      reason: no Rust changed; the merge runs it
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
 references:
 - attachment: before-agents-390-light-full.2ff125615b7faa748916c680429a6253.png
 - attachment: after-agents-390-light-full.6e7ea5afbc71a9a53ec7c8bec0841cf7.png
 - attachment: agents-390-full.1c7017a14e6a2b471ef16574a8f73d16.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec27b4d82c78c148d4ef7955610796e5ae2bb11efbdd83f7bba4c1ff54e52b24
+- attachment: DEV-1162-before-agents-390-light.534546d84f109e13d42b140719886233.png
+- attachment: DEV-1162-after-agents-390-light.8c90c10f9ee00c5d88dc025236a59620.png
+- attachment: DEV-1162-before-agents-1280-light.c7e13e3d7e4a4599c5ab12af0b40b0c3.png
+- attachment: DEV-1162-after-agents-1280-light.024778ba9c80c834de8ea97263f6319f.png
 description: |-
   Found by STD-739 (regression check of last week's changes); same pattern as DEV-1160: the spec missed what was there before.
 
@@ -31,6 +68,7 @@ description: |-
   - [ ] `view/__tests__/App.spec.ts` checks the page-end version line renders; before/after screenshots at 390 px attached.
 tags:
 - regression
+- ui
 history:
 - at: 2026-12-08T01:25:43.351076+00:00
   actor: claude
@@ -68,3 +106,38 @@ history:
   changes:
   - field: description
     new: +6 -0 lines
+- at: 2026-12-08T02:29:15.702698+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-before-agents-390-light.534546d84f109e13d42b140719886233.png
+- at: 2026-12-08T02:29:15.786157+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-after-agents-390-light.8c90c10f9ee00c5d88dc025236a59620.png
+- at: 2026-12-08T02:29:15.869088+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-before-agents-1280-light.c7e13e3d7e4a4599c5ab12af0b40b0c3.png
+- at: 2026-12-08T02:29:15.945574+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-after-agents-1280-light.024778ba9c80c834de8ea97263f6319f.png
+- at: 2026-12-08T02:29:16.023278+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: regression
+    new: regression, ui
+- at: 2026-12-08T02:30:13.608923+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

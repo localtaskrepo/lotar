@@ -78,9 +78,10 @@ the description keeps them waiting. The next release has a ticket,
 
 A merged ticket with "After the install" checks waits at `Merging`, tagged `live-pending`: the live
 check adds the dependency on the release ticket and comments that it waits for it. Once `brew upgrade
-lotar` installs a release that holds its commit, the live check ticks the install items and closes it
-`Done` ("Verified on main and live for the applicable delivery steps."), so after closing the release
-ticket check that those tickets went `Done` (DEV-1156: DEV-1018 and DEV-1131 in v0.16.11).
+lotar` installs a release that holds its commit, the live check ticks the install items and, when no
+other item is open (below), closes it `Done` ("Verified on main and live for the applicable delivery
+steps."), so after closing the release ticket check that those tickets went `Done` (DEV-1156: DEV-1018
+and DEV-1131 in v0.16.11).
 
 Closing the release ticket fires the `unblocked` event ([When prerequisites are done](help/automation.md#when-prerequisites-are-done))
 on every ticket whose last open prerequisite it was. The rule "Prerequisites done: continue the waiting
@@ -89,6 +90,14 @@ that is still `Blocked` (`@fix` when no other agent is assigned) to continue, as
 ends with the ticket `Done`; a failing one comes back to mallox as `HelpNeeded`. The same rule continues
 tickets that waited for other tickets. To start one ticket's check by hand:
 `lotar automation run "Prerequisites done: continue the waiting ticket" --select 'id:/^DEV-N$/'`.
+
+That rule skips a `live-pending` ticket; the live check closes it instead. After the release its
+next run ticks only the After-the-install items that start with install, deploy, release or upgrade. Any other item stays open until the ticket
+is tagged `live-confirmed`, so the live check answers "Run the remaining after-install checks in the
+ticket and confirm their results" and asks mallox, `HelpNeeded`, to verify, retry or wait. The release
+agent runs those checks against the installed lotar and comments each result on the ticket; confirming
+stays with mallox: his `live-verify` answer adds `live-confirmed`, and the next run sets the ticket `Done`.
+A check that fails gets a finding, as in [release skill](../.github/skills/release/SKILL.md) step 6.
 
 ## Release records
 

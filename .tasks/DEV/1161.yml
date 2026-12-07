@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T00:19:06.326133+00:00
-modified: 2026-12-08T02:13:52.492693+00:00
+modified: 2026-12-08T02:27:59.375410+00:00
 relationships:
   depends_on:
   - DEV-1153
@@ -25,6 +25,7 @@ comments:
   text: 'Stalled since 2026-12-08T01:23Z with no lotar job: the live check restarted @fix as the next turn of its thread, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34111b2062ddb037d00d6dce7a3bb19362c08bac538eb73dbfef4210e97a0194
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad470c219178bd2652571e8d16c6ab62b0fe6fb25047b014fe6dd5ae325b960b8
 description: |-
   Found in the review of DEV-1153 (2026-12-07): only `lotar agent check-lock` (`run_in` in `crates/lotar-agent/src/services/agent_job_service/check_lock.rs`) ends a holder past `LOTAR_CHECK_LOCK_MAX` or without CPU progress for `LOTAR_CHECK_LOCK_STALL`. A stalled check that holds the lock through `scripts/check-lock.mjs` (test scripts, pre-push gates) or lotar's own merge rounds still holds every merge behind it.
 
@@ -79,3 +80,8 @@ history:
   - field: tags
     old: health, waits
     new: health
+- at: 2026-12-08T02:27:59.375410+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad470c219178bd2652571e8d16c6ab62b0fe6fb25047b014fe6dd5ae325b960b8

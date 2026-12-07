@@ -47,6 +47,10 @@ this is the order and the gates. Comment each step's result on the release ticke
    commit: check that they went Done. Only a Blocked ticket without `live-pending` goes to @fix
    to run its check; check that it was assigned
    ([Tickets waiting for a release](../../../docs/release-guide.md#tickets-waiting-for-a-release)).
+   A `live-pending` ticket that did not go Done within the live check's next run has
+   After-the-install checks beyond install, deploy, release or upgrade. Run them against the
+   installed lotar and comment each result on it; mallox answers `live-verify` (tag
+   `live-confirmed`) and the next run closes it. A failing one gets a finding as in step 6.
 8. **Open the next release ticket**, `Release vX.Y.(Z+1)`, as the guide says, so the next
    waiting ticket has one to depend on, and its record: `lotar release create X.Y.(Z+1)`,
    `lotar release add X.Y.(Z+1) <ticket>`.

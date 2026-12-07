@@ -1,14 +1,16 @@
 title: 'Automation: one unknown key in an automation file switches off every rule in it, with only a warning'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T02:05:44.167304+00:00
-modified: 2026-12-08T02:05:45.694252+00:00
+modified: 2026-12-08T02:26:06.590344+00:00
 relationships:
   related:
   - DEV-993
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0632e87cd369c1f923d318e0cbdfbb4dcd8299abf2dd393aa0a7375080b1a92e
 description: |-
   Found by STD-739 (regression check of last week's changes).
 
@@ -17,6 +19,18 @@ description: |-
   - DEV-993 asked only for `config validate` to report such keys.
   - Confirmed with the current binary in a scratch workspace: with `description:` T-7 got no tag; without it T-8 got tag `auto`. `config validate` on the owner's repos finds no such file today.
   - Fix options: skip only the bad rule, or keep runtime lenient and leave strictness to `config validate`.
+
+  Chosen: skip only the bad rule. Running a rule whose condition has a typo (`status: { equls: Done }`) would drop that condition and fire on more tickets than meant, so the rule with the unknown key stops, the others run.
+
+  ## Done when
+
+  - [ ] Runtime (ticket events, `automation run`, inspect, the stored file `automation set` compares against): a rule with a key lotar doesn't know, also in its conditions or actions, is skipped; every other rule in the file still runs.
+  - [ ] Each skipped rule prints one `[lotar][warn]` line on stderr with the file, the rule's number and name, the parse error and a pointer to `lotar config validate`.
+  - [ ] A stray key beside `rules:` is ignored with such a warning; the rules and a valid `max_iterations` still apply.
+  - [ ] A file that isn't YAML, or whose `automation:` has no rule list, still fails as before (no rule runs, the error is reported).
+  - [ ] `lotar config validate` still fails on each unknown key with key, path and line (DEV-993 test unchanged).
+  - [ ] `lotar trust` lists the run commands of the rules that load, instead of "(file does not parse)" for the whole file.
+  - [ ] Tests cover a file with one good and one bad rule, a stray key beside `rules:`, and validate staying strict.
 tags:
 - regression
 history:
@@ -25,3 +39,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T02:24:26.930250+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T02:25:05.960068+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0632e87cd369c1f923d318e0cbdfbb4dcd8299abf2dd393aa0a7375080b1a92e
+- at: 2026-12-08T02:26:06.590344+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -0 lines
