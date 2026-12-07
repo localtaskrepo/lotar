@@ -1,0 +1,34 @@
+title: Release skill step 7 expects Blocked tickets for @fix; tickets waiting for a release sit at Merging with live-pending and live.ts closes them
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T22:44:46.555711+00:00
+modified: 2026-12-07T22:44:47.482484+00:00
+relationships:
+  related:
+  - DEV-1018
+  - DEV-1131
+  - DEV-1132
+description: |-
+  Found (DEV-1132, v0.16.11, 2026-12-07): `.github/skills/release/SKILL.md` step 7 and docs/release-guide.md "Tickets waiting for a release" say closing the release ticket hands each Blocked dependent to @fix, "check that they were assigned". Both dependents, DEV-1018 and DEV-1131, were at Merging/@merge tagged `live-pending` (the "Merge agent lifecycle" rule's job_completed), so the "Prerequisites done: continue the waiting ticket" rule skips them (it excludes live-pending) and nothing went to @fix. standards' live.ts (repos.ts --live) closed both instead, about 20 minutes after the install, with "Verified on main and live for the applicable delivery steps."
+
+  Check: read step 7 and the guide section against the merge rule and live.ts's release mode.
+
+  Done when the skill and the guide say that merged tickets waiting for a release (Merging, live-pending) are closed by live.ts once the release is installed, so step 7 checks for those that they went Done, and only Blocked ones without live-pending go to @fix.
+tags:
+- health
+custom_fields:
+  finding: docs:release-skill-waiting-tickets
+history:
+- at: 2026-12-07T22:44:47.123587+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1018","DEV-1131","DEV-1132"]}'
+- at: 2026-12-07T22:44:47.482484+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

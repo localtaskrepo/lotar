@@ -1,11 +1,11 @@
 title: 'Single instance, step 4: instance settings in its own tasks folder, shared automation rules merged with project rules'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-07T20:11:11.507167+00:00
+modified: 2026-12-07T22:51:56.836024+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -17,6 +17,8 @@ relationships:
   - DEV-1147
   - DEV-1150
   - DEV-1148
+  - DEV-1012
+  - DEV-1138
 comments:
 - date: 2026-12-07T15:20:04.270642+00:00
   author: claude
@@ -154,6 +156,31 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review, then merge
+- date: 2026-12-07T22:50:33.099448+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `d97c00f2c` does what "Done when" asks, keeps hosts in the home config only as you answered, and merges cleanly onto main `820744e00`.
+
+    **What I read:** the ticket, comments #1–#6, the diff from main, AGENTS.md, and the main commits since the base that touch the same files (DEV-1147/1148 hub, DEV-1012, DEV-1138). No conflicts. `external_tasks::registry`/`tasks_dir` are now re-exports, so callers on main still compile.
+
+    **What I reran**, on main merged with the branch in a scratch worktree, since removed:
+    - `npm ci`: passed.
+    - `cargo nextest run -p lotar-core -p lotar-agent -p lotar-tasks -E 'test(/instance|automation|resolution|precedence|trust|external/)'`: passed (113 tests).
+    - `cargo nextest run -p lotar-lib -E 'test(/config_show_in_a_served|hub_|explain|validate|external|precedence/)'`: passed (97 tests). I built `lotar` first and unset `LOTAR_TASKS_DIR`/`LOTAR_WORKSPACE_ROOT`.
+    - Not run: lint, `test:agent` and smoke. The merge runs them.
+
+    **Done when, checked against the code:**
+    - **Config order:** in a served folder it is CLI > env > project > repo > instance > home (`resolution.rs` `file_layers`). Instance and repo `agent.hosts` are dropped (DEV-901, your answer of 2026-12-07).
+    - **Shared rules:** they merge with a folder's own rules: a rule with the same name replaces the shared one, and `enabled: false` turns it off. Folders no instance serves keep the first file found. 6 tests in `automation_service.rs`.
+    - **`config show --explain`:** prints `Instance config: <path>` and labels values `instance`, with a test.
+    - **Docs:** `precedence.md`, `config-reference.md`, `automation.md`, `serve.md` and `environment.md` agree with the code.
+    - **`config validate`:** warns about each instance setting still in `~/.lotar`.
+
+    **Notes, not blocking:**
+    - Trust is stricter now: a served folder's `run` actions also need the instance's tasks folder trusted. This is documented in `automation.md`, and the skip message names the command to run. After the merge, run `lotar trust --tasks-dir <server folder>/.tasks` once, or served folders' `run` actions stay skipped.
+    - `crates/lotar-core/src/config/resolution.rs:472`: the doc comment says "home > global > instance". In a served folder home sits below both. It is one stale comment line, so I filed no ticket.
+
+    Tickets filed: none.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd88dfa622b56c1ea692de2bc8f45c03e18137d708871ebc0f31a83a8ff46c78
@@ -304,3 +331,26 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1148"]}'
+- at: 2026-12-07T22:50:51.223825+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1012","DEV-1138"]}'
+- at: 2026-12-07T22:51:11.361722+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, review-returned, review-passed
+- at: 2026-12-07T22:51:56.836024+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-returned, review-passed
+    new: backend, agent, review-returned

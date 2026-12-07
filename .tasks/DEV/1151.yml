@@ -1,14 +1,16 @@
 title: 'Performance Budgets red: perf-runner doesn''t expect the automation_run_x600 budget'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-07T21:44:50.812683+00:00
-modified: 2026-12-07T21:44:51.824663+00:00
+modified: 2026-12-07T22:30:22.214829+00:00
 relationships:
   related:
   - DEV-400
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf98b538f745adf6b43c4b126d77098f6a4940e28c6cc51392a51d3b364dec5a
 description: 'Found: the weekly performance.yml run 47905065082 on main (33506aa8b, 2026-12-07) fails with exit 3: all 19 tests pass and every budget is OK, but scripts/perf-runner.mjs reports ''unexpected budget label automation_run_x600'' (added by DEV-400 df85817c in performance_test, never added to perf-runner''s EXPECTED_BUDGETS). Check: gh run list -R localtaskrepo/lotar -b main -w performance.yml. Done when: automation_run_x600 is in the expected set and a workflow_dispatch run of performance.yml is green.'
 tags:
 - health
@@ -25,3 +27,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T22:28:46.721661+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T22:30:22.214829+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf98b538f745adf6b43c4b126d77098f6a4940e28c6cc51392a51d3b364dec5a

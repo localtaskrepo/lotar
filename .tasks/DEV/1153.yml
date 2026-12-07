@@ -1,0 +1,45 @@
+title: 'Check lock: a holder whose check stalls or runs past a limit holds every merge (36 merges waited 1 h behind a stalled QIS pre-push vitest)'
+status: InProgress
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T22:25:08.474909+00:00
+modified: 2026-12-07T22:34:52.661790+00:00
+relationships:
+  related:
+  - DEV-1076
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41dcc560ce2df2768f80ba2b94ea9823d9498fb06f333963f801b52916800977
+description: |-
+  Found: STD-729 (standards), 2026-12-07 21:56 UTC. `lotar agent check-lock -- git -C quarter-inch-studio push` (QIS-306 merge, pid 79290) held the machine's check lock 59 min; its pre-push gate (scripts/gate.ts) ran the qis-ops vitest with 13 workerd children, which made almost no progress from 21:43 (0.14 s CPU in 20 s, load 136, CPU 60% idle, mds and backupd busy: an I/O stall). 36 merge jobs (STD-557 onward) waited in the queue meanwhile. The queue already names the holder (DEV-1076); nothing limits how long it holds.
+
+  Done when: a check-lock holder whose command runs past a limit (a setting, e.g. agent.merge.check_timeout or LOTAR_CHECK_LOCK_MAX, with a default well above a normal full suite) or makes no CPU progress for a while is reported in the waiters' log and the queue's waits_for (held N min, no progress since HH:MM), and is ended (its process tree killed, exit code non-zero, so the merge agent sees a failed check and reruns or hands off) so the lock frees. Test: a fake check that sleeps past a short limit is ended and the lock frees; a waiter's log names the stalled holder.
+
+  Check: `lotar agent queue` shows no merge waiting over the limit behind one holder; STD-729 closes when this ships.
+tags:
+- health
+custom_fields:
+  finding: standards:STD-729
+history:
+- at: 2026-12-07T22:25:09.512611+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1076"]}'
+- at: 2026-12-07T22:25:09.929269+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-07T22:33:58.484003+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T22:34:52.661790+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41dcc560ce2df2768f80ba2b94ea9823d9498fb06f333963f801b52916800977

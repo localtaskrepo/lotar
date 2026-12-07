@@ -1,0 +1,27 @@
+title: 'Check: DEV-1152 held (the next release''s version bump ran only cargo build locally and waited for QA)'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-07T22:28:19.078404+00:00
+modified: 2026-12-07T22:28:30.608729+00:00
+due_date: 2026-12-21
+relationships:
+  depends_on:
+  - DEV-1152
+  related:
+  - DEV-1152
+description: |-
+  Check: the first release after v0.16.11 (Release v0.16.12): its release ticket comments show a local `cargo build` only, no local `npm run lint`/`npm test`/`npm run smoke`, and the tag was pushed after the QA run for the bump commit succeeded (`gh run list --workflow "Quality Assurance" --commit <sha>`, `rust_checks` and `smoke_tests` ran, not skipped).
+
+  ## Done when
+  - [ ] The bump-to-tag time is under 30 minutes, or the comment names why not.
+  - [ ] Both points above hold; otherwise file a finding on DEV-1152's guidance.
+tags:
+- waits
+history:
+- at: 2026-12-07T22:28:30.608729+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1152"]}'

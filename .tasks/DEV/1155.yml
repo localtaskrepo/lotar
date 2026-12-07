@@ -1,0 +1,41 @@
+title: Release v0.16.12
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: mallox
+created: 2026-12-07T22:31:55.601755+00:00
+modified: 2026-12-07T22:44:59.015818+00:00
+relationships:
+  related:
+  - DEV-1142
+  - DEV-1152
+  - DEV-1132
+releases:
+- 26
+description: |-
+  Ship the next LoTaR patch release with `.github/skills/release/SKILL.md`, with `docs/release-guide.md` as the reference. Comment each step's result here.
+
+  - The fixes are on `main`: the tickets waiting for this one and the ones in the 0.16.12 record (`lotar release show 0.16.12`); add the tickets merged since `v0.16.11` that are in no release.
+  - Bump the workspace version, the five `=X.Y.Z` pins and Cargo.lock, with the local checks the skill names (owner 2026-12-07, "CI only (Recommended)", DEV-1152: QA in CI, smoke included, replaces the local lint, test and smoke). Commit and push to `main`.
+  - Wait for the Quality Assurance run on that commit to succeed, then push the signed tag `v0.16.12` and `lotar release release 0.16.12`. Every Release workflow job must succeed.
+  - `brew upgrade lotar`; check `lotar --version` and the Developer ID signature. Live-check each shipped ticket (DEV-1142): commit in the tag, its "Done when" works in the installed lotar, one comment line each; a failure gets a `--finding live:<ID>` ticket.
+  - Close this ticket, check the waiting tickets moved on, then open the next release ticket and record.
+
+  Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
+history:
+- at: 2026-12-07T22:31:56.166673+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1142","DEV-1152"]}'
+- at: 2026-12-07T22:31:56.687090+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-07T22:44:59.015818+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'

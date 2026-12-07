@@ -16,8 +16,10 @@ this is the order and the gates. Comment each step's result on the release ticke
    [release record](../../../docs/release-guide.md#release-records); add the tickets merged
    since the last tag that are in no release.
 2. **Version bump**: a patch unless the owner asks for a minor or major one, as the guide's
-   [Pre-Release Checklist](../../../docs/release-guide.md#pre-release-checklist) says, with
-   its local checks, committed on main.
+   [Pre-Release Checklist](../../../docs/release-guide.md#pre-release-checklist) says,
+   committed on main. Locally only `cargo build` (updates `Cargo.lock`); no `npm run lint`,
+   `npm test` or `npm run smoke`: CI's Quality Assurance run, smoke included, is the gate
+   (owner 2026-12-07, DEV-1152).
 3. **QA green** for that commit: the Quality Assurance run has succeeded, not just started:
    `gh run list --workflow "Quality Assurance" --commit <sha>`.
 4. **Signed tag, pushed.** Pushing a tag publishes the release. A patch release (only Z

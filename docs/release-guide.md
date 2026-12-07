@@ -114,12 +114,12 @@ release ticket is in its own release.
    2026-11-12); his request is the approval, so ask him only about a minor or major bump you
    picked yourself. The release notes are written by the workflow from the commit list
    ([Automation Overview](#automation-overview)).
-2. Run the full quality gates locally:
-   ```bash
-   npm run lint
-   npm test
-   npm run smoke
-   ```
+2. Build once locally, `cargo build`: it updates `Cargo.lock` and fails on a version mismatch. A
+   failing build stops the release here. Don't run the full local suites (`npm run lint`, `npm test`,
+   `npm run smoke`) for the bump: CI's Quality Assurance run is the gate (owner 2026-12-07, DEV-1152;
+   v0.16.11 spent 90 minutes on them locally, CI takes about 7). A `Cargo.toml` change counts as a Rust
+   change there, so it runs clippy, the full nextest suite (`rust_checks`) and the smoke suite
+   (`smoke_tests`).
 3. Commit the changes on `main` and push.
 4. Push the tag only after the Quality Assurance run for that commit has succeeded: the release job checks it
    ("Ensure QA succeeded") and fails, publishing nothing, while QA is still running (v0.13.0, 2026-11-11). Then

@@ -1,22 +1,106 @@
 title: Release version bump relies on CI's Quality Assurance run, not local lint, test and smoke
-status: Todo
+status: Merging
 priority: High
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T21:49:05.333061+00:00
-modified: 2026-12-07T21:49:06.310479+00:00
+modified: 2026-12-07T22:53:22.671022+00:00
 relationships:
+  blocks:
+  - DEV-1154
   related:
   - DEV-1132
+  - DEV-1154
+  - DEV-1155
+comments:
+- date: 2026-12-07T22:28:31.036614+00:00
+  author: claude
+  text: |-
+    Release bump now runs only `cargo build` locally; CI's Quality Assurance run is the gate.
+
+    - `docs/release-guide.md` Pre-Release Checklist step 2: `cargo build` (updates `Cargo.lock`, fails on a version mismatch); no `npm run lint`/`npm test`/`npm run smoke`; owner's choice quoted with date.
+    - `.github/skills/release/SKILL.md` step 2 says the same; step 3 (QA green) stays the gate.
+    - CI confirmed, no change needed: `.github/workflows/ci.yml` filter puts `Cargo\.(toml|lock)` under `rust`, which runs `rust_checks` (clippy + full `cargo nextest run --lib --bins --tests`) and `smoke_tests` (`npm run test:smoke:quick`, the whole smoke suite on the CI build).
+    - Code changes keep the local gates (`AGENTS.md`, `docs/developers/testing.md` untouched).
+    - Ticket description now has a "Done when" checklist. Commit `aa29e4133`, tagged small-diff.
+
+    Predicts: the next release's bump goes from ~90 min of local checks to one `cargo build` plus the ~7 min QA run; its ticket comments show no local suites.
+    Must not change: the tag still waits for a green QA run (release job "Ensure QA succeeded"); code changes still run lint, test, smoke locally.
+    Check on: the next release (v0.16.12), filed as DEV-1154 (Blocked, waits, due 2026-12-21, depends on DEV-1152).
+  report:
+    commits:
+    - hash: aa29e4133
+      what: 'release guide step 2 and release skill step 2: local cargo build only, CI QA is the gate'
+    checks:
+    - command: npx prettier --check docs/release-guide.md .github/skills/release/SKILL.md
+      result: passed
+    - command: link/anchor check (pre-release-checklist anchor unchanged, no test reads these texts)
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs and skill only, merge runs it
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: Review, then merge
+- date: 2026-12-07T22:39:20.681184+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `aa29e4133` (`docs/release-guide.md` step 2, `.github/skills/release/SKILL.md` step 2) against "Done when": local `cargo build` only, no lint/test/smoke, CI's QA run named as the gate, failing build stops before the commit, step 3 (QA green before tag) unchanged.
+    - Checked `.github/workflows/ci.yml:95`: `Cargo\.(toml|lock)` is in the `rust` filter, and `smoke_tests` runs when `rust` is true (line 434). No filter change needed.
+    - `AGENTS.md` and `docs/developers/testing.md` untouched, so code changes keep local gates.
+    - Docs-only; no checks to rerun. Predicts / Must not change / Check on lines are present (check: DEV-1154).
+    - No findings, no tickets filed.
+- date: 2026-12-07T22:53:22.671022+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1031.yml
+    ```.
+
+    - Rebase onto `main` changed nothing (`aa29e41339df`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `aa29e41339df`: https://github.com/localtaskrepo/lotar/actions/runs/47937235435
+    - Fast-forwarded `main` to `aa29e41339df`
+    - Amended the pending `.tasks` changes into the merged commit: `e7fc440c9c5f`
+  report:
+    commits:
+    - hash: aa29e4133
+      what: DEV-1152 Release version bump relies on CI's Quality Assurance run, not local lint, test and smoke
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47937235435'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47937235435'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47937235435'
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58c6a031bd5f36897cfcc440e21ecf741940589de5dc2e37a591a847adf84c97
 description: |-
   Owner 2026-12-07, picker "CI only (Recommended)": releases skip the full local quality gates for the version bump.
 
   Why: v0.16.11 (DEV-1132) spent 90 minutes on local checks under machine load 50-60. Lint took 29 min and npm test 61 min, of which 37 min was compiling and 2 min 42 s the 2,994 tests. Smoke then waited for the check lock. CI's Quality Assurance run did the same for 820744e00's successor in ~7 min, and the release already waits for it (Pre-Release Checklist step 4, release skill step 3). CI's smoke_tests job runs when Rust changes.
 
-  Done when: docs/release-guide.md Pre-Release Checklist step 2 and .github/skills/release/SKILL.md step 2 replace 'npm run lint / npm test / npm run smoke' with a quick local check (cargo check or build so Cargo.lock updates) and say CI's Quality Assurance run, including smoke_tests, is the gate. Confirm the QA workflow runs smoke and the full Rust suite for a Cargo.toml-only commit (its path filters); if not, make it.
+  ## Done when
+
+  - [ ] `docs/release-guide.md` Pre-Release Checklist step 2 no longer asks for `npm run lint` / `npm test` / `npm run smoke`; it asks for a quick local `cargo build` (updates `Cargo.lock`, catches a version mismatch) and says CI's Quality Assurance run, including `rust_checks` and `smoke_tests`, is the gate.
+  - [ ] `.github/skills/release/SKILL.md` step 2 says the same: quick local build, no full local suites; step 3 (QA green) stays the gate.
+  - [ ] A failing local build stops the release before the commit; a failing QA run stops it before the tag (unchanged: the release job's "Ensure QA succeeded" also refuses).
+  - [ ] Confirmed: `.github/workflows/ci.yml` path filter classifies `Cargo.toml`/`Cargo.lock` as rust, so a bump-only commit runs `rust_checks` (clippy plus full nextest) and `smoke_tests` (full smoke suite). If not, the filter is fixed.
+  - [ ] Other places (`AGENTS.md`, `docs/developers/testing.md`) keep the local gates for code changes; only the release bump changes.
 tags:
 - release
+- small-diff
 history:
 - at: 2026-12-07T21:49:05.950517+00:00
   actor: claude
@@ -28,3 +112,67 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T22:25:43.519824+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T22:27:38.788779+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58c6a031bd5f36897cfcc440e21ecf741940589de5dc2e37a591a847adf84c97
+- at: 2026-12-07T22:27:54.947526+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines
+- at: 2026-12-07T22:28:19.460404+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1154"]}'
+- at: 2026-12-07T22:28:30.608295+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1154"]}'
+- at: 2026-12-07T22:28:30.901228+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: release
+    new: release, small-diff
+- at: 2026-12-07T22:30:41.231299+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-07T22:31:56.166415+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-07T22:39:43.543669+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: release, small-diff
+    new: release, small-diff, review-passed
+- at: 2026-12-07T22:40:18.360755+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: release, small-diff, review-passed
+    new: release, small-diff

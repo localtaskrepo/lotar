@@ -1,11 +1,10 @@
 title: 'Disk gate finds nothing to clean when every job built in the last 6 hours: disk:mac recurs on busy days'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T04:16:45.776800+00:00
-modified: 2026-12-07T19:29:22.268787+00:00
+modified: 2026-12-07T22:44:47.122608+00:00
 relationships:
   depends_on:
   - DEV-1132
@@ -20,6 +19,7 @@ relationships:
   - DEV-1146
   - DEV-1078
   - DEV-1143
+  - DEV-1156
 comments:
 - date: 2026-12-07T04:31:56.170916+00:00
   author: claude
@@ -167,6 +167,15 @@ comments:
 - date: 2026-12-07T09:14:53.432452+00:00
   author: automation
   text: Merged. Waiting for DEV-1132 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T22:41:21.617467+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 77727d401f6529e4af14c37342be341b02f8dd8b
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ce153e64956fec0ee10ab24a01e8df6d0097ede346aa23bae4a6f224577dc9d
 releases:
@@ -179,7 +188,6 @@ description: |-
   Done: e.g. under `clean_below_gb`, when no profile is idle long enough, remove `debug/incremental` (and other cheap caches) of worktrees with no running job first, oldest first; documented in docs/help/agent.md (disk gate). Alternative without code: a lower `idle_hours` in standards configs/lotar/agents.yml.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: disk-gate:busy-day
 history:
@@ -337,3 +345,37 @@ history:
   changes:
   - field: releases
     new: '#25'
+- at: 2026-12-07T22:29:37.140243+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Blocked
+- at: 2026-12-07T22:31:35.808467+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Merging
+- at: 2026-12-07T22:41:33.349901+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T22:43:06.014733+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T22:43:12.253772+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-07T22:44:47.122608+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1156"]}'

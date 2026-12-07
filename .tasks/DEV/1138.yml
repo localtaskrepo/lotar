@@ -4,7 +4,7 @@ priority: Low
 type: Feature
 reporter: claude
 created: 2026-12-07T08:55:58.354033+00:00
-modified: 2026-12-07T19:01:29.034901+00:00
+modified: 2026-12-07T22:50:51.271232+00:00
 relationships:
   related:
   - standards:STD-701
@@ -13,6 +13,7 @@ relationships:
   - DEV-1134
   - DEV-1079
   - DEV-1132
+  - DEV-1031
 comments:
 - date: 2026-12-07T17:39:04.388143+00:00
   author: claude
@@ -200,3 +201,8 @@ history:
   - field: tags
     old: live-pending
     new: ''
+- at: 2026-12-07T22:50:51.271232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'

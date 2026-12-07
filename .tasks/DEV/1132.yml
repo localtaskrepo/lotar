@@ -1,11 +1,11 @@
 title: Release v0.16.11
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-07T06:25:16.265868+00:00
-modified: 2026-12-07T21:49:05.949916+00:00
+modified: 2026-12-07T22:44:59.014229+00:00
 relationships:
   blocks:
   - DEV-1018
@@ -40,6 +40,9 @@ relationships:
   - DEV-1148
   - DEV-1137
   - DEV-1152
+  - DEV-1135
+  - DEV-1156
+  - DEV-1155
 comments:
 - date: 2026-12-07T19:29:29.729892+00:00
   author: claude
@@ -47,6 +50,52 @@ comments:
     Step 1, fixes on main: passed. All 26 commits since v0.16.10 are on main and origin/main, including the waiting tickets DEV-1018 (958f67942) and DEV-1131 (77727d401) and DEV-1078 (ba2915174, the merge.check_cores setting STD-724 needs).
     - Added to the 0.16.11 record, merged since v0.16.10 and in no release: DEV-1018, DEV-1131, DEV-1139, DEV-1140, DEV-1142.
     - DEV-1148's merge (820744e00) is on local main but not pushed: its push timed out and its merge job still runs. The bump waits for it to push so the release commit does not carry it unpushed.
+- date: 2026-12-07T21:49:44.303254+00:00
+  author: claude
+  text: 'Step 2, version bump: d598b9e50 "DEV-1132 Release v0.16.11" (Cargo.toml workspace version and the five =0.16.11 pins, Cargo.lock, plus the pending .tasks files). Local checks on the bump over 820744e00: npm run lint passed (20:10-20:39 UTC), npm test passed (20:39-21:40 UTC). npm run smoke was stopped before it ran: per the owner''s decision of 2026-12-07 13:55 PST ("CI only (Recommended)", DEV-1152) smoke runs in CI''s Quality Assurance run (smoke_tests job), not locally. Main had moved to e1d637409 (DEV-1137, STD-722) meanwhile; the bump sits on top, and QA checks that commit. Pushing now.'
+- date: 2026-12-07T21:59:17.724131+00:00
+  author: claude
+  text: 'Step 3, QA green: Quality Assurance run 47927346596 on d598b9e50 succeeded, Smoke Tests included (Rust Quality Checks, Build Frontend & Release Binary, Security Audit, Windows sanity and portable smoke, Windows arm64 and Linux armv7 builds all passed; Workflow Lint and UI Unit Tests skipped by the path filter: no workflow or UI files changed).'
+- date: 2026-12-07T21:59:41.208189+00:00
+  author: claude
+  text: 'Step 4, signed tag: v0.16.11 (SSH-signed, on d598b9e50) pushed to origin; lotar release release 0.16.11 marked record #25 released. Release run 47929030531 started.'
+- date: 2026-12-07T22:28:49.474050+00:00
+  author: claude
+  text: 'Step 5, Release workflow: run 47929030531 on v0.16.11 succeeded in every job (builds, macOS signing and notarization, upload, release page, crates, npm, deb/rpm, Scoop, Homebrew, Docker). GitHub shows v0.16.11 as Latest. Smoke ran in CI, not locally, per the owner''s 2026-12-07 decision (DEV-1152, ''CI only (Recommended)'').'
+- date: 2026-12-07T22:28:53.474173+00:00
+  author: claude
+  text: |-
+    Step 6, installed and live-checked: `brew upgrade lotar` at 22:22:47 UTC, `lotar --version` = 0.16.11, codesign Identifier=net.pyxzl.lotar, Developer ID Application: Ravi Gairola (3HKD37M482). Every shipped commit is an ancestor of v0.16.11. Live checks ran in a throwaway hub (server folder srv serving a second repo ext through server.serve, lotar serve on 127.0.0.1:18911) and the web UI in agent-browser. No failures, no findings filed.
+    - DEV-993 (927e05f74): pass. A misplaced key on an automation rule, a misspelled one, and one in a field condition each fail `config validate` naming the key, its path and line. lotar's, standards' and staff's configs still validate.
+    - DEV-1005 (f67a580bd): pass. SSE `kinds=agent_queue_changed` delivered {"repo":"ext"} when a CLI process set and lifted a provider hold in ext.
+    - DEV-1012 (93ee35c32): pass. `config set server.serve ext --global` writes the server folder's config; `[]` writes an empty list; `--project` goes to global, as its test intends.
+    - DEV-1018 (958f67942): tests only (takeover keeps the fallback reset deadline; no live trigger). Waiting ticket, @fix checks it after the close.
+    - DEV-1019 (71add65e7): pass. /api/files/content, the download and /api/files/resolve return ext's file for project EXT and srv's for SRV.
+    - DEV-1020 (2e3538737): tests only (an unblocked dependency keeps the fallback retry deadline).
+    - DEV-1029 (a98731afd): pass. A REST comment on EXT-1 through the hub landed in ext/.tasks/EXT/1.yml.
+    - DEV-1070 (5f2d3c369): tests only (a refused job-end Done leaves one comment).
+    - DEV-1078 (ba2915174): pass. On a private lock port with budget 8: two `check-lock --cores 4` runs ran side by side, `--cores 8` waited for both, a later `--cores 2` did not pass it. `agent.merge.check_cores: 4` validates and shows in the effective config.
+    - DEV-1118 (29fdd883d): pass. An Inactive status renders data-kind="open".
+    - DEV-1122 (05153916f): superseded by DEV-1136 (no bottom bar left); Insights is aria-current=page in the wide sidebar.
+    - DEV-1126 (d0e8350ec): doc comment only; covered by the test build.
+    - DEV-1127 (3153a61b5): pass. A child stored twice (Todo in SRV/, Done in @archive) shows in the epic as 0 of 1 done at Todo, as `lotar list` shows it.
+    - DEV-1131 (77727d401), DEV-1143 (6ae3f86d3): tests only (disk gate cleanup under clean_below_gb, both cargo layouts). DEV-1131 is a waiting ticket, @fix checks it after the close.
+    - DEV-1133 (5b9447357), DEV-1137 (eba4007eb): tests only (takeover keeps fallback_limited providers; host merge placement and lock).
+    - DEV-1134 (e1d84b6da): pass. The keyboard-focused current item shows the full ring, at 390 px (with its underline) and in the wide sidebar (with its leading-edge bar).
+    - DEV-1136 (d1197e402): pass at 390 px. Two rows (brand, nav), nothing fixed to the bottom, no More button, all links in one row, Tasks aria-current=page, Activity button visible.
+    - DEV-1138 (33506aa8b): tests only (work.landed with another repo's agent/<ID>).
+    - DEV-1139 (1bce8b123): pass. .githooks/pre-push skips merge/* pushes; DEV-1137 and DEV-1148 merged through CI today.
+    - DEV-1140 (8ccd66861): pass. `npm run test:hooks` green in the local test run on the bump.
+    - DEV-1141 (174b19e2e): pass. Security Audit green in QA 47927346596 and the release.
+    - DEV-1142 (d7ef6cc4f): pass. Tickets merged today (DEV-1137, DEV-1148 and others) went Done on merge without waiting for this release.
+    - DEV-1146 (076fbcf1d): pass. The full nextest run passed on the Mac (2994/2994).
+    - DEV-1147 (e8607bce2): pass. /api/references/snippet code=guide.md#2 shows ext's lines for EXT, srv's for SRV.
+    - DEV-1148 (820744e00): pass. /api/references/files q=extonly suggests extonly.md for EXT, nothing for SRV.
+    - DEV-1149 (a0d1c9706): pass. The focused link's ring is whole on all four sides at 390 px.
+    Processes (not restarted by me, DEV-1135): the six launchd servers (ports 19300-19305) restarted by themselves at 22:22:49 UTC and run 0.16.11, as do the new gairola and staff workers. The workers for staff (68825), qis (68878), standards (69239) and lotar (77530) still run 0.16.10 and own running jobs; each has started a 0.16.11 child worker. The 0.16.10 review server on port 18734 (/tmp/dev1134-review) is not mine and still runs.
+- date: 2026-12-07T22:44:58.754448+00:00
+  author: claude
+  text: 'Steps 7 and 8: closed DEV-1132 at 22:28 UTC. Its two waiting tickets didn''t go to @fix: DEV-1018 and DEV-1131 sat at Merging/@merge with the tag live-pending, which the ''Prerequisites done'' rule leaves out. standards'' live.ts (repos.ts --live) closed them against the installed v0.16.11 instead: DEV-1131 at 22:41 UTC, DEV-1018 at 22:43 UTC (''Verified on main and live for the applicable delivery steps''). I briefly set both to Blocked and back to Merging while tracing this; the rule run matched neither. The skill gap is DEV-1156. Next release: DEV-1155 ''Release v0.16.12'' (mallox), record #26 0.16.12 holding it.'
 releases:
 - 25
 description: |-
@@ -209,3 +258,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1152"]}'
+- at: 2026-12-07T22:28:53.810437+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1135"]}'
+- at: 2026-12-07T22:28:58.548658+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done
+- at: 2026-12-07T22:44:47.123155+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1156"]}'
+- at: 2026-12-07T22:44:59.014229+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'

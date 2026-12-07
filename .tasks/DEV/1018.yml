@@ -1,11 +1,10 @@
 title: 'Agent queue: takeover drops a retry''s fallback reset deadline'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-03T10:29:50.966834+00:00
-modified: 2026-12-07T19:29:22.073791+00:00
+modified: 2026-12-07T22:45:35.410326+00:00
 relationships:
   depends_on:
   - DEV-983
@@ -19,6 +18,7 @@ relationships:
   - DEV-1122
   - DEV-1118
   - DEV-1070
+  - DEV-1156
 comments:
 - date: 2026-12-03T16:16:36.520078+00:00
   author: claude
@@ -154,6 +154,15 @@ comments:
 - date: 2026-12-07T08:47:17.808911+00:00
   author: automation
   text: Merged. Waiting for DEV-1132 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-07T22:43:46.555138+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 958f6794246dc902200b66eea33d82494b599b3a
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ccd3f83a8083ed4b16ae2409e28392219e5f896d890c98ee1e88e52d32754a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad73b19f596ed13e578a075ab55fd7558612115ee57bc58bbf27d64371616dc90
@@ -165,7 +174,6 @@ description: |-
   `agent_job_service.rs:2679` restores `fallback_not_before` as `None`. Persist and restore that per-job deadline in the active-job record, and cover a taken-over normal-route retry that pauses again before its fallback resets.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: provider-hold:takeover-drops-fallback-deadline
 history:
@@ -353,3 +361,37 @@ history:
   changes:
   - field: releases
     new: '#25'
+- at: 2026-12-07T22:29:33.771579+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Blocked
+- at: 2026-12-07T22:31:35.630405+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Merging
+- at: 2026-12-07T22:43:56.539201+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T22:44:47.121800+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1156"]}'
+- at: 2026-12-07T22:45:30.612207+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T22:45:35.410326+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

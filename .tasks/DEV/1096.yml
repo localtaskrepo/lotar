@@ -1,11 +1,11 @@
 title: Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@review-after-claude'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-07T20:41:28.597128+00:00
+modified: 2026-12-07T22:45:51.491510+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -280,12 +280,50 @@ comments:
 - date: 2026-12-07T20:41:28.597128+00:00
   author: automation
   text: 'Automation rule ''Review without a verdict again: hand to mallox'' stopped its run on DEV-1096: it did not finish within 300s. The rule''s actions after it didn''t run.'
+- date: 2026-12-07T22:07:31.554854+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended without a verdict because the agent went idle for 60s while waiting for a test run (job-20261207T201817.285Z-106, its end rules also hit the 300s limit).
+  answer:
+    to: 2026-12-07T20:37:41.622852+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended without a verdict because the agent went idle for 60s while waiting for a test run (job-20261207T201817.285Z-106, its end rules also hit the 300s limit).'
+- date: 2026-12-07T22:43:54.975128+00:00
+  author: claude
+  text: |-
+    Branch checked, unchanged: ready for review again.
+
+    - Commit `b966fc5e3` still the only one beyond main; `git merge-tree main HEAD` merges cleanly (main is 31 commits ahead, rebase at merge).
+    - Targeted tests pass: 363 of 363, ~33 s, so the reviewer can run them without hitting the 60 s idle limit if run in the foreground.
+    - `provider_usage.rs:704` holds the `unifiedWindows.seven_day.utilization: 0.35` test.
+    - Earlier blocking finding (t3 permissions) is resolved in config by STD-721; `~/.lotar` install still waits on the owner's OK there.
+    - No file changes in this job.
+  report:
+    commits:
+    - hash: b966fc5e3
+      what: harnessmux 0.6.1, T3 over MCP, unifiedWindows test
+    checks:
+    - command: cargo nextest run (dev503, dev510, dev584, dev626, lotar-agent provider_usage + agent_job_service)
+      result: passed
+      reason: 363 passed
+    - command: cargo clippy -p lotar-agent -p lotar-lib --all-targets -D warnings
+      result: passed
+    - command: rustfmt --check on changed files
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review again; the merge agent rebases onto main (31 commits ahead, merges cleanly)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13be1e91929f772f1b82d261ebb08a026feac6b7d3c0579ab23f904232a0eae7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c532a02597be2655c29d7845d592237983d6663eaeab06fe89f34406fe4d426
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afaa6beb86eb8d11735124f7e0041226e72d9fd9c101dc5b72bbdf319da1e7f92
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8114d2ce87ac953db8bf5f9e9cf9010c3d1752ca79f81f2a0265c8d78967bb27
 description: |-
   For STD-615 (2026-12-06): `lotar --format json usage` has Claude's seven_day reading with `used_percent: null`, because harnessmux 0.6.0 reads only the top-level `utilization` of `_claude/rateLimit`, while Claude Code sends it under `unifiedWindows.<window>.utilization`. HARN-55 fixes the parser and publishes a patch release.
 
@@ -296,6 +334,7 @@ description: |-
   - [ ] After install, a Claude job's reading in `lotar --format json usage` has a number for `used_percent` (seven_day).
 tags:
 - review-returned
+- retry-fix
 history:
 - at: 2026-12-06T07:14:45.855977+00:00
   actor: claude
@@ -595,3 +634,35 @@ history:
   - field: tags
     old: review-returned, review-no-verdict
     new: review-returned
+- at: 2026-12-07T22:07:31.555149+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-07T22:11:03.595102+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, retry-fix
+- at: 2026-12-07T22:27:42.405062+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-07T22:29:33.083555+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8114d2ce87ac953db8bf5f9e9cf9010c3d1752ca79f81f2a0265c8d78967bb27
+- at: 2026-12-07T22:45:51.491510+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

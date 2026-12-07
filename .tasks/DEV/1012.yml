@@ -4,13 +4,14 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-03T01:44:42.912831+00:00
-modified: 2026-12-07T16:37:19.281359+00:00
+modified: 2026-12-07T22:50:51.181370+00:00
 relationships:
   depends_on:
   - DEV-997
   related:
   - DEV-997
   - DEV-1132
+  - DEV-1031
 comments:
 - date: 2026-12-03T03:10:27.560407+00:00
   author: claude
@@ -249,3 +250,8 @@ history:
   - field: tags
     old: backend, live-pending
     new: backend
+- at: 2026-12-07T22:50:51.181370+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'
