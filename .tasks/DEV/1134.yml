@@ -1,24 +1,67 @@
 title: 'Web UI nav: the current item hides the keyboard focus ring'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T07:03:43.003179+00:00
-modified: 2026-12-07T07:04:24.532338+00:00
+modified: 2026-12-07T16:14:28.951564+00:00
 relationships:
   related:
   - DEV-1122
+  - DEV-1136
+  - DEV-1149
+comments:
+- date: 2026-12-07T16:02:41.649120+00:00
+  author: claude
+  text: |-
+    Fixed: a keyboard-focused current nav link now shows the focus ring and its current-page bar.
+
+    - `view/styles.css`: new `.nav__link.active:focus-visible` rules combine `inset 2px 0 0` (sidebar) or `inset 0 -2px 0` (phone top nav) with `var(--focus-ring)`.
+    - The phone bottom bar, More and its sheet named in the ticket are gone since DEV-1136 (`d1197e402`); "Done when" now lists the sidebar and the phone top nav row.
+    - Before/after, Tab onto Tasks: [sidebar light before](DEV-1134-before-sidebar-light.770ba6e1b97b988f4d0be732ca2ba9ec.png) / [after](DEV-1134-after-sidebar-light.8d2d79472fc3852a8c489ae987be0909.png), [sidebar dark before](DEV-1134-before-sidebar-dark.d0017c0216e68bd24ba684f68eecabb6.png) / [after](DEV-1134-after-sidebar-dark.cada818a62979b97e58ac72cdd1c6080.png), [390 px light before](DEV-1134-before-phone-light.3744ff4d6da8cf9faa62be1633f13ef2.png) / [after](DEV-1134-after-phone-light.f7d11de3775a8d1930b962f112063ec3.png), [390 px dark before](DEV-1134-before-phone-dark.beb1eea6e34589a1a3ae17324c9b0df4.png) / [after](DEV-1134-after-phone-dark.fdde29a0c7ab444a736c4bb1625b2007.png).
+    - Tagged `ui` already, so no `small-diff` (9 lines). No guidance correction.
+  report:
+    commits:
+    - hash: 42b7e2d8b
+      what: keep the focus ring on the focused current nav link (sidebar and phone top nav)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest view/__tests__/App.spec.ts
+      result: passed
+      reason: 14/14
+    - command: playwright focus check, 1440 and 390 px, light and dark
+      result: passed
+      reason: computed box-shadow holds bar/underline plus ring
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review the screenshots, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a7e4506998d437758e81a4aa38d5e510be4d17b971fcb2c86fc2b786eec8787
+- attachment: DEV-1134-after-phone-dark.fdde29a0c7ab444a736c4bb1625b2007.png
+- attachment: DEV-1134-after-phone-light.f7d11de3775a8d1930b962f112063ec3.png
+- attachment: DEV-1134-after-sidebar-dark.cada818a62979b97e58ac72cdd1c6080.png
+- attachment: DEV-1134-after-sidebar-light.8d2d79472fc3852a8c489ae987be0909.png
+- attachment: DEV-1134-before-phone-dark.beb1eea6e34589a1a3ae17324c9b0df4.png
+- attachment: DEV-1134-before-phone-light.3744ff4d6da8cf9faa62be1633f13ef2.png
+- attachment: DEV-1134-before-sidebar-dark.d0017c0216e68bd24ba684f68eecabb6.png
+- attachment: DEV-1134-before-sidebar-light.770ba6e1b97b988f4d0be732ca2ba9ec.png
 description: |-
   Found in the DEV-1122 review (2026-12-06).
 
   - In `view/styles.css`, `.nav__link.active` (sidebar, line ~668) comes after `.nav__link:focus-visible, .nav__more:focus-visible` (line ~660) with the same specificity, and its `box-shadow` (leading-edge bar) replaces the focus ring `box-shadow: var(--focus-ring)`. The phone rule `.nav__link.active, .nav__more.active` (DEV-1122) does the same in the bottom bar.
   - Result: tabbing onto the current nav item (and on phones onto More when it marks the page) shows no focus ring.
   - Fix idea: combine both shadows on `.active:focus-visible` (e.g. `box-shadow: inset 2px 0 0 var(--topbar-accent), var(--focus-ring)`), sidebar, bottom bar and sheet.
+  - Update 2026-12-07: DEV-1136 replaced the phone bottom bar, More and its sheet with the top nav row (current item underlined, `inset 0 -2px 0`). The surfaces left are the wide sidebar and the phone top nav row.
 
   ## Done when
 
-  - [ ] A keyboard-focused current nav item shows the focus ring and its current-page bar, in the sidebar, the phone bar (links and More) and the More sheet, light and dark.
+  - [ ] Wide sidebar: a keyboard-focused current link shows the focus ring and its leading-edge bar, light and dark.
+  - [ ] Phone top nav row (≤ 900 px): a keyboard-focused current link shows the focus ring and its underline, light and dark.
+  - [ ] A focused link that is not current shows the ring only; a current link without keyboard focus shows its bar or underline only (unchanged).
+  - [ ] Before and after screenshots attached.
 tags:
 - ui
 history:
@@ -27,3 +70,78 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T15:59:29.254382+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T16:00:02.846060+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a7e4506998d437758e81a4aa38d5e510be4d17b971fcb2c86fc2b786eec8787
+- at: 2026-12-07T16:00:25.940143+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -1 lines
+- at: 2026-12-07T16:00:26.220894+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1136"]}'
+- at: 2026-12-07T16:02:27.852914+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1134-after-phone-dark.fdde29a0c7ab444a736c4bb1625b2007.png
+- at: 2026-12-07T16:02:27.938806+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1134-after-phone-light.f7d11de3775a8d1930b962f112063ec3.png
+- at: 2026-12-07T16:02:28.020629+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1134-after-sidebar-dark.cada818a62979b97e58ac72cdd1c6080.png
+- at: 2026-12-07T16:02:28.102824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1134-after-sidebar-light.8d2d79472fc3852a8c489ae987be0909.png
+- at: 2026-12-07T16:02:28.182095+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1134-before-phone-dark.beb1eea6e34589a1a3ae17324c9b0df4.png
+- at: 2026-12-07T16:02:28.263035+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1134-before-phone-light.3744ff4d6da8cf9faa62be1633f13ef2.png
+- at: 2026-12-07T16:02:28.354764+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1134-before-sidebar-dark.d0017c0216e68bd24ba684f68eecabb6.png
+- at: 2026-12-07T16:02:28.438427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1134-before-sidebar-light.770ba6e1b97b988f4d0be732ca2ba9ec.png
+- at: 2026-12-07T16:04:47.071644+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T16:14:28.951564+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1149"]}'

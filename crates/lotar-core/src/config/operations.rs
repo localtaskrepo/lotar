@@ -67,6 +67,24 @@ fn parse_repos(value: &str) -> Result<BTreeMap<String, String>, ConfigError> {
     Ok(repos)
 }
 
+/// `server.serve` (DEV-997): `all`, or registered `repos` names as a YAML
+/// list or comma-separated. `[]` keeps an explicit empty list, which turns
+/// off a home value; an empty value removes the key.
+fn parse_serve_folders(value: &str) -> Result<Option<ServeFolders>, ConfigError> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.eq_ignore_ascii_case("all") {
+        return Ok(Some(ServeFolders::All(ServeAll::All)));
+    }
+    let names = parse_simple_csv(trimmed);
+    if let Some(name) = names.iter().find(|name| !crate::config::types::is_repo_name(name)) {
+        return Err(ConfigError::ParseError(format!("Invalid repo name '{name}' in server.serve: use `all` or names registered under `repos`")));
+    }
+    Ok(Some(ServeFolders::Names(names)))
+}
+
 fn parse_sync_remotes(value: &str) -> Result<BTreeMap<String, SyncRemoteConfig>, ConfigError> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
@@ -837,6 +855,9 @@ pub fn apply_field_to_global_config(config: &mut GlobalConfig, field: &str, valu
             crate::config::branding::validate_theme_file_path(value).map_err(ConfigError::ParseError)?;
             config.ui_theme_file = parse_optional_string(value);
         }
+        "server_serve" => {
+            config.server_serve = parse_serve_folders(value)?;
+        }
         "server_public_url" => {
             validate_public_url(value)?;
             config.server_public_url = parse_optional_string(value).map(|url| url.trim_end_matches('/').to_string());
@@ -1369,6 +1390,9 @@ pub fn validate_field_value(field: &str, value: &str) -> Result<(), ConfigError>
         }
         "server_public_url" => {
             validate_public_url(value)?;
+        }
+        "server_serve" => {
+            let _ = parse_serve_folders(value)?;
         }
         "agent_instructions" | "agent_instructions_file" => {
             // Accept any string; empty values clear the override.

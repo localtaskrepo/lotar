@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T11:33:02.047966+00:00
-modified: 2026-12-07T15:34:53.086799+00:00
+modified: 2026-12-07T16:04:30.389935+00:00
 relationships:
   blocks:
   - DEV-1148
@@ -13,6 +13,7 @@ relationships:
   - DEV-1019
   - DEV-1148
   - DEV-1029
+  - DEV-1031
 comments:
 - date: 2026-12-07T13:44:35.714679+00:00
   author: claude
@@ -96,6 +97,30 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47838599707, on `4f1da4fa8017` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T16:03:56.138037+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `e8607bce2` on origin.
+
+    - LoTaR had already fast-forwarded `main` to `f315c973a`. Its checks passed on CI: https://github.com/localtaskrepo/lotar/actions/runs/47838599707
+    - The main checkout had new `.tasks` changes (DEV-1031, 1132, 1146, 1147). I amended them into the merged commit: `e8607bce2`
+    - `git push` ran the pre-push hook and passed: `927e05f74..e8607bce2`. The only unpushed commit was this one
+    - No rules or config changed, so I didn't run `lotar trust`
+    - I didn't rerun the checks: the rebase onto `927e05f74` was clean, so the CI run on `4f1da4fa8017` still applies
+  report:
+    commits:
+    - hash: e8607bce2
+      what: DEV-1147 hub code reference previews read the ticket's repo, cached per project (with pending .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47838599707 on 4f1da4fa8017; clean rebase to f315c973a
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47838599707 on 4f1da4fa8017; clean rebase to f315c973a
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47838599707 on 4f1da4fa8017; clean rebase to f315c973a
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38b83b010ab4356b1496fb66393c5a3fbf055230db9b1e4eb21ee7e5ef9b9cea
 description: |-
@@ -112,6 +137,7 @@ description: |-
 tags:
 - web-ui
 - backend
+- live-pending
 history:
 - at: 2026-12-07T11:34:01.467132+00:00
   actor: claude
@@ -171,3 +197,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1148"]}'
+- at: 2026-12-07T16:04:00.837966+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-07T16:04:30.389935+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, backend
+    new: web-ui, backend, live-pending

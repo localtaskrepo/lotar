@@ -1,17 +1,17 @@
 title: 'config validate: a misplaced or misspelled key on an automation rule or in a field condition is ignored without an error'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-02T08:46:30.482092+00:00
-modified: 2026-12-07T15:33:54.420188+00:00
+modified: 2026-12-07T15:53:51.903555+00:00
 relationships:
   depends_on:
   - DEV-974
   related:
   - DEV-974
   - DEV-988
+  - DEV-1132
 comments:
 - date: 2026-12-02T10:01:24.638998+00:00
   author: claude
@@ -117,9 +117,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47849543922 on 5dad29094
+- date: 2026-12-07T15:52:36.266501+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.11, whose release ticket DEV-1132 runs the live check.
+  report:
+    commits:
+    - hash: 927e05f7498bbd021eb7fe503296266ebf38486f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.11 (DEV-1132)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dcb484e33890702d77b7dc6fb10a8598a5beb973aa4fee78d94262f5d94aec9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5cc9aa0dc1017f01adc52833abfa9181330ea045a960a581b50bc1a01348a102
+releases:
+- 25
 description: |-
   Found reviewing DEV-974. Since DEV-974, validate reports unknown keys inside typed conditions (`when.comment`, `when.current.questions`) with path and line. These are still accepted as valid without a word:
 
@@ -136,7 +148,6 @@ description: |-
   - [ ] A test in `crates/lotar-lib/tests/config_validate_integration_test.rs` covers the three cases.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: config-validate:automation-unknown-keys
 history:
@@ -237,3 +248,30 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-07T15:52:33.404539+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T15:52:43.534426+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T15:52:51.482285+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-07T15:53:48.916785+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-07T15:53:51.903555+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health

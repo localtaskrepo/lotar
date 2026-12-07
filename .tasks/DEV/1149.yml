@@ -1,0 +1,33 @@
+title: 'Web UI phone top nav: a focused link''s ring is cut off at the top'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T16:14:15.591261+00:00
+modified: 2026-12-07T16:14:47.638447+00:00
+relationships:
+  related:
+  - DEV-1134
+  - DEV-1136
+description: |-
+  Found in the DEV-1134 review (2026-12-07).
+
+  - On phones (≤ 900 px) `.nav` has `overflow-x: auto` and `padding: 0 var(--space-3) var(--space-1)` (`view/styles.css`, `@media` block, `.nav` rule). The scroll box clips everything outside its padding box, so the 4 px outer part of `var(--focus-ring)` is cut off above every keyboard-focused nav link, current or not. The sides and bottom show.
+  - Seen at 390 px, light and dark, with Tab onto Tasks and onto Sprints: the ring's top edge is missing.
+  - Came with DEV-1136 (top nav row); DEV-1134 did not change it.
+  - Fix idea: give `.nav` a top padding of at least 4 px (and pull it back with a negative margin if the row must not move), or draw the ring inside the link on phones.
+
+  ## Done when
+
+  - [ ] Phone top nav row (≤ 900 px): a keyboard-focused link shows its whole focus ring, all four sides, light and dark, current link (with its underline) and others.
+  - [ ] The nav row keeps its height and position, or the change is shown in before/after screenshots at 390 px.
+  - [ ] Before and after screenshots attached.
+tags:
+- ui
+history:
+- at: 2026-12-07T16:14:47.638447+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

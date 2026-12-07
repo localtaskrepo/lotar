@@ -80,7 +80,7 @@ pub const CONFIG_FIELDS: &[ConfigFieldMeta] = &[
     field("review_reviewers").project().aliases(&["review.reviewers"]).source("review.reviewers"),
     field("server_port").global().aliases(&["server.port"]).source("server.port"),
     field("server_public_url").global().aliases(&["server.public_url"]),
-    field("server_serve").aliases(&["server.serve"]),
+    field("server_serve").global().aliases(&["server.serve"]),
     field("default_project").global().aliases(&["default.project"]).source("default.project"),
     field("default_assignee").both().aliases(&["default.assignee"]).source("default.assignee"),
     field("default_reporter").both().aliases(&["default.reporter"]).source("default.reporter"),
@@ -207,6 +207,7 @@ mod tests {
     const LEGACY_GLOBAL: &[&str] = &[
         "server_port",
         "server_public_url",
+        "server_serve",
         "default_project",
         "default_assignee",
         "default_reporter",

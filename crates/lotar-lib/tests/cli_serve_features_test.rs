@@ -992,6 +992,79 @@ fn hub_rejects_duplicate_prefixes_before_binding() {
     }
 }
 
+/// Home config file name; `HOME` points at a temp folder in these tests.
+const HOME_CONFIG: &str = ".lotar";
+
+fn spawn_serve_with_home(cwd: &std::path::Path, home: &std::path::Path) -> ServeChild {
+    match try_spawn_serve_with(cwd, HUB_ARGS, |cmd| {
+        cmd.env("HOME", home).env_remove("LOTAR_IGNORE_HOME_CONFIG").env_remove("LOTAR_TEST_MODE").env_remove("RUST_TEST_THREADS");
+    }) {
+        ServeStart::Ready(child) => child,
+        ServeStart::Failed { stdout, stderr, .. } => panic!("lotar serve failed to start\nstdout:\n{stdout}\nstderr:\n{stderr}"),
+    }
+}
+
+#[test]
+fn hub_server_folder_serve_wins_over_home_including_an_empty_list() {
+    let (temp, primary, _second) = hub_workspace();
+    let home = temp.path().join("home");
+    std::fs::create_dir(&home).unwrap();
+    std::fs::write(home.join(HOME_CONFIG), "server:\n  serve: [second]\n").unwrap();
+    let total = |serve: &ServeChild| hub_json(serve, "GET", "/api/tasks/list", None, 200)["data"]["total"].clone();
+
+    std::fs::write(primary.join(".tasks/config.yml"), "repos:\n  second: ../second\n").unwrap();
+    let mut serve = spawn_serve_with_home(&primary, &home);
+    assert_eq!(total(&serve), 2, "home server.serve applies when the server folder sets none");
+    assert!(serve.stop().success());
+
+    std::fs::write(primary.join(".tasks/config.yml"), "repos:\n  second: ../second\nserver:\n  serve: []\n").unwrap();
+    let mut serve = spawn_serve_with_home(&primary, &home);
+    assert_eq!(total(&serve), 1, "the server folder's empty list turns the home hub off");
+    assert!(serve.stop().success());
+}
+
+#[test]
+fn hub_unregistered_repo_name_fails_startup() {
+    let (_temp, primary, _second) = hub_workspace();
+    std::fs::write(primary.join(".tasks/config.yml"), "server:\n  serve: [missing]\n").unwrap();
+    let ServeStart::Failed { status, stdout, stderr } = try_spawn_serve(&primary, HUB_ARGS) else {
+        panic!("hub started with an unregistered repo name");
+    };
+    assert!(!status.success());
+    assert!(!stdout.contains("URL:"), "{stdout}");
+    assert!(stderr.contains("repo 'missing' is not registered"), "{stderr}");
+}
+
+#[test]
+fn config_set_server_serve_is_global_only() {
+    let (_temp, primary, _second) = hub_workspace();
+    let config = primary.join(".tasks/config.yml");
+    let set = |args: &[&str]| {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(&primary).env_remove("LOTAR_TASKS_DIR").args(["config", "set", "server.serve"]).args(args);
+        cmd.output().unwrap()
+    };
+    let serve_value = || {
+        let yaml: serde_yaml_ng::Value = serde_yaml_ng::from_str(&std::fs::read_to_string(&config).unwrap()).unwrap();
+        yaml["server"]["serve"].clone()
+    };
+    for (value, expected) in [("all", "all"), ("second, alias", "[second, alias]"), ("[]", "[]")] {
+        let out = set(&[value, "--global"]);
+        assert!(out.status.success(), "{value}: {}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(serve_value(), serde_yaml_ng::from_str::<serde_yaml_ng::Value>(expected).unwrap(), "{value}");
+    }
+    let refused = set(&["bad name", "--global"]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("Invalid repo name 'bad name'"));
+
+    // Like every global-only key, a project-scope set goes to the server folder's config.
+    let project = set(&["all", "--project", "FIRST"]);
+    assert!(project.status.success(), "{}", String::from_utf8_lossy(&project.stderr));
+    assert!(String::from_utf8_lossy(&project.stdout).contains("as global configuration field"));
+    assert_eq!(serve_value(), serde_yaml_ng::Value::String("all".into()));
+    assert!(!primary.join(".tasks/FIRST/config.yml").exists());
+}
+
 fn await_event(reader: &mut impl BufRead, kind: &str) -> serde_json::Value {
     let expected = format!("event: {kind}");
     loop {

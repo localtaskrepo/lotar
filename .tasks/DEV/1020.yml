@@ -1,11 +1,11 @@
 title: 'Agent queue: unblocking a dependency loses the fallback retry deadline'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-03T10:40:41.769043+00:00
-modified: 2026-12-07T15:18:48.001733+00:00
+modified: 2026-12-07T15:55:47.488240+00:00
 relationships:
   depends_on:
   - DEV-963
@@ -117,6 +117,36 @@ comments:
     - On the old base the fix does what the ticket asks: `fallback_not_before` is carried through `unpark`, which `automation_service.rs:3539` calls when a dependency closes. The new test reroutes, parks, unparks and checks that the queue still waits for the claude hold
     - Reran on the branch: `RUSTC_WRAPPER= cargo nextest run -E 'test(dev1020) | test(unpark_moves_the_parked_job) | test(dev963)'` = 7 passed
     - Not rerun: lint and the full suites (the merge runs them). Not UI work
+- date: 2026-12-07T15:54:35.912864+00:00
+  author: claude
+  text: |-
+    Review findings fixed: the branch is rebased onto main, and `unpark` now carries `fallback_limited` as well.
+
+    - The review read `d2647dfe6`, which was HEAD at the time
+    - Rebased onto main `076fbcf1d`. The conflict in `unpark` (`crates/lotar-agent/src/services/agent_queue_service.rs`) is resolved: the new entry keeps `fallback_not_before`, `fallback_limited` (DEV-1092) and `queued_on_done` from the parked entry
+    - `unpark_moves_the_parked_job_to_the_queue` now parks a retry that has both fallback fields set and asserts that both survive the unpark
+    - `dev1020_an_unparked_retry_keeps_off_the_fallback_until_its_reset` checks that the retry names Codex as limited and that `fallback_limited` is unchanged after the unpark
+    - The first test run failed in the dev963 tests because `target/debug/lotar` was stale (Dec 6; `-p lotar-lib` doesn't rebuild the binary). After `cargo build --bin lotar`, all 10 tests passed
+    - The diff is 35 changed lines, so the ticket stays without `small-diff`
+  report:
+    commits:
+    - hash: 4ac1ee2fa
+      what: rebased onto main; unpark carries fallback_not_before, fallback_limited and queued_on_done
+    checks:
+    - command: cargo nextest run -p lotar-agent -p lotar-lib -E 'test(unpark) | test(dev1020) | test(dev963) | test(dev1092) | test(dev1018)'
+      result: passed
+      reason: 10 tests
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npm run lint
+      result: failed
+      reason: lint:frontend cannot find module 'mermaid', which is missing from this worktree's node_modules; unrelated to this Rust-only change
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review 4ac1ee2fa again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e82077e7bb1a4366a2a280b937882a1c3eecedc0af750bfcf60c98777e3b29
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed8c1b065d9010a42215d9378225947ba8e5761dba3967d5bcf0b52cdc37d32e
@@ -283,3 +313,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A391d57157f4b8ddfb07196b0f02ed531c3d258ec4e64620970a3e963359306db
+- at: 2026-12-07T15:55:47.488240+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

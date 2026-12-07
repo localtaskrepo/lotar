@@ -1,11 +1,11 @@
 title: DEV-1119's test took the DEV-1117 test's doc comment
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T00:27:15.476573+00:00
-modified: 2026-12-07T07:00:42.174309+00:00
+modified: 2026-12-07T15:52:53.849794+00:00
 relationships:
   depends_on:
   - DEV-1119
@@ -22,8 +22,40 @@ comments:
     - `parse_tasks_keeps_each_result_in_its_place` comes only from `2bbe694b6` (DEV-1119, status Merging), on `agent/DEV-1119` and `origin/merge/DEV-1119`, not on `main` (`3b1cc22f2`)
     - On main the check `grep -n -A6 "A manual automation run read every ticket" crates/lotar-tasks/tests/common/dev15_relationship_cases.rs` already shows the comment right above the DEV-1117 test
     - Next: once DEV-1119 lands, move lines 886-888 below the new test, right above `dependency_memo_reads_the_inventory_once_until_a_task_is_written`'s `#[test]`
+- date: 2026-12-07T15:48:58.139201+00:00
+  author: claude
+  text: |-
+    Moved the DEV-1117 doc comment back above its own test.
+
+    - Fast-forwarded `agent/DEV-1126` to `main` (`e8607bce2`, has DEV-1119's `0116caaa5`)
+    - `crates/lotar-tasks/tests/common/dev15_relationship_cases.rs`: the 3 DEV-1117 lines now sit at 906-908, right above `dependency_memo_reads_the_inventory_once_until_a_task_is_written`; `parse_tasks_keeps_each_result_in_its_place` keeps only its DEV-1119 comment
+    - Check `grep -n -A6 "A manual automation run read every ticket" …` now shows `#[test]` + the DEV-1117 test
+  report:
+    commits:
+    - hash: b124342a0
+      what: move the DEV-1117 doc comment back above its test
+    checks:
+    - command: cargo nextest run -p lotar-tasks -E 'test(parse_tasks_keeps_each_result_in_its_place) | test(dependency_memo_reads_the_inventory_once_until_a_task_is_written)'
+      result: passed
+    - command: rustfmt --edition 2024 --check crates/lotar-tasks/tests/common/dev15_relationship_cases.rs
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: comment-only move; the merge runs lint
+    next: Merge agent lands b124342a0
+- date: 2026-12-07T15:52:27.172384+00:00
+  author: claude
+  text: |-
+    Review: passed. The DEV-1117 doc comment is back above its own test, and the commit changes only that.
+
+    - Commit `b124342a0` (one commit on `main` `e8607bce2`) only moves 3 comment lines in `crates/lotar-tasks/tests/common/dev15_relationship_cases.rs`
+    - The ticket's check `grep -n -A6 "A manual automation run read every ticket" …` now shows lines 906-908 directly above `#[test] fn dependency_memo_reads_the_inventory_once_until_a_task_is_written`
+    - `parse_tasks_keeps_each_result_in_its_place` now has only its DEV-1119 comment (lines 886-887)
+    - `rustfmt --edition 2024 --check` passes on the file. I didn't rerun the tests: the commit only moves comments, so no code changed
+    - No other files changed and no UI is involved. Findings: none
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af82ecc18d442483f21c8b256bb89bca8776d75a3fffc2dcc390f4575b81d5623
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab12c4dbe757c8930fe41ec98dca0ad51f1e450e293cc192a7b30833acba3891a
 description: |-
   Found (review of DEV-1119, `f86c5f090`): `parse_tasks_keeps_each_result_in_its_place` was inserted in `crates/lotar-tasks/tests/common/dev15_relationship_cases.rs:886-891` between the DEV-1117 test's doc comment and its `#[test]`. The new test now carries both doc comments, and `dependency_memo_reads_the_inventory_once_until_a_task_is_written` (line 909) has none.
   Check: `grep -n -A6 "A manual automation run read every ticket" crates/lotar-tasks/tests/common/dev15_relationship_cases.rs`.
@@ -88,4 +120,36 @@ history:
     new: InProgress
   - field: tags
     old: health, waits
+    new: health
+- at: 2026-12-07T15:36:52.723581+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab12c4dbe757c8930fe41ec98dca0ad51f1e450e293cc192a7b30833acba3891a
+- at: 2026-12-07T15:49:46.557096+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-07T15:52:38.280746+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-07T15:52:53.849794+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
     new: health

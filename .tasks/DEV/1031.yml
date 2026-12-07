@@ -1,11 +1,11 @@
 title: 'Single instance, step 4: instance settings in its own tasks folder, shared automation rules merged with project rules'
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-07T15:34:47.191225+00:00
+modified: 2026-12-07T16:04:00.837037+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-997
   - DEV-1030
   - DEV-901
+  - DEV-1147
 comments:
 - date: 2026-12-07T15:20:04.270642+00:00
   author: claude
@@ -72,6 +73,53 @@ comments:
     **Notes, not blocking**
     - In the instance's own folder, a project `automation.yml` now merges with the folder's `.tasks/automation.yml`. Before this change it replaced it. This fits "shared by all served projects", but no test covers it and `automation.md` doesn't say it.
     - A plain shell sees the instance only when `LOTAR_INSTANCE_DIR` is set. That is fine because DEV-1030 plans how commands find the instance.
+- date: 2026-12-07T15:54:25.521976+00:00
+  author: claude
+  text: |-
+    **Rework done except hosts:** served folders now use the plan's order; hosts need your decision (question below).
+
+    - **Order:** in any folder an instance serves, its own folder included: CLI > env > project > repo global > instance > home > defaults. Home only fills what no file sets. Unserved folders keep the old order. The port, `config show --explain` labels and the project path (`get_project_config`) follow it (`resolution.rs` `file_layers`).
+    - **Side fix:** the project path used to keep the repo config's `agent.hosts`, against DEV-901; it drops them now like the global path. `a_job_launches_with_the_host_definition_that_admitted_it` now puts its host in a home config.
+    - **Docs:** `precedence.md`, `config-reference.md`, `config.md`, `main.md` and `serve.md` (port order too) show the served order.
+    - **Validate:** warns for each instance setting in the home config: `server.serve/port/public_url`, `agents`, `agent.merge`, `agent.worktree.max_parallel_jobs`, `agent.provider_gate/memory_gate/disk_gate`, `agent.job_history` (`instance::INSTANCE_SETTINGS`). It reads the file, so dotted and nested keys both count.
+    - **Automation note:** a project file in the instance's own folder merges with its shared rules. There's a test for it now, and `automation.md` says so.
+    - **Tests added:** home below instance and repo but filling gaps, and above the repo outside an instance; the settings detector; the explain labels with a home file; the automation merge above.
+    - **Hosts:** unchanged. Instance and repo `agent.hosts` are still ignored.
+  report:
+    commits:
+    - hash: d97c00f2c
+      what: plan's config order for served folders, docs, validate keys, tests (amended)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-agent -p lotar-tasks
+      result: passed
+      reason: 893 tests
+    - command: cargo nextest run -p lotar-lib -E 'test(/host|agent|placement|config|hub|serve|trust|automation|external|repo|precedence|explain|validate/)'
+      result: passed
+      reason: 964 tests
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Owner answers the hosts question; then review
+- date: 2026-12-07T15:54:30.436758+00:00
+  author: claude
+  text: |-
+    Should the instance's config.yml be allowed to define agent.hosts (SSH targets), or do hosts stay in the home config only (DEV-901)?
+
+    Options:
+    - home: Hosts stay home-only, as DEV-901 says; the instance holds everything else (recommended)
+    - trusted: Take the instance's agent.hosts when its tasks folder is trusted (lotar trust); repo configs stay ignored
+  question:
+    options:
+    - key: home
+      label: Hosts stay home-only, as DEV-901 says; the instance holds everything else
+    - key: trusted
+      label: Take the instance's agent.hosts when its tasks folder is trusted (lotar trust); repo configs stay ignored
+    recommended: home
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e
 releases:
@@ -171,3 +219,17 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-07T15:55:44.248017+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-07T16:04:00.837037+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1147"]}'
