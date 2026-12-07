@@ -76,6 +76,10 @@ automation:
                  light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
                  ui tag: lotar task edit ${{ticket.id}} --tag small-diff, unless you run on Claude Sonnet. Larger, or a
                  ui tag, on a ticket tagged small-diff (from earlier work): --untag small-diff, on any model.
+                 Only docs/**/*.md (not docs/help/), ticket files (.tasks/<PROJECT>/<n>.yml) and AGENTS.md (not
+                 global/ or starter/) changed (git diff --name-only <main>...HEAD), no SKILL.md: lotar task edit
+                 ${{ticket.id}} --tag docs-only, on any model: a diff check then replaces the review (owner 2026-12-07,
+                 STD-707). Anything else on a ticket tagged docs-only: --untag docs-only.
                  Changed pages, components or styles: tag the ticket ui (lotar task edit ${{ticket.id}} --tag ui)
                  and attach the before and after screenshots of skill ui-review (lotar task reference add upload
                  ${{ticket.id}} <file>), linked in that comment; the reviewer blocks without them.
@@ -168,6 +172,10 @@ automation:
                  light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
                  ui tag: lotar task edit ${{ticket.id}} --tag small-diff, unless you run on Claude Sonnet. Larger, or a
                  ui tag, on a ticket tagged small-diff (from earlier work): --untag small-diff, on any model.
+                 Only docs/**/*.md (not docs/help/), ticket files (.tasks/<PROJECT>/<n>.yml) and AGENTS.md (not
+                 global/ or starter/) changed (git diff --name-only <main>...HEAD), no SKILL.md: lotar task edit
+                 ${{ticket.id}} --tag docs-only, on any model: a diff check then replaces the review (owner 2026-12-07,
+                 STD-707). Anything else on a ticket tagged docs-only: --untag docs-only.
                  Changed pages, components or styles: tag the ticket ui (lotar task edit ${{ticket.id}} --tag ui)
                  and attach the before and after screenshots of skill ui-review (lotar task reference add upload
                  ${{ticket.id}} <file>), linked in that comment; the reviewer blocks without them.
@@ -281,6 +289,7 @@ automation:
               - assignee: "@fix"
               - assignee: "@fix-fable"
           - not: { tags: { any: [waits, small-diff] } }
+          - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
       on:
         job_completed:
           set:
@@ -345,6 +354,7 @@ automation:
         all:
           - assignee: "@fix-retry"
           - not: { tags: { any: [waits, small-diff] } }
+          - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
       on:
         job_completed:
           set:
@@ -365,6 +375,7 @@ automation:
                       - assignee: "@fix-retry"
                   - tags: { any: [small-diff] }
           - not: { tags: { any: [waits] } }
+          - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
       on:
         job_completed:
           set:
@@ -508,6 +519,79 @@ automation:
               8. Comment the outcome: the commits merged, pushed or why not, trusted or not, the checks that ran.
                  The completion rule runs delivery from repos.json, including when LoTaR merged without an agent.
                  Leave status and assignee for that rule. Research goes to mallox; Release v goes to @fix.
+    # Docs-only work merges after a diff check instead of a review agent (owner 2026-12-07, STD-707, amends STD-133:
+    # "4 Lighter review for small changes", docs/decisions/2026-12-07-docs-only-review.md). The fix agent tags docs-only
+    # when its diff changes only docs Markdown, ticket files and AGENTS.md (scripts/docs-only.ts says which). A rework
+    # after a blocking review (tag review-returned) goes back to its reviewer. @review-docs-after-<provider> is a command,
+    # not an agent (configs/lotar/agents.yml): scripts/docs-only.ts checks the diff and tags review-passed, then the
+    # merge runs its checks (the gate); otherwise it drops docs-only and the full review on the fix's provider follows,
+    # also when the check fails. Everything else keeps the full review.
+    - name: "Fix done: docs-only check"
+      when:
+        all:
+          - any:
+              - assignee: "@fix"
+              - assignee: "@fix-light"
+              - assignee: "@fix-fable"
+              - assignee: "@fix-retry"
+          - tags: { any: [docs-only] }
+          - not: { tags: { any: [waits, review-returned] } }
+      on:
+        job_completed:
+          set:
+            assignee: "@review-docs-after-${{agent.provider}}"
+            status: Reviewing
+    - name: "Docs-only check lifecycle"
+      when:
+        assignee: &docs-check { matches: '^@review-docs-after-(claude|codex)$' }
+      on:
+        job_started:
+          set:
+            status: Reviewing
+          remove:
+            tags: [review-passed]
+    # No reviewer session to continue: the merge starts its own.
+    - name: "Docs-only check passed: merge"
+      when:
+        all:
+          - assignee: *docs-check
+          - tags: { any: [review-passed] }
+      on:
+        job_completed:
+          set: *merging
+          remove:
+            tags: [review-passed, docs-only]
+          agent:
+            session: fresh
+            prompt: *merge-prompt
+    - name: "Docs-only check failed: review after Claude"
+      when:
+        all:
+          - assignee: "@review-docs-after-claude"
+          - not: { tags: { any: [review-passed] } }
+      on:
+        job_completed: &docs-review-claude
+          set:
+            assignee: "@review-after-claude"
+            status: Reviewing
+          remove:
+            tags: [docs-only]
+          agent: *review
+        job_failed: *docs-review-claude
+    - name: "Docs-only check failed: review after Codex"
+      when:
+        all:
+          - assignee: "@review-docs-after-codex"
+          - not: { tags: { any: [review-passed] } }
+      on:
+        job_completed: &docs-review-codex
+          set:
+            assignee: "@review-after-codex"
+            status: Reviewing
+          remove:
+            tags: [docs-only]
+          agent: *review
+        job_failed: *docs-review-codex
     # A review job that ends without a verdict (neither review-passed nor review-blocked) gets its prompt once more as the
     # next turn of the same reviewer's session (an unchanged assignee starts no job, so tell_agent), then mallox decides
     # (STD-567, STD-133: "no merges without review").
@@ -1489,8 +1573,8 @@ automation:
           agent: *fix
     # Manual: the owner answered in the agent's T3 thread after its job had ended (it handed the ticket back), and the
     # agent finished the work there. No job ends then, so no "Fix done" rule fires (STD-109, LOCA-319). The agent runs
-    # the one for its own model, as its prompt says: after Claude (named for review-after-claude, which runs Gemini or
-    # Claude, STD-565), on Claude after Codex, light after Sonnet.
+    # the one for its own model, as its prompt says: after Claude, "on Claude" after Codex (named for the profile it
+    # assigns; every review runs on Gemini first, STD-666), light after Sonnet.
     # Always pass --select.
     - name: "Answered in the thread: review after Claude"
       when: &answered
