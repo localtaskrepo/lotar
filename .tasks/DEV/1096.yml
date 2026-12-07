@@ -1,11 +1,11 @@
 title: Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-07T18:58:14.155696+00:00
+modified: 2026-12-07T20:41:28.597128+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -18,6 +18,7 @@ relationships:
   - DEV-1139
   - DEV-1146
   - DEV-1118
+  - DEV-1150
 comments:
 - date: 2026-12-06T21:15:45.055837+00:00
   author: claude
@@ -251,6 +252,34 @@ comments:
       result: not_run
       reason: needs the owner's OK, asked in STD-721
     next: Review again; before lotar installs with harnessmux 0.6.1, the owner installs STD-721's config (node scripts/global.ts install)
+- date: 2026-12-07T20:37:41.622852+00:00
+  author: automation
+  text: |-
+    Two review jobs ended without a verdict (the last: job-20261207T201817.285Z-106), so the work on branch agent/DEV-1096 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-07T20:41:28.597128+00:00
+  author: automation
+  text: 'Automation rule ''Review without a verdict again: hand to mallox'' stopped its run on DEV-1096: it did not finish within 300s. The rule''s actions after it didn''t run.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
@@ -543,3 +572,26 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T19:21:25.170683+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1150"]}'
+- at: 2026-12-07T20:13:11.497973+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-no-verdict
+- at: 2026-12-07T20:35:52.380545+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: review-returned, review-no-verdict
+    new: review-returned

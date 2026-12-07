@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@review-light-after-claude'
 created: 2026-12-01T19:25:26.294693+00:00
-modified: 2026-12-06T23:37:52.888566+00:00
+modified: 2026-12-07T19:21:25.215714+00:00
 relationships:
   depends_on:
   - DEV-967
@@ -15,6 +15,7 @@ relationships:
   - DEV-867
   - DEV-1053
   - DEV-1077
+  - DEV-1150
 comments:
 - date: 2026-12-01T19:33:07.012829+00:00
   author: automation
@@ -298,3 +299,8 @@ history:
   actor: automation
   changes:
   - field: comment_added
+- at: 2026-12-07T19:21:25.215714+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1150"]}'

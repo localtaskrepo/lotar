@@ -5,13 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T14:05:25.223991+00:00
-modified: 2026-12-07T19:01:23.187297+00:00
+modified: 2026-12-07T20:12:36.344736+00:00
 relationships:
   depends_on:
   - DEV-1147
   related:
   - DEV-1147
   - DEV-1029
+  - DEV-1132
+  - DEV-1031
 comments:
 - date: 2026-12-07T15:16:51.920116+00:00
   author: claude
@@ -108,6 +110,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47891632809, on `9346bea31785` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-07T20:10:50.455897+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` and `origin/main` are at `820744e00`.
+
+    - LoTaR had already fast-forwarded `main`. Its `git push` timed out at 600s.
+    - Amended the newer `.tasks` changes (DEV-1031, 1096, 1132, 1138, 1148) into the merged commit: `7ae150e44` → `820744e00`.
+    - Pushed with the pre-push hook. Rust and frontend checks passed. The hook took over an hour because the machine was loaded, mostly in `prettier --check`. No `--no-verify`.
+    - Checks: LoTaR's CI run passed (lint:agent, test:agent, smoke). I didn't rerun them because the rebase was clean.
+    - No rules or config changed, so `lotar trust` wasn't needed. This isn't a health ticket.
+  report:
+    commits:
+    - hash: '820744e00'
+      what: DEV-1148 Hub add-code-reference dialog suggests and previews files from the server folder's repo
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47891632809 on 9346bea31785; clean rebase to 042ae8468
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47891632809 on 9346bea31785; clean rebase to 042ae8468
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47891632809 on 9346bea31785; clean rebase to 042ae8468
+    - command: git push (pre-push hook)
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13f64593881b20e97f549ad873c1403940321f24db15ce9b77b160a076bf2d6a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98f9bada7d64966d3db2f17b39be390f03f158d2c556f36216401ca18265cbe0
@@ -124,6 +152,7 @@ description: |-
   - [ ] A test with the same path in two repos covers both calls.
 tags:
 - web-ui
+- live-pending
 history:
 - at: 2026-12-07T14:05:48.986096+00:00
   actor: claude
@@ -204,3 +233,19 @@ history:
   - field: tags
     old: web-ui, review-passed
     new: web-ui
+- at: 2026-12-07T19:29:30.042482+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'
+- at: 2026-12-07T20:11:11.520017+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-07T20:12:36.344736+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, live-pending

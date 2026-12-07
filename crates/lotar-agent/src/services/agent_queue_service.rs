@@ -576,6 +576,13 @@ impl AgentQueueEntry {
         self.starts_as_merge_job(tasks_dir) && AgentJobService::merge_takes_check_lock(tasks_dir, &self.ticket_id)
     }
 
+    /// Whether its merge waits for this Mac's check lock also when an agent
+    /// host takes its agent: lotar's own merge runs checks here first
+    /// (DEV-1137). Else only a merge that runs on this Mac waits for it.
+    fn waits_for_lock_anywhere(&self, tasks_dir: &Path) -> bool {
+        self.takes_check_lock(tasks_dir) && AgentJobService::merge_checks_here_first(tasks_dir, &self.ticket_id)
+    }
+
     pub(crate) fn request(&self) -> AgentJobCreateRequest {
         AgentJobCreateRequest {
             ticket_id: self.ticket_id.clone(),
@@ -1637,8 +1644,13 @@ fn entries_wait_for(
             if let Some(thread) = &entry.held_by {
                 return format!("waiting for the T3 Code thread {thread} of its ticket's earlier job");
             }
+            // A merge an agent host takes takes the host's lock, unless
+            // lotar's own merge runs checks here first (DEV-1137).
             let merge = entry.takes_check_lock(tasks_dir);
-            if merge {
+            let lock_anywhere = merge && entry.waits_for_lock_anywhere(tasks_dir);
+            let mac_free = provider_slots.wait_reason(&scope.provider).is_none()
+                && slots.as_ref().is_none_or(|slots| slots.wait_reason(entry_project(entry).as_deref()).is_none());
+            if merge && (lock_anywhere || mac_free) {
                 if let Some(first) = &merge_first {
                     return format!("waiting for the machine's check lock: the merge of {first} starts before it");
                 }
@@ -1671,7 +1683,7 @@ fn entries_wait_for(
             if host.is_none() {
                 provider_slots.take(&scope.provider);
             }
-            if merge {
+            if merge && (host.is_none() || lock_anywhere) {
                 merge_first = Some(entry.ticket_id.clone());
             }
             match host {
@@ -2186,8 +2198,13 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
             }
             // A merge that would wait for the check lock waits here, holding
             // no slot (DEV-1076); a merge taken this round takes it first.
+            // One an agent host takes below takes the host's lock instead,
+            // unless lotar's own merge runs checks here first (DEV-1137).
             let merge = entry.takes_check_lock(tasks_dir);
-            if merge && *merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, &entry.ticket_id, false).is_some()) {
+            let lock_anywhere = merge && entry.waits_for_lock_anywhere(tasks_dir);
+            let mut lock_waits =
+                || *merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, &entry.ticket_id, false).is_some());
+            if lock_anywhere && lock_waits() {
                 keep.push(entry);
                 continue;
             }
@@ -2224,7 +2241,12 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 continue;
             }
             // The Mac first; when it is full or held, the profile's agent host (DEV-901, DEV-978).
-            let on_mac = !memory_held && !provider_full && slots.take(&entry);
+            let mac_free = !memory_held && !provider_full && slots.wait_reason(entry_project(&entry).as_deref()).is_none();
+            if merge && mac_free && lock_waits() {
+                keep.push(entry);
+                continue;
+            }
+            let on_mac = mac_free && slots.take(&entry);
             if !on_mac && !reserve_on_host(tasks_dir, &entry) {
                 keep.push(entry);
                 continue;
@@ -2242,7 +2264,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 }
             }
             busy.push(entry.ticket_id.clone());
-            if merge {
+            if merge && (on_mac || lock_anywhere) {
                 merge_waits = Some(true);
             }
             entry.taken_between = (keys[..index].to_vec(), keys[index + 1..].to_vec());
@@ -2900,9 +2922,11 @@ mod tests {
 
     /// The machine's check lock on a port of the test's own, free unless
     /// the test holds it, and no lock held by the run that started the tests.
-    /// One core (DEV-1078), so the lock takes only the port after it too.
+    /// One core (DEV-1078), so the lock takes only the port after it too:
+    /// both in a block no other test picks, so a port one test holds is
+    /// never another's core (an ephemeral port often was, DEV-1137).
     fn own_check_lock() -> (u16, [EnvGuard; 3]) {
-        let port = std::net::TcpListener::bind(("127.0.0.1", 0)).and_then(|listener| listener.local_addr()).map(|addr| addr.port()).unwrap();
+        let port = crate::services::agent_job_service::free_test_port();
         (
             port,
             [
@@ -2947,6 +2971,52 @@ mod tests {
         assert_eq!(why_of("TEST-3"), "waiting for the machine's check lock: the merge of TEST-2 starts before it");
         let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-2"], "one merge a round, in queue order");
+    }
+
+    /// DEV-1137: a merge the agent host takes runs its checks under the
+    /// host's lock, so it doesn't wait for this Mac's; on this Mac, or
+    /// when lotar's own merge runs `agent.merge.checks` here first, it
+    /// waits as before (DEV-1076).
+    #[test]
+    fn a_merge_on_the_agent_host_does_not_wait_for_the_macs_check_lock() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (port, _lock) = own_check_lock();
+        let dyson = crate::config::types::AgentHostConfig {
+            ssh: "dyson".into(),
+            t3_environment: "dyson".into(),
+            max_jobs: 2,
+            hours: None,
+            timezone: Some("UTC".into()),
+            wake: None,
+            repos: Vec::new(),
+        };
+        crate::services::agent_hosts::fake_host("merge", "dyson", dyson);
+        crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
+        let enqueue = |tasks_dir: &Path, config: &str| {
+            std::fs::create_dir_all(tasks_dir).unwrap();
+            std::fs::write(crate::utils::paths::global_config_path(tasks_dir), config).unwrap();
+            let req = AgentJobCreateRequest { ticket_id: "TEST-1".into(), prompt: "p".into(), agent: Some("merge".into()), ..Default::default() };
+            assert!(AgentQueueService::enqueue(tasks_dir, req).unwrap());
+        };
+        let _holder = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+
+        let tasks_dir = dir.path().join("tasks");
+        enqueue(&tasks_dir, "agents:\n  merge:\n    runner: t3\n");
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
+        assert_eq!(why, ["waiting for the machine's check lock, held by another check run"], "on this Mac it waits");
+        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "a lock wait alone doesn't send it to the host");
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, true, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(taken, ["TEST-1"], "the Mac is held: dyson takes it, whatever this Mac's lock");
+        assert_eq!(crate::services::agent_hosts::take_reserved("TEST-1").map(|placement| placement.name).as_deref(), Some("dyson"));
+
+        // lotar's own merge runs its checks on this Mac before the agent.
+        let tasks_dir = dir.path().join("own-merge").join("tasks");
+        enqueue(&tasks_dir, "agents:\n  merge:\n    runner: t3\nagent:\n  merge:\n    checks: [npm test]\n");
+        assert!(dequeue_startable(&tasks_dir, true, false).unwrap().is_empty(), "it waits for this Mac's lock");
+        assert!(crate::services::agent_hosts::take_reserved("TEST-1").is_none(), "no placement either");
     }
 
     /// DEV-837: while the disk gate holds, only merge entries start: a

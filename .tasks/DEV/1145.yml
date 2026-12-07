@@ -5,12 +5,14 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-07T10:47:21.782337+00:00
-modified: 2026-12-07T14:53:04.491866+00:00
+modified: 2026-12-07T19:21:25.174615+00:00
 relationships:
   depends_on:
   - DEV-1029
   blocks:
   - DEV-1030
+  related:
+  - DEV-1150
 comments:
 - date: 2026-12-07T14:51:50.719971+00:00
   author: claude
@@ -117,3 +119,8 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-07T19:21:25.174615+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1150"]}'

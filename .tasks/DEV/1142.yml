@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-07T09:53:33.850472+00:00
-modified: 2026-12-07T12:35:29.150682+00:00
+modified: 2026-12-07T19:29:22.862153+00:00
 relationships:
   blocks:
   - DEV-1144
@@ -111,6 +111,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d65f0d088ce073a52081a4ae807b9582e75d78b403914487cc0f2bfd4859ad4
+releases:
+- 25
 description: |-
   Owner 2026-12-07, picking from the chief of staff's streamlining review (after DEV-1139): "1+2 CI decides merges (Recommended), 3 Shared build cache, 4 Lighter review for small changes, 5 Close without waiting for a release".
   Why: tickets wait in 'Merged. Waiting for DEV-<release> to ship the patch release' until the next release; DEV-1087 merged 12:37 UTC on 2026-12-06 and was verified only at 19:49 UTC.
@@ -233,3 +235,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1019"]}'
+- at: 2026-12-07T19:29:22.862153+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#25'

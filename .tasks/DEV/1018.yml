@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-03T10:29:50.966834+00:00
-modified: 2026-12-07T10:58:09.559005+00:00
+modified: 2026-12-07T19:29:22.073791+00:00
 relationships:
   depends_on:
   - DEV-983
@@ -157,6 +157,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ccd3f83a8083ed4b16ae2409e28392219e5f896d890c98ee1e88e52d32754a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad73b19f596ed13e578a075ab55fd7558612115ee57bc58bbf27d64371616dc90
+releases:
+- 25
 description: |-
   A retry from DEV-963 can start on its usual provider while the fallback is still out of quota. If another LoTaR process takes over that run and it then pauses for disk, signing or authentication, its next queue entry loses the fallback reset deadline. A new hold on the usual provider can then send it back to the fallback before that provider resets.
 
@@ -346,3 +348,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1070"]}'
+- at: 2026-12-07T19:29:22.073791+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#25'

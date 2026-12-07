@@ -31,6 +31,8 @@ use std::time::{Duration, Instant};
 
 mod activity;
 mod check_lock;
+#[cfg(test)]
+pub(crate) use check_lock::free_test_port;
 mod end_work;
 mod follow;
 mod hosted;
@@ -646,11 +648,11 @@ impl AgentJobService {
         // hold another process records meanwhile counts.
         let mut memory_hold = respect_limits && mac_held(tasks_dir, is_merge_job);
         // A merge that would wait for the machine's check lock waits as
-        // queued, holding no slot (DEV-1076).
-        let merge_lock_wait = respect_limits
-            && is_merge_job
-            && Self::merge_takes_check_lock(tasks_dir, &ticket_id)
-            && Self::merge_waits_for_check_lock(tasks_dir, &ticket_id, false).is_some();
+        // queued, holding no slot (DEV-1076). One placed on an agent host
+        // below takes the host's lock instead, unless lotar's own merge
+        // runs checks here first (DEV-1137).
+        let merge_lock_gated = respect_limits && is_merge_job && Self::merge_takes_check_lock(tasks_dir, &ticket_id);
+        let checks_here_first = merge_lock_gated && Self::merge_checks_here_first(tasks_dir, &ticket_id);
         let should_queue: bool;
         let queued_at: Option<String>;
         let mut setup = None;
@@ -694,6 +696,9 @@ impl AgentJobService {
                 }
             };
             let merge_slot_busy = is_merge_job && has_active_merge_job(&registry);
+            let merge_lock_wait = merge_lock_gated
+                && (checks_here_first || crate::services::agent_hosts::job_host(&job_id).is_none())
+                && Self::merge_waits_for_check_lock(tasks_dir, &ticket_id, false).is_some();
 
             should_queue = respect_limits && (slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy || merge_lock_wait);
             if should_queue {
@@ -5021,13 +5026,6 @@ fn run_job(
         }
     };
     let is_merge_job = merge::is_merge_job(&job_id);
-    // A merge agent runs the checks: it takes the machine's check lock for
-    // each check it runs and frees it in between, so the next merge's
-    // checks run while it reads and edits (DEV-1077). A job that only
-    // commits runs no agent.
-    if is_merge_job && commit_retry.is_none() {
-        prompt.append("Check lock", &check_lock_note(config.agent_merge.as_ref().and_then(|merge| merge.check_cores)));
-    }
     let fallback_note = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(&job_id)?.fallback_note.clone());
     for note in fallback_note.into_iter().chain(followed_note).chain(session_reason).chain(worktree_context.note.clone()) {
         update_job(&job_id, |state| {
@@ -5132,6 +5130,14 @@ fn run_job(
                 slot.started = jiff::Timestamp::now();
             }
         }
+    }
+    // A merge agent runs the checks: it takes the check lock of the machine
+    // it runs on for each check it runs and frees it in between, so the
+    // next merge's checks run while it reads and edits (DEV-1077, DEV-1137).
+    // A job that only commits runs no agent.
+    if is_merge_job && commit_retry.is_none() {
+        let host = on_host.as_ref().map(|hosted| hosted.name.as_str());
+        prompt.append("Check lock", &check_lock_note(config.agent_merge.as_ref().and_then(|merge| merge.check_cores), host));
     }
     let watch = on_host.as_ref().and_then(|hosted| watch_host(&job_id, hosted));
     let end = match agent {
@@ -5980,24 +5986,40 @@ fn merge_agent_takes_check_lock(merge: Option<&crate::config::types::AgentMergeC
     merge.and_then(|merge| merge.ci.as_ref()).is_none()
 }
 
+/// Whether lotar's own merge (`agent.merge` with `checks`, no `ci`) runs
+/// checks on this Mac, under its check lock, before any agent starts: then
+/// a merge job waits for the Mac's lock wherever its agent would run.
+/// Else a merge placed on an agent host runs its checks there, under the
+/// host's lock, and doesn't wait for the Mac's (DEV-1137).
+fn lotar_merge_checks_here(merge: Option<&crate::config::types::AgentMergeConfig>) -> bool {
+    merge.is_some_and(|merge| merge.ci.is_none() && merge.checks.iter().any(|check| !check.trim().is_empty()))
+}
+
 /// What a merge agent reads about the check lock: it holds it only while a
 /// check runs (DEV-1077), through `lotar agent check-lock`, which waits in
 /// line for it, runs the check with `LOTAR_CHECK_LOCK_HELD=1` and frees it;
 /// with the repository's `agent.merge.check_cores`, that share of it
-/// (DEV-1078).
-fn check_lock_note(cores: Option<usize>) -> String {
-    let lotar = current_lotar_binary().map_or_else(|| "lotar".to_string(), |bin| bin.display().to_string());
-    let (share, cores) = match cores {
-        Some(cores) => (format!(", {cores} of its cores for this repository's checks"), format!(" --cores {cores}")),
-        None => (", all of its cores for this repository's checks".to_string(), String::new()),
+/// (DEV-1078). On an agent host, the host's lock, through the lotar on
+/// its PATH (DEV-1137).
+fn check_lock_note(cores: Option<usize>, host: Option<&str>) -> String {
+    let (lotar, machine) = match host {
+        Some(host) => ("lotar".to_string(), format!("{host}, the agent host this job runs on, run under {host}'s own check lock, not the Mac's (")),
+        None => (
+            current_lotar_binary().map_or_else(|| "lotar".to_string(), |bin| bin.display().to_string()),
+            format!("this machine run under its check lock (port {}, ", check_lock::port()),
+        ),
     };
+    let (share, cores) = match cores {
+        Some(cores) => (format!("{cores} of its cores for this repository's checks"), format!(" --cores {cores}")),
+        None => ("all of its cores for this repository's checks".to_string(), String::new()),
+    };
+    let path = host.map(|host| format!(", with the lotar on {host}'s PATH")).unwrap_or_default();
     format!(
-        "\nCheck lock:\nMerge checks on this machine run under its check lock (port {}{share}, lotar DEV-797, DEV-1078). Take it only \
-while a check runs, never while you read or edit: run each check through `{lotar} agent check-lock{cores} -- <check>` \
+        "\nCheck lock:\nMerge checks on {machine}{share}, lotar DEV-797, DEV-1078). Take it only \
+while a check runs, never while you read or edit: run each check through `{lotar} agent check-lock{cores} -- <check>`{path} \
 (`{lotar} agent check-lock{cores} -- npm run test:agent`; a shell line: `{lotar} agent check-lock{cores} -- sh -c '<line>'`). It waits in line \
 for the lock, runs the check with LOTAR_CHECK_LOCK_HELD=1, so the repository's scripts that take the same lock don't wait again, \
-and frees it when the check ends. Never set LOTAR_CHECK_LOCK_HELD=1 yourself.\n",
-        check_lock::port()
+and frees it when the check ends. Never set LOTAR_CHECK_LOCK_HELD=1 yourself.\n"
     )
 }
 
@@ -8797,10 +8819,14 @@ fn process_pending_queue() {
                         selection.apply(&mut profile);
                     }
                     let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
+                    // A merge that would wait for the machine's check lock
+                    // waits; one placed on an agent host below takes the
+                    // host's lock instead, unless lotar's own merge runs
+                    // checks here first (DEV-1137).
+                    let lock_gated = pending.is_merge_job && AgentJobService::merge_takes_check_lock(&pending.tasks_dir, &pending.ticket_id);
+                    let lock_waits = || AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, &pending.ticket_id, false).is_some();
                     if pending.is_merge_job
-                        && (merge_busy
-                            || (AgentJobService::merge_takes_check_lock(&pending.tasks_dir, &pending.ticket_id)
-                                && AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, &pending.ticket_id, false).is_some()))
+                        && (merge_busy || (lock_gated && AgentJobService::merge_checks_here_first(&pending.tasks_dir, &pending.ticket_id) && lock_waits()))
                     {
                         return None;
                     }
@@ -8838,14 +8864,16 @@ fn process_pending_queue() {
                     // A Mac held by memory or CPU starts the job only on its
                     // profile's agent host; a held disk keeps it waiting (DEV-978).
                     let place = || {
-                        if mac_held(&pending.tasks_dir, pending.is_merge_job) {
+                        let placed = if mac_held(&pending.tasks_dir, pending.is_merge_job) {
                             host_takes_held(&pending.tasks_dir, pending.is_merge_job)
                                 && host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
                         } else if !provider_free {
                             host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
                         } else {
                             matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id), Ok(None))
-                        }
+                        };
+                        // On this Mac, a merge waits for its check lock.
+                        placed && !(lock_gated && crate::services::agent_hosts::job_host(&pending.job_id).is_none() && lock_waits())
                     };
                     let starts = if pauses.iter().any(|pause| pause.holds(&scope)) {
                         AgentQueueService::take_held_try(
@@ -9369,6 +9397,13 @@ impl AgentJobService {
     /// A local check in its round still takes the lock inside the job.
     pub fn merge_takes_check_lock(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
         merge_agent_takes_check_lock(merge_settings(tasks_dir, ticket_id).as_ref())
+    }
+
+    /// Whether a merge job of the ticket waits for this Mac's check lock
+    /// also when its agent runs on an agent host: lotar's own merge runs
+    /// its checks here first (DEV-1137, see [`lotar_merge_checks_here`]).
+    pub fn merge_checks_here_first(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
+        lotar_merge_checks_here(merge_settings(tasks_dir, ticket_id).as_ref())
     }
 
     /// Run `command` under `cores` of the machine's check lock (unset: all
@@ -11476,15 +11511,44 @@ mod tests {
     /// for each check only, through `lotar agent check-lock`.
     #[test]
     fn the_check_lock_note_takes_the_lock_only_while_a_check_runs() {
-        let note = check_lock_note(None);
+        let note = check_lock_note(None, None);
         assert!(note.contains("lotar agent check-lock -- <check>"), "{note}");
         assert!(note.contains("all of its cores"), "{note}");
         assert!(note.contains("never while you read or edit"), "{note}");
         assert!(!note.contains("until it ends"), "{note}");
         // DEV-1078: a repository's share of the cores.
-        let note = check_lock_note(Some(4));
+        let note = check_lock_note(Some(4), None);
         assert!(note.contains("lotar agent check-lock --cores 4 -- <check>"), "{note}");
         assert!(note.contains(", 4 of its cores for this repository's checks"), "{note}");
+    }
+
+    /// DEV-1137: a merge agent on an agent host takes the host's lock,
+    /// through the lotar on the host's PATH, not the Mac's port or binary.
+    #[test]
+    fn a_hosted_merge_agents_check_lock_note_names_the_hosts_lock() {
+        let note = check_lock_note(Some(4), Some("dyson"));
+        assert!(
+            note.contains("Merge checks on dyson, the agent host this job runs on, run under dyson's own check lock, not the Mac's (4 of its cores"),
+            "{note}"
+        );
+        assert!(note.contains("`lotar agent check-lock --cores 4 -- <check>`, with the lotar on dyson's PATH"), "{note}");
+        assert!(!note.contains("port"), "{note}");
+        if let Some(mac_lotar) = current_lotar_binary() {
+            assert!(!note.contains(&mac_lotar.display().to_string()), "{note}");
+        }
+    }
+
+    /// DEV-1137: only lotar's own merge with local checks runs them on this
+    /// Mac before the agent, wherever the agent then runs.
+    #[test]
+    fn only_lotars_own_merge_with_local_checks_runs_them_here_first() {
+        use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig};
+        assert!(!lotar_merge_checks_here(None));
+        assert!(!lotar_merge_checks_here(Some(&AgentMergeConfig::default())));
+        let checks = AgentMergeConfig { checks: vec!["npm test".into()], ..Default::default() };
+        assert!(lotar_merge_checks_here(Some(&checks)));
+        let ci = AgentMergeConfig { ci: Some(AgentMergeCiConfig { workflow: "ci.yml".into(), ..Default::default() }), ..checks };
+        assert!(!lotar_merge_checks_here(Some(&ci)));
     }
 
     /// DEV-793 (DEV-780): lotar's own merge logs no branch; a taken-over

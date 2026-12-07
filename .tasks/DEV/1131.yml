@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T04:16:45.776800+00:00
-modified: 2026-12-07T12:12:19.405165+00:00
+modified: 2026-12-07T19:29:22.268787+00:00
 relationships:
   depends_on:
   - DEV-1132
@@ -169,6 +169,8 @@ comments:
   text: Merged. Waiting for DEV-1132 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ce153e64956fec0ee10ab24a01e8df6d0097ede346aa23bae4a6f224577dc9d
+releases:
+- 25
 description: |-
   Found (local LOCA-943, after LOCA-931 and STD-677): with `clean_below_gb: 55` set, /Volumes/Builds still fell to 48 GB free on 2026-12-06. Every large job build (`/Volumes/Builds/jobs/lotar/DEV-11xx`, 6-11 GB each, STAF-55 29 GB) had been built within `agent.disk_gate.idle_hours` (6), so no profile qualified and nothing was cleaned. Their `debug/incremental` caches alone held 62 GB in 19 jobs with no cargo/rustc running; removing them by hand took Data and Builds 48 -> 76 GB.
 
@@ -330,3 +332,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1143"]}'
+- at: 2026-12-07T19:29:22.268787+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#25'

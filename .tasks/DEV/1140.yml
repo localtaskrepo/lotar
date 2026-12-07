@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-07T09:27:48.483525+00:00
-modified: 2026-12-07T12:35:29.061488+00:00
+modified: 2026-12-07T19:29:30.042092+00:00
 relationships:
   related:
   - DEV-1139
@@ -12,6 +12,7 @@ relationships:
   - DEV-1141
   - DEV-1142
   - DEV-1019
+  - DEV-1132
 comments:
 - date: 2026-12-07T11:20:28.991957+00:00
   author: claude
@@ -94,6 +95,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad683f6153c30e2208f69cfb37c4c339e648375a499b5a269c95179201078901c
+releases:
+- 25
 description: 'Found 2026-12-07 by the chief of staff while fixing DEV-1139: node --test scripts/tests/git-hooks.test.mjs fails 3 pre-commit tests on main (''pre-commit passes clean staged files…'', ''rejects unformatted Rust and TypeScript…'', ''reports oxlint findings…'') with ''Could not verify: Tasks directory not found: <tmp>/lotar-hooks-*/.tasks''. The pre-push tests pass. Done when the hook tests pass (the fixture gets a .tasks dir, or the hook''s verify step skips a repo without one) and npm run test:hooks is green.'
 tags:
 - health
@@ -188,3 +191,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1019"]}'
+- at: 2026-12-07T19:29:22.674498+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#25'
+- at: 2026-12-07T19:29:30.042092+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1132"]}'

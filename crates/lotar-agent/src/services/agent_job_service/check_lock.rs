@@ -543,6 +543,13 @@ pub(super) fn duration_text(duration: Duration) -> String {
     if secs < 60 { format!("{secs} s") } else { format!("{} min", secs.div_ceil(60)) }
 }
 
+/// A free port for a one-core check lock in a test of another module: its
+/// core's port after it is free too, in a block no other test picks.
+#[cfg(test)]
+pub(crate) fn free_test_port() -> u16 {
+    tests::free_port().port
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -551,7 +558,7 @@ mod tests {
     /// The ports of a lock with `budget` cores (at most 7) that no run
     /// holds: a block of 8 picked at random below the ephemeral range, so
     /// tests in other processes and the OS's outgoing ports take others.
-    fn free_ports(budget: usize) -> Ports {
+    pub(super) fn free_ports(budget: usize) -> Ports {
         static PICKS: AtomicU32 = AtomicU32::new(0);
         for _ in 0..100 {
             let seed = SystemTime::now().duration_since(UNIX_EPOCH).map(|since| since.subsec_nanos()).unwrap_or_default()
@@ -559,7 +566,7 @@ mod tests {
                 ^ PICKS.fetch_add(0x9E37_79B9, Ordering::Relaxed);
             let block = u16::try_from(seed.wrapping_mul(2_654_435_761) % 2_500).expect("a block");
             let ports = Ports::new(20_000 + block * 8, budget);
-            if ports.cores().count() == budget && ports.cores().all(|core| TcpListener::bind(address(core)).is_ok()) {
+            if ports.cores().count() == budget && std::iter::once(ports.port).chain(ports.cores()).all(|port| TcpListener::bind(address(port)).is_ok()) {
                 return ports;
             }
         }
@@ -567,7 +574,7 @@ mod tests {
     }
 
     /// The ports of a lock with one core, as before shares (DEV-1078).
-    fn free_port() -> Ports {
+    pub(super) fn free_port() -> Ports {
         free_ports(1)
     }
 

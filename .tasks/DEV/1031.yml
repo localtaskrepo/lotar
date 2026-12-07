@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-07T18:59:16.126812+00:00
+modified: 2026-12-07T20:11:11.507167+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -15,6 +15,8 @@ relationships:
   - DEV-1030
   - DEV-901
   - DEV-1147
+  - DEV-1150
+  - DEV-1148
 comments:
 - date: 2026-12-07T15:20:04.270642+00:00
   author: claude
@@ -292,3 +294,13 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T19:21:25.122477+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1150"]}'
+- at: 2026-12-07T20:11:11.507167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1148"]}'

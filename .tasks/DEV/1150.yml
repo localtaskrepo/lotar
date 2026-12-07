@@ -1,0 +1,89 @@
+title: 'Repo health 2026-12-07: Commits only on this Mac: branches and 4 more'
+status: InProgress
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T19:21:01.430197+00:00
+modified: 2026-12-07T20:39:59.460125+00:00
+relationships:
+  related:
+  - DEV-1031
+  - DEV-1075
+  - DEV-1096
+  - DEV-1145
+  - DEV-636
+  - DEV-976
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c706dc392c3e730daa7f738a2d78ab3b9d2879983c6ec104822d8569ff92a62
+description: |-
+  5 findings of the daily repo-health run on 2026-12-07 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  ## Commits only on this Mac: branches
+
+  2 commits on no remote, only on this Mac: agent/DEV-636 1, main 1 (git log <branch> --not --remotes)
+
+  Recurs after DEV-1075 (closed 2026-12-06, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[unpushed:branches]` while the problem is there.
+
+  Done when: git log <branch> --not --remotes is empty for each branch it lists: the commits are pushed, merged or on a branch with its worktree.
+
+  ## Waiting for the owner without a question: DEV-1031
+
+  DEV-1031 (Single instance, step 4: instance settings in its own tasks folder, shared automation rules merged with project rules) is HelpNeeded, but its last comment asks no question: "**Hosts stay home-only, as you answered:** the branch already does this, so no code change this round. - `agent.hosts` …" (lotar show DEV-1031)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1031]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1096
+
+  DEV-1096 (Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %) is HelpNeeded, but its last comment asks no question: "Your answer is done: the 5 t3 profiles in standards now set `permissions: full` (STD-721, `472a8aec`, pushed). lotar's …" (lotar show DEV-1096)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1096]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner, not in his inbox: DEV-1145
+
+  DEV-1145 (Single instance, step 2b: one queue for every served folder, unblocked across folders, merge in a served repo) waits for the owner (HelpNeeded, assigned to mallox) but has no open ticket in his inbox, so the briefing doesn't list it (lotar show DEV-1145)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[inbox:DEV-1145]` while the problem is there.
+
+  Done when: Each listed ticket is in the owner's inbox (an open INBOX ticket in standards with its ID as source: run `node ~/Development/standards/scripts/repos.ts --inbox <ID>` in its repo), or it moved on because nothing needs him: back to its agent with what his answer said, or Done. Ask the session or agent named on the ticket before you change it.
+
+  ## Done ticket has no matching commit on main: DEV-976
+
+  DEV-976 (Document when a merge agent releases the check lock) is Done; f14c00069 exists on a branch of /Users/mallox/Development/@localtaskrepo/lotar and no matching commit is on main
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[done-off-main:DEV-976]` while the problem is there.
+
+  Done when: Review and merge the ticket work on main or reopen the ticket if the work is unfinished.
+tags:
+- health
+- recurring-fix
+custom_fields:
+  finding: health:2026-12-07
+history:
+- at: 2026-12-07T19:21:25.195070+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031","DEV-1075","DEV-1096","DEV-1145","DEV-636","DEV-976"]}'
+- at: 2026-12-07T19:21:41.678087+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-07T20:35:56.957521+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T20:39:59.460125+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c706dc392c3e730daa7f738a2d78ab3b9d2879983c6ec104822d8569ff92a62
