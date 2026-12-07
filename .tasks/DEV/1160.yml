@@ -1,0 +1,126 @@
+title: 'Web UI phone top nav: Preferences and Activity show as text instead of their gear and activity icons'
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-07T23:58:01.797897+00:00
+modified: 2026-12-08T00:08:37.255013+00:00
+relationships:
+  related:
+  - DEV-1059
+  - DEV-1134
+  - DEV-1136
+  - DEV-1149
+comments:
+- date: 2026-12-08T00:07:51.375661+00:00
+  author: claude
+  text: |-
+    Phone nav shows the gear and activity icons again, as before DEV-1059.
+
+    - `view/App.vue`: Preferences gets `icon: 'settings'`; Preferences and Activity get `nav__item--icon`, `aria-label`, `title` and an `IconGlyph`, same markup and CSS as `7047ac386^` (label hidden, icon shown at 900 px and narrower). Sidebar keeps text, no icon shown.
+    - Current-page underline and the focus ring stay: they come from `.nav__link` in `view/styles.css`, unchanged.
+    - Test: `view/__tests__/App.spec.ts` "gives Preferences and Activity an icon and an accessible name" (aria-label, title, aria-current, icon; other pages unchanged).
+    - Screenshots attached: `DEV-1160-{390,768}-{light,dark}.png`, each stacks before (main), after, and pre-DEV-1059 (`7047ac386^` built and served against the same scratch workspace).
+    - One difference from `7047ac386^` on wide screens: hovering Preferences/Activity in the sidebar now shows a title tooltip, as it did before DEV-1059.
+  report:
+    commits:
+    - hash: 38155cef6
+      what: phone nav shows Preferences and Activity as gear and activity icons again
+    checks:
+    - command: npm run test:ui:agent -- view/__tests__/App.spec.ts
+      result: passed
+      reason: 15 tests, new one failed first
+    - command: vue-tsc, oxlint, eslint, prettier on changed files
+      result: passed
+    - command: npm run lint (full, incl. clippy)
+      result: not_run
+      reason: only Vue files changed; merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it; smoke finds these by accessible name, which stays
+    next: Review against 7047ac386^ using the attached side-by-side screenshots
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4585c9ecf47fea1cab80074354b2dc5b88ee3a94b8ead9b96193d1ef555de08e
+- attachment: DEV-1160-390-dark.69a53f4c5c98f4836a218ea7f0aef908.png
+- attachment: DEV-1160-390-light.88f95a28bf388773519009396c6dfa61.png
+- attachment: DEV-1160-768-dark.aeed530404cda7dd32b4ad3082e76e8f.png
+- attachment: DEV-1160-768-light.30a3220822a454dadbd0285b3e1505c8.png
+description: |-
+  ## Owner's feedback (2026-12-07, his words)
+  "It's funny, we reverted the menu to be on top but in Mobile we don't show the icons anymore for preferences and activities. So the tall did not check what we had before? Interesting"
+
+  ## Cause
+  DEV-1136 (d1197e402) brought the phone top nav back but showed Preferences and Activity as text links. Before DEV-1059 (7047ac386^) they were icon-only on narrow screens:
+  - view/App.vue at 7047ac386^, lines 60-80: nav items with `icon` get `nav__item--icon`, `aria-label` and `title`, and render `<IconGlyph :name="item.icon" class="nav__icon" />`. Activity is `nav__activity nav__item--icon` with IconGlyph `activity`.
+  - Lines 195-198 there: "Preferences is shown as a gear icon on narrow screens", `{ label: 'Preferences', path: '/preferences', icon: 'settings' }`.
+  - The DEV-1136 spec, filed by the chief of staff, described the old nav as "icon + label links" and missed that these two were icon-only. Its review compared against that spec, not against 7047ac386^.
+
+  ## Change
+  On phones (900 px and narrower), Preferences shows the gear (`settings`) icon and Activity the `activity` icon, icon-only, as before DEV-1059. Each keeps an aria-label and title, the current-page mark (DEV-1136), and the focus ring (DEV-1134, DEV-1149). Wide screens (sidebar) unchanged.
+
+  ## Done when
+  - [ ] At 390 px and 768 px the top nav row ends with the gear and activity icons, no text labels for those two, matching 7047ac386^ in a side-by-side screenshot.
+  - [ ] Screen readers still get "Preferences" and "Activity" (aria-label); a test in view/__tests__/App.spec.ts covers it.
+  - [ ] Before/after screenshots at 390 px and 768 px, light and dark, attached (purely visual).
+  - [ ] The reviewer compares against the pre-DEV-1059 UI (7047ac386^), not only this description.
+tags:
+- web
+- ui
+history:
+- at: 2026-12-07T23:58:02.264167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1059","DEV-1134","DEV-1136","DEV-1149"]}'
+- at: 2026-12-07T23:58:02.626108+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T00:04:27.023498+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T00:05:18.590110+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4585c9ecf47fea1cab80074354b2dc5b88ee3a94b8ead9b96193d1ef555de08e
+- at: 2026-12-08T00:07:44.131295+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web
+    new: web, ui
+- at: 2026-12-08T00:07:44.316501+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1160-390-dark.69a53f4c5c98f4836a218ea7f0aef908.png
+- at: 2026-12-08T00:07:44.386909+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1160-390-light.88f95a28bf388773519009396c6dfa61.png
+- at: 2026-12-08T00:07:44.459837+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1160-768-dark.aeed530404cda7dd32b4ad3082e76e8f.png
+- at: 2026-12-08T00:07:44.535641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1160-768-light.30a3220822a454dadbd0285b3e1505c8.png
+- at: 2026-12-08T00:08:37.255013+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

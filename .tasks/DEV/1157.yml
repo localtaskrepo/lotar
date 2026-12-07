@@ -4,13 +4,14 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-07T23:12:06.294215+00:00
-modified: 2026-12-07T23:12:15.779868+00:00
+modified: 2026-12-08T00:08:27.855574+00:00
 due_date: 2026-12-21
 relationships:
   depends_on:
   - DEV-1156
   related:
   - DEV-1156
+  - DEV-1031
 description: 'After the next lotar release ticket closes: its Merging/live-pending dependents went Done by live.ts, any Blocked one without live-pending went to @fix, and the release agent''s step 7 checked both as the release skill now says. Done when seen; else file the gap.'
 tags:
 - waits
@@ -20,3 +21,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1156"]}'
+- at: 2026-12-08T00:08:27.855574+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'

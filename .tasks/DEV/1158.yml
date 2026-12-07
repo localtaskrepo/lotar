@@ -1,0 +1,99 @@
+title: 'Release guide: live.ts closes a live-pending ticket only when its non-install after-install items are confirmed (live-confirmed)'
+status: Reviewing
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@review-light-after-claude'
+created: 2026-12-07T23:26:54.180653+00:00
+modified: 2026-12-07T23:53:27.543946+00:00
+relationships:
+  blocks:
+  - DEV-1159
+  related:
+  - DEV-1156
+  - DEV-1159
+comments:
+- date: 2026-12-07T23:50:47.710772+00:00
+  author: claude
+  text: |-
+    Guide and release skill now explain live-confirmed for live-pending tickets.
+
+    - `docs/release-guide.md` "Tickets waiting for a release": a `live-pending` ticket is skipped by "Prerequisites done"; live.ts ticks only install/deploy/release/upgrade items; other After-the-install items need `live-confirmed`, else it errors "Run the remaining after-install checks…" and asks mallox (live-verify/retry/wait)
+    - `.github/skills/release/SKILL.md` step 7: a live-pending ticket that did not go Done: release agent runs the remaining checks on the installed lotar, comments each result; mallox answers `live-verify` (adds `live-confirmed`), next run closes it; a failure gets a finding as in step 6
+    - Checked against standards `scripts/live.ts` `afterInstall` and `.tasks/DEV/automation.yml` rules "Live: verify the owner's step" and "Prerequisites done" (excludes live-pending)
+    - Agent does not tag `live-confirmed` itself: automation.yml says verifying stays the owner's
+    - Predicts: a live-pending ticket left open after a release gets its checks run and commented, not ignored
+    - Must not change: live.ts and the rules; the owner still confirms via live-verify
+    - Check on: the next release with a live-pending ticket that has non-install after-install items
+  report:
+    commits:
+    - hash: c5d0ce996
+      what: guide and release skill step 7 say how live.ts closes a live-pending ticket
+    checks:
+    - command: npx prettier --check docs/release-guide.md .github/skills/release/SKILL.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs and skill text only
+    - command: npm test
+      result: not_run
+      reason: docs and skill text only
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77458f4b82987cb84f20f59b1cbd80aefb38b80971773e983a8e31c76df5693b
+description: |-
+  Found (DEV-1156 review): docs/release-guide.md 'Tickets waiting for a release' says live.ts ticks the install items and closes a Merging/live-pending ticket Done after brew upgrade lotar. standards scripts/live.ts (afterInstall, ~line 248 and 811) ticks only items starting install/deploy/release/upgrade; any other After-the-install item stays open until the ticket has tag live-confirmed, and live.ts errors 'Run the remaining after-install checks'. Skill release step 7 says check they went Done but not what to do when one did not.
+
+  Check: read the guide paragraph and SKILL.md step 7 against live.ts afterInstall and the live-confirmed tag.
+
+  Done when: the guide and step 7 say a live-pending ticket with other after-install checks needs those run and the ticket tagged live-confirmed before live.ts closes it, and what the release agent does with one that did not go Done.
+tags:
+- health
+- small-diff
+history:
+- at: 2026-12-07T23:27:12.996729+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1156"]}'
+- at: 2026-12-07T23:27:33.130125+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-07T23:49:09.925119+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T23:50:06.443389+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77458f4b82987cb84f20f59b1cbd80aefb38b80971773e983a8e31c76df5693b
+- at: 2026-12-07T23:50:47.578437+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-07T23:50:51.921701+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1159"]}'
+- at: 2026-12-07T23:50:55.064679+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1159"]}'
+- at: 2026-12-07T23:53:27.543946+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

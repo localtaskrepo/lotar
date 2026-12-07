@@ -76,10 +76,16 @@ the description keeps them waiting. The next release has a ticket,
    ([Cutting a Release](#cutting-a-release), step 4), closes the release ticket with
    `lotar status DEV-R Done`.
 
-Closing it fires the `unblocked` event ([When prerequisites are done](help/automation.md#when-prerequisites-are-done))
+A merged ticket with "After the install" checks waits at `Merging`, tagged `live-pending`: the live
+check adds the dependency on the release ticket and comments that it waits for it. Once `brew upgrade
+lotar` installs a release that holds its commit, the live check ticks the install items and closes it
+`Done` ("Verified on main and live for the applicable delivery steps."), so after closing the release
+ticket check that those tickets went `Done` (DEV-1156: DEV-1018 and DEV-1131 in v0.16.11).
+
+Closing the release ticket fires the `unblocked` event ([When prerequisites are done](help/automation.md#when-prerequisites-are-done))
 on every ticket whose last open prerequisite it was. The rule "Prerequisites done: continue the waiting
-ticket" in `.tasks/DEV/automation.yml` tells the agent of each one that is still `Blocked` (`@fix` when no
-other agent is assigned) to continue, as the next turn of its last T3 Code thread, with a prompt to run the check against the installed lotar. A passing check
+ticket" in `.tasks/DEV/automation.yml` skips `live-pending` tickets and tells the agent of each other one
+that is still `Blocked` (`@fix` when no other agent is assigned) to continue, as the next turn of its last T3 Code thread, with a prompt to run the check against the installed lotar. A passing check
 ends with the ticket `Done`; a failing one comes back to mallox as `HelpNeeded`. The same rule continues
 tickets that waited for other tickets. To start one ticket's check by hand:
 `lotar automation run "Prerequisites done: continue the waiting ticket" --select 'id:/^DEV-N$/'`.

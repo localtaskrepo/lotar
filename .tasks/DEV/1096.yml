@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-07T22:45:51.491510+00:00
+modified: 2026-12-07T23:54:29.243396+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -335,6 +335,7 @@ description: |-
 tags:
 - review-returned
 - retry-fix
+- review-no-verdict
 history:
 - at: 2026-12-06T07:14:45.855977+00:00
   actor: claude
@@ -666,3 +667,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T23:54:29.243396+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: review-returned, retry-fix
+    new: review-returned, retry-fix, review-no-verdict

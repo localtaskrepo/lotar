@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-03T19:53:18.678047+00:00
-modified: 2026-12-07T23:12:08.327654+00:00
+modified: 2026-12-08T00:09:01.059459+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -19,6 +19,9 @@ relationships:
   - DEV-1148
   - DEV-1012
   - DEV-1138
+  - DEV-1152
+  - DEV-1156
+  - DEV-1157
 comments:
 - date: 2026-12-07T15:20:04.270642+00:00
   author: claude
@@ -209,6 +212,30 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47940259368'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T00:08:20.137718+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is at `3bfa78bfc`.
+
+    - LoTaR had already rebased, run the checks on CI, and fast-forwarded main. I kept all of that.
+    - The main checkout had new `.tasks` edits (DEV-1031, DEV-1156, DEV-1157). I amended them into the merged commit: `de7d7bbfc` → `3bfa78bfc`. Code is unchanged from `bf0408356`.
+    - Pushed with `git push`: `4103c7381..3bfa78bfc`. The pre-push hook passed.
+    - Trust: not needed. The merge doesn't change `.tasks/**/automation.yml` or `config.yml`.
+    - No health check commands to rerun.
+  report:
+    commits:
+    - hash: 3bfa78bfc
+      what: DEV-1031 instance settings in its own tasks folder, shared automation rules merged
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47940259368 on bf0408356 (same tree; amend added only .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47940259368
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47940259368
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88591b73b676a7f9042bd735ab8d15144ee0a733c595091b69268fb8bd2be52e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd88dfa622b56c1ea692de2bc8f45c03e18137d708871ebc0f31a83a8ff46c78
@@ -245,7 +272,7 @@ description: |-
 tags:
 - backend
 - agent
-- review-returned
+- live-pending
 history:
 - at: 2026-12-03T19:53:20.004338+00:00
   actor: claude
@@ -382,3 +409,19 @@ history:
   - field: tags
     old: backend, agent, review-returned, review-passed
     new: backend, agent, review-returned
+- at: 2026-12-07T23:17:35.573823+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1152"]}'
+- at: 2026-12-08T00:08:27.837656+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1156","DEV-1157"]}'
+- at: 2026-12-08T00:09:01.059459+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, live-pending

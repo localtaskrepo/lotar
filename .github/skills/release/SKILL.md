@@ -42,13 +42,14 @@ this is the order and the gates. Comment each step's result on the release ticke
    release ticket. One that fails live: file a finding,
    `lotar add "<ID> fails live in vX.Y.Z: <what>" --finding live:<ID> --tag health -D "<found, check, done>"`,
    relate it to the ticket, and name it in that comment; the release still closes.
-7. **Close the release ticket**: `lotar status <release> Done`. That hands each Blocked
-   ticket depending on it to @fix to run its check
+7. **Close the release ticket**: `lotar status <release> Done`. Merged tickets waiting for it
+   (Merging, tagged `live-pending`) are closed by the live check once the install covers their
+   commit: check that they went Done. Only a Blocked ticket without `live-pending` goes to @fix
+   to run its check; check that it was assigned
    ([Tickets waiting for a release](../../../docs/release-guide.md#tickets-waiting-for-a-release)).
-   Check that they were assigned.
 8. **Open the next release ticket**, `Release vX.Y.(Z+1)`, as the guide says, so the next
    waiting ticket has one to depend on, and its record: `lotar release create X.Y.(Z+1)`,
    `lotar release add X.Y.(Z+1) <ticket>`.
 
 Done when the release is installed, what it ships is checked live, its ticket is Done, the
-waiting tickets are with @fix, and the next release ticket and record exist.
+merged waiting tickets are Done, the Blocked ones with @fix, and the next release ticket and record exist.

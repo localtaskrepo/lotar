@@ -1,19 +1,55 @@
 title: 'Performance Budgets red: perf-runner doesn''t expect the automation_run_x600 budget'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T21:44:50.812683+00:00
-modified: 2026-12-07T22:30:22.214829+00:00
+modified: 2026-12-07T23:47:08.185422+00:00
 relationships:
   related:
   - DEV-400
+comments:
+- date: 2026-12-07T23:31:50.199369+00:00
+  author: claude
+  text: |-
+    perf-runner now expects `automation_run_x600`; local perf run green.
+
+    - `scripts/perf-runner.mjs`: added `['automation_run_x600', 3_000]` to `EXPECTED_BUDGETS` (matches `Duration::from_secs(3)` in `crates/lotar-lib/tests/performance_test.rs:346`)
+    - `docs/developers/performance-budgets.md`: count now 15 budgets across 11 tests
+    - All other `perf_budget::check` labels were already listed
+    - First local run hung in `sccache` (0 CPU for an hour); reran with `RUSTC_WRAPPER=`: `expected budgets: 15; problems: 0`
+  report:
+    commits:
+    - hash: 07ad189f8
+      what: add automation_run_x600 (3000ms) to EXPECTED_BUDGETS
+    checks:
+    - command: RUSTC_WRAPPER= npm run test:rust:perf
+      result: passed
+      reason: 19/19 tests, 15/15 budgets OK, 0 problems
+    - command: npx prettier --check (changed files)
+      result: passed
+    - command: npx oxlint scripts/perf-runner.mjs
+      result: passed
+    - command: workflow_dispatch performance.yml
+      result: not_run
+      reason: needs the commit on main; merge agent reruns the check
+    next: Merge, then gh workflow run performance.yml -R localtaskrepo/lotar on main and confirm green
+- date: 2026-12-07T23:46:32.115445+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff `main...HEAD` (`07ad189f8`) touches only `scripts/perf-runner.mjs` and `docs/developers/performance-budgets.md`.
+    - `['automation_run_x600', 3_000]` matches `perf_budget::check("automation_run_x600", ..., 3s)` at `performance_test.rs:346`; all 15 `check` labels are now in `EXPECTED_BUDGETS`. Doc count 15 budgets matches.
+    - `node --check scripts/perf-runner.mjs` ok. I did not rerun the full perf suite; the fix agent reported 19/19 green, 0 problems.
+    - Still open after merge: a `workflow_dispatch` run of `performance.yml` on main must be green (needs push, not possible in the job).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf98b538f745adf6b43c4b126d77098f6a4940e28c6cc51392a51d3b364dec5a
 description: 'Found: the weekly performance.yml run 47905065082 on main (33506aa8b, 2026-12-07) fails with exit 3: all 19 tests pass and every budget is OK, but scripts/perf-runner.mjs reports ''unexpected budget label automation_run_x600'' (added by DEV-400 df85817c in performance_test, never added to perf-runner''s EXPECTED_BUDGETS). Check: gh run list -R localtaskrepo/lotar -b main -w performance.yml. Done when: automation_run_x600 is in the expected set and a workflow_dispatch run of performance.yml is green.'
 tags:
 - health
+- small-diff
 custom_fields:
   finding: ci-red:.github/workflows/performance.yml
 history:
@@ -38,3 +74,36 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf98b538f745adf6b43c4b126d77098f6a4940e28c6cc51392a51d3b364dec5a
+- at: 2026-12-07T23:31:50.060175+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-07T23:34:29.242401+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-07T23:46:40.117838+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-07T23:47:08.185422+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff

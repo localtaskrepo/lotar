@@ -1,11 +1,11 @@
 title: Release skill step 7 expects Blocked tickets for @fix; tickets waiting for a release sit at Merging with live-pending and live.ts closes them
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-07T22:44:46.555711+00:00
-modified: 2026-12-07T23:14:07.170245+00:00
+modified: 2026-12-08T00:10:00.048718+00:00
 relationships:
   blocks:
   - DEV-1157
@@ -14,6 +14,9 @@ relationships:
   - DEV-1131
   - DEV-1132
   - DEV-1157
+  - DEV-1158
+  - DEV-1142
+  - DEV-1031
 comments:
 - date: 2026-12-07T23:12:16.049162+00:00
   author: claude
@@ -39,6 +42,45 @@ comments:
       result: not_run
       reason: docs and skill text only
     next: Review, then merge
+- date: 2026-12-07T23:28:49.021696+00:00
+  author: claude
+  text: |-
+    Review: passed. Step 7 and the guide now match what live.ts and the "Prerequisites done" rule do.
+
+    - Read: commit `c25600070` (`.github/skills/release/SKILL.md`, `docs/release-guide.md`), the ticket and fix comment, standards `scripts/live.ts` (release mode ~L775-810, `deliver`, `afterInstall`), `.tasks/DEV/automation.yml` (merge lifecycle L1099-1107, "Prerequisites done" L1367-1371), and DEV-1142 (`d7ef6cc4f`) on main
+    - Claims hold: job_completed tags `live-pending` at Merging. live.ts adds the depends-on and the "Merged. Waiting for…" comment, then closes the ticket with "Verified on main and live…" once the installed tag covers the commit. The "Prerequisites done" rule excludes `live-pending`.
+    - Matches DEV-1142: only tickets that have their own "After the install" checks wait. The others go Done on main and join the release record. The guide says the same.
+    - Must not change holds: Blocked dependents without `live-pending` still go to @fix. live.ts is untouched. Predicts, Must not change and Check on are all present.
+    - Reran: `npm ci` (ok); `npx prettier --check` on both files (passed); `#tickets-waiting-for-a-release` anchor resolves. Docs only, so no lint or tests.
+    - Minor, filed DEV-1158: live.ts ticks only install/upgrade items. Any other after-install item needs `live-confirmed` before it closes. Step 7 doesn't say what to do with a ticket that didn't go Done.
+- date: 2026-12-08T00:10:00.048718+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1031.yml
+    ```.
+
+    - Rebased `agent/DEV-1156` onto `main` (`3bfa78bfceb1`): `e03701dde07b`
+    - Waited 16 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `e03701dde07b`: https://github.com/localtaskrepo/lotar/actions/runs/47947229236
+    - Fast-forwarded `main` to `e03701dde07b`
+    - Amended the pending `.tasks` changes into the merged commit: `fdb5718ab0e4`
+  report:
+    commits:
+    - hash: e03701dde
+      what: DEV-1156 Release skill step 7 expects Blocked tickets for @fix; tickets waiting for a release sit at Merging with live-pending and live.ts closes them
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47947229236'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47947229236'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47947229236'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb04d494b586a528f67e23c490bec70bfa9075d71ad85310d8aa1124b830ee23
 description: |-
@@ -92,3 +134,36 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-07T23:27:12.930198+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1158"]}'
+- at: 2026-12-07T23:29:03.648365+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1142"]}'
+- at: 2026-12-07T23:29:20.591562+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-07T23:29:59.760949+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+- at: 2026-12-08T00:08:27.839148+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'

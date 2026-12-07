@@ -1,11 +1,10 @@
 title: Release version bump relies on CI's Quality Assurance run, not local lint, test and smoke
-status: InProgress
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-07T21:49:05.333061+00:00
-modified: 2026-12-07T22:57:46.670284+00:00
+modified: 2026-12-08T00:01:16.606830+00:00
 relationships:
   blocks:
   - DEV-1154
@@ -13,6 +12,7 @@ relationships:
   - DEV-1132
   - DEV-1154
   - DEV-1155
+  - DEV-1031
 comments:
 - date: 2026-12-07T22:28:31.036614+00:00
   author: claude
@@ -107,8 +107,30 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI on aa29e41339df https://github.com/localtaskrepo/lotar/actions/runs/47937235435
+- date: 2026-12-07T23:17:35.335363+00:00
+  author: claude
+  text: |-
+    Release job stopped before step 3: DEV-1152 is not a release ticket and has no version bump to tag.
+
+    - DEV-1152 changed the release docs only (`4103c7381`, on `origin/main`); it bumps no version.
+    - `Cargo.toml` on main is still `0.16.11`, and `v0.16.11` is already tagged (`git describe` → `v0.16.11-2-g3bfa78bfc`). Tagging now would have no new version.
+    - `git log @{u}..` in the main checkout lists `3bfa78bfc` (DEV-1031), not a DEV-1152 bump. I pushed nothing.
+    - The next release is DEV-1154 (v0.16.12, Blocked on this ticket). It needs a bump from its own release job.
+    - Question: should DEV-1152 skip the release path and close as Done, with DEV-1154 running the release?
+- date: 2026-12-07T23:47:06.308123+00:00
+  author: triage
+  text: |-
+    Yes: close DEV-1152 as Done; DEV-1154 runs the release.
+
+    - Every "Done when" item is met: docs and skill changed in `4103c7381` (on origin/main), CI filter confirmed at `.github/workflows/ci.yml:95`, review passed (comment #2).
+    - DEV-1152 changed the release process only and bumps no version, so it has no tag step. Triage decided this from the met done criteria; no owner question needed.
+    - Closing it unblocks DEV-1154 (v0.16.12), which carries the "Check on" for this change.
+- date: 2026-12-07T23:59:18.741722+00:00
+  author: claude
+  text: 'Done: every "Done when" item is met (docs and skill in `4103c7381`, on origin/main; CI filter at `.github/workflows/ci.yml:95`; review passed). DEV-1154 runs the v0.16.12 release.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58c6a031bd5f36897cfcc440e21ecf741940589de5dc2e37a591a847adf84c97
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28d4e9424831b883c4d5abbf687a4304a8e5c63466d5f67447af1d70d0536c45
 description: |-
   Owner 2026-12-07, picker "CI only (Recommended)": releases skip the full local quality gates for the version bump.
 
@@ -208,3 +230,48 @@ history:
   - field: assignee
     old: '@merge'
     new: '@fix'
+- at: 2026-12-07T23:17:23.922863+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28d4e9424831b883c4d5abbf687a4304a8e5c63466d5f67447af1d70d0536c45
+- at: 2026-12-07T23:17:35.574392+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-07T23:20:10.693199+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-07T23:48:05.046484+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-07T23:48:26.009903+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+- at: 2026-12-07T23:57:12.273963+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T00:01:16.606830+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

@@ -1,0 +1,22 @@
+title: 'Check DEV-1158: release agent handled live-pending tickets with non-install after-install checks'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-07T23:50:51.404530+00:00
+modified: 2026-12-07T23:50:55.065090+00:00
+due_date: 2026-12-21
+relationships:
+  depends_on:
+  - DEV-1158
+  related:
+  - DEV-1158
+description: 'Found: DEV-1158 documented how a live-pending ticket with non-install After-the-install items closes (live-confirmed via the owner''s live-verify). Check: at the next release with such a ticket, the release agent ran those checks and commented each result, and the ticket went Done after live-verify. Done when: seen once, or a finding filed if not.'
+tags:
+- waits
+history:
+- at: 2026-12-07T23:50:55.065090+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1158"]}'

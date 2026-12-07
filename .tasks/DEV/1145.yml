@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-07T10:47:21.782337+00:00
-modified: 2026-12-07T19:21:25.174615+00:00
+modified: 2026-12-07T23:55:49.002541+00:00
 relationships:
   depends_on:
   - DEV-1029
@@ -73,6 +73,17 @@ comments:
     - key: B
       label: In the server; upgrades exit and the new server takes over jobs
     recommended: C
+- date: 2026-12-07T23:55:47.766378+00:00
+  author: mallox
+  text: |-
+    Answer: C (One worker process for all folders, started by the server)
+
+    (answered in INBOX-2991)
+  answer:
+    to: 2026-12-07T14:51:58.482632+00:00
+    choice:
+    - C
+    note: (answered in INBOX-2991)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65
 description: |-
@@ -124,3 +135,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1150"]}'
+- at: 2026-12-07T23:55:49.002541+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

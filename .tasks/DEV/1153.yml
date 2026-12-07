@@ -1,14 +1,47 @@
 title: 'Check lock: a holder whose check stalls or runs past a limit holds every merge (36 merges waited 1 h behind a stalled QIS pre-push vitest)'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T22:25:08.474909+00:00
-modified: 2026-12-07T22:34:52.661790+00:00
+modified: 2026-12-07T23:34:55.895987+00:00
 relationships:
   related:
   - DEV-1076
+comments:
+- date: 2026-12-07T23:32:13.811941+00:00
+  author: claude
+  text: |-
+    `lotar agent check-lock` now ends a check that holds the lock too long or stalls, so the lock frees.
+
+    - `check_lock.rs`: the check runs under a watchdog. It is killed with its whole process tree (`kill_process_group`) and exits `124` when it runs past `LOTAR_CHECK_LOCK_MAX` (default 90 min) or its tree gains under 1% of a core's CPU time for `LOTAR_CHECK_LOCK_STALL` (default 10 min). Both take minutes or `30s`/`2h`; `0` turns the limit off.
+    - The holder's line now adds `held N min` and `no CPU progress since HH:MM UTC`. The merge's `waits_for` in `lotar agent queue` shows it. Waiting runs ask the holder again every minute and log `Still waiting for the machine's check lock, held by ...`.
+    - On stderr: `Ended the check `<cmd>` after N min, which held the machine's check lock: <reason>`.
+    - New tests: a check that sleeps past a 1 s limit is ended together with its child process and the lock frees. A stalled `sleep` is named to a waiter (`no CPU progress since`), ended, and the waiter takes the lock. A busy check runs to its end. A test covers how the limits are read.
+    - Documented in `docs/help/agent.md` (`lotar agent check-lock`).
+    - Limit: only runs through `lotar agent check-lock` get the limits. lotar's own merge rounds and `scripts/check-lock.mjs` still wait on the holder as before.
+  report:
+    commits:
+    - hash: 06ecb8762
+      what: check-lock ends a check past LOTAR_CHECK_LOCK_MAX or without CPU progress for LOTAR_CHECK_LOCK_STALL
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib check_lock
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev797|dev605|check_lock/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    - command: lotar agent queue
+      result: not_run
+      reason: needs the shipped build; STD-729 closes then
+    next: Review, then merge; after release watch lotar agent queue for a merge waiting over the limit (STD-729)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41dcc560ce2df2768f80ba2b94ea9823d9498fb06f333963f801b52916800977
 description: |-
@@ -43,3 +76,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41dcc560ce2df2768f80ba2b94ea9823d9498fb06f333963f801b52916800977
+- at: 2026-12-07T23:34:55.895987+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
