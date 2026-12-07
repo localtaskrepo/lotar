@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T22:58:21.317146+00:00
-modified: 2026-12-07T08:39:31.519331+00:00
+modified: 2026-12-07T09:20:19.751166+00:00
 relationships:
   depends_on:
   - DEV-1059
   related:
   - DEV-1134
   - DEV-1136
+  - DEV-1139
 comments:
 - date: 2026-12-07T06:45:12.178127+00:00
   author: claude
@@ -205,3 +206,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1136"]}'
+- at: 2026-12-07T09:20:19.751166+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1139"]}'

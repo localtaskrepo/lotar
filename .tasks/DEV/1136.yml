@@ -1,15 +1,55 @@
 title: 'Web UI on phones: bring back the top navigation instead of the bottom tab bar'
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-07T08:39:29.077200+00:00
-modified: 2026-12-07T08:39:30.333603+00:00
+modified: 2026-12-07T09:15:50.825471+00:00
 relationships:
   related:
   - DEV-1059
   - DEV-1122
+comments:
+- date: 2026-12-07T09:15:18.121753+00:00
+  author: claude
+  text: |-
+    Phone nav is back in the top bar: one sideways-scrolling row under the brand, no bottom bar, current page marked.
+
+    - `view/App.vue`: More button, `navExpanded` sheet and its listeners removed; every tab, Activity and Preferences sit in the row. The current link scrolls into view on navigation, so e.g. Insights is visible at 390 px.
+    - `view/styles.css` (≤ 900 px): top bar wraps into brand row + nav row; current link gets the accent tint, weight 600 and an underline bar; group labels and version hidden. Bottom scroll-padding and bottom page padding gone; `scroll-padding-top` 6.5rem covers the 98 px bar. Wide sidebar unchanged.
+    - `view/__tests__/App.spec.ts`: More-sheet test replaced by one that checks no More, Activity present, Insights `aria-current="page"`.
+    - `docs/help/preferences.md` describes the top-bar nav.
+    - Smoke: `ui.backlog-order` runs at 1440 px, so it needed no change; the two nav assertions in `ui.relationships` still hold.
+    - Screenshots (Insights page): `DEV-1136-before-*` / `DEV-1136-after-*` at 390 and 768 px, light and dark, attached.
+    - DEV-1122 (Merging) edits the same More-button lines; it becomes moot. Whichever lands second gets a rebase conflict: resolve by keeping this branch's version.
+  report:
+    commits:
+    - hash: a688277ce
+      what: phone nav back in the top bar, bottom bar and More removed
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: vitest view/__tests__/App.spec.ts
+      result: passed
+      reason: 14 tests
+    - command: test:smoke:agent ui.relationships, ui.lazy-routes, ui.project-creation-refresh, ui.compact-layout, ui.backlog-order
+      result: passed
+      reason: 23 tests
+    - command: full npm test / smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review the screenshots, then merge; if DEV-1122 lands first, drop its More-button mark in the rebase
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb98a3724c63d24a62bb970bd5388e4bf12517723089ee1b0c8ad8c31a8ac883
+- attachment: DEV-1136-before-390-light.ed377d852353738f304594780875c8ff.png
+- attachment: DEV-1136-before-390-dark.67fa7fb37bfaa8f2423aa2b36883915c.png
+- attachment: DEV-1136-before-768-light.48b4f296ed4f2da01b7fe3b2d97ab07b.png
+- attachment: DEV-1136-before-768-dark.7d6280b471de1e7b1a13704e7792522a.png
+- attachment: DEV-1136-after-390-light.822bc079c8c81b187903b5531b36a540.png
+- attachment: DEV-1136-after-390-dark.f8127eb1644e021e24bd5001306efe6e.png
+- attachment: DEV-1136-after-768-light.4c17e26fb5abd93cfc5a796588cad032.png
+- attachment: DEV-1136-after-768-dark.656a4d483ccccfa5510eead09f01a160.png
 description: |-
   ## Owner's feedback (2026-12-07, his words)
   "I'm not a big fan of the bottom tab bar on the lotar UI on mobile. It's now taking up so much more space. The way it was before was actually better and also fit better the style. This doesn't match the rest of the interface"
@@ -22,7 +62,17 @@ description: |-
   - DEV-1122 (current-page mark in the bottom bar) becomes moot: the top nav marks the current page for every link, as before.
   - Purely visual: before/after screenshots at 390px and 768px, light and dark, on the ticket. Smoke tests that assumed the bottom bar (ui.backlog-order drag at 390px) adapted.
 
-  Done when: on a 390px phone the nav sits in the top bar, takes no space at the bottom, marks the current page, and the screenshots are on the ticket.
+  ## Done when
+  - [ ] At 900 px and narrower the top bar has two rows: brand + New task + search, then the nav as one row of links that scrolls sideways (no wrap, thin scrollbar). Nothing is fixed to the bottom of the screen.
+  - [ ] Every visible tab, Activity and Preferences are in that row (no More button, no hidden primary/secondary split); group labels and the version line show only in the wide sidebar.
+  - [ ] The current page's link is marked (accent colour, tint, weight 600 and an underline bar), also for `/task/<ID>` (Tasks) and pages that were behind More before (Insights, Config...).
+  - [ ] The bottom scroll-padding and the extra bottom page padding for the bar are gone; scroll-padding-top matches the taller top bar so focused/scrolled-to items are not hidden under it.
+  - [ ] Wide screens (> 900 px): sidebar unchanged.
+  - [ ] `view/__tests__/App.spec.ts` More-sheet test removed; `docs/help/preferences.md` describes the top-bar nav.
+  - [ ] Before/after screenshots at 390 px and 768 px, light and dark, attached.
+  - [ ] If DEV-1122 lands first, its More-button mark is dropped with the More button (it becomes moot).
+tags:
+- ui
 history:
 - at: 2026-12-07T08:39:29.860844+00:00
   actor: claude
@@ -34,3 +84,74 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-07T09:09:23.716579+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-07T09:09:36.707315+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb98a3724c63d24a62bb970bd5388e4bf12517723089ee1b0c8ad8c31a8ac883
+- at: 2026-12-07T09:10:19.370676+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -1 lines
+- at: 2026-12-07T09:15:09.171140+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1136-before-390-light.ed377d852353738f304594780875c8ff.png
+- at: 2026-12-07T09:15:09.258056+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1136-before-390-dark.67fa7fb37bfaa8f2423aa2b36883915c.png
+- at: 2026-12-07T09:15:09.342248+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1136-before-768-light.48b4f296ed4f2da01b7fe3b2d97ab07b.png
+- at: 2026-12-07T09:15:09.424668+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1136-before-768-dark.7d6280b471de1e7b1a13704e7792522a.png
+- at: 2026-12-07T09:15:09.506116+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1136-after-390-light.822bc079c8c81b187903b5531b36a540.png
+- at: 2026-12-07T09:15:09.590888+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1136-after-390-dark.f8127eb1644e021e24bd5001306efe6e.png
+- at: 2026-12-07T09:15:09.674909+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1136-after-768-light.4c17e26fb5abd93cfc5a796588cad032.png
+- at: 2026-12-07T09:15:09.758427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1136-after-768-dark.656a4d483ccccfa5510eead09f01a160.png
+- at: 2026-12-07T09:15:09.823907+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-07T09:15:50.825471+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

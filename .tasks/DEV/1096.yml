@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-07T08:13:05.076010+00:00
+modified: 2026-12-07T09:20:19.750125+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -15,6 +15,7 @@ relationships:
   - DEV-1107
   - DEV-1130
   - DEV-1131
+  - DEV-1139
 comments:
 - date: 2026-12-06T21:15:45.055837+00:00
   author: claude
@@ -415,3 +416,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1131"]}'
+- at: 2026-12-07T09:20:19.750125+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1139"]}'

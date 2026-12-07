@@ -157,6 +157,25 @@ test('pre-push skips all checks when only non-code files changed', (t) => {
     assert.ok(Date.now() - started < 5_000);
 });
 
+test('pre-push leaves the checks to CI for lotar merge/<ID> pushes only', (t) => {
+    const dir = fixtureRepo();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const base = git(dir, 'rev-parse', 'HEAD').trim();
+    writeFileSync(path.join(dir, 'view/ok.ts'), 'export const value = "unformatted";\n');
+    git(dir, 'commit', '-q', '-am', 'bad format');
+    const head = git(dir, 'rev-parse', 'HEAD').trim();
+    const merge = runHook(dir, 'pre-push', `${head} ${head} refs/heads/merge/DEV-1 ${'0'.repeat(40)}\n`);
+    assert.equal(merge.status, 0, merge.stdout + merge.stderr);
+    assert.match(merge.stdout, /CI runs the checks/);
+    const mixed = runHook(
+        dir,
+        'pre-push',
+        `${head} ${head} refs/heads/merge/DEV-1 ${'0'.repeat(40)}\nrefs/heads/main ${head} refs/heads/main ${base}\n`,
+    );
+    assert.equal(mixed.status, 1);
+    assert.match(mixed.stdout, /Frontend checks failed/);
+});
+
 test('pre-push runs the frontend checks when frontend files changed', (t) => {
     const dir = fixtureRepo();
     t.after(() => rmSync(dir, { recursive: true, force: true }));

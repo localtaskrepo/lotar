@@ -1,0 +1,33 @@
+title: 'work: { landed } ignores the ticket''s branch in other repositories the merge checks'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T08:55:58.354033+00:00
+modified: 2026-12-07T08:55:59.311469+00:00
+relationships:
+  related:
+  - standards:STD-701
+  - DEV-1112
+  - DEV-677
+description: |-
+  Found (standards STD-701, 2026-12-07): the automation condition `work: { landed: true }` (`ticket_work_landed`, `crates/lotar-agent/src/services/agent_job_service.rs`) checks only agent/<ID> and the hand-off hashes in this repository, and skips hashes it doesn't have. The merge already looks further: `merge::work_elsewhere` (`agent_job_service/merge.rs`) finds agent/<ID> with commits beyond main in the other repositories the ticket names (DEV-677). So a ticket whose only work is that branch in another repo matches `landed: true`. Standards' rule "Fix done without commits: Done" (STD-699) then sets Done, no merge runs and the branch never lands. A refusal of Done with `landed: false` (docs/help/automation.md) lets it through too.
+
+  ## Done when
+  - [ ] `work: { landed: true }` doesn't match, and `landed: false` matches, when `work_elsewhere` finds agent/<ID> with commits beyond main in a repository the ticket names (same lookup as the merge, not a copy).
+  - [ ] Unchanged: a ticket without work anywhere matches `landed: true`; work landed here and in the other repo matches `landed: true`; git failing in the other repo leaves the answer as it is for this repo (no new "neither").
+  - [ ] Git for other repos runs only when the answer can change a rule's outcome (as DEV-1112).
+  - [ ] docs/help/automation.md Work conditions says the other repositories count.
+  - [ ] A test: ticket naming another repo whose agent/<ID> is ahead matches `landed: false`; after that branch merges, `landed: true`.
+history:
+- at: 2026-12-07T08:55:58.973386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1112","DEV-677"]}'
+- at: 2026-12-07T08:55:59.311469+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

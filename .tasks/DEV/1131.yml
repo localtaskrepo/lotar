@@ -5,10 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T04:16:45.776800+00:00
-modified: 2026-12-07T08:13:05.109311+00:00
+modified: 2026-12-07T09:20:19.751665+00:00
 relationships:
+  depends_on:
+  - DEV-1132
   related:
   - DEV-1096
+  - DEV-1018
+  - DEV-1107
+  - DEV-1139
 comments:
 - date: 2026-12-07T04:31:56.170916+00:00
   author: claude
@@ -128,6 +133,34 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-07T09:07:45.332306+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `77727d401` on main.
+
+    - Rebased twice (main moved: `47637b3b4` DEV-1107, then `958f67942` DEV-1018); no conflicts. `npm ci` passed.
+    - Checks ran on GitHub Actions, not here: run `47782902627` passed on `d9125a061`, all jobs. First run `47781035033` also passed, on the commit before the second rebase. The earlier local failure in `hosted.rs` (takeover test) did not happen on CI. That test is not in this diff.
+    - Fast-forwarded the main checkout, then amended the pending `.tasks` edits from other sessions into the commit, as the merge steps say. Pushed `958f67942..77727d401`.
+    - No rule or config files changed, so I did not run `lotar trust`.
+    - Finding checks: `repos.ts localtaskrepo/lotar` and `repos.ts --live` show no `disk:mac`. `/Volumes/Builds` has 89 GB free. The other findings are `live-behind:lotar`, which the release clears, and `done-off-main:DEV-976`, which this work did not cause.
+  report:
+    commits:
+    - hash: 77727d401
+      what: DEV-1131 disk gate removes incremental caches of recent builds with no running job
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47782902627 on d9125a061 (code commit; 77727d401 only adds .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47782902627 on d9125a061
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47782902627 on d9125a061
+    next: 'Live check after the next lotar release: repos.ts --live shows no disk:mac on a busy day'
+- date: 2026-12-07T09:14:53.432452+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1132 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ce153e64956fec0ee10ab24a01e8df6d0097ede346aa23bae4a6f224577dc9d
 description: |-
@@ -138,7 +171,7 @@ description: |-
   Done: e.g. under `clean_below_gb`, when no profile is idle long enough, remove `debug/incremental` (and other cheap caches) of worktrees with no running job first, oldest first; documented in docs/help/agent.md (disk gate). Alternative without code: a lower `idle_hours` in standards configs/lotar/agents.yml.
 tags:
 - health
-- review-returned
+- live-pending
 custom_fields:
   finding: disk-gate:busy-day
 history:
@@ -240,3 +273,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1096"]}'
+- at: 2026-12-07T09:07:47.149327+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1018","DEV-1107"]}'
+- at: 2026-12-07T09:08:05.100314+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, live-pending
+- at: 2026-12-07T09:14:49.044098+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1132"]}'
+- at: 2026-12-07T09:20:19.751665+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1139"]}'

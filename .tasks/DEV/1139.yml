@@ -1,0 +1,29 @@
+title: 'Merges: the push to merge/<ID> for CI times out, so merges fall back to local checks and hold the check lock for hours'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-07T09:20:19.062442+00:00
+modified: 2026-12-07T09:20:20.100672+00:00
+relationships:
+  related:
+  - DEV-1096
+  - DEV-1122
+  - DEV-1131
+description: 'Found 2026-12-07 01:20 PST by the chief of staff. Since ~03:00 UTC lotar''s merges no longer reach CI: DEV-1131 (05:06) and DEV-1122 (07:07) both logged ''Pushing <sha> to merge/<ID> on origin for CI'' then ''git push could not run: did not finish within 600s'', and ran the checks locally under the machine''s check lock instead (lint 32 min, test:agent 32 min at load ~26). DEV-1096''s merge held the lock 03:06 to 07:07 UTC, DEV-1131''s to ~08:13, DEV-1122''s since 09:07. A plain git ls-remote takes 0.4 s, so the network is fine; suspect the pre-push hook (.githooks/pre-push) running under high load, or the push waiting on something. Effect: 48 merges in standards, staff, QIS, local and gairola wait for the lock; merges across repos fell from 15-19/h (9-11 h ago) to 0-1/h for the last 5 h. Done when the CI push finishes within its limit under load (e.g. hooks skipped or bounded for merge/<ID> pushes) and lotar''s merges stop taking the check lock.'
+tags:
+- health
+custom_fields:
+  finding: merge-ci:push-timeout
+history:
+- at: 2026-12-07T09:20:19.752176+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1096","DEV-1122","DEV-1131"]}'
+- at: 2026-12-07T09:20:20.100672+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

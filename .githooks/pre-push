@@ -18,9 +18,11 @@ cd "$repo_root"
 
 zero="0000000000000000000000000000000000000000"
 changed=""
+only_merge=1
 # stdin: <local ref> <local sha> <remote ref> <remote sha> per pushed ref.
-while read -r _local_ref local_sha _remote_ref remote_sha; do
+while read -r _local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue # deleting a remote ref
+  case "$remote_ref" in refs/heads/merge/*) ;; *) only_merge=0 ;; esac
   if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     # New branch (or unknown remote state): compare against the upstream
     # default branch when available, else check everything.
@@ -34,6 +36,14 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
     changed+="ALL"$'\n'
   fi
 done
+
+# lotar's merge pushes merge/<ID> only to run CI, which runs these checks
+# (stricter) and gates the merge. In a fresh merge worktree under load clippy
+# alone outlasts the push's 600 s limit (DEV-1139).
+if [ "$only_merge" -eq 1 ]; then
+  echo "pre-push: merge/<ID> push for CI; CI runs the checks."
+  exit 0
+fi
 
 needs_rust=0
 needs_web=0

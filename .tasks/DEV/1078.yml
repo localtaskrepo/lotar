@@ -1,11 +1,11 @@
 title: 'Check lock sized by cost: light checks run side by side, each machine its own'
-status: Reviewing
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-05T19:30:19.343399+00:00
-modified: 2026-12-07T08:51:27.410120+00:00
+modified: 2026-12-07T08:53:04.749743+00:00
 relationships:
   depends_on:
   - DEV-1077
@@ -57,6 +57,22 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review, then merge; after the release STD-696 sets each repo's check_cores
+- date: 2026-12-07T08:52:35.381860+00:00
+  author: claude
+  text: |-
+    Review: passed. `d115cb131` does what "Done when" asks; one minor finding filed as DEV-1137.
+
+    - Read: the diff (15 files), the ticket, the fix comment (it has Predicts, Must not change and Check on), DEV-1053, DEV-1076 and DEV-1077 behaviour in `agent_job_service.rs` and `agent_queue_service.rs`, and the docs.
+    - Budget = core count or `LOTAR_CHECK_LOCK_CORES`. `agent.merge.check_cores` sets a repo's share; unset means the whole budget, so nothing changes until a repo sets it. Waiters stay in strict FIFO order: only the first in line tries (`check_lock.rs` `acquire`), so a large run is never passed.
+    - A run takes all its cores or none (`take`). A whole run also holds `47586`, so older builds and scripts wait for it. The Rust code and `scripts/check-lock.mjs` agree.
+    - Tests cover two small runs side by side and a large run that waits and then goes first, in Rust and in `check-lock.test.mjs`.
+    - Shares in the standards configs: deferred to STD-696, which waits for the release. Fine, since older lotar doesn't know the key.
+    - Reran: `npm ci` ✓, `node --test scripts/tests/check-lock.test.mjs` 11/11 ✓, `cargo nextest run -p lotar-agent check_lock` 16/16 ✓, `cargo nextest run -p lotar-lib --test integration -E 'test(dev797) | test(check_lock)'` 10/10 ✓, `npm run lint` ✓. The worktree is clean afterwards.
+    - Minor, filed as DEV-1137 (not blocking: lotar's own merge does run its checks on the Mac):
+      - The queue checks the Mac's check lock before it picks a host, so a merge sent to dyson can wait for the Mac's lock first.
+      - A merge agent on dyson gets the Check lock note, which names the Mac's lotar binary. The host note tells it to use dyson's lotar. The two notes disagree.
+    - Known transition gap (the fix comment names it): older scripts don't wait for runs that hold only a share.
+    - No stray files and no second branch. Not UI work.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06f7d77701a1540ce8f0fac72c13a72bb533244d34164a397babdb54e01b7874
 description: |-
@@ -133,3 +149,21 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1137"]}'
+- at: 2026-12-07T08:52:43.388498+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-07T08:53:04.749743+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

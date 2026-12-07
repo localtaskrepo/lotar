@@ -21,6 +21,7 @@ working-tree copy; the hook says so when a file is only partially staged.
 - Rust files changed: `cargo fmt --check`, clippy on lib and bins (`-D warnings`, one short line per finding)
 - Frontend files changed: vue-tsc and smoke typecheck, oxlint, ESLint, Prettier check
 - Nothing else changed (docs, tasks): no checks
+- Only `merge/<ID>` branches pushed (lotar's merge, for CI): no checks; CI runs them and gates the merge
 
 The pre-push checks read the working tree, so commit or stash unrelated
 edits first if they would fail on their own.
