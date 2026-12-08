@@ -1148,6 +1148,8 @@ fn run_process(
         Ok(child) => child,
         Err(err) => return Ok(Err(err.to_string())),
     };
+    // Recorded while it runs, so a takeover ends it should this process die (DEV-1188).
+    let _marked = job_id.map(|job_id| MarkedCheck::new(job_id, child.id()));
     let tail = std::sync::Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
     let drains: Vec<_> =
         [child.stdout.take().map(|pipe| Box::new(pipe) as Box<dyn Read + Send>), child.stderr.take().map(|pipe| Box::new(pipe) as Box<dyn Read + Send>)]
@@ -1208,6 +1210,22 @@ fn run_process(
     }
     let output = tail.lock().map(|tail| String::from_utf8_lossy(&tail).to_string()).unwrap_or_default();
     Ok(Ok((status.success(), output)))
+}
+
+/// A merge step's process in its job's record, until dropped.
+struct MarkedCheck<'a>(&'a str);
+
+impl<'a> MarkedCheck<'a> {
+    fn new(job_id: &'a str, pid: u32) -> Self {
+        super::mark_check(job_id, crate::services::agent_active_jobs::OwnedProcess::of(pid));
+        Self(job_id)
+    }
+}
+
+impl Drop for MarkedCheck<'_> {
+    fn drop(&mut self) {
+        super::mark_check(self.0, None);
+    }
 }
 
 /// Whether `job_id` is a merge job.

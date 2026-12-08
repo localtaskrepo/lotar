@@ -29,6 +29,15 @@ pub struct ActiveJob {
     pub owner_started: Option<u64>,
     /// The runner process (its own process group on Unix).
     pub child_pid: u32,
+    /// When `child_pid` started ([`process_started`]), so a takeover ends
+    /// that runner and not a later process with its pid (DEV-1188). Records
+    /// written before have none: their runner is left alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub child_started: Option<u64>,
+    /// The merge step (a check, a push) lotar runs for the job right now, in
+    /// a process group of its own, so a takeover ends it (DEV-1188).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<OwnedProcess>,
     pub started_at: String,
     /// The runner's session (a T3 Code thread id), so a job whose process
     /// died can be finished from the thread's state (DEV-378).
@@ -79,6 +88,31 @@ pub struct ActiveJob {
     /// without one (`command`) (DEV-1046).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starting_since: Option<String>,
+}
+
+/// A process lotar started for a job, named by its pid and when it started
+/// ([`process_started`]), as a pid alone is reused (DEV-1188).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub struct OwnedProcess {
+    pub pid: u32,
+    pub started: u64,
+}
+
+impl OwnedProcess {
+    /// The running process `pid`, `None` when it is gone or can't be read.
+    pub fn of(pid: u32) -> Option<Self> {
+        process_started(pid).map(|started| Self { pid, started })
+    }
+
+    /// End the process with its process group and every process below it,
+    /// when it is still the one started then. Whether it ended it.
+    pub fn end(self) -> bool {
+        if self.pid == 0 || self.pid == std::process::id() || process_started(self.pid) != Some(self.started) {
+            return false;
+        }
+        crate::utils::git::kill_process_tree(self.pid);
+        true
+    }
 }
 
 /// What a ticket should be when its job ends, set while the job ran
@@ -783,6 +817,8 @@ mod tests {
             host: Default::default(),
             provider: None,
             starting_since: None,
+            child_started: None,
+            check: None,
         };
         register(tasks.path(), &job);
         assert_eq!(for_ticket(tasks.path(), "T-1"), Some(job.clone()));

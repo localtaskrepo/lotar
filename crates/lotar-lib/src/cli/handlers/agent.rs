@@ -1302,11 +1302,29 @@ fn wait_for_job_completion(job_id: &str, follow: bool, timeout_seconds: Option<u
         if let Some(timeout) = timeout_seconds
             && start.elapsed() > Duration::from_secs(timeout)
         {
-            return Err(format!("Timed out waiting for job '{}'", job_id));
+            return Err(cancel_timed_out_job(job_id));
         }
 
         thread::sleep(Duration::from_millis(if job_is_terminal(job.status.as_str()) { 50 } else { 500 }));
     }
+}
+
+/// How long `agent run --wait` waits for a job it cancelled at its timeout
+/// to end (its runner stopped, its `job_cancelled` rules run).
+const TIMED_OUT_SETTLE: Duration = Duration::from_secs(60);
+
+/// Cancel a job `agent run --wait` stops waiting for, as it runs in this
+/// process and its runner would go on without an owner (DEV-1188); wait up
+/// to [`TIMED_OUT_SETTLE`] for it to end. The error to exit with.
+fn cancel_timed_out_job(job_id: &str) -> String {
+    if let Err(err) = AgentJobService::cancel_job(job_id) {
+        return format!("Timed out waiting for job '{job_id}'; cancelling it failed: {err}");
+    }
+    let cancelled = Instant::now();
+    while !AgentJobService::job_settled(job_id) && cancelled.elapsed() < TIMED_OUT_SETTLE {
+        thread::sleep(Duration::from_millis(100));
+    }
+    format!("Timed out waiting for job '{job_id}'; cancelled it")
 }
 
 /// Whether an agent JOB (not a task) reached a terminal state. Renamed in

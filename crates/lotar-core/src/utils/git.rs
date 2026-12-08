@@ -243,6 +243,18 @@ pub fn kill_process_group(child: &mut Child) {
     let _ = child.wait();
 }
 
+/// Kills the process `pid`, which need not be this process's child, with its
+/// process group and every process below it (DEV-1188): a job's runner or
+/// merge check that a process which died left running.
+pub fn kill_process_tree(pid: u32) {
+    #[cfg(unix)]
+    kill_tree(pid);
+    #[cfg(windows)]
+    {
+        let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    }
+}
+
 /// How long a directory walk waits for git to name the global excludes file.
 pub const EXCLUDES_TIMEOUT: Duration = Duration::from_secs(5);
 

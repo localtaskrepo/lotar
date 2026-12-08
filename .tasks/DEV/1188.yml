@@ -1,11 +1,11 @@
 title: A job's runner or a check-lock check keeps running when the lotar process that owns it dies or times out
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: review-after-claude
+assignee: '@merge'
 created: 2026-12-08T10:25:12.591453+00:00
-modified: 2026-12-08T21:52:55.600693+00:00
+modified: 2026-12-08T22:40:03.396836+00:00
 relationships:
   related:
   - DEV-1175
@@ -58,6 +58,12 @@ comments:
     - Reran `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1188_/)'` (outside sandbox): passed (4/4).
     - Reran `cargo nextest run --workspace -E 'test(/check_lock|merge_check|wrapper|orphan|taken_over|takeover|active_jobs|timeout|dev378|dev279|dev797/)'` (outside sandbox): 95/99 passed under heavy parallel load; the 4 load-timed-out `dev605`/`dev797` tests passed 4/4 when rerun serially with `--test-threads 1`.
     - No blocking or minor findings; no follow-up tickets filed.
+- date: 2026-12-08T22:40:03.396836+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1188` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`; lotar aborted the rebase, `agent/DEV-1188` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78a5559a78a5780328c6fade9439eebe5775d474db68366ef7edba9ff3a0a73b
 description: |-
@@ -161,3 +167,16 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1237"]}'
+- at: 2026-12-08T22:39:02.719096+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: review-after-claude
+- at: 2026-12-08T22:39:03.030072+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    new: '@merge'

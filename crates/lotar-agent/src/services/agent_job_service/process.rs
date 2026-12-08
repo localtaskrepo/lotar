@@ -335,6 +335,7 @@ pub(super) fn run_command(
     drop(registry);
     if let Some(record) = active_record.as_mut() {
         record.child_pid = child.lock().map(|c| c.id()).unwrap_or_default();
+        record.child_started = crate::services::agent_active_jobs::process_started(record.child_pid);
         crate::services::agent_active_jobs::register(tasks_dir, record);
     }
 

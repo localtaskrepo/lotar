@@ -55,6 +55,8 @@ fn orphan_record(job_id: &str, agent: Option<&str>, merge: bool) -> crate::servi
         host: Default::default(),
         provider: None,
         starting_since: None,
+        child_started: None,
+        check: None,
     }
 }
 

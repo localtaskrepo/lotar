@@ -111,6 +111,8 @@ fn fix_job(id: &str, ticket: &str, session: Option<&str>, merge: bool) -> Active
         host: Default::default(),
         provider: None,
         starting_since: None,
+        child_started: None,
+        check: None,
     }
 }
 

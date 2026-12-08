@@ -40,7 +40,7 @@
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -73,6 +73,33 @@ const SAMPLE: Duration = Duration::from_secs(10);
 pub(super) const ENDED: i32 = 124;
 /// How often a waiting run asks the holders again, so its log hears a stalled one.
 const RECHECK: Duration = if cfg!(test) { Duration::from_millis(100) } else { Duration::from_secs(60) };
+
+/// The signal (SIGTERM, SIGINT, SIGHUP) `lotar agent check-lock` got, `0`
+/// while none came (DEV-1188).
+static SIGNALLED: AtomicI32 = AtomicI32::new(0);
+
+#[cfg(unix)]
+extern "C" fn on_signal(signal: libc::c_int) {
+    SIGNALLED.store(signal, Ordering::SeqCst);
+}
+
+/// Note SIGTERM, SIGINT and SIGHUP instead of dying of them (DEV-1188), so
+/// [`run_in`] ends the check's process group and frees the lock first: a
+/// harness timeout or a closed terminal would leave the check running
+/// without the lock. SIGKILL can't be caught.
+fn catch_signals() {
+    #[cfg(unix)]
+    for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+        let handler: extern "C" fn(libc::c_int) = on_signal;
+        // SAFETY: the handler only stores to an atomic, which is async-signal-safe.
+        unsafe { libc::signal(signal, handler as libc::sighandler_t) };
+    }
+}
+
+/// The signal caught by [`catch_signals`], if one came.
+fn signalled() -> Option<i32> {
+    Some(SIGNALLED.load(Ordering::SeqCst)).filter(|signal| *signal != 0)
+}
 
 /// The held lock; dropping it frees its ports.
 pub(super) struct CheckLock {
@@ -226,6 +253,7 @@ fn waiting_line(ports: Ports, cores: usize, wait: &Waiting) -> String {
 /// [`Limits`] is ended (DEV-1153). The command's exit code (128 + the
 /// signal that ended it, [`ENDED`] past a limit), or why it couldn't start.
 pub(super) fn run_command(command: &[String], cores: Option<usize>, progress: impl Fn(&str)) -> Result<i32, String> {
+    catch_signals();
     if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
         return run_in(None, command, Limits::machine(), progress);
     }
@@ -236,7 +264,7 @@ pub(super) fn run_command(command: &[String], cores: Option<usize>, progress: im
 fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], limits: Limits, progress: impl Fn(&str)) -> Result<i32, String> {
     let dir = std::env::current_dir().map(|dir| dir.display().to_string()).unwrap_or_default();
     let holder = format!("the check `{}` in {dir} (pid {}), since {}", command.join(" "), std::process::id(), jiff::Timestamp::now().strftime("%H:%M UTC"));
-    let lock = match acquire(ports, cores, queue, &holder, |wait| progress(&waiting_line(ports, cores, &wait)), || false) {
+    let lock = match acquire(ports, cores, queue, &holder, |wait| progress(&waiting_line(ports, cores, &wait)), || signalled().is_some()) {
         Acquired::Held(lock) => {
             if let Some(waited) = lock.waited {
                 progress(&format!("Took the check lock after {}", duration_text(waited)));
@@ -315,16 +343,25 @@ fn tree_cpu(system: &mut sysinfo::System, root: u32) -> Option<u64> {
 
 /// Run `command` while `lock` is held, then free it. Past `limits` the
 /// command and every process below it are killed and it exits with
-/// [`ENDED`] (DEV-1153).
+/// [`ENDED`] (DEV-1153). It runs in a process group of its own; a signal
+/// [`catch_signals`] caught kills that group and every process below the
+/// command, and it exits with 128 + the signal (DEV-1188).
 fn run_in(lock: Option<CheckLock>, command: &[String], limits: Limits, progress: impl Fn(&str)) -> Result<i32, String> {
     let (program, args) = command.split_first().ok_or("Name the command after `--`")?;
-    let mut child = std::process::Command::new(program).args(args).env(HELD_ENV, "1").spawn().map_err(|err| format!("`{program}` could not run: {err}"))?;
+    let mut cmd = std::process::Command::new(program);
+    cmd.args(args).env(HELD_ENV, "1");
+    let mut child = crate::utils::git::spawn_in_process_group(&mut cmd).map_err(|err| format!("`{program}` could not run: {err}"))?;
     let mut watch = Watch::new(limits, lock.as_ref());
-    let status = loop {
+    let status = 'run: loop {
         let waited = Instant::now();
         while waited.elapsed() < limits.every {
             if let Some(status) = child.try_wait().map_err(|err| format!("`{program}` could not be waited for: {err}"))? {
                 return Ok(exit_code(status));
+            }
+            if let Some(signal) = signalled() {
+                crate::utils::git::kill_process_group(&mut child);
+                progress(&format!("Ended the check `{}`: lotar got signal {signal}", command.join(" ")));
+                break 'run 128 + signal;
             }
             std::thread::sleep(limits.every.min(Duration::from_millis(50)));
         }

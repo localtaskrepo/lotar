@@ -802,6 +802,8 @@ pub(super) fn active_record_of(
         host: crate::services::agent_hosts::job_host(&state.record.id),
         provider: Some(state.scope.provider.clone()).filter(|provider| !provider.is_empty()),
         starting_since: None,
+        child_started: None,
+        check: None,
     }
 }
 

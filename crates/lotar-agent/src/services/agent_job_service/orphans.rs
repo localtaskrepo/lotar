@@ -297,6 +297,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
     let Some(job) = crate::services::agent_active_jobs::claim(tasks_dir, &orphan.job_id) else {
         return;
     };
+    let ended_processes = end_orphaned_processes(&job);
     let ticket_id = parsed.canonical();
     let runner_kind = job.runner.parse::<AgentRunnerKind>().unwrap_or(AgentRunnerKind::Command);
     let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf());
@@ -413,9 +414,26 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
         let note =
             format!("The lotar process that ran this job (pid {}) exited before it ended; process {} took it over.", orphan.owner_pid, std::process::id());
         record_and_emit(state, "agent_job_orphaned", Some(note));
+        for ended in &ended_processes {
+            record_and_emit(state, "agent_job_progress", Some(ended.clone()));
+        }
     });
     let tasks_dir = tasks_dir.to_path_buf();
     thread::spawn(move || finish_orphaned_job(&job, runner_kind, &profile, &tasks_dir, &ticket_id, &config));
+}
+
+/// End the runner and the merge step an orphaned job's process left running
+/// (DEV-1188), each only while its pid still names the process started then,
+/// so a retry doesn't work beside them. What it ended, for the job log.
+fn end_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJob) -> Vec<String> {
+    let runner = job.child_started.map(|started| ("runner", crate::services::agent_active_jobs::OwnedProcess { pid: job.child_pid, started }));
+    let check = job.check.map(|check| ("merge step", check));
+    [runner, check]
+        .into_iter()
+        .flatten()
+        .filter(|(_, process)| process.end())
+        .map(|(what, process)| format!("Ended the job's {what} (pid {}) that the exited lotar process left running.", process.pid))
+        .collect()
 }
 
 /// End a taken-over job (DEV-378). A session job resumes its session in this

@@ -26,6 +26,8 @@ fn job(id: &str, ticket: &str, owner_pid: u32, started_at: &str) -> ActiveJob {
         host: Default::default(),
         provider: None,
         starting_since: None,
+        child_started: None,
+        check: None,
     }
 }
 

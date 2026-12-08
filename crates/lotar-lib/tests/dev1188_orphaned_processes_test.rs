@@ -1,0 +1,191 @@
+//! DEV-1188: a job's runner or a `check-lock` check doesn't run on when the
+//! lotar process that owns it dies or stops waiting: the wrapper ends its
+//! command when lotar dies, a takeover ends the runner a dead process left,
+//! `agent run --wait --timeout-seconds` cancels its job, and `check-lock`
+//! ends its check on SIGTERM.
+#![cfg(unix)]
+
+use crate::common::{self, TestFixtures};
+use lotar::api_types::TaskCreate;
+use lotar::services::agent_active_jobs::{self, ActiveJob};
+use lotar::services::agent_job_service::AgentJobService;
+use lotar::services::task_service::TaskService;
+use std::net::{Ipv4Addr, TcpListener};
+use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// A SAFE project whose `safety` profile runs `body` as its command.
+fn setup(body: &str) -> (TestFixtures, String) {
+    let fixture = TestFixtures::new();
+    let root = fixture.get_temp_path();
+    let script = root.join("runner.sh");
+    std::fs::write(&script, format!("#!/bin/sh\n{body}\n")).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fixture.create_config_in_dir(
+        &fixture.tasks_root,
+        &format!(
+            "default:\n  project: SAFE\nissue:\n  states: [Todo, Done]\nagent:\n  worktree:\n    enabled: false\nagents:\n  safety:\n    runner: command\n    command: '{}'\n",
+            script.display()
+        ),
+    );
+    let task =
+        TaskService::create(&mut fixture.create_storage(), TaskCreate { title: "Orphaned runner".into(), project: Some("SAFE".into()), ..Default::default() })
+            .unwrap();
+    (fixture, task.id)
+}
+
+fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !done() {
+        assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn pid_in(file: &Path) -> Option<u32> {
+    std::fs::read_to_string(file).ok()?.trim().parse().ok()
+}
+
+/// Whether `pid` runs, not counting a zombie that waits for its parent.
+fn runs(pid: u32) -> bool {
+    Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .is_ok_and(|out| out.status.success() && !String::from_utf8_lossy(&out.stdout).trim_start().starts_with('Z'))
+}
+
+fn lotar(fixture: &TestFixtures) -> Command {
+    let mut cmd = Command::new(common::lotar_bin());
+    cmd.env_remove("RUST_TEST_THREADS").env("LOTAR_IGNORE_HOME_CONFIG", "1").current_dir(fixture.get_temp_path());
+    cmd
+}
+
+/// The runner writes its pid, then sleeps in place of the shell.
+fn sleeping_runner(pid_file: &Path) -> String {
+    format!("echo $$ > '{}'; exec sleep 600", pid_file.display())
+}
+
+#[test]
+fn a_wait_that_times_out_cancels_its_job_and_stops_its_runner() {
+    let pid_file = std::env::temp_dir().join(format!("dev1188-timeout-{}", std::process::id()));
+    let (fixture, ticket) = setup(&sleeping_runner(&pid_file));
+    let output = lotar(&fixture).args(["agent", "run", &ticket, "Work", "--agent", "safety", "--wait", "--timeout-seconds", "2"]).output().unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("Timed out waiting for job") && stderr.contains("cancelled it"), "{stderr}");
+    let runner = pid_in(&pid_file).expect("the runner started");
+    let _ = std::fs::remove_file(&pid_file);
+    assert!(!runs(runner), "the runner stopped with its cancelled job");
+}
+
+#[test]
+fn the_wrapper_ends_the_command_when_lotar_dies() {
+    let pid_file = std::env::temp_dir().join(format!("dev1188-wrapper-{}", std::process::id()));
+    let (fixture, ticket) = setup(&sleeping_runner(&pid_file));
+    let mut cli =
+        lotar(&fixture).args(["agent", "run", &ticket, "Work", "--agent", "safety", "--wait"]).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    wait_until("the runner to start", || pid_in(&pid_file).is_some());
+    let runner = pid_in(&pid_file).unwrap();
+    let _ = std::fs::remove_file(&pid_file);
+    cli.kill().unwrap();
+    cli.wait().unwrap();
+    wait_until("the wrapper to end the runner", || !runs(runner));
+}
+
+fn record(job_id: &str, ticket: &str, owner_pid: u32, child_pid: u32, child_started: Option<u64>) -> ActiveJob {
+    ActiveJob {
+        job_id: job_id.to_string(),
+        ticket_id: ticket.to_string(),
+        runner: "command".to_string(),
+        agent: Some("safety".to_string()),
+        owner_pid,
+        owner_started: None,
+        child_pid,
+        started_at: "2026-12-08T10:00:00Z".to_string(),
+        session_id: None,
+        merge: false,
+        assignee_at_start: None,
+        in_setup: false,
+        request: None,
+        unrouted_request: None,
+        fallback_not_before: None,
+        fallback_limited: Vec::new(),
+        host: None,
+        provider: None,
+        starting_since: None,
+        child_started,
+        check: None,
+    }
+}
+
+/// A takeover ends the runner a dead process left, only while its pid still
+/// names the process started then; a merge step recorded in `check` too.
+#[test]
+fn a_takeover_ends_the_runner_the_dead_process_left_and_not_a_reused_pid() {
+    let (fixture, ticket) = setup("exit 0");
+    let create = |title: &str| {
+        TaskService::create(&mut fixture.create_storage(), TaskCreate { title: title.into(), project: Some("SAFE".into()), ..Default::default() }).unwrap().id
+    };
+    let (other, check_ticket) = (create("Reused pid"), create("Merge step"));
+    let mut dead = Command::new("true").spawn().unwrap();
+    dead.wait().unwrap();
+    let dead = dead.id();
+    let sleep = || Command::new("sleep").arg("600").process_group(0).spawn().unwrap();
+    let (mut left, mut reused, mut step) = (sleep(), sleep(), sleep());
+    let started = |pid: u32| agent_active_jobs::process_started(pid).expect("the sleep runs");
+    let tasks_dir: PathBuf = fixture.tasks_root.clone();
+    agent_active_jobs::register(&tasks_dir, &record("job-left", &ticket, dead, left.id(), Some(started(left.id()))));
+    agent_active_jobs::register(&tasks_dir, &record("job-reused", &other, dead, reused.id(), Some(started(reused.id()) - 1)));
+    let mut with_check = record("job-check", &check_ticket, dead, 0, None);
+    with_check.check = agent_active_jobs::OwnedProcess::of(step.id());
+    agent_active_jobs::register(&tasks_dir, &with_check);
+
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+
+    wait_until("the left runner to end", || left.try_wait().unwrap().is_some());
+    wait_until("the merge step to end", || step.try_wait().unwrap().is_some());
+    assert!(reused.try_wait().unwrap().is_none(), "a process whose start time differs is left alone");
+    reused.kill().unwrap();
+    reused.wait().unwrap();
+}
+
+/// A free lock port and the one after it, below the ephemeral ranges.
+fn free_lock_port() -> u16 {
+    let free = |port: u16| TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok();
+    let seed = std::process::id() % 2_900;
+    (0..2_900u32)
+        .map(|n| 21_001 + u16::try_from((seed + n * 7) % 2_900).unwrap() * 4)
+        .find(|port| free(*port) && free(port + 1))
+        .expect("a free port and the one after it")
+}
+
+#[test]
+fn check_lock_ends_its_check_and_frees_the_lock_on_sigterm() {
+    let fixture = TestFixtures::new();
+    let pid_file = fixture.get_temp_path().join("check.pid");
+    let port = free_lock_port();
+    let log = fixture.get_temp_path().join("check-lock.err");
+    let mut cli = lotar(&fixture)
+        .env("LOTAR_CHECK_LOCK_PORT", port.to_string())
+        .env("LOTAR_CHECK_LOCK_CORES", "1")
+        .env_remove("LOTAR_CHECK_LOCK_HELD")
+        .args(["agent", "check-lock", "--", "sh", "-c", &format!("sleep 600 & echo $! > '{}'; wait", pid_file.display())])
+        .stdout(Stdio::null())
+        // A file, not a pipe: a check left running would hold a pipe open.
+        .stderr(std::fs::File::create(&log).unwrap())
+        .spawn()
+        .unwrap();
+    wait_until("the check to start", || pid_in(&pid_file).is_some());
+    let check = pid_in(&pid_file).unwrap();
+    // SAFETY: signals only the lotar process this test started.
+    unsafe { libc::kill(cli.id() as i32, libc::SIGTERM) };
+    let status = cli.wait().unwrap();
+    let stderr = std::fs::read_to_string(&log).unwrap();
+    assert_eq!(status.code(), Some(128 + libc::SIGTERM), "{stderr}");
+    assert!(stderr.contains("Ended the check"), "{stderr}");
+    wait_until("the check's sleep to end", || !runs(check));
+    assert!(TcpListener::bind((Ipv4Addr::LOCALHOST, port + 1)).is_ok(), "the lock is free");
+}

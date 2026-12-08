@@ -95,6 +95,8 @@ fn the_jobs_route_shows_what_another_process_queued_and_runs() {
         host: Default::default(),
         provider: None,
         starting_since: None,
+        child_started: None,
+        check: None,
     };
     agent_active_jobs::register(&fixtures.tasks_root, &elsewhere);
 
@@ -161,6 +163,8 @@ fn jobs_api_exposes_orphans_and_stalls() {
                 host: None,
                 provider: None,
                 starting_since: None,
+                child_started: None,
+                check: None,
             },
         );
     };

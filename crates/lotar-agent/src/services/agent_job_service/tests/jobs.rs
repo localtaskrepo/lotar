@@ -322,6 +322,8 @@ fn two_jobs_back_from_their_host_take_the_one_slot_in_turn() {
             host: None,
             provider: None,
             starting_since: None,
+            child_started: None,
+            check: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &record);
         crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, job, ticket);
@@ -373,6 +375,8 @@ fn five_jobs_back_from_their_host_at_four_slots_start_four() {
             host: None,
             provider: None,
             starting_since: None,
+            child_started: None,
+            check: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &record);
         crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, &job, &ticket);
@@ -438,6 +442,8 @@ fn dev1108_two_claimers_in_two_tasks_folders_at_one_provider_slot_start_one_job(
         host: None,
         provider: Some("codex".to_string()),
         starting_since: None,
+        child_started: None,
+        check: None,
     };
     crate::services::agent_active_jobs::register(&here, &record);
     crate::services::agent_active_jobs::mark_mac_waiting(&here, "job-1", "AJB-1");
@@ -537,6 +543,8 @@ fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
         host: None,
         provider: None,
         starting_since: None,
+        child_started: None,
+        check: None,
     };
     crate::services::agent_active_jobs::register(&tasks_dir, &record("job-1", "AJB-1"));
     crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, "job-1", "AJB-1");

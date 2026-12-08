@@ -2105,6 +2105,8 @@ fn dev963_a_taken_over_fallback_job_keeps_its_usual_route() {
             host: None,
             provider: None,
             starting_since: None,
+            child_started: None,
+            check: None,
         },
     );
     AgentJobService::recover_orphaned_jobs(&tasks_dir);
@@ -2164,6 +2166,8 @@ fn dev1018_a_taken_over_retry_keeps_its_fallback_reset() {
             host: None,
             provider: None,
             starting_since: None,
+            child_started: None,
+            check: None,
         },
     );
     AgentJobService::recover_orphaned_jobs(&tasks_dir);
@@ -2221,6 +2225,8 @@ fn dev1133_a_taken_over_retry_still_takes_a_second_fallback_entry() {
             host: None,
             provider: None,
             starting_since: None,
+            child_started: None,
+            check: None,
         },
     );
     AgentJobService::recover_orphaned_jobs(&tasks_dir);
@@ -3605,6 +3611,8 @@ fn a_taken_over_merge_job_resumes_its_session_without_the_check_lock() {
             host: None,
             provider: None,
             starting_since: None,
+            child_started: None,
+            check: None,
         },
     );
     AgentJobService::recover_orphaned_jobs(&tasks_dir);

@@ -256,6 +256,17 @@ pub(super) fn mark_starting(tasks_dir: &std::path::Path, job_id: &str, starting:
     crate::services::agent_active_jobs::register(tasks_dir, &record);
 }
 
+/// Note in the job's record the merge step it runs now (`None`: none), so a
+/// process that takes the job over after this one died ends it (DEV-1188).
+pub(super) fn mark_check(job_id: &str, check: Option<crate::services::agent_active_jobs::OwnedProcess>) {
+    let Some(tasks_dir) = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.record.tasks_dir.clone())) else {
+        return;
+    };
+    let Some(mut record) = crate::services::agent_active_jobs::find(&tasks_dir, job_id) else { return };
+    record.check = check;
+    crate::services::agent_active_jobs::register(&tasks_dir, &record);
+}
+
 /// Make the session the job's runtime, unless the job was cancelled meanwhile.
 pub(super) fn publish_session(job_id: &str, session: &harnessmux::Session) -> bool {
     let Ok(mut registry) = JOB_REGISTRY.lock() else {

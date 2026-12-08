@@ -229,6 +229,8 @@ fn main() {
     }
     cmd.env("LOTAR_WRAPPER", "1");
 
+    #[cfg(unix)]
+    let parent = std::os::unix::process::parent_id();
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(err) => {
@@ -237,7 +239,11 @@ fn main() {
         }
     };
 
-    let status = match child.wait() {
+    #[cfg(unix)]
+    let status = wait_while_parent_lives(&mut child, parent);
+    #[cfg(not(unix))]
+    let status = child.wait();
+    let status = match status {
         Ok(status) => status,
         Err(err) => {
             eprintln!("lotar-agent-wrapper: failed to wait for child: {err}");
@@ -246,6 +252,33 @@ fn main() {
     };
 
     std::process::exit(status.code().unwrap_or(1));
+}
+
+/// How often the wrapper looks whether its child exited or its lotar died.
+#[cfg(unix)]
+const PARENT_CHECK: std::time::Duration = std::time::Duration::from_millis(200);
+
+/// Wait for `child`; when the lotar process that started the wrapper (`parent`)
+/// dies first, end the child with every process below it and exit (DEV-1188):
+/// nothing reads its output or its result any more, and a retry of its job
+/// would work beside it.
+#[cfg(unix)]
+fn wait_while_parent_lives(child: &mut std::process::Child, parent: u32) -> std::io::Result<std::process::ExitStatus> {
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        if std::os::unix::process::parent_id() != parent {
+            lotar::utils::git::kill_process_group(child);
+            // Its stderr likely went with that process: no panic when it can't be written.
+            let _ = std::io::Write::write_all(
+                &mut std::io::stderr(),
+                format!("lotar-agent-wrapper: the lotar process {parent} that ran this job exited; ended the job's command\n").as_bytes(),
+            );
+            std::process::exit(1);
+        }
+        std::thread::sleep(PARENT_CHECK);
+    }
 }
 
 #[cfg(test)]

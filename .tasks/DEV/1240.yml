@@ -1,0 +1,33 @@
+title: Agent queue worker fsyncs the queue twice every 300 ms pass while entries wait, also when nothing changed
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T22:45:05.273717+00:00
+modified: 2026-12-08T22:45:07.821640+00:00
+relationships:
+  related:
+  - DEV-1186
+description: |-
+  Found by the DEV-1186 review. Severity: low (cost, not correctness).
+
+  ## What
+  - Since DEV-1186, `save_state` (`crates/lotar-agent/src/services/agent_queue_service.rs`, ~`:2751`) writes the `.bak` copy (temp file, `sync_all`, rename) and then `sync_data`s the queue: on macOS both are `F_FULLFSYNC`, which flushes the drive cache.
+  - `dequeue_startable` (~`:2202`) runs `with_locked_queue` on every worker pass (`WORKER_POLL_MS`, 300 ms), so a queue with waiting entries does two full fsyncs plus a rename about three times a second, for hours during a usage-limit pause or a memory/disk hold, even when the pass changed nothing.
+
+  ## Check
+  - Queue an entry with a long pause, then watch `sudo fs_usage -f filesys <worker pid> | grep -i fsync` or count writes to `queue-<hash>.json.bak` over a minute.
+
+  ## Done when
+  - [ ] `with_locked_queue` (or `save_state`) skips the write, the `.bak` copy and the fsyncs when the state it would write equals what it loaded (ignoring `updated_at`).
+  - [ ] A unit test: a pass that changes nothing leaves the queue file and its `.bak` untouched (mtime or inode).
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T22:45:07.821640+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

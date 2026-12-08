@@ -132,6 +132,8 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
         host: Some("remote".into()),
         provider: None,
         starting_since: None,
+        child_started: None,
+        check: None,
     };
     agent_active_jobs::register(&fixtures.tasks_root, &elsewhere);
 

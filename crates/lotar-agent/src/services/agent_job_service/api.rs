@@ -942,7 +942,10 @@ impl AgentJobService {
     /// lock when it ends. The wait goes to stderr. The command's exit code,
     /// or why it couldn't start.
     pub fn run_in_check_lock(command: &[String], cores: Option<usize>) -> Result<i32, String> {
-        check_lock::run_command(command, cores, |line| eprintln!("{line}"))
+        // No panic when stderr went with a closed terminal (SIGHUP, DEV-1188).
+        check_lock::run_command(command, cores, |line| {
+            let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes());
+        })
     }
 
     /// Why a merge job of `tasks_dir` that started now would wait for the
