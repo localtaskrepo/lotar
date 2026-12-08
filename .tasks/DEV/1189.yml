@@ -3,14 +3,15 @@ status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-08T16:21:16.379400+00:00
+modified: 2026-12-08T16:45:16.283657+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1173
   - DEV-1188
+  - DEV-1187
 comments:
 - date: 2026-12-08T16:18:41.866954+00:00
   author: claude
@@ -40,6 +41,17 @@ comments:
       result: not_run
       reason: the merge runs the full suites (DEV-797)
     next: Review, then merge
+- date: 2026-12-08T16:42:41.754041+00:00
+  author: claude
+  text: |-
+    Review: blocking — the new JS test passes without the fix, so `scripts/check-lock.mjs` has no test that fails before it.
+
+    - Read: ticket and "Done when", fix comment, diff of `8bd97d773`, DEV-1175/1173/1188, AGENTS.md. Main's newer `2b73a8f62` (DEV-1187) touches `check_lock.rs`; `git merge-tree` is clean.
+    - The Rust fix and the JS fix look right. The max limit is checked before the stall limit, so `LOTAR_CHECK_LOCK_MAX` still wins. Without a process list there is no stall, as before. Docs and the script header say the sccache rule.
+    - Reran: `npm ci` ok; `node --test scripts/tests/check-lock.test.mjs` 15/15; `cargo nextest run -p lotar-agent check_lock` 23/23; prettier, rustfmt and oxlint on the changed files clean.
+    - Rust test fails without the fix: forcing `compiling` to false gives `Ok(124)` instead of `Ok(5)`. Good.
+    - **Blocking:** `scripts/tests/check-lock.test.mjs:443`, "a holder whose compiles run in the compile cache's server…". With `tree.compiling ||` removed from `scripts/check-lock.mjs:124`, it still passed 4 out of 4 runs (load ~35). Cause: the fake check is the watched root, and its own `execFileSync('ps')` every 200 ms costs it ~30 ms CPU per 1.5 s, measured with `process.cpuUsage`. That is above the 15 ms threshold for `stallMs: 1500` (1%), so the tree never stalls, with or without an sccache client.
+    - Fix: use fewer samples per stall window so the sampling CPU stays under 1%, e.g. `stallMs: 3000, sampleMs: 1000`, with the race window raised to match and the daemon's busy loop running longer than that. Then confirm the test fails with the `compiling` check removed and passes with it.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 description: |-
@@ -66,6 +78,7 @@ description: |-
 tags:
 - backend
 - agent
+- review-returned
 history:
 - at: 2026-12-08T10:25:14.918421+00:00
   actor: claude
@@ -107,3 +120,23 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-08T16:42:55.552732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1187"]}'
+- at: 2026-12-08T16:43:21.168740+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-blocked
+- at: 2026-12-08T16:45:16.283657+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, review-blocked
+    new: backend, agent, review-returned

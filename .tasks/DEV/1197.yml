@@ -3,15 +3,16 @@ status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-08T10:25:24.197029+00:00
-modified: 2026-12-08T16:26:52.047538+00:00
+modified: 2026-12-08T16:59:27.408109+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-969
   - DEV-1188
   - DEV-1195
+  - DEV-1187
 comments:
 - date: 2026-12-08T16:26:09.054122+00:00
   author: claude
@@ -46,6 +47,25 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review, then merge
+- date: 2026-12-08T16:58:30.677334+00:00
+  author: claude
+  text: |-
+    Review: blocking. The fix does what "Done when" asks, but its new hang tests aren't in the serial `wall-clock` group, and one failed under load.
+
+    - **Blocking:** `.config/nextest.toml` (the `wall-clock` filter, around line 43): `services::agent_job_service::tests::a_hung_t3_thread_show_ends_at_its_limit` failed in my targeted run with `took 10.498687667s` (budget 10 s, `agent_job_service.rs:11110`, load average about 50). Run alone it passed 3 of 3 in 2.2–3.5 s. AGENTS.md says such a test "joins the serial `wall-clock` group in the change that finds it". `test:agent` runs with `--retries 0`, so the merge would likely fail on it. The DEV-969 hang tests (`t3_thread_api::tests::a_hosted_call_that_hangs_is_stopped_at_its_timeout`) are already in that group. Fix: add `a_hung_t3_thread_show_ends_at_its_limit`, `agent_hosts::tests::hung_ssh_and_t3_calls_end_at_their_limit` and `agent_hosts::tests::a_hung_probe_expires` to the filter, and name them in the hand-off.
+    - **Fix in the same rework:** `agent_hosts.rs:1203` (`hung_ssh_and_t3_calls_end_at_their_limit`) doesn't test that a timeout counts as `Down`. The argument `fake_ssh(dir.path(), None)` runs before the probe and sets `LOTAR_SSH` back to the "connect: down" exit-255 fake, so the probe sees exit 255, not the hang. The code is right (the timeout message contains "doesn't answer", and `probe`/`probe_programs` map that to `Down`). Fix: build the `LocalT3` first, then set `LOTAR_SSH` to `hang`, and assert `Probe::Down` with "nothing within".
+    - **Rest checked, OK:**
+      - Every `Ssh::run` caller now stops at 120 s: `resumed.rs:235`, `hosted.rs` set-up, job end and `Bridge`, `HostWatch`, `agent_job_service.rs:5268` and `:5305`.
+      - `run_with_input` is gone everywhere; `write_settings` now sends the JSON quoted inside the script.
+      - `run_within` still runs the storage-lock check (`output_within`).
+      - `t3_thread_show` and `LocalT3::run` stop at `CLI_TIMEOUT`.
+      - A job cancelled during set-up frees its host slot and returns, the same way the existing `wait_for_mac_slot` cancel does.
+      - `cached_probe` expiry matches "Done when". `Unknown` makes `place` wait ("asking whether it answers"); it doesn't send the job to the Mac.
+    - **Reran** after `npm ci`:
+      - `cargo clippy --all-targets --all-features -- -D warnings` and `cargo fmt --all --check`: passed.
+      - `cargo nextest run -p lotar-agent --all-features` over the `agent_hosts::`, `hosted::`, `t3_thread_api::` and hang tests: 68 of 69 passed. The one failure is above.
+    - The branch merges cleanly with `main` (`git merge-tree`). Since the branch point, main changed `agent_job_service.rs` (`2b73a8f62`, DEV-1187) in other places.
+    - Not a UI change: no screenshots needed. No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65ea166f502ceeaeeff829150545e0c364fd23be75a25156e0b732ab3a28e141
 description: |-
@@ -76,6 +96,7 @@ description: |-
 tags:
 - backend
 - agent
+- review-returned
 history:
 - at: 2026-12-08T10:25:25.124492+00:00
   actor: claude
@@ -117,3 +138,23 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-08T16:58:43.357626+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1187"]}'
+- at: 2026-12-08T16:58:57.315642+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-blocked
+- at: 2026-12-08T16:59:27.408109+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, review-blocked
+    new: backend, agent, review-returned

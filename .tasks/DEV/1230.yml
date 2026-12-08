@@ -1,0 +1,29 @@
+title: A harnessmux session whose owner pid was reused stays 'in use' for good
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T17:30:53.450372+00:00
+modified: 2026-12-08T17:31:54.396947+00:00
+relationships:
+  related:
+  - DEV-1194
+description: |-
+  Found by the DEV-1194 review. Read from the code, not run.
+
+  ## What goes wrong
+  `crates/lotar-agent/src/services/agent_runner.rs:407` refuses to open a session when its harnessmux record's `owner_pid` is alive (`process_alive`, bare pid). After the owner dies and its pid is reused, the session stays "in use by process N" until someone runs `harnessmux close`. DEV-1194 fixed the same thing for lotar's job records with `owner_alive(pid, started)`; harnessmux's session record stores no start time.
+
+  ## Done when
+  - [ ] A session record whose owner pid now names another process (pid alive, other start time) doesn't block opening the session; a record without a start time is judged by pid as today.
+  - [ ] A test with an owner pid of 1 and a start time that isn't its fails before the fix.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T17:31:54.396947+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

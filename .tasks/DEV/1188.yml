@@ -1,11 +1,11 @@
 title: A job's runner or a check-lock check keeps running when the lotar process that owns it dies or times out
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:12.591453+00:00
-modified: 2026-12-08T16:33:33.254697+00:00
+modified: 2026-12-08T18:17:04.288020+00:00
 relationships:
   related:
   - DEV-1175
@@ -79,6 +79,7 @@ description: |-
 tags:
 - backend
 - agent
+- review-no-verdict
 history:
 - at: 2026-12-08T10:25:13.607511+00:00
   actor: claude
@@ -121,3 +122,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1194"]}'
+- at: 2026-12-08T16:35:24.129375+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T18:17:04.288020+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-no-verdict

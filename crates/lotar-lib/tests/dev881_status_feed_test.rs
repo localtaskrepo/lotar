@@ -118,6 +118,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
         runner: "command".into(),
         agent: Some("quick".into()),
         owner_pid: 1,
+        owner_started: None,
         child_pid: 1,
         started_at: "2026-11-25T10:00:00Z".into(),
         session_id: None,

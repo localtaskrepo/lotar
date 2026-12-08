@@ -2105,32 +2105,16 @@ fn settle_taken(tasks_dir: &Path, entry: &AgentQueueEntry, again: Option<&AgentQ
 fn stranded(entry: &AgentQueueEntry) -> bool {
     match entry.taken_by {
         Some(pid) if pid == std::process::id() => !AgentJobService::starts_queue_entry(&entry.ticket_id, &entry.agent, entry.runner.as_deref()),
-        Some(pid) => !taker_alive(pid, entry.taken_started),
+        Some(pid) => !crate::services::agent_active_jobs::owner_alive(pid, entry.taken_started),
         None => true,
     }
 }
 
 /// This process takes `entry`: its pid and start time name the worker.
 fn mark_taken(entry: &mut AgentQueueEntry) {
-    static STARTED: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
     entry.taken_by = Some(std::process::id());
-    entry.taken_started = *STARTED.get_or_init(|| crate::services::agent_active_jobs::process_started(std::process::id()));
+    entry.taken_started = crate::services::agent_active_jobs::own_started();
 }
-
-/// The worker that took an entry still runs: its pid is alive and, when
-/// its start time is known, that process started then. A pid reused after a
-/// crash or reboot is another process (DEV-1052). A start time that can't
-/// be read counts as the same: a live job is never started twice. Start
-/// times within `TAKER_START_TOLERANCE_SECS` match: Linux derives them
-/// from the boot time, which moves when the wall clock is stepped (DEV-1120).
-pub(crate) fn taker_alive(pid: u32, started: Option<u64>) -> bool {
-    crate::services::agent_active_jobs::process_alive(pid)
-        && started.is_none_or(|started| {
-            crate::services::agent_active_jobs::process_started(pid).is_none_or(|now| now.abs_diff(started) <= TAKER_START_TOLERANCE_SECS)
-        })
-}
-
-const TAKER_START_TOLERANCE_SECS: u64 = 5;
 
 /// Queue the taken entries no job holds any more again, ahead of the
 /// others: those of a worker that is gone, and those of this process whose
@@ -3439,6 +3423,7 @@ mod tests {
             runner: "codex".into(),
             agent: Some("fix".into()),
             owner_pid: gone_pid,
+            owner_started: None,
             child_pid: 0,
             started_at: time::now_rfc3339(),
             session_id: None,
@@ -4830,6 +4815,7 @@ mod tests {
             runner: "command".into(),
             agent: Some("a".into()),
             owner_pid: 1,
+            owner_started: None,
             child_pid: 1,
             started_at: "2026-11-21T00:00:00Z".into(),
             session_id: None,
@@ -4910,6 +4896,7 @@ mod tests {
             runner: "command".into(),
             agent: Some("limited".into()),
             owner_pid: 1,
+            owner_started: None,
             child_pid: 1,
             started_at: "2026-12-03T00:00:00Z".into(),
             session_id: None,
@@ -5110,6 +5097,7 @@ mod tests {
             runner: "codex".into(),
             agent: Some("fix".into()),
             owner_pid: std::process::id(),
+            owner_started: None,
             child_pid: 0,
             started_at: time::now_rfc3339(),
             session_id: None,

@@ -1593,7 +1593,7 @@ fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob, running: 
 /// A final log status wins over any leftover registry record. With an unfinished log, only a confirmed
 /// dead owner establishes an orphan, and the last entry is the latest time we knew it was still active.
 fn logged_job_snapshot(saved: &crate::services::agent_log_service::SavedJob, record: Option<&ActiveJob>) -> AgentJob {
-    let running = record.is_some_and(|record| agent_active_jobs::process_alive(record.owner_pid));
+    let running = record.is_some_and(agent_active_jobs::job_owner_alive);
     let mut job = saved_job_dto(saved, running);
     if let Some(record) = record.filter(|_| !running && saved.status.is_none()) {
         job.orphaned_since = Some(saved.events.last().map_or_else(|| record.started_at.clone(), |entry| entry.at.clone()));
@@ -1604,7 +1604,7 @@ fn logged_job_snapshot(saved: &crate::services::agent_log_service::SavedJob, rec
 
 /// Setup can stop before creating the log, and logging can be disabled. The registry still names the orphan.
 fn orphan_without_log(record: ActiveJob) -> Option<AgentJob> {
-    if agent_active_jobs::process_alive(record.owner_pid) {
+    if agent_active_jobs::job_owner_alive(&record) {
         return None;
     }
     let started_at = record.started_at;
@@ -8780,6 +8780,7 @@ fn active_record_of(state: &AgentJobState, ticket_id: &str, started_at: &str, se
         runner: state.record.runner.clone(),
         agent: state.record.agent_profile.clone(),
         owner_pid: std::process::id(),
+        owner_started: crate::services::agent_active_jobs::own_started(),
         child_pid: 0,
         started_at: started_at.to_string(),
         session_id,
@@ -10817,6 +10818,7 @@ mod tests {
                 runner: "command".to_string(),
                 agent: None,
                 owner_pid: owner,
+                owner_started: None,
                 child_pid: 0,
                 started_at: time::now_rfc3339(),
                 session_id: None,
@@ -10867,6 +10869,7 @@ mod tests {
                 runner: "t3".to_string(),
                 agent: None,
                 owner_pid: std::process::id(),
+                owner_started: None,
                 child_pid: 0,
                 started_at: time::now_rfc3339(),
                 session_id: None,
@@ -10931,6 +10934,7 @@ mod tests {
             runner: "t3".to_string(),
             agent: None,
             owner_pid: std::process::id(),
+            owner_started: None,
             child_pid: 0,
             started_at: time::now_rfc3339(),
             session_id: None,
@@ -11029,6 +11033,7 @@ mod tests {
             runner: "command".to_string(),
             agent: None,
             owner_pid: std::process::id(),
+            owner_started: None,
             child_pid: 0,
             started_at: time::now_rfc3339(),
             session_id: None,
@@ -11746,6 +11751,7 @@ mod tests {
             runner: "t3".to_string(),
             agent: agent.map(str::to_string),
             owner_pid: 0,
+            owner_started: None,
             child_pid: 0,
             started_at: time::now_rfc3339(),
             session_id: Some("thread-1".to_string()),

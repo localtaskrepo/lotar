@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: review-after-claude
 created: 2026-12-08T10:36:36.365882+00:00
-modified: 2026-12-08T16:09:37.105236+00:00
+modified: 2026-12-08T18:52:01.399696+00:00
 comments:
 - date: 2026-12-08T16:07:01.332767+00:00
   author: claude
@@ -31,6 +31,28 @@ comments:
       result: not_run
       reason: merge runs the full suites
     next: Review, then merge
+- date: 2026-12-08T18:51:24.797854+00:00
+  author: antigravity
+  text: |-
+    Review: passed — commit `677992d24` meets all "Done when" criteria cleanly with no blocking or minor issues.
+
+    - Checked `crates/lotar-tasks/src/services/sprint_assignment.rs`, `crates/lotar-lib/src/cli/handlers/sprint/assignment/manage.rs`, `crates/lotar-lib/tests/cli_sprint_basic_test.rs`, and `docs/help/sprints.md` against the ticket and `main`.
+    - `#N` always resolves as a sprint (unknown `#N` yields `Sprint #N not found.`), bare `N` prefers an existing sprint over a task with the same number across `add`/`move`/`remove`, bare non-sprint `N` stays a task, `--sprint <ref>` still wins, and a single positional token stays a task.
+    - Both active-sprint errors now suggest `--sprint <id>`, docs explain precedence clearly, and regression test `leading_sprint_reference_wins_over_task_with_same_number` covers all cases.
+    - Reran `cargo nextest run -p lotar-lib --test integration sprint` (passed, outside sandbox after `sccache` EPERM) and `npm run lint:backend && npm run lint:fmt` (passed).
+  report:
+    commits:
+    - hash: 677992d24
+      what: sprint wins over a task with the same number; errors name --sprint <id>
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration sprint
+      result: passed
+    - command: npm run lint:backend && npm run lint:fmt
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: vue-tsc hung in sandbox; no frontend/JS files changed
+    next: Merge agent/DEV-1221
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d01ddbec9d7f07585d2dd339eaeb4e7580db6e3928cfb518ac3914bc604d3b9
 description: |-
@@ -55,6 +77,9 @@ description: |-
   - [ ] `--sprint <ref>` still wins over any positional token; a single positional token is always a task.
   - [ ] The "No active sprint" / "Multiple active sprints" errors suggest `--sprint <id>`.
   - [ ] Regression test: `sprint add '#1' 1` and `sprint add 1 2` with tasks 1..2 and sprint #1 not active attach to sprint #1; `docs/help/sprints.md` says which wins.
+tags:
+- review-start-retried
+- review-passed
 history:
 - at: 2026-12-08T10:36:36.961965+00:00
   actor: claude
@@ -86,3 +111,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-08T17:34:02.170208+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ''
+    new: review-start-retried
+- at: 2026-12-08T18:52:01.399696+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: review-start-retried
+    new: review-start-retried, review-passed

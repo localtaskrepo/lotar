@@ -47,6 +47,7 @@ fn fail_job_after_hand_back(reporter: &str, hand_back_to: &str) -> (String, Opti
             runner: "codex".into(),
             agent: Some("merge".into()),
             owner_pid: 1,
+            owner_started: None,
             child_pid: 1,
             started_at: "2026-11-13T19:39:38Z".into(),
             session_id: None,

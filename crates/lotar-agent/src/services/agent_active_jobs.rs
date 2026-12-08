@@ -22,6 +22,11 @@ pub struct ActiveJob {
     pub agent: Option<String>,
     /// Process that runs the job and holds its in-memory state.
     pub owner_pid: u32,
+    /// When the owner started ([`process_started`]): with its pid it names
+    /// one process, as a pid alone is reused (DEV-1194). Records written
+    /// before have none: their pid alone counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_started: Option<u64>,
     /// The runner process (its own process group on Unix).
     pub child_pid: u32,
     pub started_at: String,
@@ -135,10 +140,64 @@ pub fn process_alive(pid: u32) -> bool {
     }
 }
 
+/// The process `pid` that started at `started` still runs: its pid is
+/// alive and, when its start time is known, that process started then. A
+/// pid reused after a crash or reboot is another process (DEV-1052,
+/// DEV-1194). A start time that can't be read counts as the same: a live
+/// job is never started twice. Start times within
+/// `OWNER_START_TOLERANCE_SECS` match: Linux derives them from the boot
+/// time, which moves when the wall clock is stepped (DEV-1120).
+pub fn owner_alive(pid: u32, started: Option<u64>) -> bool {
+    process_alive(pid) && started.is_none_or(|started| process_started(pid).is_none_or(|now| now.abs_diff(started) <= OWNER_START_TOLERANCE_SECS))
+}
+
+const OWNER_START_TOLERANCE_SECS: u64 = 5;
+
+/// When this process started ([`process_started`]), read once.
+pub fn own_started() -> Option<u64> {
+    static STARTED: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    *STARTED.get_or_init(|| process_started(std::process::id()))
+}
+
+/// The job's owner still runs ([`owner_alive`]).
+pub fn job_owner_alive(job: &ActiveJob) -> bool {
+    owner_alive(job.owner_pid, job.owner_started)
+}
+
 /// When the process `pid` started, in seconds since the epoch: with its
 /// pid it names one process, as a pid alone is reused (DEV-1052). `None`
 /// when the process is gone or the process list can't be read.
 pub fn process_started(pid: u32) -> Option<u64> {
+    #[cfg(target_os = "macos")]
+    {
+        macos_process_started(pid)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        sysinfo_process_started(pid)
+    }
+}
+
+/// `sysctl(KERN_PROC_PID)`, which also reads processes of other users,
+/// root's included, where `proc_pidinfo` (and so `sysinfo`) reads nothing
+/// (DEV-1194). The start time leads the record: `kinfo_proc` begins with
+/// `extern_proc`, whose first field is `p_starttime`, a `timeval`.
+#[cfg(target_os = "macos")]
+fn macos_process_started(pid: u32) -> Option<u64> {
+    let mut mib = [libc::CTL_KERN, libc::KERN_PROC, libc::KERN_PROC_PID, i32::try_from(pid).ok()?];
+    let mut buffer = [0u8; 1024];
+    let mut len = buffer.len();
+    // SAFETY: `buffer` holds `len` writable bytes; sysctl writes at most that many and sets `len`.
+    let result = unsafe { libc::sysctl(mib.as_mut_ptr(), 4, buffer.as_mut_ptr().cast(), &mut len, std::ptr::null_mut(), 0) };
+    if result != 0 || len < 8 {
+        return None;
+    }
+    let seconds = i64::from_ne_bytes(buffer.get(..8)?.try_into().ok()?);
+    u64::try_from(seconds).ok().filter(|&seconds| seconds > 0)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn sysinfo_process_started(pid: u32) -> Option<u64> {
     let mut system = sysinfo::System::new().ok()?;
     let pid = sysinfo::Pid::from_u32(pid);
     system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::Some(&[pid]), false, sysinfo::ProcessRefreshKind::nothing());
@@ -319,7 +378,13 @@ pub fn end_and_take_outcome(tasks_dir: &Path, job_id: &str, ticket_id: &str, kee
         let _ = std::fs::remove_file(&path);
         return None;
     };
-    let pending = PendingOutcome { ticket_id: ticket_id.to_string(), outcome: outcome.clone(), owner_pid: std::process::id(), deferred: false };
+    let pending = PendingOutcome {
+        ticket_id: ticket_id.to_string(),
+        outcome: outcome.clone(),
+        owner_pid: std::process::id(),
+        owner_started: own_started(),
+        deferred: false,
+    };
     if write_pending(&dir, name, &pending).is_ok() {
         let _ = std::fs::remove_file(&path);
     }
@@ -333,6 +398,9 @@ pub struct PendingOutcome {
     pub outcome: JobOutcome,
     /// The process that ended the job and applies the outcome.
     pub owner_pid: u32,
+    /// When that process started ([`ActiveJob::owner_started`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_started: Option<u64>,
     /// The owner couldn't apply it and left it to a later worker or server.
     #[serde(default)]
     pub deferred: bool,
@@ -376,7 +444,7 @@ pub fn pending_outcomes(tasks_dir: &Path) -> Vec<PendingOutcome> {
         .flatten()
         .filter(|entry| entry.file_name().to_str().is_some_and(|name| name.ends_with(".pending.json")))
         .filter_map(|entry| std::fs::read_to_string(entry.path()).ok().and_then(|json| serde_json::from_str::<PendingOutcome>(&json).ok()))
-        .filter(|pending| pending.deferred || !process_alive(pending.owner_pid))
+        .filter(|pending| pending.deferred || !owner_alive(pending.owner_pid, pending.owner_started))
         .collect()
 }
 
@@ -444,7 +512,7 @@ fn read_stamped(path: &Path) -> Option<Stamped> {
 
 /// Records of running jobs: their owning process is alive.
 pub fn list(tasks_dir: &Path) -> Vec<ActiveJob> {
-    records(tasks_dir).into_iter().filter(|job| process_alive(job.owner_pid)).collect()
+    records(tasks_dir).into_iter().filter(job_owner_alive).collect()
 }
 
 /// Whether an orphaned job still runs: a `t3` job's thread keeps running in
@@ -479,13 +547,13 @@ pub fn list_all_still_running() -> Vec<(Option<PathBuf>, ActiveJob, bool)> {
 
 /// The job with whether its owner exited, unless it no longer runs.
 fn still_running(job: ActiveJob) -> Option<(ActiveJob, bool)> {
-    let orphaned = !process_alive(job.owner_pid);
+    let orphaned = !job_owner_alive(&job);
     (!orphaned || runs_without_owner(&job)).then_some((job, orphaned))
 }
 
 /// Jobs whose owning process exited before they ended (DEV-378).
 pub fn orphaned(tasks_dir: &Path) -> Vec<ActiveJob> {
-    records(tasks_dir).into_iter().filter(|job| !process_alive(job.owner_pid)).collect()
+    records(tasks_dir).into_iter().filter(|job| !job_owner_alive(job)).collect()
 }
 
 /// Take over an orphaned job: this process becomes its owner, so no other
@@ -496,10 +564,11 @@ pub fn claim(tasks_dir: &Path, job_id: &str) -> Option<ActiveJob> {
     let dir = dir(tasks_dir);
     let _lock = crate::storage::safety::acquire_storage_lock_within(&dir, &format!("{name}.claim"), std::time::Duration::from_secs(5)).ok()?;
     let mut job = read_record(&dir.join(format!("{name}.json")))?;
-    if process_alive(job.owner_pid) {
+    if job_owner_alive(&job) {
         return None;
     }
     job.owner_pid = std::process::id();
+    job.owner_started = own_started();
     let json = record_json(tasks_dir, &job).ok()?;
     crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.json")), &json).ok()?;
     Some(job)
@@ -548,6 +617,9 @@ pub struct QueuedJob {
     pub job_id: String,
     pub ticket_id: String,
     pub owner_pid: u32,
+    /// When the owner started ([`ActiveJob::owner_started`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_started: Option<u64>,
 }
 
 /// Record that this process queues the job. A record that can't be
@@ -560,7 +632,7 @@ pub fn register_queued(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
-    let record = QueuedJob { job_id: job_id.to_string(), ticket_id: ticket_id.to_string(), owner_pid: std::process::id() };
+    let record = QueuedJob { job_id: job_id.to_string(), ticket_id: ticket_id.to_string(), owner_pid: std::process::id(), owner_started: own_started() };
     if let Ok(json) = serde_json::to_string(&record) {
         let _ = crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.queued")), &json);
     }
@@ -589,7 +661,7 @@ pub fn queued_elsewhere(tasks_dir: &Path) -> Vec<QueuedJob> {
         let Some(record) = std::fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str::<QueuedJob>(&text).ok()) else {
             continue;
         };
-        if !process_alive(record.owner_pid) {
+        if !owner_alive(record.owner_pid, record.owner_started) {
             let _ = std::fs::remove_file(&path);
         } else if record.owner_pid != own {
             jobs.push(record);
@@ -609,7 +681,7 @@ pub fn mark_mac_waiting(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
-    let record = QueuedJob { job_id: job_id.to_string(), ticket_id: ticket_id.to_string(), owner_pid: std::process::id() };
+    let record = QueuedJob { job_id: job_id.to_string(), ticket_id: ticket_id.to_string(), owner_pid: std::process::id(), owner_started: own_started() };
     if let Ok(json) = serde_json::to_string(&record) {
         let _ = crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.macwait")), &json);
     }
@@ -637,7 +709,7 @@ pub fn mac_waiting(tasks_dir: &Path) -> std::collections::HashSet<String> {
         let Some(record) = std::fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str::<QueuedJob>(&text).ok()) else {
             continue;
         };
-        if process_alive(record.owner_pid) {
+        if owner_alive(record.owner_pid, record.owner_started) {
             jobs.insert(record.job_id);
         } else {
             let _ = std::fs::remove_file(&path);
@@ -697,6 +769,7 @@ mod tests {
             runner: "command".into(),
             agent: None,
             owner_pid: std::process::id(),
+            owner_started: own_started(),
             child_pid: std::process::id(),
             started_at: "2026-01-01T00:00:00Z".into(),
             session_id: None,
@@ -740,7 +813,7 @@ mod tests {
         unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
         let tasks = tempfile::tempdir().unwrap();
         let write = |job_id: &str, owner_pid: u32| {
-            let record = QueuedJob { job_id: job_id.into(), ticket_id: "T-1".into(), owner_pid };
+            let record = QueuedJob { job_id: job_id.into(), ticket_id: "T-1".into(), owner_pid, owner_started: None };
             std::fs::create_dir_all(dir(tasks.path())).unwrap();
             std::fs::write(dir(tasks.path()).join(format!("{job_id}.queued")), serde_json::to_string(&record).unwrap()).unwrap();
         };
@@ -751,7 +824,7 @@ mod tests {
         write("other", other);
         write("dead", 0);
         let found = queued_elsewhere(tasks.path());
-        assert_eq!(found, vec![QueuedJob { job_id: "other".into(), ticket_id: "T-1".into(), owner_pid: other }]);
+        assert_eq!(found, vec![QueuedJob { job_id: "other".into(), ticket_id: "T-1".into(), owner_pid: other, owner_started: None }]);
         assert!(!dir(tasks.path()).join("dead.queued").exists(), "a dead process's record is removed");
         unregister_queued(tasks.path(), "own");
         assert!(!dir(tasks.path()).join("own.queued").exists());
@@ -805,7 +878,7 @@ mod tests {
         assert!(pending_outcomes(tasks.path()).is_empty(), "its live owner still applies it");
 
         defer_outcome(tasks.path(), "job-1");
-        let pending = PendingOutcome { ticket_id: "T-1".into(), outcome, owner_pid: std::process::id(), deferred: true };
+        let pending = PendingOutcome { ticket_id: "T-1".into(), outcome, owner_pid: std::process::id(), owner_started: own_started(), deferred: true };
         assert_eq!(pending_outcomes(tasks.path()), vec![pending.clone()], "kept past the job's end");
         assert!(list(tasks.path()).is_empty() && orphaned(tasks.path()).is_empty(), "not a job record");
 
@@ -813,5 +886,39 @@ mod tests {
         assert_eq!(pending_outcomes(tasks.path()).len(), 1, "its owner exited before applying it");
         settle_outcome(tasks.path(), "job-1");
         assert!(pending_outcomes(tasks.path()).is_empty());
+    }
+
+    /// A record whose owner's pid now names another process, as after a
+    /// crash or reboot, is an orphan (DEV-1194). Its owner here is pid 1
+    /// (launchd/init, EPERM to `kill`), with a start time that isn't its.
+    #[cfg(unix)]
+    #[test]
+    fn a_record_whose_owner_pid_was_reused_is_orphaned() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let tasks = tempfile::tempdir().unwrap();
+        let record = |job_id: &str, started: Option<u64>| {
+            let mut json = serde_json::json!({
+                "job_id": job_id, "ticket_id": "T-1", "runner": "command", "owner_pid": 1, "child_pid": 0, "started_at": "2026-01-01T00:00:00Z",
+            });
+            if let Some(started) = started {
+                json["owner_started"] = started.into();
+            }
+            std::fs::create_dir_all(dir(tasks.path())).unwrap();
+            std::fs::write(dir(tasks.path()).join(format!("{job_id}.json")), json.to_string()).unwrap();
+        };
+        record("reused", Some(1));
+        let ids = |jobs: Vec<ActiveJob>| jobs.into_iter().map(|job| job.job_id).collect::<Vec<_>>();
+        assert_eq!(ids(orphaned(tasks.path())), vec!["reused".to_string()], "the pid names another process now");
+        assert!(list(tasks.path()).is_empty() && for_ticket(tasks.path(), "T-1").is_none(), "it isn't running");
+        assert!(list_still_running(tasks.path()).is_empty());
+        let claimed = claim(tasks.path(), "reused").expect("a worker takes it over");
+        assert_eq!((claimed.owner_pid, claimed.owner_started), (std::process::id(), own_started()));
+        assert!(claim(tasks.path(), "reused").is_none(), "its new owner keeps it");
+        unregister(tasks.path(), "reused");
+
+        record("old", None);
+        assert_eq!(ids(list(tasks.path())), vec!["old".to_string()], "a record without a start time goes by its pid");
     }
 }

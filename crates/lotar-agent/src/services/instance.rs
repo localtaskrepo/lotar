@@ -78,7 +78,7 @@ fn live_record(tasks_dir: &Path) -> Option<InstanceRecord> {
     let text = std::fs::read(record_path(tasks_dir)).ok()?;
     let record = serde_json::from_slice::<InstanceRecord>(&text).ok()?;
     let here = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
-    (record.folders.contains(&here) && crate::services::agent_queue_service::taker_alive(record.pid, record.started)).then_some(record)
+    (record.folders.contains(&here) && crate::services::agent_active_jobs::owner_alive(record.pid, record.started)).then_some(record)
 }
 
 /// The address of the running instance that serves `tasks_dir`, when this

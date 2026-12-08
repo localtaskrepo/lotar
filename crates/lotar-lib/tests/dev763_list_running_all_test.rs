@@ -12,6 +12,7 @@ fn job(id: &str, ticket: &str, owner_pid: u32, started_at: &str) -> ActiveJob {
         runner: "t3".into(),
         agent: None,
         owner_pid,
+        owner_started: None,
         child_pid: 0,
         started_at: started_at.into(),
         session_id: None,

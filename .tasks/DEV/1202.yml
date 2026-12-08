@@ -1,15 +1,39 @@
 title: 'Codex usage hold never lifts: Codex events since 2026-12-03 carry no usage windows, so no newer reading arrives'
-status: Todo
+status: WontDo
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-08T10:25:33.559054+00:00
-modified: 2026-12-08T10:25:34.777078+00:00
+modified: 2026-12-08T18:50:21.110605+00:00
 relationships:
   related:
   - DEV-1175
+comments:
+- date: 2026-12-08T18:48:33.320445+00:00
+  author: claude
+  text: |-
+    Not a bug: Codex really is at its weekly limit, so the hold is correct. No code change, WontDo.
+
+    - Every premium/no-window `token_count` since 12-03 is in a session that ended with "You've hit your usage limit": 12-05 22:10 and 22:24, 12-07 03:29, 12-08 08:07 (`~/.codex/sessions/2026/12/0{5,6,8}/rollout-*.jsonl`, `task_complete.error`). Those are the 3-hourly rechecks, and each one failed.
+    - The premium/no-window shape doesn't mean there's room: on 12-01 and 12-03 it alternates with `limit_id: "codex"` events at 100%, a fraction of a second apart. `rate_limit_reached_type` stays null even then, and `credits.balance` is `"0"`.
+    - The hold's deadline is Codex's own weekly reset: `resets_at` `1796897603` = 2026-12-10T10:13:23Z in the 12-03 sessions. It lifts then by itself.
+    - So both suggested fixes would lift a real limit: treating that event as room would release Codex jobs straight into the limit. `codex_event` correctly ignores it.
+  report:
+    checks:
+    - command: codex session evidence (grep of ~/.codex/sessions 12-01..12-08)
+      result: passed
+    - command: cargo nextest
+      result: not_run
+      reason: no code change
+    next: 'None: the hold ends by itself at 2026-12-10T10:13:23Z'
+- date: 2026-12-08T18:49:43.285798+00:00
+  author: automation
+  text: The fix agent's job job-20261208T182708.226Z-55 failed (lotar agent logs job-20261208T182708.226Z-55); @fix-retry retries it on branch agent/DEV-1202.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A862a8a07395aa5e7b3da2cf7f34bacbedf57ae6de83cbce14c948e54737a62bc
 description: |-
+  **Result (2026-12-08): not a bug, WontDo.** Codex really is at its weekly limit; the hold is correct and ends at Codex's own reset, 2026-12-10T10:13:23Z. See the last comment.
+
   Found by the DEV-1175 review. Severity: high. **Verified** against this Mac's real Codex session files and `usage.json`; the Rust test not run. Explains the week-long Codex hold (outages 12-01, 12-03).
 
   ## What goes wrong
@@ -24,12 +48,48 @@ description: |-
   ## Suggested fix
   - A held job's recheck that finishes without a usage limit lifts that provider's saved hold (or records a "room" reading).
   - An event with `rate_limits` but no windows and no `rate_limit_reached_type` counts as proof the old reading is out of date.
+
+  ## Done when
+  - [x] Checked whether the premium/no-window events show Codex has room again: they don't. Each one since 12-03 is in a session that ended with "You've hit your usage limit".
+  - [x] Checked the saved deadline: it matches Codex's own weekly `resets_at` (`1796897603` = 2026-12-10T10:13:23Z), so the hold lifts on time.
+  - [x] Neither suggested fix is made: a premium/no-window event shows up while Codex is at 100% (12-01, 12-03), and the rechecks hit the limit, so either fix would lift a real limit. With no code change the ticket closes as WontDo.
 tags:
 - backend
 - agent
+- fix-retried
 history:
 - at: 2026-12-08T10:25:34.777078+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T18:43:03.706622+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T18:47:34.402088+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A862a8a07395aa5e7b3da2cf7f34bacbedf57ae6de83cbce14c948e54737a62bc
+- at: 2026-12-08T18:48:25.728246+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-08T18:49:15.114075+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, fix-retried
+- at: 2026-12-08T18:50:21.110605+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: WontDo
+  - field: assignee
+    old: '@fix'

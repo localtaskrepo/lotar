@@ -1,17 +1,19 @@
 title: 'Active-job records judge liveness by bare pid: a reused pid keeps a dead job running forever'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T10:25:19.186854+00:00
-modified: 2026-12-08T16:33:33.255952+00:00
+modified: 2026-12-08T18:52:40.298518+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1052
   - DEV-1120
   - DEV-1188
+  - DEV-1230
+  - DEV-1187
 comments:
 - date: 2026-12-08T16:23:46.041900+00:00
   author: claude
@@ -39,6 +41,41 @@ comments:
       result: not_run
       reason: the merge runs the full suites (DEV-797)
     next: Review, then merge
+- date: 2026-12-08T17:33:08.978604+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `ad6f6879f` does what "Done when" asks; all targeted checks pass.
+
+    - **Read:** the ticket and fix comment, DEV-1052/DEV-1120 (`taker_alive`, now `owner_alive`), and the diff to `agent_active_jobs.rs`, `agent_job_service.rs`, `agent_queue_service.rs`, `instance.rs` plus 9 test files. `main` moved since (DEV-1187 touched `agent_job_service.rs`): `git merge-tree` merges cleanly.
+    - **Done when:** `owner_started` on `ActiveJob`, `QueuedJob` and `PendingOutcome`, written on register/claim (`own_started()`), serde default so old records load. `list`, `orphaned`, `claim`, `for_ticket(_elsewhere)` (via `list`), `still_running`, `.queued`, `.macwait`, pending outcomes, `logged_job_snapshot` and `orphan_without_log` all use `owner_alive`. Tolerance (5 s) and pid-only fallback are unchanged from `taker_alive`.
+    - **macOS `sysctl(KERN_PROC_PID)`:** reading `p_starttime.tv_sec` from the first 8 bytes of `kinfo_proc` is correct (`extern_proc` starts with a union holding the `timeval`). A missing pid gives `len` 0, so `None`. The new test passes only because pid 1's start time is now read; with a bare pid check pid 1 (EPERM) counts as alive, so the test fails before the fix.
+    - **Reran:** `npm ci` ok; `cargo nextest run -p lotar-agent` 523/523 passed; the 164 touched integration tests passed. `agent_safety_test::…inherited_and_profile_git_overrides_cannot_redirect_setup_or_runner` was flaky (passed on try 3) under load and passes alone with `--retries 0`. Its file only got the new field, so it isn't caused by this change. `cargo clippy -p lotar-agent --all-targets -D warnings` and `cargo fmt --check` are clean.
+    - **Not run:** full suites and smoke (the merge runs them).
+    - **Minor, filed:** [DEV-1230](https://lotar.pyxzl.net/task/DEV-1230): `agent_runner.rs:407` still checks a harnessmux session's owner by bare pid. That's outside this ticket. `provider_gate.rs:450` also checks a bare pid, but reservations expire on a TTL, so no ticket.
+- date: 2026-12-08T18:52:40.298518+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` could not run: did not finish within 600s.
+
+    - Rebased `agent/DEV-1194` onto `main` (`e57cb44d6eaa`): `48f601fb4f95`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `48f601fb4f95`: https://github.com/localtaskrepo/lotar/actions/runs/48130689150
+    - Fast-forwarded `main` to `48f601fb4f95`
+    - Amended the pending `.tasks` changes into the merged commit: `36d5a80b2bbb`
+  report:
+    commits:
+    - hash: 48f601fb4
+      what: 'DEV-1194 Active-job records judge liveness by bare pid: a reused pid keeps a dead job running forever'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48130689150'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48130689150'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48130689150'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16bd8c0f4e8118e43c72dd6b935961ca6dfb84d86123e9964b4f007772fe427
 description: |-
@@ -108,3 +145,31 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1188"]}'
+- at: 2026-12-08T17:31:25.776233+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1230"]}'
+- at: 2026-12-08T17:33:24.606945+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1187"]}'
+- at: 2026-12-08T17:33:49.940973+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-08T17:34:32.016650+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

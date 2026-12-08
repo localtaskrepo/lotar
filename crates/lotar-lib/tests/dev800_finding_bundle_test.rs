@@ -97,6 +97,7 @@ fn fix_job(id: &str, ticket: &str, session: Option<&str>, merge: bool) -> Active
         runner: "t3".into(),
         agent: Some("fix".into()),
         owner_pid: std::process::id(),
+        owner_started: None,
         child_pid: 0,
         started_at: "2026-11-25T10:00:00Z".into(),
         session_id: session.map(str::to_string),

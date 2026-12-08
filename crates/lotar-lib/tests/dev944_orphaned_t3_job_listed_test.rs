@@ -13,6 +13,7 @@ fn job(id: &str, ticket: &str, runner: &str, owner_pid: u32) -> ActiveJob {
         runner: runner.into(),
         agent: None,
         owner_pid,
+        owner_started: None,
         child_pid: 0,
         started_at: "2026-11-27T22:25:41Z".into(),
         session_id: Some("mcp:launch:thread".into()),

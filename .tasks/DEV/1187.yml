@@ -1,16 +1,19 @@
 title: 'Killing a job runner or merge check sends SIGTERM only to descendants: checks that ignore it keep running after the check lock frees'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:11.115217+00:00
-modified: 2026-12-08T16:33:19.229839+00:00
+modified: 2026-12-08T17:33:24.605896+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1226
   - DEV-1179
+  - DEV-1189
+  - DEV-1197
+  - DEV-1194
 comments:
 - date: 2026-12-08T13:47:06.296001+00:00
   author: claude
@@ -110,8 +113,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48101448182
+- date: 2026-12-08T17:03:03.106588+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: 2b73a8f629b9263577d6d03999c2fc2c7d7ab84a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2efd35b8b0add6d41878a97f34e4f742d3211aeebedf8b45458cadb74c34209c
+releases:
+- 26
 description: |-
   Found by the DEV-1175 review. Severity: high. Signal sequence **verified** with a node copy; Rust paths not run.
 
@@ -212,3 +227,41 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, live-pending
+- at: 2026-12-08T16:42:55.497550+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1189"]}'
+- at: 2026-12-08T16:58:43.340709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1197"]}'
+- at: 2026-12-08T17:02:46.391416+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T17:03:32.533337+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-08T17:03:58.469859+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T17:05:46.425707+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-08T17:33:24.605896+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1194"]}'

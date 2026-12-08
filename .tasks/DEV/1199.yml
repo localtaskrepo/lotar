@@ -1,14 +1,20 @@
 title: Merge push hands off on any untracked file in the main checkout, and the unpushed commit then blocks every later merge's push
-status: Todo
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@fix-retry'
 created: 2026-12-08T10:25:28.086498+00:00
-modified: 2026-12-08T10:25:29.287608+00:00
+modified: 2026-12-08T18:10:17.553030+00:00
 relationships:
   related:
   - DEV-1175
+comments:
+- date: 2026-12-08T18:10:17.553030+00:00
+  author: automation
+  text: The fix agent's job job-20261208T173416.619Z-51 failed (lotar agent logs job-20261208T173416.619Z-51); @fix-retry retries it on branch agent/DEV-1199.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9f0d17f59b3ba5873520587e8d90f4312e71d5e838dcc0755a35c1bfc6492aa
 description: |-
   Found by the DEV-1175 review. Severity: high. Matches the 2026-12-07 standards outage (STD-705: untracked b1-b6.png stalled 33 merges). Code path **verified by reading**; not run.
 
@@ -25,12 +31,48 @@ description: |-
   - `git status --porcelain --untracked-files=no` in `push()` (untracked files can't be in the pushed commits); test with an untracked file present.
   - After the fallback fast-forward, run lotar's own amend/push/finding-check steps, or comment on the ticket that main is unpushed.
   - Update `docs/help/agent.md`.
+
+  ## Done when
+  - [ ] lotar's merge (`push()` in `merge.rs`) pushes when the main checkout has only **untracked** files; tracked changes (modified, staged, deleted) still hand off as now. Test: untracked file present → pushed, file left alone.
+  - [ ] When the merge agent leaves the fast-forward to lotar (`ensure_branch_merged`) in a repository where lotar's merge runs (`agent.merge`, trusted), lotar runs its own after-landing steps on the fast-forwarded commits: amend pending `.tasks` changes, `lotar trust` when rules changed, push (with `push: true`), finding check.
+    - [ ] A stop in amend, trust or push: the job still completes (the work is landed); lotar comments on the ticket what it did and why main stays unpushed. Later steps of that chain are skipped; the finding check still runs.
+    - [ ] A finding check that still lists the finding: comment, and the job fails with that reason (as lotar's merge hands off on it).
+    - [ ] Without `agent.merge` or untrusted: the fallback fast-forward only, as now.
+    - Tests for: pushed after the fallback; not pushed (others' unpushed commits) → comment names why, job completes.
+  - [ ] `docs/help/agent.md` step 6 says untracked files don't count, and the fallback fast-forward paragraph names the after-landing steps.
+  - [ ] The merge agent's prompt (standards `configs/lotar/automation.yml` step 6, `git status --short` lists untracked files) is another repo: a STD ticket filed for it.
 tags:
 - backend
 - agent
+- fix-retried
 history:
 - at: 2026-12-08T10:25:29.287608+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T17:39:05.838644+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T17:41:24.120316+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9f0d17f59b3ba5873520587e8d90f4312e71d5e838dcc0755a35c1bfc6492aa
+- at: 2026-12-08T17:42:22.209582+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -0 lines
+- at: 2026-12-08T18:09:21.833619+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: backend, agent
+    new: backend, agent, fix-retried
