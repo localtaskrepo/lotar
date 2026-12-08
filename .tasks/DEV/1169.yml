@@ -1,16 +1,16 @@
 title: 'check-lock.test.mjs: the DEV-1161 limit tests await the fake check''s exit without a bound, so a run that misses its limit hangs instead of failing'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T05:07:00.142605+00:00
-modified: 2026-12-09T06:55:53.673973+00:00
+modified: 2026-12-09T07:01:08.333837+00:00
 relationships:
   depends_on:
   - DEV-1161
   related:
   - DEV-1161
+  - DEV-1234
 comments:
 - date: 2026-12-08T05:11:05.097336+00:00
   author: claude
@@ -158,10 +158,22 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48245911557, on `8047e9ce15da` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-09T07:00:45.901334+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: a874042ea99d25e6875a86818deb5a960ae3e89a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A156e15bd2b6d6fdc84e12ffe5fd7776b2bb710923f42285308858f2d83eb2a0b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A845920f427d0d9a049eb6ff7d93137f31e2e813b089f4c627c663dd145398dac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad88dd0c355d39692e9b7ffb707274498578f5c9fef79a1e74419cfdc367c6a8c
+releases:
+- 27
 description: |-
   Found in the review of DEV-1161 (2026-12-07). The new tests in `scripts/tests/check-lock.test.mjs` ("a check past LOTAR_CHECK_LOCK_MAX …", "a stalled holder …") `await ended` and the waiter's `acquireCheckLock` (default `maxWaitMs` 90 min) with no time bound. The first run of `node --test scripts/tests/check-lock.test.mjs` in the review hung for 57 minutes on a loaded Mac and had to be killed. 8 later reruns passed in about 35 s, including runs under load and in parallel, so the cause is unknown. One suspect is the stall test's 40 ms CPU threshold (`stallMs: 4000` / 100): the watcher's own `ps` calls cost about 25 ms per 8 samples on an idle Mac. The CI step `Run check-lock unit tests` has no `timeout-minutes`, so in CI a hang lasts until GitHub's 6 h job limit.
 
@@ -169,7 +181,6 @@ description: |-
   Done when: both tests fail within a bound (for example `t.signal`/test `timeout`, and the waiter's `maxWaitMs`) instead of hanging, and the stall test's threshold sits well above the watcher's own CPU cost.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: review:check-lock-test-unbounded-wait
 history:
@@ -297,3 +308,30 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-09T07:00:42.114011+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T07:00:46.186836+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T07:00:48.795231+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T07:00:56.003210+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T07:01:08.333837+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

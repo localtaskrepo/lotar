@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T06:06:51.616378+00:00
-modified: 2026-12-09T06:06:53.079697+00:00
+modified: 2026-12-09T07:22:27.951821+00:00
 relationships:
   related:
   - DEV-712
+  - DEV-1260
 description: |-
   Found by the chief of staff 2026-12-08 while looking for where the Mac's disk went (owner: "There should be around 200gb free in total we had like over 300gb just a few days ago. Something seems off or at we really have that many lotar tasks building").
 
@@ -39,3 +40,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T07:22:27.951821+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1260"]}'

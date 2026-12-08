@@ -1,0 +1,40 @@
+title: 'Job worktrees on the build volume: Time Machine snapshots keep every removed worktree on the main disk'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T07:22:26.699526+00:00
+modified: 2026-12-09T07:22:28.396282+00:00
+relationships:
+  related:
+  - DEV-1041
+  - DEV-1204
+  - DEV-1257
+description: |-
+  Owner 2026-12-08, in the chief of staff's chat, picked "File the ticket (Recommended)" for: put lotar's job worktrees on /Volumes/Builds, which has no snapshots.
+
+  ## Why
+  - Jobs create and remove about 25 GB of job worktrees an hour under ~/Development/.lotar-worktrees on the Data volume (139 GB there on 2026-12-08; QIS alone 53 new worktrees that day, 1.66 GB each, DEV-1257).
+  - Time Machine's hourly local snapshots are taken of the whole Data volume and keep every removed worktree. On 2026-12-08 nine snapshots held about 214 GB: free space fell to 19 GB, and the disk gate held every queue twice (18:01 to 20:20, and again after 22:30). tmutil couldn't delete them under the load. Removing them by hand with `sudo diskutil apfs deleteSnapshot` brought free space from 19 GB to 188 GB.
+  - /Volumes/Builds is an APFS volume in the same container with a 232 GB quota and no Time Machine snapshots. Space freed there comes back at once.
+
+  ## Done when
+  - [ ] Job worktrees are created under a configurable root (on this Mac /Volumes/Builds/worktrees/<repo>/<TICKET>). The default stays as now on other machines.
+  - [ ] Existing worktrees keep working: a job resumes in the worktree it already has, wherever that is. No mass move.
+  - [ ] The disk gate and its cleanup read the volume the worktrees are on (the quota reading, DEV-1041/DEV-1204), and `agent queue` names it.
+  - [ ] Repo setup (npm ci and the rest) and the hooks run from the new place. Test: a worktree root on another path creates, runs and removes a job worktree there.
+  - [ ] docs/help/agent.md says where job worktrees go and why.
+tags:
+- agent
+history:
+- at: 2026-12-09T07:22:27.951987+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1041","DEV-1204","DEV-1257"]}'
+- at: 2026-12-09T07:22:28.396282+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

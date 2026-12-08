@@ -1,17 +1,20 @@
 title: 'Shared queue worker keeps the served folders it started with: a folder added later or a worker started before lotar serve leaves its entries waiting'
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T01:57:47.982253+00:00
-modified: 2026-12-08T18:49:39.482193+00:00
+modified: 2026-12-09T07:13:24.105161+00:00
 relationships:
   depends_on:
   - DEV-1145
   related:
   - DEV-1145
   - DEV-1160
+  - DEV-1030
+  - DEV-1074
+  - DEV-1186
 comments:
 - date: 2026-12-08T02:17:25.248762+00:00
   author: claude
@@ -85,9 +88,40 @@ comments:
     choice:
     - fix
     note: 'Owner 2026-12-08 in the chief of staff''s chat, asked whether to send the failed reviews back with fix: "Yes go ahead and send them back". Reviews failed while Antigravity couldn''t start (Gatekeeper dialog after the Homebrew upgrade, STD-748); he cleared the dialog at about 10:20 PST.'
+- date: 2026-12-09T07:13:06.769514+00:00
+  author: claude
+  text: |-
+    Branch checked for the re-review: rebased onto main, conflict resolved, checks pass.
+
+    - The fix commit `b0bf64a96` was 44 commits behind main and conflicted in `crates/lotar-agent/src/services/agent_queue_service.rs` with DEV-1186/DEV-1074's worker restart (`starts_next_worker`, `retry_of_unreadable`).
+    - Resolved: main's restart rule stays; it now checks the folders this worker ran, its start folders and `worker_folders(&own)` as they are now, then `ensure_worker(&own)`.
+    - Test call updated for main's `record_instance(folders, url)` (DEV-1030): `None` url.
+    - Now one commit `cf3842786` on `d009b79c2`; 3 files, +81/-8.
+    - The `target` link pointed at a removed `/Volumes/Builds/jobs/lotar/DEV-1163`; recreated the folder.
+  report:
+    commits:
+    - hash: cf3842786
+      what: DEV-1163 fix rebased onto main d009b79c2
+    checks:
+    - command: cargo nextest run --test integration -E test(/agent_automation_integration_test::/)
+      result: passed
+      reason: 66/66
+    - command: cargo nextest run -p lotar-agent -E test(/queue|instance|worker/)
+      result: passed
+      reason: 103/103
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it (DEV-797)
+    next: Review on another model, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc456034c67ca60cd719c910c319d0b259b88ef7e4bf88245dd2f0c255c1205
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d32e93747223b0d32d29c8adc36723b6fd8698bdebf6a269bbd0b90f220adbd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A967d6652e9c68d606b1016b75132127fdb5659b47b124cefe43ce79a4cb3c4e7
 description: |-
   Found in the DEV-1145 review.
 
@@ -186,3 +220,28 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T07:00:48.272697+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T07:00:51.491612+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A967d6652e9c68d606b1016b75132127fdb5659b47b124cefe43ce79a4cb3c4e7
+- at: 2026-12-09T07:13:07.229919+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1030","DEV-1074","DEV-1186"]}'
+- at: 2026-12-09T07:13:24.105161+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -1,17 +1,33 @@
 title: 't3 job runner exits 1 again: t3 thread show ServerOwnsDatabaseError (recurs after DEV-1106)'
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T19:17:26.916903+00:00
-modified: 2026-12-08T19:17:28.571761+00:00
+modified: 2026-12-09T07:04:08.970574+00:00
 relationships:
+  depends_on:
+  - harnessmux:HARN-88
   related:
   - DEV-1106
+comments:
+- date: 2026-12-09T07:03:55.136176+00:00
+  author: claude
+  text: |-
+    Waits for harnessmux:HARN-88: HARN-59 never matched t3 0.1.15's ServerOwnsDatabaseError, which goes to stdout
+
+    - Why DEV-1106's fix didn't hold: reproduced with `t3` v0.1.15 in a scratch `T3CODE_HOME` (held lock on `userdata/server-owner.sqlite`, pending migrations). `t3 thread show x --json` exits 1 and prints `ERROR (#2): ServerOwnsDatabaseError: …` on **stdout**. stderr holds only Electron's `Node.js environment variables are disabled` line.
+    - harnessmux `src/backend/t3.rs` `show` checks only stderr, so the read counts as unreadable, not as a server to wait for. The HARN-59 test fake prints the error with `>&2` (`tests/cli.rs:1009`), so its test passed anyway.
+    - Window: T3 Code's server ran the pre-update version until its restart at 12:32 PST (20:32Z). Both MGP-49 jobs failed at 19:16Z. The same failure was filed as HARN-83 (`4423471`, installed in harnessmux 0.6.1): a turn now retries unreadable reads for 10 min, not the 60 min meant for this case.
+    - Now: `t3 thread show mcp:launch:f8c0d2fa… --json` prints the thread, exit 0.
+    - No lotar change: `git log main..HEAD` is empty. The fix belongs in harnessmux.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d3d2f4c73013e446507c0ca629c41d120b3c1c8594ca265597c6748dc9948a0
 description: 'Found: MGP-49 fix job job-20261208T191626.430Z-3 failed 5 s after start with ''could not read the T3 Code thread mcp:launch:f8c0d2fa… with t3 thread show'', then ''The t3 runner exited with code 1'', although its agent kept running and finished (fixed the config, closed MGP-49). The retry job-20261208T191638.885Z-4 failed the same way and sent the ticket to the owner as HelpNeeded; the agent''s Done raced it. Check: /opt/homebrew/bin/t3 (v0.1.15, app 0.1.15) thread show <live thread> prints ServerOwnsDatabaseError (2026-12-08 19:17Z). Recurs after DEV-1106 (fixed in harnessmux HARN-59, c3feb25): find why that fix didn''t hold. Done when: t3 thread show on a live job thread prints it, and a t3 job gets past start and ends as finished.'
 tags:
 - health
+- waits
 custom_fields:
   finding: t3-runner:thread-show
 history:
@@ -20,3 +36,31 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T07:00:54.227206+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T07:00:57.752278+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d3d2f4c73013e446507c0ca629c41d120b3c1c8594ca265597c6748dc9948a0
+- at: 2026-12-09T07:03:54.331172+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-88"]}'
+- at: 2026-12-09T07:03:54.844963+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-09T07:04:08.970574+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

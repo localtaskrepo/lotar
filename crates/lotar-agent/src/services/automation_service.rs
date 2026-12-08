@@ -639,9 +639,9 @@ impl AutomationService {
         for id in dependents {
             Self::unblock_dependent(storage, &id, Some(current));
         }
-        // A `lotar serve` instance also unblocks the tickets of the other
-        // folders it serves that depend on this one as `repo:ID` (DEV-1145).
-        for folder in crate::services::instance::other_served(&storage.root_path) {
+        // Under a `lotar serve` instance, the tickets of the other folders it
+        // serves that depend on this one as `repo:ID` unblock too (DEV-1145).
+        for folder in crate::config::instance::other_served(&storage.root_path) {
             let Some(mut other) = Storage::try_open(&folder) else {
                 continue;
             };

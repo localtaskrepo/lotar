@@ -1,11 +1,11 @@
 title: 'Automation: one unknown key in an automation file switches off every rule in it, with only a warning'
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T02:05:44.167304+00:00
-modified: 2026-12-08T18:49:43.683183+00:00
+modified: 2026-12-09T07:06:36.446578+00:00
 relationships:
   related:
   - DEV-993
@@ -124,9 +124,35 @@ comments:
     choice:
     - fix
     note: 'Owner 2026-12-08 in the chief of staff''s chat, asked whether to send the failed reviews back with fix: "Yes go ahead and send them back". Reviews failed while Antigravity couldn''t start (Gatekeeper dialog after the Homebrew upgrade, STD-748); he cleared the dialog at about 10:20 PST.'
+- date: 2026-12-09T07:06:11.530641+00:00
+  author: claude
+  text: |-
+    Branch checked, unchanged: `83ae93fb3` still holds; ready for the review again.
+
+    - The earlier review failed only because Antigravity couldn't start (STD-748), not on the work.
+    - Code merges cleanly with main: `git merge-tree` shows conflicts only in `.tasks/` files and `view/__tests__/App.spec.ts` from `89e6f6847` (DEV-1160, already on main as `810b3c921`); the rebase drops it.
+    - Targeted tests pass: 290 tests (automation, DEV-993 validate, DEV-1165, trust, agent check) across the workspace; clippy and rustfmt clean.
+    - Note: the job's build dir `/Volumes/Builds/jobs/lotar/DEV-1165` (target of `target`) was gone; recreated it.
+  report:
+    commits:
+    - hash: 83ae93fb3
+      what: skip only the rule with an unknown key; show/editor refuse such a file
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/dev993|dev1165|trust|validate|agent_check|automation/)'
+      result: passed
+      reason: 290 tests
+    - command: npm run lint:backend:fast
+      result: passed
+    - command: rustfmt --edition 2024 --check <changed .rs files>
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review of 83ae93fb3, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0632e87cd369c1f923d318e0cbdfbb4dcd8299abf2dd393aa0a7375080b1a92e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb0a01970637b8f4a03fe40acb1aafdce10739a07e826aee25e2e2213ffe8054
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11c4d5015e343f45c423aed351c2cb95d351580bfdf2f5400a51f5b44ef5c49b
 description: |-
   Found by STD-739 (regression check of last week's changes).
 
@@ -250,3 +276,23 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T07:00:52.079705+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T07:00:55.375565+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11c4d5015e343f45c423aed351c2cb95d351580bfdf2f5400a51f5b44ef5c49b
+- at: 2026-12-09T07:06:36.446578+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

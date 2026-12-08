@@ -1,11 +1,12 @@
 title: 'Refactor 12: web UI agent feature module driven by server capabilities; core pages import no agent code'
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:27:05.105496+00:00
-modified: 2026-12-08T21:41:59.556346+00:00
+modified: 2026-12-09T07:26:51.899+00:00
+due_date: 2027-02-15
 relationships:
   related:
   - DEV-1174
@@ -49,6 +50,17 @@ comments:
 - date: 2026-12-08T21:34:30.563016+00:00
   author: automation
   text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1215: IO error: Storage lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is still busy after 2 seconds; retry after the other writer finishes; mutation was not run'
+- date: 2026-12-09T07:26:43.323685+00:00
+  author: triage
+  text: |-
+    Answer: later (Approve, start by 2027-02-15 after the earlier steps)
+
+    Owner answered later on INBOX-3178 (2026-12-08, #2); the first answer's field update failed on a sprints lock, so it is applied again here.
+  answer:
+    to: 2026-12-08T16:29:19.376377+00:00
+    choice:
+    - later
+    note: 'Owner answered later on INBOX-3178 (2026-12-08, #2); the first answer''s field update failed on a sprints lock, so it is applied again here.'
 description: |-
   Step 12 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 11. Waits for the owner's go-ahead (tag proposal).
 
@@ -66,7 +78,6 @@ description: |-
 
   Size: L. Risk: medium (browser check of every page with agents on and off; screenshots per skill ui-review).
 tags:
-- proposal
 - ui
 - agent
 history:
@@ -86,3 +97,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1217"]}'
+- at: 2026-12-09T07:26:43.391361+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2027-02-15
+  - field: tags
+    old: proposal, ui, agent
+    new: ui, agent
+- at: 2026-12-09T07:26:51.899+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

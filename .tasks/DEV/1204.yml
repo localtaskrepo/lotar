@@ -1,16 +1,17 @@
 title: Disk gate counts an unreadable quota as a quota and drops purgeable space (about 148 GB on this Mac)
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:37.079373+00:00
-modified: 2026-12-09T06:53:13.822305+00:00
+modified: 2026-12-09T07:22:27.951368+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1041
   - DEV-1236
+  - DEV-1234
+  - DEV-1260
 comments:
 - date: 2026-12-08T16:05:07.148615+00:00
   author: claude
@@ -146,9 +147,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: https://github.com/localtaskrepo/lotar/actions/runs/48246076327 on ff2593b6a
+- date: 2026-12-09T07:02:52.789182+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 5472be3baa6a65c9e8ecf2bd0575a81b96bd22db
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3799c505a270c67c4691e21cb638a9981eb848dfe18c1d5bddc0fbc046c8245
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace259e49add0865c6775cefa7ab1143cdcf13746c85be58b525c97955876919f
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: medium. Volume without quota and the state-file text **verified**; the failing `getattrlist` itself not reproduced.
 
@@ -174,7 +187,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T10:25:38.461377+00:00
   actor: claude
@@ -284,3 +296,35 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, live-pending
+- at: 2026-12-09T07:02:13.987470+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T07:02:53.380918+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T07:03:03.976573+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T07:03:11.212563+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T07:03:36.110777+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-09T07:22:27.951368+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1260"]}'

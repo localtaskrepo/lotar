@@ -265,7 +265,6 @@ impl CommandHandler for ServeHandler {
             Some(hub) => hub.roots().map(Path::to_path_buf).collect(),
             None => vec![resolver.path.clone()],
         };
-        crate::services::instance::set_served(&folders);
         // One worker runs every served folder's queue, under this folder's
         // limit (DEV-1145); the CLI and MCP write through this address (DEV-1030),
         // recorded before the address is printed, so a command run then finds it.

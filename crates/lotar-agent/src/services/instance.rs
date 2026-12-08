@@ -1,31 +1,11 @@
-//! The tasks folders this process serves as a `lotar serve` instance
-//! (DEV-1145). Empty in every other process. The instance records its
-//! address and folders for the other processes: the CLI and MCP server send
-//! their writes to it (DEV-1030), and when it serves more than one folder,
-//! one queue worker runs all their queues, with the instance's folder's limit.
+//! The on-disk record of a `lotar serve` instance (DEV-1145), for the other
+//! processes: its address and folders. The CLI and MCP server send their
+//! writes to it (DEV-1030), and when it serves more than one folder, one
+//! queue worker runs all their queues, with the instance's folder's limit.
+//! The serving process's own list of served folders is `config::instance`
+//! (DEV-1164).
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
-
-static SERVED: RwLock<Vec<PathBuf>> = RwLock::new(Vec::new());
-
-/// Record the folders this process serves, the instance's own first.
-pub fn set_served(folders: &[PathBuf]) {
-    let folders = folders.iter().map(|folder| folder.canonicalize().unwrap_or_else(|_| folder.clone())).collect();
-    if let Ok(mut served) = SERVED.write() {
-        *served = folders;
-    }
-}
-
-/// The other folders this process serves, when it serves `tasks_dir`.
-pub fn other_served(tasks_dir: &Path) -> Vec<PathBuf> {
-    let here = tasks_dir.canonicalize().unwrap_or_else(|_| tasks_dir.to_path_buf());
-    let served = SERVED.read().map(|served| served.clone()).unwrap_or_default();
-    if !served.contains(&here) {
-        return Vec::new();
-    }
-    served.into_iter().filter(|folder| *folder != here).collect()
-}
 
 /// Which instance serves a folder, beside its queue: the instance's
 /// process, its address and every folder it serves, its own first.

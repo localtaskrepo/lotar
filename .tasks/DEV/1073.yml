@@ -1,14 +1,14 @@
 title: Rust tests under nextest read the developer's ~/.lotar again (DEV-339 regressed)
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T17:45:18.101023+00:00
-modified: 2026-12-09T06:25:39.064224+00:00
+modified: 2026-12-09T07:00:31.677386+00:00
 relationships:
   related:
   - DEV-1017
+  - DEV-1234
 comments:
 - date: 2026-12-08T16:32:30.093390+00:00
   author: claude
@@ -56,8 +56,57 @@ comments:
     - Reran: the new `nextest_alone_keeps_the_home_config_out` test, the changed lotar-agent and `instance` tests (11 of 11 passed), and the home-config integration tests (whoami, config validate, serve features, serve port resolution, agent safety, dev265, config explain): 138 of 138 passed. `cargo clippy -p lotar-core -p lotar-agent --all-targets -D warnings` and `rustfmt --check` on the changed files are clean. `npm ci` passed.
     - Not rerun: the full suites and smoke, which the merge runs. No UI change, so no screenshots were needed.
     - No new tickets filed.
+- date: 2026-12-09T06:58:09.122293+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1073` is in `main`.
+
+    - Rebased `agent/DEV-1073` onto `main` (`bad3abae06dc`): `c54f9c77896d`
+    - Waited 13 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `c54f9c77896d`: https://github.com/localtaskrepo/lotar/actions/runs/48244794725
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1073` onto `main` (`a874042ea99d`): `ad6168d92f89`
+    - The CI run passed on `c54f9c77896d`, and the rebase onto `main` was clean: `ad6168d92f89` landed without a new run
+    - Fast-forwarded `main` to `ad6168d92f89`
+    - Amended the pending `.tasks` changes into the merged commit: `d009b79c2baf`
+    - Pushed 4 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test:home-config-isolation]`
+  report:
+    commits:
+    - hash: 150ce1ebe
+      what: 'DEV-1198 Hosted jobs waiting for an answer: a second wait drops the first, a lost bridge is reused on resume, MCP children aren''t reaped'
+    - hash: 5472be3ba
+      what: DEV-1204 Disk gate counts an unreadable quota as a quota and drops purgeable space (about 148 GB on this Mac)
+    - hash: a874042ea
+      what: 'DEV-1169 check-lock.test.mjs: the DEV-1161 limit tests await the fake check''s exit without a bound, so a run that misses its limit hangs instead of failing'
+    - hash: d009b79c2
+      what: DEV-1073 Rust tests under nextest read the developer's ~/.lotar again (DEV-339 regressed)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48244794725, on `c54f9c77896d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48244794725, on `c54f9c77896d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48244794725, on `c54f9c77896d` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-09T07:00:15.430100+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: d009b79c2baf97efd4bee89acef02320a198c7cd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bb605e0c169e55aa8a0d0ac9b8a6d90d49fb108eb5514fadc431598d5df6a55
+releases:
+- 27
 description: 'Found: DEV-1017''s merge, 2026-12-05. An invalid ~/.lotar (standards STD-555 commit 043d0554: host on antigravity profile review-gemini) failed 4 utils_scan_test tests in the windows_regressions target: ''Failed to load config: Invalid configuration policy: agents.review-gemini.host''. home_config_honored() (crates/lotar-core/src/config/persistence.rs:41) skips the home config only when RUST_TEST_THREADS or LOTAR_TEST_MODE/LOTAR_IGNORE_HOME_CONFIG is set; nextest sets none of them. Check: with a broken ~/.lotar, ''cargo nextest run -p lotar-lib --test windows_regressions utils_scan_test'' fails; with LOTAR_IGNORE_HOME_CONFIG=1 12 of 12 pass. Done: Rust tests never read the developer''s home config under nextest (test runner or nextest config sets the guard), with a test that fails before the fix.'
 tags:
 - health
@@ -118,3 +167,36 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T06:58:10.853448+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-09T07:00:11.008349+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T07:00:15.722111+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T07:00:18.659317+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T07:00:22.298934+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T07:00:31.677386+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

@@ -78,6 +78,20 @@ pub fn serving(tasks_dir: &Path) -> Option<PathBuf> {
     served(&root).contains(&folder).then_some(root)
 }
 
+/// The other folders the instance that serves `tasks_dir` serves, its own
+/// first; empty when no instance serves it (DEV-1164).
+pub fn other_served(tasks_dir: &Path) -> Vec<PathBuf> {
+    let Some(root) = root() else {
+        return Vec::new();
+    };
+    let folder = canonical(tasks_dir);
+    let folders = served(&root);
+    if !folders.contains(&folder) {
+        return Vec::new();
+    }
+    folders.into_iter().filter(|served| *served != folder).collect()
+}
+
 /// Whether `tasks_dir`'s home config ranks below its repository's and
 /// instance's config: in every folder an instance serves, its own included.
 pub fn home_lowest(tasks_dir: &Path) -> bool {
@@ -270,6 +284,19 @@ mod tests {
         let other = temp.path().join("other/.tasks");
         std::fs::create_dir_all(&other).unwrap();
         assert_eq!(serving(&other), None);
+    }
+
+    #[test]
+    fn other_served_names_the_instances_other_folders() {
+        let (temp, hub, app) = setup("", "");
+        let (hub, app) = (hub.canonicalize().unwrap(), app.canonicalize().unwrap());
+        assert_eq!(other_served(&app), std::slice::from_ref(&hub), "from a served folder, the instance's own");
+        assert_eq!(other_served(&hub), std::slice::from_ref(&app), "from the instance's own, the folders it serves");
+        let other = temp.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        assert!(other_served(&other).is_empty(), "a folder the instance doesn't serve");
+        register(&hub, [hub.clone()]);
+        assert!(other_served(&hub).is_empty(), "an instance that serves only its own folder");
     }
 
     #[test]
