@@ -1,16 +1,16 @@
 title: 'Web UI on phones: the app version shows nowhere since the redesign'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T01:25:42.086946+00:00
-modified: 2026-12-08T04:44:43.400994+00:00
+modified: 2026-12-08T05:01:31.603091+00:00
 relationships:
   related:
   - DEV-1059
   - DEV-1136
   - DEV-1160
+  - DEV-1155
 comments:
 - date: 2026-12-08T02:29:24.696880+00:00
   author: claude
@@ -123,6 +123,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: https://github.com/localtaskrepo/lotar/actions/runs/47985632943 on bc4474579
+- date: 2026-12-08T05:00:24.887551+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: e956e05e9432f0259475d4ce247a2f93bc04ac87
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - attachment: before-agents-390-light-full.2ff125615b7faa748916c680429a6253.png
 - attachment: after-agents-390-light-full.6e7ea5afbc71a9a53ec7c8bec0841cf7.png
@@ -140,6 +150,8 @@ references:
 - attachment: DEV-1162-before-agents-1920-dark.6987f43d2be3298157a54f083f2da36f.png
 - attachment: DEV-1162-after-agents-390-dark.bb3ee1fbc9c6ded894eb82ea9b4f1778.png
 - attachment: DEV-1162-after-agents-1440-light.0a212a00001859c8278e1320b5e9fd09.png
+releases:
+- 26
 description: |-
   Found by STD-739 (regression check of last week's changes); same pattern as DEV-1160: the spec missed what was there before.
 
@@ -156,7 +168,6 @@ description: |-
 tags:
 - regression
 - ui
-- live-pending
 history:
 - at: 2026-12-08T01:25:43.351076+00:00
   actor: claude
@@ -323,3 +334,30 @@ history:
   - field: tags
     old: regression, ui, review-returned
     new: regression, ui, live-pending
+- at: 2026-12-08T05:00:17.593643+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T05:00:38.272857+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T05:00:47.970585+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T05:01:29.729682+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T05:01:31.603091+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: regression, ui, live-pending
+    new: regression, ui

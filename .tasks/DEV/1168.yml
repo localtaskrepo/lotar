@@ -1,0 +1,91 @@
+title: A job's own ticket edit drops the @ from its agent assignee, so the job's end rules skip it as reassigned
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-08T04:50:08.996661+00:00
+modified: 2026-12-08T05:08:38.057065+00:00
+relationships:
+  related:
+  - DEV-1145
+comments:
+- date: 2026-12-08T05:07:36.787634+00:00
+  author: claude
+  text: |-
+    Fixed: an edit that doesn't set the assignee keeps it as stored, so `@triage` stays `@triage`.
+
+    - Cause: every update re-normalized the untouched assignee (`ensure_task_defaults`) against the resolved config. `triage` is a profile from the home config; a lotar without it (reproduced with `LOTAR_IGNORE_HOME_CONFIG=1`) saved `@triage` as `triage`, with no history entry.
+    - Fix in `crates/lotar-tasks/src/services/task_service.rs`: an update that doesn't set the assignee keeps the stored one, the same way it already keeps the reporter.
+    - Test: `crates/lotar-lib/tests/dev1168_edit_keeps_assignee_test.rs` runs `task edit -t Decision -P Medium --tag triaged` on a ticket assigned to `@triage` with no `triage` profile in the config.
+    - Not found: why the job agents' lotar ran without the profiles since 03:57Z (home config not read in their environment?). With this fix that doesn't matter for edits.
+  report:
+    commits:
+    - hash: bff729b6a
+      what: an edit keeps the stored assignee unless it sets one
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev1168
+      result: passed
+      reason: failed before the fix ('triage' saved)
+    - command: cargo nextest run -p lotar-lib -p lotar-tasks -E 'test(/assignee|member|dev102|noop|normaliz|dev99_|dev320|reassign/)'
+      result: passed
+      reason: 177 tests
+    - command: cargo nextest run -p lotar-agent -E 'test(/assignee|reassign|moved|outcome|dev566|dev320/)'
+      result: passed
+      reason: 26 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa0b89b4479b3804b32d2fc5433a28d4176911f0822c9dfa0c51f30b67dbea96
+description: |-
+  Found (STD-740, 2026-12-08): since 03:57Z, jobs end with "<ID> was reassigned (to triage) while the job ran: its end rules don't move it again" although nobody reassigned them. The stored assignee lost its @ with no history entry: '@triage' became 'triage', '@triage-codex' became 'triage-codex'.
+
+  - INBOX-3032 (job-20261208T035323.031Z-72): the triage ran `LOTAR_DEFAULT_REPORTER=triage /opt/homebrew/bin/lotar task edit INBOX-3032 -t Decision -P Medium --tag triaged` (no --tasks-dir) at 04:05:55; 04:06:15 the watcher logged "INBOX-3032 was assigned to triage while the job ran". The ticket is still InProgress on `triage`, tag triaged: "Inbox: triaged, closed" never ran.
+  - INBOX-3029 (job-20261208T034931.437Z-68): same edit at 04:08:13, same notes; closed by hand.
+  - Same note on INBOX-3004, 3030, 3017, 3024, STD-724 (to review-after-claude), QIS-319 (to review-light-after-claude), all 2026-12-08 03:57-04:08Z (grep "was reassigned (to " in .tasks/@agent-logs).
+  - Not reproduced from a shell: the same task edit in a scratch copy of standards' INBOX config, also with LOTAR_AGENT_JOB_ID and LOTAR_TICKET_ID set, keeps '@triage'. So the rewrite is probably in the running process (lotar serve or the queue worker, DEV-1145 landed 03:28Z), not the CLI edit itself.
+
+  Check: a job whose agent edits its own ticket (tags, type) keeps its '@profile' assignee, and its job_completed rules run.
+  Done: the assignee keeps its @ (or reassigned_during_job compares the two spellings as one), with a test.
+tags:
+- health
+custom_fields:
+  finding: jobs:assignee-at-stripped
+history:
+- at: 2026-12-08T04:50:09.637880+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1145"]}'
+- at: 2026-12-08T04:50:09.993272+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T04:55:50.599817+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T04:56:49.299874+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa0b89b4479b3804b32d2fc5433a28d4176911f0822c9dfa0c51f30b67dbea96
+- at: 2026-12-08T05:08:38.057065+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

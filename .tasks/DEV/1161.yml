@@ -1,17 +1,20 @@
 title: 'Check lock limits: runs through scripts/check-lock.mjs and lotar''s own merge rounds still hold the lock without LOTAR_CHECK_LOCK_MAX/STALL'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T00:19:06.326133+00:00
-modified: 2026-12-08T04:12:23.957989+00:00
+modified: 2026-12-08T05:29:57.682116+00:00
 relationships:
   depends_on:
   - DEV-1153
+  blocks:
+  - DEV-1169
   related:
   - DEV-1153
   - DEV-1145
+  - DEV-1169
 comments:
 - date: 2026-12-08T00:47:44.573796+00:00
   author: claude
@@ -56,6 +59,45 @@ comments:
       result: not_run
       reason: the merge runs it (DEV-797)
     next: Review, then merge
+- date: 2026-12-08T05:07:44.139233+00:00
+  author: claude
+  text: |-
+    Review: passed. Both other lock holders now get DEV-1153's limits. Filed one minor follow-up about a test that can hang.
+
+    - Reviewed `8e5eb04aa` (only commit on `main..HEAD`) against the ticket, DEV-1153 (`4c493fa15`), `docs/help/agent.md` and the callers of `scripts/check-lock.mjs`. Those callers are the Vitest global setup of `view/` and `smoke/`, and `scripts/rust-test-runner.mjs`, which starts nextest with async `spawn`, so the holder's event loop stays free for the watch.
+    - Done when is met:
+      - merge-round checks run under a `Watch` (`merge.rs` `run_process`) and are killed with their process group.
+      - `check-lock.mjs` kills its process tree and exits 124.
+      - waiters log `Still waiting …, held by …` with `held N min` / `no CPU progress since`.
+      - the test of a fake check past a 1 s limit is there.
+    - The merge watch only applies when the merge holds the Mac's lock. CI merges (owner 2026-12-05) hold none, which is consistent.
+    - Reran: `npm ci` passed. `node --test scripts/tests/check-lock.test.mjs` passed 14/14, 3 times and 3 more in parallel under CPU load. `cargo nextest run -p lotar-agent -E 'test(/merge::tests|check_lock/)'` passed 23/23. `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check`, `prettier --check` and `oxlint` on the changed files are clean.
+    - Minor, filed as [DEV-1169](https://lotar.pyxzl.net/task/DEV-1169): my first JS test run hung 57 min on a loaded Mac and I had to kill it. 8 reruns didn't reproduce it. The new tests `await` the fake check's exit with no bound, and the CI step has no `timeout-minutes`.
+    - Not run: the full `lint:agent`, `test:agent` and smoke suites (the merge runs them). No UI changes, so no screenshots needed.
+- date: 2026-12-08T05:29:57.682116+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` could not run: did not finish within 600s.
+
+    - Rebased `agent/DEV-1161` onto `main` (`02ec75625cee`): `5962fef5ed25`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `5962fef5ed25`: https://github.com/localtaskrepo/lotar/actions/runs/47992217001
+    - Fast-forwarded `main` to `5962fef5ed25`
+    - Amended the pending `.tasks` changes into the merged commit: `56a4b51a324a`
+  report:
+    commits:
+    - hash: 5962fef5e
+      what: 'DEV-1161 Check lock limits: runs through scripts/check-lock.mjs and lotar''s own merge rounds still hold the lock without LOTAR_CHECK_LOCK_MAX/STALL'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47992217001'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47992217001'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47992217001'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34111b2062ddb037d00d6dce7a3bb19362c08bac538eb73dbfef4210e97a0194
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad470c219178bd2652571e8d16c6ab62b0fe6fb25047b014fe6dd5ae325b960b8
@@ -132,3 +174,31 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1145"]}'
+- at: 2026-12-08T05:07:09.525920+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1169"]}'
+- at: 2026-12-08T05:07:57.130995+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-08T05:08:21.370817+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+- at: 2026-12-08T05:11:04.693279+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1169"]}'

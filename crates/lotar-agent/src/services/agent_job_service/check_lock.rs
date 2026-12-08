@@ -29,10 +29,13 @@
 //! Only the first in line tries to take its share, so a large run that
 //! waits for enough free cores goes before the smaller runs behind it.
 //!
-//! A check under `lotar agent check-lock` holds it for a limited time
-//! (DEV-1153, [`Limits`]): one that runs past `LOTAR_CHECK_LOCK_MAX` or
-//! makes no CPU progress for `LOTAR_CHECK_LOCK_STALL` is ended with its
-//! process tree, so a stalled check can't hold every merge behind it.
+//! A check that holds it does so for a limited time (DEV-1153, [`Limits`],
+//! [`Watch`]): one that runs past `LOTAR_CHECK_LOCK_MAX` or makes no CPU
+//! progress for `LOTAR_CHECK_LOCK_STALL` is ended with its process tree,
+//! so a stalled check can't hold every merge behind it. That goes for a
+//! check under `lotar agent check-lock`, each check of lotar's own merge
+//! round (DEV-1161) and a run of `scripts/check-lock.mjs`, which reads the
+//! same settings.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
@@ -82,16 +85,6 @@ pub(super) struct CheckLock {
     server: Option<JoinHandle<()>>,
     /// Kept here when the listeners can't serve the holder's line.
     _listeners: Vec<TcpListener>,
-}
-
-impl CheckLock {
-    /// Answer with the holder's line and `note` after it (DEV-1153), so waiters see a stalled holder.
-    fn note(&self, note: &str) {
-        let line = if note.is_empty() { format!("{}\n", self.holder) } else { format!("{}, {note}\n", self.holder) };
-        if let Ok(mut held) = self.line.lock() {
-            *held = line;
-        }
-    }
 }
 
 impl Drop for CheckLock {
@@ -271,9 +264,15 @@ pub(super) struct Limits {
 
 impl Limits {
     /// `LOTAR_CHECK_LOCK_MAX` and `LOTAR_CHECK_LOCK_STALL`, else [`MAX`] and [`STALL`].
-    fn machine() -> Self {
+    pub(super) fn machine() -> Self {
         let read = |name: &str, default: Duration| std::env::var(name).ok().and_then(|value| limit(&value)).unwrap_or(Some(default));
         Self { max: read(MAX_ENV, MAX), stall: read(STALL_ENV, STALL), every: SAMPLE }
+    }
+
+    /// A check's limits, looked at every `every`.
+    #[cfg(test)]
+    pub(super) fn new(max: Option<Duration>, stall: Option<Duration>, every: Duration) -> Self {
+        Self { max, stall, every }
     }
 }
 
@@ -316,14 +315,11 @@ fn tree_cpu(system: &mut sysinfo::System, root: u32) -> Option<u64> {
 
 /// Run `command` while `lock` is held, then free it. Past `limits` the
 /// command and every process below it are killed and it exits with
-/// [`ENDED`]; the holder's line says how long it held the lock and since
-/// when it made no CPU progress, so waiters can tell (DEV-1153).
+/// [`ENDED`] (DEV-1153).
 fn run_in(lock: Option<CheckLock>, command: &[String], limits: Limits, progress: impl Fn(&str)) -> Result<i32, String> {
     let (program, args) = command.split_first().ok_or("Name the command after `--`")?;
     let mut child = std::process::Command::new(program).args(args).env(HELD_ENV, "1").spawn().map_err(|err| format!("`{program}` could not run: {err}"))?;
-    let started = Instant::now();
-    let mut system = sysinfo::System::new().ok();
-    let mut last = Progress { at: started, at_wall: jiff::Timestamp::now(), cpu: 0 };
+    let mut watch = Watch::new(limits, lock.as_ref());
     let status = loop {
         let waited = Instant::now();
         while waited.elapsed() < limits.every {
@@ -332,41 +328,83 @@ fn run_in(lock: Option<CheckLock>, command: &[String], limits: Limits, progress:
             }
             std::thread::sleep(limits.every.min(Duration::from_millis(50)));
         }
-        let held = started.elapsed();
-        if let Some(stall) = limits.stall {
-            match system.as_mut().and_then(|system| tree_cpu(system, child.id())) {
-                // A process of the check ended and took its CPU time along.
-                Some(cpu) if cpu < last.cpu => last.cpu = cpu,
-                Some(cpu) if u128::from(cpu - last.cpu) < (stall / 100).as_millis() => {}
-                // Progress, or no process list to tell: no stall.
-                cpu => last = Progress { at: Instant::now(), at_wall: jiff::Timestamp::now(), cpu: cpu.unwrap_or(last.cpu) },
-            }
-        }
-        let idle = last.at.elapsed();
-        let since = format!("no CPU progress since {}", last.at_wall.strftime("%H:%M UTC"));
-        let reason = match (limits.max, limits.stall) {
-            (Some(max), _) if held >= max => Some(format!("it ran past {MAX_ENV} ({})", duration_text(max))),
-            (_, Some(stall)) if idle >= stall => Some(format!("{since} ({STALL_ENV}: {})", duration_text(stall))),
-            _ => None,
-        };
-        if let Some(lock) = &lock {
-            let mut notes = Vec::new();
-            if held >= Duration::from_secs(60) {
-                notes.push(format!("held {}", duration_text(held)));
-            }
-            if limits.stall.is_some_and(|stall| idle >= stall / 2) {
-                notes.push(since.clone());
-            }
-            lock.note(&notes.join(", "));
-        }
-        if let Some(reason) = reason {
+        if let Some(ended) = watch.check(child.id()) {
             crate::utils::git::kill_process_group(&mut child);
-            progress(&format!("Ended the check `{}` after {}, which held the machine's check lock: {reason}", command.join(" "), duration_text(held)));
+            progress(&format!("Ended the check `{}` {ended}", command.join(" ")));
             break ENDED;
         }
     };
     drop(lock);
     Ok(status)
+}
+
+/// The limits of a check that holds the lock (DEV-1153, DEV-1161): looked at
+/// every [`Limits::every`], it says when the check ran too long or made no
+/// CPU progress, and puts how long it held the lock and since when it made
+/// none in the holder's line, so waiters can tell.
+pub(super) struct Watch {
+    limits: Limits,
+    system: Option<sysinfo::System>,
+    started: Instant,
+    last: Progress,
+    /// The holder's line and the line its lock answers with.
+    line: Option<(String, Arc<Mutex<String>>)>,
+}
+
+impl Watch {
+    /// Watch a check that runs under `lock` (`None`: a lock held above, or none).
+    pub(super) fn new(limits: Limits, lock: Option<&CheckLock>) -> Self {
+        let started = Instant::now();
+        Self {
+            limits,
+            system: sysinfo::System::new().ok(),
+            started,
+            last: Progress { at: started, at_wall: jiff::Timestamp::now(), cpu: 0 },
+            line: lock.map(|lock| (lock.holder.clone(), Arc::clone(&lock.line))),
+        }
+    }
+
+    /// How often [`Watch::check`] is to be called.
+    pub(super) fn every(&self) -> Duration {
+        self.limits.every
+    }
+
+    /// Look at the check whose root process is `pid`: `Some("after <N>,
+    /// which held the machine's check lock: <why>")` when it is to be ended.
+    pub(super) fn check(&mut self, pid: u32) -> Option<String> {
+        let held = self.started.elapsed();
+        if let Some(stall) = self.limits.stall {
+            let last = &mut self.last;
+            match self.system.as_mut().and_then(|system| tree_cpu(system, pid)) {
+                // A process of the check ended and took its CPU time along.
+                Some(cpu) if cpu < last.cpu => last.cpu = cpu,
+                Some(cpu) if u128::from(cpu - last.cpu) < (stall / 100).as_millis() => {}
+                // Progress, or no process list to tell: no stall.
+                cpu => *last = Progress { at: Instant::now(), at_wall: jiff::Timestamp::now(), cpu: cpu.unwrap_or(last.cpu) },
+            }
+        }
+        let idle = self.last.at.elapsed();
+        let since = format!("no CPU progress since {}", self.last.at_wall.strftime("%H:%M UTC"));
+        let reason = match (self.limits.max, self.limits.stall) {
+            (Some(max), _) if held >= max => Some(format!("it ran past {MAX_ENV} ({})", duration_text(max))),
+            (_, Some(stall)) if idle >= stall => Some(format!("{since} ({STALL_ENV}: {})", duration_text(stall))),
+            _ => None,
+        };
+        if let Some((holder, line)) = &self.line {
+            let mut notes = Vec::new();
+            if held >= Duration::from_secs(60) {
+                notes.push(format!("held {}", duration_text(held)));
+            }
+            if self.limits.stall.is_some_and(|stall| idle >= stall / 2) {
+                notes.push(since);
+            }
+            let note = if notes.is_empty() { format!("{holder}\n") } else { format!("{holder}, {}\n", notes.join(", ")) };
+            if let Ok(mut answer) = line.lock() {
+                *answer = note;
+            }
+        }
+        reason.map(|reason| format!("after {}, which held the machine's check lock: {reason}", duration_text(held)))
+    }
 }
 
 /// A finished command's exit code: 128 + the signal that ended it.

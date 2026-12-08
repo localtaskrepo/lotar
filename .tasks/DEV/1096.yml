@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-08T04:45:28.254751+00:00
+modified: 2026-12-08T05:17:34.289417+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
   - harnessmux:HARN-58
+  - DEV-1155
   related:
   - DEV-1103
   - DEV-1107
@@ -405,6 +406,34 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47986796631'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T05:01:54.125380+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` at `02ec75625`.
+
+    - LoTaR's merge had already fast-forwarded `main` to the branch with the checks passed on CI; it stopped only because `.tasks/DEV/1162.yml` was uncommitted.
+    - Amended the pending `.tasks` edits (`1096`, `1162`, `1164`) into the merged commit, so `ebe65fd93` became `02ec75625`. Only ticket files changed; the code is the same commit the CI run checked.
+    - `git push`: `e956e05e9..02ec75625`, pre-push hook passed.
+    - No rules or config files changed, so `lotar trust` wasn't needed.
+    - Checks not rerun: they passed on CI (run `47986796631`) on `771359db2`, and only `.tasks` has changed since.
+  report:
+    commits:
+    - hash: 02ec75625
+      what: harnessmux 0.6.1, unifiedWindows usage test, T3 adaptation (on main, pushed)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47986796631 on 771359db2
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47986796631 on 771359db2
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47986796631 on 771359db2
+    next: 'After install: a Claude job''s seven_day reading in lotar --format json usage has a number for used_percent'
+- date: 2026-12-08T05:17:34.289417+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1155 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
@@ -422,9 +451,7 @@ description: |-
   - [ ] A test in `crates/lotar-agent` (next to `provider_usage.rs:671`) feeds a `_claude/rateLimit` with only `unifiedWindows.seven_day.utilization: 0.35` and gets `used_percent` 35.0.
   - [ ] After install, a Claude job's reading in `lotar --format json usage` has a number for `used_percent` (seven_day).
 tags:
-- review-returned
-- retry-fix
-- review-start-retried
+- live-pending
 history:
 - at: 2026-12-06T07:14:45.855977+00:00
   actor: claude
@@ -830,3 +857,14 @@ history:
   - field: tags
     old: review-returned, retry-fix, review-start-retried, review-passed
     new: review-returned, retry-fix, review-start-retried
+- at: 2026-12-08T05:02:16.053512+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: review-returned, retry-fix, review-start-retried
+    new: live-pending
+- at: 2026-12-08T05:17:20.408469+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1155"]}'

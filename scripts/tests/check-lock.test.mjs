@@ -1,14 +1,23 @@
 // The machine's check lock (DEV-784): full runs never overlap, waiters take it in the order they started waiting
 // (DEV-1053), runs whose shares of the cores fit run side by side (DEV-1078), a run under it doesn't wait again,
-// filtered Vitest runs don't take it.
+// filtered Vitest runs don't take it, a holder past the lock's limits is ended (DEV-1161).
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { acquireCheckLock, CHECK_LOCK_BUDGET, CHECK_LOCK_HELD_ENV, inLine, isFilteredRun } from '../check-lock.mjs';
+import {
+    acquireCheckLock,
+    CHECK_LOCK_BUDGET,
+    CHECK_LOCK_ENDED,
+    CHECK_LOCK_HELD_ENV,
+    inLine,
+    isFilteredRun,
+    readLimit,
+} from '../check-lock.mjs';
 
 /** A queue folder of the test's own, removed after it. */
 function queueDir(t) {
@@ -327,4 +336,103 @@ test('Vitest runs filtered by file or test name count as filtered', () => {
     assert.equal(isFilteredRun({ vitest: { filenamePattern: [] }, config: {} }), false);
     assert.equal(isFilteredRun({ vitest: { filenamePattern: ['Board'] }, config: {} }), true);
     assert.equal(isFilteredRun({ vitest: {}, config: { testNamePattern: /moves/ } }), true);
+});
+
+/**
+ * A fake check in a process of its own: it takes the lock with `limits`, starts `sleep 60`, writes its pid to `pidFile`
+ * and waits. Resolves to its exit code and stderr; `held` resolves once it holds the lock.
+ */
+function fakeCheck({ port, queue, pidFile, limits }) {
+    const script = `
+        import { spawn } from 'node:child_process';
+        import fs from 'node:fs';
+        import { acquireCheckLock } from ${JSON.stringify(new URL('../check-lock.mjs', import.meta.url).href)};
+        await acquireCheckLock({ label: 'the fake check', port: ${port}, queueDir: ${JSON.stringify(queue)}, env: {}, ...${JSON.stringify(limits)} });
+        const sleep = spawn('sleep', ['60'], { stdio: 'ignore' });
+        fs.writeFileSync(${JSON.stringify(pidFile)}, String(sleep.pid));
+        process.stdout.write('held\\n');
+        setInterval(() => {}, 1000);
+    `;
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+        stderr += chunk;
+    });
+    const ended = new Promise((resolve) => child.on('exit', (code) => resolve({ code, stderr })));
+    const held = Promise.race([new Promise((resolve) => child.stdout.once('data', resolve)), ended]);
+    return { child, held, ended };
+}
+
+function alive(pid) {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+test('a check past LOTAR_CHECK_LOCK_MAX is ended with its processes, and the lock frees', async (t) => {
+    const port = await freePort();
+    const queue = queueDir(t);
+    const pidFile = path.join(queueDir(t), 'sleep-pid');
+    const { child, ended } = fakeCheck({ port, queue, pidFile, limits: { maxMs: 1000, stallMs: null, sampleMs: 100 } });
+    t.after(() => child.kill('SIGKILL'));
+    const started = Date.now();
+    const { code, stderr } = await ended;
+    assert.equal(code, CHECK_LOCK_ENDED, stderr);
+    assert.ok(Date.now() - started < 30_000, 'ended at its limit, not when its sleep did');
+    assert.match(
+        stderr,
+        /Ended this run after \d+ s, which held the machine's check lock: it ran past LOTAR_CHECK_LOCK_MAX \(1 s\)/,
+    );
+    assert.equal(alive(Number(fs.readFileSync(pidFile, 'utf8'))), false, "the check's sleep was killed too");
+    const release = await acquireCheckLock({
+        label: 'next',
+        port,
+        queueDir: queue,
+        env: {},
+        log: () => {},
+        maxWaitMs: 0,
+    });
+    await release();
+});
+
+test('a stalled holder is named to the runs waiting for it, then ended', async (t) => {
+    const port = await freePort();
+    const queue = queueDir(t);
+    const pidFile = path.join(queueDir(t), 'sleep-pid');
+    const limits = { maxMs: null, stallMs: 4000, sampleMs: 500 };
+    const { child, held, ended } = fakeCheck({ port, queue, pidFile, limits });
+    t.after(() => child.kill('SIGKILL'));
+    await held;
+    const logs = [];
+    const release = await acquireCheckLock({
+        label: 'waiter',
+        port,
+        queueDir: queue,
+        env: {},
+        log: (line) => logs.push(line),
+        retryMs: 50,
+        recheckMs: 200,
+    });
+    await release();
+    const { code, stderr } = await ended;
+    assert.equal(code, CHECK_LOCK_ENDED, stderr);
+    assert.match(stderr, /no CPU progress since \d\d:\d\d UTC \(LOTAR_CHECK_LOCK_STALL: 4 s\)/);
+    assert.ok(
+        logs.some((line) =>
+            /^Still waiting for the machine's check lock, held by the fake check .* no CPU progress since/.test(line),
+        ),
+        logs.join('\n'),
+    );
+});
+
+test('the limits read in minutes or with a unit, 0 for none', () => {
+    assert.equal(readLimit('90'), 90 * 60_000);
+    assert.equal(readLimit('30s'), 30_000);
+    assert.equal(readLimit('2h'), 7_200_000);
+    assert.equal(readLimit('0'), null);
+    assert.equal(readLimit('soon'), undefined);
+    assert.equal(readLimit(undefined), undefined);
 });

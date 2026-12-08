@@ -442,7 +442,7 @@ impl Merge<'_> {
     /// its output's tail.
     fn install(&mut self, command: &str, dir: &Path) -> Result<(), Stop> {
         self.progress(&format!("Running the install `{command}` in {}", dir.display()));
-        match run_shell(self.job_id, command, dir, &[])? {
+        match run_shell(self.job_id, command, dir, &[], None)? {
             Ok((true, _)) => {
                 self.done.push(format!("The install `{command}` passed"));
                 Ok(())
@@ -457,7 +457,7 @@ impl Merge<'_> {
     /// failures of lotar's own merge were tests that pass alone (DEV-783).
     fn check(&mut self, command: &str, dir: &Path, env: &[(&str, &str)]) -> Result<(), Stop> {
         self.progress(&format!("Running the check `{command}` in {}", dir.display()));
-        let output = match run_shell(self.job_id, command, dir, env)? {
+        let output = match run_shell(self.job_id, command, dir, env, self.watch().as_mut())? {
             Ok((true, _)) => {
                 self.checks.push(ReportCheck { command: command.to_string(), result: "passed".to_string(), ..ReportCheck::default() });
                 self.done.push(format!("The check `{command}` passed"));
@@ -466,12 +466,12 @@ impl Merge<'_> {
             Ok((false, output)) => output,
             Err(err) => {
                 self.checks.push(ReportCheck { command: command.to_string(), result: "failed".to_string(), ..ReportCheck::default() });
-                return Err(hand_off(format!("the check `{command}` could not run: {err}")));
+                return Err(hand_off(format!("the check `{command}` could not run or finish: {err}")));
             }
         };
         let first = last_lines(&output, OUTPUT_TAIL_LINES);
         self.progress(&format!("Rerunning the check `{command}` once on its own: its first run failed"));
-        let rerun = run_shell(self.job_id, command, dir, env)?;
+        let rerun = run_shell(self.job_id, command, dir, env, self.watch().as_mut())?;
         let passed = matches!(rerun, Ok((true, _)));
         self.checks.push(ReportCheck {
             command: command.to_string(),
@@ -493,7 +493,7 @@ impl Merge<'_> {
             Ok((false, output)) => {
                 Err(hand_off(format!("the check `{command}` failed, and again when rerun on its own:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES))))
             }
-            Err(err) => Err(hand_off(format!("the check `{command}` failed, and its rerun could not run: {err}"))),
+            Err(err) => Err(hand_off(format!("the check `{command}` failed, and its rerun could not run or finish: {err}"))),
         }
     }
 
@@ -539,7 +539,7 @@ impl Merge<'_> {
         // delete doesn't stop for the cancel, only after a short limit (DEV-1098).
         let mut delete = git_command(worktree);
         delete.args(["push", "--quiet", &remote, "--delete", &branch]).env("GIT_TERMINAL_PROMPT", "0");
-        match run_process(None, delete.into_command(), Some(CI_DELETE_LIMIT)) {
+        match run_process(None, delete.into_command(), Some(CI_DELETE_LIMIT), None) {
             Ok(Ok((true, _))) => {}
             Ok(Ok((false, output))) => self.done.push(format!("Deleting `{branch}` on `{remote}` failed: {}", last_lines(&output, 3))),
             Ok(Err(err)) => self.done.push(format!("Deleting `{branch}` on `{remote}` could not run: {err}")),
@@ -720,14 +720,14 @@ impl Merge<'_> {
         let mut cmd = Command::new(gh);
         cmd.args(args).current_dir(dir).env("GH_PROMPT_DISABLED", "1").env("GH_NO_UPDATE_NOTIFIER", "1").env("NO_COLOR", "1");
         crate::utils::git::clear_repository_env(&mut cmd);
-        run_process(Some(self.job_id), cmd, limit)
+        run_process(Some(self.job_id), cmd, limit, None)
     }
 
     /// `git push ...` in `dir`, without prompts.
     fn push_ref(&self, dir: &Path, args: &[&str]) -> Result<Result<(bool, String), String>, Stop> {
         let mut push = git_command(dir);
         push.args(args).env("GIT_TERMINAL_PROMPT", "0");
-        run_process(Some(self.job_id), push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT))
+        run_process(Some(self.job_id), push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT), None)
     }
 
     /// Wait `duration`, unless the job is cancelled meanwhile.
@@ -740,6 +740,12 @@ impl Merge<'_> {
             std::thread::sleep(Duration::from_millis(100));
         }
         Ok(())
+    }
+
+    /// The limits of a check under this merge's check lock (DEV-1161), as
+    /// `lotar agent check-lock`'s; `None` without a lock of its own.
+    fn watch(&self) -> Option<check_lock::Watch> {
+        self.lock.as_ref().map(|lock| check_lock::Watch::new(check_lock::Limits::machine(), Some(lock)))
     }
 
     /// Take the machine's check lock for this round's checks (DEV-784),
@@ -838,7 +844,7 @@ impl Merge<'_> {
         }
         let mut push = git_command(&root);
         push.args(["push", "--quiet"]).env("GIT_TERMINAL_PROMPT", "0");
-        match run_process(Some(self.job_id), push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT))? {
+        match run_process(Some(self.job_id), push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT), None)? {
             Ok((true, _)) => {
                 let count = ours.lines().count();
                 self.done.push(format!("Pushed {count} commit{} to `{upstream}`", if count == 1 { "" } else { "s" }));
@@ -863,7 +869,7 @@ impl Merge<'_> {
         let root = self.repo_root.clone();
         for key in keys.iter().map(|key| key.trim()).filter(|key| !key.is_empty()) {
             self.progress(&format!("Running the finding check `{command}` for `[{key}]`"));
-            let ran = run_shell(self.job_id, command, &root, &[("LOTAR_FINDING", key)])?;
+            let ran = run_shell(self.job_id, command, &root, &[("LOTAR_FINDING", key)], None)?;
             let listed = format!("[{key}]");
             match ran {
                 Ok((_, output)) if !output.contains(&listed) => {
@@ -1092,7 +1098,14 @@ fn named_paths(text: &str) -> Vec<PathBuf> {
 
 /// Run `command` through the shell in `dir`, without LoTaR's own
 /// environment: a check that runs lotar must not change this workspace.
-fn run_shell(job_id: &str, command: &str, dir: &Path, env: &[(&str, &str)]) -> Result<Result<(bool, String), String>, Stop> {
+/// `watch` ends it past the check lock's limits.
+fn run_shell(
+    job_id: &str,
+    command: &str,
+    dir: &Path,
+    env: &[(&str, &str)],
+    watch: Option<&mut check_lock::Watch>,
+) -> Result<Result<(bool, String), String>, Stop> {
     crate::storage::safety::check_no_storage_lock("a merge check");
     let mut cmd = if cfg!(windows) {
         let mut cmd = Command::new("cmd");
@@ -1111,14 +1124,20 @@ fn run_shell(job_id: &str, command: &str, dir: &Path, env: &[(&str, &str)]) -> R
         }
     }
     cmd.envs(env.iter().copied());
-    run_process(Some(job_id), cmd, None)
+    run_process(Some(job_id), cmd, None, watch)
 }
 
-/// Run `cmd` until it exits, `job_id` (when given) is cancelled or `limit` passes:
-/// `Ok((success, output))` with its stdout and stderr's tail, or why it
-/// couldn't start or finish.
-fn run_process(job_id: Option<&str>, mut cmd: Command, limit: Option<Duration>) -> Result<Result<(bool, String), String>, Stop> {
+/// Run `cmd` until it exits, `job_id` (when given) is cancelled, `limit`
+/// passes or `watch` ends it (DEV-1161): `Ok((success, output))` with its
+/// stdout and stderr's tail, or why it couldn't start or finish.
+fn run_process(
+    job_id: Option<&str>,
+    mut cmd: Command,
+    limit: Option<Duration>,
+    mut watch: Option<&mut check_lock::Watch>,
+) -> Result<Result<(bool, String), String>, Stop> {
     let started = std::time::Instant::now();
+    let mut watched = started;
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(unix)]
     {
@@ -1167,6 +1186,14 @@ fn run_process(job_id: Option<&str>, mut cmd: Command, limit: Option<Duration>) 
             let _ = child.wait();
             return Ok(Err(format!("did not finish within {}s", limit.as_secs())));
         }
+        if let Some(watch) = watch.as_deref_mut().filter(|watch| watched.elapsed() >= watch.every()) {
+            watched = std::time::Instant::now();
+            if let Some(ended) = watch.check(child.id()) {
+                terminate_child(&mut child);
+                let _ = child.wait();
+                return Ok(Err(format!("it was ended {ended}")));
+            }
+        }
         std::thread::sleep(Duration::from_millis(100));
     };
     // Processes the command left running keep its output open: wait for
@@ -1186,4 +1213,32 @@ fn run_process(job_id: Option<&str>, mut cmd: Command, limit: Option<Duration>) 
 /// Whether `job_id` is a merge job.
 pub(super) fn is_merge_job(job_id: &str) -> bool {
     JOB_REGISTRY.lock().ok().is_some_and(|registry| registry.jobs.get(job_id).is_some_and(|state| state.record.is_merge_job))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// DEV-1161: a check of lotar's own merge round that runs past the check
+    /// lock's limit is ended with the processes it started, so the lock
+    /// frees, and the merge hears why.
+    #[test]
+    #[cfg(unix)]
+    fn a_merge_check_past_the_lock_limit_is_ended_with_its_processes() {
+        let dir = tempfile::tempdir().expect("dir");
+        let pid = dir.path().join("pid");
+        let mut watch = check_lock::Watch::new(check_lock::Limits::new(Some(Duration::from_secs(1)), None, Duration::from_millis(50)), None);
+        let started = std::time::Instant::now();
+        let ran = run_shell("DEV-1161-test", &format!("sleep 60 & echo $! > '{}'; wait", pid.display()), dir.path(), &[], Some(&mut watch));
+        let why = match ran {
+            Ok(Err(why)) => why,
+            Ok(Ok((passed, output))) => panic!("the check ended on its own (passed: {passed}): {output}"),
+            Err(_) => panic!("the merge stopped"),
+        };
+        assert!(why.contains("it was ended after") && why.contains("it ran past LOTAR_CHECK_LOCK_MAX (1 s)"), "{why}");
+        assert!(started.elapsed() < Duration::from_secs(30), "ended at its limit, not when it finished");
+        let sleep = std::fs::read_to_string(&pid).expect("the check started its sleep");
+        let alive = Command::new("kill").args(["-0", sleep.trim()]).status().is_ok_and(|status| status.success());
+        assert!(!alive, "the check's child was killed too");
+    }
 }

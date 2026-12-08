@@ -1,11 +1,11 @@
 title: 'Automation: one unknown key in an automation file switches off every rule in it, with only a warning'
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-08T02:05:44.167304+00:00
-modified: 2026-12-08T04:23:09.513382+00:00
+modified: 2026-12-08T04:58:32.829240+00:00
 relationships:
   related:
   - DEV-993
@@ -88,6 +88,31 @@ comments:
       result: not_run
       reason: merge runs the full suites
     next: Review again
+- date: 2026-12-08T04:58:32.829240+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T042339.248Z-54 failed (lotar agent logs job-20261208T042339.248Z-54), so the work on branch agent/DEV-1165 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0632e87cd369c1f923d318e0cbdfbb4dcd8299abf2dd393aa0a7375080b1a92e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb0a01970637b8f4a03fe40acb1aafdce10739a07e826aee25e2e2213ffe8054
@@ -114,7 +139,6 @@ description: |-
 tags:
 - regression
 - review-returned
-- review-start-retried
 history:
 - at: 2026-12-08T02:05:45.694252+00:00
   actor: claude
@@ -197,3 +221,15 @@ history:
   - field: tags
     old: regression, review-returned
     new: regression, review-returned, review-start-retried
+- at: 2026-12-08T04:58:10.727395+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: regression, review-returned, review-start-retried
+    new: regression, review-returned

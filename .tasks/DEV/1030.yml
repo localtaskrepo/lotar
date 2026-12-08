@@ -1,11 +1,11 @@
 title: 'Single instance, step 3: the CLI and MCP write through the running instance'
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-03T19:53:16.945985+00:00
-modified: 2026-12-08T04:34:10.435306+00:00
+modified: 2026-12-08T04:51:02.032697+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -24,6 +24,52 @@ comments:
     - Author: the CLI sends `X-Lotar-Actor`; the server uses it as the request's identity, so history, comments and live events carry the CLI's author.
     - A refused connection falls back; an error after the request was sent doesn't (it would write twice).
     - First: field updates (`status`, `assignee`, `priority`, `effort`, `due-date`, `task edit`) and `comment`, in CLI and MCP. Then `add`, relationships, sprint/release, agent run/cancel.
+- date: 2026-12-08T04:50:05.651520+00:00
+  author: claude
+  text: |-
+    Step 3, first part: writes to a field or comment go through a running `lotar serve`; the other write commands still write files.
+
+    - `lotar serve` records its URL in `instance-<hash>.json` beside the queue, for every instance (also a single folder), before it prints its address.
+    - CLI `status`, `priority`, `assignee`, `effort`, `due-date`, `edit`, `--clear`, `comment` (plain, `--question`, `--answer`, `--review`) and MCP `task_update`, `task_comment_add`, `task_bulk_update`, `task_bulk_comment_add` send the change to it: `crates/lotar-lib/src/services/instance_writes.rs`.
+    - Author: the `X-Lotar-Actor` header; the server makes it the current user for that request (`identity::act_as_caller`).
+    - No instance, or connection refused within 500 ms: files are written as before; `--verbose` says once which way. A request the instance received and failed is not retried locally.
+    - `--format json` output is the same either way (tested).
+    - Tests: `tests/dev1030_writes_through_instance_test.rs` (CLI with and without instance, MCP with instance: rule fires once, author kept).
+    - Docs: `serve.md` (Writes through the instance), `precedence.md`, `mcp.md`, `openapi.json` (header).
+    - Not forwarded yet: `add`/`task_create`, delete, archive, restore, move, comment edit/delete/restore, sprint and release changes, relationship commands, `agent run`/`cancel`.
+    - `dev592…dev1010_a_function_hold_holds_api_jobs_of_its_function_only` failed once under load before the record-order fix, then passed alone and in two full runs; panic text not captured.
+  report:
+    commits:
+    - hash: fe627f05e
+      what: CLI field/comment commands and MCP update/comment tools write through the running instance
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/identity|task_questions|instance|serve|dev1030|dev592|dev305|dev1145|cli_single_field|cli_commands_integration|comment|mcp_server|cli_noop|agent_automation_integration/)'
+      result: passed
+      reason: 712 tests, twice
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Owner: split the remaining write commands into a follow-up ticket, or keep them in DEV-1030 (question below)'
+- date: 2026-12-08T04:50:09.930199+00:00
+  author: claude
+  text: |-
+    Field and comment writes now go through the instance (fe627f05e). Create, delete, archive, move, sprint/release, relationships and agent run/cancel still write files. Split those into a follow-up step 3b, or continue them here?
+
+    Options:
+    - split: File step 3b for the rest, close DEV-1030 (recommended)
+    - continue: Keep DEV-1030 open for the rest
+  question:
+    options:
+    - key: split
+      label: File step 3b for the rest, close DEV-1030
+    - key: continue
+      label: Keep DEV-1030 open for the rest
+    recommended: split
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86ab98bb0b04a4de9fa9e23a82507bc48e9e856956afa072579854804ae6c6e
 releases:
@@ -98,3 +144,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86ab98bb0b04a4de9fa9e23a82507bc48e9e856956afa072579854804ae6c6e
+- at: 2026-12-08T04:51:02.032697+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

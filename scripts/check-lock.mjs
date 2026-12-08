@@ -17,8 +17,15 @@
 // its share, so smaller runs behind a large one never pass it.
 // A file nobody touched for STALE_MS belongs to a run that ended. Without the folder a run tries the port each time.
 //
+// A run holds it for a limited time, as lotar's (DEV-1153, DEV-1161): one that holds it past LOTAR_CHECK_LOCK_MAX
+// (default 90 minutes) or whose process tree gains less than 1% of a core's CPU time for LOTAR_CHECK_LOCK_STALL (default
+// 10 minutes) kills every process below it and exits with 124, which frees the lock. Both take minutes, or a number
+// with s, m or h; 0 sets no limit. Meanwhile its line says how long it held the lock and, after half the stall time,
+// since when it made no CPU progress; waiters log a holder whose line changed.
+//
 // The default export is the Vitest global setup of the UI and smoke suites: full runs take the lock, runs filtered by
 // file or test name don't.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import os from 'node:os';
@@ -36,7 +43,101 @@ const MAX_WAIT_MS = 90 * 60_000;
 const RETRY_MS = 2_000;
 const HOLDER_TIMEOUT_MS = 1_000;
 const STALE_MS = 30_000;
+const MAX_ENV = 'LOTAR_CHECK_LOCK_MAX';
+const STALL_ENV = 'LOTAR_CHECK_LOCK_STALL';
+const MAX_MS = 90 * 60_000;
+const STALL_MS = 10 * 60_000;
+const SAMPLE_MS = 10_000;
+const RECHECK_MS = 60_000;
+/** The exit code of a run the lock's limits ended, as `timeout(1)`'s and lotar's. */
+export const CHECK_LOCK_ENDED = 124;
 let sequence = 0;
+
+/** A limit's setting in ms: minutes, or a number with s, m or h; null for no limit (0); undefined when unreadable. */
+export function readLimit(value) {
+    const match = /^\s*(\d+)\s*([smh]?)\s*$/.exec(value ?? '');
+    if (!match) return undefined;
+    const ms = Number(match[1]) * { s: 1000, m: 60_000, h: 3_600_000, '': 60_000 }[match[2]];
+    return ms > 0 ? ms : null;
+}
+
+function limitOf(env, name, fallback) {
+    const limit = readLimit(env[name]);
+    return limit === undefined ? fallback : limit;
+}
+
+/** CPU time `ps` shows ([dd-][hh:]mm:ss[.cc]) in ms. */
+function cpuMs(text) {
+    const [days, clock] = text.includes('-') ? text.split('-') : ['0', text];
+    const seconds = clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
+    return Math.round((Number(days) * 86_400 + seconds) * 1000);
+}
+
+/** The processes below `root` and their CPU time with root's, in ms; undefined without `ps`. */
+function processTree(root) {
+    let listing;
+    try {
+        listing = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,time='], { encoding: 'utf8' });
+    } catch {
+        return undefined;
+    }
+    const rows = listing
+        .split('\n')
+        .map((row) => row.trim().split(/\s+/))
+        .filter((row) => row.length === 3)
+        .map(([pid, ppid, time]) => ({ pid: Number(pid), ppid: Number(ppid), cpu: cpuMs(time) }));
+    const tree = [root];
+    for (let index = 0; index < tree.length; index += 1) {
+        for (const row of rows) if (row.ppid === tree[index] && !tree.includes(row.pid)) tree.push(row.pid);
+    }
+    const cpu = rows.filter((row) => tree.includes(row.pid)).reduce((sum, row) => sum + row.cpu, 0);
+    return { below: tree.slice(1), cpu };
+}
+
+/**
+ * Watch this process, which holds the lock, every `sampleMs`: past `maxMs`, or without CPU progress for `stallMs`, kill
+ * every process below it and `end` the run with CHECK_LOCK_ENDED. `note` gets what the holder's line adds.
+ * @returns {() => void} what stops the watch
+ */
+function watch({ maxMs, stallMs, sampleMs, note, log, end }) {
+    const started = Date.now();
+    let last = { at: started, cpu: 0 };
+    const timer = setInterval(() => {
+        const held = Date.now() - started;
+        const tree = processTree(process.pid);
+        if (stallMs !== null) {
+            if (tree === undefined || tree.cpu - last.cpu >= stallMs / 100)
+                last = { at: Date.now(), cpu: tree?.cpu ?? 0 };
+            // A process of the run ended and took its CPU time along.
+            else if (tree.cpu < last.cpu) last.cpu = tree.cpu;
+        }
+        const idle = Date.now() - last.at;
+        const since = `no CPU progress since ${new Date(last.at).toISOString().slice(11, 16)} UTC`;
+        const notes = [];
+        if (held >= 60_000) notes.push(`held ${minutes(held)}`);
+        if (stallMs !== null && idle >= stallMs / 2) notes.push(since);
+        note(notes.join(', '));
+        const reason =
+            maxMs !== null && held >= maxMs
+                ? `it ran past ${MAX_ENV} (${minutes(maxMs)})`
+                : stallMs !== null && idle >= stallMs
+                  ? `${since} (${STALL_ENV}: ${minutes(stallMs)})`
+                  : undefined;
+        if (reason === undefined) return;
+        clearInterval(timer);
+        for (const pid of tree?.below ?? []) {
+            try {
+                process.kill(pid, 'SIGKILL');
+            } catch {
+                // It ended already.
+            }
+        }
+        log(`Ended this run after ${minutes(held)}, which held the machine's check lock: ${reason}`);
+        end(CHECK_LOCK_ENDED);
+    }, sampleMs);
+    timer.unref();
+    return () => clearInterval(timer);
+}
 
 /** The machine's queue of runs waiting for the lock on `port`, as lotar's `queue_dir`. */
 export function checkLockQueueDir(port) {
@@ -109,7 +210,7 @@ function listen(port, line) {
     return new Promise((resolve) => {
         // A probe that drops its connection unread (lotar's queue worker) resets it: ignored, else it ends the
         // run that holds the lock (DEV-1130).
-        const server = createServer((socket) => socket.on('error', () => {}).end(`${line}\n`));
+        const server = createServer((socket) => socket.on('error', () => {}).end(`${line()}\n`));
         server.once('error', (/** @type {NodeJS.ErrnoException} */ error) =>
             resolve(error.code === 'EADDRINUSE' ? { busy: true } : { error }),
         );
@@ -193,9 +294,12 @@ function minutes(ms) {
 
 /**
  * Take `cores` of the lock (default all of it), waiting while other runs hold too many; waiters take it in the order
- * they started waiting. Sets LOTAR_CHECK_LOCK_HELD=1 in `env` and resolves to the function that frees the lock.
+ * they started waiting. Sets LOTAR_CHECK_LOCK_HELD=1 in `env` and resolves to the function that frees the lock. While
+ * it holds the lock, this process is ended past the lock's limits (`maxMs`, `stallMs`; default LOTAR_CHECK_LOCK_MAX and
+ * LOTAR_CHECK_LOCK_STALL; null for none).
  * @param {{ label: string, port?: number, budget?: number, cores?: number, queueDir?: string, env?: NodeJS.ProcessEnv,
- *   log?: (line: string) => void, maxWaitMs?: number, retryMs?: number }} options
+ *   log?: (line: string) => void, maxWaitMs?: number, retryMs?: number, maxMs?: number | null,
+ *   stallMs?: number | null, sampleMs?: number, recheckMs?: number }} options
  * @returns {Promise<() => Promise<void>>}
  */
 export async function acquireCheckLock({
@@ -208,6 +312,10 @@ export async function acquireCheckLock({
     log = (line) => process.stderr.write(`${line}\n`),
     maxWaitMs = MAX_WAIT_MS,
     retryMs = RETRY_MS,
+    maxMs = limitOf(process.env, MAX_ENV, MAX_MS),
+    stallMs = limitOf(process.env, STALL_ENV, STALL_MS),
+    sampleMs = SAMPLE_MS,
+    recheckMs = RECHECK_MS,
 }) {
     const free = async () => {};
     if (env[CHECK_LOCK_HELD_ENV] === '1') {
@@ -224,19 +332,33 @@ export async function acquireCheckLock({
             : `the machine's check lock (port ${port})`;
     const started = Date.now();
     const queue = joinQueue(queueDir, line);
+    let answer = line;
     let holder;
     let lastPlace;
+    let asked = started;
     try {
         for (;;) {
             const place = queue?.place();
-            const result = place === undefined || place <= 1 ? await take(port, budget, cores, line) : { busy: true };
+            const result =
+                place === undefined || place <= 1 ? await take(port, budget, cores, () => answer) : { busy: true };
             if ('servers' in result) {
                 if (holder !== undefined) {
                     log(`Took the check lock after ${minutes(Date.now() - started)}`);
                 }
                 env[CHECK_LOCK_HELD_ENV] = '1';
                 const { servers } = result;
+                const stop = watch({
+                    maxMs,
+                    stallMs,
+                    sampleMs,
+                    note: (note) => {
+                        answer = note ? `${line}, ${note}` : line;
+                    },
+                    log,
+                    end: (code) => process.exit(code),
+                });
                 return async () => {
+                    stop();
                     await close(servers);
                 };
             }
@@ -249,8 +371,17 @@ export async function acquireCheckLock({
                 holder = await holdersOf(port, budget);
                 const inQueue = place === undefined ? '' : `; ${inLine(place)} in line`;
                 log(`Waiting for ${wanted}, held by ${holder}${inQueue}`);
+                asked = Date.now();
             } else if (place !== undefined && lastPlace !== undefined && place < lastPlace) {
                 log(`Now ${inLine(place)} in line for the machine's check lock`);
+            } else if (Date.now() - asked >= recheckMs) {
+                // A holder that held it long or stalled says so in its line (DEV-1153).
+                asked = Date.now();
+                const now = await holdersOf(port, budget);
+                if (now !== holder) {
+                    holder = now;
+                    log(`Still waiting for the machine's check lock, held by ${holder}`);
+                }
             }
             lastPlace = place ?? lastPlace;
             if (Date.now() - started > maxWaitMs) {

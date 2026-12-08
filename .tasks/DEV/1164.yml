@@ -1,11 +1,11 @@
 title: 'Two served-folder registries: services::instance (DEV-1145) beside config::instance (DEV-1031)'
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T01:58:40.736747+00:00
-modified: 2026-12-08T04:48:09.992402+00:00
+modified: 2026-12-08T05:28:23.699602+00:00
 relationships:
   depends_on:
   - DEV-1145
@@ -21,6 +21,58 @@ comments:
     - `crates/lotar-agent/src/services/instance.rs` (`set_served`, `other_served`) exists only on `agent/DEV-1145`; main `89e6f6847` has just `crates/lotar-core/src/config/instance.rs`.
     - DEV-1145 is in Merging; once it's on main, this job moves the in-process list to `config::instance` and keeps the on-disk `instance-<hash>.json` record in `services::instance`.
     - No changes made, no commits.
+- date: 2026-12-08T05:00:29.128480+00:00
+  author: claude
+  text: |-
+    One served-folder list now: `config::instance` holds it, `services::instance` keeps only the on-disk record.
+
+    - Removed `SERVED`, `set_served`, `other_served` from `crates/lotar-agent/src/services/instance.rs`; it keeps `record_instance`/`worker_folders` (`instance-<hash>.json`).
+    - Added `config::instance::other_served` in `crates/lotar-core/src/config/instance.rs`, built on `serving()`'s list; test `other_served_names_the_instances_other_folders`.
+    - `automation_service.rs` cross-folder unblock calls it; `serve_handler.rs` no longer calls `set_served` (`register` already sets the list).
+    - Behaviour note: processes the instance starts (`LOTAR_INSTANCE_DIR` set: queue worker, agent jobs) now also unblock `repo:ID` dependents in the other served folders; before, only the serve process did.
+    - Branch was reset onto main `ebe65fd93` first: its old base `89e6f6847` held no work of its own.
+  report:
+    commits:
+    - hash: 328a302ef
+      what: in-process served-folder list only in config::instance
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/instance/) | test(hub_fires_unblocked) | test(/cross_root/) | test(the_instance_worker_runs_the_queue)'
+      result: passed
+      reason: 42 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge agent lands agent/DEV-1164
+- date: 2026-12-08T05:28:23.699602+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T051004.943Z-64 failed (lotar agent logs job-20261208T051004.943Z-64), so the work on branch agent/DEV-1164 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c7974a5112170f09bbad63f3571f6ad11de7a14d851d2172ea91098859f854b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fe5a68685ed8b4e6cba5b184f3b386cd68fe3c225dcc7e1846d5afbb7d782f7
@@ -87,3 +139,30 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fe5a68685ed8b4e6cba5b184f3b386cd68fe3c225dcc7e1846d5afbb7d782f7
+- at: 2026-12-08T05:01:08.099687+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T05:08:05.842844+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-start-retried
+- at: 2026-12-08T05:28:09.750528+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: backend, review-start-retried
+    new: backend
