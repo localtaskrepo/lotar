@@ -1,11 +1,11 @@
 title: Job agents' lotar ran without the home config's agent profiles from 2026-12-08 03:57Z
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T06:53:34.330359+00:00
-modified: 2026-12-08T18:49:27.220599+00:00
+modified: 2026-12-09T06:16:02.153733+00:00
 relationships:
   related:
   - DEV-1168
@@ -75,6 +75,7 @@ comments:
     note: 'Owner 2026-12-08 in the chief of staff''s chat, asked whether to send the failed reviews back with fix: "Yes go ahead and send them back". Reviews failed while Antigravity couldn''t start (Gatekeeper dialog after the Homebrew upgrade, STD-748); he cleared the dialog at about 10:20 PST.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b665d9267ef6362e745a17bc432eb07efbd67e22fce9c9d0d71c0cb7d601f9
 description: 'Found (DEV-1168 review, 2026-12-08): from 03:57Z, lotar run by job agents (triage edits on INBOX tickets) normalized ''@triage'' to ''triage'', which only happens when the home config''s agent profiles aren''t loaded (reproduced with LOTAR_IGNORE_HOME_CONFIG=1). DEV-1168 stops edits from rewriting an untouched assignee, but the cause is unknown: profile-dependent CLI behavior in jobs (assigning or reading ''@profile'' values, the DTO projection) still differs from the shell. Check: in a job, lotar config show lists the home config''s agent profiles. Done: the cause is found and fixed, or documented as intended, with a test if code changes.'
 tags:
 - health
@@ -140,3 +141,14 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T06:15:55.296860+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T06:16:02.153733+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b665d9267ef6362e745a17bc432eb07efbd67e22fce9c9d0d71c0cb7d601f9

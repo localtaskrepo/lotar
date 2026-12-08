@@ -138,7 +138,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 
 ### Real-time Updates
 - Server-Sent Events (SSE)
-	- `GET /api/events` — stream of events: `task_created`, `task_updated`, `task_deleted`, `config_updated`, `sync_started`, `sync_progress`, `sync_completed`, `sync_failed`
+	- `GET /api/events` — stream of task, sprint, release, config, project, sync, automation and agent job events; the full list of kinds is in [SSE Events](./sse.md).
 	- Alias: `GET /api/tasks/stream`
 	- Optional query params:
 		- `debounce_ms` — debounce window in ms (default 100; env fallback `LOTAR_SSE_DEBOUNCE_MS`)
@@ -301,7 +301,7 @@ Read [exposing the server](#notes) before using `--host` with anything but `loca
 ## File Watching
 
 - `notify` watches `.tasks` recursively when the server starts. Any create/modify/remove event under a project directory emits a `project_changed` SSE payload with `{ "name": "<PREFIX>" }` so browsers refresh caches or task lists.
-- Debounce is handled client-side through the SSE `debounce_ms` parameter or the `LOTAR_SSE_DEBOUNCE_MS` fallback.
+- The server debounces each SSE connection; the client chooses the window with the `debounce_ms` parameter, or `LOTAR_SSE_DEBOUNCE_MS` sets the fallback.
 - Some setups do not report file changes, for example Docker bind mounts on macOS or Windows and network drives. Set `LOTAR_ENABLE_POLL_WATCH=1` there so the server also checks for changes on a timer.
 
 ## Data safety
@@ -342,7 +342,7 @@ You can serve a custom or development UI by pointing to a directory containing w
 # Serve from a local development build
 lotar serve --web-ui-path=./my-custom-ui/dist
 
-# Or set in your global config (~/.lotar/config.yml or .tasks/config.yml)
+# Or set it in .tasks/config.yml
 web_ui_path: /path/to/custom/ui
 ```
 
@@ -354,7 +354,7 @@ After frontend changes, `npm run build` rebuilds the UI and release binary. Rest
 
 - Server runs until interrupted (Ctrl+C)
 - Web interface works with all modern browsers
-- API handlers expect JSON bodies and respond with JSON envelopes that mirror the CLI output (`{status,message,data}`).
+- API handlers expect JSON bodies and respond with `{ "data": ... }`, or `{ "error": { "code", "message" } }` on failure.
 - `--host=0.0.0.0` accepts connections from other machines. Only do this on a trusted network or behind your own authentication: anyone who can reach the port can change tasks, config and automation rules, and automation rules run shell commands. LoTaR has no login of its own. Anyone who can reach the port can also start agent jobs, which run your configured agent CLIs with your accounts and keys, and sync runs, which use your tokens. Before making the server reachable from the internet, put it behind authentication, such as a reverse proxy with `basic_auth` or `forward_auth`, or keep it inside a VPN.
 - Behind a reverse proxy (for example Caddy on another machine, one domain per repository), start each server with `--host` set to an address the proxy can reach and `--allow-host <its domain>`. Keep the original `Host` header (Caddy's `reverse_proxy` does by default): changes are refused when the browser's `Origin` does not match the `Host` the server sees. Serve each instance at the root of its domain; the web UI does not support a sub-path such as `/lotar/`.
 

@@ -4,7 +4,7 @@ Canonical fields, enums, and invariants for tasks returned by REST, MCP, and CLI
 
 ## Identity and IDs
 
-- Tasks are stored under `.tasks/<PROJECT>/TASK.yml`. The project prefix is derived from the project name unless overridden (see `generate_project_prefix` in `crates/lotar-core/src/project.rs`).
+- Tasks are stored under `.tasks/<PROJECT>/TASK.yml`. The project prefix is derived from the project name unless overridden (see `generate_project_prefix` in `crates/lotar-core/src/utils/project.rs`).
 - IDs always follow `PREFIX-<NUMBER>` (e.g. `AUTH-42`). CLI commands accept the numeric portion when the active project is unambiguous (`lotar status 42`), otherwise pass the fully-qualified ID or `--project`.
 - Content updates retain `created` and bump `modified` to the wall-clock time recorded by `TaskService`. Soft deletion and restoration preserve `modified` and append timestamped history only when the lifecycle changes.
 - **ID grammar (canonical parse):** the numeric suffix is the FINAL dash-separated segment, so prefixes may themselves contain dashes, digits, underscores, or Unicode letters (`ABC-OPS-12` -> project `ABC-OPS`, task `12`; `dev-ops-4` -> project `dev-ops`). Prefix grammar = `is_valid_project_prefix` in `crates/lotar-core/src/storage/safety.rs`; the parser lives in `crates/lotar-core/src/storage/identity.rs` (`TaskId::parse`).
@@ -19,6 +19,7 @@ Canonical fields, enums, and invariants for tasks returned by REST, MCP, and CLI
 Field | Type | Notes
 ----- | ---- | -----
 `id` | `string` | Canonical task identifier (`PROJECT-N`).
+`url` | `string?` | The ticket's web link while `server.public_url` is set; omitted otherwise.
 `title` | `string` | Required summary/title.
 `status` | `TaskStatus` | Validated against `config.issue_states` (see below). Stored as user-provided casing.
 `priority` | `Priority` | Validated against `config.issue_priorities`.
@@ -28,23 +29,29 @@ Field | Type | Notes
 `created` | `RFC3339 string` | UTC timestamp recorded at creation.
 `modified` | `RFC3339 string` | Content-mutation timestamp; unchanged by soft delete and restore.
 `deleted_at` | `RFC3339 string?` | In-place soft-deletion timestamp; omitted for active tasks.
+`archived` | `bool` | True for an archived task; omitted when false.
+`moved_from` | `string[]` | Earlier IDs of a moved task; omitted when empty.
+`task_state` | `TaskStateDTO?` | Computed on read, never stored: `is_done`, the effective `done_states` and the `due_bucket` (DEV-21).
 `due_date` | `string?` | ISO8601 date/time or natural-language token parsed by CLI validators.
 `effort` | `string?` | Stored exactly as provided (e.g., `3h`, `5pts`).
 `subtitle` | `string?` | Short secondary label; omitted unless explicitly set.
 `description` | `string?` | Markdown-friendly long description.
 `tags` | `string[]` | Normalized, unique tags. Empty array when unset.
 `relationships` | `TaskRelationships` | Structured references to other tasks (see below).
-`comments` | `TaskComment[]` | Each comment carries `{ date, author?, text }`.
+`comments` | `TaskComment[]` | Each comment carries `{ date, author?, text, question?, answer?, review?, report?, deleted_at? }`.
 `references` | `ReferenceEntry[]` | Code locations (`code`), external URLs (`link`), repository files (`file`), managed attachments (`attachment`), or platform references (`jira`, `github`).
+`acceptance_criteria` | `string[]` | Acceptance criteria; omitted when empty.
 `sprints` | `u32[]` | Numeric sprint IDs the task belongs to.
 `sprint_order` | `BTreeMap<u32, u32>` | Optional sprint-ID to task-position map projected from ordered membership records.
+`releases` | `u32[]` | Numeric release IDs the task belongs to.
 `history` | `TaskChangeLogEntry[]` | Chronological change log entries (field deltas, actor, timestamp).
-`custom_fields` | `CustomFields` | Map of configured custom-field keys → YAML/JSON values. Skipped when empty.
+`custom_fields` | `CustomFields` | Map of configured custom-field keys → YAML/JSON values. Always present, `{}` when empty.
+`child_progress` | `ChildProgressDTO?` | The children's status and how many are finished; computed on read, never stored; omitted for a task without children.
 
 ### Relationships & related structs
 
 - `TaskRelationships` exposes dedicated arrays for `depends_on`, `blocks`, `related`, `children`, `fixes`, plus single-value `parent` and `duplicate_of`. All properties are optional; empty collections are dropped on serialization.
-- `TaskComment` holds `{ date: RFC3339, author?: string, text: string }`. `author` is the identity that wrote it; comments written before DEV-327 have none.
+- `TaskComment` holds `{ date: RFC3339, author?: string, text: string, question?, answer?, review?, report?, deleted_at? }`. `author` is the identity that wrote it; comments written before DEV-327 have none.
 - `ReferenceEntry` supports `code` (e.g., `crates/lotar-lib/src/lib.rs#120`, stored canonically as `path#line` or `path#start-end`), `link` (URL), `file` (repository-relative path; store paths rejected), `attachment` (managed attachments-store blob name), and `jira`/`github` platform references. The two file-ish kinds are distinct: managed blobs live only under `attachment`, repository files only under `file`.
 - `TaskChangeLogEntry` captures `{ at, actor?, changes[] }`, where each `TaskChange` includes `field`, `old`, and `new` values for audit review.
 
@@ -79,7 +86,7 @@ unavailable results, not successful empty inventories.
 
 ### Custom fields
 
-`custom_fields` is a free-form map backed by `HashMap<String, serde_yaml::Value>` (or JSON when schema generation is enabled). Keys correspond to names declared in `config.custom_fields` or dynamic fields permitted by `custom_fields.values`. CLI and REST mutate them via `field:<name>` syntax, while listing/filtering converts them back into strings using `custom_value_to_string`.
+`custom_fields` is a free-form map backed by `BTreeMap<String, serde_yaml_ng::Value>`. Keys correspond to names declared in `config.custom_fields`, or any name while it is the wildcard `["*"]` (the default). CLI and REST mutate them via `field:<name>` syntax, while listing/filtering converts them back into strings using `custom_value_to_string`.
 
 ### Sprints & ordering
 
@@ -103,15 +110,15 @@ metadata bytes and timestamps. General task-list sorting is unchanged.
 
 ## Enumerations & config-driven values
 
-- `TaskStatus`, `Priority`, and `TaskType` are thin wrappers around strings (see `crates/lotar-core/src/types.rs`). They validate against the arrays declared in `config.yml` under `issue_states`, `issue_priorities`, and `issue_types`. The examples below are defaults; workspaces routinely customize them.
-	- `issue_states`: e.g., `TODO`, `IN_PROGRESS`, `VERIFY`, `BLOCKED`, `DONE`, `CANCELED`.
-	- `issue_priorities`: e.g., `Low`, `Medium`, `High`, `Critical`, `Blocker`.
-	- `issue_types`: e.g., `feature`, `bug`, `epic`, `spike`, `chore`.
+- `TaskStatus`, `Priority`, and `TaskType` are thin wrappers around strings (see `crates/lotar-core/src/types.rs`). They validate against the arrays declared in `config.yml` under `issue_states`, `issue_priorities`, and `issue_types`. The built-in defaults are below; workspaces routinely customize them.
+	- `issue_states`: `Todo`, `InProgress`, `NeedsReview`, `Done`.
+	- `issue_priorities`: `Low`, `Medium`, `High`.
+	- `issue_types`: `Feature`, `Bug`, `Chore`, `Epic`.
 - Because these values are data-driven, client code should not assume a fixed enum list; always render the exact casing stored on the task.
 
 ## Create/update payloads
 
-- `TaskCreate` accepts `title`, optional `project`, and optional metadata for `priority`, `task_type`, `reporter`, `assignee`, `due_date`, `effort`, `description`, `tags`, `relationships`, `custom_fields`, and `sprints`. Missing properties are defaulted downstream.
+- `TaskCreate` accepts `title`, optional `project`, and optional metadata for `priority`, `task_type`, `reporter`, `assignee`, `due_date`, `effort`, `description`, `tags`, `relationships`, `custom_fields`, `sprints`, `status`, `acceptance_criteria` and `releases`. Missing properties are defaulted downstream.
 - `TaskUpdate` treats every field as optional and only patches values that are present in the JSON body. Passing `tags` replaces the entire list; omitting it leaves tags untouched.
 - Task creation/update does not set collection order. `TaskOrderRequest` supplies `task`, optional `sprint` (omitted/null means backlog), exactly one of `before`/`after`, and optional `allow_closed`. The response includes the full current `tasks` order and `changed`; caller-visible page subsets are never an authoritative replacement list.
 - Both structs live in `crates/lotar-core/src/api_types.rs` and share the same schema in `docs/openapi.json`.
@@ -140,8 +147,8 @@ The user help ([../help/serve.md](../help/serve.md#data-safety)) keeps only a sh
 ## Atomic Temp Maintenance Design (DEV-84)
 
 **Status: design complete, not implemented.** No cleanup command, ownership markers,
-or automatic sweep is shipped by this decision. Implementation is tracked in
-[DEV-110](../../.tasks/DEV/110.yml); enabling deletion requires a separate reviewed
+or automatic sweep is shipped by this decision. Implementation was declined
+(DEV-110, WontDo); enabling deletion requires a separate reviewed
 change. Ordinary writes and existing task YAML remain unchanged.
 
 ### Current Behavior and Scope
@@ -295,7 +302,7 @@ implemented collector:
 
 Existing `lock_acquisition_preserves_live_atomic_writer_temp_and_rename` and
 `held_lock_times_out_without_running_callback_or_removing_temp_files` in
-`crates/lotar-core/src/storage/safety.rs` prove why lock-time sweeping must not return.
+`crates/lotar-lib/tests/storage_safety_test.rs` prove why lock-time sweeping must not return.
 `corrupt_journal_fails_closed_and_is_kept` and the recovery lock/path tests in
 `crates/lotar-core/src/storage/transaction.rs` remain baseline guards. They do **not** test the
 proposed capsule protocol. The implementation must keep those guards and pass

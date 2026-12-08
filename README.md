@@ -36,7 +36,7 @@ LoTaR keeps tasks as plain YAML files in `.tasks/`, versioned and branched with 
 | Linux, macOS, Windows | Signed binaries and `.deb`/`.rpm` packages on [GitHub Releases](https://github.com/localtaskrepo/lotar/releases/latest) |
 | Any OS with Docker | `docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/workspace mallox/lotar list` ([details](docs/docker.md)) |
 
-LoTaR is not published on crates.io; to build it yourself, see [Installation](docs/help/install.md#build-from-source).
+With Rust installed, `cargo install lotar` builds it from crates.io; to build from a checkout, see [Installation](docs/help/install.md#build-from-source).
 
 Then, inside any repository:
 

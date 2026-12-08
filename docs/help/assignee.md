@@ -60,8 +60,9 @@ Use `lotar whoami --explain` to see how identity is resolved for @me.
 ```json
 {
   "status": "success",
-  "task_id": "AUTH-001",
-  "assignee": "john.doe@example.com"
+  "task_id": "AUTH-1",
+  "assignee": "john.doe@example.com",
+  "changed": false
 }
 ```
 When no assignee is set: `"assignee": null`.
@@ -70,8 +71,8 @@ When no assignee is set: `"assignee": null`.
 ```json
 {
   "status": "success",
-  "message": "Task AUTH-001 assignee changed from john.doe@example.com to jane@example.com",
-  "task_id": "AUTH-001",
+  "message": "Task AUTH-1 assignee changed from john.doe@example.com to jane@example.com",
+  "task_id": "AUTH-1",
   "old_assignee": "john.doe@example.com",
   "new_assignee": "jane@example.com"
 }

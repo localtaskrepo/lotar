@@ -150,7 +150,7 @@ Notifications:
 - Notifications can arrive while the connection is otherwise idle: the server watches the filesystem itself (best-effort kernel watcher with a 2-second polling fallback). Changes detected before the session is ready are deferred and coalesced into a single notification delivered right after `notifications/initialized`.
 
 Notes
-- All payloads use snake_case keys.
+- Parameters use snake_case; the pagination fields (`hasMore`, `nextCursor`, `totalPages`) and `enumHints` are camelCase.
 - Enum fields follow the same values as the REST API and CLI.
 - Failures follow the split described in [Errors](#errors): protocol problems are JSON-RPC errors; domain failures are `isError` tool results.
 - People fields (reporter, assignee) accept the special value `@me`. It resolves to the current user based on merged config default_reporter → git user → system username → project manifest author (last resort); identical logic is used inside the CLI and REST server. When `task_list` filters with `assignee: "@me"` and the identity cannot be resolved, the call fails closed as a tool-execution error (`isError` result) instead of returning an unfiltered list.

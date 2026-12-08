@@ -34,14 +34,14 @@ LoTaR is a Rust workspace with a Vue front-end bundle. The CLI, REST server, MCP
 
 1. CLI parses args → `cli::handlers::<command>` builds a context (project, renderer, validator).
 2. Handler calls a service (`task_service`, `sprint_service`, etc.).
-3. Service loads YAML via `Storage`, mutates it, and persists using `serde_yaml`.
-4. Changes emit structured events (`api_events`) that feed SSE, MCP notifications, and the audit log.
+3. Service loads YAML via `Storage`, mutates it, and persists using `serde_yaml_ng`.
+4. Changes emit structured events (`api_events`) that feed SSE and the status feed (`services::status_feed`); MCP list-changed notifications come from the tasks watcher (`mcp/server/watchers.rs`) and the audit log reads git history (`services::audit_service`).
 5. `output::OutputRenderer` converts CLI results into text or JSON using `output::{text,json}`.
 
 ## Build & release
 
 - Front-end: `npm ci && npm run build:web` compiles the SPA into `target/web`. Smoke tests (`npm run smoke`) depend on this build.
-- Backend: `npm run lint` runs typechecking, oxlint, ESLint (Vue templates), Clippy, and Rust/Prettier formatting checks; `npm test` runs Nextest with Cargo profile `ci`, then Vitest.
+- Backend: `npm run lint` runs typechecking, oxlint, ESLint (Vue templates), Clippy, and Rust/Prettier formatting checks; `npm test` runs Nextest with Cargo profile `dev`, then Vitest, the release-page tests, the git hook tests and the seeder tests (CI runs Nextest with profile `ci`).
 - Release: `npm run build` builds and compresses the SPA, then runs `cargo build --release`. The binary embeds `target/web-embed` with `include_dir!` in `crates/lotar-web-assets`; `crates/lotar-lib/src/web_server.rs` reads it through `web_server::set_embedded_assets`, which `main` calls.
 - Smoke: `npm run smoke` rebuilds via `npm run build:smoke`, producing `target/debug/lotar` (`cargo build --bins --tests`, the same build as `npm test`, so after `npm test` it builds nothing), then executes the smoke suite. No separate release build is needed.
 

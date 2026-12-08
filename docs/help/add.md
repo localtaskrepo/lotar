@@ -107,18 +107,19 @@ Control output with global `--format` option:
 ```bash
 # Human-readable (default)
 lotar add "New task" 
-# 📋 Created task AUTH-001: New task
+# ✅ Created task: AUTH-1
+# (followed by Title, Status, Priority, Type and Reporter lines)
 
-# With server.public_url set, the link follows: "  Link: https://lotar.example.com/task/AUTH-001"
+# With server.public_url set, the link follows: "  Link: https://lotar.example.com/task/AUTH-1"
 
 # JSON for scripting
 lotar add "New task" --format=json
-# {"status":"success","message":"Created task: AUTH-001","task":{"id":"AUTH-001", ...}}
+# {"status":"success","message":"Created task: AUTH-1","task_id":"AUTH-1","task":{"id":"AUTH-1", ...}}
 # (with server.public_url set, "task" also has "url")
 
 # JSON dry-run preview
 lotar add "Preview task" --dry-run --format=json
-# {"status":"preview","action":"create","project":"AUTH","title":"Preview task","priority":"MEDIUM","status_value":"TODO"}
+# {"status":"preview","action":"create","project":"AUTH","title":"Preview task","type":"Feature","priority":"Medium","status_value":"Todo"}
 ```
 
 ## Findings
@@ -214,7 +215,7 @@ Tasks are created in the appropriate project:
 
 	 A project picked by detection that doesn't exist yet prints a warning with the prefix it creates (also on `--dry-run`), and the first real `add` saves that prefix as `default.project`.
 
-`--explain` names where the project came from, for example `project G from default.project in the configuration`; JSON dry runs also return it as `project_source`.
+`--explain` names where the project came from, for example `project G from default.project in the configuration`; JSON dry runs with `--explain` also return it as `project_source`.
 
 Auto-detection walks upward but stops at the repository root (supports `.git` directory or file for worktrees/submodules).
 
@@ -264,8 +265,8 @@ Status and priority can also be inferred using branch alias maps when enabled. L
 - `branch.priority_aliases`: Maps a token to a priority from `issue.priorities` (e.g., `hotfix: Critical`)
 
 Behavior and toggles:
-- Set `auto.branch_infer_status: true` to enable status inference from `branch.status_aliases`.
-- Set `auto.branch_infer_priority: true` to enable priority inference from `branch.priority_aliases`.
+- `auto.branch_infer_status` (default `true`) turns status inference from `branch.status_aliases` on or off.
+- `auto.branch_infer_priority` (default `true`) turns priority inference from `branch.priority_aliases` on or off.
 - Project-level alias maps override/extend global ones; keys are matched case-insensitively (normalized to lowercase).
 - Inference only applies when the inferred value is valid per your config; otherwise the normal defaults apply.
 

@@ -138,12 +138,12 @@ Notes
 
   | Parameter | Values |
   | --- | --- |
-  | `sort_by` | `priority`, `status`, `effort`, `due-date`, `created`, `modified`, `assignee`, `reporter`, `title`, `type`, `project`, `id`, `tags`, `sprints`, `relevance` (best match for `q`), or `custom:<name>` / `field:<name>`. Priority and status sort in configured order. |
+  | `sort_by` | `priority`, `status`, `effort`, `due-date`, `created`, `modified`, `assignee`, `reporter`, `title`, `type`, `project`, `id`, `tags`, `sprints`, `releases`, `relevance` (best match for `q`), or `custom:<name>` / `field:<name>`. Priority and status sort in configured order. |
   | `order` | `asc` or `desc` (default `desc`) |
   | `limit` | 1-1000 |
   | `query` | Filters and search text in the web search-box syntax, e.g. `status:todo prio:high has:tag -tag:wip "login redirect"`; a leading minus excludes |
   | `q` | Plain search text only (see [search text](list.md#search-text)) |
-  | `has` | `attachment`, `image`, `link`, `tag`; tasks must have every listed kind |
+  | `has` | `attachment`, `image`, `link`, `tag`, `question` (an unanswered question comment); tasks must have every listed kind |
   | `needs` | `effort`, `due`: tasks missing that value |
   | `recent` | `Nd` or `Nw`: changed in the last N days or weeks |
   | `due`, `due_within` | Due bucket, or due from today through today + N days |

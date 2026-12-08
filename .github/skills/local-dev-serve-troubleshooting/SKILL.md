@@ -34,8 +34,7 @@ Notes:
 
 - If the UI isn’t updating, confirm SSE is connected (`GET /api/events`). See `docs/help/sse.md`.
 - If you’re working on REST handlers, use `docs/help/api-quick-reference.md` and keep `docs/openapi.json` in sync for contract changes.
-- When chasing server behavior, enable logs:
-  - `RUST_LOG=debug cargo run -- serve --port 8080`
+- The server has no debug log level (`RUST_LOG` does nothing); `LOTAR_DEBUG=1` adds a few debug lines (task writes, stats effort).
 
 ## Visual verification (browser + vision)
 

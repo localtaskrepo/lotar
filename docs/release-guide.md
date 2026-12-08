@@ -6,8 +6,8 @@ automation and the manual checks to run after every tag.
 
 ## Automation Overview
 
-- **GitHub workflow**: `.github/workflows/release.yml` runs whenever a tag that starts with
-  `v` lands on `main` (for example `v0.6.3`).
+- **GitHub workflow**: `.github/workflows/release.yml` runs when a tag matching `v*.*.*` is
+  pushed (for example `v0.6.3`); tag a commit on `main`, the workflow doesn't check the branch.
 - **Artifacts produced**:
   - Signed tarballs/zips for every supported target, attached to the GitHub Release page.
     The macOS binaries inside are also signed with the owner's Developer ID and notarized by

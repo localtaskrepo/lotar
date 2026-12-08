@@ -12,7 +12,7 @@ This page explains how LoTaR resolves values for configuration, identity (for @m
 5. Global config (`.tasks/config.yml` in the resolved workspace). Provides the shared baseline for every project.
 6. Built-in defaults from `crates/lotar-core/src/config/types.rs`.
 
-Commands that do not operate on a project simply skip step 3, so they evaluate CLI → env → home → global → defaults.
+Commands that do not operate on a project simply skip step 3, so they evaluate CLI → env → home → global → defaults. In a folder a `lotar serve` hub serves, the instance's `.tasks/config.yml` joins the chain and home drops to the bottom: CLI → env → project → global → instance → home → defaults (DEV-1031).
 
 Notes:
 - The same chain powers CLI, REST, and MCP. Project-aware commands always call `ProjectResolver::resolve_project` and then `ConfigManager::get_project_config`, so they inherit project-level overrides while env and CLI values still win. `--config KEY=VALUE` is implemented via `configure_cli_overrides` in `crates/lotar-core/src/config/resolution.rs` and sits above everything else, while existing per-command flags remain available as shorthands.

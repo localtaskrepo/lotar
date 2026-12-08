@@ -9,12 +9,15 @@ npm run hooks:install   # sets git config core.hooksPath .githooks
 
 **pre-commit** checks only the staged files and never formats, stages or
 stashes anything:
+- Secrets: betterleaks or gitleaks on the staged changes (`.gitleaks.toml`), when one is installed
+- Whitespace: `git diff --cached --check` (trailing whitespace, conflict markers)
 - Rust: `rustfmt --check` on staged `.rs` files
 - Frontend: Prettier check and oxlint on staged TypeScript/Vue/JS files, ESLint on staged Vue files (templates)
 - Tasks: `lotar verify --staged` (when the `lotar` on PATH has it): configuration and relationship errors the
   commit adds, and TODO comments without a task key in the staged files (a warning)
 
-Fix formatting with `npm run fmt`, then commit again. The checks read the
+Fix formatting in the files the hook names (it prints the `rustfmt`/`npx prettier --write`
+command), not the whole repo, then commit again. The checks read the
 working-tree copy; the hook says so when a file is only partially staged.
 
 **pre-push** checks what the push changes, Rust and frontend in parallel:

@@ -16,36 +16,31 @@ lotar config templates
   - `issue.types`: Feature, Bug, Chore, Epic
   - `issue.priorities`: Low, Medium, High
   - `issue.tags`: ["*"] (wildcard means "accept anything")
-  - `issue.categories`: ["*"] to smooth migrations from legacy taxonomy files
   - `custom_fields`: *(not set; configure later if needed)*
 - **agile** — Sprint workflow with a verify column and rich issue types.
   - `issue.states`: Todo, InProgress, Verify, Done
   - `issue.types`: Epic, Feature, Bug, Spike, Chore
   - `issue.priorities`: Low, Medium, High, Critical
   - `issue.tags`: ["*"]
-  - `issue.categories`: *(not set)*
-  - `custom_fields`: ["category", "sprint"] to hint at reporting dimensions
+  - `custom_fields`: *(not set)*
 - **kanban** — Continuous flow with review/verification.
   - `issue.states`: Todo, InProgress, Verify, Done
   - `issue.types`: Feature, Bug, Epic, Chore
   - `issue.priorities`: Low, Medium, High
   - `issue.tags`: ["*"]
-  - `issue.categories`: *(not set)*
-  - `custom_fields`: ["category"]
+  - `custom_fields`: *(not set)*
 - **jira** — Jira-aligned workflow with Jira remote mapping.
   - `issue.states`: Todo, InProgress, NeedsReview, Done
   - `issue.types`: Feature, Bug, Chore, Epic
-  - `issue.priorities`: Low, Medium, High, Critical
-  - `remotes.jira`: summary/description/status/issuetype/priority/assignee/reporter/labels mappings
-  - `remotes.jira.filter`: `labels = lotar` to avoid pulling unrelated issues
+  - `issue.priorities`: Low, Medium, High
+  - `remotes.jira`: a commented-out example (provider, project, auth_profile; title, description and status mappings) appended to the project config
 - **github** — GitHub issues workflow with GitHub remote mapping.
   - `issue.states`: Todo, InProgress, NeedsReview, Done
   - `issue.types`: Feature, Bug, Chore, Epic
-  - `issue.priorities`: Low, Medium, High, Critical
-  - `remotes.github`: title/body/state/assignees/labels mappings
-  - `remotes.github.filter`: `label:lotar` to avoid pulling unrelated issues
+  - `issue.priorities`: Low, Medium, High
+  - `remotes.github`: a commented-out example (provider, repo, auth_profile; title, body and state mappings) appended to the project config
 - **jira-github** — Dual Jira + GitHub remote mapping.
-  - `remotes.jira` + `remotes.github` configured together
+  - the commented `remotes.jira` and `remotes.github` examples together
 - **agent-pipeline** — Fully automated agent workflow.
   - `issue.states`: Todo, InProgress, Testing, Merging, Done, HelpNeeded
   - Agent profiles `@implement`, `@test`, `@merge` (Claude by default)
@@ -60,15 +55,15 @@ lotar config templates
   - Agent profiles `@implement`, `@implement-retry`, `@review`, `@merge` (Claude by default)
   - An agent review in a fresh session, rework rounds, one retry, prerequisites and comments that reach the agent (see below)
 
-Each template file includes metadata (`name`, `description`) plus a `config:` block, and the agent templates an `automation:` block.
+The agent templates are YAML files with metadata (`name`, `description`), a `config:` block and an `automation:` block; default, agile and kanban are built into lotar, and jira, github and jira-github are the default preset plus a commented sync example.
 
 ## Initializing from a template
 
 Run `lotar config init --template=<name>` to materialize one of the templates.
 
-- `--project <NAME>` replaces the `{{project_name}}` placeholder stored in the template and is used when deriving a prefix. If omitted, the generator falls back to `DEFAULT`.
+- `--project <NAME>` sets the project name (and the `{{project_name}}` placeholder of the agent templates) and is used when deriving a prefix. If omitted, an interactive run asks for it; otherwise lotar uses the detected project name, then `default`.
 - `--prefix <PREFIX>` forces the output directory (`.tasks/<PREFIX>/config.yml`). Without it, the CLI derives a unique prefix from the project name and refuses to overwrite an existing project unless `--force` is provided.
-- `--copy-from <PREFIX>` merges settings from an existing project before applying the template (project name/prefix metadata are excluded). Use this to reuse branch aliases, scanner options, etc.
+- `--copy-from <PREFIX>` copies an existing project's states, types, priorities, tags, default assignee/reporter/priority/status/tags, members and custom fields; where the source sets them they replace the template's values. Branch aliases, scanner and other settings are not copied.
 - `--global` writes `.tasks/config.yml` instead of a project-specific file.
 - `--dry-run` prints the plan (including prefix availability checks) without touching disk.
 - `--force` overwrites an existing config file after validation.
@@ -77,9 +72,7 @@ Every `init` call serializes the merged YAML, validates it, and writes the canon
 
 ## Template contents & normalization rules
 
-- Issue vocabularies are simple arrays. Legacy wrappers like `{values: [...]}` or `{primitive: ...}` are stripped by the loader, so feel free to remove them manually as well.
-- Default template includes `issue.categories: ["*"]`; agile and kanban omit it because they expect explicit categories if you need them.
-- Agile and kanban templates seed `custom_fields` to encourage grouping ("category", "sprint"). Delete or rename these if your workflow prefers other dimensions.
+- Issue vocabularies are simple arrays. `{values: [...]}` or `{primitive: ...}` wrappers are rejected (`Invalid type for config field 'issue.states'`); write plain lists.
 - Wildcards (`"*"`) mean "allow any value" and map to `StringConfigField::new_wildcard()` internally.
 - Template metadata such as `project_name`, `prefix`, or `issue_states` is also accepted for backward compatibility. The loader rewrites those keys into the modern nested `project.*` and `issue.*` structure so you never have to.
 
@@ -144,7 +137,7 @@ Create a sprint-ready project:
 lotar config init --project=backend --template=agile
 ```
 
-Reuse scanner settings but apply the kanban flow:
+Reuse another project's vocabularies and defaults (where BACK sets states or types, they replace kanban's):
 
 ```bash
 lotar config init --project=frontend --template=kanban --copy-from=BACK
@@ -156,21 +149,11 @@ Preview a default bootstrap without touching disk:
 lotar config init --project=data-platform --template=default --dry-run
 ```
 
-Canonical project config produced by the default template:
+The default template writes only the project name; states (Todo, InProgress, NeedsReview, Done), types (Feature, Bug, Chore, Epic), priorities (Low, Medium, High) and tags (any) come from the built-in defaults:
 
 ```yaml
 project:
   name: Demo Service
-issue:
-  states: [Todo, InProgress, NeedsReview, Done]
-  types: [Feature, Bug, Chore, Epic]
-  priorities: [Low, Medium, High]
-  tags: ["*"]
-  categories: ["*"]
-# Agile/Kanban add custom fields, e.g.:
-# custom:
-#   fields: ["category", "sprint"]
-# Automation blocks are omitted unless you override the global defaults
 ```
 
 Continue customizing after initialization:
@@ -186,7 +169,7 @@ Set `issue.tags` before `default.tags`: once the tag list is limited, every defa
 
 ## Migration notes
 
-- Older templates used `values:` wrappers and flat `issue_states` keys; the loader still accepts them and rewrites everything into `issue.*` arrays.
+- Flat keys such as `issue_states` are still accepted and rewritten into `issue.*` arrays; `values:` wrappers are rejected.
 - The deprecated `require_assignee` flag was dropped. Use `auto.assign_on_status` (true by default) to keep assignees synchronized with status updates.
-- Legacy `taxonomy.categories` / `taxonomy.tags` inputs still parse, but normalization writes them to `issue.categories` / `issue.tags`.
+- Legacy `taxonomy.tags` still parses and is written as `issue.tags`; `taxonomy.categories` is dropped (lotar has no categories setting).
 - `project_name` and `prefix` fields are stripped before writing the final YAML; always rely on CLI flags for those values going forward.

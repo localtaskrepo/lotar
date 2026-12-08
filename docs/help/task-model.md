@@ -37,15 +37,17 @@ Field | Type | Notes
 `effort` | `string?` | CLI/service writes normalize time to hours with two decimal places (e.g., `90m` becomes `1.50h`) and points to `pt` (e.g., `5pts` becomes `5pt`). Direct YAML reads retain the stored string.
 `subtitle` | `string?` | Short secondary label; omitted unless explicitly set.
 `description` | `string?` | Markdown-friendly long description.
-`tags` | `string[]?` | Normalized, unique tags. Omitted when empty; clients should default missing arrays to `[]`.
+`tags` | `string[]` | Normalized, unique tags. Always present, `[]` when empty.
 `relationships` | `TaskRelationships` | Structured references to other tasks (see below).
-`comments` | `TaskComment[]?` | Each comment carries `{ date, author?, text, question?, answer?, review? }`; omitted when empty.
-`references` | `ReferenceEntry[]?` | Code locations (`code`), external URLs (`link`), repository files (`file`), managed attachments (`attachment`), or platform references (`jira`, `github`); omitted when empty.
-`sprints` | `u32[]?` | Numeric sprint IDs the task belongs to; omitted when empty.
+`comments` | `TaskComment[]` | Each comment carries `{ date, author?, text, question?, answer?, review? }`; always present, `[]` when empty.
+`references` | `ReferenceEntry[]` | Code locations (`code`), external URLs (`link`), repository files (`file`), managed attachments (`attachment`), or platform references (`jira`, `github`); always present, `[]` when empty.
+`sprints` | `u32[]` | Numeric sprint IDs the task belongs to; always present, `[]` when empty.
 `sprint_order` | `BTreeMap<u32, u32>?` | Optional manual ordering for this task (sprint id → order index).
 `releases` | `u32[]` | IDs of the [releases](./releases.md) the task ships in, stored in the task YAML (`releases: [3]`); always present in responses, `[]` when none.
-`history` | `TaskChangeLogEntry[]?` | Chronological change log entries (field deltas, actor, timestamp); omitted when empty.
-`custom_fields` | `CustomFields` | Map of configured custom-field keys → YAML/JSON values. Skipped when empty.
+`history` | `TaskChangeLogEntry[]` | Chronological change log entries (field deltas, actor, timestamp); always present, `[]` when empty.
+`custom_fields` | `CustomFields` | Map of configured custom-field keys → YAML/JSON values. Always present, `{}` when empty.
+`acceptance_criteria` | `string[]?` | Acceptance criteria; omitted when empty.
+`child_progress` | `ChildProgressDTO?` | The children's status and how many are finished; computed on read, never stored; omitted for a task without children.
 `task_state` | `TaskStateDTO?` | Computed completion and due-bucket snapshot from the task's actual storage root, project configuration, and server-local calendar day. Never persisted in task YAML.
 
 ### Relationships & related structs
@@ -84,7 +86,7 @@ cycle. No read operation silently repairs task YAML.
 
 ### Custom fields
 
-`custom_fields` is a free-form map backed by `HashMap<String, serde_yaml::Value>` (or JSON when schema generation is enabled). Keys correspond to names declared in `config.custom_fields` or dynamic fields permitted by `custom_fields.values`. CLI and REST mutate them via `field:<name>` syntax, while listing/filtering converts them back into strings using `custom_value_to_string`. A field declared with `type: version` holds a version string or a list of them, checked on every write and compared by version in filters and sorting (see [Version fields](./config.md#version-fields)).
+`custom_fields` is a free-form map backed by `BTreeMap<String, serde_yaml_ng::Value>`. Keys correspond to names declared in `config.custom_fields`, or any name while it is the wildcard `["*"]` (the default). CLI and REST mutate them via `field:<name>` syntax, while listing/filtering converts them back into strings using `custom_value_to_string`. A field declared with `type: version` holds a version string or a list of them, checked on every write and compared by version in filters and sorting (see [Version fields](./config.md#version-fields)).
 
 ### Sprints & ordering
 

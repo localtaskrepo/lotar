@@ -4,11 +4,11 @@ Status overview for the automation and agent orchestration feature.
 
 ## Implementation Status
 
-All planned features are implemented. See `docs/help/agent.md` and `docs/help/automation.md` for user-facing docs, `docs/developers/agent-integrations-plan.md` for design details.
+All planned features are implemented. See `docs/help/agent.md` and `docs/help/automation.md` for user-facing docs, `docs/developers/harness-tool-design.md` for the runner design.
 
 ### Core
 
-- [x] Agent runners — Copilot (default), Claude, Codex, Gemini with stream-JSON parsers
+- [x] Agent runners — `claude`, `codex`, `copilot`, `gemini`, `cursor`, `amp`, `droid`, `opencode`, `kilo`, `antigravity`, `t3` as harnessmux (ACP) sessions, plus `command`
 - [x] Agent profiles — Named profiles in config (short-form or detailed with args/env/tools/mcp/instructions)
 - [x] Job lifecycle — Queued → Running → Completed/Failed/Cancelled, in-memory registry, log persistence
 - [x] File-backed agent queue — Jobs enqueue to OS cache dir, background `lotar agent worker` dequeues
@@ -40,7 +40,7 @@ All planned features are implemented. See `docs/help/agent.md` and `docs/help/au
 - [x] CLI — `agent run`, `status`, `logs`, `cancel`, `check`, `list-running`, `list-jobs`, `worktree list/cleanup`, `worker`, `queue`
 - [x] CLI — `automation simulate` / `dry-run`
 - [x] REST API — Job create/list/get/logs/cancel/cancel-all/message (`crates/lotar-lib/src/routes/jobs.rs`), queue stats, automation inspect/set/simulate (`crates/lotar-lib/src/routes/automation.rs`)
-- [x] SSE events — `agent_job_started`, `agent_job_progress`, `agent_job_message`, `agent_job_input`, `agent_job_completed`, `agent_job_failed`, `agent_job_cancelled` (payloads in `docs/developers/sse.md`). The push-only kinds `agent_job_raw`, `agent_job_init`, and `agent_job_result` consume sequence numbers and appear in the REST log (`GET /api/jobs/logs`) but are never streamed over SSE.
+- [x] SSE events — `agent_job_started`, `agent_job_progress`, `agent_job_message`, `agent_job_input`, `agent_job_completed`, `agent_job_failed`, `agent_job_cancelled` (payloads in `docs/developers/sse.md`).
 - [x] MCP tools — Job creation and management (`agent_run`, `agent_status`, `agent_cancel`, `agent_list_jobs`, `agent_send_message`)
 - [x] Web UI — Agent Jobs page with queue stats, job creation, profile picker, live log viewer, cancel/remove
 - [x] Fix agent-in-members bug — `@`-prefixed agent profiles filtered from member lists
@@ -68,12 +68,12 @@ All planned features are implemented. See `docs/help/agent.md` and `docs/help/au
 
 Counts are static source counts (`#[test]` / `#[tokio::test]`), not run results; git-gated tests are included in the count.
 
-- 1498 test functions across `crates/lotar-lib/src/` and `crates/lotar-lib/tests/`
-- 35 agent automation integration tests (`crates/lotar-lib/tests/agent_automation_integration_test.rs`): lifecycle, failure, cancel, multi-phase chaining
+- 2134 test functions across `crates/lotar-lib/src/` and `crates/lotar-lib/tests/`
+- 65 agent automation integration tests (`crates/lotar-lib/tests/agent_automation_integration_test.rs`): lifecycle, failure, cancel, multi-phase chaining
 - Related suites: `crates/lotar-lib/tests/agent_safety_test.rs`, `crates/lotar-lib/tests/cli_agent_check_test.rs`, `crates/lotar-lib/tests/cli_single_field_automation_test.rs`, `crates/lotar-agent/tests/dev59_automation_composition_test.rs`, `crates/lotar-lib/tests/dev102_automation_noop_test.rs`
 - `on.commented` is implemented and covered: `AutomationEvent::Commented` exists in `crates/lotar-agent/src/services/automation_service.rs` and is dispatched by `TaskService::add_comment_with_context` (`crates/lotar-tasks/src/services/task_service.rs`); automation's own comment actions use `CommentContext::automation()` and never re-dispatch it (recursion guard). Tested in `crates/lotar-lib/tests/dev60_shared_mutation_test.rs` and the CLI comment tests.
 
-### Smoke Tests (278 tests across 71 files; static `it(` count)
+### Smoke Tests (395 tests across 122 files; static `it(` count)
 
 #### CLI Automation (`cli.automation.smoke.spec.ts`) — 16 tests
 | Test | Status |
@@ -159,7 +159,7 @@ Counts are static source counts (`#[test]` / `#[tokio::test]`), not run results;
 
 **Wrapper isolation**: `api.agent-jobs.smoke.spec.ts` spawns `lotar-agent-wrapper` processes visible system-wide. Each wrapper names its tasks directory (`--tasks-dir`), and `running_job_for_ticket` counts only the wrappers of the caller's tasks directory, so concurrent suites in other workspaces or worktrees don't fail CLI tests with an "active agent job" error (DEV-349).
 
-#### WebUI Agent Jobs (`ui.agent-jobs.smoke.spec.ts`) — 6 tests
+#### WebUI Agent Jobs (`ui.agent-jobs.smoke.spec.ts`) — 17 tests
 | Test | Status |
 |------|--------|
 | Renders page heading and queue stats | ✅ |
@@ -169,7 +169,7 @@ Counts are static source counts (`#[test]` / `#[tokio::test]`), not run results;
 | Groups multiple jobs for the same ticket into one card (retry: 2) | ✅ |
 | Stops queued and running jobs only after accessible confirmation | ✅ |
 
-#### WebUI Automation (`ui.automation.smoke.spec.ts`) — 6 tests
+#### WebUI Automation (`ui.automation.smoke.spec.ts`) — 7 tests
 | Test | Status |
 |------|--------|
 | Cannot save old rules while a new project load is pending or failed | ✅ |
@@ -238,7 +238,7 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 | Smoke: UI agent jobs | `smoke/tests/ui.agent-jobs.smoke.spec.ts` |
 | Smoke: UI automation | `smoke/tests/ui.automation.smoke.spec.ts` |
 | User docs | `docs/help/agent.md`, `docs/help/automation.md` |
-| Design doc | `docs/developers/agent-integrations-plan.md` |
+| Design doc | `docs/developers/harness-tool-design.md` |
 
 ## Known Bugs
 

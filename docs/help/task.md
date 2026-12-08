@@ -47,11 +47,11 @@ Each action below notes where it differs from the top-level shortcut; for behavi
 ### add
 
 ```bash
-lotar task add "Task title" [--type|-t] [--priority|-P] [--status] [--reporter|-R] [--assignee|-a] [--due|-d] [--effort|-E] [--description|-D] [--tag|-i ...] [--field|-F key=value ...]
+lotar task add "Task title" [--type|-t] [--priority|-P] [--status] [--reporter|-R] [--assignee|-a] [--due|-d] [--effort|-E] [--description|-D] [--tag|-i ...] [--field|-F key=value ...] [--finding KEY [--bundle NAME]] [--depends-on|--blocks|--related|--fixes ID ...] [--parent|--duplicate-of ID]
 ```
 
 - Uses the same pipeline as `lotar add`, so status/priority/type defaults, auto-tags, branch inference, and validation all match the dedicated command.
-- `lotar task add` has the core fields only. `--dry-run` and `--explain` are available on `lotar add`.
+- `lotar task add` takes the same fields, `--finding`/`--bundle` and relationship flags as `lotar add`, but no `--dry-run` or `--explain`; use `lotar add` for those.
 
 ### list
 
@@ -60,7 +60,7 @@ lotar task list [QUERY...] [--assignee|-a <VALUE>] [--status|-s <VALUE>...] [--p
 ```
 
 - Same as `lotar list`: `QUERY` uses the web search syntax (`status:todo mine:true has:tag field:area=billing`), see `docs/help/list.md`; the query is the one REST and MCP run.
-- Sorting accepts `priority|due-date|created|modified|status|assignee|type|project|id` and defaults to 20 results per page.
+- Sorting accepts `priority|status|effort|due-date|created|modified|assignee|reporter|title|type|project|id|tags|sprints|releases|relevance` or `field:<name>` and defaults to 20 results per page.
 - `--details` adds task descriptions to the text output.
 - Use `--page-size` (alias: `--limit`) with `--offset` or `--page` to paginate.
 - A task with children shows how many are finished after its effort: `| children: 2/3 done`. `parent:DEV-1` lists a task's children.
@@ -364,9 +364,9 @@ uses `relationships` for the comma-separated connection kinds (`none` for an
 empty selection) and `type` for task-type filters. Older `layers` and layer-only
 `type` links remain readable.
 
-There is no single read-only check for configuration, dependencies and scanner
-results yet. `scan --dry-run` previews what a scan would change but does not fail
-when it finds something; a normal `scan` writes files.
+`lotar verify` checks configuration, relationships and TODO comments in one
+read-only run (see [verify](./verify.md)). `scan --dry-run` previews what a scan
+would change; a normal `scan` writes files.
 
 #### Epics and child progress
 

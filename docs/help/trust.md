@@ -21,7 +21,7 @@ Four kinds of repository settings can make LoTaR run programs:
 
 These files are committed with the repository, so they can come from a clone, a pull request or a fork. Until you trust them, LoTaR:
 
-- skips automation `run` actions from those files and reports each one on stderr, as an `automation_skipped` SSE event and as a comment on the ticket (the rule's other actions still apply; see [automation](automation.md)). It keeps each skipped command for `lotar trust` (see [Skipped runs](#skipped-runs))
+- skips automation `run` actions from those files and reports each one on stderr, as an `automation_skipped` SSE event and as a note in the ticket's event log (the rule's other actions still apply; see [automation](automation.md#comments-and-the-event-log)). It keeps each skipped command for `lotar trust` (see [Skipped runs](#skipped-runs))
 - refuses to start agent jobs that use a profile defined in those files
 - leaves a merge job to its merge agent instead of running `agent.merge`
 - doesn't run `agent.worktree.waiting_run`, and says so in the job's log (on stderr when no job ends)
@@ -40,7 +40,7 @@ Edits made through LoTaR itself (the web UI, REST, MCP, `lotar config set`) keep
 
 ## Skipped runs
 
-`lotar trust` runs the rule `run` commands it skipped while the repository was untrusted, oldest first, as they would have run then: same command, same ticket values in the `LOTAR_TICKET_*` variables and templates. A skipped run whose rule's `run` changed since is listed and not run. Each one is listed in the output and in a comment on its ticket (the rule ran, failed, or didn't run because its run command changed), and then dropped, so a second `lotar trust` doesn't run it again. LoTaR's own merge, when it trusts the merged rules again, does the same.
+`lotar trust` runs the rule `run` commands it skipped while the repository was untrusted, oldest first, as they would have run then: same command, same ticket values in the `LOTAR_TICKET_*` variables and templates. A skipped run whose rule's `run` changed since is listed and not run. Each one is listed in the output and on its ticket (the rule ran, or didn't run because its run command changed, as a note in the event log; it failed, as a comment), and then dropped, so a second `lotar trust` doesn't run it again. LoTaR's own merge, when it trusts the merged rules again, does the same.
 
 The skipped commands are kept in the trust file under `skipped_runs`, with the ticket, the rule and the time they were skipped. Each process that writes the trust file (`lotar serve`, the CLI, agent jobs) locks it while it writes, through a lock file beside it, so no skipped run is lost when two write at once. A run skipped while `lotar trust` was already replaying runs is replayed right after its skip is recorded.
 

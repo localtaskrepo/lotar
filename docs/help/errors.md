@@ -22,14 +22,17 @@ HTTP/1.1 400 Bad Request
 | --- | --- | --- | --- |
 | `400` | `INVALID_ARGUMENT` | Request validation failures: missing parameters, malformed JSON bodies, invalid filters, priority/type parsing errors, invalid task IDs, or git preconditions. |
 | `404` | `NOT_FOUND` | Task or sprint lookups that miss (e.g., comment edits, sprint lifecycle updates). |
+| `405` | `METHOD_NOT_ALLOWED` | The path exists but not for this method; the `Allow` header lists the methods. |
+| `409` | `CONFLICT` | The task changed since it was loaded (`expected_modified` on a task update), or a hub serves two folders with the same prefix. |
+| `413` | `FILE_TOO_LARGE` | The repository file viewer was asked for a file above its size limit. |
 | `500` | `INTERNAL` | Anything that bubbles up from storage/config IO, YAML parsing, or service errors. The message mirrors the underlying error for easier debugging. |
 | `500` | `SERIALIZE` | Only emitted when the server fails to encode the JSON payload. Indicates a bug; retrying usually succeeds once the underlying issue is fixed. |
 
-`details` is optional; it appears when a handler adds structured context to the `internal(..)` payload. Conflicts (`409`) remain unused today—they are reserved for future optimistic concurrency features.
+`details` is optional; it appears when a handler adds structured context to the `internal(..)` payload.
 
 ## CLI
 
-- Commands exit with `0` on success and `1` on any error path. The CLI exits explicitly after logging the failure.
+- Commands exit with `0` on success and `1` on errors. `lotar verify` exits `1` for blocking findings and `2` when it could not verify; `lotar agent check-lock -- <command>` exits with the command's exit code.
 - Errors are rendered through the same output renderer used by the rest of the CLI:
 	- Text mode writes `❌ message` to `stderr`.
 	- `--format=json` still writes to `stderr`, but the payload becomes `{"status":"error","message":"..."}` so scripts can parse it. Standard output stays clean for successful JSON payloads.
@@ -56,21 +59,11 @@ Standard JSON-RPC codes used by the MCP server:
 | Code | Meaning |
 | --- | --- |
 | `-32700` | Parse error while reading the request stream.
+| `-32600` | Invalid request (malformed JSON-RPC envelope).
 | `-32601` | Method/tool not found.
 | `-32602` | Invalid or missing params (used extensively across handlers).
 | `-32603` | Internal error (resolver/storage failures, serialization issues).
 
-Domain-specific codes introduced by the MCP handlers:
-
-| Code | Meaning |
-| --- | --- |
-| `-32000` | Task creation failed (`TaskService::create`).
-| `-32001` | Config read/show error.
-| `-32002` | Config write/set failure (validation errors are surfaced through `error.data` warnings).
-| `-32004` | Resource missing (tasks or sprints not found).
-| `-32005` | Task update failed.
-| `-32006` | Task delete failed.
-
-Each handler populates `error.data.message` with the underlying `TaskService` or `SprintService` error string so the client can present the exact cause.
+Tool failures that are not protocol errors (validation, not found, conflicts, failed task, config, sprint or job operations) do not come back as JSON-RPC errors. The response is a successful result with `result.isError: true` and the message plus its details as text in `result.content`; under `tools/call` it also carries `result.functionResponse.response` (`isError`, `message`, `data`). Only the reserved codes -32700 to -32600 above stay JSON-RPC errors.
 
 See also: [API Quick Reference](./api-quick-reference.md) for endpoint-specific success payloads.

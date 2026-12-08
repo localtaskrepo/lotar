@@ -33,8 +33,8 @@ and report without edits, task mutations, or implementation gates.
 
 - Fix, rework and review jobs run targeted checks: `npm run lint` and the tests
   for what changed. Only the merge runs the full suites (`.tasks/config.yml`
-  `agent.merge` checks: lint, `test:agent`, smoke), once, one merge at a time on
-  the machine (owner 2026-11-22, DEV-797). Work outside the agent pipeline runs
+  `agent.merge` checks: lint, `test:agent`, smoke), once, on GitHub Actions
+  (`agent.merge.ci`, owner 2026-12-05, DEV-1079). Work outside the agent pipeline runs
   `npm run lint`, `npm test`, and `npm run smoke` before handoff. Use the
   low-noise variants and targeting guidance in
   [testing-strategy](.github/skills/testing-strategy/SKILL.md). Repeat checks only

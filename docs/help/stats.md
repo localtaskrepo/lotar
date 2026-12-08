@@ -353,5 +353,5 @@ Activity (excerpt):
 ```
 
 ## Notes
-- Outside a git repository, stats return an empty set with a warning/note.
+- Outside a git repository, the git-history commands (changed, churn, authors, activity, time-in-status, status) return an empty set with a note; snapshot commands work as usual.
 - Time parsing is shared across commands and accepts RFC3339, YYYY-MM-DD, and relative forms like `14d`, `yesterday`, weekday names, etc.

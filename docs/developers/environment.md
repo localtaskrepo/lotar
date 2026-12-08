@@ -4,7 +4,7 @@ LoTaR reads environment variables for workspace discovery, configuration overrid
 
 ## Resolution & Precedence
 
-- CLI flags → project config (when applicable) → environment variables → home config (`~/.lotar`) → global config (`.tasks/config.yml`) → built-in defaults. Commands without a project context skip the project step. See [Configuration Reference](./config-reference.md) and [Resolution & Precedence](./precedence.md) for resolver details.
+- CLI flags → environment variables → project config (when applicable) → home config (`~/.lotar`) → global config (`.tasks/config.yml`) → built-in defaults; in a folder a hub serves: CLI → env → project → global → instance → home → defaults. Commands without a project context skip the project step. See [Configuration Reference](../help/config-reference.md) and [Resolution & Precedence](./precedence.md) for resolver details.
 - Override variables feed directly into `crates/lotar-core/src/config/env_overrides.rs`; provide values in the same shape used in YAML (simple scalars) or JSON/YAML strings for lists and maps.
 - Changes require restarting the CLI/server so the fresh environment is read.
 
@@ -44,6 +44,7 @@ All rows below are defined in `crates/lotar-core/src/config/env_overrides.rs`. E
 | Config key | Env var(s) | Accepted values | Purpose |
 | --- | --- | --- | --- |
 | `issue_states` | `LOTAR_ISSUE_STATES` | JSON/YAML list | Overrides the allowed workflow states. |
+| `issue_done_states` | `LOTAR_ISSUE_DONE_STATES` | JSON/YAML list or comma string | Names the states that count as finished (`issue.done_states`). |
 | `issue_types` | `LOTAR_ISSUE_TYPES` | JSON/YAML list | Replaces the list of type options. |
 | `issue_priorities` | `LOTAR_ISSUE_PRIORITIES` | JSON/YAML list | Replaces the priority scale shown in CLI/UI. |
 | `tags` | `LOTAR_ISSUE_TAGS` | JSON/YAML list | Provides the canonical tag whitelist. |
@@ -72,9 +73,22 @@ All rows below are defined in `crates/lotar-core/src/config/env_overrides.rs`. E
 | --- | --- | --- | --- |
 | `scan_signal_words` | `LOTAR_SCAN_SIGNAL_WORDS` | JSON/YAML list | Additional keywords that trigger TODO/scan detection. |
 | `scan_ticket_patterns` | `LOTAR_SCAN_TICKET_PATTERNS` | JSON/YAML list | Regex patterns for ticket detection. |
-| `scan_enable_ticket_words` | `LOTAR_SCAN_ENABLE_TICKET_WORDS` | `true`/`false` | Toggles recognition of words such as `ticket:` during scans. |
+| `scan_enable_ticket_words` | `LOTAR_SCAN_ENABLE_TICKET_WORDS` | `true`/`false` | When true, issue-type words (Feature/Bug/Chore) act as signal words next to TODO/FIXME. |
 | `scan_enable_mentions` | `LOTAR_SCAN_ENABLE_MENTIONS` | `true`/`false` | Enables mention parsing inside scanned files. |
-| `scan_strip_attributes` | `LOTAR_SCAN_STRIP_ATTRIBUTES` | `true`/`false` | Removes HTML attributes before scanning content. |
+| `scan_strip_attributes` | `LOTAR_SCAN_STRIP_ATTRIBUTES` | `true`/`false` | Removes inline `[key=value]` attribute blocks from the source line after inserting the ticket key. |
+
+### Attachments, sync, agent and web UI
+
+| Config key | Env var(s) | Accepted values | Purpose |
+| --- | --- | --- | --- |
+| `attachments_dir` | `LOTAR_ATTACHMENTS_DIR` | Path | Attachments store (`attachments.dir`, default `@attachments`). |
+| `attachments_max_upload_mb` | `LOTAR_ATTACHMENTS_MAX_UPLOAD_MB` | Integer | Upload limit in MiB (`0` disables uploads, `-1` is unlimited). |
+| `sync_reports_dir` | `LOTAR_SYNC_REPORTS_DIR` | Path | Where sync reports are written (default `@reports`). |
+| `sync_write_reports` | `LOTAR_SYNC_WRITE_REPORTS` | `true`/`false` | Whether sync writes reports. |
+| `agent_context_enabled` | `LOTAR_AGENT_CONTEXT_ENABLED` | `true`/`false` | Store per-ticket `.context` files for agent resume. |
+| `agent_context_extension` | `LOTAR_AGENT_CONTEXT_EXTENSION` | String | Extension of those context files (default `.context`). |
+| `agent_logs_dir` | `LOTAR_AGENT_LOGS_DIR` | Path or `off` | Folder for agent job event logs (default `<tasks dir>/@agent-logs`). |
+| `web_ui_path` | `LOTAR_WEB_UI_PATH` | Path | Serve an external web bundle instead of the embedded UI. |
 
 ### Sprint defaults
 
@@ -93,7 +107,7 @@ All rows below are defined in `crates/lotar-core/src/config/env_overrides.rs`. E
 | `LOTAR_SSE_DEBOUNCE_MS` | Integer milliseconds | Default debounce for `/api/events` when clients omit `?debounce_ms=` (`crates/lotar-lib/src/web_server.rs`). |
 | `LOTAR_SSE_READY` | `1` | Allows clients to request an immediate `ready` SSE event; primarily used by integration tests. |
 | `LOTAR_STATS_EFFORT_CAP` | Integer | Caps the rolling window size used by `lotar stats effort` (`crates/lotar-lib/src/cli/handlers/stats/effort.rs`). |
-| `LOTAR_MCP_AUTORELOAD` | `0`/`1` (default `1`) | Controls whether the MCP stdio server restarts when the binary changes (`crates/lotar-lib/src/mcp/server.rs`). |
+| `LOTAR_MCP_AUTORELOAD` | `0`/`1` (default `1`) | Controls whether the MCP stdio server exits (status 0, for the host to relaunch it) when the binary changes (`crates/lotar-lib/src/mcp/server.rs`). |
 | `LOTAR_DOCS_BASE_URL` | URL | Overrides the base used when rendering hyperlinks inside `lotar help` (`crates/lotar-lib/src/help/mod.rs`). |
 | `LOTAR_HELP_STYLE` | `ansi`/`plain` | Forces colored (`ansi`) or plain-text help output regardless of TTY detection. |
 
@@ -109,4 +123,4 @@ All rows below are defined in `crates/lotar-core/src/config/env_overrides.rs`. E
 | `LOTAR_TEST_T3_THREAD_LOOKUP_MS` | Integer milliseconds | Shortens the 30 s a resumed T3 Code job waits for harnessmux to find the thread its last turn may have made (`crates/lotar-agent/src/services/agent_runner.rs`). |
 | `LOTAR_TEST_FAST_NET` | `1` | Integration-test helper that shrinks HTTP client timeouts (`crates/lotar-lib/tests/web_api_integration_test.rs`). |
 
-Related docs: [Configuration Reference](./config-reference.md), [Precedence](./precedence.md), [serve](./serve.md), and [sse](./sse.md).
+Related docs: [Configuration Reference](../help/config-reference.md), [Precedence](./precedence.md), [serve](./serve.md), and [sse](./sse.md).

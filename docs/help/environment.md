@@ -46,6 +46,7 @@ All rows below are defined inside the same override table and map directly to th
 | Config key | Env var(s) | Accepted values | Purpose |
 | --- | --- | --- | --- |
 | `issue_states` | `LOTAR_ISSUE_STATES` | JSON/YAML list | Overrides the allowed workflow states. |
+| `issue_done_states` | `LOTAR_ISSUE_DONE_STATES` | JSON/YAML list | Names the states that count as finished. |
 | `issue_types` | `LOTAR_ISSUE_TYPES` | JSON/YAML list | Replaces the list of type options. |
 | `issue_priorities` | `LOTAR_ISSUE_PRIORITIES` | JSON/YAML list | Replaces the priority scale shown in CLI/UI. |
 | `tags` | `LOTAR_ISSUE_TAGS` | JSON/YAML list | Provides the canonical tag whitelist. |
@@ -133,7 +134,7 @@ All rows below are defined inside the same override table and map directly to th
 | --- | --- | --- |
 | `LOTAR_SSE_DEBOUNCE_MS` | Integer milliseconds | Default debounce for `/api/events` when clients omit `?debounce_ms=`. |
 | `LOTAR_SSE_READY` | `1` | Allows clients to request an immediate `ready` SSE event; primarily used by integration tests. |
-| `LOTAR_STATS_EFFORT_CAP` | Integer | Caps the rolling window size used by `lotar stats effort`. |
+| `LOTAR_STATS_EFFORT_CAP` | Integer | Caps how many tasks `lotar stats effort` aggregates (default 20000). |
 | `LOTAR_MCP_AUTORELOAD` | `0`/`1` (default `1`) | Controls whether the MCP stdio server restarts when the binary changes. It watches the path `lotar` was started from, so an upgrade behind the same symlink (Homebrew) counts. |
 | `LOTAR_BINARY_WATCH_INTERVAL_MS` | Integer milliseconds (default 2000) | How often `lotar mcp` and `lotar serve --exit-on-upgrade` check whether the `lotar` binary was replaced. |
 | `LOTAR_STORAGE_LOCK_WAIT_MS` | Integer milliseconds (default 2000) | How long a change waits for a task, sprint or attachment lock another process holds before it fails with "still busy". |

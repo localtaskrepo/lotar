@@ -118,7 +118,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - branch.type_aliases / branch.status_aliases / branch.priority_aliases: maps of branch token to configured label (default empty)
 - sprints.defaults.length: optional positive duration in days or weeks (`14d`, `2w`, `3 weeks`); sprints.defaults.overdue_after: optional grace period of zero or more hours, days or weeks (`12h`, `1d`). Both are capped at ten years; see the recipes below
 - sprints.defaults.capacity_points / capacity_hours: optional nonnegative numbers
-- sprints.notifications.enabled: boolean (default true; project-overridable)
+- sprints.notifications.enabled: boolean (default true; global only)
 - web_ui_path: optional global-only path (top-level spelling), for an external web bundle
 - repos: optional global-only map of repo name to path, naming other repositories' LoTaR for relationships such as `depends_on: [lotar:DEV-374]` (see [tasks in another repo](./task.md#tasks-in-another-repo)). A path is the repository (its `.tasks` folder is used) or the tasks folder itself; `~/` is the home folder and a relative path starts at the repository holding this tasks folder (for an entry of the home config, the repository the command runs in). Names use letters, digits, `.`, `_` and `-`. Paths are usually machine-specific, so `~/.lotar` is a good place; in a folder a [hub](serve.md#hub) serves, the server folder's entries apply too. For the same name, the repository's own entries win over the instance's, which win over the home config's
 - ui.theme: optional global-only default web UI theme, written `skin` or `skin:palette`. Skins and palettes (first = default): `classic` (lotar, ocean, forest, ember, violet, rose), `contrast`, `terminal` (amber, green, red, cyan, white), `matrix` (green, red, blue), `synthwave` (sunset, outrun, ice), `blueprint` (blue, green, sepia), `paper` (blue, black, red, green), `retro` (teal, plum, slate, desert), `candy` (bubblegum, mint, grape), and `custom` for the repository skin below. The ids `lotar`, `ocean`, `forest`, `ember`, `violet` and `rose` from before palettes still work (`classic:<id>`). Set it in the repository's config for everyone, or in your own `~/.lotar` (which wins) for yourself; people can still pick a theme per browser in Preferences
@@ -148,13 +148,13 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - auth_profiles.<name>.api_url: string (API address override, such as GitHub Enterprise; GitHub defaults to https://api.github.com)
 
 ## Home and Project keys
-Home/global/project schemas are not identical. Project values override inherited fields for that project; `project.name` is an optional label, not the folder identifier. `server.port`, `server.public_url`, `server.serve`, `default.project`, sprint defaults, `web_ui_path`, `repos` and `ui.*` (except `ui.custom_fields_from`) are global-only; sprint notifications and the listed project automation flags can be overridden. See [config scope](./config.md) before copying fields between files.
+Home/global/project schemas are not identical. Project values override inherited fields for that project; `project.name` is an optional label, not the folder identifier. `server.port`, `server.public_url`, `server.serve`, `default.project`, sprint defaults, `web_ui_path`, `repos` and `ui.*` (except `ui.custom_fields_from`) are global-only; the listed project automation flags can be overridden. See [config scope](./config.md) before copying fields between files.
 
 Auth profiles are home-only: `auth_profiles` is ignored in project configs (secrets never live in the repo). Remotes can be configured globally or per-project; project remotes override/extend global remotes.
 
 Project configs can also override any automation toggle inherited from global defaults. Supported keys: `auto.populate_members`, `auto.set_reporter`, `auto.reciprocal_relationships`, `auto.link_mentions`, `auto.assign_on_status`, `auto.codeowners_assign`, `auto.tags_from_path`, `auto.branch_infer_type`, `auto.branch_infer_status`, `auto.branch_infer_priority`, `auto.identity`, and `auto.identity_git`.
 
-> Legacy: older configs may include `issue.categories`. The key is normalized for compatibility but is not consumed by the runtime. Prefer modeling these labels with `custom_fields` (the dotted alias remains accepted for compatibility).
+> Legacy: `issue.categories` is no longer read, and a canonical rewrite drops it. Model these labels with `custom_fields` (the dotted alias `custom.fields` remains accepted).
 
 ## Examples
 

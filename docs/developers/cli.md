@@ -27,21 +27,21 @@ Each section links to relevant source files and tests. Additions should follow t
 - **User help:** [../help/add.md](../help/add.md)
 - **Args & handler:** `TaskAddArgs` in `crates/lotar-lib/src/cli/args/task.rs`; `AddHandler` in `crates/lotar-lib/src/cli/handlers/mod.rs`.
 - **Core services:** `services::task_service::TaskService`, `CliValidator`, `utils::task_intel` (branch inference), `ProjectResolver` (context), `utils::project::generate_project_prefix` (prefix fallbacks).
-- **Key behaviors:** branch/auto tags, CODEOWNERS-aware auto-assign, config-driven defaults, dry-run + explain traces rendered via `output::renderers`.
+- **Key behaviors:** branch/auto tags, CODEOWNERS-aware auto-assign, config-driven defaults, dry-run + explain traces rendered via `crates/lotar-lib/src/cli/handlers/task/render.rs`.
 - **Tests:** `crates/lotar-lib/tests/cli_add_defaults_unit_test.rs`, `crates/lotar-lib/tests/cli_commands_integration_test.rs`, `crates/lotar-lib/tests/auto_branch_infer_type_toggle_test.rs`, `crates/lotar-lib/tests/auto_tags_from_path_toggle_test.rs`.
 
 ### lotar list
 
 - **User help:** [../help/list.md](../help/list.md)
-- **Args & handler:** `TaskSearchArgs` in `crates/lotar-lib/src/cli/args/task.rs`; `SearchHandler` and `TaskPostFilters` in `crates/lotar-lib/src/cli/handlers/task/search.rs`.
-- **Core services:** `storage::manager::Storage` for reads and text/custom-field filtering, the post-filter pipeline in `search.rs`, and the shared `services::task_query` sorting executor.
+- **Args & handler:** `TaskSearchArgs` in `crates/lotar-lib/src/cli/args/task.rs`; `SearchHandler` in `crates/lotar-lib/src/cli/handlers/task/search.rs`.
+- **Core services:** `services::task_list::run` (the shared list query of CLI, REST and MCP) and `task_list::sum_field`; sorting in `services::task_query`.
 - **Features:** alias `ls`, multi-project resolution, the web search syntax as the positional query (`crates/lotar-core/src/utils/search_syntax.rs`, checked against `crates/lotar-core/tests/fixtures/search_syntax_cases.json` together with the web parser), value flags that add to it, the shared task query (`crates/lotar-tasks/src/services/task_list.rs`), limit/sort combination, text and JSON output. `table`/`markdown`/`md` are text aliases; malformed terms fail before searching.
 - **Tests:** `crates/lotar-lib/tests/cli_list_alias_test.rs`, `crates/lotar-lib/tests/cli_list_effort_filters_and_sort_test.rs`, `crates/lotar-lib/tests/cli_list_pagination_test.rs`, `crates/lotar-lib/tests/dev75_cli_list_contract_test.rs`.
 
 ### lotar status
 
 - **User help:** [../help/status.md](../help/status.md)
-- **Implementation:** `StatusArgs` in `crates/lotar-lib/src/cli/args/task.rs`; handler in `crates/lotar-lib/src/cli/handlers/status.rs` which reuses `TaskService::update_status` and CODEOWNERS auto-assignment hooks in `utils::codeowners.rs`.
+- **Implementation:** `StatusArgs` and the handler in `crates/lotar-lib/src/cli/handlers/status.rs`; the write goes through `services::instance_writes::update` with a `TaskUpdate` patch, plus CODEOWNERS auto-assignment in `utils::codeowners.rs`.
 - **Highlights:** first-change auto-assign, dry-run/explain output, relationship-aware transitions.
 - **Tests:** `crates/lotar-lib/tests/cli_status_pattern_test.rs`, `crates/lotar-lib/tests/cli_task_dryrun_test.rs`, `crates/lotar-lib/tests/cli_task_relationships_test.rs`.
 
@@ -49,14 +49,14 @@ Each section links to relevant source files and tests. Additions should follow t
 
 - **User help:** [../help/priority.md](../help/priority.md)
 - **Implementation:** `PriorityArgs` + `PriorityHandler` (`crates/lotar-lib/src/cli/handlers/priority.rs`). Validation piggybacks on `CliValidator::validate_priority`.
-- **Notes:** Accepts explicit configured values only. JSON renderer mirrors `render_status_change` for consistency.
+- **Notes:** Accepts explicit configured values only. Output uses the shared `render_property_success` renderer.
 - **Tests:** `crates/lotar-lib/tests/cli_task_dryrun_test.rs`, `crates/lotar-lib/tests/cli_task_relationships_test.rs` (shared harness ensures preview accuracy).
 
 ### lotar assignee
 
 - **User help:** [../help/assignee.md](../help/assignee.md)
 - **Implementation:** `AssigneeArgs` + `AssigneeHandler` (`crates/lotar-lib/src/cli/handlers/assignee.rs`). Accepts `@me`, integrates with members enforcement from config (`strict_members`).
-- **Services:** `TaskService::assign` updates YAML and manipulates members via `services::project_service` when auto-population is enabled.
+- **Services:** the write goes through `services::instance_writes::update`; with `auto_populate_members` the assignee is accepted and added to members (`validate_assignee_allow_unknown`).
 - **Tests:** `crates/lotar-lib/tests/cli_task_relationships_test.rs`, `crates/lotar-lib/tests/cli_commands_integration_test.rs` (assignment flows), `crates/lotar-lib/tests/me_alias_behavior_test.rs`.
 
 ### lotar due-date
@@ -102,13 +102,13 @@ Each section links to relevant source files and tests. Additions should follow t
 
 ### lotar templates
 
-- Alias for `lotar config templates`. Shares the same handler; we keep this heading for backwards compatibility with older links.
+- There is no top-level `lotar templates` command: use `lotar config templates`. This heading stays for older links.
 
 ### lotar stats
 
 - **User help:** [../help/stats.md](../help/stats.md)
 - **Implementation:** `StatsArgs` in `crates/lotar-lib/src/cli/args/stats.rs`; handlers under `crates/lotar-lib/src/cli/handlers/stats/` (per-metric modules such as `age`, `authors`, `effort`, `status`); burndown, calendar, and velocity views live with sprint reporting in `crates/lotar-lib/src/cli/handlers/sprint/reporting/`.
-- **Data flow:** Stats aggregate via `services::sprint_analytics`, `services::sprint_metrics`, and direct reads from `storage::task`.
+- **Data flow:** Stats aggregate via `services::audit_service` (git history), `services::task_list`, `services::task_query` and `TaskService`.
 - **Tests:** `crates/lotar-lib/tests/stats_snapshot_test.rs`, `crates/lotar-lib/tests/stats_git_test.rs`, `crates/lotar-lib/tests/cli_sprint_velocity_test.rs` (shared helpers).
 
 ### lotar sprint
@@ -128,15 +128,15 @@ Each section links to relevant source files and tests. Additions should follow t
 ### lotar serve
 
 - **User help:** [../help/serve.md](../help/serve.md)
-- **Implementation:** Args in `crates/lotar-lib/src/cli/args/serve.rs`; handler in `crates/lotar-lib/src/cli/handlers/serve_handler.rs` launches `web_server::start_app`.
-- **Server stack:** Axum router in `crates/lotar-lib/src/routes/`, SSE wiring in `crates/lotar-lib/src/web_server.rs`, static assets from `target/web` (Vite build). Watches `.tasks/**` to broadcast `project_changed` events.
+- **Implementation:** Args in `crates/lotar-lib/src/cli/args/serve.rs`; handler in `crates/lotar-lib/src/cli/handlers/serve_handler.rs` binds with `web_server::bind_host` and runs `web_server::serve_listeners`.
+- **Server stack:** HTTP over `TcpListener` in `crates/lotar-lib/src/web_server.rs` (also SSE), request dispatch in `api_server.rs`, handlers in `crates/lotar-lib/src/routes/`; static assets embedded from `target/web-embed` (or `web_ui_path`). Watches `.tasks/**` to broadcast `project_changed` events.
 - **Tests:** `crates/lotar-lib/tests/cli_serve_features_test.rs`, `crates/lotar-lib/tests/cli_serve_port_parsing_test.rs`, smoke suites under `smoke/tests/ui.*` and `smoke/tests/api.*`.
 
 ### lotar git
 
 - **User help:** [../help/git.md](../help/git.md)
-- **Implementation:** Args in `crates/lotar-lib/src/cli/args/git.rs`; handler `crates/lotar-lib/src/cli/handlers/git.rs` installs hooks under `.git/hooks` and manages idempotency.
-- **Notes:** Validates repo roots, writes hook scripts with shebang detection, supports `--force`/`--dry-run`.
+- **Implementation:** Args in `crates/lotar-lib/src/cli/args/git.rs`; handler `crates/lotar-lib/src/cli/handlers/git.rs` points `core.hooksPath` at `.githooks` and makes the scripts executable; idempotent.
+- **Notes:** Validates repo roots, refuses when active hooks exist in `.git/hooks` unless `--force`, supports `--dry-run`.
 - **Tests:** `crates/lotar-lib/tests/git_hooks_install_test.rs`, `smoke/tests/cli.git-hooks.smoke.spec.ts`.
 
 ### lotar completions
@@ -154,7 +154,7 @@ Each section links to relevant source files and tests. Additions should follow t
 ### lotar whoami
 
 - **User help:** [../help/whoami.md](../help/whoami.md)
-- **Implementation:** Wired directly in `src/main.rs`; reuses `utils::identity::resolve_current_identity` and the explain helpers in `utils::identity_detectors.rs`.
+- **Implementation:** Wired directly in `src/main.rs`; reuses `identity::effective_project` and `resolve_current_user_explain_for_project` and the explain helpers in `utils::identity_detectors.rs`.
 - **Outputs:** Text and JSON share the same structure; `--explain` surfaces sources and toggle states.
 - **Tests:** `crates/lotar-lib/tests/cli_whoami_and_dryrun_test.rs`, `crates/lotar-lib/tests/me_alias_behavior_test.rs`.
 
@@ -162,7 +162,7 @@ Each section links to relevant source files and tests. Additions should follow t
 
 - **User help:** [../help/mcp.md](../help/mcp.md)
 - **Implementation:** CLI arm spawns the JSON-RPC stdio server defined in `crates/lotar-lib/src/mcp/server.rs`. Tool schemas come from `mcp/server/tools.rs` (see also `mcp-tools.md`).
-- **Notes:** Shares the same project/config resolution and services as the CLI. Automatic restarts are handled via `LOTAR_MCP_AUTORELOAD` watchers.
+- **Notes:** Shares the same project/config resolution and services as the CLI. When the binary is replaced, lotar exits (status 0) so the host relaunches it; `LOTAR_MCP_AUTORELOAD=0` turns this off.
 - **Tests:** `crates/lotar-lib/tests/mcp_server_unit_test.rs`, `smoke/tests/mcp.*.smoke.spec.ts`.
 
 ---

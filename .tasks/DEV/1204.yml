@@ -1,11 +1,11 @@
 title: Disk gate counts an unreadable quota as a quota and drops purgeable space (about 148 GB on this Mac)
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:37.079373+00:00
-modified: 2026-12-08T18:49:15.845465+00:00
+modified: 2026-12-09T06:22:11.339594+00:00
 relationships:
   related:
   - DEV-1175
@@ -73,8 +73,34 @@ comments:
     choice:
     - fix
     note: 'Owner 2026-12-08 in the chief of staff''s chat, asked whether to send the failed reviews back with fix: "Yes go ahead and send them back". Reviews failed while Antigravity couldn''t start (Gatekeeper dialog after the Homebrew upgrade, STD-748); he cleared the dialog at about 10:20 PST.'
+- date: 2026-12-09T06:21:43.532444+00:00
+  author: claude
+  text: |-
+    Branch checked after the failed review: the fix holds, back to review.
+
+    - The review failed because Antigravity couldn't start (STD-748), not over the code.
+    - `304a92a85` still covers every Done-when item: `getattrlist` error keeps important use and names the error, missing attribute counts as quota 0, quota > 0 unchanged, new test `an_unreadable_quota_counts_as_none_and_names_its_error`.
+    - The job's `target` link pointed to a deleted `/Volumes/Builds/jobs/lotar/DEV-1204` (idle build cleanup); I recreated the dir to build.
+    - Diff 54+/40- in 2 files: no small-diff tag.
+  report:
+    commits:
+    - hash: 304a92a85
+      what: unreadable quota counts as none, reason names the error
+    checks:
+    - command: cargo nextest run -p lotar-agent disk_gate
+      result: passed
+      reason: 12 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check disk_gate.rs, prettier --check docs/help/agent.md
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3799c505a270c67c4691e21cb638a9981eb848dfe18c1d5bddc0fbc046c8245
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace259e49add0865c6775cefa7ab1143cdcf13746c85be58b525c97955876919f
 description: |-
   Found by the DEV-1175 review. Severity: medium. Volume without quota and the state-file text **verified**; the failing `getattrlist` itself not reproduced.
 
@@ -160,3 +186,23 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T06:15:58.296535+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T06:16:04.768937+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace259e49add0865c6775cefa7ab1143cdcf13746c85be58b525c97955876919f
+- at: 2026-12-09T06:22:11.339594+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

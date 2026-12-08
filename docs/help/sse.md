@@ -16,7 +16,7 @@ The server responds with `text/event-stream`, sends an initial `retry: 1000` hin
 | Parameter | Details |
 |-----------|---------|
 | `debounce_ms` | Debounce window (default 100 ms). Left blank, the server falls back to `LOTAR_SSE_DEBOUNCE_MS`. With `LOTAR_TEST_FAST_IO=1`, values above 20 ms are lowered to 20 ms. |
-| `kinds` / `topic` | Comma-separated, case-insensitive list of kinds to keep. Valid kinds: `task_created`, `task_updated`, `task_deleted`, `task_error`, `task_order_changed`, `sprint_changed`, `release_changed`, `automation_failed`, `automation_skipped`, `config_updated`, `project_changed`, `sync_started`, `sync_progress`, `sync_completed`, `sync_failed`, `agent_queue_changed`, `agent_job_started`, `agent_job_progress`, `agent_job_message`, `agent_job_thought`, `agent_job_tool`, `agent_job_plan`, `agent_job_input`, `agent_job_completed`, `agent_job_failed`, `agent_job_stalled`, `agent_job_orphaned`, `agent_job_cancelled`, `agent_job_paused`, `agent_job_transcript`. When omitted, all events flow through. `topic` is a legacy alias retained for compatibility. |
+| `kinds` / `topic` | Comma-separated, case-insensitive list of kinds to keep. Valid kinds: `task_created`, `task_updated`, `task_deleted`, `task_error`, `task_order_changed`, `sprint_changed`, `release_changed`, `automation_failed`, `automation_skipped`, `config_updated`, `project_changed`, `sync_started`, `sync_progress`, `sync_completed`, `sync_failed`, `agent_queue_changed`, `agent_job_started`, `agent_job_progress`, `agent_job_message`, `agent_job_thought`, `agent_job_tool`, `agent_job_plan`, `agent_job_input`, `agent_job_completed`, `agent_job_failed`, `agent_job_stalled`, `agent_job_orphaned`, `agent_job_cancelled`, `agent_job_paused`, `agent_job_transcript`, `agent_job_question`, `agent_job_init`. When omitted, all events flow through. `topic` is a legacy alias retained for compatibility. |
 | `project` | Filter events to a specific project prefix. Task events match when the task ID (e.g., `TEST-42`) shares that prefix; `project_changed` matches its `name`; sync events match their top-level `project` (`null` never matches); `agent_job_*` events match their `ticket_id`; `config_updated` passes when it names that project or no project (workspace-wide config); `task_order_changed`, `sprint_changed`, `release_changed` and `agent_queue_changed` always pass, since sprints, releases and agent queues span projects. |
 | `ready` | `true`/`1` requests a one-time `ready` event. Only honored when `LOTAR_SSE_READY=1` is set on the server. |
 
@@ -58,9 +58,7 @@ Every `agent_job_*` SSE event carries `sequence` and `at` taken from the exact
 same log entry served by `GET /api/jobs/logs`: `sequence` is the stable per-job
 identity (positive, starts at 1, strictly monotonic for the job's lifetime, and
 never reused after in-memory log truncation), so a client can join its live SSE
-cache with a REST snapshot losslessly by `(id, sequence)`. The push-only kinds
-`agent_job_raw`, `agent_job_init`, and `agent_job_result` consume sequence
-numbers and appear in the REST log, but are never streamed over SSE.
+cache with a REST snapshot losslessly by `(id, sequence)`.
 - `ready` — `{}`; only emitted when both `LOTAR_SSE_READY=1` and `ready=1` are in effect.
 
 Every event is written as:
@@ -73,7 +71,7 @@ data: <JSON payload>
 
 ## Attribution (`triggered_by`)
 
-Handlers such as `task add`, `task update`, and config endpoints pass the resolved actor into `api_events::emit_*`. Identity is derived via the standard precedence (config `default.reporter` → explicit CLI/REST overrides → git user → system user). When resolution fails, `triggered_by` is omitted, so clients should treat it as optional.
+Handlers such as `task add`, `task update`, and config endpoints pass the resolved actor into `api_events::emit_*`. Identity is derived in this order: the `X-Lotar-Actor` header of a forwarded write → config `default_reporter` → git user.name/email → USER/USERNAME → project manifest author. When resolution fails, `triggered_by` is omitted, so clients should treat it as optional.
 
 ## Debounce & delivery guarantees
 

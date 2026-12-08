@@ -49,7 +49,7 @@ Some agent harnesses run the shell in a sandbox that blocks certain OS operation
 - `LOTAR_BINARY_PATH`: override the binary used by smoke (`LOTAR_BIN` is ignored: agent jobs set it to their own `lotar`).
 - `LOTAR_TASKS_DIR`, `LOTAR_HOME`: smoke sets these per-test (see `smoke/helpers/workspace.ts`).
 - `LOTAR_SMOKE_CHROMIUM_ARGS`: comma-separated Chromium launch flags for restricted sandboxes (e.g. `--no-sandbox,--no-zygote,--single-process`); empty by default.
-- `RUST_LOG=debug` or `LOTAR_DEBUG=1`: can help when diagnosing server/CLI behavior (keep logs free of secrets/PII).
+- `LOTAR_DEBUG=1`: a few extra debug lines from the CLI and server (keep logs free of secrets/PII).
 
 ## Debugging approach
 

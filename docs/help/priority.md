@@ -81,7 +81,7 @@ lotar task priority <TASK_ID> [NEW_PRIORITY]
 lotar tasks priority <TASK_ID> [NEW_PRIORITY]
 ```
 
-Both interfaces provide identical functionality.
+`lotar task priority` has no `--dry-run` or `--explain`; use `lotar priority` for a preview.
 
 ## Output Formats
 

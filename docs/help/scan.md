@@ -51,26 +51,24 @@ modified-only, strip attributes, and re-anchor), but lets you pick individual fi
 - JSON changes rendering only: `lotar --format json scan` applies changes just like text output. Add `--dry-run` for a JSON preview.
 - Verbose logging (`--log-level debug` or `--verbose`) shows which files were skipped, ignores applied, and whether anchors were rewritten.
 
-Sample text output:
+Sample text output (`--dry-run`):
 
 ```
-Found 3 code comments:
-
-app/main.rs:42
-  TODO: Implement error handling for network requests
-
-app/utils.rs:128
-  FIXME: This function is too complex, needs refactoring
-
-tests/integration.rs:56
-  HACK: Temporary workaround for API rate limiting
+ℹ️  Scanning . for TODO comments...
+ℹ️  Found 2 TODO comment(s):
+  📄 app/main.rs:42
+    - // TODO: Implement error handling for network requests
+    + // TODO (AUTH-NEW): Implement error handling for network requests
+  📄 app/utils.rs:128
+    - // FIXME: This function is too complex, needs refactoring
+    + // FIXME (AUTH-NEW): This function is too complex, needs refactoring
 ```
 
 ## Inline metadata and anchor hygiene
 
 - Inline `[key=value]` attributes on the comment are parsed when no ticket ID exists. Recognized keys: `assignee`, `priority`, `type`, `effort`, `due`/`due_date`, `tag`/`tags`. Unknown keys become custom fields.
 - Mixed time/point effort values are rejected. Supported units include minutes/hours/days/weeks (`1h 30m`, `90m`) or points (`3pt`).
-- `--strip-attributes[=<bool>]` overrides `scan.strip_attributes` to decide whether parsed `[key=value]` blocks stay in the matched comment after LoTaR injects the new ID. Brackets in surrounding source syntax are not metadata and are preserved.
+- `--strip-attributes <true|false>` overrides `scan.strip_attributes` to decide whether parsed `[key=value]` blocks stay in the matched comment after LoTaR injects the new ID. Brackets in surrounding source syntax are not metadata and are preserved.
 - Each task receives a bidirectional reference entry: `code` anchors look like `path/to/file.rs#118`. Existing anchors are refreshed whenever scan spots a known ID, even if no new TODOs are added.
 - With `scan.enable_mentions` on (the default), bare known-ID mentions in comments — lines carrying an existing ticket key without any signal word — are tracked through the same anchor refresh. Mentions never create tasks: unknown or external ticket keys are skipped, mention tracking never rewrites source text, and keys inside quoted strings or executable code do not count because discovery shares the same quote-aware comment recognizer.
 - Anchor refresh replaces stale locations only within the intended file, retaining repeated live hits, other-file references, links, and metadata on mixed reference entries. Every non-dry-run CLI scan repairs drifted anchors (moved lines, simple git renames); when scan paths are given, only anchors under those paths are touched.
@@ -82,7 +80,7 @@ tests/integration.rs:56
 
 ## Signal words & supported files
 
-Default (case-insensitive) triggers: **TODO**, **FIXME**, **HACK**, **BUG**, **NOTE**. NOTE needs a colon or a key (`NOTE: ...`, `NOTE(ABC-1): ...`), so prose such as `// Note that ...` is left alone. Shapes that match:
+Default (case-insensitive) triggers: **TODO**, **FIXME**, **HACK**, **BUG**, **NOTE**, plus the project's issue types (Feature, Bug, Chore, Epic by default) while `scan.enable_ticket_words` is on (the default). NOTE needs a colon or a key (`NOTE: ...`, `NOTE(ABC-1): ...`), so prose such as `// Note that ...` is left alone. Shapes that match:
 
 - `WORD: message`
 - `WORD (ABC-123): message` – captures an existing ID so only the anchor is updated.
@@ -106,10 +104,10 @@ Tweak the vocabulary via:
 | Setting | Where | Notes |
 | --- | --- | --- |
 | `scan.strip_attributes` | `.tasks/config.yml`, project config, or CLI flag | CLI > env > project > home > global > defaults (drop the project layer when the command is global). |
-| `LOTAR_SCAN_SIGNAL_WORDS` | Environment | Comma-separated list; overrides home and global config, but not project config. |
+| `LOTAR_SCAN_SIGNAL_WORDS` | Environment | Comma-separated list; overrides home, global and project config. |
 | `scan.signal_words` | Home/global/project | Extend/replace the trigger words per scope. |
 | `scan.enable_mentions` | Config | When true (default) bare IDs in comments add anchors to existing tasks without creating tasks; unknown or external IDs are skipped. |
-| `scan.enable_ticket_words` | Config | Treat words like `Feature:` as valid triggers. |
+| `scan.enable_ticket_words` | Config | When true (default) the project's issue types (`Feature:`, `Chore:`, …) are triggers too. |
 
 Example snippets:
 
@@ -135,7 +133,6 @@ scan:
 | Symptom | Fix |
 | --- | --- |
 | Comments are ignored | Confirm the file type is supported: `--include` only narrows the scan to supported types, it can't add new ones. Module variants (`.mjs`, `.cjs`, `.mts`, `.cts`), `.zsh`, `.fish`, `.mk`, Makefile, Dockerfile and Justfile are supported. |
-| Nothing shows up in JSON output | Ensure you passed `lotar --format json scan …` (format flag comes before the subcommand). |
 | Anchors stay stale after refactors | Run `lotar scan --reanchor` from the repo root so LoTaR can locate renamed files and drop anchors that no longer point at a mention. |
 | Inline attributes remain in code | Set `--strip-attributes=true` or enable `scan.strip_attributes` in config. |
 | Scan feels slow on huge monorepos | Provide explicit paths (e.g., `lotar scan packages/auth`) and keep the default limit of languages by pairing `--include` filters with `.lotarignore`. |

@@ -9,7 +9,7 @@ Change or inspect a task's status with validation, dry-run previews, and optiona
 lotar status <TASK_ID> [<NEW_STATUS>] [--dry-run] [--explain]
 ```
 
-- Omit `<NEW_STATUS>` to show the current value (the handler switches to `TaskCommandContext::new_read_only` and emits `render_property_current`).
+- Omit `<NEW_STATUS>` to show the current value (read-only, nothing is written).
 - `lotar task status <TASK_ID> <NEW_STATUS>` reuses the same handler but always requires the new value.
 
 ## Quick Examples
@@ -46,10 +46,10 @@ lotar status 42 done --dry-run --explain
 
 ## Reading the current status
 
-With no `<NEW_STATUS>` the command loads the task in read-only mode and emits a `PropertyCurrent` payload:
+With no `<NEW_STATUS>` the command loads the task in read-only mode and prints the current status:
 
 ```
-Task AUTH-42 status: InProgress
+✅ Task AUTH-42 status: InProgress
 ```
 
 JSON output is structured for automation:
@@ -58,7 +58,8 @@ JSON output is structured for automation:
 {
   "status": "success",
   "task_id": "AUTH-42",
-  "status_value": "InProgress"
+  "status_value": "InProgress",
+  "changed": false
 }
 ```
 
@@ -186,9 +187,9 @@ JSON mode includes the same properties plus the explanation string.
 Examples:
 
 ```
-Status validation failed: 'invalid_status' is not in allowed values: [Todo, InProgress, Verify, Done]
-Task 'AUTH-999' not found in project 'auth'
-Could not resolve project: No project found for task ID '123'
+Status validation failed: Status 'invalid_status' is not enabled for this project. Valid statuses: Todo, InProgress, NeedsReview, Done
+Task 'AUTH-999' not found
+Task '123' not found: Task '123' not found in any workspace tasks root
 Failed to edit task 'AUTH-7': <filesystem error message>
 ```
 

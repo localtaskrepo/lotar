@@ -14,8 +14,8 @@ The server responds with `text/event-stream`, sends an initial `retry: 1000` hin
 
 | Parameter | Details |
 |-----------|---------|
-| `debounce_ms` | Debounce window (default 100 ms). Left blank, the server falls back to `LOTAR_SSE_DEBOUNCE_MS`. Values below 20 ms are clamped when fast-IO mode is enabled. |
-| `kinds` / `topic` | Comma-separated, case-insensitive list of kinds to keep. Valid kinds: `task_created`, `task_updated`, `task_deleted`, `config_updated`, `project_changed`, `sync_started`, `sync_progress`, `sync_completed`, `sync_failed`, `agent_job_started`, `agent_job_progress`, `agent_job_message`, `agent_job_input`, `agent_job_completed`, `agent_job_failed`, `agent_job_cancelled`, `agent_job_paused`. When omitted, all events flow through. `topic` is a legacy alias retained for compatibility. |
+| `debounce_ms` | Debounce window (default 100 ms). Left blank, the server falls back to `LOTAR_SSE_DEBOUNCE_MS`. In fast-IO mode the window is capped at 20 ms. |
+| `kinds` / `topic` | Comma-separated, case-insensitive list of kinds to keep. Kinds: `task_created`, `task_updated`, `task_deleted`, `task_error`, `task_order_changed`, `sprint_changed`, `release_changed`, `config_updated`, `project_changed`, `automation_failed`, `automation_skipped`, `agent_queue_changed`, `sync_started`, `sync_progress`, `sync_completed`, `sync_failed`, and the `agent_job_*` kinds (`started`, `progress`, `message`, `input`, `init`, `thought`, `plan`, `tool`, `question`, `transcript`, `stalled`, `orphaned`, `completed`, `failed`, `cancelled`, `paused`). When omitted, all events flow through. `topic` is a legacy alias retained for compatibility. |
 | `project` | Filter events to a specific project prefix. Task events match when the task ID (e.g., `TEST-42`) shares that prefix; filesystem events match on their `{ "name": "<PROJECT>" }` payload; sync events match their top-level `project` payload (`null` never matches). |
 | `ready` | `true`/`1` requests a one-time `ready` event. Only honored when `LOTAR_SSE_READY=1` is set on the server. |
 
@@ -44,9 +44,7 @@ Every `agent_job_*` SSE event carries `sequence` and `at` taken from the exact
 same log entry served by `GET /api/jobs/logs`: `sequence` is the stable per-job
 identity (positive, starts at 1, strictly monotonic for the job's lifetime, and
 never reused after in-memory log truncation), so a client can join its live SSE
-cache with a REST snapshot losslessly by `(id, sequence)`. The push-only kinds
-`agent_job_raw`, `agent_job_init`, and `agent_job_result` consume sequence
-numbers and appear in the REST log, but are never streamed over SSE.
+cache with a REST snapshot losslessly by `(id, sequence)`.
 - `ready` — `{}`; only emitted when both `LOTAR_SSE_READY=1` and `ready=1` are in effect.
 
 Every event is written as:

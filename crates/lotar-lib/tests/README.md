@@ -15,9 +15,9 @@ General guidance:
 
 Runner policy:
 - Use nextest by default for speed and reliability.
-- Local: `cargo nextest run --cargo-profile ci --all-features --failure-output=immediate-final --retries 0 --lib --bins --tests` (the exact CI command) or `npm run test:rust` → `scripts/rust-test-runner.mjs --cargo-profile ci` (all targets, no `--all-features`): the runner probes real Git capability first and runs the ordinary default profile when it works.
+- Local: `cargo nextest run --cargo-profile ci --all-features --failure-output=immediate-final --retries 0 --lib --bins --tests` (the exact CI command) or `npm run test:rust` → `scripts/rust-test-runner.mjs --cargo-profile dev` (all targets, no `--all-features`): the runner probes real Git capability first and runs the ordinary default profile when it works.
 	- CI uses the same flags; JUnit lands at `target/nextest/default/junit.xml` (relative junit paths in `.config/nextest.toml` resolve under the per-profile output dir).
-	- Doc tests are run separately via `cargo test --doc --all-features` (not supported by nextest yet).
+	- Nextest runs no doc tests, and neither CI nor the npm scripts run them; run `cargo test --doc --all-features` by hand when you add one.
 - The legacy `cargo test` harness is intentionally disabled and prints guidance to use nextest (enforced by `crates/lotar-lib/tests/nextest_guard_test.rs`; doc tests above are the exception).
 - Performance budgets are an explicit opt-in via `npm run test:rust:perf`; only the nextest `perf` profile runs `crates/lotar-lib/tests/performance_test.rs`, the default and `gitless` profiles leave it out (see [performance budgets](../../../docs/developers/performance-budgets.md)).
 - Git capability is a build-time contract on CI: Rust-building jobs set `LOTAR_REQUIRE_GIT=1`, so `build.rs` panics when creating a `.git` directory is denied, and the runner aborts before compiling or selecting anything. Git-dependent tests are never compiled out: they live in source-local `git_required` modules (classify per test — pure tests in the same file stay outside the module), each still calling `require_git()` so a raw `cargo nextest` selection fails closed instead of passing silently (smoke mirrors this with `LOTAR_SMOKE_REQUIRE_GIT=1`). The workflow itself runs no git commands.
@@ -25,9 +25,9 @@ Runner policy:
 - In sandboxes where `.git` creation is denied, everything still compiles: `npm run test:rust`/`test:rust:agent` auto-select the `gitless` nextest profile whose default filter is `not test(/(^|::)git_required::/)` (inheriting every default-profile setting), report why Git is unavailable plus the dynamically computed exclusion inventory, and write JUnit to `target/nextest/gitless/junit.xml` — excluded tests are reported as skipped, never passed. `LOTAR_REQUIRE_GIT=1` forbids the gitless profile entirely, so full-suite zero-skip assertions hold on CI and normal workstations. No copied test-name inventories: exclusion lists come from `cargo nextest list -E 'test(/(^|::)git_required::/)'` at run time.
 
  Lint/format parity with CI:
- - Format: `cargo fmt --all --check` (pre-commit auto-fixes when possible).
+ - Format: `cargo fmt --all --check` (the pre-commit hook only checks; it never formats).
  - Clippy: `cargo clippy --all-targets --all-features -- -D warnings`.
-	 - CI and git hooks use these exact flags, so warnings will fail the build/push.
+	 - CI uses these exact flags; the pre-push hook runs clippy on lib and bins only (`--lib --bins --all-features`). Warnings fail both.
 	- Toolchain: repository pins Rust via `rust-toolchain.toml` to ensure clippy lints are consistent across local and CI.
 
  Consolidation targets:

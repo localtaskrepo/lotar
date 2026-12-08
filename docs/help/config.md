@@ -207,7 +207,7 @@ LoTaR accepts shipped flat fields (such as `default_project`, `default_assignee`
 
 - When a config file only uses built-in defaults the canonical writer produces a short comment instead of redundant YAML. Modify a value (for example `lotar config set server.port 9000 --global`) and rerun `lotar config normalize --write` to emit the corresponding section.
 - Automation flags use the `auto.*` namespace (e.g., `auto.identity`, `auto.identity_git`, `auto.set_reporter`, `auto.assign_on_status`, `auto.branch_infer_type`, `auto.branch_infer_status`, `auto.branch_infer_priority`).
-- Legacy `taxonomy.categories` and `taxonomy.tags` are accepted on input for backward compatibility. They are normalized, but `issue.categories` is considered legacy and is no longer consumed directly—prefer using `custom_fields` instead.
+- Legacy `taxonomy.tags` is still read as `issue.tags`. `taxonomy.categories` and `issue.categories` are no longer read; a canonical rewrite (`lotar config normalize --write`) drops them. Use `custom_fields` instead.
 - Branch alias maps live under a top-level `branch` section and are merged with project-level overrides.
 
 ### Automatic Prefix Generation
@@ -221,7 +221,8 @@ Projects automatically get prefixes generated from their names:
 Use `--dry-run` to preview changes without applying them:
 ```bash
 lotar config init --project=TestProject --dry-run
-# Output: Would create .tasks/TEST/config.yml
+# Output: ℹ️  DRY RUN — workflow 'default', prefix 'TEST'
+#   • Project config: <tasks dir>/TEST/config.yml
 ```
 
 ### Validation & Conflict Detection
@@ -235,9 +236,9 @@ Example:
 
 ```bash
 lotar config validate --project=ENG
-ℹ️  Project Config (ENG) Validation Results:
-❌ branch_status_aliases: Unknown status alias target 'QA'
-ℹ️  Hint: realign aliases with `lotar config set branch_status_aliases 'qa:InProgress' --project=ENG` or clear them via `lotar config set branch_status_aliases '' --project=ENG`
+❌ branch_status_aliases: Alias 'qa' maps to 'QA' which is not present in issue_states
+   💡 Suggestion: Add 'QA' to issue_states or change the alias target
+ℹ️  Hint: Update branch_status_aliases with `lotar config set branch_status_aliases '<alias:Target,...>' --project=ENG` or clear it via `lotar config set branch_status_aliases '' --project=ENG`
 ```
 
 Similar hints are emitted for `default.priority`/`issue.priorities` and `default.status`/`issue.states` mismatches to highlight either adjusting the allowed list (`lotar config set issue_priorities 'Low,Medium,High' --project=ENG`) or changing the default value.
@@ -245,7 +246,7 @@ Similar hints are emitted for `default.priority`/`issue.priorities` and `default
 ### Configuration Copying
 Copy settings between projects while preserving unique identifiers:
 ```bash
-lotar config init --project=new-service --copy-from=existing-service
+lotar config init --project=new-service --copy-from=ES
 ```
 
 ## Tag colours
@@ -334,7 +335,7 @@ Resolved configuration responses expose `effective_done_states`, `done_states_mo
 
 ## Configuration Keys
 
-> Legacy note: older configurations may still carry `issue.categories`. The value is normalized for backwards compatibility, but the runtime no longer uses it—model the same information with `custom_fields` instead (the older `custom.fields` alias remains accepted for compatibility).
+> Legacy note: `issue.categories` is no longer read, and a canonical rewrite drops it. Model the same information with `custom_fields` (the older `custom.fields` alias remains accepted).
 
 ### Project-Level
 - `project.name` - Optional human-readable project name; folder name remains the canonical identifier
@@ -412,7 +413,7 @@ Automation (defaults inherited from global):
 - `sprints.defaults.length` - Default planned sprint length (e.g., `2w`) applied when creating sprints without an explicit length.
 - `sprints.defaults.capacity_points` / `sprints.defaults.capacity_hours` - Default sprint capacity values used when not provided by the caller.
 - `sprints.defaults.overdue_after` - Default grace period (e.g., `12h`) before overdue warnings trigger.
-- `sprints.notifications.enabled` - Toggle lifecycle warnings for start/close operations (default: true). Accepts the same precedence chain as other config keys and can be overridden per project.
+- `sprints.notifications.enabled` - Toggle lifecycle warnings for start/close operations (default: true). Global only.
 - `scan.signal_words` - Default scanner keywords (default: `["TODO","FIXME","HACK","BUG","NOTE"]`)
 - `scan.ticket_patterns` - Regex patterns used globally for ticket detection
 - `scan.enable_ticket_words` - Promote task type words (e.g., "Feature") to signal words (built-in default: true)

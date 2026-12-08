@@ -62,8 +62,9 @@ lotar due-date 1 2025-09-01 --format=json
 ```json
 {
   "status": "success",
-  "task_id": "AUTH-001",
-  "due_date": "2025-09-01"
+  "task_id": "AUTH-1",
+  "due_date": "2025-09-01",
+  "changed": false
 }
 ```
 When no due date is set: `"due_date": null`.
@@ -72,8 +73,8 @@ When no due date is set: `"due_date": null`.
 ```json
 {
   "status": "success",
-  "message": "Task AUTH-001 due date updated",
-  "task_id": "AUTH-001",
+  "message": "Task AUTH-1 due date changed from 2025-08-15 to 2025-09-01",
+  "task_id": "AUTH-1",
   "old_due_date": "2025-08-15",
   "new_due_date": "2025-09-01"
 }
