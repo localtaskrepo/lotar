@@ -490,19 +490,24 @@ pub fn config_for_project(tasks_dir: &Path, project: Option<&str>) -> Result<Res
 
 /// [`config_for_project`] for writes: a config file that exists but does not
 /// parse is an error instead of being skipped (DEV-265: a typo used to turn
-/// off status/type/priority validation for REST and MCP writes).
+/// off status/type/priority validation for REST and MCP writes). So is one
+/// lotar can't read, such as a home config an agent's sandbox denies
+/// (DEV-1170): an edit without its agent profiles rewrites `@profile` values.
 pub fn config_for_project_strict(tasks_dir: &Path, project: Option<&str>) -> Result<ResolvedConfig, ConfigError> {
     let check = |result: Result<_, ConfigError>, what: &str| match result {
         Ok(_) | Err(ConfigError::FileNotFound(_)) => Ok(()),
-        Err(ConfigError::ParseError(detail)) => Err(ConfigError::ParseError(format!("{what}: {detail}"))),
-        Err(err) => Err(ConfigError::ParseError(format!("{what}: {err}"))),
+        Err(ConfigError::ParseError(detail)) => Err(ConfigError::ParseError(format!("Invalid {what}: {detail}"))),
+        Err(ConfigError::IoError(detail)) => {
+            Err(ConfigError::IoError(format!("Can't read {what}: {detail}. Rerun outside the agent's sandbox or fix the file's permissions")))
+        }
+        Err(err) => Err(ConfigError::ParseError(format!("Invalid {what}: {err}"))),
     };
-    check(crate::config::persistence::load_global_config(Some(tasks_dir)), "Invalid global config (.tasks/config.yml)")?;
+    check(crate::config::persistence::load_global_config(Some(tasks_dir)), "global config (.tasks/config.yml)")?;
     if let Some(instance) = crate::config::instance::layer_config(tasks_dir) {
-        check(instance, "Invalid instance config")?;
+        check(instance, "instance config")?;
     }
     if crate::config::persistence::home_config_honored() {
-        check(crate::config::persistence::load_home_config(), "Invalid home config (~/.lotar)")?;
+        check(crate::config::persistence::load_home_config(), "home config (~/.lotar)")?;
     }
     if let Some(prefix) = project.map(str::trim).filter(|p| !p.is_empty())
         && crate::utils::paths::project_config_path(tasks_dir, prefix).exists()

@@ -57,8 +57,12 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
     let path = home_dir.join(".lotar");
     warn_insecure_home_config_permissions(&path);
     let mut loaded = load_config_file(&path);
-    if let Err(ConfigError::ParseError(detail)) = &loaded {
-        warn_unparsable_home_config(&path, detail);
+    match &loaded {
+        Err(ConfigError::ParseError(detail)) => warn_ignored_home_config(&path, &format!("{detail}. Run lotar config validate")),
+        Err(ConfigError::IoError(detail)) => {
+            warn_ignored_home_config(&path, &format!("{detail}. Rerun outside the agent's sandbox or fix the file's permissions"))
+        }
+        _ => {}
     }
     if let Ok(config) = &mut loaded {
         crate::config::types::resolve_host_repos(config);
@@ -66,14 +70,15 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
     loaded
 }
 
-/// A home config that does not parse is skipped as a whole, its agent profiles too (DEV-883): say so once per run.
-fn warn_unparsable_home_config(path: &Path, detail: &str) {
+/// A home config that does not parse (DEV-883) or can't be read, as in an agent sandbox that denies it (DEV-1170),
+/// is skipped as a whole, its agent profiles too: say so once per run.
+fn warn_ignored_home_config(path: &Path, detail: &str) {
     static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     if WARNED.set(()).is_err() || std::env::var("LOTAR_TEST_SILENT").unwrap_or_default() == "1" {
         return;
     }
     let renderer = crate::output::OutputRenderer::new(crate::output::OutputFormat::Text, crate::output::LogLevel::Warn);
-    renderer.emit_warning(format!("Home config {} is ignored: {detail}. Run lotar config validate.", path.display()));
+    renderer.emit_warning(format!("Home config {} is ignored: {detail}.", path.display()));
 }
 
 /// Load home configuration with optional path override
@@ -179,11 +184,11 @@ pub fn load_project_config_from_dir(project_name: &str, tasks_dir: &Path) -> Res
 
 /// Load configuration from a specific file path
 fn load_config_file(path: &Path) -> Result<GlobalConfig, ConfigError> {
-    if !path.exists() {
-        return Err(ConfigError::FileNotFound(path.to_string_lossy().to_string()));
-    }
-
-    let content = fs::read_to_string(path).map_err(|e| ConfigError::IoError(format!("Failed to read config: {}", e)))?;
+    // Not `path.exists()`: a sandbox that denies the file would make it look absent (DEV-1170).
+    let content = fs::read_to_string(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => ConfigError::FileNotFound(path.to_string_lossy().to_string()),
+        _ => ConfigError::IoError(format!("Failed to read config: {}", e)),
+    })?;
 
     // Prefer normalization-aware parse so dotted/nested canonical YAML is supported everywhere
     crate::config::normalization::parse_global_from_yaml_str(&content)

@@ -40,10 +40,18 @@ impl ConfigHandler {
             }
         };
 
-        // A home config that does not parse is skipped by every load, its agent profiles too (DEV-883).
-        if let Err(crate::config::types::ConfigError::ParseError(detail)) = crate::config::persistence::load_home_config() {
-            renderer.emit_error(format_args!("Invalid home config (~/.lotar): {detail}"));
-            has_errors = true;
+        // A home config that does not parse (DEV-883) or can't be read (DEV-1170) is skipped by every load, its agent
+        // profiles too.
+        match crate::config::persistence::load_home_config() {
+            Err(crate::config::types::ConfigError::ParseError(detail)) => {
+                renderer.emit_error(format_args!("Invalid home config (~/.lotar): {detail}"));
+                has_errors = true;
+            }
+            Err(crate::config::types::ConfigError::IoError(detail)) => {
+                renderer.emit_error(format_args!("Can't read home config (~/.lotar): {detail}"));
+                has_errors = true;
+            }
+            _ => {}
         }
 
         // Instance settings belong in the instance's own tasks folder (DEV-1031).

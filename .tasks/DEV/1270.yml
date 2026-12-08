@@ -5,10 +5,11 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T08:54:29.629958+00:00
-modified: 2026-12-09T10:44:42.553628+00:00
+modified: 2026-12-09T10:55:17.843211+00:00
 relationships:
   related:
   - DEV-1266
+  - DEV-1269
 comments:
 - date: 2026-12-09T10:33:16.093905+00:00
   author: claude
@@ -59,6 +60,29 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48282804442'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T10:55:11.825320+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `e8d2ea1c9` is on `main` and `origin/main`.
+
+    - Rebase conflict in `docs/help/agent.md:758`: both sides edited the same `light: true` sentence. DEV-1270 changed its examples to inbox triage only. DEV-1269 (`2493c84bc`) added "nor counts them among the running jobs it allows or pauses down to". I kept both changes in that one sentence. `npx prettier --check` passed.
+    - `npm ci` ran on the rebased lockfile
+    - Checks passed on CI for `55e3d96a5`: https://github.com/localtaskrepo/lotar/actions/runs/48284324495. Afterwards I deleted the `merge/DEV-1270` branch.
+    - Fast-forwarded `main`, then amended the pending `.tasks` ticket files into that commit. No rule or config files changed, so I didn't run `lotar trust`.
+  report:
+    commits:
+    - hash: e8d2ea1c9
+      what: 'light: true docs name only inbox triage'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48284324495
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48284324495
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48284324495
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97b970028c5786f43f9ead9b7bdebbf5a37562e4239dbaf6f5f818365821170a
 description: |-
@@ -70,6 +94,7 @@ description: |-
 tags:
 - health
 - small-diff
+- live-pending
 history:
 - at: 2026-12-09T08:54:31.061386+00:00
   actor: claude
@@ -120,3 +145,14 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-09T10:55:12.171330+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1269"]}'
+- at: 2026-12-09T10:55:17.843211+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending

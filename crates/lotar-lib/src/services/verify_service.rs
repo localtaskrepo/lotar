@@ -131,8 +131,14 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
     if let Some(global) = global {
         add(&mut findings, "global", validator.validate_global_config(&global));
     }
-    if let Err(crate::config::types::ConfigError::ParseError(detail)) = crate::config::persistence::load_home_config() {
-        findings.push(error("home", "unparsable", format!("Invalid home config (~/.lotar): {detail}")));
+    match crate::config::persistence::load_home_config() {
+        Err(crate::config::types::ConfigError::ParseError(detail)) => {
+            findings.push(error("home", "unparsable", format!("Invalid home config (~/.lotar): {detail}")));
+        }
+        Err(crate::config::types::ConfigError::IoError(detail)) => {
+            findings.push(error("home", "unreadable", format!("Can't read home config (~/.lotar): {detail}")));
+        }
+        _ => {}
     }
     let resolved = match crate::config::resolution::load_and_merge_configs(Some(tasks_dir)) {
         Ok(resolved) => {

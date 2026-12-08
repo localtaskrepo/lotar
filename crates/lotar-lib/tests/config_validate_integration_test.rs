@@ -358,6 +358,62 @@ fn test_config_validate_fails_on_unparsable_home_agent_profile() {
     assert!(stderr.contains("is ignored: Invalid type for config field 'agents.bad.stall_timeout_seconds'"), "{stderr}");
 }
 
+/// DEV-1170: an agent sandbox that denies reading ~/.lotar (Antigravity's: `Operation not permitted`) left every load
+/// without the home config's agent profiles and said nothing, and its edits rewrote '@triage' to 'triage'. Every load
+/// now warns that it is ignored and why, edits fail closed as for a home config that doesn't parse (DEV-265), and
+/// validate fails.
+#[cfg(unix)]
+#[test]
+fn test_unreadable_home_config_warns_and_blocks_edits() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp_dir = TempDir::new().unwrap();
+    let tasks_dir = temp_dir.path().join(".tasks");
+    let home = temp_dir.path().join("home");
+    fs::create_dir_all(&tasks_dir).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let home_config = home.join(".lotar");
+    fs::write(&home_config, "agents:\n  triage:\n    runner: claude\n").unwrap();
+    let run = |args: &[&str]| {
+        Command::new(get_test_binary_path())
+            .args(args)
+            .arg("--tasks-dir")
+            .arg(&tasks_dir)
+            .env("HOME", &home)
+            .env_remove("RUST_TEST_THREADS")
+            .env_remove("LOTAR_TEST_MODE")
+            .env("LOTAR_IGNORE_HOME_CONFIG", "0")
+            .env_remove("LOTAR_TEST_SILENT")
+            .output()
+            .expect("Failed to execute command")
+    };
+    let output = run(&["add", "Unreadable home", "--project=TST"]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    fs::set_permissions(&home_config, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read_to_string(&home_config).is_ok() {
+        return; // root reads it anyway
+    }
+
+    let show = run(&["--format", "json", "config", "show"]);
+    let status = run(&["status", "TST-1", "InProgress"]);
+    let validate = run(&["config", "validate"]);
+    fs::set_permissions(&home_config, fs::Permissions::from_mode(0o600)).unwrap();
+
+    let stderr = String::from_utf8_lossy(&show.stderr);
+    assert!(stderr.contains(&format!("Home config {} is ignored: Failed to read config", home_config.display())), "{stderr}");
+    assert!(stderr.contains("Rerun outside the agent's sandbox"), "{stderr}");
+
+    let out = format!("{}{}", String::from_utf8_lossy(&status.stdout), String::from_utf8_lossy(&status.stderr));
+    assert!(!status.status.success(), "{out}");
+    assert!(out.contains("Can't read home config (~/.lotar)"), "{out}");
+    assert!(!out.contains("Parse Error"), "{out}");
+    let task = fs::read_to_string(tasks_dir.join("TST/1.yml")).unwrap();
+    assert!(!task.contains("InProgress"), "{task}");
+
+    let out = format!("{}{}", String::from_utf8_lossy(&validate.stdout), String::from_utf8_lossy(&validate.stderr));
+    assert!(!validate.status.success(), "{out}");
+    assert!(out.contains("Can't read home config (~/.lotar)"), "{out}");
+}
+
 /// DEV-974: a misspelled key in an automation rule said only "data did not match any variant of untagged enum
 /// AutomationRuleSet". Validate now names the key and where it is, in both file forms (`rules:` map and bare list).
 #[test]
