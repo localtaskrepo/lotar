@@ -279,6 +279,7 @@ async fn start_turn(agent: &str, stop: &dyn Fn() -> bool) -> Result<Option<std::
 
 /// `start`, a harnessmux start or resume of `agent`'s session, unless it outlasts [`session_start_limit`] or `stop`
 /// asks to stop first. For an agent that [`starts_one_at_a_time`], the limit counts from when its turn came.
+/// Dropping `start` then ends the agent's process (harnessmux 0.6.1 and later; DEV-1176).
 async fn started<T>(
     agent: &str,
     stop: &dyn Fn() -> bool,
@@ -675,6 +676,31 @@ mod tests {
         let cancelled = block_on(started("claude", &|| true, std::future::pending::<Result<(), OpenSessionError>>()));
         assert!(matches!(cancelled, Err(OpenSessionError::Stopped)));
         assert_eq!(block_on(started("claude", &|| false, async { Ok::<_, OpenSessionError>(7) })).ok(), Some(7));
+    }
+
+    /// DEV-1176: an agent that never answers its start is gone once the job stopped waiting for it, not left running.
+    #[test]
+    fn a_session_start_past_its_limit_ends_the_agent_process() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux"));
+            std::env::set_var("LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS", "1");
+        }
+        let pid_file = dir.path().join("agent.pid");
+        let script = dir.path().join("hung-agent.sh");
+        std::fs::write(&script, format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 600\n", pid_file.display())).expect("script");
+        let detail = AgentProfileDetail { command: Some("/bin/sh".to_string()), args: vec![script.display().to_string()], ..profile("gemini") };
+        let table = with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "gemini", &detail).expect("table");
+        let hung = open_session("lotar-DEV-1176-fix", "gemini", dir.path(), &table, harnessmux::Profile::default(), false, &|| false);
+        assert!(matches!(&hung, Err(OpenSessionError::Other(msg)) if msg.contains("did not start its session within 1s")), "{:?}", hung.err());
+        let pid = std::fs::read_to_string(&pid_file).expect("the agent started").trim().to_string();
+        let running = || std::process::Command::new("kill").args(["-0", &pid]).status().is_ok_and(|status| status.success());
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while running() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert!(!running(), "the agent process {pid} still runs after its start timed out");
     }
 
     /// DEV-969: harnessmux's settle of a T3 Code thread has no time limit, and a job's end work waits on it.

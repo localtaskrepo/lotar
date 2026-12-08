@@ -1,15 +1,50 @@
 title: Release binaries build with --all-features, so they ship the schema variant of custom fields that local tests never run; the feature is otherwise unused
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:23:45.989742+00:00
-modified: 2026-12-08T10:23:47.805029+00:00
+modified: 2026-12-08T11:59:45.653517+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1173
+comments:
+- date: 2026-12-08T11:58:21.316321+00:00
+  author: claude
+  text: |-
+    Removed the `schema` feature and `schemars`: `--all-features` now builds the same code the tests run.
+
+    - 263 `cfg_attr(feature = "schema", ...)` lines, 18 `schemars(skip)` and every JSON twin of the custom-field helpers gone (`types.rs`, `version.rs`, `sync_service/fields.rs`, automation `template.rs`/`automation_matching.rs`, codeowners test).
+    - `CustomFields` stays `BTreeMap<String, serde_yaml_ng::Value>`.
+    - `convert_custom_field_value` was a plain clone without the feature: removed, callers insert the value directly.
+    - Workflows and `package.json` keep `--all-features` (now only `parallel`, already default). Lint no longer compiles a second feature set.
+    - `Cargo.lock`: 27 lines of schemars deps gone. Diff: 21 files, +22 −527.
+  report:
+    commits:
+    - hash: cf089b6df
+      what: remove the schema feature and schemars
+    checks:
+    - command: cargo build --workspace --all-targets --all-features
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -E 'test(/custom_field|custom_value|version|codeowners|sync_service|automation|mcp|rest|api/)'
+      result: passed
+      reason: 644 tests
+    - command: cargo nextest run --run-ignored all -E 'test(/codeowners|sync_service::fields|automation_matching|template/)'
+      result: passed
+      reason: 36 tests, incl. git_required
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30596c867e9c32d764dd0594b1d5a213f0e8986ab518a9a30ae58f4cad370077
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08).
 
@@ -28,6 +63,12 @@ description: |-
   Remove the `schema` feature and the `schemars` dependency with all `cfg_attr`s, keep the YAML `CustomFields`; then `--all-features` builds the same thing as the tests.
 
   Severity: high (shipped code path untested locally). Size: M. Risk: medium (custom field round-trip: run the custom-field tests, REST and MCP).
+
+  ## Done when
+  - [ ] No `schema` feature in any crate and no `schemars` dependency in `Cargo.toml`/`Cargo.lock`; `grep -rn 'feature = "schema"\|schemars' crates Cargo.toml` finds nothing.
+  - [ ] `CustomFields`/`CustomFieldValue` are the YAML types only; each helper (`custom_value_*`, version, sync fields, automation template/matching) has one version.
+  - [ ] `cargo build --all-features` and the default build compile the same code: CI and release workflows and `lint` keep `--all-features` unchanged.
+  - [ ] Custom fields round-trip as before: custom-field, version, sync, automation, codeowners, REST and MCP tests pass; clippy `--all-features` and fmt clean.
 tags:
 - backend
 history:
@@ -36,3 +77,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T11:44:34.333297+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T11:45:33.391871+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30596c867e9c32d764dd0594b1d5a213f0e8986ab518a9a30ae58f4cad370077
+- at: 2026-12-08T11:57:57.634663+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -0 lines
+- at: 2026-12-08T11:59:45.653517+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

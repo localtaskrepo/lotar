@@ -1,11 +1,11 @@
 title: 'A failed session start doesn''t move jobs to the profile''s usage_fallback: 119 Antigravity start failures in 10 hours, and each review asks the owner'
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:22:55.157166+00:00
-modified: 2026-12-08T10:22:56.639310+00:00
+modified: 2026-12-08T12:01:32.823584+00:00
 relationships:
   related:
   - standards:STD-748
@@ -14,6 +14,41 @@ relationships:
   - DEV-1085
   - DEV-1158
   - DEV-1160
+comments:
+- date: 2026-12-08T12:00:32.823499+00:00
+  author: claude
+  text: |-
+    Fixed: a session start that times out now holds its provider on this Mac for 30 minutes, so queued jobs and retries move to their `usage_fallback`, reviews too.
+
+    - `agent_runner.rs`: the start timeout is its own error, `OpenSessionError::StartTimedOut`.
+    - `agent_job_service.rs` `run_session`: on that error it records the failure for the job's provider (only for jobs on this Mac, not on hosts) and notes the hold in the job log. A session that starts clears the record.
+    - `provider_gate.rs`: `record_start_failure`/`clear_start_failure` write `<queue dir>/start-failures/<provider>.json`. `usage_holds` turns each one into a gate hold (`start_failed`) that lasts 30 min. `lotar agent queue` shows it under `provider_holds` with the reason `<provider> didn't start its session: …`.
+    - `provider_fallback`: a review normally keeps its provider through a hold shorter than a day, but a start-failed hold moves it at once. The STD-629 and triage retry rules now land on the fallback instead of asking the owner.
+    - Jobs with no fallback wait out the 30 min. After that the next job tries the provider again, which is the probe.
+    - Tests: new `a_failed_session_start_routes_reviews_to_the_usage_fallback` (the ticket's repro, on the queue); `an_agent_that_never_starts_its_session_fails_its_job` now checks the hold.
+    - Docs: `docs/help/agent.md` (Stalls, Provider usage holds), `docs/help/config-reference.md`.
+    - Left as is: a job already waiting for Antigravity's start lock when the first start times out still tries its own start. The provider gate's 3 slots cap how many jobs can be waiting like that.
+  report:
+    commits:
+    - hash: 7546434c3
+      what: a timed-out session start holds the provider 30 min, so jobs and retries run on usage_fallback
+    checks:
+    - command: cargo nextest run -p lotar-agent (start-failure, usage-hold, fallback, provider_gate, session-start tests)
+      result: passed
+      reason: 35 tests
+    - command: cargo nextest run --workspace an_agent_that_never_starts_its_session_fails_its_job, a_job_cancelled_while_its_session_starts
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28fb7c26cec942af162b0e81c570e8e42454d84a14495e40605dd8c1046a9e7e
 description: |-
   **Found** (standards STD-748): from 2026-12-08 00:03 to 10:10 UTC, 119 antigravity jobs (reviews and triage in standards, qis, gairola, staff and lotar) failed with "did not start its session within 300s". Over the same day only 6 antigravity jobs completed. The cause of the hang is DEV-1167 (a Gatekeeper dialog). Every profile involved has a `usage_fallback` to Codex or Claude, and Claude had capacity (claude and t3 jobs completed all night), yet no job moved to it:
   - A start failure doesn't count as the provider being unavailable. DEV-986 and DEV-1085 fall back only on a usage hold or full slots, so the queue kept routing reviews and triage to antigravity.
@@ -41,3 +76,23 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T11:42:47.183736+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T11:43:34.558217+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28fb7c26cec942af162b0e81c570e8e42454d84a14495e40605dd8c1046a9e7e
+- at: 2026-12-08T12:01:32.823584+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

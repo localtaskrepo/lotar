@@ -1,11 +1,11 @@
 title: 'A session start that times out leaves the agent process running: 78 stuck agy processes on 2026-12-08'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T10:22:35.945309+00:00
-modified: 2026-12-08T10:53:32.658410+00:00
+modified: 2026-12-08T11:55:28.943738+00:00
 relationships:
   related:
   - standards:STD-748
@@ -38,6 +38,18 @@ comments:
       result: not_run
       reason: the merge runs them (DEV-797)
     next: Review, merge; the leak stops on machines once a lotar release with harnessmux 0.6.1 replaces 0.16.11
+- date: 2026-12-08T11:54:50.293395+00:00
+  author: claude
+  text: |-
+    Review: passed. The fix is the harnessmux 0.6.1 bump already on main, and the new test proves the agent process is killed.
+
+    - Work: `4d255660f` (one test plus one doc line in `crates/lotar-agent/src/services/agent_runner.rs`), based on main `8a7959399`. No stray files and no other branch.
+    - Claims checked in the crate sources: harnessmux 0.6.0 `src/session.rs:135` used a plain `tokio::spawn` for the driver, and 0.6.1 `:162` wraps it in `AbortOnDrop`. The ACP child's `ChildGuard` (agent-client-protocol 5.6.1 `src/acp_agent.rs:359-378`) puts the agent in its own process group and SIGKILLs that group on drop. A stop also drops the start future, so it takes the same path.
+    - `Cargo.toml` already requires `harnessmux = "0.6.1"` on main (`02ec75625`).
+    - Reran: `npm ci` passed, `cargo nextest run -p lotar-agent agent_runner` passed (15/15), `cargo clippy -p lotar-agent --all-targets -D warnings` passed, `rustfmt --check` on the file passed.
+    - Test failed before the fix: with harnessmux pinned to `=0.6.0`, the new test fails with "the agent process 31522 still runs after its start timed out". I put `Cargo.toml` and `Cargo.lock` back afterwards and killed the leaked process.
+    - Note: the test gives the fake agent 1s to write its pid. On a heavily loaded machine it could fail at "the agent started". If that happens, it joins the `wall-clock` group per AGENTS.md. I filed no ticket for it.
+    - The installed workers still run 0.16.11 (harnessmux 0.6.0), so they keep leaking until the next release is installed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87416dbfc45a744de63637266f73b2589a578a5f73f70d3e35997dbb3661eee3
 description: |-
@@ -92,4 +104,22 @@ history:
   changes:
   - field: tags
     old: health, agent-jobs
+    new: health, agent-jobs, review-start-retried
+- at: 2026-12-08T11:54:56.335269+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agent-jobs, review-start-retried
+    new: health, agent-jobs, review-start-retried, review-passed
+- at: 2026-12-08T11:55:28.943738+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, agent-jobs, review-start-retried, review-passed
     new: health, agent-jobs, review-start-retried
