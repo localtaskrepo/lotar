@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-08T21:45:31.283494+00:00
+modified: 2026-12-08T23:15:50.699624+00:00
 relationships:
   related:
   - DEV-1175
@@ -90,6 +90,63 @@ comments:
     - Reran: `npm ci` ok. `node --test scripts/tests/check-lock.test.mjs` passed 15/15. `cargo nextest run -p lotar-agent check_lock` passed 23/23. Prettier, `rustfmt --check` and oxlint are clean on the changed files.
     - With `tree.compiling ||` removed from `scripts/check-lock.mjs:124`, the sccache test fails: "Ended this run after 5 s … LOTAR_CHECK_LOCK_STALL: 3 s" at load ~63. File restored, tree clean.
     - No new findings, no tickets filed.
+- date: 2026-12-08T23:03:01.968463+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/48169726239 failed on `0cc82899e7d0`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 48169726239 --log-failed`):\n```\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2331701Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `File`^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2333163Z   ^[[1m^[[96m--> ^[[0mcrates\\lotar-core\\src\\storage\\transaction.rs:33:21\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2333865Z    ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2334612Z ^[[1m^[[96m33^[[0m ^[[1m^[[96m|^[[0m use std::fs::{self, File};\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2335272Z    ^[[1m^[[96m|^[[0m                     ^[[1m^[[93m^^^^^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2335753Z    ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2336530Z    ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2337183Z \nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2414770Z ^[[1m^[[93mwarning^[[0m: `lotar-core` (lib) generated 1 warning (run `cargo fix --lib -p lotar-core` to apply 1 suggestion)\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.2427744Z ^[[1m^[[92m    Checking^[[0m lotar-tasks v0.16.12 (D:\\a\\lotar\\lotar\\crates\\lotar-tasks)\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:30.5508445Z ^[[1m^[[92m    Checking^[[0m lotar-agent v0.16.12 (D:\\a\\lotar\\lotar\\crates\\lotar-agent)\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:31.9900948Z ^[[1m^[[91merror[E0433]^[[0m^[[1m^[[97m: cannot find `unix` in `os`^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.0058207Z     ^[[1m^[[96m--> ^[[0mcrates\\lotar-agent\\src\\services\\agent_job_service\\check_lock.rs:1115:18\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.0264739Z      ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.0346128Z ^[[1m^[[96m1115^[[0m ^[[1m^[[96m|^[[0m         std::os::unix::fs::symlink(\"/bin/sleep\", &client).expect(\"a client named sccache\");\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.0382420Z      ^[[1m^[[96m|^[[0m                  ^[[1m^[[91m^^^^^[[0m ^[[1m^[[91mcould not find `unix` in `os`^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.0572508Z      ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.0592536Z ^[[1m^[[92mnote^[[0m: found an item that was configured out\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.0680149Z     ^[[1m^[[96m--> ^[[0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\\src\\os\\mod.rs:49:4\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.0707017Z      ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.0909371Z      ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: the item is gated behind the `unix` feature\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.1008688Z \nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.2663891Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `DEFAULT_LOGS_DIR`^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.2665145Z    ^[[1m^[[96m--> ^[[0mcrates\\lotar-agent\\src\\services\\agent_job_service\\kept.rs:361:46\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.2841054Z     ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.2859951Z ^[[1m^[[96m361^[[0m ^[[1m^[[96m|^[[0m     use crate::services::agent_log_service::{DEFAULT_LOGS_DIR, JobLogHeader, JobStatusLine};\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.2998107Z     ^[[1m^[[96m|^[[0m                                              ^[[1m^[[93m^^^^^^^^^^^^^^^^^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.3157321Z     ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.3196458Z     ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.3316249Z \nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.3336022Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `super::*`^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.3497492Z     ^[[1m^[[96m--> ^[[0mcrates\\lotar-agent\\src\\services\\agent_job_service\\merge.rs:1220:9\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.3523143Z      ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.3633965Z ^[[1m^[[96m1220^[[0m ^[[1m^[[96m|^[[0m     use super::*;\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.3673039Z      ^[[1m^[[96m|^[[0m         ^[[1m^[[93m^^^^^^^^^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:32.3830592Z \nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1664281Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: constant `TERMINATE_GRACE` is never used^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1665957Z     ^[[1m^[[96m--> ^[[0mcrates\\lotar-agent\\src\\services\\agent_job_service.rs:1731:7\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1666870Z      ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1667981Z ^[[1m^[[96m1731^[[0m ^[[1m^[[96m|^[[0m const TERMINATE_GRACE: Duration = Duration::from_secs(5);\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1668909Z      ^[[1m^[[96m|^[[0m       ^[[1m^[[93m^^^^^^^^^^^^^^^^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1669554Z      ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1670434Z      ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1671503Z \nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1732957Z ^[[1m^[[93mwarning^[[0m: `lotar-agent` (lib) generated 1 warning\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:40.1734075Z ^[[1m^[[92m    Checking^[[0m lotar-lib v0.16.12 (D:\\a\\lotar\\lotar\\crates\\lotar-lib)\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:42.2952548Z ^[[1m^[[97mFor more information about this error, try `rustc --explain E0433`.^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:42.3329378Z ^[[1m^[[93mwarning^[[0m: `lotar-agent` (lib test) generated 2 warnings\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:42.3330567Z ^[[1m^[[91merror^[[0m: could not compile `lotar-agent` (lib test) due to 1 previous error; 2 warnings emitted\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:42.3331263Z ^[[1m^[[93mwarning^[[0m: build failed, waiting for other jobs to finish...\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4311154Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused dependency `libc`^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4311731Z   ^[[1m^[[96m--> ^[[0mcrates\\lotar-core\\Cargo.toml:32:1\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4312105Z    ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4312443Z ^[[1m^[[96m32^[[0m ^[[1m^[[96m|^[[0m libc.workspace = true\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4312819Z    ^[[1m^[[96m|^[[0m ^[[1m^[[93m^^^^^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4313111Z    ^[[1m^[[96m|^[[0m\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4313699Z    ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `cargo::unused_dependencies` is set to `warn` by default\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4314280Z ^[[1m^[[96mhelp^[[0m: consider removing the dependency on `libc`\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4314796Z ^[[1m^[[93mwarning^[[0m: `lotar-core` (manifest) generated 1 warning\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-08T22:12:51.4948956Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebased `agent/DEV-1189` onto `main` (`8d79b2fe7167`): `0cc82899e7d0`\n- Waited 50 min after CI for the other merge job to land or hand off"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48169726239'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48169726239'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48169726239'
+    next: The merge agent takes over in a new session
+- date: 2026-12-08T23:15:34.656726+00:00
+  author: claude
+  text: |-
+    Merge stopped: the new JS sccache test fails on CI's ubuntu-26.04 runner. Not landed.
+
+    - Fixed in the merge: Windows compile error. The Rust test `a_check_that_waits_on_the_compile_cache_runs_to_its_end` used `std::os::unix::fs::symlink` without a gate. It is now `#[cfg(unix)]`, and Windows passes.
+    - Rebased onto main `05d359c33`. `docs/help/agent.md` conflicted on one line: main added the signal sentence (DEV-1188) and this branch added the sccache parenthetical. I kept both. HEAD is now `5ee81bb15`, and `npm ci` passed.
+    - Still failing, CI run https://github.com/localtaskrepo/lotar/actions/runs/48182873309: `scripts/tests/check-lock.test.mjs:431` ends with "Ended this run after 3 s … LOTAR_CHECK_LOCK_STALL: 3 s".
+    - Likely cause, not proven: ubuntu-26.04 ships uutils coreutils, where `/bin/sleep` is one multicall binary that picks the tool from argv[0]. Started through a link named `sccache`, it probably exits at once, so no `sccache` process stays in the tree.
+    - The Rust test probably passes on Linux without testing anything: its client exits at once, then the script exits 5 as the test expects.
+    - Possible fix: start the client through something that ignores argv[0] and keeps the name `sccache` in `ps`/sysinfo on macOS and Linux. One option is a link to `process.execPath` (node) running a timer. The fix needs a CI run on ubuntu-26.04.
+    - The temporary branch `merge/DEV-1189` is deleted. Nothing pushed, the main checkout is untouched.
+  report:
+    commits:
+    - hash: 5ee81bb15
+      what: 'rebased onto main 05d359c33; test gated #[cfg(unix)]; docs/help/agent.md conflict merged'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48182873309 (Rust Quality, Windows, workflow lint green)
+    - command: npm run -s test:agent
+      result: failed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48182873309, UI Unit Tests > check-lock unit tests, the new sccache test
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48182873309
+    next: 'Fix agent: make the sccache client in both tests independent of argv[0], verify on ubuntu-26.04 CI'
+- date: 2026-12-08T23:15:35.465720+00:00
+  author: claude
+  text: |-
+    The new sccache test fails on CI's ubuntu-26.04 (uutils sleep ignores a link named sccache). Send it back to a fix agent?
+
+    Options:
+    - fix: Back to a fix agent with this diagnosis (recommended)
+    - owner: You fix it yourself
+  question:
+    options:
+    - key: fix
+      label: Back to a fix agent with this diagnosis
+    - key: owner
+      label: You fix it yourself
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -117,7 +174,6 @@ description: |-
 tags:
 - backend
 - agent
-- review-returned
 history:
 - at: 2026-12-08T10:25:14.918421+00:00
   actor: claude
@@ -217,3 +273,24 @@ history:
   - field: tags
     old: backend, agent, review-returned, review-passed
     new: backend, agent, review-returned
+- at: 2026-12-08T23:15:50.188803+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, live-pending
+- at: 2026-12-08T23:15:50.436532+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-08T23:15:50.699624+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent

@@ -1,16 +1,19 @@
 title: Merge push hands off on any untracked file in the main checkout, and the unpushed commit then blocks every later merge's push
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:28.086498+00:00
-modified: 2026-12-08T22:24:36.725103+00:00
+modified: 2026-12-08T23:12:44.229365+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1194
   - DEV-1191
+  - DEV-1177
+  - DEV-1188
+  - DEV-1197
+  - DEV-1234
 comments:
 - date: 2026-12-08T18:10:17.553030+00:00
   author: automation
@@ -106,9 +109,47 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1199` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`; lotar aborted the rebase, `agent/DEV-1199` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-08T23:02:52.538954+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `05d359c33` is on `main` and `origin/main`.
+
+    - **Conflict resolved:** DEV-1191 split `agent_job_service.rs` into modules. I kept main's split and put the fix's hunks where the code now lives: the new `lotar_merge` parameter and fallback call in `finalize.rs`, and `None` added to the 11 test calls in `tests/jobs.rs`. Diff size is unchanged (+203/−22). Before continuing, 112 targeted merge tests and clippy passed.
+    - **Checks:** All passed on GitHub Actions for `53f9fcfc0`: lint, Rust tests, and smoke (https://github.com/localtaskrepo/lotar/actions/runs/48180925567). Main moved twice (DEV-1197, DEV-1188), so I rebased and re-ran CI each time. Earlier green runs: `48176938010`, `48178462588`. Branch `merge/DEV-1199` deleted.
+    - **`npm ci`:** ran in the worktree, passed.
+    - **`.tasks`:** pending ticket changes in the main checkout (DEV-1177, 1188, 1191, 1195, 1233, new 1241) amended into the merge commit, which became `05d359c33`.
+    - **Trust:** no rules or config changed, so `lotar trust` wasn't needed.
+    - **Push:** no tracked changes in the main checkout, and the merge commit was the only unpushed one: pushed `1ac8f0e7a..05d359c33`.
+    - **Finding check:** not a health ticket; none to run.
+  report:
+    commits:
+    - hash: 05d359c33
+      what: DEV-1199 fix, rebased onto main's DEV-1191 module split; merged and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48180925567 on 53f9fcfc0
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48180925567 on 53f9fcfc0
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48180925567 on 53f9fcfc0
+- date: 2026-12-08T23:12:21.819185+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 05d359c33c12584e65151844ae53dccdc78a1aee
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9f0d17f59b3ba5873520587e8d90f4312e71d5e838dcc0755a35c1bfc6492aa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ea7ac47b0898fbf4defdd500e779a60013ecbfaed82a3eb389a76c7068fc1cb
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: high. Matches the 2026-12-07 standards outage (STD-705: untracked b1-b6.png stalled 33 merges). Code path **verified by reading**; not run.
 
@@ -138,7 +179,6 @@ description: |-
 tags:
 - backend
 - agent
-- fix-retried
 history:
 - at: 2026-12-08T10:25:29.287608+00:00
   actor: claude
@@ -212,3 +252,41 @@ history:
   - field: tags
     old: backend, agent, fix-retried, review-passed
     new: backend, agent, fix-retried
+- at: 2026-12-08T23:02:53.182764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1177","DEV-1188","DEV-1197"]}'
+- at: 2026-12-08T23:03:01.877073+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, fix-retried
+    new: backend, agent, live-pending
+- at: 2026-12-08T23:12:17.327434+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-08T23:12:22.181836+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-08T23:12:25.332332+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-08T23:12:29.392721+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T23:12:44.229365+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

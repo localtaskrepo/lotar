@@ -1,11 +1,10 @@
 title: A job's runner or a check-lock check keeps running when the lotar process that owns it dies or times out
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:12.591453+00:00
-modified: 2026-12-08T22:58:05.515729+00:00
+modified: 2026-12-08T23:03:01.714561+00:00
 relationships:
   related:
   - DEV-1175
@@ -17,6 +16,8 @@ relationships:
   - DEV-1177
   - DEV-1191
   - DEV-1241
+  - DEV-1234
+  - DEV-1199
 comments:
 - date: 2026-12-08T16:33:32.859238+00:00
   author: claude
@@ -91,8 +92,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48179122184 on 2ed2dabe7 (Smoke Tests)
+- date: 2026-12-08T23:02:45.952127+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 1ac8f0e7aecb8043cef5afff4817fd3cf26aaef9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78a5559a78a5780328c6fade9439eebe5775d474db68366ef7edba9ff3a0a73b
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: high. Not verified by a run (read from the code).
 
@@ -124,7 +137,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T10:25:13.607511+00:00
   actor: claude
@@ -222,3 +234,35 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1241"]}'
+- at: 2026-12-08T23:02:33.069472+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-08T23:02:46.809876+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-08T23:02:48.446918+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-08T23:02:50.455092+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T23:02:53.181959+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1199"]}'
+- at: 2026-12-08T23:03:01.714561+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

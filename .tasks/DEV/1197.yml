@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-08T10:25:24.197029+00:00
-modified: 2026-12-08T22:40:08.502464+00:00
+modified: 2026-12-08T23:02:53.182305+00:00
 relationships:
   related:
   - DEV-1175
@@ -15,6 +15,7 @@ relationships:
   - DEV-1238
   - DEV-1191
   - DEV-1234
+  - DEV-1199
 comments:
 - date: 2026-12-08T16:26:09.054122+00:00
   author: claude
@@ -345,3 +346,8 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-08T23:02:53.182305+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1199"]}'

@@ -51,7 +51,7 @@ comments:
   author: claude
   text: |-
     Owner 2026-12-02 ~13:15 PST, to the chief of staff:
-    > let's separate what's lotar functionality and what's sepcific to the swarm and and make sure that one can support the other. In the end we want to allow users to switch out components as needed. And don't forget, Daniela will soon start testing some of this stuff too and then we will have to see how well it works for her.
+    > let's separate what's lotar functionality and what's sepcific to the swarm and and make sure that one can support the other. In the end we want to allow users to switch out components as needed. And don't forget, a second user will soon start testing some of this stuff too and then we will have to see how well it works for them.
 
     What this means for DEV-997:
     - Build it generic. The setting, the routing and the job and queue view take any folders. They name no repo, role, agent name or host of the owner's.
