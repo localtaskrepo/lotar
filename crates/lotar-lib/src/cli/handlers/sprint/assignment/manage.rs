@@ -24,7 +24,7 @@ pub(crate) fn handle_add(add_args: &SprintAddArgs, tasks_root: &Path, renderer: 
 
     let cleanup_summary = context.reconcile_missing(add_args.cleanup_missing, renderer, "assigning sprint memberships")?;
 
-    let (explicit, mut tasks) = split_assignment_inputs(&context.storage, &context.records, &add_args.sprint, &add_args.items)?;
+    let (explicit, mut tasks) = split_assignment_inputs(&context.records, &add_args.sprint, &add_args.items)?;
 
     tasks.extend(select_task_ids(&add_args.select, &context.storage, &resolver, &resolved_config)?);
 
@@ -85,7 +85,7 @@ pub(crate) fn handle_move(move_args: &SprintMoveArgs, tasks_root: &Path, rendere
 
     let cleanup_summary = context.reconcile_missing(move_args.cleanup_missing, renderer, "moving sprint memberships")?;
 
-    let (explicit, mut tasks) = split_assignment_inputs(&context.storage, &context.records, &move_args.sprint, &move_args.items)?;
+    let (explicit, mut tasks) = split_assignment_inputs(&context.records, &move_args.sprint, &move_args.items)?;
 
     tasks.extend(select_task_ids(&move_args.select, &context.storage, &resolver, &resolved_config)?);
 
@@ -140,7 +140,7 @@ pub(crate) fn handle_remove(remove_args: &SprintRemoveArgs, tasks_root: &Path, r
 
     let cleanup_summary = context.reconcile_missing(remove_args.cleanup_missing, renderer, "removing sprint memberships")?;
 
-    let (explicit, mut tasks) = split_assignment_inputs(&context.storage, &context.records, &remove_args.sprint, &remove_args.items)?;
+    let (explicit, mut tasks) = split_assignment_inputs(&context.records, &remove_args.sprint, &remove_args.items)?;
 
     tasks.extend(select_task_ids(&remove_args.select, &context.storage, &resolver, &resolved_config)?);
 
@@ -186,12 +186,7 @@ pub(crate) fn handle_remove(remove_args: &SprintRemoveArgs, tasks_root: &Path, r
     Ok(())
 }
 
-fn split_assignment_inputs(
-    storage: &Storage,
-    records: &[SprintRecord],
-    explicit: &Option<String>,
-    items: &[String],
-) -> Result<(Option<String>, Vec<String>), String> {
+fn split_assignment_inputs(records: &[SprintRecord], explicit: &Option<String>, items: &[String]) -> Result<(Option<String>, Vec<String>), String> {
     if items.is_empty() {
         return Ok((explicit.clone(), Vec::new()));
     }
@@ -205,7 +200,7 @@ fn split_assignment_inputs(
     }
 
     let first = items[0].trim();
-    if sprint_assignment::likely_sprint_reference(storage, records, first) {
+    if sprint_assignment::likely_sprint_reference(records, first) {
         let remaining = items[1..].to_vec();
         if remaining.is_empty() {
             Err("Provide at least one task identifier after the sprint reference.".to_string())

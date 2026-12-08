@@ -403,9 +403,9 @@ pub fn resolve_default_sprint(records: &[SprintRecord]) -> Result<u32, String> {
     let active = active_sprint_ids(records);
 
     match active.len() {
-        0 => Err("No active sprint found. Specify a sprint identifier with --sprint or prefix the command with the sprint number.".to_string()),
+        0 => Err("No active sprint found. Pass the sprint with --sprint <id>.".to_string()),
         1 => Ok(active[0]),
-        _ => Err("Multiple active sprints detected. Specify a sprint identifier with --sprint or prefix the command with the sprint number.".to_string()),
+        _ => Err("Multiple active sprints detected. Pass the sprint with --sprint <id>.".to_string()),
     }
 }
 
@@ -464,27 +464,17 @@ pub fn resolve_task_identifier(storage: &Storage, raw: &str) -> Result<String, S
     }
 }
 
-pub fn likely_sprint_reference(storage: &Storage, records: &[SprintRecord], token: &str) -> bool {
+/// Whether a leading positional token, followed by task tokens, names the
+/// sprint: a keyword, `#N` always, or a bare `N` when sprint #N exists. A
+/// sprint wins over a task with the same number (DEV-1221).
+pub fn likely_sprint_reference(records: &[SprintRecord], token: &str) -> bool {
     let trimmed = token.trim();
-    if trimmed.is_empty() {
-        return false;
-    }
-
     let lowered = trimmed.to_ascii_lowercase();
     if matches!(lowered.as_str(), "next" | "previous" | "prev" | "active") {
         return true;
     }
-
-    let normalized = trimmed.strip_prefix('#').unwrap_or(trimmed);
-
-    if normalized.chars().all(|c| c.is_ascii_digit()) {
-        if storage.find_task_by_numeric_id(normalized).is_some() {
-            return false;
-        }
-        if let Ok(id) = normalized.parse::<u32>() {
-            return records.iter().any(|record| record.id == id);
-        }
+    if trimmed.strip_prefix('#').is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit())) {
+        return true;
     }
-
-    false
+    trimmed.parse::<u32>().is_ok_and(|id| records.iter().any(|record| record.id == id))
 }

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T14:06:04.976299+00:00
-modified: 2026-12-08T16:32:24.236128+00:00
+modified: 2026-12-08T23:18:01.900679+00:00
 comments:
 - date: 2026-12-08T16:04:53.588527+00:00
   author: claude
@@ -30,6 +30,39 @@ comments:
     Review: passed by the docs-only check, no review agent (STD-707): the merge's checks are the gate
 
     - `.tasks/DEV/997.yml`
+- date: 2026-12-08T23:18:00.125544+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1227` is in `main`.
+
+    - Rebased `agent/DEV-1227` onto `main` (`1ac8f0e7aecb`): `dae35dcd51bb`
+    - Waited 8 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `dae35dcd51bb`: https://github.com/localtaskrepo/lotar/actions/runs/48182406886
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1227` onto `main` (`05d359c33c12`): `1170932105cd`
+    - The CI run passed on `dae35dcd51bb`, and the rebase onto `main` was clean: `1170932105cd` landed without a new run
+    - Fast-forwarded `main` to `1170932105cd`
+    - Amended the pending `.tasks` changes into the merged commit: `31000bbd9ba3`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[privacy:.tasks/DEV/997.yml]`
+  report:
+    commits:
+    - hash: 05d359c33
+      what: DEV-1199 Merge push hands off on any untracked file in the main checkout, and the unpushed commit then blocks every later merge's push
+    - hash: 31000bbd9
+      what: DEV-1227 Personal data in .tasks/DEV/997.yml
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48182406886, on `dae35dcd51bb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48182406886, on `dae35dcd51bb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48182406886, on `dae35dcd51bb` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b1c64c025921f4f37ed18a2aed6111245c6abe0a8509d6e09c5978d8357364d
 description: |-
@@ -41,6 +74,7 @@ description: |-
 tags:
 - health
 - small-diff
+- live-pending
 custom_fields:
   finding: privacy:.tasks/DEV/997.yml
 history:
@@ -93,3 +127,9 @@ history:
   - field: tags
     old: health, docs-only, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-08T23:18:01.900679+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending

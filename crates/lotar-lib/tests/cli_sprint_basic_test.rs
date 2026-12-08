@@ -916,6 +916,35 @@ fn sprint_add_assigns_tasks_to_sprint() {
 }
 
 #[test]
+fn leading_sprint_reference_wins_over_task_with_same_number() {
+    // DEV-1221: a leading `#1` or `1` was read as task 1 once task 1 existed,
+    // so the positional sprint shortcut never worked in a real project.
+    let fixtures = common::TestFixtures::new();
+    let mut storage = Storage::new(&fixtures.tasks_root.clone());
+    let sprint = Sprint { plan: Some(SprintPlan { label: Some("First".to_string()), ..SprintPlan::default() }), ..Sprint::default() };
+    SprintService::create(&mut storage, sprint, None).expect("create sprint");
+    let mut ids = Vec::new();
+    for title in ["One", "Two", "Three"] {
+        let task = Task::new(fixtures.tasks_root.clone(), title.to_string(), Priority::from("Medium"));
+        ids.push(storage.add(&task, "TEST", Some("Test Project")).unwrap());
+    }
+    drop(storage);
+
+    common::cargo_bin_in(&fixtures).args(["sprint", "add", "#1", "1"]).assert().success().stdout(predicate::str::contains("Attached sprint #1 (First)"));
+    common::cargo_bin_in(&fixtures).args(["sprint", "add", "1", "2"]).assert().success().stdout(predicate::str::contains("Attached sprint #1 (First)"));
+    assert_eq!(sprint_task_ids(&Storage::new(&fixtures.tasks_root), 1), vec![ids[0].clone(), ids[1].clone()]);
+
+    // `#N` is always a sprint: an unknown one is a sprint error, not a task.
+    common::cargo_bin_in(&fixtures).args(["sprint", "add", "#9", "3"]).assert().failure().stderr(predicate::str::contains("Sprint #9 not found"));
+    // A bare number without such a sprint stays a task; the error names --sprint.
+    common::cargo_bin_in(&fixtures)
+        .args(["sprint", "add", "3", "2"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("No active sprint found. Pass the sprint with --sprint <id>"));
+}
+
+#[test]
 fn global_project_flag_does_not_select_every_task() {
     // DEV-260: `-p X` used to fill --select-project (same clap id), so
     // `lotar -p X sprint add|remove <id>` changed every task in X.
