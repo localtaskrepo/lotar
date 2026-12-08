@@ -14,6 +14,7 @@ pub mod automation_service;
 pub mod automation_validation;
 pub mod disk_gate;
 pub mod instance;
+pub mod load_supervisor;
 pub mod memory_gate;
 pub mod provider_gate;
 pub mod provider_usage;

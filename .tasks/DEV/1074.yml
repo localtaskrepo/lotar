@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T17:47:58.563314+00:00
-modified: 2026-12-08T23:22:08.340496+00:00
+modified: 2026-12-08T23:36:43.862525+00:00
 relationships:
   related:
   - DEV-1175
@@ -93,12 +93,39 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48172483484'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T23:36:36.873727+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `5e104a19f` on main
+
+    - Rebase onto `c4ddf4842` (DEV-1186) conflicted in 2 files, resolved keeping both:
+      - `agent_queue_service.rs`: a worker that fails doesn't start the next one (DEV-1074), unless the queue file is unreadable: then DEV-1186's one delayed retry still runs.
+      - `docs/help/agent.md`: DEV-1074's `stopped` text plus DEV-1186's `resume`/`serve` every 30 s text; added `lotar serve` to what starts the next worker.
+    - `npm ci` ok; targeted: `cargo nextest run -p lotar-agent agent_queue_service` (75 passed), `-p lotar-lib --test integration dev1074 dev1186 queue worker` (57 passed).
+    - CI on `28f7b08ab` passed (lint, test:agent, smoke): https://github.com/localtaskrepo/lotar/actions/runs/48186742677; `merge/DEV-1074` deleted.
+    - `.tasks` changes amended into the merge commit; no rules or config changed, so no `lotar trust` needed.
+  report:
+    commits:
+    - hash: 5e104a19f
+      what: DEV-1074 merged onto main after DEV-1186, pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48186742677 on 28f7b08ab (same tree as 5e104a19f apart from .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48186742677
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48186742677
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a5616377818117074559846fe0fea918650e9ee788e0ffcabace535713e1aad
 description: |-
   Found 2026-12-05 by the chief of staff (STD-555). A global agents.yml with `host: dyson` on an antigravity profile (review-gemini) made every `lotar agent worker` exit within a second with `Validation error: Invalid configuration policy: agents.review-gemini.host: only t3, claude and codex profiles run on a host, this one runs antigravity`. The worker is spawned with stderr to /dev/null, so nothing showed it: `lotar agent queue` kept saying `Worker: active` and every entry `starting with the worker's next round` while the servers respawned a worker every few seconds for ~25 minutes; no job started in any tasks folder. `lotar config validate` reported the config as valid at that point (to check: it may not run the policy check).
 
   Done when: (1) a worker that can't load its config records why where `lotar agent queue`, the Agents page and the status feed show it, and the queue says the worker isn't running; (2) `lotar config validate` reports the same policy error; (3) a test covers both.
+tags:
+- live-pending
 history:
 - at: 2026-12-05T17:48:03.676330+00:00
   actor: claude
@@ -173,3 +200,9 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-08T23:36:43.862525+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

@@ -45,12 +45,14 @@ pub struct MemoryReading {
     /// Free memory in percent of RAM (`kern.memorystatus_level`,
     /// `MemAvailable`); `None` where unknown.
     pub free_percent: Option<u8>,
-    /// The 5-minute load average and the CPU cores; `None` where unknown.
+    /// The load averages and the CPU cores; `None` where unknown.
     pub load: Option<Load>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Load {
+    /// What the load supervisor reads (DEV-1233).
+    pub one_minute: f64,
     pub five_minutes: f64,
     pub cores: usize,
 }
@@ -422,10 +424,26 @@ fn load(path: &Path) -> GateState {
     std::fs::read_to_string(path).ok().and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default()
 }
 
+/// The load averages, the limit `max_load_per_core` sets on them, and the
+/// memory gate's hold, for the load supervisor (DEV-1233). `None` with the
+/// gate off, the load reading off or a load that can't be read.
+pub(crate) fn load_now(tasks_dir: &Path) -> Option<(Load, f64, Option<MemoryHold>)> {
+    let config = gate_config(tasks_dir);
+    if !config.is_enabled() || config.max_load_per_core == 0 {
+        return None;
+    }
+    // Unit tests never read this machine's load: their slots would follow it.
+    if cfg!(test) && std::env::var_os("LOTAR_MEMORY_READING").is_none() {
+        return None;
+    }
+    let load = read_memory(&config).ok()?.load.filter(|load| load.cores > 0)?;
+    Some((load, f64::from(config.max_load_per_core) * load.cores as f64, check(tasks_dir)))
+}
+
 /// `LOTAR_MEMORY_READING` replaces the system's reading, for tests:
-/// `normal`, or `pressure=warn,swap=9.5/10,free=12,load=60/14` (swap in
-/// GB, free memory in percent, the 5-minute load average on cores; without
-/// `free` or `load` it is unknown).
+/// `normal`, or `pressure=warn,swap=9.5/10,free=12,load=60/14,load1=80`
+/// (swap in GB, free memory in percent, the 5-minute load average on cores,
+/// the 1-minute one, else the same; without `free` or `load` it is unknown).
 fn read_memory(config: &AgentMemoryGateConfig) -> Result<MemoryReading, String> {
     if let Ok(fake) = std::env::var("LOTAR_MEMORY_READING") {
         return parse_fake(&fake);
@@ -442,7 +460,7 @@ fn with_load(mut reading: MemoryReading, config: &AgentMemoryGateConfig, read_lo
     reading
 }
 
-/// The 5-minute load average (`sysctl -n vm.loadavg` on macOS,
+/// The 1- and 5-minute load averages (`sysctl -n vm.loadavg` on macOS,
 /// `/proc/loadavg` on Linux) and the cores; a load that can't be read holds nothing.
 fn read_load() -> Option<Load> {
     #[cfg(target_os = "macos")]
@@ -457,13 +475,15 @@ fn read_load() -> Option<Load> {
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let raw = String::new();
     let cores = std::thread::available_parallelism().ok()?.get();
-    Some(Load { five_minutes: parse_loadavg(&raw)?, cores })
+    let (one_minute, five_minutes) = parse_loadavg(&raw)?;
+    Some(Load { one_minute, five_minutes, cores })
 }
 
-/// The 5-minute average of `{ 34.55 45.03 61.01 }` (macOS) or
+/// The 1- and 5-minute averages of `{ 34.55 45.03 61.01 }` (macOS) or
 /// `34.55 45.03 61.01 3/1200 4242` (Linux).
-fn parse_loadavg(raw: &str) -> Option<f64> {
-    raw.split_whitespace().filter(|part| *part != "{").nth(1)?.parse::<f64>().ok().filter(|load| load.is_finite() && *load >= 0.0)
+fn parse_loadavg(raw: &str) -> Option<(f64, f64)> {
+    let mut averages = raw.split_whitespace().filter(|part| *part != "{").map(|part| part.parse::<f64>().ok().filter(|load| load.is_finite() && *load >= 0.0));
+    Some((averages.next()??, averages.next()??))
 }
 
 #[cfg(target_os = "macos")]
@@ -549,6 +569,7 @@ fn parse_meminfo(meminfo: &str) -> Result<MemoryReading, String> {
 
 fn parse_fake(raw: &str) -> Result<MemoryReading, String> {
     let mut reading = MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: None, load: None };
+    let mut one_minute = None;
     for part in raw.split(',').map(str::trim).filter(|part| !part.is_empty() && *part != "normal") {
         match part.split_once('=') {
             Some(("pressure", "normal")) => reading.pressure = Some(Pressure::Normal),
@@ -570,12 +591,20 @@ fn parse_fake(raw: &str) -> Result<MemoryReading, String> {
             }
             Some(("load", load)) => {
                 let parsed = load.split_once('/').and_then(|(average, cores)| {
-                    Some(Load { five_minutes: average.trim().parse::<f64>().ok().filter(|load| *load >= 0.0)?, cores: cores.trim().parse::<usize>().ok()? })
+                    let five_minutes = average.trim().parse::<f64>().ok().filter(|load| *load >= 0.0)?;
+                    Some(Load { one_minute: five_minutes, five_minutes, cores: cores.trim().parse::<usize>().ok()? })
                 });
                 reading.load = Some(parsed.ok_or_else(|| format!("LOTAR_MEMORY_READING: bad load '{load}'"))?);
             }
+            Some(("load1", load)) => {
+                one_minute =
+                    Some(load.trim().parse::<f64>().ok().filter(|load| *load >= 0.0).ok_or_else(|| format!("LOTAR_MEMORY_READING: bad load1 '{load}'"))?);
+            }
             _ => return Err(format!("LOTAR_MEMORY_READING: unknown reading '{part}'")),
         }
+    }
+    if let (Some(load), Some(one_minute)) = (reading.load.as_mut(), one_minute) {
+        load.one_minute = one_minute;
     }
     Ok(reading)
 }
@@ -661,14 +690,14 @@ mod tests {
         let skipped = with_load(reading("pressure=warn").unwrap(), &off, || panic!("max_load_per_core 0 must not read the load"));
         assert_eq!(skipped.load, None);
         assert_eq!(hold_of(&decide(&GateState::default(), Ok(skipped), at(0), &off)).unwrap().reason, "macOS reports memory pressure warn");
-        let read = with_load(reading("normal").unwrap(), &config(), || Some(Load { five_minutes: 92.4, cores: 14 }));
-        assert_eq!(read.load, Some(Load { five_minutes: 92.4, cores: 14 }));
+        let read = with_load(reading("normal").unwrap(), &config(), || Some(Load { one_minute: 99.0, five_minutes: 92.4, cores: 14 }));
+        assert_eq!(read.load, Some(Load { one_minute: 99.0, five_minutes: 92.4, cores: 14 }));
     }
 
     #[test]
     fn parses_load_averages() {
-        assert_eq!(parse_loadavg("{ 34.55 45.03 61.01 }\n"), Some(45.03));
-        assert_eq!(parse_loadavg("34.55 45.03 61.01 3/1200 4242\n"), Some(45.03));
+        assert_eq!(parse_loadavg("{ 34.55 45.03 61.01 }\n"), Some((34.55, 45.03)));
+        assert_eq!(parse_loadavg("34.55 45.03 61.01 3/1200 4242\n"), Some((34.55, 45.03)));
         assert_eq!(parse_loadavg("{ 1.0 }"), None);
         assert_eq!(parse_loadavg(""), None);
     }

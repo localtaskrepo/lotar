@@ -1,11 +1,11 @@
 title: 'Disk gate cleanup leaves build_root folders of removed worktrees: 47 GB in staff''s STAF-83 and STAF-108'
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T21:36:48.510454+00:00
-modified: 2026-12-08T23:36:16.564345+00:00
+modified: 2026-12-08T23:36:30.192202+00:00
 comments:
 - date: 2026-12-08T23:36:16.564345+00:00
   author: claude
@@ -60,3 +60,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc31fa9dc17ca93ee5f5ec594640e822a1f92e2b2b349ffedd92156c4a9ed699
+- at: 2026-12-08T23:36:30.192202+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

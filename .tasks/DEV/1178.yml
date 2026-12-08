@@ -5,13 +5,45 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:23:14.770016+00:00
-modified: 2026-12-08T23:31:16.174237+00:00
+modified: 2026-12-08T23:36:32.535834+00:00
 relationships:
   related:
   - standards:STD-748
   - DEV-593
   - DEV-1045
   - DEV-1129
+  - DEV-734
+  - DEV-738
+comments:
+- date: 2026-12-08T23:36:32.251011+00:00
+  author: claude
+  text: |-
+    A merge (or any job) whose lotar process exits before it begins its agent session now runs again first in the queue instead of failing to @fix.
+
+    - `finish_orphaned_job` (`crates/lotar-agent/src/services/agent_job_service/orphans.rs`): no `session_id` and no session start under way (`starting_since` unset) → paused and requeued first via `run_again_in_new_session` (DEV-734's path). A CI merge with an unchanged commit finds the same run again (`gh run list --commit`).
+    - Limit: `count_takeover_rerun` in `agent_active_jobs.rs`, a `<ticket>.takeovers` counter next to the job records: 3 reruns, each within a day of the last; then it fails with "doesn't run again by itself".
+    - Still fails: a session that was starting (a T3 thread may run, DEV-738) and older records without a request.
+    - Message names the phase: "before it started an agent session, at: <last logged step>" (e.g. the check-lock wait), or "while it started the <runner> session".
+    - Not kept: the exact place in the machine's check-lock line; the job rejoins it when it runs again, first in lotar's queue.
+    - Docs: `docs/help/agent.md` "Jobs whose process died" updated. Test: `a_job_taken_over_before_its_session_runs_again_first_in_the_queue`.
+  report:
+    commits:
+    - hash: 1eeb70063
+      what: a taken-over job before its session runs again first in the queue, up to 3 times a day
+    checks:
+    - command: 'cargo nextest run -p lotar-agent --lib (agent_job_service, agent_active_jobs, agent_queue_service: 311 tests)'
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -D warnings
+      result: passed
+    - command: rustfmt + prettier --check on changed files
+      result: passed
+    - command: npm run lint / npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: repro with check-lock and a killed worker
+      result: not_run
+      reason: covered by the unit test of the takeover
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfdf52dfef28d535f9bbdca72b13144c8073f0faa3705512dc4d9602c6970259
 description: |-
@@ -54,3 +86,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfdf52dfef28d535f9bbdca72b13144c8073f0faa3705512dc4d9602c6970259
+- at: 2026-12-08T23:36:32.535834+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-734","DEV-738"]}'

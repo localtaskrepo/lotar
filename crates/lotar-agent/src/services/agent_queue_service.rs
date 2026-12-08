@@ -2395,6 +2395,8 @@ struct JobSlots {
     projects: HashMap<String, Slot>,
     /// The entries a listing placed on each agent host.
     hosts: HashMap<String, usize>,
+    /// How many jobs the load supervisor lets this Mac run now (DEV-1233).
+    supervised: Option<crate::services::load_supervisor::Allowance>,
 }
 
 impl JobSlots {
@@ -2431,6 +2433,12 @@ impl JobSlots {
         {
             return Some(format!("waiting for a free slot ({running} of the global agent.worktree.max_parallel_jobs {max} running)"));
         }
+        if let Some(allowance) = self.supervised.as_ref().filter(|allowance| self.total.running >= allowance.jobs) {
+            return Some(format!(
+                "waiting for a free slot ({} running, the load supervisor allows {} now: {})",
+                self.total.running, allowance.jobs, allowance.why
+            ));
+        }
         let project = project?;
         match self.projects.get(project) {
             Some(&Slot { running, limit: Some(max) }) if running >= max => {
@@ -2460,6 +2468,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     jobs.retain(|(_, job)| !crate::services::agent_hosts::on_host(job, &others) && !waiting.contains(job) && Some(job.as_str()) != except);
     let global = ConfigManager::new_manager_with_tasks_dir_readonly(&folders[0]).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
     let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent_worktree.max_parallel_jobs };
+    let supervised = crate::services::load_supervisor::allowance(tasks_dir, total.running, total.limit);
     let mut slots = HashMap::new();
     for project in projects {
         if slots.contains_key(&project) {
@@ -2469,7 +2478,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
         let running = jobs.iter().filter(|(ticket, _)| ticket_project(ticket).as_deref() == Some(project.as_str())).count();
         slots.insert(project, Slot { running, limit: config.agent_worktree.max_parallel_jobs });
     }
-    Ok(JobSlots { total, projects: slots, hosts: HashMap::new() })
+    Ok(JobSlots { total, projects: slots, hosts: HashMap::new(), supervised })
 }
 
 /// `open` and the gate's usage holds. A saved usage hold on the same
@@ -4878,6 +4887,41 @@ mod tests {
         let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLA-2", running[..1].to_vec()).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 of GLA's agent.worktree.max_parallel_jobs 1 running)"));
         assert_eq!(AgentQueueService::slot_wait_reason(&tasks_dir, "GLB-3", running[..1].to_vec()).unwrap(), None);
+    }
+
+    /// DEV-1233: after the restart of 2026-12-08 the worker started 9 queued
+    /// jobs within 30 s on a 5-minute load that still read low. The load
+    /// supervisor lets one start, then one more each minute.
+    #[test]
+    fn a_burst_after_a_restart_starts_one_job_not_the_queue() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "agent:\n  memory_gate:\n    enabled: true\n  worktree:\n    max_parallel_jobs: 9\n").unwrap();
+        for idx in 1..=9 {
+            let req = AgentJobCreateRequest {
+                ticket_id: format!("BST-{idx}"),
+                prompt: "hello".to_string(),
+                agent: Some("implement".to_string()),
+                ..Default::default()
+            };
+            let _ = AgentQueueService::enqueue(&tasks_dir, req).unwrap();
+        }
+
+        let drained = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(drained.len(), 1, "one job starts, not nine");
+        assert_eq!(pending_count(&tasks_dir).unwrap(), 8);
+        let running = vec![(drained[0].ticket_id.clone(), "job-1".to_string())];
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "BST-2", running).unwrap();
+        assert_eq!(
+            reason.as_deref(),
+            Some(
+                "waiting for a free slot (1 running, the load supervisor allows 1 now: one more each minute while load and memory are normal; 1-minute load 10.0 of 56)"
+            )
+        );
     }
 
     /// DEV-1145: one worker runs the queues of every folder a `lotar serve`

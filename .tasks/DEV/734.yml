@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-20T18:03:55.898155+00:00
-modified: 2026-11-22T05:59:07.993182+00:00
+modified: 2026-12-08T23:36:32.536018+00:00
 relationships:
   depends_on:
   - DEV-742
@@ -29,6 +29,7 @@ relationships:
   - DEV-725
   - DEV-761
   - DEV-783
+  - DEV-1178
 comments:
 - date: 2026-11-20T18:37:16.210363+00:00
   author: claude
@@ -971,3 +972,8 @@ history:
   - field: tags
     old: health, merge-retried, automation-limit-reached
     new: health, automation-limit-reached
+- at: 2026-12-08T23:36:32.536018+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1178"]}'
