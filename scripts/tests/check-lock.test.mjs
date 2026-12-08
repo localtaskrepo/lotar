@@ -3,7 +3,7 @@
 // filtered Vitest runs don't take it, a holder past the lock's limits is ended (DEV-1161), lotar's own runs take the
 // share its config sets (DEV-1223).
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import os from 'node:os';
@@ -342,16 +342,16 @@ test('Vitest runs filtered by file or test name count as filtered', () => {
 });
 
 /**
- * A fake check in a process of its own: it takes the lock with `limits`, starts `sleep 60`, writes its pid to `pidFile`
- * and waits. Resolves to its exit code and stderr; `held` resolves once it holds the lock.
+ * A fake check in a process of its own: it takes the lock with `limits`, starts `sleep 60` (or the `sleeper` command),
+ * writes its pid to `pidFile` and waits. Resolves to its exit code and stderr; `held` resolves once it holds the lock.
  */
-function fakeCheck({ port, queue, pidFile, limits }) {
+function fakeCheck({ port, queue, pidFile, limits, sleeper = ['sleep', '60'] }) {
     const script = `
         import { spawn } from 'node:child_process';
         import fs from 'node:fs';
         import { acquireCheckLock } from ${JSON.stringify(new URL('../check-lock.mjs', import.meta.url).href)};
         await acquireCheckLock({ label: 'the fake check', port: ${port}, queueDir: ${JSON.stringify(queue)}, env: {}, ...${JSON.stringify(limits)} });
-        const sleep = spawn('sleep', ['60'], { stdio: 'ignore' });
+        const sleep = spawn(${JSON.stringify(sleeper[0])}, ${JSON.stringify(sleeper.slice(1))}, { stdio: 'ignore' });
         fs.writeFileSync(${JSON.stringify(pidFile)}, String(sleep.pid));
         process.stdout.write('held\\n');
         setInterval(() => {}, 1000);
@@ -445,6 +445,55 @@ test('a stalled holder is named to the runs waiting for it, then ended', { timeo
         logs.join('\n'),
     );
 });
+
+test(
+    "a holder whose compiles run in the compile cache's server is no stalled one",
+    { timeout: LIMIT_TEST_MS },
+    async (t) => {
+        const dir = queueDir(t);
+        const bash = execFileSync('sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).trim();
+        // The server's compile: a busy loop outside the checks' trees, a daemon (parent launchd).
+        const busy =
+            '(end=$(($(date +%s) + 30)); while [ $(date +%s) -lt $end ]; do :; done) >/dev/null 2>&1 & echo $!';
+        const daemon = Number(execFileSync('sh', ['-c', busy], { encoding: 'utf8' }));
+        t.after(() => alive(daemon) && process.kill(daemon, 'SIGKILL'));
+        // The stalled holder's limits, whose threshold the watcher's own `ps` calls stay under: at 3 s and one sample a
+        // second they reached it, and the check counted as progressing without its client (DEV-1189).
+        const limits = { maxMs: null, stallMs: 8000, sampleMs: 2000 };
+        // A check whose only child sleeps under `name`, a link to bash: uutils' multicall sleep (ubuntu-26.04) picks
+        // its tool from argv[0] and exits at once under another name, and node 24 renames its main thread on Linux, so
+        // ps shows it as MainThread.
+        const check = async (name) => {
+            const client = path.join(dir, name);
+            fs.symlinkSync(bash, client);
+            const pidFile = path.join(dir, `${name}-pid`);
+            const sleeper = [client, '-c', 'sleep 90; :'];
+            const { child, held, ended } = fakeCheck({
+                port: await freePort(),
+                queue: queueDir(t),
+                pidFile,
+                limits,
+                sleeper,
+            });
+            t.after(() => child.kill('SIGKILL'));
+            await held;
+            const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+            t.after(() => alive(pid) && process.kill(pid, 'SIGKILL'));
+            return { pid, ended };
+        };
+        // As Homebrew's: a link named sccache, the client that waits while its server compiles.
+        const cached = await check('sccache');
+        // The control: the same check with its client under another name stalls, so only the name keeps the first.
+        const other = await check('not-sccache');
+        const { code, stderr } = await other.ended;
+        assert.equal(code, CHECK_LOCK_ENDED, stderr);
+        assert.match(stderr, /no CPU progress since \d\d:\d\d UTC \(LOTAR_CHECK_LOCK_STALL: 8 s\)/);
+        // It took the lock first: two more samples, and it would have ended as well.
+        const result = await Promise.race([cached.ended, sleep(2 * limits.sampleMs).then(() => undefined)]);
+        assert.equal(result, undefined, result?.stderr);
+        assert.ok(alive(cached.pid), 'its sccache client still runs');
+    },
+);
 
 test('the limits read in minutes or with a unit, 0 for none', () => {
     assert.equal(readLimit('90'), 90 * 60_000);

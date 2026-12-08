@@ -1,11 +1,11 @@
 title: 'Agent usage history and an Agents lens in Insights: tokens and cost by project, profile, model and outcome'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T20:27:54.665401+00:00
-modified: 2026-12-10T00:07:00.963072+00:00
+modified: 2026-12-10T00:10:54.077922+00:00
 relationships:
   blocks:
   - DEV-1297
@@ -15,6 +15,7 @@ relationships:
   - DEV-1292
   - DEV-1297
   - DEV-1300
+  - DEV-1285
 comments:
 - date: 2026-12-09T21:11:29.680061+00:00
   author: claude
@@ -94,6 +95,30 @@ comments:
     - **Same pass:** the comma is still missing at `docs/help/serve.md:102` (`Regression) **Agents**`). It should read `Regression), **Agents**`.
     - Not rerun: lint, vitest, nextest and my own screenshots. They passed and looked fine on this commit in the review before (comment 3).
     - Already filed: [DEV-1300](https://lotar.pyxzl.net/task/DEV-1300).
+- date: 2026-12-10T00:10:01.945933+00:00
+  author: claude
+  text: |-
+    Both review findings fixed: missing screenshots attached, comma added.
+
+    - Review read `c2065a672`, the branch's HEAD before this round.
+    - **Screenshots:** 20 new attachments `dev1293-{before,after}-{insights,task}-{light,dark}-{1920,1440,390}` (dark 1440 px was already attached). Taken on a copy of the backlog: installed `lotar 0.16.13` for before, the branch build for after, Insights → Agents and the **Agent cost** section on DEV-1285.
+    - Checked light 1920 px and dark 390 px: nothing broken. At 390 px the cost-per-done-ticket table cuts off its last column (rounds) at the edge, as wide tables do elsewhere in Insights.
+    - **Comma:** `docs/help/serve.md:102` now reads `Regression), **Agents**`.
+    - Amended commit: `d3f6e35aa` (signed).
+  report:
+    commits:
+    - hash: d3f6e35aa
+      what: comma fix in docs/help/serve.md, amended into the feature commit
+    checks:
+    - command: npx prettier --check docs/help/serve.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: only one character of docs changed since the passing lint on c2065a672
+    - command: vitest, nextest, smoke
+      result: not_run
+      reason: code unchanged since review comment 3
+    next: Review again
 references:
 - file: crates/lotar-agent/src/services/agent_log_service.rs
 - file: view/pages/ProjectInsights.vue
@@ -103,6 +128,26 @@ references:
 - attachment: dev1293-after-insights.1a32a3ea9f3f061f92aeacad486fbf19.png
 - attachment: dev1293-after-task.ac9f452f93aab91a46b88a6cf3fb3b20.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b669365da1c489561dc8662773cad18304e064af7c2c5346f3f56fbe8497b29
+- attachment: dev1293-after-insights-dark-1920.7b47047a9dec10eba55af8a80a62abbe.png
+- attachment: dev1293-after-insights-dark-390.5c8dcea66fdb52acf12d5d48d636d776.png
+- attachment: dev1293-after-insights-light-1440.6f0f6bef53e55f8228072ebc60b61288.png
+- attachment: dev1293-after-insights-light-1920.8e8bc85b986fe27dde00297d2fd8f1dd.png
+- attachment: dev1293-after-insights-light-390.83f437c96cc47ae54fe43861538308fd.png
+- attachment: dev1293-after-task-dark-1920.5d4eee728ad326a191e62977bba5b03a.png
+- attachment: dev1293-after-task-dark-390.fa222ca21a8462fffd9f5b71b550cc06.png
+- attachment: dev1293-after-task-light-1440.7d03948a42d242b384f7a264f0f6e15e.png
+- attachment: dev1293-after-task-light-1920.b8e2180577de327f0eaae87cc585a5e9.png
+- attachment: dev1293-after-task-light-390.33038e79f6177122341096c4d44f0f83.png
+- attachment: dev1293-before-insights-dark-1920.46e758147871e20225b13235773cfb0d.png
+- attachment: dev1293-before-insights-dark-390.c2fff3c4e95b3625011223217296c7da.png
+- attachment: dev1293-before-insights-light-1440.46b87d4d702ef9da2b77690b095ec41f.png
+- attachment: dev1293-before-insights-light-1920.1f542c9e24e0beaf073b528bee0ea6c2.png
+- attachment: dev1293-before-insights-light-390.c6b261f24c49f2d948908bb71fb6da1e.png
+- attachment: dev1293-before-task-dark-1920.5e36e0e27b042e87b83575850851ea2f.png
+- attachment: dev1293-before-task-dark-390.ad1c7e9c10356fc46a89bb6fdf756d13.png
+- attachment: dev1293-before-task-light-1440.ec77ecccae3504e8b555504712e83c03.png
+- attachment: dev1293-before-task-light-1920.019695f83253f2bc9aedfda182a6f2f5.png
+- attachment: dev1293-before-task-light-390.cdf41721d867c06c476200a2c3cc4c13.png
 description: |-
   No insight shows agent token use or cost, and lotar keeps no history to chart it from. Each job records its usage (input, cached and output tokens, cache writes, cost, list price, turns, context), shown per job and as a cost total per ticket on the Agents page. But that lives in the job logs, which go after 14 days (`agent.job_history.keep_days`) or once they pass `max_mb`; `usage.json` holds only each provider's latest limit reading (DEV-862).
 
@@ -259,3 +304,117 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b669365da1c489561dc8662773cad18304e064af7c2c5346f3f56fbe8497b29
+- at: 2026-12-10T00:09:50.427398+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-insights-dark-1920.7b47047a9dec10eba55af8a80a62abbe.png
+- at: 2026-12-10T00:09:50.506942+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-insights-dark-390.5c8dcea66fdb52acf12d5d48d636d776.png
+- at: 2026-12-10T00:09:50.584689+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-insights-light-1440.6f0f6bef53e55f8228072ebc60b61288.png
+- at: 2026-12-10T00:09:50.663135+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-insights-light-1920.8e8bc85b986fe27dde00297d2fd8f1dd.png
+- at: 2026-12-10T00:09:50.752944+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-insights-light-390.83f437c96cc47ae54fe43861538308fd.png
+- at: 2026-12-10T00:09:50.845294+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-task-dark-1920.5d4eee728ad326a191e62977bba5b03a.png
+- at: 2026-12-10T00:09:50.930473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-task-dark-390.fa222ca21a8462fffd9f5b71b550cc06.png
+- at: 2026-12-10T00:09:51.009378+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-task-light-1440.7d03948a42d242b384f7a264f0f6e15e.png
+- at: 2026-12-10T00:09:51.088395+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-task-light-1920.b8e2180577de327f0eaae87cc585a5e9.png
+- at: 2026-12-10T00:09:51.166690+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-task-light-390.33038e79f6177122341096c4d44f0f83.png
+- at: 2026-12-10T00:09:51.245626+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-insights-dark-1920.46e758147871e20225b13235773cfb0d.png
+- at: 2026-12-10T00:09:51.324562+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-insights-dark-390.c2fff3c4e95b3625011223217296c7da.png
+- at: 2026-12-10T00:09:51.408751+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-insights-light-1440.46b87d4d702ef9da2b77690b095ec41f.png
+- at: 2026-12-10T00:09:51.487295+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-insights-light-1920.1f542c9e24e0beaf073b528bee0ea6c2.png
+- at: 2026-12-10T00:09:51.566294+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-insights-light-390.c6b261f24c49f2d948908bb71fb6da1e.png
+- at: 2026-12-10T00:09:51.646435+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-task-dark-1920.5e36e0e27b042e87b83575850851ea2f.png
+- at: 2026-12-10T00:09:51.728101+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-task-dark-390.ad1c7e9c10356fc46a89bb6fdf756d13.png
+- at: 2026-12-10T00:09:51.807878+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-task-light-1440.ec77ecccae3504e8b555504712e83c03.png
+- at: 2026-12-10T00:09:51.887884+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-task-light-1920.019695f83253f2bc9aedfda182a6f2f5.png
+- at: 2026-12-10T00:09:51.967901+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-task-light-390.cdf41721d867c06c476200a2c3cc4c13.png
+- at: 2026-12-10T00:10:02.215733+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1285"]}'
+- at: 2026-12-10T00:10:54.077922+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

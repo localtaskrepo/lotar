@@ -19,7 +19,9 @@
 //
 // A run holds it for a limited time, as lotar's (DEV-1153, DEV-1161): one that holds it past LOTAR_CHECK_LOCK_MAX
 // (default 90 minutes) or whose process tree gains less than 1% of a core's CPU time for LOTAR_CHECK_LOCK_STALL (default
-// 10 minutes) kills every process below it and exits with 124, which frees the lock. Both take minutes, or a number
+// 10 minutes) kills every process below it and exits with 124, which frees the lock. A tree with an `sccache` process
+// below it counts as progressing (DEV-1189): cargo runs rustc through that client, and its server, a daemon outside
+// the tree, does the compiling. Both take minutes, or a number
 // with s, m or h; 0 sets no limit. Meanwhile its line says how long it held the lock and, after half the stall time,
 // since when it made no CPU progress; waiters log a holder whose line changed.
 //
@@ -54,6 +56,8 @@ const MAX_MS = 90 * 60_000;
 const STALL_MS = 10 * 60_000;
 const SAMPLE_MS = 10_000;
 const RECHECK_MS = 60_000;
+/** The compile cache's client: cargo runs every rustc through it, and its server, a daemon, compiles (DEV-1189). */
+const CACHE_CLIENT = 'sccache';
 /** The exit code of a run the lock's limits ended, as `timeout(1)`'s and lotar's. */
 export const CHECK_LOCK_ENDED = 124;
 let sequence = 0;
@@ -94,25 +98,35 @@ function cpuMs(text) {
     return Math.round((Number(days) * 86_400 + seconds) * 1000);
 }
 
-/** The processes below `root` and their CPU time with root's, in ms; undefined without `ps`. */
+/**
+ * The processes below `root`, their CPU time with root's, in ms, and whether one of them is a CACHE_CLIENT; undefined
+ * without `ps`.
+ */
 function processTree(root) {
     let listing;
     try {
-        listing = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,time='], { encoding: 'utf8' });
+        listing = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,time=,comm='], { encoding: 'utf8' });
     } catch {
         return undefined;
     }
     const rows = listing
         .split('\n')
-        .map((row) => row.trim().split(/\s+/))
-        .filter((row) => row.length === 3)
-        .map(([pid, ppid, time]) => ({ pid: Number(pid), ppid: Number(ppid), cpu: cpuMs(time) }));
+        .map((row) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(row))
+        .filter((row) => row !== null)
+        .map(([, pid, ppid, time, command]) => ({
+            pid: Number(pid),
+            ppid: Number(ppid),
+            cpu: cpuMs(time),
+            name: path.basename(command.trim()),
+        }));
     const tree = [root];
     for (let index = 0; index < tree.length; index += 1) {
         for (const row of rows) if (row.ppid === tree[index] && !tree.includes(row.pid)) tree.push(row.pid);
     }
-    const cpu = rows.filter((row) => tree.includes(row.pid)).reduce((sum, row) => sum + row.cpu, 0);
-    return { below: tree.slice(1), cpu };
+    const inTree = rows.filter((row) => tree.includes(row.pid));
+    const cpu = inTree.reduce((sum, row) => sum + row.cpu, 0);
+    const compiling = inTree.some((row) => row.pid !== root && row.name === CACHE_CLIENT);
+    return { below: tree.slice(1), cpu, compiling };
 }
 
 /**
@@ -127,7 +141,8 @@ function watch({ maxMs, stallMs, sampleMs, note, log, end }) {
         const held = Date.now() - started;
         const tree = processTree(process.pid);
         if (stallMs !== null) {
-            if (tree === undefined || tree.cpu - last.cpu >= stallMs / 100)
+            // Compiles in the cache's server, outside the tree, are progress too.
+            if (tree === undefined || tree.compiling || tree.cpu - last.cpu >= stallMs / 100)
                 last = { at: Date.now(), cpu: tree?.cpu ?? 0 };
             // A process of the run ended and took its CPU time along.
             else if (tree.cpu < last.cpu) last.cpu = tree.cpu;

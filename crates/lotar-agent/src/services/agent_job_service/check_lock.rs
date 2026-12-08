@@ -339,8 +339,23 @@ struct Progress {
     cpu: u64,
 }
 
-/// The CPU time of `root` and every process below it, in ms; `None` without a process list.
-fn tree_cpu(system: &mut sysinfo::System, root: u32) -> Option<u64> {
+/// The compile cache's client: cargo runs every rustc through it
+/// (`rustc-wrapper`), and its server, a daemon outside the check's process
+/// tree, runs the cacheable compiles (DEV-1189).
+const CACHE_CLIENT: &str = "sccache";
+
+/// What a check's process tree shows of its progress.
+struct Tree {
+    /// The CPU time of its processes, in ms.
+    cpu: u64,
+    /// Whether one of them waits on the compile cache's server, which
+    /// compiles for it.
+    compiling: bool,
+}
+
+/// The CPU time of `root` and every process below it, and whether one of
+/// them is a [`CACHE_CLIENT`]; `None` without a process list.
+fn process_tree(system: &mut sysinfo::System, root: u32) -> Option<Tree> {
     system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing().with_cpu());
     let mut tree = vec![sysinfo::Pid::from_u32(root)];
     let mut found = 0;
@@ -350,7 +365,11 @@ fn tree_cpu(system: &mut sysinfo::System, root: u32) -> Option<u64> {
         tree.extend(system.processes().iter().filter(|(_, process)| process.parent() == Some(parent)).map(|(pid, _)| *pid));
     }
     system.process(tree[0])?;
-    Some(tree.iter().filter_map(|pid| system.process(*pid)).map(sysinfo::Process::accumulated_cpu_time).sum())
+    let processes: Vec<_> = tree.iter().filter_map(|pid| system.process(*pid)).collect();
+    Some(Tree {
+        cpu: processes.iter().map(|process| process.accumulated_cpu_time()).sum(),
+        compiling: processes.iter().skip(1).any(|process| process.name() == CACHE_CLIENT),
+    })
 }
 
 /// Run `command` while `lock` is held, then free it. Past `limits` the
@@ -442,12 +461,13 @@ impl Watch {
         }
         if let Some(stall) = self.limits.stall {
             let last = &mut self.last;
-            match self.system.as_mut().and_then(|system| tree_cpu(system, pid)) {
+            match self.system.as_mut().and_then(|system| process_tree(system, pid)) {
                 // A process of the check ended and took its CPU time along.
-                Some(cpu) if cpu < last.cpu => last.cpu = cpu,
-                Some(cpu) if u128::from(cpu - last.cpu) < (stall / 100).as_millis() => {}
-                // Progress, or no process list to tell: no stall.
-                cpu => *last = Progress { at: Instant::now(), at_wall: jiff::Timestamp::now(), cpu: cpu.unwrap_or(last.cpu) },
+                Some(tree) if !tree.compiling && tree.cpu < last.cpu => last.cpu = tree.cpu,
+                Some(tree) if !tree.compiling && u128::from(tree.cpu - last.cpu) < (stall / 100).as_millis() => {}
+                // Progress, compiles in the cache's server, or no process
+                // list to tell: no stall.
+                tree => *last = Progress { at: Instant::now(), at_wall: jiff::Timestamp::now(), cpu: tree.map_or(last.cpu, |tree| tree.cpu) },
             }
         }
         let idle = self.last.at.elapsed();
@@ -1307,6 +1327,30 @@ mod tests {
         let limits = Limits { stall: Some(Duration::from_secs(1)), ..NO_LIMITS };
         let busy = sh("end=$(($(date +%s) + 3)); while [ $(date +%s) -lt $end ]; do i=0; while [ $i -lt 1000 ]; do i=$((i + 1)); done; done; exit 5");
         assert_eq!(run_on(port, port.budget, queue.path(), &busy, limits, |_| {}), Ok(5));
+    }
+
+    /// DEV-1189: a check whose compiles run in the compile cache's server, a
+    /// daemon outside its process tree, while its own `sccache` client only
+    /// waits, is no stalled one. Unix: the client is a symlink to bash, as
+    /// uutils' multicall `sleep` (ubuntu-26.04) exits at once under another
+    /// name and node 24 renames its main thread on Linux.
+    #[cfg(unix)]
+    #[test]
+    fn a_check_that_waits_on_the_compile_cache_runs_to_its_end() {
+        let (port, queue, dir) = (free_port(), queue(), tempfile::tempdir().expect("dir"));
+        let client = dir.path().join(CACHE_CLIENT);
+        let bash = std::process::Command::new("sh").args(["-c", "command -v bash"]).output().expect("bash on PATH");
+        // As Homebrew's: a link named sccache (a copy of a binary loses its signature).
+        std::os::unix::fs::symlink(String::from_utf8_lossy(&bash.stdout).trim(), &client).expect("a client named sccache");
+        // The server's compile: a busy loop the check leaves behind as a daemon (parent launchd).
+        let busy = "end=$(($(date +%s) + 4)); while [ $(date +%s) -lt $end ]; do :; done";
+        // Exit 7: the client didn't wait, so the check tested nothing.
+        let script = format!(
+            "(sh -c '{busy}' >/dev/null 2>&1 &) ; start=$(date +%s); '{}' -c 'sleep 3; :'; [ $(($(date +%s) - start)) -ge 2 ] || exit 7; exit 5",
+            client.display()
+        );
+        let limits = Limits { stall: Some(Duration::from_secs(1)), ..NO_LIMITS };
+        assert_eq!(run_on(port, port.budget, queue.path(), &sh(&script), limits, |_| {}), Ok(5));
     }
 
     #[test]

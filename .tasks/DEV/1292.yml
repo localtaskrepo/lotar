@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T20:27:51.666792+00:00
-modified: 2026-12-09T23:55:49.284001+00:00
+modified: 2026-12-10T00:09:22.724638+00:00
 relationships:
   depends_on:
   - DEV-1291
@@ -104,6 +104,30 @@ comments:
     - **UI:** I read the fix agent's 12 before and after shots and took my own at 1920, 1440 and 390 px in light and dark. I also checked the `agent:` suggestions (four states) and the **Agent working** quick pick in the Filters panel. I saw no layout or contrast problem.
     - **Note, not filed:** `agent:queued` also counts jobs waiting for prerequisites, while `docs/help/agent.md` says `lotar agent queue` doesn't count them as queued. `docs/help/list.md` documents the filter's meaning, so I left it.
     - No stray files; the worktree is clean.
+- date: 2026-12-10T00:09:20.855063+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1292` is in `main`.
+
+    - Rebased `agent/DEV-1292` onto `main` (`594e37625d04`): `43a284b18802`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `43a284b18802`: https://github.com/localtaskrepo/lotar/actions/runs/48435094779
+    - Fast-forwarded `main` to `43a284b18802`
+    - Amended the pending `.tasks` changes into the merged commit: `5016b1105c87`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 5016b1105
+      what: DEV-1292 Filter tasks by agent job state (running, queued, waiting, paused) in the web UI, CLI and MCP
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48435094779'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48435094779'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48435094779'
 references:
 - file: view/composables/useAgentActivity.ts
 - file: view/composables/useFilterGrammar.ts
@@ -144,7 +168,7 @@ description: |-
 tags:
 - ui
 - agent
-- review-returned
+- live-pending
 history:
 - at: 2026-12-09T20:27:53.562683+00:00
   actor: claude
@@ -324,3 +348,9 @@ history:
   - field: tags
     old: ui, agent, review-returned, review-passed
     new: ui, agent, review-returned
+- at: 2026-12-10T00:09:22.724638+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, review-returned
+    new: ui, agent, live-pending

@@ -1,11 +1,11 @@
 title: t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-09T23:28:09.239168+00:00
+modified: 2026-12-10T00:18:07.323578+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-89
@@ -13,6 +13,8 @@ relationships:
   - DEV-872
   - DEV-1231
   - DEV-1235
+  - DEV-510
+  - DEV-626
 comments:
 - date: 2026-12-08T19:35:46.552514+00:00
   author: claude
@@ -51,8 +53,50 @@ comments:
 - date: 2026-12-09T23:28:09.239168+00:00
   author: claude
   text: 'Stalled since 2026-12-09T22:06Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-10T00:16:23.682144+00:00
+  author: claude
+  text: |-
+    Bumped harnessmux to 0.6.2, but 0.6.2 also changes how a resumed t3 job ends, and 4 lotar tests fail on it.
+
+    - `0bb890d03`: `Cargo.toml`/`Cargo.lock` 0.6.1 → 0.6.2 (holds HARN-83 and HARN-88, the fix for this ticket)
+    - Same commit: the test fake T3 server in `dev503_harness_jobs_test.rs` now answers MCP `t3_thread_list`. harnessmux 0.6.2 (HARN-87) uses it instead of `t3 thread list --project` to find a lost thread. That fixed 2 tests.
+    - Still failing, 4 tests: `dev510_t3_session_test` (2), `dev626_resumed_t3_threads_test` (1), `dev503 …taken_over_t3_job_that_hits_a_usage_limit…` (1). They pass on 0.6.1.
+    - Cause: HARN-70 (`b64e568`). When a resumed t3 session was cut off mid-turn, harnessmux now waits for the thread's run to end and **then sends** the prompt. Before, it followed the run and sent nothing.
+    - lotar relies on follow-only (DEV-510, DEV-626): a job resumed after lotar restarts, or a thread lotar takes over after T3 Code restarts, "ends with the thread's run without a second turn" (`orphans.rs:599`, `docs/help/agent.md` lines 213 and 282).
+    - On 0.6.2, each of those jobs gets one more agent turn after its run ends: "The process that ran this job stopped before your turn ended. Continue…". A T3 Code restart resumes many threads at once, so that's many extra turns.
+    - harnessmux 0.6.2 has no way to resume and only follow the run (`Session` API: send/cancel/answer/status only).
+  report:
+    commits:
+    - hash: 0bb890d03
+      what: harnessmux 0.6.2; test fake answers t3_thread_list
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/t3|harness|dev626|resum|orphan/)'
+      result: failed
+      reason: 4 of 224, all from HARN-70 (below)
+    - command: cargo clippy -p lotar-lib --tests
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: waits for the decision
+    next: Owner picks how lotar resumes a t3 job (question below)
+- date: 2026-12-10T00:16:29.519673+00:00
+  author: claude
+  text: |-
+    harnessmux 0.6.2 sends lotar's resume prompt after a resumed t3 run ends (HARN-70), so resumed or taken-over t3 jobs get one more agent turn. How should lotar handle it?
+
+    Options:
+    - follow: harnessmux adds an opt-in follow-only resume, released as 0.6.3; lotar keeps DEV-510 and bumps to that (recommended)
+    - turn: accept the extra turn; lotar rewords the prompt ("if done, reply with your summary") and updates the tests and docs
+  question:
+    options:
+    - key: follow
+      label: harnessmux adds an opt-in follow-only resume, released as 0.6.3; lotar keeps DEV-510 and bumps to that
+    - key: turn
+      label: accept the extra turn; lotar rewords the prompt ("if done, reply with your summary") and updates the tests and docs
+    recommended: follow
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad86cbd6a816a6ca7360e097d1711d792948c561a665221f978a0e6f72640e6b3
 description: 'Found: gairola G-85 job job-20261208T182341.948Z-31: at 18:27:05 ''could not read the T3 Code thread mcp:launch:99aaea20… with t3 thread show'', then ''The t3 runner exited with code 1''. The agent in that thread was still working; it amended its commit and commented at 18:29. The job counted as failed, so @fix-retry started a second job (job-20261208T191628.525Z-38) for work that was already finished. Recurs after DEV-872. Check: lotar agent logs job-20261208T182341.948Z-31 in gairola. Done: one failed read of t3 thread show doesn''t end the job while the thread still runs (retry, or check whether the thread is working).'
 tags:
 - health
@@ -116,3 +160,22 @@ history:
   - field: tags
     old: health, waits
     new: health
+- at: 2026-12-10T00:10:18.062963+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad86cbd6a816a6ca7360e097d1711d792948c561a665221f978a0e6f72640e6b3
+- at: 2026-12-10T00:16:24.927426+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-510","DEV-626"]}'
+- at: 2026-12-10T00:18:07.323578+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

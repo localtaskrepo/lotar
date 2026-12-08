@@ -4,12 +4,13 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-09T19:17:00.628424+00:00
-modified: 2026-12-09T20:31:07.813372+00:00
+modified: 2026-12-10T00:10:02.215474+00:00
 relationships:
   related:
   - standards:STD-808
   - DEV-1061
   - DEV-1275
+  - DEV-1293
 comments:
 - date: 2026-12-09T19:24:34.824083+00:00
   author: claude
@@ -174,3 +175,8 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-10T00:10:02.215474+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1293"]}'
