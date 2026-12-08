@@ -3,7 +3,8 @@
 //! root's when set) is under `agent.disk_gate.min_free_gb`.
 //!
 //! Under the floor, or under `agent.disk_gate.clean_below_gb` when that is
-//! higher (DEV-1083), the queue worker first removes the cargo build
+//! higher (DEV-1083), the queue worker first deletes the build root folders
+//! of worktrees that are gone (DEV-1236), then removes the cargo build
 //! profiles of idle job worktrees, oldest first, until there is room again
 //! ([`clean`]), then, still short, the `incremental` caches of the other
 //! job worktrees with no running job (DEV-1131). It never removes a worktree or anything but build output,
@@ -130,6 +131,8 @@ struct Gate {
     volume: PathBuf,
     repo_root: Option<PathBuf>,
     branch_prefix: String,
+    /// For the build root sweep.
+    resolved: ResolvedConfig,
 }
 
 impl Gate {
@@ -151,7 +154,13 @@ impl Gate {
                 build_root.or_else(|| jobs::resolve_worktree_root(root, config.agent_worktree.dir.as_deref()).ok())
             })
             .unwrap_or_else(|| tasks_dir.to_path_buf());
-        Some(Self { config: config.agent_disk_gate.clone(), volume, repo_root, branch_prefix: config.agent_worktree.branch_prefix.clone() })
+        Some(Self {
+            config: config.agent_disk_gate.clone(),
+            volume,
+            repo_root,
+            branch_prefix: config.agent_worktree.branch_prefix.clone(),
+            resolved: config.clone(),
+        })
     }
 
     /// Under this, idle builds go: the cleanup threshold, at least the floor.
@@ -183,8 +192,9 @@ pub fn check(tasks_dir: &Path) -> Option<DiskHold> {
 }
 
 /// Under the cleanup threshold (the floor or `clean_below_gb`, whichever is
-/// higher), remove the cargo build profiles of idle job worktrees, oldest
-/// first, then the incremental caches of recent ones with no running job,
+/// higher), delete the build root folders of worktrees that are gone (a
+/// plain `git worktree remove` leaves them, DEV-1236), then remove the cargo
+/// build profiles of idle job worktrees, oldest first, then the incremental caches of recent ones with no running job,
 /// until free space is back over it; at most every 10 min.
 /// The queue worker calls it before it reads the gate, outside any lock: it
 /// may remove many GB. The next [`check`] reads free space again.
@@ -204,9 +214,13 @@ pub fn clean(tasks_dir: &Path) {
     if !gate.free().is_ok_and(|free| free.bytes < below) {
         return;
     }
+    let mut removed: Vec<String> = jobs::sweep_build_roots(root, std::slice::from_ref(&gate.resolved), None)
+        .into_iter()
+        .map(|dir| format!("removed the build folder {} of a removed worktree", dir.display()))
+        .collect();
     let running = running_branches(tasks_dir, &gate.branch_prefix);
     let idle = Duration::from_secs(gate.config.idle_hours.saturating_mul(3600));
-    let removed = clean_idle_builds(root, &gate.branch_prefix, &running, idle, SystemTime::now(), || gate.free().is_ok_and(|free| free.bytes >= below));
+    removed.extend(clean_idle_builds(root, &gate.branch_prefix, &running, idle, SystemTime::now(), || gate.free().is_ok_and(|free| free.bytes >= below)));
     let free = gate.free().ok().map(|free| cleanup_free_text(free, &gate.config));
     // Another process may have saved a reading meanwhile: keep it.
     let mut state = load(&path);
@@ -930,6 +944,48 @@ mod tests {
         assert_eq!(cleanup.free.as_deref(), Some("40.0 GB free (LOTAR_DISK_FREE_GB), floor 30 GB, cleanup under 55 GB"));
         assert!(check(&tasks_dir).is_none(), "over the floor, jobs start");
         assert_eq!(std::fs::read_to_string(idle.join("notes.txt")).unwrap(), "uncommitted work");
+    }
+
+    /// DEV-1236: under the cleanup threshold, the build root folder of a
+    /// worktree that `git worktree remove` removed goes; a live worktree's
+    /// folder stays.
+    #[test]
+    fn cleanup_deletes_build_root_folders_of_removed_worktrees() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("repo");
+        let tasks_dir = repo.join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(repo.join(".gitignore"), ".tasks/\n").unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "init"]);
+        let live = worktree_with_build(&repo, "T-1", Duration::from_secs(60));
+        let removed = worktree_with_build(&repo, "T-2", Duration::from_secs(60));
+        git(&repo, &["worktree", "remove", "--force", removed.to_str().unwrap()]);
+        let builds = dir.path().join("builds");
+        for name in ["T-1", "T-2"] {
+            std::fs::create_dir_all(builds.join("repo").join(name).join("debug/deps")).unwrap();
+        }
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            format!(
+                "default:\n  project: T\nagent:\n  worktree:\n    enabled: true\n    build_root: {}\n  disk_gate:\n    min_free_gb: 30\n    clean_below_gb: 55\n",
+                builds.display()
+            ),
+        )
+        .unwrap();
+        // SAFETY: test-local overrides (nextest runs each test in its own process).
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue"));
+            std::env::set_var("LOTAR_DISK_FREE_GB", "40");
+        }
+        std::fs::create_dir_all(state_path(&tasks_dir).parent().unwrap()).unwrap();
+
+        clean(&tasks_dir);
+        assert!(!builds.join("repo/T-2").exists(), "the removed worktree's build folder goes");
+        assert!(builds.join("repo/T-1/debug/deps").is_dir(), "the live worktree's build folder stays");
+        assert_eq!(std::fs::read_to_string(live.join("notes.txt")).unwrap(), "uncommitted work");
+        let cleanup = load(&state_path(&tasks_dir)).last_cleanup.unwrap();
+        assert!(cleanup.removed.iter().any(|line| line.starts_with("removed the build folder ") && line.ends_with("T-2 of a removed worktree")), "{cleanup:?}");
     }
 
     #[test]

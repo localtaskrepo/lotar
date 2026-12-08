@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T08:05:28.518188+00:00
-modified: 2026-12-09T01:19:38.602813+00:00
+modified: 2026-12-09T01:42:19.500014+00:00
 relationships:
   depends_on:
   - DEV-1030
@@ -18,6 +18,7 @@ relationships:
   - DEV-1176
   - DEV-1221
   - DEV-1244
+  - DEV-1243
 comments:
 - date: 2026-12-08T09:03:27.186851+00:00
   author: claude
@@ -184,6 +185,30 @@ comments:
     - Environment, not the work: the worktree's `target` link pointed to a deleted `/Volumes/Builds/jobs/lotar/DEV-1171`, so I recreated that folder. Running with `-p lotar-lib` alone fails because the `lotar` binary isn't built; `--workspace` builds it.
 
     No findings, no tickets filed.
+- date: 2026-12-09T01:36:43.689482+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1171` is in `main`.
+
+    - Rebased `agent/DEV-1171` onto `main` (`c5805af4508f`): `f42f79b0b4b6`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `f42f79b0b4b6`: https://github.com/localtaskrepo/lotar/actions/runs/48205033925
+    - Fast-forwarded `main` to `f42f79b0b4b6`
+    - Amended the pending `.tasks` changes into the merged commit: `edf3000ed4ab`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: edf3000ed
+      what: 'DEV-1171 Single instance, step 3b: the remaining CLI and MCP writes go through the running instance'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48205033925'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48205033925'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48205033925'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1cabca4eef51abbe10131e7af15815d255c3da6a79ed70568170cc5eda52bdd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49789743c499ed08bb9714ca55ba11ef9c1cdb719d8ab19b36be00766896265c
@@ -211,7 +236,7 @@ description: |-
 tags:
 - backend
 - agent
-- review-returned
+- live-pending
 history:
 - at: 2026-12-08T08:05:29.465821+00:00
   actor: claude
@@ -398,3 +423,14 @@ history:
   - field: tags
     old: backend, agent, review-returned, review-passed
     new: backend, agent, review-returned
+- at: 2026-12-09T01:36:45.834220+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, live-pending
+- at: 2026-12-09T01:42:19.500014+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1243"]}'

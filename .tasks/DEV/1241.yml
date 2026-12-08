@@ -1,11 +1,11 @@
 title: 'Load supervisor: pause the newest running job under sustained overload, resume it when the load falls'
-status: InProgress
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T22:58:04.167950+00:00
-modified: 2026-12-09T01:34:52.134169+00:00
+modified: 2026-12-09T01:37:28.708214+00:00
 relationships:
   depends_on:
   - DEV-1233
@@ -68,6 +68,28 @@ comments:
     - **Rest of the Done-when looks met:** `step()` pauses after 5 minutes of overload, one job a minute, the newest pausable one first. It never pauses merges, `check` steps, host jobs, jobs in setup or jobs starting their session. Each normal minute it resumes the job that started first, and jobs whose record is gone drop off the list. A job with a check-lock process waits until the check ends. Paused processes are continued before cancel, stall or drop. The stall time restarts after a resume. The queue wait reason, `lotar agent queue` text and JSON `load_paused`, and the docs bullet are all there.
     - **What I checked outside the diff:** sccache runs with cwd `/`, and the T3 and ACP adapters run outside the job worktrees, so pausing a job doesn't stop shared processes. The check lock's own CPU-stall limit doesn't apply, because a job never stops while it holds the lock.
     - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(load_supervisor) | test(load_pause) | test(a_paused_job_does_not_stall) | test(no_job_starts_while_the_load_supervisor_keeps_one_paused) | test(/watch::/)'` ran 15 tests, all passed. `rustfmt --check` on the changed files passed. `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings` passed. Not UI work, so no screenshots.
+- date: 2026-12-09T01:37:10.806375+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: a paused job's time now stays out of `agent run --wait --timeout` until the job has settled.
+
+    - `LoadPause::drop` now only ends the current pause (SIGCONT, closes the paused interval); the total stays in `PAUSED_TIME` through finalizing and end automation
+    - `prune_finished_jobs` (`agent_job_service/events.rs`) forgets the entry when the job leaves the registry, so the map doesn't grow
+    - New test `paused_time_stays_until_the_job_leaves_the_registry`: pause, end the run loop, the total stays and stops growing, then is gone after pruning
+    - Amended commit `b9cc27f6c`
+  report:
+    commits:
+    - hash: b9cc27f6c
+      what: paused time kept until the job leaves the registry
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(load_pause) | test(load_supervisor) | test(watch::) | test(prune)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d628a07c70f7e40af4382e86fb36b9693c80bc0598c1b390e6dfe6bba7395e8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0073bb2364bade23243916e634b856039c1cb82636a1706ca50eec0026b8a778
@@ -175,3 +197,12 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-09T01:37:28.708214+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

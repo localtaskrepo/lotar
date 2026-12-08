@@ -224,9 +224,11 @@ pub fn sweep_build_root(repo_root: &std::path::Path, config: &ResolvedConfig, li
 /// [`sweep_build_root`] over several configs (DEV-841: the global one and
 /// each project's): every resolved build root once, and a folder in any
 /// of their `agent.worktree.dir` counts as a worktree being added.
-pub fn sweep_build_roots(repo_root: &std::path::Path, configs: &[ResolvedConfig], linked: Option<&std::path::Path>) {
+/// Returns the folders it deleted.
+pub fn sweep_build_roots(repo_root: &std::path::Path, configs: &[ResolvedConfig], linked: Option<&std::path::Path>) -> Vec<std::path::PathBuf> {
+    let mut removed = Vec::new();
     let Some(repo_name) = repo_root.file_name() else {
-        return;
+        return removed;
     };
     let mut dirs: Vec<std::path::PathBuf> = Vec::new();
     for config in configs {
@@ -239,10 +241,10 @@ pub fn sweep_build_roots(repo_root: &std::path::Path, configs: &[ResolvedConfig]
     }
     let dirs: Vec<_> = dirs.into_iter().filter_map(|dir| fs::canonicalize(dir).ok()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
     if dirs.is_empty() {
-        return;
+        return removed;
     }
     let Ok(worktrees) = worktree_paths(repo_root) else {
-        return;
+        return removed;
     };
     let names: std::collections::HashSet<_> = worktrees.iter().filter_map(|path| path.file_name()).collect();
     let builds: std::collections::HashSet<_> = worktrees.iter().filter_map(|path| fs::canonicalize(path.join("target")).ok()).collect();
@@ -265,14 +267,17 @@ pub fn sweep_build_roots(repo_root: &std::path::Path, configs: &[ResolvedConfig]
                     !names.contains(name.as_os_str()) && !builds.contains(&path) && !places.iter().any(|place| fs::symlink_metadata(place.join(&name)).is_ok())
                 }
             };
-            if leftover
-                && let Err(err) = fs::remove_dir_all(&path)
-                && err.kind() != std::io::ErrorKind::NotFound
-            {
-                eprintln!("[lotar][warn] Could not delete the leftover build {}: {err}", path.display());
+            if !leftover {
+                continue;
+            }
+            match fs::remove_dir_all(&path) {
+                Ok(()) => removed.push(path),
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                Err(err) => eprintln!("[lotar][warn] Could not delete the leftover build {}: {err}", path.display()),
             }
         }
     }
+    removed
 }
 
 /// A command (`cargo clean`) deleted the worktree's `target` link instead
