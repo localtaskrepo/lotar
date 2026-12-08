@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:12.591453+00:00
-modified: 2026-12-08T22:40:03.396836+00:00
+modified: 2026-12-08T22:58:05.515729+00:00
 relationships:
   related:
   - DEV-1175
@@ -14,6 +14,9 @@ relationships:
   - DEV-1197
   - DEV-1194
   - DEV-1237
+  - DEV-1177
+  - DEV-1191
+  - DEV-1241
 comments:
 - date: 2026-12-08T16:33:32.859238+00:00
   author: claude
@@ -64,6 +67,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1188` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`; lotar aborted the rebase, `agent/DEV-1188` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-08T22:50:49.346431+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `1ac8f0e7a` on `main`.
+
+    - Rebase conflict in `agent_job_service.rs`: main split it into modules (DEV-1191). The fix's hunks moved unchanged to `orphans.rs` (`end_orphaned_processes`), `process.rs` (`child_started`), `session.rs` (`mark_check`), `finalize.rs`, `api.rs` and `tests/{jobs,output}.rs`.
+    - Fixed the new test `dev1188_orphaned_processes_test.rs` to compile with main's `owner_started` field (DEV-1194): `None`, the old pid-only behavior.
+    - `npm ci` passed. `cargo check --workspace --all-targets --all-features` passed.
+    - CI run [48179122184](https://github.com/localtaskrepo/lotar/actions/runs/48179122184) passed on `2ed2dabe7`: lint, Rust tests, UI tests, smoke, Windows/Linux builds. `merge/DEV-1188` deleted.
+    - `.tasks` changes (DEV-1177, 1186, 1188, 1197, 1234, 1240) amended into the merge commit. No rule or config files changed, so no `lotar trust` needed.
+  report:
+    commits:
+    - hash: 1ac8f0e7a
+      what: DEV-1188 owner death ends runners, merge steps and check-lock checks; --timeout-seconds cancels
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48179122184 on 2ed2dabe7 (Rust Quality Checks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48179122184 on 2ed2dabe7
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48179122184 on 2ed2dabe7 (Smoke Tests)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78a5559a78a5780328c6fade9439eebe5775d474db68366ef7edba9ff3a0a73b
 description: |-
@@ -97,8 +124,7 @@ description: |-
 tags:
 - backend
 - agent
-- review-no-verdict
-- review-passed
+- live-pending
 history:
 - at: 2026-12-08T10:25:13.607511+00:00
   actor: claude
@@ -180,3 +206,19 @@ history:
     new: Merging
   - field: assignee
     new: '@merge'
+- at: 2026-12-08T22:50:50.252345+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1177","DEV-1191"]}'
+- at: 2026-12-08T22:50:58.943677+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, review-no-verdict, review-passed
+    new: backend, agent, live-pending
+- at: 2026-12-08T22:58:05.515729+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1241"]}'

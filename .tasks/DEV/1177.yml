@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:22:55.157166+00:00
-modified: 2026-12-08T22:34:01.403275+00:00
+modified: 2026-12-08T22:50:50.251988+00:00
 relationships:
   blocks:
   - DEV-1171
@@ -19,6 +19,7 @@ relationships:
   - DEV-1229
   - DEV-1176
   - DEV-1191
+  - DEV-1188
 comments:
 - date: 2026-12-08T12:00:32.823499+00:00
   author: claude
@@ -254,3 +255,8 @@ history:
   - field: tags
     old: health, agent-jobs, review-passed
     new: health, agent-jobs
+- at: 2026-12-08T22:50:50.251988+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1188"]}'

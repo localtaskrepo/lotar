@@ -524,6 +524,104 @@ fn unpushed_commits_of_others_hand_off_after_landing() {
     assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
 }
 
+/// DEV-1199: an untracked file in the main checkout (a screenshot, another
+/// session's new file) can't be in the pushed commits: lotar pushes anyway
+/// and leaves the file alone.
+#[test]
+fn an_untracked_file_in_the_main_checkout_doesnt_stop_the_push() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    fs::write(repo.root().join("b1.png"), "screenshot\n").expect("write untracked");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(repo.remote_head(), git(&repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    assert_eq!(fs::read_to_string(repo.root().join("b1.png")).expect("still there"), "screenshot\n");
+}
+
+/// DEV-1199: a tracked change in the main checkout still holds the push back.
+#[test]
+fn a_tracked_change_in_the_main_checkout_still_hands_off_the_push() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    fs::write(repo.root().join("README.md"), "edited in the main checkout\n").expect("write");
+    let pushed = repo.remote_head();
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("the main checkout has uncommitted changes, so lotar didn't push") && prompt.contains("README.md"), "{prompt}");
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+}
+
+/// DEV-1199: lotar's merge hands off before landing (the ticket's worktree
+/// holds uncommitted changes) and the merge agent leaves the fast-forward to
+/// lotar. lotar's fallback fast-forward then pushes, as its own merge would.
+#[test]
+fn a_fast_forward_left_to_lotar_is_pushed() {
+    let repo = Repo::new("  merge:\n    push: true\n");
+    repo.commit_fix("feature.txt", "feature\n");
+    fs::write(repo.fix_worktree().join("draft.txt"), "draft\n").expect("write draft");
+    fs::write(repo.root().join("b1.png"), "screenshot\n").expect("write untracked");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert!(prompt.expect("the merge agent ran").contains("uncommitted changes, which lotar leaves alone"));
+    assert!(repo.on_main("feature.txt"), "lotar fast-forwarded");
+    assert_eq!(repo.remote_head(), git(&repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    let comments = repo.comments();
+    let after = comments.iter().find(|comment| comment.text.starts_with("The merge agent left the fast-forward to lotar")).expect("the outcome comment");
+    assert!(after.text.contains("Pushed"), "{}", after.text);
+    assert!(after.report.as_ref().expect("a report").commits.iter().any(|commit| commit.what.as_deref() == Some("MRG-1 Merge me")), "{after:?}");
+}
+
+/// DEV-1199: the push after lotar's fallback fast-forward stops on others'
+/// unpushed commits: the job completes, the work is landed, and the comment
+/// says why main stays unpushed.
+#[test]
+fn a_fast_forward_left_to_lotar_says_why_main_stays_unpushed() {
+    let repo = Repo::new("  merge:\n    push: true\n");
+    repo.commit_main("other.txt", "someone else's unfinished work\n");
+    git(&repo.fix_worktree(), &["merge", "-q", "--ff-only", &repo.main]);
+    repo.commit_fix("feature.txt", "feature\n");
+    fs::write(repo.fix_worktree().join("draft.txt"), "draft\n").expect("write draft");
+    let pushed = repo.remote_head();
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert!(prompt.is_some(), "the merge agent ran");
+    assert!(repo.on_main("feature.txt"), "lotar fast-forwarded");
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+    let comments = repo.comments();
+    let after = comments.iter().find(|comment| comment.text.starts_with("The merge agent left the fast-forward to lotar")).expect("the outcome comment");
+    assert!(after.text.contains("stays unpushed") && after.text.contains("unpushed commits that aren't this merge's"), "{}", after.text);
+}
+
+/// DEV-1199: a finding check that still lists the finding after lotar's
+/// fallback fast-forward fails the job.
+#[test]
+fn a_fast_forward_left_to_lotar_fails_when_the_finding_check_still_lists_it() {
+    let marker = tempfile::tempdir().expect("tempdir");
+    let ran = marker.path().join("ran");
+    let repo = Repo::new(&format!("  merge:\n    finding_check: 'echo \"$LOTAR_FINDING\" >> \"{}\"; echo \"[a:x] still broken\"'\n", ran.display()));
+    set_findings(&repo, &["a:x"]);
+    repo.commit_fix("feature.txt", "feature\n");
+    fs::write(repo.fix_worktree().join("draft.txt"), "draft\n").expect("write draft");
+
+    let (status, _) = repo.merge();
+
+    assert_eq!(status, "failed");
+    assert!(repo.on_main("feature.txt"), "lotar fast-forwarded");
+    assert_eq!(fs::read_to_string(&ran).expect("the finding check ran"), "a:x\n");
+    let comments = repo.comments();
+    let after = comments.iter().find(|comment| comment.text.starts_with("The merge agent left the fast-forward to lotar")).expect("the outcome comment");
+    assert!(after.text.contains("The merge isn't done: the finding check") && after.text.contains("still lists `[a:x]`"), "{}", after.text);
+}
+
 #[test]
 fn a_refused_push_hands_off() {
     let repo = Repo::new(CHECKS);

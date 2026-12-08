@@ -126,6 +126,78 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
     }
 }
 
+/// After lotar fast-forwarded the branch the merge agent left to it
+/// (`ensure_branch_merged`): the steps lotar's merge takes after landing
+/// (DEV-1199), else the commit stays unpushed and holds up every later
+/// merge's push. A stop in the amend, the trust or the push leaves main as
+/// it is and the job completes, the work is landed; the comment says why
+/// main isn't pushed. A finding check that still lists its finding fails
+/// the job. The note for the job log, or why the job fails.
+pub(super) fn after_fast_forward(
+    job_id: &str,
+    tasks_dir: &Path,
+    ticket_id: &str,
+    config: &ResolvedConfig,
+    settings: &AgentMergeConfig,
+    main_before: &str,
+    trusted_before: bool,
+) -> Result<String, String> {
+    let Some(repo_root) = resolve_repo_root(tasks_dir) else {
+        return Ok("Fast-forwarded the main checkout; no git repository found for lotar's steps after landing".to_string());
+    };
+    let branch = super::build_worktree_branch(&config.agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
+    let mut merge = Merge {
+        job_id,
+        tasks_dir,
+        ticket_id,
+        config,
+        settings,
+        repo_root,
+        branch,
+        main: String::new(),
+        done: Vec::new(),
+        checks: Vec::new(),
+        landed: Vec::new(),
+        lock: None,
+    };
+    let root = merge.repo_root.clone();
+    merge.main = git(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_else(|_| "HEAD".to_string());
+    let merged = rev_parse(&root, "HEAD").unwrap_or_default();
+    merge.done.push(format!("Fast-forwarded `{}` to `{}`", merge.main, short(&merged)));
+    let mut after = || -> Result<(), Stop> {
+        merge.amend_tasks(&merged)?;
+        merge.trust(trusted_before)?;
+        if merge.settings.push {
+            merge.push(main_before)?;
+        }
+        Ok(())
+    };
+    let not_pushed = match after() {
+        Ok(()) => None,
+        Err(Stop::HandOff(why) | Stop::Nothing(why)) => Some(why),
+        Err(Stop::Cancelled) => return Ok(format!("Fast-forwarded the main checkout to {}; the job was cancelled after", merge.branch)),
+    };
+    let unfixed = match merge.finding_check() {
+        Ok(()) => None,
+        Err(Stop::HandOff(why) | Stop::Nothing(why)) => Some(why),
+        Err(Stop::Cancelled) => return Ok(format!("Fast-forwarded the main checkout to {}; the job was cancelled after", merge.branch)),
+    };
+    merge.landed = landed_commits(&root, main_before);
+    let steps = merge.done.iter().map(|step| format!("\n- {step}")).collect::<String>();
+    let unpushed = not_pushed.map(|why| format!("\n\n`{}` stays unpushed: {why}.", merge.main)).unwrap_or_default();
+    let head = format!("The merge agent left the fast-forward to lotar: `{}` is in `{}`.", merge.branch, merge.main);
+    let text = match &unfixed {
+        Some(why) => format!("{head} The merge isn't done: {why}.\n{steps}{unpushed}"),
+        None => format!("{head}\n{steps}{unpushed}"),
+    };
+    let report = CommentReport { commits: merge.landed.clone(), checks: merge.checks.clone(), ..CommentReport::default() };
+    super::comment_merge(job_id, tasks_dir, ticket_id, &Summary { text: text.clone(), report, ci_note: None });
+    match unfixed {
+        Some(why) => Err(format!("Merge job finished, but {why}")),
+        None => Ok(text.lines().next().unwrap_or_default().to_string()),
+    }
+}
+
 /// What the merge agent reads before its prompt when lotar's merge hands
 /// off: what lotar did and where it stopped.
 pub(super) fn hand_off_prompt(summary: &Summary, settings: &AgentMergeConfig) -> String {
@@ -824,10 +896,11 @@ impl Merge<'_> {
     }
 
     /// Push only finished work (owner 2026-11-12): a clean main checkout
-    /// whose unpushed commits are all this merge's.
+    /// whose unpushed commits are all this merge's. Untracked files can't
+    /// be in the pushed commits, so they don't count (DEV-1199).
     fn push(&mut self, main_before: &str) -> Result<(), Stop> {
         let root = self.repo_root.clone();
-        let changes = git(&root, &["status", "--porcelain"]).map_err(hand_off)?;
+        let changes = git(&root, &["status", "--porcelain", "--untracked-files=no"]).map_err(hand_off)?;
         if !changes.is_empty() {
             return Err(hand_off(format!("the main checkout has uncommitted changes, so lotar didn't push:\n```\n{}\n```", first_lines(&changes, 10))));
         }

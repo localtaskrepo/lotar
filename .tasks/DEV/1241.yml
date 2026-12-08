@@ -1,0 +1,25 @@
+title: 'Load supervisor: pause the newest running job under sustained overload, resume it when the load falls'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T22:58:04.167950+00:00
+modified: 2026-12-08T22:58:05.993252+00:00
+relationships:
+  related:
+  - DEV-1188
+  - DEV-1195
+  - DEV-1233
+description: 'Split from DEV-1233 (part 2 of the owner''s supervisor design, 2026-12-08). DEV-1233 adapts how many jobs start (1-minute load, halve under overload, one more a minute); running jobs still go on when the load stays over the limit, as on 2026-12-08 when it stayed at 60-70 on 14 cores for hours before watchdogd restarted the Mac. Proposed: under sustained overload (allowance below the running jobs for some minutes) SIGSTOP the newest running job''s process tree, SIGCONT it once the load falls; the job log and lotar agent queue say it is paused and why. Must not trip the stall detectors (DEV-1195 session stall, DEV-1188 owner-death) or job timeouts while stopped, nor pause merge jobs holding the check lock. Done when a paused job resumes and finishes, with tests.'
+history:
+- at: 2026-12-08T22:58:05.516948+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1188","DEV-1195","DEV-1233"]}'
+- at: 2026-12-08T22:58:05.993252+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

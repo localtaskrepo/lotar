@@ -136,6 +136,7 @@ pub(super) fn ensure_branch_merged(
     tasks_dir: &std::path::Path,
     prefix: &str,
     required_checks: &[String],
+    lotar_merge: Option<(&ResolvedConfig, &crate::config::types::AgentMergeConfig)>,
 ) -> Result<Option<String>, String> {
     let Some((branch, start, assignee_at_start, started_at)) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         registry.jobs.get(job_id).filter(|state| state.record.is_merge_job).and_then(|state| {
@@ -235,9 +236,15 @@ pub(super) fn ensure_branch_merged(
             "Merge job finished, but no report since the job started names {checks} passed after its latest run (the agent's turn may have ended while a check still ran): LoTaR leaves {branch} unmerged"
         ));
     }
+    let main_before = rev_parse(&repo_root, "HEAD");
+    let trusted_before = crate::config::trust::TrustService::state(tasks_dir) == crate::config::trust::TrustState::Trusted;
     let output = git_command(&repo_root).args(["merge", "--ff-only", "--quiet", &branch]).output().map_err(|err| format!("git merge: {err}"))?;
     if output.status.success() {
         record_landing(&repo_root, &branch);
+        // lotar's merge runs here: its steps after landing run too (DEV-1199).
+        if let (Some((config, settings)), Some(main_before)) = (lotar_merge, main_before) {
+            return merge::after_fast_forward(job_id, tasks_dir, ticket_id, config, settings, &main_before, trusted_before).map(Some);
+        }
         return Ok(Some(format!("Fast-forwarded the main checkout to {branch}")));
     }
     if let Some(note) = landed_reworked() {
@@ -358,13 +365,16 @@ pub(super) fn finalize_job(
     let failure_note = if success {
         // lotar's own merge ran when the repository has `agent.merge` and
         // is trusted; its hand-off names these checks.
-        let required_checks = config
-            .agent_merge
-            .as_ref()
-            .filter(|_| crate::config::trust::TrustService::allows_commands(tasks_dir))
-            .map(|settings| settings.checks.as_slice())
-            .unwrap_or_default();
-        match ensure_branch_merged(job_id, ticket_id, tasks_dir, &config.agent_worktree.branch_prefix, required_checks) {
+        let lotar_merge = config.agent_merge.as_ref().filter(|_| crate::config::trust::TrustService::allows_commands(tasks_dir));
+        let required_checks = lotar_merge.map(|settings| settings.checks.as_slice()).unwrap_or_default();
+        match ensure_branch_merged(
+            job_id,
+            ticket_id,
+            tasks_dir,
+            &config.agent_worktree.branch_prefix,
+            required_checks,
+            lotar_merge.map(|settings| (config, settings)),
+        ) {
             Ok(Some(message)) => {
                 update_job(job_id, |state| {
                     record_and_emit(state, "agent_job_progress", Some(message.clone()));

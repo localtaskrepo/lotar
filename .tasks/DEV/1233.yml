@@ -1,15 +1,51 @@
 title: 'Load supervisor: adapt parallel jobs to the machine''s load, pause running jobs under overload, space out starts'
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T20:37:42.101137+00:00
-modified: 2026-12-08T20:46:29.915404+00:00
+modified: 2026-12-08T22:58:45.607863+00:00
+relationships:
+  related:
+  - DEV-1241
 comments:
 - date: 2026-12-08T20:46:29.915404+00:00
   author: claude
   text: 'Scope widened by the owner, 2026-12-08. He asked: "is there any way that we can not limit by fixed numbers and instead dynamically react to load on the machine? some sort of supervisor." He picked "Both (Recommended)": the lotar workers run at Nice 10 now (standards scripts/repos.ts, separate work), and this ticket builds the supervisor in lotar. Proposed design: (1) the number of parallel jobs adapts the way TCP adapts its send rate: each minute read the 1-minute load, memory pressure and swap; while they are fine allow one more job, when they are bad halve the allowance, with agent.worktree.max_parallel_jobs as the ceiling; (2) under sustained overload pause the newest running job''s process tree (SIGSTOP) and resume it (SIGCONT) once the load falls, so nothing is lost; the job log and lotar agent queue say it is paused and why; (3) after a start or restart, space out starts so a cold queue can''t start 9 jobs in 30 s. The fixed max_load_per_core stays as the hard limit. Tests for each.'
+- date: 2026-12-08T22:58:19.741536+00:00
+  author: claude
+  text: |-
+    Starts now follow the load: after a restart queued jobs start one a minute, not 9 in 30 s.
+
+    - New `crates/lotar-agent/src/services/load_supervisor.rs`: each minute reads the 1-minute load and the memory gate; fine: allow one job more than run now, overloaded: half of them, at least 1; `agent.worktree.max_parallel_jobs` stays the ceiling, the memory gate the hard limit
+    - Applied in the slot count (`job_slots_for`), so the queue worker, `lotar serve` and the listings agree; wait reason `waiting for a free slot (1 running, the load supervisor allows 1 now: …)`
+    - `memory_gate.rs` reads the 1-minute average too; fake reading `load1=` for tests; off where the load can't be read (tests with `normal`)
+    - Test that failed before the change: `a_burst_after_a_restart_starts_one_job_not_the_queue` (9 queued, 1 starts); step tests for growth, halving, quiet spells
+    - Docs: `docs/help/agent.md` memory gate section
+    - Not in this change: pausing running jobs (SIGSTOP) under overload, split to DEV-1241: it has to keep the stall detectors and timeouts from failing a stopped job
+  report:
+    commits:
+    - hash: f4651ac7a
+      what: load supervisor sets how many jobs run (1-minute load, +1 a minute, halved under overload)
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(agent_queue_service) | test(memory_gate) | test(load_supervisor)'
+      result: passed
+      reason: 94 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(dev623)|test(dev771)|test(dev881)|test(dev978)|test(memory)'
+      result: passed
+      reason: 7 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; DEV-1241 pauses running jobs under overload
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A279bb3596e085abb8904862cdc7b7d8f9e7ae531fd5008a937e8a692a2e19d13
 description: 'Found 2026-12-08 (chief of staff): the Mac restarted at 12:31 PST. WindowServer stopped answering watchdogd for 40 s under a load average of 60-70 (14 cores, limit 56) that had lasted hours; watchdogd ended it, the session logged out and the Mac rebooted. After the boot the workers started 9 antigravity INBOX jobs within 30 s (20:33:23-20:33:52Z) because the 5-minute load average still read low; the load reached 238 at 4 minutes uptime and the gate only held from 20:33:57Z (load 104). Two gaps: (1) the gate decides each start on the lagging 5-minute average, so a cold start or a quiet spell lets the whole queue start at once: starts need spacing or a check of the 1-minute average and of jobs started in the last minutes; (2) the gate only holds new jobs, so running jobs (parallel compiles, test suites, headless Chrome) kept the load over the limit for hours with nothing to bring it down. Check: lotar agent queue holds; the boot log of 2026-12-08 12:32. Done when a burst of queued jobs after a restart starts spaced so the load stays under the limit, with a test.'
 tags:
 - health
@@ -25,3 +61,28 @@ history:
   - field: title
     old: 'Load gate: after a restart all queued jobs start at once, and running jobs keep the load over the limit for hours'
     new: 'Load supervisor: adapt parallel jobs to the machine''s load, pause running jobs under overload, space out starts'
+- at: 2026-12-08T22:51:55.641647+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T22:51:57.901810+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A279bb3596e085abb8904862cdc7b7d8f9e7ae531fd5008a937e8a692a2e19d13
+- at: 2026-12-08T22:58:05.516719+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1241"]}'
+- at: 2026-12-08T22:58:45.607863+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

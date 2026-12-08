@@ -858,7 +858,7 @@ fn a_taken_over_merge_job_handed_back_directly_stays_unmerged() {
         crate::api_types::TaskUpdate { assignee: Some("reviewer".to_string()), ..Default::default() },
     )
     .unwrap();
-    let note = ensure_branch_merged("job-tko-direct", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    let note = ensure_branch_merged("job-tko-direct", "TKO-1", &tasks_dir, "agent/", &[], None).unwrap();
     assert_eq!(note.as_deref(), Some("The agent handed TKO-1 back (to reviewer): LoTaR leaves agent/TKO-1 unmerged"));
     assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
 }
@@ -868,7 +868,7 @@ fn a_taken_over_merge_job_without_a_starting_assignee_still_sees_a_recorded_hand
     let (dir, tasks_dir) = taken_over_merge_job("job-tko-recorded", None);
     let outcome = crate::api_types::JobOutcome { job_id: "job-tko-recorded".to_string(), assignee: Some("reviewer".to_string()), ..Default::default() };
     crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
-    let note = ensure_branch_merged("job-tko-recorded", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    let note = ensure_branch_merged("job-tko-recorded", "TKO-1", &tasks_dir, "agent/", &[], None).unwrap();
     assert_eq!(note.as_deref(), Some("The agent handed TKO-1 back (to reviewer): LoTaR leaves agent/TKO-1 unmerged"));
     assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
 }
@@ -876,7 +876,7 @@ fn a_taken_over_merge_job_without_a_starting_assignee_still_sees_a_recorded_hand
 #[test]
 fn a_taken_over_merge_job_that_finished_is_fast_forwarded() {
     let (dir, tasks_dir) = taken_over_merge_job("job-tko-done", restored_assignee(Some("sam".to_string())));
-    let note = ensure_branch_merged("job-tko-done", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    let note = ensure_branch_merged("job-tko-done", "TKO-1", &tasks_dir, "agent/", &[], None).unwrap();
     assert_eq!(note.as_deref(), Some("Fast-forwarded the main checkout to agent/TKO-1"));
     assert!(dir.path().join("feature.txt").exists());
 }
@@ -905,7 +905,7 @@ fn a_merge_job_whose_check_failed_and_never_passed_stays_unmerged() {
     let (dir, tasks_dir) = taken_over_merge_job("job-dev793-failed", restored_assignee(Some("sam".to_string())));
     start_now("job-dev793-failed");
     report_checks(&tasks_dir, &[("npm run -s lint", "passed"), ("npm run -s smoke", "failed")]);
-    let err = ensure_branch_merged("job-dev793-failed", "TKO-1", &tasks_dir, "agent/", &[]).unwrap_err();
+    let err = ensure_branch_merged("job-dev793-failed", "TKO-1", &tasks_dir, "agent/", &[], None).unwrap_err();
     assert!(err.contains("no report since the job started names `npm run -s smoke` passed after its latest run"), "{err}");
     assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
 }
@@ -916,7 +916,7 @@ fn a_merge_job_whose_failed_check_passed_later_is_fast_forwarded() {
     start_now("job-dev793-passed");
     report_checks(&tasks_dir, &[("npm run -s smoke", "failed")]);
     report_checks(&tasks_dir, &[("npm run -s smoke", "passed")]);
-    let note = ensure_branch_merged("job-dev793-passed", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    let note = ensure_branch_merged("job-dev793-passed", "TKO-1", &tasks_dir, "agent/", &[], None).unwrap();
     assert_eq!(note.as_deref(), Some("Fast-forwarded the main checkout to agent/TKO-1"));
     assert!(dir.path().join("feature.txt").exists());
 }
@@ -926,7 +926,7 @@ fn a_check_that_failed_before_the_job_started_does_not_hold_its_merge() {
     let (dir, tasks_dir) = taken_over_merge_job("job-dev793-earlier", restored_assignee(Some("sam".to_string())));
     report_checks(&tasks_dir, &[("npm run -s smoke", "failed")]);
     update_job("job-dev793-earlier", |state| state.record.started_at = Some("2999-01-01T00:00:00Z".to_string()));
-    ensure_branch_merged("job-dev793-earlier", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    ensure_branch_merged("job-dev793-earlier", "TKO-1", &tasks_dir, "agent/", &[], None).unwrap();
     assert!(dir.path().join("feature.txt").exists());
 }
 
@@ -938,7 +938,7 @@ fn a_merge_job_whose_configured_checks_never_passed_stays_unmerged() {
     start_now("job-dev793-conflict");
     report_checks(&tasks_dir, &[("npm run -s lint", "passed")]);
     let required = ["npm run -s lint".to_string(), "npm run -s smoke".to_string()];
-    let err = ensure_branch_merged("job-dev793-conflict", "TKO-1", &tasks_dir, "agent/", &required).unwrap_err();
+    let err = ensure_branch_merged("job-dev793-conflict", "TKO-1", &tasks_dir, "agent/", &required, None).unwrap_err();
     assert!(err.contains("no report since the job started names `npm run -s smoke` passed"), "{err}");
     assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
 }
@@ -949,7 +949,7 @@ fn a_merge_job_whose_configured_checks_passed_is_fast_forwarded() {
     start_now("job-dev793-all");
     report_checks(&tasks_dir, &[(" npm run -s lint ", "passed"), ("npm run -s smoke", "passed")]);
     let required = ["npm run -s lint".to_string(), "npm run -s smoke".to_string()];
-    ensure_branch_merged("job-dev793-all", "TKO-1", &tasks_dir, "agent/", &required).unwrap();
+    ensure_branch_merged("job-dev793-all", "TKO-1", &tasks_dir, "agent/", &required, None).unwrap();
     assert!(dir.path().join("feature.txt").exists());
 }
 
@@ -967,7 +967,7 @@ fn a_configured_check_passed_on_the_branch_commit_counts() {
     let context = crate::services::task_service::CommentContext { report: Some(report), ..crate::services::task_service::CommentContext::automation() };
     crate::services::task_service::TaskService::add_comment_with_context(&mut Storage::new(&tasks_dir), "TKO-1", "fixed", context).unwrap();
     update_job("job-dev793-head", |state| state.record.started_at = Some("2999-01-01T00:00:00Z".to_string()));
-    ensure_branch_merged("job-dev793-head", "TKO-1", &tasks_dir, "agent/", &["npm run -s smoke".to_string()]).unwrap();
+    ensure_branch_merged("job-dev793-head", "TKO-1", &tasks_dir, "agent/", &["npm run -s smoke".to_string()], None).unwrap();
     assert!(dir.path().join("feature.txt").exists());
 }
 
@@ -985,7 +985,7 @@ fn a_merge_job_that_landed_its_work_reworked_completes_without_check_reports() {
     let git = |args: &[&str]| assert!(git_command(repo).args(args).status().unwrap().success(), "git {args:?}");
     git(&["add", "feature.txt"]);
     git(&["commit", "-qm", "TKO-1 feature, reworked"]);
-    let note = ensure_branch_merged("job-dev793-reworked", "TKO-1", &tasks_dir, "agent/", &["npm run -s smoke".to_string()]).unwrap();
+    let note = ensure_branch_merged("job-dev793-reworked", "TKO-1", &tasks_dir, "agent/", &["npm run -s smoke".to_string()], None).unwrap();
     let note = note.unwrap_or_default();
     assert!(note.starts_with("agent/TKO-1 conflicts with the main checkout, but this job landed its work reworked as "), "{note}");
 }
@@ -1000,7 +1000,7 @@ fn a_commit_retry_counts_the_checks_its_paused_run_reported() {
         state.record.started_at = Some("2999-01-01T00:00:00Z".to_string());
         state.checks_since = Some("2000-01-01T00:00:00Z".to_string());
     });
-    ensure_branch_merged("job-dev793-retry", "TKO-1", &tasks_dir, "agent/", &["npm run -s smoke".to_string()]).unwrap();
+    ensure_branch_merged("job-dev793-retry", "TKO-1", &tasks_dir, "agent/", &["npm run -s smoke".to_string()], None).unwrap();
     assert!(dir.path().join("feature.txt").exists());
 }
 
