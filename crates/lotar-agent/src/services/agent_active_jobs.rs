@@ -298,6 +298,28 @@ pub fn unregister(tasks_dir: &Path, job_id: &str) {
 /// checked for the job before it ended takes to record its outcome.
 const ENDED_MARKER_TTL: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
+/// Times a ticket's job may run again after a takeover found it before its
+/// session (DEV-1178) within [`TAKEOVER_WINDOW`] of the last one.
+pub const MAX_TAKEOVER_RERUNS: u32 = 3;
+const TAKEOVER_WINDOW: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// Count a takeover's rerun of `ticket_id`'s job: `false` once it ran again
+/// [`MAX_TAKEOVER_RERUNS`] times, each within [`TAKEOVER_WINDOW`] of the
+/// one before, so a job whose own step ends its lotar process doesn't loop.
+pub fn count_takeover_rerun(tasks_dir: &Path, ticket_id: &str) -> bool {
+    let Some(name) = safe_name(ticket_id) else {
+        return false;
+    };
+    let dir = dir(tasks_dir);
+    let path = dir.join(format!("{name}.takeovers"));
+    let recent = std::fs::metadata(&path).and_then(|meta| meta.modified()).is_ok_and(|at| at.elapsed().unwrap_or_default() < TAKEOVER_WINDOW);
+    let count = if recent { std::fs::read_to_string(&path).ok().and_then(|text| text.trim().parse::<u32>().ok()).unwrap_or(0) } else { 0 };
+    if count >= MAX_TAKEOVER_RERUNS {
+        return false;
+    }
+    std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, (count + 1).to_string())).is_ok()
+}
+
 fn lock_outcome(dir: &Path, name: &str) -> std::io::Result<crate::storage::safety::StorageLock> {
     crate::storage::safety::acquire_storage_lock_within(dir, &format!("{name}.outcome"), std::time::Duration::from_secs(5))
 }

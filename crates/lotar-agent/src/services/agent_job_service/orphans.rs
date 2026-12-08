@@ -337,11 +337,14 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
         }
     }
     // Its events go on after the logged ones, so the log keeps one event per sequence (DEV-518).
-    let logged_sequence = agent_logs_dir
+    let logged = agent_logs_dir
         .as_deref()
         .and_then(|dir| AgentLogService::load_job(&workspace_root, dir, &job.job_id).ok().flatten())
-        .and_then(|saved| saved_events(&saved).iter().map(|event| event.sequence).max())
-        .unwrap_or(0);
+        .map(|saved| saved_events(&saved))
+        .unwrap_or_default();
+    let logged_sequence = logged.iter().map(|event| event.sequence).max().unwrap_or(0);
+    // The step it was at, such as waiting for the check lock or a CI run (DEV-1178).
+    let last_step = logged.iter().rev().find(|event| event.kind == "agent_job_progress").and_then(|event| event.message.clone());
     let is_merge_job = takes_over_as_merge_job(&job);
     {
         let Ok(mut registry) = JOB_REGISTRY.lock() else {
@@ -421,7 +424,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
         }
     });
     let tasks_dir = tasks_dir.to_path_buf();
-    thread::spawn(move || finish_orphaned_job(&job, runner_kind, &profile, &tasks_dir, &ticket_id, &config));
+    thread::spawn(move || finish_orphaned_job(&job, runner_kind, &profile, &tasks_dir, &ticket_id, &config, last_step.as_deref()));
 }
 
 /// Continue what the load supervisor paused for an orphaned job (DEV-1249):
@@ -464,6 +467,9 @@ fn end_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJob) -
 /// process and asks the agent to go on, as its turn ended with the process
 /// that owned it, and runs again when that session can't be resumed
 /// (DEV-734); a `command` job fails, as its result went with its process.
+/// A job that hadn't begun its session, such as a merge waiting for the
+/// check lock or its CI run, runs again first in the queue (DEV-1178).
+/// `last_step` is the job's last logged step.
 pub(super) fn finish_orphaned_job(
     job: &crate::services::agent_active_jobs::ActiveJob,
     runner_kind: AgentRunnerKind,
@@ -471,6 +477,7 @@ pub(super) fn finish_orphaned_job(
     tasks_dir: &std::path::Path,
     ticket_id: &str,
     config: &ResolvedConfig,
+    last_step: Option<&str>,
 ) {
     let job_id = job.job_id.as_str();
     let _slot = RunningJobSlot { job_id, ticket_id, tasks_dir, started: jiff::Timestamp::now() };
@@ -487,7 +494,27 @@ pub(super) fn finish_orphaned_job(
     };
     // Its process exited before it started the session (DEV-593).
     let Some(name) = job.session_id.as_deref() else {
-        let message = format!("The lotar process running the job exited before the job ended, before it started the {} session.", job.runner);
+        let phase = match (&job.starting_since, last_step) {
+            (Some(_), _) => format!("while it started the {} session", job.runner),
+            (None, Some(step)) => format!("before it started an agent session, at: {}", step.trim_end_matches('.')),
+            (None, None) => "before it started an agent session".to_string(),
+        };
+        let message = format!("The lotar process running the job exited before the job ended, {phase}.");
+        // A session that was starting may run (a T3 Code thread): a rerun
+        // would start a second one beside it (DEV-738). A record of an
+        // older build has no request to run again.
+        if job.starting_since.is_none() && job.request.is_some() {
+            if !crate::services::agent_active_jobs::count_takeover_rerun(tasks_dir, ticket_id) {
+                let limit = crate::services::agent_active_jobs::MAX_TAKEOVER_RERUNS;
+                let message = format!("{message} It ran again after {limit} such takeovers already, so it doesn't run again by itself.");
+                update_job_failure(job_id, ticket_id, message, tasks_dir);
+                return;
+            }
+            if let Some(note) = run_again_in_new_session(job_id, tasks_dir) {
+                end_unfinished_job(job_id, ticket_id, &format!("{message} {note}"), true, None, tasks_dir);
+                return;
+            }
+        }
         update_job_failure(job_id, ticket_id, message, tasks_dir);
         return;
     };

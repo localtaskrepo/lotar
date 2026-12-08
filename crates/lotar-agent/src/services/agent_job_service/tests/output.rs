@@ -207,7 +207,75 @@ fn a_job_killed_before_its_session_started_fails_when_taken_over() {
     let events = AgentLogService::load_events(workspace.path(), &logs_dir, job_id).expect("events");
     assert!(events.iter().any(|event| event.kind == "agent_job_orphaned"), "{events:?}");
     let reason = job.summary.or(job.last_message).unwrap_or_default();
-    assert!(reason.contains("exited before the job ended, before it started the t3 session"), "{reason}");
+    assert!(reason.contains("exited before the job ended, before it started an agent session"), "{reason}");
+}
+
+/// A merge whose process exited while it waited for the check lock or its
+/// CI run, before any session: the takeover queues it again first, paused,
+/// and names its last step, up to a limit (DEV-1178).
+#[test]
+fn a_job_taken_over_before_its_session_runs_again_first_in_the_queue() {
+    let queue = tempdir().expect("queue dir");
+    // SAFETY: test-local override of the queue directory.
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+    let workspace = tempdir().expect("temp dir");
+    let tasks_dir = workspace.path().join(".tasks");
+    fs::create_dir_all(&tasks_dir).expect("tasks dir");
+    let logs_dir = tasks_dir.join(crate::services::agent_log_service::DEFAULT_LOGS_DIR).to_string_lossy().to_string();
+    let request = AgentJobCreateRequest { ticket_id: "TEST-1".into(), prompt: "merge".into(), agent: Some("merge".into()), ..Default::default() };
+    let take_over = |job_id: &str| {
+        let header = crate::services::agent_log_service::JobLogHeader {
+            job_id: job_id.to_string(),
+            ticket_id: "TEST-1".to_string(),
+            runner: "t3".to_string(),
+            created_at: time::now_rfc3339(),
+            queued_at: None,
+            worktree_path: None,
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: Some("merge".to_string()),
+            host: Default::default(),
+        };
+        AgentLogService::init_log(workspace.path(), Some(&logs_dir), header).expect("init log");
+        let step = crate::services::agent_log_service::JobLogEntry {
+            kind: "agent_job_progress".to_string(),
+            at: time::now_rfc3339(),
+            message: Some("Waiting for the machine's check lock: 7th in line".to_string()),
+            sequence: Some(1),
+            tool: None,
+            plan: None,
+            transcript: None,
+        };
+        AgentLogService::append_event(workspace.path(), Some(&logs_dir), job_id, step).expect("step");
+        let record =
+            crate::services::agent_active_jobs::ActiveJob { session_id: None, request: Some(request.clone()), ..orphan_record(job_id, Some("merge"), true) };
+        crate::services::agent_active_jobs::register(&tasks_dir, &record);
+        AgentJobService::recover_orphaned_jobs(&tasks_dir);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while AgentJobService::get_job(job_id).is_none_or(|job| job.status == "running") {
+            assert!(std::time::Instant::now() < deadline, "the taken-over job ends");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let job = AgentJobService::get_job(job_id).expect("job");
+        let reason = job.summary.clone().or(job.last_message.clone()).unwrap_or_default();
+        (job.status, reason)
+    };
+
+    let limit = crate::services::agent_active_jobs::MAX_TAKEOVER_RERUNS;
+    for run in 1..=limit {
+        let (status, reason) = take_over(&format!("job-dev1178-waiting-{run}"));
+        assert_eq!(status, "paused", "{reason}");
+        assert!(reason.contains("before it started an agent session, at: Waiting for the machine's check lock: 7th in line"), "{reason}");
+        assert!(reason.contains("runs again in a new session, first in the queue"), "{reason}");
+        let pending = AgentQueueService::list_pending(&tasks_dir).expect("queue");
+        assert_eq!(pending.iter().map(|entry| (entry.ticket_id.as_str(), entry.agent.as_str())).collect::<Vec<_>>(), vec![("TEST-1", "merge")]);
+        AgentQueueService::remove(&tasks_dir, "TEST-1").expect("take the entry");
+    }
+    let (status, reason) = take_over("job-dev1178-waiting-last");
+    assert_eq!(status, "failed", "the job that keeps ending its process stops: {reason}");
+    assert!(reason.contains("doesn't run again by itself"), "{reason}");
+    assert!(AgentQueueService::list_pending(&tasks_dir).expect("queue").is_empty());
 }
 
 /// The exited process held the turns it reported; the continuation's counts alone get no list price (DEV-1006).
