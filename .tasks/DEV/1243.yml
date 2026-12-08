@@ -1,0 +1,92 @@
+title: 'Agent queue: a profile that starts first across the machine (inbox triage before fixes)'
+status: Reviewing
+priority: High
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-08T23:55:40.123023+00:00
+modified: 2026-12-09T01:19:52.524530+00:00
+relationships:
+  related:
+  - DEV-1244
+comments:
+- date: 2026-12-09T01:19:35.138878+00:00
+  author: claude
+  text: |-
+    New profile setting `agents.<name>.queue: first`: its jobs start first in their queue and take the next free provider-gate slot on the machine.
+
+    - Queue order (`place` in `agent_queue_service.rs`): a `first` entry goes before every other entry, whatever its priority; then priority, kind (release, merge, review, fix), arrival. Pinned retries keep their place.
+    - Across folders (`provider_gate.rs`): a `first` entry whose provider is full, and that waits for nothing else, claims the next slot in `provider-slots.json`; other folders' jobs and `lotar serve` count the claim as running and say `the next kept for the queue: first job of <ID>`.
+    - The claim ends when the entry starts, leaves the queue or waits for something else (the worker drops and remakes its folder's claims each pass), when the worker's process is gone, or 2 min after the last renewal.
+    - Tests: `dev1243_a_first_profile_starts_before_every_other_kind`, `dev1243_a_first_entry_takes_the_next_free_slot_across_folders` (gate full, another folder's worker passes first, the triage job gets the slot), `dev1243_a_claim_ends_when_its_entry_leaves_the_queue`.
+    - Docs: `docs/help/agent.md` Queue order and Provider gate, `docs/help/config-reference.md`.
+    - Not done here: turning it on for @triage in standards `configs/lotar/agents.yml`, which the decision schedules once this ships.
+  report:
+    commits:
+    - hash: 3981f618b
+      what: 'agents.<name>.queue: first, queue order and machine-wide slot claim, docs'
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_queue_service agent_job_service provider_gate
+      result: passed
+      reason: 309 + new dev1243 tests
+    - command: npm run lint
+      result: passed
+    - command: 'lotar config validate refuses queue: last'
+      result: passed
+      reason: scratch config
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Merge; then standards turns it on for @triage in configs/lotar/agents.yml (docs/decisions/2026-12-08-inbox-first.md)
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1d35a71451413b5bbf81f14a74c1f8109b49820d7552f7250fbbed14d836ef
+description: |-
+  Owner 2026-12-08 (standards docs/decisions/2026-12-08-inbox-first.md): asked "Should inbox sorting always start first in the queue?", he chose "Yes, inbox first".
+
+  Found: on 2026-12-08 the standards inbox had 65 New tickets waiting for @triage while antigravity and codex were on usage holds; all 12 claude slots of agent.provider_gate.max_parallel_jobs went to fix jobs from other tasks folders (QIS, local, lotar, harnessmux). The queue order (agent.md Queue order: priority, then kind) only sorts one folder's queue, and a profile named triage ranks with fixes. Moving each entry with lotar agent queue move --first only helps inside standards.
+
+  Wanted: a profile setting (for example agent.profiles.<name>.queue: first) so its jobs start before other kinds in their queue and take the next free provider-gate slot on the machine before any other folder's waiting job. Merges and releases keep their own order after it.
+
+  ## Done when
+
+  - [ ] Config: `agents.<name>.queue: first` (default `normal`) loads, is written back as read, and `lotar config validate` refuses another value.
+  - [ ] Own queue: an entry of a `queue: first` profile is placed before every entry not of such a profile ("always start first"), whatever their priority; among first entries: priority, then arrival. Pinned entries (moved by hand, paused retries) keep their places as now. Releases, merges, reviews, fixes keep their order after the first entries (test).
+  - [ ] Across the machine: with a provider's `agent.provider_gate.max_parallel_jobs` full and a first entry waiting for that provider in one tasks folder, a worker of another folder doesn't give the next free slot of that provider to a job not of a first profile; the first entry takes it (test). Its `waits_for` says it waits for the first job's slot.
+  - [ ] A first entry's claim on the slot ends when it starts, leaves the queue, or its worker is gone / didn't renew it (no stuck block); a first entry that waits for anything else (usage hold, its project's slots, memory) claims nothing.
+  - [ ] Docs: agent.md Queue order and Provider gate, config-reference.md `agents.<name>.queue`.
+history:
+- at: 2026-12-08T23:55:41.355138+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T01:10:03.398079+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T01:10:23.839816+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1d35a71451413b5bbf81f14a74c1f8109b49820d7552f7250fbbed14d836ef
+- at: 2026-12-09T01:11:41.344605+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines
+- at: 2026-12-09T01:19:01.270778+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1244"]}'
+- at: 2026-12-09T01:19:52.524530+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

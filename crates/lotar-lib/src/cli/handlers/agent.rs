@@ -308,7 +308,10 @@ impl AgentHandler {
     }
 
     fn cancel(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
-        let mut job = AgentJobService::cancel_job(id).map_err(|e| e.to_string())?;
+        let mut job = match cancel_through_instance(&resolver.path, id, &|note| renderer.log_info(note)) {
+            Some(cancelled) => cancelled.map_err(|e| e.to_string())?,
+            None => AgentJobService::cancel_job(id).map_err(|e| e.to_string())?,
+        };
         // Jobs run by another process (server, queue worker, MCP session):
         // ask that process to cancel and wait for it to finish (DEV-279).
         if job.is_none() && crate::services::agent_active_jobs::request_cancel(&resolver.path, id) {
@@ -1252,6 +1255,26 @@ fn list_wrapper_processes(tasks_dir: Option<&std::path::Path>) -> Vec<RunningAge
             })
         })
         .collect()
+}
+
+/// Cancel job `id` in the running instance when one serves the folder
+/// (DEV-1171): it cancels the jobs it runs, removes a queued one and asks
+/// the process that runs any other to stop it, so the job's end rules fire
+/// there. `None`: no instance answers; `Ok(None)`: no such job.
+pub(crate) fn cancel_through_instance(
+    tasks_dir: &std::path::Path,
+    id: &str,
+    note: &dyn Fn(&str),
+) -> Option<crate::errors::LoTaRResult<Option<crate::api_types::AgentJob>>> {
+    let answer = crate::services::instance_writes::send(tasks_dir, None, note, "/api/jobs/cancel", &serde_json::json!({"id": id}))?;
+    Some(match answer {
+        Ok(mut answer) => {
+            serde_json::from_value(answer["data"]["job"].take()).map(Some).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))
+        }
+        // The instance answers 404 for a job it does not know.
+        Err(crate::errors::LoTaRError::TaskNotFound(_)) => Ok(None),
+        Err(error) => Err(error),
+    })
 }
 
 /// Poll until the job is terminal and return it. Text output (follow

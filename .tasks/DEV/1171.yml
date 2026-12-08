@@ -1,11 +1,11 @@
 title: 'Single instance, step 3b: the remaining CLI and MCP writes go through the running instance'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T08:05:28.518188+00:00
-modified: 2026-12-08T23:30:57.464430+00:00
+modified: 2026-12-09T01:19:38.602813+00:00
 relationships:
   depends_on:
   - DEV-1030
@@ -16,6 +16,8 @@ relationships:
   - DEV-1206
   - DEV-1218
   - DEV-1176
+  - DEV-1221
+  - DEV-1244
 comments:
 - date: 2026-12-08T09:03:27.186851+00:00
   author: claude
@@ -130,6 +132,58 @@ comments:
     - DEV-1177 (open, Reviewing) is the fix for failed session starts moving to the profile's fallback; related: DEV-1176, LOCA-967 (Gatekeeper dialog on the antigravity-cli cask).
     - Work on `agent/DEV-1171` is unchanged: review `ae76d3d61` again once prerequisites are done.
     - Rule: owner 2026-11-15, `docs/decisions/2026-11-15-inbox-triage.md` (infrastructure failed, not the work).
+- date: 2026-12-08T23:47:18.584422+00:00
+  author: claude
+  text: |-
+    Rebased onto main and ready for review again; the work hasn't changed.
+
+    - `ae76d3d61` had a conflict with DEV-1221 (`168d05399`) in `crates/lotar-lib/src/cli/handlers/sprint/assignment/manage.rs`. The new commit is `e31c7e5a3`.
+    - Resolution: kept the `Change::apply` path for the instance, and used main's new `split_assignment_inputs(records, …)` signature, which no longer takes `storage`.
+    - The DEV-1221 test `leading_sprint_reference_wins_over_task_with_same_number` passes along with the DEV-1030 and DEV-1171 tests and the other sprint tests.
+  report:
+    commits:
+    - hash: e31c7e5a3
+      what: ae76d3d61 rebased onto main, one conflict resolved
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'binary(integration) & test(/dev1030|dev1171|sprint/)'
+      result: passed
+      reason: 123 tests
+    - command: npm test / smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review e31c7e5a3 again (the last review failed on infrastructure, DEV-1177 is done)
+- date: 2026-12-09T00:18:01.237807+00:00
+  author: claude
+  text: 'Stalled since 2026-12-08T23:47Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-09T01:19:31.844485+00:00
+  author: claude
+  text: |-
+    Review: passed. `e31c7e5a3` forwards each write the ticket lists to a running instance, and with none it writes the files as before.
+
+    **Read:** the ticket, fix comments #1, #3 and #6, the earlier blocking review (#2), and the diff of `e31c7e5a3` against `main` (`c5805af45`, one commit). Also `instance_writes.rs`, `api_server.rs`, `task_intel::InferencePaused`, `SprintMetadataPatch::from_request`, `sprint_integrity::diagnostics`, and the new `tests/dev1171_*`.
+
+    **Both earlier findings are fixed:**
+    - MCP `task_create` now fills in type, priority, status and the folder tag from the sender's own branch before forwarding (`create_body` in `instance_writes.rs`). The test `mcp_task_create_infers_from_its_own_branch_and_folder` covers it.
+    - `sprint start` and `close` now send `/api/sprints/update` with `actual_started_at` or `actual_closed_at`. Only `cleanup-refs` and `normalize` stay local, because they have no REST route. `serve.md` lists them.
+
+    **Other checks:**
+    - Pausing inference for a request that comes from a CLI or MCP process (`api_server.rs:106`) only affects that one request: the pause is per thread and is undone when the request ends.
+    - Sprint updates through the instance set and clear fields the same way the old local patch did.
+    - MCP `task_move` also announces the move inside its own process, as it did before. Nothing in that process listens, so the instance's event is the only one the web UI gets.
+    - `agent run` stays on the queue that the instance works through; with `--wait` or `--follow` it runs in the command. `serve.md` says so, and the previous review accepted it.
+    - Docs: `serve.md`, `precedence.md` and `mcp.md` match the code.
+
+    **Reran:**
+    - `npm ci`: passed.
+    - `npm run lint`: passed.
+    - `cargo nextest run --workspace -E 'binary(integration) & test(/dev1171|dev1030|dev1221|sprint|release|relationship/)'`: 180 passed.
+    - `cargo nextest run --workspace -E 'binary(integration) & test(/comment|archive|delete|restore|move|mcp|cancel|finding|add_|instance/)'`: 378 passed.
+    - The full suites and smoke didn't run; the merge runs them.
+    - Environment, not the work: the worktree's `target` link pointed to a deleted `/Volumes/Builds/jobs/lotar/DEV-1171`, so I recreated that folder. Running with `-p lotar-lib` alone fails because the `lotar` binary isn't built; `--workspace` builds it.
+
+    No findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1cabca4eef51abbe10131e7af15815d255c3da6a79ed70568170cc5eda52bdd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49789743c499ed08bb9714ca55ba11ef9c1cdb719d8ab19b36be00766896265c
@@ -307,3 +361,40 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49789743c499ed08bb9714ca55ba11ef9c1cdb719d8ab19b36be00766896265c
+- at: 2026-12-08T23:47:18.880752+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1221"]}'
+- at: 2026-12-08T23:47:32.696601+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T01:19:01.268875+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1244"]}'
+- at: 2026-12-09T01:19:32.437848+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, review-returned, review-passed
+- at: 2026-12-09T01:19:38.602813+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-returned, review-passed
+    new: backend, agent, review-returned

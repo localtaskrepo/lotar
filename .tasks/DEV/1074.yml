@@ -1,11 +1,10 @@
 title: 'Queue worker exits silently on an invalid global config; queue shows Worker: active and no job starts'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-05T17:47:58.563314+00:00
-modified: 2026-12-08T23:36:43.862525+00:00
+modified: 2026-12-08T23:43:43.375046+00:00
 relationships:
   related:
   - DEV-1175
@@ -13,6 +12,7 @@ relationships:
   - DEV-1196
   - DEV-1030
   - DEV-1239
+  - DEV-1234
 comments:
 - date: 2026-12-05T17:48:03.676330+00:00
   author: claude
@@ -118,14 +118,24 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48186742677
+- date: 2026-12-08T23:43:26.779530+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 5e104a19ff405e267edc9ea1b742276a60326a6b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a5616377818117074559846fe0fea918650e9ee788e0ffcabace535713e1aad
+releases:
+- 27
 description: |-
   Found 2026-12-05 by the chief of staff (STD-555). A global agents.yml with `host: dyson` on an antigravity profile (review-gemini) made every `lotar agent worker` exit within a second with `Validation error: Invalid configuration policy: agents.review-gemini.host: only t3, claude and codex profiles run on a host, this one runs antigravity`. The worker is spawned with stderr to /dev/null, so nothing showed it: `lotar agent queue` kept saying `Worker: active` and every entry `starting with the worker's next round` while the servers respawned a worker every few seconds for ~25 minutes; no job started in any tasks folder. `lotar config validate` reported the config as valid at that point (to check: it may not run the policy check).
 
   Done when: (1) a worker that can't load its config records why where `lotar agent queue`, the Agents page and the status feed show it, and the queue says the worker isn't running; (2) `lotar config validate` reports the same policy error; (3) a test covers both.
-tags:
-- live-pending
 history:
 - at: 2026-12-05T17:48:03.676330+00:00
   actor: claude
@@ -206,3 +216,30 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-08T23:43:22.911217+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-08T23:43:27.108638+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-08T23:43:29.330061+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-08T23:43:33.060180+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T23:43:43.375046+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

@@ -1,0 +1,21 @@
+title: automation.md job_paused still says only a taken-over job that can't resume its session pauses, and that a t3 job fails there
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T01:19:37.274269+00:00
+modified: 2026-12-09T01:19:39.359155+00:00
+relationships:
+  related:
+  - DEV-1178
+description: 'Found in review of DEV-1178: docs/help/automation.md:281 (job_paused) says a taken-over job pauses when it can''t resume its session and a t3 job fails there; since DEV-1178 a taken-over job (t3 too) that hadn''t started its session also pauses and runs again first, and job.error then holds the ''before it started an agent session, at: <step>'' note. Check: read automation.md:281 against docs/help/agent.md ''Jobs whose process died''. Done: automation.md names both cases.'
+tags:
+- health
+- agent-jobs
+history:
+- at: 2026-12-09T01:19:39.359155+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

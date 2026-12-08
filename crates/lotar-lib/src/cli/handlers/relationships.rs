@@ -61,8 +61,8 @@ pub fn execute_action(
             }
         }
         Action::Repair { apply, dry_run: _, expected_revision, issue_ids } => {
-            let report = relationships::repair(&storage, &RelationshipRepairRequest { project, apply, revision: expected_revision, issue_ids })
-                .map_err(|e| e.to_string())?;
+            let request = RelationshipRepairRequest { project, apply, revision: expected_revision, issue_ids };
+            let report = repair(&storage, &request, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?;
             render_report(renderer, &report)?;
         }
         action => {
@@ -77,7 +77,7 @@ pub fn execute_action(
             let target = resolve_target(&target, &source_project, resolver)?;
             // A parent in another repo (DEV-1063) is named as repo:ID here too.
             let expected_current = expected.map(|id| resolve_target(&id, &source_project, resolver)).transpose()?;
-            let report = relationships::mutate(
+            let report = mutate(
                 &storage,
                 &RelationshipMutationRequest {
                     source,
@@ -87,12 +87,43 @@ pub fn execute_action(
                     from_kind: from_kind.map(relationship_field),
                     expected_current,
                 },
+                &|note| renderer.log_info(note),
             )
             .map_err(|e| e.to_string())?;
             render_report(renderer, &report)?;
         }
     }
     Ok(())
+}
+
+/// [`crate::services::relationships::mutate`], through the running instance
+/// when one serves the folder (DEV-1171).
+pub(crate) fn mutate(
+    storage: &crate::storage::manager::Storage,
+    request: &crate::api_types::RelationshipMutationRequest,
+    note: &dyn Fn(&str),
+) -> crate::errors::LoTaRResult<crate::api_types::RelationshipMutationResponse> {
+    let body = serde_json::to_value(request).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))?;
+    let project = crate::storage::TaskId::parse(&request.source).ok().map(|id| id.project);
+    crate::services::instance_writes::forward(&storage.root_path, project.as_deref(), note, "/api/relationships/mutate", &body, || {
+        crate::services::relationships::mutate(storage, request)
+    })
+}
+
+/// [`crate::services::relationships::repair`]; one that applies its repairs
+/// goes through the running instance when one serves the folder (DEV-1171).
+pub(crate) fn repair(
+    storage: &crate::storage::manager::Storage,
+    request: &crate::api_types::RelationshipRepairRequest,
+    note: &dyn Fn(&str),
+) -> crate::errors::LoTaRResult<crate::api_types::RelationshipRepairResponse> {
+    if !request.apply {
+        return crate::services::relationships::repair(storage, request);
+    }
+    let body = serde_json::to_value(request).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))?;
+    crate::services::instance_writes::forward(&storage.root_path, request.project.as_deref(), note, "/api/relationships/repair", &body, || {
+        crate::services::relationships::repair(storage, request)
+    })
 }
 
 /// The links `lotar add` stores with a new task of `project`, its IDs

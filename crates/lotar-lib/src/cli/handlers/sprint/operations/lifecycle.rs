@@ -4,11 +4,14 @@ use jiff::SignedDuration;
 use jiff::Timestamp;
 use std::path::Path;
 
+use crate::api_types::SprintUpdateRequest;
 use crate::cli::args::sprint::{SprintCloseArgs, SprintStartArgs};
+use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::sprint_assignment;
-use crate::services::sprint_service::{SprintRecord, SprintService};
+use crate::services::sprint_service::{SprintOperationOutcome, SprintRecord, SprintService};
 use crate::services::sprint_status::{self, SprintLifecycleStatus};
+use crate::storage::manager::Storage;
 use crate::storage::sprint::{Sprint, SprintActual};
 
 use super::support::{SprintOperationKind, render_operation_response, resolve_sprint_records_context};
@@ -49,7 +52,9 @@ pub(crate) fn handle_start(start_args: &SprintStartArgs, tasks_root: &Path, rend
 
     warn_about_parallel_active_sprints(renderer, warnings_enabled, &context.records, target_id, start_instant, ParallelWarningContext::Start);
 
-    let outcome = SprintService::update(&mut context.storage, target_id, sprint).map_err(|err| format!("Failed to start sprint: {}", err))?;
+    let started_at = sprint.actual.as_ref().and_then(|actual| actual.started_at.clone());
+    let request = SprintUpdateRequest { actual_started_at: Some(started_at), ..update_request(target_id) };
+    let outcome = write(&mut context.storage, target_id, sprint, &request, renderer).map_err(|err| format!("Failed to start sprint: {}", err))?;
 
     render_operation_response(
         SprintOperationKind::Start,
@@ -99,7 +104,9 @@ pub(crate) fn handle_close(close_args: &SprintCloseArgs, tasks_root: &Path, rend
 
     warn_about_parallel_active_sprints(renderer, warnings_enabled, &context.records, target_id, close_instant, ParallelWarningContext::Close);
 
-    let outcome = SprintService::update(&mut context.storage, target_id, sprint).map_err(|err| format!("Failed to close sprint: {}", err))?;
+    let closed_at = sprint.actual.as_ref().and_then(|actual| actual.closed_at.clone());
+    let request = SprintUpdateRequest { actual_closed_at: Some(closed_at), ..update_request(target_id) };
+    let outcome = write(&mut context.storage, target_id, sprint, &request, renderer).map_err(|err| format!("Failed to close sprint: {}", err))?;
 
     let review_record = if close_args.review { Some(outcome.record.clone()) } else { None };
 
@@ -118,6 +125,33 @@ pub(crate) fn handle_close(close_args: &SprintCloseArgs, tasks_root: &Path, rend
     }
 
     Ok(())
+}
+
+/// An update of sprint `id` that changes nothing yet.
+fn update_request(id: u32) -> SprintUpdateRequest {
+    SprintUpdateRequest {
+        sprint: id,
+        label: None,
+        goal: None,
+        plan_length: None,
+        ends_at: None,
+        starts_at: None,
+        capacity_points: None,
+        capacity_hours: None,
+        overdue_after: None,
+        notes: None,
+        actual_started_at: None,
+        actual_closed_at: None,
+    }
+}
+
+/// Write the started or closed sprint: as `request` through the running
+/// instance when one serves the folder (DEV-1171), else as `sprint` here.
+fn write(storage: &mut Storage, id: u32, sprint: Sprint, request: &SprintUpdateRequest, renderer: &OutputRenderer) -> LoTaRResult<SprintOperationOutcome> {
+    match super::create_update::update_through_instance(storage, request, renderer) {
+        Some(answer) => answer.map(|(record, warnings)| SprintOperationOutcome { record, warnings, applied_defaults: Vec::new(), changed: true }),
+        None => SprintService::update(storage, id, sprint),
+    }
 }
 
 fn determine_start_timestamp(args: &SprintStartArgs) -> Result<Timestamp, String> {

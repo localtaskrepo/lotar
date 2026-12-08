@@ -3,9 +3,9 @@ use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::instance_writes;
 use crate::services::task_questions::{AddedComment, AnswerInput, CommentRequest, OPTION_SET_FIELDS};
 use crate::services::task_reviews::parse_finding;
-use crate::services::task_service::TaskService;
 use crate::types::{CommentQuestion, CommentReport, CommentReview, OptionSet, QuestionOption, TaskComment};
 use crate::utils::time;
 use crate::workspace::TasksDirectoryResolver;
@@ -192,19 +192,19 @@ impl CommandHandler for CommentHandler {
                 if text.is_empty() {
                     return Err("--edit needs the new text".to_string());
                 }
-                let receipt = TaskService::update_comment_with_receipt(&mut ctx.storage, &full_id, index, text).map_err(|e| e.to_string())?;
+                let receipt = change_comment(&mut ctx, renderer, &full_id, index, instance_writes::CommentChange::Edit(text))?;
                 render_comment_change(renderer, &full_id, resolved_project.as_deref(), &receipt, index, CommentChange::Edit);
                 Ok(())
             }
             Some(CommentKind::Delete(target)) => {
                 let index = resolve_comment_target(&task.comments, &target)?;
-                let receipt = TaskService::delete_comment_with_receipt(&mut ctx.storage, &full_id, index).map_err(|e| e.to_string())?;
+                let receipt = change_comment(&mut ctx, renderer, &full_id, index, instance_writes::CommentChange::Delete)?;
                 render_comment_change(renderer, &full_id, resolved_project.as_deref(), &receipt, index, CommentChange::Delete);
                 Ok(())
             }
             Some(CommentKind::Restore(target)) => {
                 let index = resolve_comment_target(&task.comments, &target)?;
-                let receipt = TaskService::restore_comment_with_receipt(&mut ctx.storage, &full_id, index).map_err(|e| e.to_string())?;
+                let receipt = change_comment(&mut ctx, renderer, &full_id, index, instance_writes::CommentChange::Restore)?;
                 render_comment_change(renderer, &full_id, resolved_project.as_deref(), &receipt, index, CommentChange::Restore);
                 Ok(())
             }
@@ -265,6 +265,17 @@ fn handle_add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, f
 /// Add the comment, through the running instance when one serves the folder (DEV-1030).
 fn add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, full_id: &str, request: CommentRequest) -> Result<AddedComment, String> {
     crate::services::instance_writes::comment(&mut ctx.storage, full_id, request, &|note| renderer.log_info(note)).map_err(|e| e.to_string())
+}
+
+/// Edit, delete or restore a comment, through the running instance when one serves the folder (DEV-1171).
+fn change_comment(
+    ctx: &mut TaskCommandContext,
+    renderer: &OutputRenderer,
+    full_id: &str,
+    index: usize,
+    change: instance_writes::CommentChange<'_>,
+) -> Result<crate::services::task_service::TaskUpdateReceipt, String> {
+    instance_writes::change_comment(&mut ctx.storage, full_id, index, change, &|note| renderer.log_info(note)).map_err(|e| e.to_string())
 }
 
 /// Report the newest comment of the kind just added: rules the answer's

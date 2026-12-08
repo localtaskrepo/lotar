@@ -1,11 +1,11 @@
 title: 'Load supervisor: pause the newest running job under sustained overload, resume it when the load falls'
-status: Blocked
+status: InProgress
 priority: High
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T22:58:04.167950+00:00
-modified: 2026-12-08T23:31:40.858267+00:00
+modified: 2026-12-09T01:34:52.134169+00:00
 relationships:
   depends_on:
   - DEV-1233
@@ -22,11 +22,71 @@ comments:
     - DEV-1233 (Merging) adds `crates/lotar-agent/src/services/load_supervisor.rs` and the allowance in `job_slots_for`; pausing is triggered by "allowance below the running jobs", so it builds on that code
     - Commit `f4651ac7a` is on no branch here and `main` (`c4ddf4842`) has only `memory_gate.rs`; building now would duplicate or conflict with the merge
     - No code changed; resumes in this thread once DEV-1233 is done
+- date: 2026-12-09T00:12:49.394774+00:00
+  author: claude
+  text: 'Stalled since 2026-12-08T23:42Z with no lotar job: the live check restarted @fix as the next turn of its thread, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-09T01:23:02.159652+00:00
+  author: claude
+  text: |-
+    Running jobs now pause under sustained overload and resume when the load falls.
+
+    - `load_supervisor.rs`: after 5 min of halved steps with more jobs running unpaused than allowed, each minute pauses the newest pausable job; each normal minute resumes the paused job that started first. Never paused: merges, merge steps (`check`), agent-host jobs, jobs starting their session
+    - New `agent_job_service/load_pause.rs`, driven by `JobWatch`: stops (SIGSTOP) the `command` runner's tree and every process working in the job's own worktree with its children (agent CLI under T3/ACP, builds, tests), never lotar itself; a check under the check lock finishes first; SIGCONT on resume and before any job end
+    - No stall while paused (stall time counts from the resume); `agent run --wait --timeout` skips paused time
+    - Queue: no new job starts while one is paused (`... paused by the load supervisor resume first`); `lotar agent queue` prints `Paused: <ticket> (<job>) since ... by the load supervisor: <why>`, JSON `load_paused`
+    - Job log: `Paused by the load supervisor: <why>`, `Resumed by the load supervisor after <N> min, as the load fell.`
+    - Tests: step decisions, a real process tree stops and then finishes after resume, no stall while paused, queue wait reason; docs in `docs/help/agent.md`
+    - 5 min and one-per-minute are my picks for the ticket's "some minutes"
+    - Build note: this worktree's `target` link pointed at a removed `/Volumes/Builds/jobs/lotar/DEV-1241`; I recreated the folder
+  report:
+    commits:
+    - hash: eae445109
+      what: load supervisor pauses the newest job under 5 min of overload, resumes one a minute when the load is normal
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(load_supervisor) | test(load_pause) | test(watch::) | test(agent_queue_service) | test(memory_gate)'
+      result: passed
+      reason: 110 tests
+    - command: cargo nextest run --test integration -E 'test(dev623)|test(dev771)|test(dev881)|test(dev978)|test(memory)|test(queue)|test(dev1188)|test(dev503)'
+      result: passed
+      reason: 149 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-09T01:31:04.990941+00:00
+  author: claude
+  text: |-
+    Review: blocking. `agent run --wait --timeout` counts the paused time again before the job finishes, so a job that was paused can time out at its end.
+
+    - **Bug:** `crates/lotar-agent/src/services/agent_job_service/load_pause.rs:144-146`. `LoadPause::drop` removes the job's `PAUSED_TIME` entry as soon as the run loop returns. The job then still finalizes and runs its end automation (`worker_running` stays true, so `job_settled` is false). During that time `crates/lotar-lib/src/cli/handlers/agent.rs:1312` reads `paused_time(job_id)` as 0. So when the time paused plus the time run is over `--timeout`, the next 500 ms poll calls `cancel_timed_out_job`. That cancels a job that is finishing, or makes the command exit with "Timed out … cancelling it failed" after the job completed. This breaks the Done-when line "`agent run --wait --timeout` doesn't count paused time".
+    - **Fix:** in `drop`, end the current pause (`note_paused(false)`) but keep the total. Remove the entry once the wait returns or the job leaves the registry. Add a test: pause a job, let it end, and check that `paused_time` still holds until the job settles.
+    - **Rest of the Done-when looks met:** `step()` pauses after 5 minutes of overload, one job a minute, the newest pausable one first. It never pauses merges, `check` steps, host jobs, jobs in setup or jobs starting their session. Each normal minute it resumes the job that started first, and jobs whose record is gone drop off the list. A job with a check-lock process waits until the check ends. Paused processes are continued before cancel, stall or drop. The stall time restarts after a resume. The queue wait reason, `lotar agent queue` text and JSON `load_paused`, and the docs bullet are all there.
+    - **What I checked outside the diff:** sccache runs with cwd `/`, and the T3 and ACP adapters run outside the job worktrees, so pausing a job doesn't stop shared processes. The check lock's own CPU-stall limit doesn't apply, because a job never stops while it holds the lock.
+    - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(load_supervisor) | test(load_pause) | test(a_paused_job_does_not_stall) | test(no_job_starts_while_the_load_supervisor_keeps_one_paused) | test(/watch::/)'` ran 15 tests, all passed. `rustfmt --check` on the changed files passed. `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings` passed. Not UI work, so no screenshots.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d628a07c70f7e40af4382e86fb36b9693c80bc0598c1b390e6dfe6bba7395e8
-description: 'Split from DEV-1233 (part 2 of the owner''s supervisor design, 2026-12-08). DEV-1233 adapts how many jobs start (1-minute load, halve under overload, one more a minute); running jobs still go on when the load stays over the limit, as on 2026-12-08 when it stayed at 60-70 on 14 cores for hours before watchdogd restarted the Mac. Proposed: under sustained overload (allowance below the running jobs for some minutes) SIGSTOP the newest running job''s process tree, SIGCONT it once the load falls; the job log and lotar agent queue say it is paused and why. Must not trip the stall detectors (DEV-1195 session stall, DEV-1188 owner-death) or job timeouts while stopped, nor pause merge jobs holding the check lock. Done when a paused job resumes and finishes, with tests.'
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0073bb2364bade23243916e634b856039c1cb82636a1706ca50eec0026b8a778
+description: |-
+  Split from DEV-1233 (part 2 of the owner's supervisor design, 2026-12-08). DEV-1233 adapts how many jobs start (1-minute load, halve under overload, one more a minute); running jobs still go on when the load stays over the limit, as on 2026-12-08 when it stayed at 60-70 on 14 cores for hours before watchdogd restarted the Mac. Owner's words (DEV-1233, 2026-12-08): "under sustained overload pause the newest running job's process tree (SIGSTOP) and resume it (SIGCONT) once the load falls, so nothing is lost; the job log and lotar agent queue say it is paused and why". Must not trip the stall detectors (DEV-1195 session stall, DEV-1188 owner-death) or job timeouts while stopped, nor pause merge jobs holding the check lock.
+
+  ## Done when
+  - [ ] Sustained overload: the supervisor's minute step was overloaded (halved) for 5 minutes in a row and more jobs run unpaused than it allows: it pauses the newest pausable running job (by start time), one per minute, until no more run unpaused than it allows or the load falls
+  - [ ] Never paused: merge jobs, jobs running a merge step (`check`), jobs on an agent host, jobs still starting their session. A job with a check-lock process in its tree (`lotar agent check-lock`, `scripts/check-lock.mjs`) stops only after that check ends
+  - [ ] What stops: the runner's process tree (`command` runner) and, for a job in a worktree of its own, every process whose working directory is in that worktree with all processes below them (the agent CLI under T3 Code or ACP, its builds and tests); never the lotar process that owns the job nor its parents
+  - [ ] Load normal at a minute step: one paused job resumes (SIGCONT), the one that started first; a paused job whose record is gone drops out of the list
+  - [ ] While any job here is paused no queued job starts: it waits as `waiting for a free slot (... paused by the load supervisor resume first)`
+  - [ ] The job log says `Paused by the load supervisor: <why>` and `Resumed by the load supervisor after <N> min`; `lotar agent queue` lists each paused job with since and why (JSON `load_paused`)
+  - [ ] A paused job doesn't stall (`stall_timeout_seconds` counts from the resume), and `agent run --wait --timeout` doesn't count paused time
+  - [ ] A job cancelled, stalled or ending in any way while paused resumes its processes first, so SIGTERM reaches them
+  - [ ] Tests: the step decisions (sustained, one per minute, exclusions, resume order); a real process tree stops and continues; a paused job resumes and finishes; no stall while paused
+  - [ ] Docs: `docs/help/agent.md` load supervisor bullet
 tags:
-- waits
+- review-returned
 history:
 - at: 2026-12-08T22:58:05.516948+00:00
   actor: claude
@@ -66,3 +126,52 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-08T23:42:11.034938+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-09T01:05:35.705331+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0073bb2364bade23243916e634b856039c1cb82636a1706ca50eec0026b8a778
+- at: 2026-12-09T01:08:54.909793+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -1 lines
+- at: 2026-12-09T01:24:13.142257+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T01:31:05.399604+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-09T01:31:12.989644+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-09T01:34:52.134169+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress

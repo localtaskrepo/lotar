@@ -438,6 +438,53 @@ impl AddHandler {
             return Ok(AddedTask { task_id: format!("{}-PREVIEW", project_for_storage), finding: None });
         }
 
+        // A running instance creates it, so its rules fire there (DEV-1171).
+        // A bundle report and a new project stay here: the instance's create
+        // knows neither the bundle nor the project's human-readable name.
+        if bundle.is_none() && project_folder_exists(&write_root, &project_for_storage) {
+            let request = crate::api_types::TaskCreate {
+                title: task.title.clone(),
+                project: Some(project_for_storage.clone()),
+                status: Some(task.status.to_string()),
+                priority: Some(task.priority.to_string()),
+                task_type: Some(task.task_type.to_string()),
+                reporter: task.reporter.clone(),
+                assignee: task.assignee.clone(),
+                due_date: task.due_date.clone(),
+                effort: task.effort.clone(),
+                description: task.description.clone(),
+                tags: task.tags.clone(),
+                acceptance_criteria: Vec::new(),
+                relationships: (!task.relationships.is_empty()).then(|| task.relationships.clone()),
+                custom_fields: (!task.custom_fields.is_empty()).then(|| task.custom_fields.clone()),
+                sprints: Vec::new(),
+                releases: Vec::new(),
+            };
+            let note = |note: &str| renderer.log_info(note);
+            let mut body = serde_json::to_value(&request).map_err(|e| e.to_string())?;
+            if let Some(fields) = body.as_object_mut() {
+                fields.retain(|_, value| !value.is_null());
+            }
+            if let Some(key) = finding_key.as_deref() {
+                body["finding"] = key.into();
+            }
+            let similar = Storage::try_open(&write_root)
+                .map(|storage| FindingService::similar_open(&storage, &project_for_storage, &task.title, finding_key.as_deref(), &config))
+                .unwrap_or_default();
+            if let Some(answer) = crate::services::instance_writes::send(&write_root, Some(&project_for_storage), &note, "/api/tasks/add", &body) {
+                let mut answer = answer.map_err(TaskStorageAction::Create.map_err(&project_for_storage))?;
+                let dto: crate::api_types::TaskDTO = crate::services::instance_writes::data(answer.clone()).map_err(|e| e.to_string())?;
+                let finding = match finding_key {
+                    Some(key) => Some((key, serde_json::from_value::<FindingReport>(answer["finding"].take()).map_err(|e| e.to_string())?)),
+                    None => None,
+                };
+                if finding.as_ref().is_none_or(|(_, outcome)| outcome.created) {
+                    Self::after_create(renderer, &dto.id, &similar, args.explain.then_some(project_explanation.as_str()));
+                }
+                return Ok(AddedTask { task_id: dto.id, finding });
+            }
+        }
+
         // Created only now: opening storage bootstraps the workspace config,
         // which a dry run must not do.
         let global_context = original_project_name.as_deref().or(effective_project.as_deref()).map(|name| name.trim()).filter(|name| !name.is_empty());
@@ -525,17 +572,7 @@ impl AddHandler {
         )
         .map_err(TaskStorageAction::Create.map_err(&project_for_storage))?;
         drop(finding_lock);
-        renderer.log_info(format_args!("add: created id={}", task_id));
-        if !similar.is_empty() {
-            let named: Vec<String> = similar.iter().map(|(id, title)| format!("{id} \"{title}\"")).collect();
-            renderer.emit_warning(format_args!(
-                "Open tickets with a similar title: {}. If {task_id} is the same problem, add to that ticket and delete this one (lotar task delete {task_id}).",
-                named.join(", ")
-            ));
-        }
-        if args.explain {
-            renderer.emit_info(format_args!("Explanation: {project_explanation}."));
-        }
+        Self::after_create(renderer, &task_id, &similar, args.explain.then_some(project_explanation.as_str()));
 
         // Fire automation rules for the `created` event.
         // Skipped under RUST_TEST_THREADS to avoid interference with integration
@@ -552,6 +589,23 @@ impl AddHandler {
             (key, outcome)
         });
         Ok(AddedTask { task_id, finding })
+    }
+}
+
+impl AddHandler {
+    /// What `add` says once the task exists: tickets with a similar title, and with `--explain` why the project.
+    fn after_create(renderer: &OutputRenderer, task_id: &str, similar: &[(String, String)], explanation: Option<&str>) {
+        renderer.log_info(format_args!("add: created id={}", task_id));
+        if !similar.is_empty() {
+            let named: Vec<String> = similar.iter().map(|(id, title)| format!("{id} \"{title}\"")).collect();
+            renderer.emit_warning(format_args!(
+                "Open tickets with a similar title: {}. If {task_id} is the same problem, add to that ticket and delete this one (lotar task delete {task_id}).",
+                named.join(", ")
+            ));
+        }
+        if let Some(explanation) = explanation {
+            renderer.emit_info(format_args!("Explanation: {explanation}."));
+        }
     }
 }
 

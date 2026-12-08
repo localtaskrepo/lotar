@@ -49,7 +49,7 @@ pub(crate) fn handle_relationship_mutate(req: JsonRpcRequest) -> JsonRpcResponse
         Ok(storage) => storage,
         Err(error) => return err(req.id, -32603, &error, None),
     };
-    respond(req.id, relationships::mutate(&storage, &request))
+    respond(req.id, crate::cli::handlers::relationships::mutate(&storage, &request, &|_| {}))
 }
 
 pub(crate) fn handle_relationship_repair(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -61,5 +61,5 @@ pub(crate) fn handle_relationship_repair(req: JsonRpcRequest) -> JsonRpcResponse
         Ok(storage) => storage,
         Err(error) => return err(req.id, -32603, &error, None),
     };
-    respond(req.id, relationships::repair(&storage, &request))
+    respond(req.id, crate::cli::handlers::relationships::repair(&storage, &request, &|_| {}))
 }

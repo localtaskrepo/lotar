@@ -1,11 +1,11 @@
 title: 'A job whose lotar process exits while it waits for the check lock or CI fails instead of waiting again: 36 merges from 12-04 to 12-07'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:23:14.770016+00:00
-modified: 2026-12-08T23:36:32.535834+00:00
+modified: 2026-12-09T01:20:02.551647+00:00
 relationships:
   related:
   - standards:STD-748
@@ -14,6 +14,8 @@ relationships:
   - DEV-1129
   - DEV-734
   - DEV-738
+  - DEV-1245
+  - DEV-1246
 comments:
 - date: 2026-12-08T23:36:32.251011+00:00
   author: claude
@@ -44,6 +46,20 @@ comments:
       result: not_run
       reason: covered by the unit test of the takeover
     next: Review, then merge
+- date: 2026-12-09T01:19:53.464117+00:00
+  author: claude
+  text: |-
+    Review: passed. A taken-over job that hadn't started its session now runs again first in the queue, up to 3 times. Two minor follow-ups filed.
+
+    - Reviewed `1eeb70063` (main..HEAD, one commit): `orphans.rs`, `agent_active_jobs.rs`, the test in `tests/output.rs`, and `docs/help/agent.md`. No stray files.
+    - Checked the claim that a CI merge finds the same run again: the rerun's rebase in the ticket worktree is a no-op while main is unchanged, so `ci_wait` (`merge.rs`, `gh run list --commit <head>`) finds the same run.
+    - If lotar dies after the merge landed, the rerun completes with "Nothing to merge" (`merge.rs` `land`). It doesn't loop and isn't sent to @fix.
+    - A session that was starting still fails, so no second T3 thread starts (DEV-738). The counter is kept in the queue's `active-<hash>` folder, outside the repo.
+    - Not kept: the job's place in the machine's check-lock line. The ticket asked for it; the fix comment says so. The job goes first in lotar's queue and joins the end of the check-lock line again. I accept that.
+    - Reran: `cargo nextest run -p lotar-agent -E 'test(/taken_over|before_its_session|orphan|takeover/)'` 23/23 passed, including `a_job_taken_over_before_its_session_runs_again_first_in_the_queue`. That test asserts `paused`; the old code failed the job, so the test fails without the fix.
+    - Also ran `cargo clippy -p lotar-agent --all-targets -- -D warnings` (clean) and `rustfmt --check` on the 3 changed files (clean). `npm ci` passed. Full suites and the live check-lock repro not run: the merge runs the suites.
+    - Minor, filed: [DEV-1245](https://lotar.pyxzl.net/task/DEV-1245): `docs/help/automation.md:281` (`job_paused`) still describes only the can't-resume case.
+    - Minor, filed: [DEV-1246](https://lotar.pyxzl.net/task/DEV-1246): the `<ticket>.takeovers` counter files are never removed, and a normal job end doesn't reset them.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfdf52dfef28d535f9bbdca72b13144c8073f0faa3705512dc4d9602c6970259
 description: |-
@@ -91,3 +107,40 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-734","DEV-738"]}'
+- at: 2026-12-08T23:36:52.977891+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T01:19:38.073555+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1245"]}'
+- at: 2026-12-09T01:19:40.844320+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1246"]}'
+- at: 2026-12-09T01:19:54.605725+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, review-passed
+- at: 2026-12-09T01:20:02.551647+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, agent-jobs, review-passed
+    new: health, agent-jobs

@@ -1,11 +1,14 @@
 title: 'Disk gate cleanup leaves build_root folders of removed worktrees: 47 GB in staff''s STAF-83 and STAF-108'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T21:36:48.510454+00:00
-modified: 2026-12-08T23:36:30.192202+00:00
+modified: 2026-12-09T01:19:33.507935+00:00
+relationships:
+  related:
+  - DEV-1244
 comments:
 - date: 2026-12-08T23:36:16.564345+00:00
   author: claude
@@ -36,6 +39,17 @@ comments:
       result: not_run
       reason: merge runs it
     next: 'Review, then merge; after deploy, the ticket''s check: each folder in /Volumes/Builds/jobs/<repo> has a worktree'
+- date: 2026-12-09T01:19:21.577526+00:00
+  author: claude
+  text: |-
+    Review: passed. The disk gate's cleanup now deletes build root folders whose worktree is gone, with a test.
+
+    - Reviewed `743435844` (only commit on `main..HEAD`, no newer ticket branch): `disk_gate.rs` `clean` runs `sweep_build_roots` before the idle-build cleanup. `build_root.rs` now returns the deleted folders, and the CLI caller (`agent.rs:827`) ignores them.
+    - Covers "Done when": a folder in `<build_root>/<repo>` stays only while a listed worktree has its name, links `target` to it, or is being added. If git can't list the worktrees, nothing is deleted. The main checkout and live worktrees stay safe.
+    - The new test `cleanup_deletes_build_root_folders_of_removed_worktrees` would fail without the fix, because the idle cleanup only touches the cargo profiles of listed worktrees.
+    - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(disk_gate) | test(build_root) | test(sweep)'` ran 12 tests and all passed. `cargo clippy -p lotar-agent --all-targets -D warnings` was clean, and `rustfmt --check` on both files passed. Not run: `npm test` and smoke, which the merge runs.
+    - The fix agent's stated limit holds: the gate sweeps only the global config's `build_root`. Staff sets no per-project `build_root`, so its case is covered. The sweep runs only when the cleanup does: under `clean_below_gb`, at most every 10 min, and only while that repo has queued jobs.
+    - Found while rerunning: most live lotar job worktrees' `target` links point to build folders that were deleted (this one included, `/Volumes/Builds/jobs/lotar/DEV-1236`), so nextest fails with `File exists`. This commit is not deployed yet, so it didn't cause this. Filed as [DEV-1244](https://lotar.pyxzl.net/task/DEV-1244), related. For the run I created the folder and removed it again afterwards.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc31fa9dc17ca93ee5f5ec594640e822a1f92e2b2b349ffedd92156c4a9ed699
 description: 'Found 2026-12-08 in local LOCA-1024 (disk:mac, third time today). /Volumes/Builds/jobs/staff/STAF-83 (28 GB, ticket Done, merged 12-07) and STAF-108 (19 GB, merged without an agent 12-08 11:10, its gate/ written 12:06) stayed after their worktrees were gone. git worktree list had no worktree of either name, and the agent/STAF-108 branch still exists. The removal path is unknown: neither the repo-health log nor lotar''s remove_worktree_dir, which sweeps, removed them. Likely a plain git worktree remove (skill worktrees step 6, a merge agent or a session). The disk gate''s clean (clean_below_gb 55) removes only idle job worktrees'' cargo profiles, so it never frees these, and repos.ts disk:mac keeps firing near 50 GB free. Check: for each folder in /Volumes/Builds/jobs/<repo>, a worktree of that name exists (git -C <repo> worktree list). Done: the disk gate''s cleanup also runs sweep_build_roots (or an equivalent) so a build folder without a worktree goes, with a test. The two folders were removed by hand in LOCA-1024.'
@@ -69,3 +83,26 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T01:19:01.270421+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1244"]}'
+- at: 2026-12-09T01:19:23.672230+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T01:19:33.507935+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

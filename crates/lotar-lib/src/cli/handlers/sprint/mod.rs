@@ -4,6 +4,7 @@ mod reporting;
 mod shared;
 
 pub(crate) use assignment::select_task_ids;
+pub(crate) use shared::sprint_error;
 
 use crate::cli::args::sprint::{SprintAction, SprintArgs};
 use crate::cli::handlers::{CommandHandler, emit_subcommand_overview};
@@ -33,11 +34,14 @@ impl CommandHandler for SprintHandler {
                         Some(crate::services::sprint_assignment::resolve_sprint_id(&records, Some(reference))?)
                     }
                 };
-                let response = crate::services::task_order::reorder(
-                    &storage,
-                    &crate::api_types::TaskOrderRequest { task: args.task, sprint, before: args.before, after: args.after, allow_closed: args.allow_closed },
-                )
-                .map_err(|error| error.to_string())?;
+                let request =
+                    crate::api_types::TaskOrderRequest { task: args.task, sprint, before: args.before, after: args.after, allow_closed: args.allow_closed };
+                let body = serde_json::to_value(&request).map_err(|error| error.to_string())?;
+                let response: crate::api_types::TaskOrderResponse =
+                    crate::services::instance_writes::forward(&storage.root_path, None, &|note| renderer.log_info(note), "/api/sprints/order", &body, || {
+                        crate::services::task_order::reorder(&storage, &request)
+                    })
+                    .map_err(|error| sprint_error(error).to_string())?;
                 if matches!(renderer.format, crate::output::OutputFormat::Json) {
                     renderer.emit_json(&response);
                 } else {

@@ -1,7 +1,6 @@
 use crate::cli::TaskArchiveArgs;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::output::{OutputFormat, OutputRenderer};
-use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
 /// `lotar task archive` / `unarchive` (DEV-4): move tasks into the project's
@@ -57,7 +56,7 @@ pub(crate) fn execute(
             }
             continue;
         }
-        match TaskService::archive_with_receipt(&mut ctx.storage, id, None, archive) {
+        match crate::services::instance_writes::archive(&mut ctx.storage, id, None, archive, &|note| renderer.log_info(note)) {
             Ok(receipt) if receipt.changed => changed.push(id.clone()),
             Ok(_) => unchanged.push(id.clone()),
             Err(error) => failed.push((id.clone(), error.to_string())),

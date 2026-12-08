@@ -8,8 +8,13 @@ use super::super::{
     MCP_MAX_SPRINT_LIST_LIMIT, domain_service_error, err, integrity_value, internal_error, ok, parse_cursor_value, parse_limit_value, resolve_tasks_dir,
     text_result,
 };
-use crate::api_types::{SprintCreateRequest, SprintCreateResponse, SprintListItem, SprintUpdateRequest, SprintUpdateResponse};
+use crate::api_types::{
+    SprintAssignmentRequest, SprintAssignmentResponse, SprintCreateRequest, SprintCreateResponse, SprintDeleteRequest, SprintDeleteResponse,
+    SprintIntegrityDiagnostics, SprintListItem, SprintSelector, SprintUpdateRequest, SprintUpdateResponse,
+};
+use crate::cli::handlers::sprint::sprint_error;
 use crate::config::resolution;
+use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::sprint_assignment::{self, SprintBacklogOptions};
 use crate::services::sprint_integrity;
 use crate::services::sprint_metrics::SprintBurndownMetric;
@@ -230,21 +235,18 @@ pub(crate) fn handle_sprint_create(req: JsonRpcRequest) -> JsonRpcResponse {
     let sprint = sprint_from_create_request(&body);
     let defaults = if body.skip_defaults { None } else { Some(&resolved_config.sprint_defaults) };
 
-    let outcome = match SprintService::create(&mut storage, sprint, defaults) {
-        Ok(outcome) => outcome,
-        Err(error) => {
-            return domain_service_error(req.id, "Failed to create sprint", &error);
-        }
-    };
-
-    let response = SprintCreateResponse {
-        status: "ok".to_string(),
-        sprint: sprint_record_to_list_item(&outcome.record, Timestamp::now()),
-        warnings: outcome.warnings.iter().map(|warning| warning.message().to_string()).collect(),
-        applied_defaults: outcome.applied_defaults.clone(),
-    };
-
-    text_result(req.id, &response)
+    let result: LoTaRResult<SprintCreateResponse> = write(&resolver.path, "/api/sprints/create", &body, || {
+        SprintService::create(&mut storage, sprint, defaults).map(|outcome| SprintCreateResponse {
+            status: "ok".to_string(),
+            sprint: sprint_record_to_list_item(&outcome.record, Timestamp::now()),
+            warnings: outcome.warnings.iter().map(|warning| warning.message().to_string()).collect(),
+            applied_defaults: outcome.applied_defaults.clone(),
+        })
+    });
+    match result {
+        Ok(response) => text_result(req.id, &response),
+        Err(error) => domain_service_error(req.id, "Failed to create sprint", &error),
+    }
 }
 
 pub(crate) fn handle_sprint_update(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -267,23 +269,18 @@ pub(crate) fn handle_sprint_update(req: JsonRpcRequest) -> JsonRpcResponse {
     let mut storage = Storage::new(&resolver.path);
     let patch = crate::services::sprint_service::SprintMetadataPatch::from_request(&body);
 
-    let outcome = match SprintService::update_with_patch(&mut storage, sprint_id, &patch) {
-        Ok(outcome) => outcome,
-        Err(crate::errors::LoTaRError::SprintNotFound(_)) => {
-            return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None);
-        }
-        Err(error) => {
-            return domain_service_error(req.id, "Failed to update sprint", &error);
-        }
-    };
-
-    let response = SprintUpdateResponse {
-        status: "ok".to_string(),
-        sprint: sprint_record_to_list_item(&outcome.record, Timestamp::now()),
-        warnings: outcome.warnings.iter().map(|warning| warning.message().to_string()).collect(),
-    };
-
-    text_result(req.id, &response)
+    let result: LoTaRResult<SprintUpdateResponse> = write(&resolver.path, "/api/sprints/update", &body, || {
+        SprintService::update_with_patch(&mut storage, sprint_id, &patch).map(|outcome| SprintUpdateResponse {
+            status: "ok".to_string(),
+            sprint: sprint_record_to_list_item(&outcome.record, Timestamp::now()),
+            warnings: outcome.warnings.iter().map(|warning| warning.message().to_string()).collect(),
+        })
+    });
+    match result {
+        Ok(response) => text_result(req.id, &response),
+        Err(LoTaRError::SprintNotFound(_)) => err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None),
+        Err(error) => domain_service_error(req.id, "Failed to update sprint", &error),
+    }
 }
 
 pub(crate) fn handle_sprint_summary(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -423,12 +420,25 @@ pub(crate) fn handle_sprint_velocity(req: JsonRpcRequest) -> JsonRpcResponse {
     text_result(req.id, &payload)
 }
 
-/// What sprint membership tools (add/remove) share: storage, sprint records
-/// after the optional missing-sprint cleanup, the task ids and the sprint.
+/// Send a sprint write to the running instance when one serves the folder,
+/// else run `local` (DEV-1171). A missing sprint reads as one again.
+fn write<B: serde::Serialize, T: serde::de::DeserializeOwned>(
+    root: &std::path::Path,
+    path: &str,
+    body: &B,
+    local: impl FnOnce() -> LoTaRResult<T>,
+) -> LoTaRResult<T> {
+    let body = serde_json::to_value(body).map_err(|error| LoTaRError::SerializationError(error.to_string()))?;
+    crate::services::instance_writes::forward(root, None, &|_| {}, path, &body, local).map_err(sprint_error)
+}
+
+/// What sprint membership tools (add/remove) share: storage, sprint
+/// records, the task ids, the sprint and whether to clean up missing sprint
+/// references.
 struct MembershipRequest {
     storage: Storage,
     records: Vec<crate::services::sprint_service::SprintRecord>,
-    integrity: sprint_integrity::IntegrityCheck,
+    cleanup_missing: bool,
     tasks: Vec<String>,
     sprint_ref: Option<String>,
 }
@@ -436,11 +446,9 @@ struct MembershipRequest {
 fn membership_request(req: &JsonRpcRequest) -> Result<MembershipRequest, Box<JsonRpcResponse>> {
     let id = || req.id.clone();
     let resolver = resolve_tasks_dir(&req.id)?;
-    let mut storage = Storage::new(&resolver.path);
-    let mut records = SprintService::list(&storage).map_err(|e| Box::new(internal_error(id(), format!("Failed to load sprints: {}", e))))?;
+    let storage = Storage::new(&resolver.path);
+    let records = SprintService::list(&storage).map_err(|e| Box::new(internal_error(id(), format!("Failed to load sprints: {}", e))))?;
     let cleanup_missing = req.params.get("cleanup_missing").and_then(|v| v.as_bool()).unwrap_or(false);
-    let integrity = sprint_integrity::check_missing_sprints(&mut storage, &mut records, cleanup_missing, None)
-        .map_err(|e| Box::new(internal_error(id(), format!("Failed to clean up sprint references: {}", e))))?;
     // `query` selects tasks with the shared task query (DEV-236); `tasks`
     // may then be omitted.
     let search = req.params.get("query").and_then(Value::as_str).map(str::trim).filter(|q| !q.is_empty());
@@ -469,37 +477,109 @@ fn membership_request(req: &JsonRpcRequest) -> Result<MembershipRequest, Box<Jso
         tasks.dedup();
     }
     let sprint_ref = parse_sprint_reference(&req.params).map_err(|msg| Box::new(err(id(), -32602, msg, None)))?;
-    Ok(MembershipRequest { storage, records, integrity, tasks, sprint_ref })
+    Ok(MembershipRequest { storage, records, cleanup_missing, tasks, sprint_ref })
+}
+
+impl MembershipRequest {
+    /// Change the memberships through the running instance when one serves
+    /// the folder, else here after the optional missing-sprint cleanup
+    /// (DEV-1171). A refused change is the message to show.
+    fn apply(mut self, remove: bool, allow_closed: bool, force_single: bool) -> Result<SprintAssignmentResponse, MembershipError> {
+        let request = SprintAssignmentRequest {
+            sprint: self.sprint_ref.clone().map(SprintSelector::Keyword),
+            tasks: self.tasks.clone(),
+            allow_closed,
+            cleanup_missing: self.cleanup_missing,
+            force_single,
+            query: None,
+        };
+        let path = if remove { "/api/sprints/remove" } else { "/api/sprints/add" };
+        let body = serde_json::to_value(&request).map_err(|error| MembershipError::Internal(error.to_string()))?;
+        if let Some(answer) = crate::services::instance_writes::send(&self.storage.root_path, None, &|_| {}, path, &body) {
+            return answer.and_then(crate::services::instance_writes::data).map_err(|error| match error {
+                LoTaRError::ValidationError(message) => MembershipError::Refused(message),
+                error => MembershipError::Internal(error.to_string()),
+            });
+        }
+        let integrity = sprint_integrity::check_missing_sprints(&mut self.storage, &mut self.records, self.cleanup_missing, None)
+            .map_err(|error| MembershipError::Internal(format!("Failed to clean up sprint references: {}", error)))?;
+        let outcome = if remove {
+            sprint_assignment::remove_tasks(&mut self.storage, &mut self.records, &self.tasks, self.sprint_ref.as_deref())
+        } else {
+            sprint_assignment::assign_tasks(&mut self.storage, &mut self.records, &self.tasks, self.sprint_ref.as_deref(), allow_closed, force_single)
+        }
+        .map_err(MembershipError::Refused)?;
+        Ok(SprintAssignmentResponse {
+            status: "ok".to_string(),
+            action: outcome.action.as_str().to_string(),
+            sprint_id: outcome.sprint_id,
+            sprint_label: outcome.sprint_label,
+            modified: outcome.modified,
+            unchanged: outcome.unchanged,
+            messages: outcome.replaced.iter().filter_map(|info| info.describe()).collect(),
+            replaced: outcome
+                .replaced
+                .into_iter()
+                .map(|info| crate::api_types::SprintReassignment { task_id: info.task_id, previous: info.previous })
+                .collect(),
+            integrity: integrity.diagnostics(),
+        })
+    }
+}
+
+/// Why a membership change did not happen.
+enum MembershipError {
+    /// The service refused it: an invalid parameter.
+    Refused(String),
+    Internal(String),
+}
+
+impl MembershipError {
+    fn respond(self, req_id: Option<Value>) -> JsonRpcResponse {
+        match self {
+            MembershipError::Refused(message) => err(req_id, -32602, &message, None),
+            MembershipError::Internal(message) => internal_error(req_id, message),
+        }
+    }
 }
 
 /// Response fields every sprint membership tool returns.
-fn membership_payload(outcome: &crate::services::sprint_assignment::SprintAssignmentOutcome) -> serde_json::Map<String, Value> {
+fn membership_payload(response: &SprintAssignmentResponse) -> serde_json::Map<String, Value> {
     let mut payload = serde_json::Map::new();
     payload.insert("status".into(), json!("ok"));
-    payload.insert("action".into(), json!(outcome.action.as_str()));
-    payload.insert("sprint_id".into(), json!(outcome.sprint_id));
-    payload.insert("sprint_label".into(), json!(outcome.sprint_label));
-    payload.insert("modified".into(), json!(outcome.modified));
-    payload.insert("unchanged".into(), json!(outcome.unchanged));
+    payload.insert("action".into(), json!(response.action));
+    payload.insert("sprint_id".into(), json!(response.sprint_id));
+    payload.insert("sprint_label".into(), json!(response.sprint_label));
+    payload.insert("modified".into(), json!(response.modified));
+    payload.insert("unchanged".into(), json!(response.unchanged));
     payload
 }
 
+/// The missing sprints and integrity fields of a membership or delete answer.
+fn insert_integrity(payload: &mut serde_json::Map<String, Value>, integrity: Option<&SprintIntegrityDiagnostics>) {
+    let missing = integrity.map(|diagnostics| diagnostics.missing_sprints.clone()).unwrap_or_default();
+    payload.insert("missing_sprints".to_string(), json!(missing));
+    if let Some(value) = integrity.and_then(|diagnostics| serde_json::to_value(diagnostics).ok()) {
+        payload.insert("integrity".to_string(), value);
+    }
+}
+
 pub(crate) fn handle_sprint_add(req: JsonRpcRequest) -> JsonRpcResponse {
-    let MembershipRequest { mut storage, mut records, integrity, tasks, sprint_ref } = try_rpc!(membership_request(&req));
+    let membership = try_rpc!(membership_request(&req));
 
     let allow_closed = req.params.get("allow_closed").and_then(|v| v.as_bool()).unwrap_or(false);
 
     let force_single = req.params.get("force_single").and_then(|v| v.as_bool()).or_else(|| req.params.get("force").and_then(|v| v.as_bool())).unwrap_or(false);
 
-    let outcome = match sprint_assignment::assign_tasks(&mut storage, &mut records, &tasks, sprint_ref.as_deref(), allow_closed, force_single) {
-        Ok(outcome) => outcome,
-        Err(msg) => return err(req.id, -32602, msg.as_str(), None),
+    let response = match membership.apply(false, allow_closed, force_single) {
+        Ok(response) => response,
+        Err(error) => return error.respond(req.id),
     };
 
-    let mut payload = membership_payload(&outcome);
-    let reassignment_messages: Vec<String> = outcome.replaced.iter().filter_map(|info| info.describe()).collect();
+    let mut payload = membership_payload(&response);
+    let reassignment_messages = response.messages.clone();
 
-    let replaced: Vec<Value> = outcome
+    let replaced: Vec<Value> = response
         .replaced
         .into_iter()
         .map(|info| {
@@ -513,10 +593,7 @@ pub(crate) fn handle_sprint_add(req: JsonRpcRequest) -> JsonRpcResponse {
     if !reassignment_messages.is_empty() {
         payload.insert("messages".to_string(), Value::Array(reassignment_messages.iter().map(|msg| Value::String(msg.clone())).collect()));
     }
-    payload.insert("missing_sprints".to_string(), Value::Array(integrity.after.missing_sprints.iter().map(|id| Value::from(*id)).collect()));
-    if let Some(integrity) = integrity_value(&integrity) {
-        payload.insert("integrity".to_string(), integrity);
-    }
+    insert_integrity(&mut payload, response.integrity.as_ref());
 
     let payload = Value::Object(payload);
     let mut content_items = Vec::new();
@@ -535,18 +612,15 @@ pub(crate) fn handle_sprint_add(req: JsonRpcRequest) -> JsonRpcResponse {
 }
 
 pub(crate) fn handle_sprint_remove(req: JsonRpcRequest) -> JsonRpcResponse {
-    let MembershipRequest { mut storage, mut records, integrity, tasks, sprint_ref } = try_rpc!(membership_request(&req));
+    let membership = try_rpc!(membership_request(&req));
 
-    let outcome = match sprint_assignment::remove_tasks(&mut storage, &mut records, &tasks, sprint_ref.as_deref()) {
-        Ok(outcome) => outcome,
-        Err(msg) => return err(req.id, -32602, msg.as_str(), None),
+    let response = match membership.apply(true, false, false) {
+        Ok(response) => response,
+        Err(error) => return error.respond(req.id),
     };
 
-    let mut payload = membership_payload(&outcome);
-    payload.insert("missing_sprints".to_string(), Value::Array(integrity.after.missing_sprints.iter().map(|id| Value::from(*id)).collect()));
-    if let Some(integrity) = integrity_value(&integrity) {
-        payload.insert("integrity".to_string(), integrity);
-    }
+    let mut payload = membership_payload(&response);
+    insert_integrity(&mut payload, response.integrity.as_ref());
     let payload = Value::Object(payload);
 
     text_result(req.id, &payload)
@@ -595,32 +669,51 @@ pub(crate) fn handle_sprint_delete(req: JsonRpcRequest) -> JsonRpcResponse {
     let display_name = sprint_assignment::sprint_display_name(&record);
     let sprint_label = record.sprint.plan.as_ref().and_then(|plan| plan.label.clone());
 
-    match SprintService::delete(&mut storage, sprint_id) {
-        Ok(true) => {}
-        Ok(false) => {
-            return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None);
-        }
-        Err(error) => {
-            return domain_service_error(req.id, "Failed to delete sprint", &error);
-        }
-    }
-
-    let mut records = match SprintService::list(&storage) {
-        Ok(records) => records,
-        Err(error) => {
-            return internal_error(req.id, error.to_string());
-        }
+    let request = SprintDeleteRequest { sprint: sprint_id, cleanup_missing };
+    let body = match serde_json::to_value(&request) {
+        Ok(body) => body,
+        Err(error) => return internal_error(req.id, error.to_string()),
     };
+    let (removed_references, updated_tasks, integrity) =
+        match crate::services::instance_writes::send(&resolver.path, None, &|_| {}, "/api/sprints/delete", &body) {
+            Some(answer) => match answer.and_then(crate::services::instance_writes::data::<SprintDeleteResponse>).map_err(sprint_error) {
+                Ok(response) => (response.removed_references, response.updated_tasks, response.integrity),
+                Err(LoTaRError::SprintNotFound(_)) => return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None),
+                Err(error) => return domain_service_error(req.id, "Failed to delete sprint", &error),
+            },
+            None => {
+                match SprintService::delete(&mut storage, sprint_id) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None);
+                    }
+                    Err(error) => {
+                        return domain_service_error(req.id, "Failed to delete sprint", &error);
+                    }
+                }
 
-    let integrity = match sprint_integrity::check_missing_sprints(&mut storage, &mut records, cleanup_missing, Some(sprint_id)) {
-        Ok(check) => check,
-        Err(error) => {
-            return err(req.id, -32603, "Failed to clean sprint references", Some(json!({"message": error.to_string()})));
-        }
-    };
+                let mut records = match SprintService::list(&storage) {
+                    Ok(records) => records,
+                    Err(error) => {
+                        return internal_error(req.id, error.to_string());
+                    }
+                };
 
-    let removed_references = integrity.cleanup.as_ref().map(|outcome| outcome.removed_references).unwrap_or(0);
-    let updated_tasks = integrity.cleanup.as_ref().map(|outcome| outcome.updated_tasks).unwrap_or(0);
+                let integrity = match sprint_integrity::check_missing_sprints(&mut storage, &mut records, cleanup_missing, Some(sprint_id)) {
+                    Ok(check) => check,
+                    Err(error) => {
+                        return err(req.id, -32603, "Failed to clean sprint references", Some(json!({"message": error.to_string()})));
+                    }
+                };
+                let cleanup = integrity.cleanup.as_ref();
+                (
+                    cleanup.map(|outcome| outcome.removed_references).unwrap_or(0),
+                    cleanup.map(|outcome| outcome.updated_tasks).unwrap_or(0),
+                    integrity.diagnostics(),
+                )
+            }
+        };
+    let missing_after = integrity.as_ref().map(|diagnostics| diagnostics.missing_sprints.clone()).unwrap_or_default();
 
     let mut summary = format!("Deleted {}.", display_name);
 
@@ -630,8 +723,8 @@ pub(crate) fn handle_sprint_delete(req: JsonRpcRequest) -> JsonRpcResponse {
         } else {
             summary.push_str(" No dangling sprint references required cleanup.");
         }
-    } else if !integrity.after.missing_sprints.is_empty() {
-        let missing = integrity.after.missing_sprints.iter().map(|id| format!("#{}", id)).collect::<Vec<_>>().join(", ");
+    } else if !missing_after.is_empty() {
+        let missing = missing_after.iter().map(|id| format!("#{}", id)).collect::<Vec<_>>().join(", ");
         let _ = write!(summary, " Missing sprint references detected: {}. Re-run with cleanup_missing=true to remove them.", missing);
     }
 
@@ -646,7 +739,7 @@ pub(crate) fn handle_sprint_delete(req: JsonRpcRequest) -> JsonRpcResponse {
     }
     payload.insert("removed_references".to_string(), Value::from(removed_references as u64));
     payload.insert("updated_tasks".to_string(), Value::from(updated_tasks as u64));
-    if let Some(integrity) = integrity_value(&integrity) {
+    if let Some(integrity) = integrity.as_ref().and_then(|diagnostics| serde_json::to_value(diagnostics).ok()) {
         payload.insert("integrity".to_string(), integrity);
     }
 
@@ -675,7 +768,7 @@ pub(crate) fn handle_sprint_reorder(req: JsonRpcRequest) -> JsonRpcResponse {
         Err(error) => return err(req.id, -32603, &error, None),
     };
     let storage = Storage { root_path: resolver.path };
-    match crate::services::task_order::reorder(&storage, &request) {
+    match write(&storage.root_path, "/api/sprints/order", &request, || crate::services::task_order::reorder(&storage, &request)) {
         Ok(response) => ok(req.id, json!({"content": [{"type": "text", "text": serde_json::to_string(&response).expect("serializable order")}]})),
         Err(error) => {
             let code = match &error {

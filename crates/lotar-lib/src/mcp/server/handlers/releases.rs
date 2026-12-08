@@ -4,9 +4,10 @@ use serde_json::{Value, json};
 
 use super::super::{JsonRpcRequest, JsonRpcResponse, domain_service_error, err, parse_cursor_value, parse_limit_value, resolve_tasks_dir, text_result};
 use crate::api_types::{
-    ReleaseAssignmentResponse, ReleaseBacklogResponse, ReleaseDeleteResponse, ReleaseGetResponse, ReleaseListResponse, ReleaseMutationResponse,
+    ReleaseActionRequest, ReleaseAssignmentRequest, ReleaseAssignmentResponse, ReleaseBacklogResponse, ReleaseCreateRequest, ReleaseDeleteResponse,
+    ReleaseGetResponse, ReleaseListResponse, ReleaseMutationResponse, ReleaseSelector, ReleaseUpdateRequest,
 };
-use crate::errors::LoTaRError;
+use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::release_service::{ReleaseAssignmentAction, ReleasePatch, ReleaseRecord, ReleaseService};
 use crate::storage::manager::Storage;
 use crate::storage::release::Release;
@@ -33,10 +34,30 @@ fn resolve(req_id: &Option<Value>, root: &std::path::Path, params: &Value) -> Re
     ReleaseService::resolve(root, &reference).map_err(|error| Box::new(domain_error(req_id.clone(), &error)))
 }
 
-fn mutation_result(req_id: Option<Value>, root: &std::path::Path, record: &ReleaseRecord, changed: bool) -> JsonRpcResponse {
+/// What the REST route answers for a changed release.
+fn mutation(root: &std::path::Path, record: &ReleaseRecord, changed: bool) -> ReleaseMutationResponse {
     let storage = Storage { root_path: root.to_path_buf() };
     let (release, _) = ReleaseService::detail(&storage, record);
-    text_result(req_id, &ReleaseMutationResponse { status: "ok".to_string(), release, changed })
+    ReleaseMutationResponse { status: "ok".to_string(), release, changed }
+}
+
+/// Send a release write to the running instance when one serves the
+/// folder, else run `local` (DEV-1171).
+fn write<B: serde::Serialize, T: serde::de::DeserializeOwned>(
+    root: &std::path::Path,
+    path: &str,
+    body: &B,
+    local: impl FnOnce() -> LoTaRResult<T>,
+) -> LoTaRResult<T> {
+    let body = serde_json::to_value(body).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
+    crate::services::instance_writes::forward(root, None, &|_| {}, path, &body, local)
+}
+
+fn mutation_result(req_id: Option<Value>, result: LoTaRResult<ReleaseMutationResponse>) -> JsonRpcResponse {
+    match result {
+        Ok(response) => text_result(req_id, &response),
+        Err(error) => domain_error(req_id, &error),
+    }
 }
 
 pub(crate) fn handle_release_list(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -69,10 +90,16 @@ pub(crate) fn handle_release_create(req: JsonRpcRequest) -> JsonRpcResponse {
         released_at: string_param(&req.params, "released_at"),
         ..Release::default()
     };
-    match ReleaseService::create(&resolver.path, release) {
-        Ok(record) => mutation_result(req.id, &resolver.path, &record, true),
-        Err(error) => domain_error(req.id, &error),
-    }
+    let body = ReleaseCreateRequest {
+        version: release.version.clone(),
+        label: release.label.clone(),
+        notes: release.notes.clone(),
+        planned_date: release.planned_date.clone(),
+        released_at: release.released_at.clone(),
+    };
+    let root = resolver.path.as_path();
+    let result = write(root, "/api/releases/create", &body, || ReleaseService::create(root, release).map(|record| mutation(root, &record, true)));
+    mutation_result(req.id, result)
 }
 
 pub(crate) fn handle_release_update(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -83,36 +110,58 @@ pub(crate) fn handle_release_update(req: JsonRpcRequest) -> JsonRpcResponse {
     if patch.is_empty() {
         return err(req.id, -32602, "Nothing to update: give version, label, notes, planned_date or released_at", None);
     }
-    match ReleaseService::update(&resolver.path, record.id, &patch) {
-        Ok((record, changed)) => mutation_result(req.id, &resolver.path, &record, changed),
-        Err(error) => domain_error(req.id, &error),
-    }
+    let body = ReleaseUpdateRequest {
+        release: ReleaseSelector::Id(record.id),
+        version: field("version"),
+        label: field("label"),
+        notes: field("notes"),
+        planned_date: field("planned_date"),
+        released_at: field("released_at"),
+    };
+    let root = resolver.path.as_path();
+    let result = write(root, "/api/releases/update", &body, || {
+        ReleaseService::update(root, record.id, &patch).map(|(record, changed)| mutation(root, &record, changed))
+    });
+    mutation_result(req.id, result)
 }
 
 pub(crate) fn handle_release_release(req: JsonRpcRequest) -> JsonRpcResponse {
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let record = try_rpc!(resolve(&req.id, &resolver.path, &req.params));
-    match ReleaseService::mark_released(&resolver.path, record.id, string_param(&req.params, "at")) {
-        Ok((record, changed)) => mutation_result(req.id, &resolver.path, &record, changed),
-        Err(error) => domain_error(req.id, &error),
-    }
+    let at = string_param(&req.params, "at");
+    let body = ReleaseActionRequest { release: ReleaseSelector::Id(record.id), at: at.clone() };
+    let root = resolver.path.as_path();
+    let result = write(root, "/api/releases/release", &body, || {
+        ReleaseService::mark_released(root, record.id, at).map(|(record, changed)| mutation(root, &record, changed))
+    });
+    mutation_result(req.id, result)
 }
 
 pub(crate) fn handle_release_reopen(req: JsonRpcRequest) -> JsonRpcResponse {
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let record = try_rpc!(resolve(&req.id, &resolver.path, &req.params));
-    match ReleaseService::reopen(&resolver.path, record.id) {
-        Ok((record, changed)) => mutation_result(req.id, &resolver.path, &record, changed),
-        Err(error) => domain_error(req.id, &error),
-    }
+    let body = ReleaseActionRequest { release: ReleaseSelector::Id(record.id), at: None };
+    let root = resolver.path.as_path();
+    let result =
+        write(root, "/api/releases/reopen", &body, || ReleaseService::reopen(root, record.id).map(|(record, changed)| mutation(root, &record, changed)));
+    mutation_result(req.id, result)
 }
 
 pub(crate) fn handle_release_delete(req: JsonRpcRequest) -> JsonRpcResponse {
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let record = try_rpc!(resolve(&req.id, &resolver.path, &req.params));
     let mut storage = Storage::new(&resolver.path);
-    match ReleaseService::delete(&mut storage, record.id) {
-        Ok(removed_from) => text_result(req.id, &ReleaseDeleteResponse { status: "ok".to_string(), deleted: true, release_id: record.id, removed_from }),
+    let body = ReleaseActionRequest { release: ReleaseSelector::Id(record.id), at: None };
+    let result: LoTaRResult<ReleaseDeleteResponse> = write(&resolver.path, "/api/releases/delete", &body, || {
+        ReleaseService::delete(&mut storage, record.id).map(|removed_from| ReleaseDeleteResponse {
+            status: "ok".to_string(),
+            deleted: true,
+            release_id: record.id,
+            removed_from,
+        })
+    });
+    match result {
+        Ok(response) => text_result(req.id, &response),
         Err(error) => domain_error(req.id, &error),
     }
 }
@@ -149,19 +198,22 @@ fn assign(req: JsonRpcRequest, action: ReleaseAssignmentAction) -> JsonRpcRespon
         Ok(tasks) => tasks,
         Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };
-    match ReleaseService::assign(&mut storage, &reference, &tasks, action) {
-        Ok(outcome) => text_result(
-            req.id,
-            &ReleaseAssignmentResponse {
-                status: "ok".to_string(),
-                action: action.as_str().to_string(),
-                release_id: outcome.record.id,
-                release_version: outcome.record.release.version.clone(),
-                modified: outcome.modified,
-                unchanged: outcome.unchanged,
-            },
-        ),
-        Err(message) => domain_error(req.id, &LoTaRError::ValidationError(message)),
+    let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), tasks: tasks.clone(), query: None };
+    let result: LoTaRResult<ReleaseAssignmentResponse> = write(&resolver.path, &format!("/api/releases/{}", action.as_str()), &body, || {
+        ReleaseService::assign(&mut storage, &reference, &tasks, action).map_err(LoTaRError::ValidationError).map(|outcome| ReleaseAssignmentResponse {
+            status: "ok".to_string(),
+            action: action.as_str().to_string(),
+            release_id: outcome.record.id,
+            release_version: outcome.record.release.version.clone(),
+            modified: outcome.modified,
+            unchanged: outcome.unchanged,
+        })
+    });
+    match result {
+        Ok(response) => text_result(req.id, &response),
+        // The instance answers a missing release as a 404.
+        Err(LoTaRError::TaskNotFound(message)) if message.starts_with("Release not found") => domain_error(req.id, &LoTaRError::ValidationError(message)),
+        Err(error) => domain_error(req.id, &error),
     }
 }
 

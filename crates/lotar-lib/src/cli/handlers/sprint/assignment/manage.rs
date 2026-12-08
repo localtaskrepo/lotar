@@ -3,10 +3,14 @@ use std::path::Path;
 
 use serde::Serialize;
 
+use crate::api_types::{SprintAssignmentRequest, SprintSelector};
 use crate::cli::args::sprint::{SprintAddArgs, SprintMoveArgs, SprintRemoveArgs, TaskSelectionArgs};
-use crate::cli::handlers::sprint::shared::{SprintAssignmentIntegrityPayload, build_assignment_integrity};
+use crate::cli::handlers::sprint::shared::{
+    SprintAssignmentIntegrityPayload, build_assignment_integrity, emit_cleanup_summary, emit_missing_report, reports_from_diagnostics,
+};
 use crate::config::manager::ConfigManager;
 use crate::config::types::ResolvedConfig;
+use crate::errors::LoTaRError;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::sprint_assignment;
 use crate::services::sprint_service::SprintRecord;
@@ -18,39 +22,31 @@ use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use super::context::AssignmentContext;
 
 pub(crate) fn handle_add(add_args: &SprintAddArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
-    let resolver = local_resolver(tasks_root);
-    let resolved_config = load_resolved_config(&resolver)?;
-    let mut context = AssignmentContext::for_mutation(tasks_root)?;
-
-    let cleanup_summary = context.reconcile_missing(add_args.cleanup_missing, renderer, "assigning sprint memberships")?;
-
-    let (explicit, mut tasks) = split_assignment_inputs(&context.records, &add_args.sprint, &add_args.items)?;
-
-    tasks.extend(select_task_ids(&add_args.select, &context.storage, &resolver, &resolved_config)?);
-
-    tasks.sort();
-    tasks.dedup();
-    if tasks.is_empty() {
-        return Err("Provide at least one task identifier via arguments or --select filters.".to_string());
-    }
-
-    let outcome =
-        sprint_assignment::assign_tasks(&mut context.storage, &mut context.records, &tasks, explicit.as_deref(), add_args.allow_closed, add_args.force)?;
-
-    let reassignment_messages: Vec<String> = outcome.replaced.iter().filter_map(|info| info.describe()).collect();
+    let change = Change {
+        sprint: &add_args.sprint,
+        items: &add_args.items,
+        select: &add_args.select,
+        cleanup_missing: add_args.cleanup_missing,
+        allow_closed: add_args.allow_closed,
+        force_single: add_args.force,
+        remove: false,
+        context_label: "assigning sprint memberships",
+    };
+    let outcome = change.apply(tasks_root, renderer)?;
+    let reassignment_messages = outcome.messages.clone();
 
     match renderer.format {
         OutputFormat::Json => {
             let payload = SprintAssignmentResponse {
                 status: "ok",
-                action: outcome.action.as_str(),
+                action: outcome.action,
                 sprint_id: outcome.sprint_id,
-                sprint_label: outcome.sprint_label.clone(),
-                modified: outcome.modified.clone(),
-                unchanged: outcome.unchanged.clone(),
-                replaced: outcome.replaced.iter().map(|info| SprintReassignment { task_id: info.task_id.clone(), previous: info.previous.clone() }).collect(),
-                messages: reassignment_messages.clone(),
-                integrity: build_assignment_integrity(context.baseline_integrity(), context.integrity(), cleanup_summary.as_ref()),
+                sprint_label: outcome.sprint_label,
+                modified: outcome.modified,
+                unchanged: outcome.unchanged,
+                replaced: outcome.replaced,
+                messages: reassignment_messages,
+                integrity: outcome.integrity,
             };
             renderer.emit_json(&payload);
         }
@@ -79,38 +75,31 @@ pub(crate) fn handle_add(add_args: &SprintAddArgs, tasks_root: &Path, renderer: 
 }
 
 pub(crate) fn handle_move(move_args: &SprintMoveArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
-    let resolver = local_resolver(tasks_root);
-    let resolved_config = load_resolved_config(&resolver)?;
-    let mut context = AssignmentContext::for_mutation(tasks_root)?;
-
-    let cleanup_summary = context.reconcile_missing(move_args.cleanup_missing, renderer, "moving sprint memberships")?;
-
-    let (explicit, mut tasks) = split_assignment_inputs(&context.records, &move_args.sprint, &move_args.items)?;
-
-    tasks.extend(select_task_ids(&move_args.select, &context.storage, &resolver, &resolved_config)?);
-
-    tasks.sort();
-    tasks.dedup();
-    if tasks.is_empty() {
-        return Err("Provide at least one task identifier via arguments or --select filters.".to_string());
-    }
-
-    let outcome = sprint_assignment::assign_tasks(&mut context.storage, &mut context.records, &tasks, explicit.as_deref(), move_args.allow_closed, true)?;
-
-    let reassignment_messages: Vec<String> = outcome.replaced.iter().filter_map(|info| info.describe()).collect();
+    let change = Change {
+        sprint: &move_args.sprint,
+        items: &move_args.items,
+        select: &move_args.select,
+        cleanup_missing: move_args.cleanup_missing,
+        allow_closed: move_args.allow_closed,
+        force_single: true,
+        remove: false,
+        context_label: "moving sprint memberships",
+    };
+    let outcome = change.apply(tasks_root, renderer)?;
+    let reassignment_messages = outcome.messages.clone();
 
     match renderer.format {
         OutputFormat::Json => {
             let payload = SprintAssignmentResponse {
                 status: "ok",
-                action: outcome.action.as_str(),
+                action: outcome.action,
                 sprint_id: outcome.sprint_id,
-                sprint_label: outcome.sprint_label.clone(),
-                modified: outcome.modified.clone(),
-                unchanged: outcome.unchanged.clone(),
-                replaced: outcome.replaced.iter().map(|info| SprintReassignment { task_id: info.task_id.clone(), previous: info.previous.clone() }).collect(),
-                messages: reassignment_messages.clone(),
-                integrity: build_assignment_integrity(context.baseline_integrity(), context.integrity(), cleanup_summary.as_ref()),
+                sprint_label: outcome.sprint_label,
+                modified: outcome.modified,
+                unchanged: outcome.unchanged,
+                replaced: outcome.replaced,
+                messages: reassignment_messages,
+                integrity: outcome.integrity,
             };
             renderer.emit_json(&payload);
         }
@@ -134,36 +123,30 @@ pub(crate) fn handle_move(move_args: &SprintMoveArgs, tasks_root: &Path, rendere
 }
 
 pub(crate) fn handle_remove(remove_args: &SprintRemoveArgs, tasks_root: &Path, renderer: &OutputRenderer) -> Result<(), String> {
-    let resolver = local_resolver(tasks_root);
-    let resolved_config = load_resolved_config(&resolver)?;
-    let mut context = AssignmentContext::for_mutation(tasks_root)?;
-
-    let cleanup_summary = context.reconcile_missing(remove_args.cleanup_missing, renderer, "removing sprint memberships")?;
-
-    let (explicit, mut tasks) = split_assignment_inputs(&context.records, &remove_args.sprint, &remove_args.items)?;
-
-    tasks.extend(select_task_ids(&remove_args.select, &context.storage, &resolver, &resolved_config)?);
-
-    tasks.sort();
-    tasks.dedup();
-    if tasks.is_empty() {
-        return Err("Provide at least one task identifier via arguments or --select filters.".to_string());
-    }
-
-    let outcome = sprint_assignment::remove_tasks(&mut context.storage, &mut context.records, &tasks, explicit.as_deref())?;
+    let change = Change {
+        sprint: &remove_args.sprint,
+        items: &remove_args.items,
+        select: &remove_args.select,
+        cleanup_missing: remove_args.cleanup_missing,
+        allow_closed: false,
+        force_single: false,
+        remove: true,
+        context_label: "removing sprint memberships",
+    };
+    let outcome = change.apply(tasks_root, renderer)?;
 
     match renderer.format {
         OutputFormat::Json => {
             let payload = SprintAssignmentResponse {
                 status: "ok",
-                action: outcome.action.as_str(),
+                action: outcome.action,
                 sprint_id: outcome.sprint_id,
-                sprint_label: outcome.sprint_label.clone(),
-                modified: outcome.modified.clone(),
-                unchanged: outcome.unchanged.clone(),
+                sprint_label: outcome.sprint_label,
+                modified: outcome.modified,
+                unchanged: outcome.unchanged,
                 replaced: Vec::new(),
                 messages: Vec::new(),
-                integrity: build_assignment_integrity(context.baseline_integrity(), context.integrity(), cleanup_summary.as_ref()),
+                integrity: outcome.integrity,
             };
             renderer.emit_json(&payload);
         }
@@ -184,6 +167,102 @@ pub(crate) fn handle_remove(remove_args: &SprintRemoveArgs, tasks_root: &Path, r
     }
 
     Ok(())
+}
+
+/// A sprint membership change, as `sprint add`, `move` and `remove` ask for it.
+struct Change<'a> {
+    sprint: &'a Option<String>,
+    items: &'a [String],
+    select: &'a TaskSelectionArgs,
+    cleanup_missing: bool,
+    allow_closed: bool,
+    force_single: bool,
+    remove: bool,
+    context_label: &'a str,
+}
+
+/// What a membership change did, from the service here or the instance.
+struct Changed {
+    action: String,
+    sprint_id: u32,
+    sprint_label: Option<String>,
+    sprint_display_name: String,
+    modified: Vec<String>,
+    unchanged: Vec<String>,
+    replaced: Vec<SprintReassignment>,
+    messages: Vec<String>,
+    integrity: Option<SprintAssignmentIntegrityPayload>,
+}
+
+impl Change<'_> {
+    /// Apply the change through the running instance when one serves the
+    /// folder, else to the files here (DEV-1171). The tasks are chosen here
+    /// either way; the instance cleans up missing sprint references itself.
+    fn apply(&self, tasks_root: &Path, renderer: &OutputRenderer) -> Result<Changed, String> {
+        let resolver = local_resolver(tasks_root);
+        let resolved_config = load_resolved_config(&resolver)?;
+        let mut context = AssignmentContext::for_mutation(tasks_root)?;
+
+        let (explicit, mut tasks) = split_assignment_inputs(&context.records, self.sprint, self.items)?;
+        tasks.extend(select_task_ids(self.select, &context.storage, &resolver, &resolved_config)?);
+        tasks.sort();
+        tasks.dedup();
+        if tasks.is_empty() {
+            return Err("Provide at least one task identifier via arguments or --select filters.".to_string());
+        }
+
+        let request = SprintAssignmentRequest {
+            sprint: explicit.clone().map(SprintSelector::Keyword),
+            tasks: tasks.clone(),
+            allow_closed: self.allow_closed,
+            cleanup_missing: self.cleanup_missing,
+            force_single: self.force_single,
+            query: None,
+        };
+        let path = if self.remove { "/api/sprints/remove" } else { "/api/sprints/add" };
+        let body = serde_json::to_value(&request).map_err(|err| err.to_string())?;
+        if let Some(answer) = crate::services::instance_writes::send(tasks_root, None, &|note| renderer.log_info(note), path, &body) {
+            let response: crate::api_types::SprintAssignmentResponse = answer.and_then(crate::services::instance_writes::data).map_err(|err| match err {
+                // The service names an assignment problem in plain words.
+                LoTaRError::ValidationError(message) => message,
+                err => err.to_string(),
+            })?;
+            let (report, cleanup) = reports_from_diagnostics(response.integrity.as_ref());
+            match cleanup.as_ref() {
+                Some(outcome) => emit_cleanup_summary(renderer, outcome, self.context_label),
+                None => emit_missing_report(renderer, &report, self.context_label),
+            }
+            return Ok(Changed {
+                action: response.action,
+                sprint_id: response.sprint_id,
+                sprint_display_name: response.sprint_label.clone().unwrap_or_else(|| format!("Sprint {}", response.sprint_id)),
+                sprint_label: response.sprint_label,
+                modified: response.modified,
+                unchanged: response.unchanged,
+                replaced: response.replaced.into_iter().map(|info| SprintReassignment { task_id: info.task_id, previous: info.previous }).collect(),
+                messages: response.messages,
+                integrity: build_assignment_integrity(&report, &report, cleanup.as_ref()),
+            });
+        }
+
+        let cleanup_summary = context.reconcile_missing(self.cleanup_missing, renderer, self.context_label)?;
+        let outcome = if self.remove {
+            sprint_assignment::remove_tasks(&mut context.storage, &mut context.records, &tasks, explicit.as_deref())?
+        } else {
+            sprint_assignment::assign_tasks(&mut context.storage, &mut context.records, &tasks, explicit.as_deref(), self.allow_closed, self.force_single)?
+        };
+        Ok(Changed {
+            action: outcome.action.as_str().to_string(),
+            sprint_id: outcome.sprint_id,
+            sprint_label: outcome.sprint_label,
+            sprint_display_name: outcome.sprint_display_name,
+            modified: outcome.modified,
+            unchanged: outcome.unchanged,
+            replaced: outcome.replaced.iter().map(|info| SprintReassignment { task_id: info.task_id.clone(), previous: info.previous.clone() }).collect(),
+            messages: outcome.replaced.iter().filter_map(|info| info.describe()).collect(),
+            integrity: build_assignment_integrity(context.baseline_integrity(), context.integrity(), cleanup_summary.as_ref()),
+        })
+    }
 }
 
 fn split_assignment_inputs(records: &[SprintRecord], explicit: &Option<String>, items: &[String]) -> Result<(Option<String>, Vec<String>), String> {
@@ -249,7 +328,7 @@ pub(crate) fn select_task_ids(
 #[derive(Debug, Serialize)]
 struct SprintAssignmentResponse {
     status: &'static str,
-    action: &'static str,
+    action: String,
     sprint_id: u32,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     sprint_label: Option<String>,

@@ -395,7 +395,7 @@ pub(crate) fn handle_task_create(req: JsonRpcRequest) -> JsonRpcResponse {
     // Report once (DEV-317): an existing ticket for the finding is returned
     // instead of a new one.
     if let Some(key) = opt_string(&req.params, "finding") {
-        return match crate::services::finding_service::FindingService::report(&mut storage, dto, &key) {
+        return match crate::services::instance_writes::report_finding(&mut storage, dto, &key, &|_| {}) {
             Ok((outcome, task)) => {
                 let mut response_body = make_task_create_payload(&task, &req.params, enum_hints.as_ref());
                 if let Some(root) = response_body.as_object_mut() {
@@ -409,7 +409,7 @@ pub(crate) fn handle_task_create(req: JsonRpcRequest) -> JsonRpcResponse {
             Err(e) => task_mutation_error(req.id, e, -32000, "Task create failed", None),
         };
     }
-    match TaskService::create(&mut storage, dto) {
+    match crate::services::instance_writes::create(&mut storage, dto, &|_| {}) {
         Ok(task) => {
             let response_body = make_task_create_payload(&task, &req.params, enum_hints.as_ref());
             text_result(req.id, &response_body)
@@ -640,19 +640,21 @@ pub(crate) fn handle_task_comment_update(req: JsonRpcRequest) -> JsonRpcResponse
 
     let mut storage = Storage::new(&resolver.path.clone());
 
-    let dto = match TaskService::update_comment(&mut storage, &id, index, &text) {
-        Ok(dto) => dto,
-        Err(error) => {
-            let msg = error.to_string();
-            if msg.contains("not found") {
-                return err(req.id, -32004, "Task not found", Some(json!({"message": format!("Task '{}' not found", id)})));
+    let dto =
+        match crate::services::instance_writes::change_comment(&mut storage, &id, index, crate::services::instance_writes::CommentChange::Edit(&text), &|_| {})
+        {
+            Ok(receipt) => receipt.dto,
+            Err(error) => {
+                let msg = error.to_string();
+                if msg.contains("not found") {
+                    return err(req.id, -32004, "Task not found", Some(json!({"message": format!("Task '{}' not found", id)})));
+                }
+                if msg.contains("Invalid comment index") {
+                    return err(req.id, -32602, "Invalid comment index", None);
+                }
+                return internal_error(req.id, msg);
             }
-            if msg.contains("Invalid comment index") {
-                return err(req.id, -32602, "Invalid comment index", None);
-            }
-            return internal_error(req.id, msg);
-        }
-    };
+        };
 
     let payload = json!({
         "status": "ok",
@@ -689,11 +691,8 @@ fn comment_deleted(req: JsonRpcRequest, delete: bool) -> JsonRpcResponse {
     };
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let mut storage = Storage::new(&resolver.path.clone());
-    let result = if delete {
-        TaskService::delete_comment_with_receipt(&mut storage, &id, index)
-    } else {
-        TaskService::restore_comment_with_receipt(&mut storage, &id, index)
-    };
+    let change = if delete { crate::services::instance_writes::CommentChange::Delete } else { crate::services::instance_writes::CommentChange::Restore };
+    let result = crate::services::instance_writes::change_comment(&mut storage, &id, index, change, &|_| {});
     let receipt = match result {
         Ok(receipt) => receipt,
         Err(error) => {
@@ -1154,7 +1153,7 @@ pub(crate) fn handle_task_delete(req: JsonRpcRequest) -> JsonRpcResponse {
     let hard = req.params.get("hard").and_then(|v| v.as_bool()).unwrap_or(false);
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let mut storage = Storage::new(&resolver.path);
-    match TaskService::delete_with_options(&mut storage, id, project, hard) {
+    match crate::services::instance_writes::delete(&mut storage, id, project, hard, &|_| {}) {
         Ok(outcome) => {
             let payload = json!({
                 "deleted": outcome.deleted,
@@ -1174,8 +1173,8 @@ pub(crate) fn handle_task_restore(req: JsonRpcRequest) -> JsonRpcResponse {
     let project = req.params.get("project").and_then(|v| v.as_str());
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let mut storage = Storage::new(&resolver.path);
-    match TaskService::restore(&mut storage, id, project) {
-        Ok(task) => text_result(req.id, &task),
+    match crate::services::instance_writes::restore(&mut storage, id, project, &|_| {}) {
+        Ok(receipt) => text_result(req.id, &receipt.dto),
         Err(e) => err(req.id, -32007, "Task restore failed", Some(json!({"message": e.to_string()}))),
     }
 }
@@ -1195,7 +1194,7 @@ fn archive_tool(req: JsonRpcRequest, archive: bool) -> JsonRpcResponse {
     let project = req.params.get("project").and_then(|v| v.as_str());
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let mut storage = Storage::new(&resolver.path);
-    match TaskService::archive_with_receipt(&mut storage, id, project, archive) {
+    match crate::services::instance_writes::archive(&mut storage, id, project, archive, &|_| {}) {
         Ok(receipt) => text_result(req.id, &receipt.dto),
         Err(e) => err(req.id, -32007, if archive { "Task archive failed" } else { "Task unarchive failed" }, Some(json!({"message": e.to_string()}))),
     }
@@ -1210,7 +1209,7 @@ pub(crate) fn handle_task_move(req: JsonRpcRequest) -> JsonRpcResponse {
     };
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let mut storage = Storage::new(&resolver.path);
-    match TaskService::move_task(&mut storage, &request) {
+    match crate::services::instance_writes::move_task(&mut storage, &request, &|_| {}) {
         Ok(response) => {
             if !response.dry_run {
                 let actor = crate::utils::identity::resolve_current_user(None);

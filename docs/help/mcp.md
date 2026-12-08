@@ -157,7 +157,7 @@ Notes
 
 ### Writes through a running instance
 
-When a `lotar serve` instance serves the tasks folder, `task_update`, `task_comment_add`, `task_bulk_update` and `task_bulk_comment_add` send their change to it, so its automation rules fire once there and the web UI sees the change live, with the author the MCP server resolves. With no instance reachable they write the files as before; the response is the same either way. See [serve](serve.md#writes-through-the-instance).
+When a `lotar serve` instance serves the tasks folder, the write tools send their change to it (the list is in [serve](serve.md#writes-through-the-instance)), so its automation rules fire once there and the web UI sees the change live, with the author the MCP server resolves. With no instance reachable they write the files as before; the response is the same either way. `agent_run` starts the job in the instance, with its environment, and under a usage hold the instance queues it instead of refusing it.
 
 ## Response Envelope
 

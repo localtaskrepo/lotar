@@ -73,7 +73,7 @@ Project context is determined in this order:
 
 Both settings honor the configuration precedence chain, and they can be toggled globally, per-project, or at runtime through `LOTAR_AUTO_SET_REPORTER` / `LOTAR_AUTO_ASSIGN_ON_STATUS`.
 
-With a `lotar serve` instance on the folder, CLI and MCP task changes [go through the instance](serve.md#writes-through-the-instance), so the instance applies these settings and fires its rules once; with none, the command does both itself.
+With a `lotar serve` instance on the folder, CLI and MCP task changes [go through the instance](serve.md#writes-through-the-instance): a new ticket carries the reporter the command resolved with its own settings, the instance applies `auto.assign_on_status` and fires its rules once; with none, the command does all of it itself.
 
 ## Tips
 

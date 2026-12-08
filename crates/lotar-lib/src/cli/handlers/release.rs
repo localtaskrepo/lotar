@@ -3,9 +3,13 @@
 use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 
-use crate::api_types::{ReleaseAssignmentResponse, ReleaseDeleteResponse, ReleaseGetResponse, ReleaseListItem, ReleaseListResponse, ReleaseMutationResponse};
+use crate::api_types::{
+    ReleaseActionRequest, ReleaseAssignmentRequest, ReleaseAssignmentResponse, ReleaseCreateRequest, ReleaseDeleteResponse, ReleaseGetResponse,
+    ReleaseListItem, ReleaseListResponse, ReleaseMutationResponse, ReleaseSelector, ReleaseUpdateRequest,
+};
 use crate::cli::args::release::{ReleaseAction, ReleaseArgs, ReleaseAssignArgs, ReleaseBacklogArgs, ReleaseCreateArgs, ReleaseUpdateArgs};
 use crate::cli::handlers::{CommandHandler, emit_subcommand_overview};
+use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::release_service::{ReleaseAssignmentAction, ReleasePatch, ReleaseRecord, ReleaseService};
 use crate::storage::manager::Storage;
@@ -36,14 +40,22 @@ impl CommandHandler for ReleaseHandler {
             ReleaseAction::Backlog(args) => backlog(&args, root, renderer),
             ReleaseAction::Release(args) => {
                 let record = ReleaseService::resolve(root, &args.release).map_err(|e| e.to_string())?;
-                let (record, changed) = ReleaseService::mark_released(root, record.id, args.at).map_err(|e| e.to_string())?;
-                emit_mutation(root, &record, changed, "Released", renderer);
+                let body = ReleaseActionRequest { release: ReleaseSelector::Id(record.id), at: args.at.clone() };
+                let response = write(root, renderer, "/api/releases/release", &body, || {
+                    ReleaseService::mark_released(root, record.id, args.at).map(|(record, changed)| mutation(root, &record, changed))
+                })
+                .map_err(|e| e.to_string())?;
+                emit_mutation(&response, "Released", renderer);
                 Ok(())
             }
             ReleaseAction::Reopen(args) => {
                 let record = ReleaseService::resolve(root, &args.release).map_err(|e| e.to_string())?;
-                let (record, changed) = ReleaseService::reopen(root, record.id).map_err(|e| e.to_string())?;
-                emit_mutation(root, &record, changed, "Reopened", renderer);
+                let body = ReleaseActionRequest { release: ReleaseSelector::Id(record.id), at: None };
+                let response = write(root, renderer, "/api/releases/reopen", &body, || {
+                    ReleaseService::reopen(root, record.id).map(|(record, changed)| mutation(root, &record, changed))
+                })
+                .map_err(|e| e.to_string())?;
+                emit_mutation(&response, "Reopened", renderer);
                 Ok(())
             }
         }
@@ -59,8 +71,16 @@ fn create(args: &ReleaseCreateArgs, root: &Path, renderer: &OutputRenderer) -> R
         released_at: args.released_at.clone(),
         ..Release::default()
     };
-    let record = ReleaseService::create(root, release).map_err(|e| e.to_string())?;
-    emit_mutation(root, &record, true, "Created", renderer);
+    let body = ReleaseCreateRequest {
+        version: release.version.clone(),
+        label: release.label.clone(),
+        notes: release.notes.clone(),
+        planned_date: release.planned_date.clone(),
+        released_at: release.released_at.clone(),
+    };
+    let response = write(root, renderer, "/api/releases/create", &body, || ReleaseService::create(root, release).map(|record| mutation(root, &record, true)))
+        .map_err(|e| e.to_string())?;
+    emit_mutation(&response, "Created", renderer);
     Ok(())
 }
 
@@ -70,8 +90,19 @@ fn update(args: &ReleaseUpdateArgs, root: &Path, renderer: &OutputRenderer) -> R
         return Err("Nothing to update: give --version, --label, --notes, --planned or --released-at".to_string());
     }
     let record = ReleaseService::resolve(root, &args.release).map_err(|e| e.to_string())?;
-    let (record, changed) = ReleaseService::update(root, record.id, &patch).map_err(|e| e.to_string())?;
-    emit_mutation(root, &record, changed, "Updated", renderer);
+    let body = ReleaseUpdateRequest {
+        release: ReleaseSelector::Id(record.id),
+        version: args.version.clone(),
+        label: args.label.clone(),
+        notes: args.notes.clone(),
+        planned_date: args.planned_date.clone(),
+        released_at: args.released_at.clone(),
+    };
+    let response = write(root, renderer, "/api/releases/update", &body, || {
+        ReleaseService::update(root, record.id, &patch).map(|(record, changed)| mutation(root, &record, changed))
+    })
+    .map_err(|e| e.to_string())?;
+    emit_mutation(&response, "Updated", renderer);
     Ok(())
 }
 
@@ -129,13 +160,22 @@ fn delete(reference: &str, force: bool, root: &Path, renderer: &OutputRenderer) 
             return Ok(());
         }
     }
-    let removed_from = ReleaseService::delete(&mut storage, record.id).map_err(|e| e.to_string())?;
+    let body = ReleaseActionRequest { release: ReleaseSelector::Id(record.id), at: None };
+    let response: ReleaseDeleteResponse = write(root, renderer, "/api/releases/delete", &body, || {
+        ReleaseService::delete(&mut storage, record.id).map(|removed_from| ReleaseDeleteResponse {
+            status: "ok".to_string(),
+            deleted: true,
+            release_id: record.id,
+            removed_from,
+        })
+    })
+    .map_err(|e| e.to_string())?;
     if matches!(renderer.format, OutputFormat::Json) {
-        renderer.emit_json(&ReleaseDeleteResponse { status: "ok".to_string(), deleted: true, release_id: record.id, removed_from });
+        renderer.emit_json(&response);
     } else {
         renderer.emit_success(format_args!("Deleted release #{} ({}).", record.id, record.release.display_name()));
-        if !removed_from.is_empty() {
-            renderer.emit_info(format_args!("Taken off: {}", removed_from.join(", ")));
+        if !response.removed_from.is_empty() {
+            renderer.emit_info(format_args!("Taken off: {}", response.removed_from.join(", ")));
         }
     }
     Ok(())
@@ -152,19 +192,31 @@ fn assign(args: &ReleaseAssignArgs, action: ReleaseAssignmentAction, root: &Path
     tasks.extend(crate::cli::handlers::sprint::select_task_ids(&args.select, &storage, &resolver, &config)?);
     tasks.sort();
     tasks.dedup();
-    let outcome = ReleaseService::assign(&mut storage, reference, &tasks, action)?;
-    if matches!(renderer.format, OutputFormat::Json) {
-        renderer.emit_json(&ReleaseAssignmentResponse {
+    let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), tasks: tasks.clone(), query: None };
+    let path = format!("/api/releases/{}", action.as_str());
+    let outcome: ReleaseAssignmentResponse = write(root, renderer, &path, &body, || {
+        ReleaseService::assign(&mut storage, reference, &tasks, action).map_err(LoTaRError::ValidationError).map(|outcome| ReleaseAssignmentResponse {
             status: "ok".to_string(),
             action: action.as_str().to_string(),
             release_id: outcome.record.id,
             release_version: outcome.record.release.version.clone(),
             modified: outcome.modified,
             unchanged: outcome.unchanged,
-        });
+        })
+    })
+    .map_err(|error| match error {
+        // The service names an assignment problem in plain words; the
+        // instance answers them as a 400, or a 404 for a missing release.
+        LoTaRError::ValidationError(message) => message,
+        LoTaRError::TaskNotFound(message) if message.starts_with("Release not found") => message,
+        error => error.to_string(),
+    })?;
+    if matches!(renderer.format, OutputFormat::Json) {
+        renderer.emit_json(&outcome);
         return Ok(());
     }
-    let name = format!("#{} ({})", outcome.record.id, outcome.record.release.display_name());
+    let record = ReleaseService::resolve(root, &outcome.release_id.to_string()).map_err(|e| e.to_string())?;
+    let name = format!("#{} ({})", record.id, record.release.display_name());
     match action {
         ReleaseAssignmentAction::Add => renderer.emit_success(format_args!("Added {} task(s) to release {name}.", outcome.modified.len())),
         ReleaseAssignmentAction::Move => renderer.emit_success(format_args!("Moved {} task(s) to release {name}.", outcome.modified.len())),
@@ -214,12 +266,31 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
     Ok(())
 }
 
-fn emit_mutation(root: &Path, record: &ReleaseRecord, changed: bool, verb: &str, renderer: &OutputRenderer) {
+/// Send a release write to the running instance when one serves the
+/// folder, else run `local` (DEV-1171).
+fn write<B: serde::Serialize, T: serde::de::DeserializeOwned>(
+    root: &Path,
+    renderer: &OutputRenderer,
+    path: &str,
+    body: &B,
+    local: impl FnOnce() -> LoTaRResult<T>,
+) -> LoTaRResult<T> {
+    let body = serde_json::to_value(body).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
+    crate::services::instance_writes::forward(root, None, &|note| renderer.log_info(note), path, &body, local)
+}
+
+/// What the REST route answers for a changed release.
+fn mutation(root: &Path, record: &ReleaseRecord, changed: bool) -> ReleaseMutationResponse {
     let storage = Storage { root_path: root.to_path_buf() };
-    let (item, _) = ReleaseService::detail(&storage, record);
+    let (release, _) = ReleaseService::detail(&storage, record);
+    ReleaseMutationResponse { status: "ok".to_string(), release, changed }
+}
+
+fn emit_mutation(response: &ReleaseMutationResponse, verb: &str, renderer: &OutputRenderer) {
+    let item = &response.release;
     if matches!(renderer.format, OutputFormat::Json) {
-        renderer.emit_json(&ReleaseMutationResponse { status: "ok".to_string(), release: item, changed });
-    } else if changed {
+        renderer.emit_json(response);
+    } else if response.changed {
         renderer.emit_success(format_args!("{verb} release #{} ({}).", item.id, item.display_name));
     } else {
         renderer.emit_info(format_args!("Release #{} ({}) is unchanged.", item.id, item.display_name));

@@ -64,8 +64,9 @@ impl CommandHandler for RestoreHandler {
 
         // Canonical IDs in every output, and an honest no-op (DEV-283).
         let was_deleted = task.deleted_at.is_some();
-        match TaskService::restore(&mut ctx.storage, &full_id, Some(project_prefix.as_str())) {
-            Ok(restored) => {
+        match crate::services::instance_writes::restore(&mut ctx.storage, &full_id, Some(project_prefix.as_str()), &|note| renderer.log_info(note)) {
+            Ok(receipt) => {
+                let restored = receipt.dto;
                 let message = if was_deleted { format!("Task '{}' restored", full_id) } else { format!("Task '{}' is not deleted; no changes", full_id) };
                 match renderer.format {
                     crate::output::OutputFormat::Json => {

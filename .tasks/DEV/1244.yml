@@ -1,0 +1,27 @@
+title: 'Live job worktrees'' target links point to deleted build root folders: nextest fails with File exists'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T01:18:57.692439+00:00
+modified: 2026-12-09T01:19:02.510969+00:00
+relationships:
+  related:
+  - DEV-1171
+  - DEV-1236
+  - DEV-1243
+description: 'Found 2026-12-08 reviewing DEV-1236: of 29 listed lotar job worktrees, only DEV-1171 and DEV-1243 still have their folder in /Volumes/Builds/jobs/lotar; the others'' target links (e.g. DEV-1236 -> /Volumes/Builds/jobs/lotar/DEV-1236) dangle. cargo nextest then stops: ''failed to create store dir … target/nextest/default: File exists (os error 17)''. Who deleted them is unknown (the DEV-1236 sweep isn''t deployed yet; a hand cleanup or another path). relink_build_root_dir only handles a deleted link, not a deleted folder. Check: for each worktree in git worktree list whose target is a link, the link''s folder exists. Done: a job (or the gate) recreates a missing build root folder before it runs, with a test; and if a lotar path deleted them, that path is fixed.'
+tags:
+- health
+history:
+- at: 2026-12-09T01:19:01.271029+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1171","DEV-1236","DEV-1243"]}'
+- at: 2026-12-09T01:19:02.510969+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

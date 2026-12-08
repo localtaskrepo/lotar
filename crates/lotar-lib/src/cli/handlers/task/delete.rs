@@ -80,8 +80,9 @@ impl CommandHandler for DeleteHandler {
         }
 
         // Delete the task (soft by default, physical with --hard)
-        let outcome = TaskService::delete_with_options(&mut ctx.storage, &full_id, Some(project_prefix.as_str()), hard)
-            .map_err(TaskStorageAction::Delete.map_err(&full_id))?;
+        let outcome =
+            crate::services::instance_writes::delete(&mut ctx.storage, &full_id, Some(project_prefix.as_str()), hard, &|note| renderer.log_info(note))
+                .map_err(TaskStorageAction::Delete.map_err(&full_id))?;
         if !hard && loaded_task.deleted_at.is_some() {
             // Already soft-deleted: a successful no-op. The service keeps
             // the tombstone untouched (no rewrite, no extra history entry)

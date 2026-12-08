@@ -9,7 +9,7 @@
 //! as before. A request the instance received and failed is not written
 //! again here: that could apply it twice.
 
-use crate::api_types::{JobOutcome, TaskCommentResponse, TaskDTO, TaskUpdate};
+use crate::api_types::{JobOutcome, TaskCommentResponse, TaskCreate, TaskDTO, TaskDeleteResponse, TaskMoveRequest, TaskMoveResponse, TaskUpdate};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::task_questions::{AddedComment, CommentRequest};
 use crate::services::task_service::{TaskService, TaskUpdateContext, TaskUpdateReceipt};
@@ -127,6 +127,199 @@ fn error_from(status: u16, message: String) -> LoTaRError {
             None => LoTaRError::SerializationError(strip("Serialization error: ").unwrap_or(message)),
         },
     }
+}
+
+/// Send `body` to the running instance's `path` when one serves the folder
+/// at `root` and return its whole JSON answer; `None` when no instance
+/// answers, so the caller writes the files itself (DEV-1171).
+pub fn send(root: &Path, project: Option<&str>, note: &dyn Fn(&str), path: &str, body: &serde_json::Value) -> Option<LoTaRResult<serde_json::Value>> {
+    instance_for(root, project, note).map(|instance| instance.post(path, body))
+}
+
+/// The `data` of the instance's answer to `body` at `path`, or what `local`
+/// returns when no instance serves the folder at `root` (DEV-1171).
+pub fn forward<T: serde::de::DeserializeOwned>(
+    root: &Path,
+    project: Option<&str>,
+    note: &dyn Fn(&str),
+    path: &str,
+    body: &serde_json::Value,
+    local: impl FnOnce() -> LoTaRResult<T>,
+) -> LoTaRResult<T> {
+    match send(root, project, note, path, body) {
+        Some(answer) => data(answer?),
+        None => local(),
+    }
+}
+
+/// The `data` field of an instance's answer.
+pub fn data<T: serde::de::DeserializeOwned>(mut answer: serde_json::Value) -> LoTaRResult<T> {
+    serde_json::from_value(answer["data"].take()).map_err(json_error)
+}
+
+/// A task change the instance answers with the task: `changed` compares the
+/// task's `modified` before and after, as the update receipt does.
+fn forward_receipt(
+    storage: &mut Storage,
+    id: &str,
+    project: Option<&str>,
+    note: &dyn Fn(&str),
+    path: &str,
+    body: &serde_json::Value,
+    local: impl FnOnce(&mut Storage) -> LoTaRResult<TaskUpdateReceipt>,
+) -> LoTaRResult<TaskUpdateReceipt> {
+    let project = project.map(str::to_string).or_else(|| crate::storage::TaskId::parse(id).ok().map(|parsed| parsed.project));
+    let Some(instance) = instance_for(&storage.root_path, project.as_deref(), note) else {
+        return local(storage);
+    };
+    // Archiving keeps `modified`: the whole task tells whether anything changed.
+    let before = TaskService::get_including_deleted(storage, id, project.as_deref()).ok().and_then(|task| serde_json::to_value(task).ok());
+    let dto: TaskDTO = data(instance.post(path, body)?)?;
+    let changed = before != serde_json::to_value(&dto).ok();
+    Ok(TaskUpdateReceipt { dto, changed, deferred: None })
+}
+
+/// The project of a task id, for the identity the instance gets.
+fn project_of(id: &str) -> Option<String> {
+    crate::storage::TaskId::parse(id).ok().map(|parsed| parsed.project)
+}
+
+/// `?project=` for routes that scope an id to a project.
+fn with_project(path: &str, project: Option<&str>) -> String {
+    match project {
+        Some(project) => format!("{path}?project={project}"),
+        None => path.to_string(),
+    }
+}
+
+/// A creation as `/api/tasks/add` reads it: a field left unset is left out.
+/// The reporter, and the type, priority, status and tags the branch and
+/// folder suggest, are the ones the service here would pick, from this
+/// process's configuration, identity and checkout, not the instance's: the
+/// instance infers nothing for a forwarded write (DEV-1171).
+fn create_body(root: &Path, request: &TaskCreate) -> LoTaRResult<serde_json::Value> {
+    use crate::utils::task_intel;
+    let mut request = request.clone();
+    let project = TaskService::resolve_create_project(root, request.project.clone());
+    let config = TaskService::resolve_config_for_mutation(root, &project)?;
+    if request.reporter.as_deref().is_none_or(|reporter| reporter.trim().is_empty()) && config.auto_set_reporter {
+        request.reporter = config
+            .default_reporter
+            .as_deref()
+            .map(str::trim)
+            .filter(|reporter| !reporter.is_empty())
+            .and_then(|reporter| crate::utils::identity::resolve_me_alias_for_project(reporter, Some(root), Some(&project)))
+            .or_else(|| crate::utils::identity::resolve_current_user_for_project(Some(root), Some(&project)));
+    }
+    if request.priority.is_none() {
+        request.priority = task_intel::infer_priority_from_branch(&config).map(|priority| priority.as_str().to_string());
+    }
+    if request.task_type.is_none() {
+        request.task_type = task_intel::infer_task_type_from_branch(&config).map(|task_type| task_type.as_str().to_string());
+    }
+    if request.status.is_none() {
+        request.status = task_intel::infer_status_from_branch(&config)
+            .filter(|status| crate::types::TaskStatus::parse_with_config(status.as_str(), &config).is_ok())
+            .map(|status| status.as_str().to_string());
+    }
+    // As the service does: with no tags given, the default tags and the
+    // folder's tag.
+    if request.tags.iter().all(|tag| tag.trim().is_empty())
+        && let Some(label) = task_intel::auto_tag_from_path(&config)
+    {
+        let mut tags = config.default_tags.clone();
+        if !tags.iter().any(|existing| existing.eq_ignore_ascii_case(&label)) {
+            tags.push(label);
+        }
+        request.tags = tags;
+    }
+    let mut body = serde_json::to_value(&request).map_err(json_error)?;
+    if let Some(fields) = body.as_object_mut() {
+        fields.retain(|_, value| !value.is_null());
+    }
+    Ok(body)
+}
+
+/// [`TaskService::create`], through the running instance when one serves the folder.
+pub fn create(storage: &mut Storage, request: TaskCreate, note: &dyn Fn(&str)) -> LoTaRResult<TaskDTO> {
+    let Some(instance) = instance_for(&storage.root_path, request.project.as_deref(), note) else {
+        return TaskService::create(storage, request);
+    };
+    data(instance.post("/api/tasks/add", &create_body(&storage.root_path, &request)?)?)
+}
+
+/// [`FindingService::report`](crate::services::finding_service::FindingService::report),
+/// through the running instance when one serves the folder.
+pub fn report_finding(
+    storage: &mut Storage,
+    request: TaskCreate,
+    key: &str,
+    note: &dyn Fn(&str),
+) -> LoTaRResult<(crate::services::finding_service::FindingReport, TaskDTO)> {
+    let Some(instance) = instance_for(&storage.root_path, request.project.as_deref(), note) else {
+        return crate::services::finding_service::FindingService::report(storage, request, key);
+    };
+    let mut body = create_body(&storage.root_path, &request)?;
+    body["finding"] = key.into();
+    let mut answer = instance.post("/api/tasks/add", &body)?;
+    let outcome = serde_json::from_value(answer["finding"].take()).map_err(json_error)?;
+    Ok((outcome, data(answer)?))
+}
+
+/// [`TaskService::delete_with_options`], through the running instance when one serves the folder.
+pub fn delete(storage: &mut Storage, id: &str, project: Option<&str>, hard: bool, note: &dyn Fn(&str)) -> LoTaRResult<TaskDeleteResponse> {
+    let root = storage.root_path.clone();
+    let scope = project.map(str::to_string).or_else(|| project_of(id));
+    let body = serde_json::json!({"id": id, "hard": hard});
+    forward(&root, scope.as_deref(), note, &with_project("/api/tasks/delete", project), &body, || TaskService::delete_with_options(storage, id, project, hard))
+}
+
+/// [`TaskService::restore_with_receipt`], through the running instance when one serves the folder.
+pub fn restore(storage: &mut Storage, id: &str, project: Option<&str>, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
+    let body = serde_json::json!({"id": id});
+    forward_receipt(storage, id, project, note, &with_project("/api/tasks/restore", project), &body, |storage| {
+        TaskService::restore_with_receipt(storage, id, project)
+    })
+}
+
+/// [`TaskService::archive_with_receipt`], through the running instance when one serves the folder.
+pub fn archive(storage: &mut Storage, id: &str, project: Option<&str>, archive: bool, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
+    let path = if archive { "/api/tasks/archive" } else { "/api/tasks/unarchive" };
+    let body = serde_json::json!({"id": id});
+    forward_receipt(storage, id, project, note, &with_project(path, project), &body, |storage| TaskService::archive_with_receipt(storage, id, project, archive))
+}
+
+/// [`TaskService::move_task`], through the running instance when one serves
+/// the folder; a dry run reads the files here.
+pub fn move_task(storage: &mut Storage, request: &TaskMoveRequest, note: &dyn Fn(&str)) -> LoTaRResult<TaskMoveResponse> {
+    if request.dry_run {
+        return TaskService::move_task(storage, request);
+    }
+    let body = serde_json::to_value(request).map_err(json_error)?;
+    let root = storage.root_path.clone();
+    forward(&root, project_of(&request.id).as_deref(), note, "/api/tasks/move", &body, || TaskService::move_task(storage, request))
+}
+
+/// What a comment edit, delete or restore does.
+#[derive(Clone, Copy)]
+pub enum CommentChange<'a> {
+    Edit(&'a str),
+    Delete,
+    Restore,
+}
+
+/// Edit, delete or restore comment `index`, through the running instance when one serves the folder.
+pub fn change_comment(storage: &mut Storage, id: &str, index: usize, change: CommentChange<'_>, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
+    let (path, body) = match change {
+        CommentChange::Edit(text) => ("/api/tasks/comment/update", serde_json::json!({"id": id, "index": index, "text": text})),
+        CommentChange::Delete => ("/api/tasks/comment/delete", serde_json::json!({"id": id, "index": index})),
+        CommentChange::Restore => ("/api/tasks/comment/restore", serde_json::json!({"id": id, "index": index})),
+    };
+    forward_receipt(storage, id, None, note, path, &body, |storage| match change {
+        CommentChange::Edit(text) => TaskService::update_comment_with_receipt(storage, id, index, text),
+        CommentChange::Delete => TaskService::delete_comment_with_receipt(storage, id, index),
+        CommentChange::Restore => TaskService::restore_comment_with_receipt(storage, id, index),
+    })
 }
 
 /// [`TaskService::update_with_receipt`] with the default context, through

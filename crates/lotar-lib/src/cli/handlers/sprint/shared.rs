@@ -1,5 +1,7 @@
+use crate::api_types::SprintIntegrityDiagnostics;
+use crate::errors::LoTaRError;
 use crate::output::OutputRenderer;
-use crate::services::sprint_integrity::{MissingSprintReport, SprintCleanupOutcome};
+use crate::services::sprint_integrity::{MissingSprintReport, SprintCleanupOutcome, SprintMissingReference};
 use serde::Serialize;
 
 #[derive(Debug, Serialize, Clone)]
@@ -91,6 +93,42 @@ pub(crate) fn build_assignment_integrity(
     }
 
     Some(SprintAssignmentIntegrityPayload { missing_sprints, tasks_with_missing: (tasks_with_missing > 0).then_some(tasks_with_missing), auto_cleanup })
+}
+
+/// The instance answers a missing sprint as a 404 that reads as a missing
+/// task: name the sprint again, as the service here does (DEV-1171).
+pub(crate) fn sprint_error(error: LoTaRError) -> LoTaRError {
+    match error {
+        LoTaRError::TaskNotFound(message) => match message.strip_prefix("Sprint not found: ").and_then(|id| id.parse().ok()) {
+            Some(id) => LoTaRError::SprintNotFound(id),
+            None => LoTaRError::TaskNotFound(message),
+        },
+        other => other,
+    }
+}
+
+/// The integrity diagnostics the instance answers, as the missing-sprint
+/// report and cleanup outcome the CLI renders (DEV-1171). The report's
+/// task count is the one before any cleanup, as the CLI payload shows it.
+pub(crate) fn reports_from_diagnostics(diagnostics: Option<&SprintIntegrityDiagnostics>) -> (MissingSprintReport, Option<SprintCleanupOutcome>) {
+    let Some(diagnostics) = diagnostics else {
+        return (MissingSprintReport::default(), None);
+    };
+    let report = MissingSprintReport {
+        missing_sprints: diagnostics.missing_sprints.clone(),
+        tasks_with_missing: diagnostics.tasks_with_missing.unwrap_or(0),
+        ..MissingSprintReport::default()
+    };
+    let cleanup = diagnostics.auto_cleanup.as_ref().map(|summary| SprintCleanupOutcome {
+        scanned_tasks: 0,
+        updated_tasks: summary.updated_tasks,
+        removed_references: summary.removed_references,
+        removed_by_sprint: summary.removed_by_sprint.iter().map(|metric| SprintMissingReference { sprint_id: metric.sprint_id, count: metric.count }).collect(),
+        missing_sprints: Vec::new(),
+        targeted: None,
+        remaining_missing: summary.remaining_missing.clone(),
+    });
+    (report, cleanup)
 }
 
 pub(crate) fn format_missing_ids(ids: &[u32]) -> String {

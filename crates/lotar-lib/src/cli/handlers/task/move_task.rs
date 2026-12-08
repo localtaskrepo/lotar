@@ -58,7 +58,7 @@ pub(crate) fn execute(args: &TaskMoveArgs, project: Option<&str>, resolver: &Tas
             custom_fields: custom_fields.clone(),
             dry_run: args.dry_run,
         };
-        match TaskService::move_task(&mut ctx.storage, &request) {
+        match crate::services::instance_writes::move_task(&mut ctx.storage, &request, &|note| renderer.log_info(note)) {
             Ok(response) => moved.push(response),
             Err(error) => failed.push((id.clone(), error.to_string())),
         }

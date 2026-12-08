@@ -101,6 +101,9 @@ impl ApiServer {
             .filter_map(|var| req.headers.get(&job_header(var)).map(|value| ((*var).to_string(), value.clone())))
             .collect();
         let _job = (req.headers.contains_key(CALLER_HEADER) || !job.is_empty()).then(|| crate::utils::identity::act_in_caller_job(job));
+        // The sender inferred status, type and tags from its own branch and
+        // folder; the instance's checkout says nothing about them (DEV-1171).
+        let _inference = req.headers.contains_key(CALLER_HEADER).then(crate::utils::task_intel::InferencePaused::new);
         let key = Self::normalize_key(&req.method, &req.path);
         if let Some(handler) = self.handlers.get(&key) {
             (handler.callback)(req)

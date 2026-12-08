@@ -164,6 +164,9 @@ mod dev494_add_relationships_test;
 mod dev497_cargo_install_root_test;
 
 mod dev1030_writes_through_instance_test;
+mod dev1171_relationships_agent_through_instance_test;
+mod dev1171_sprint_release_through_instance_test;
+mod dev1171_task_writes_through_instance_test;
 mod dev4_archive_test;
 mod dev503_harness_jobs_test;
 mod dev510_t3_session_test;

@@ -37,7 +37,20 @@ pub(crate) fn handle_agent_run(req: JsonRpcRequest) -> JsonRpcResponse {
         quota_function: None,
     };
 
-    match AgentJobService::start_job(create_req, &resolver) {
+    // Through the running instance when one serves the folder (DEV-1171):
+    // the job runs there, with its rules and live events.
+    let body = match serde_json::to_value(&create_req) {
+        Ok(body) => body,
+        Err(e) => return err(req.id, -32603, &e.to_string(), None),
+    };
+    let project = crate::storage::TaskId::parse(create_req.ticket_id.trim()).ok().map(|id| id.project);
+    let started = match crate::services::instance_writes::send(&resolver.path, project.as_deref(), &|_| {}, "/api/jobs", &body) {
+        Some(answer) => answer.and_then(|mut answer| {
+            serde_json::from_value(answer["data"]["job"].take()).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))
+        }),
+        None => AgentJobService::start_job(create_req, &resolver),
+    };
+    match started {
         Ok(job) => {
             let payload = serde_json::to_value(&job).unwrap_or(json!({}));
             text_result(req.id, &payload)
@@ -81,7 +94,14 @@ pub(crate) fn handle_agent_cancel(req: JsonRpcRequest) -> JsonRpcResponse {
         None => return err(req.id, -32602, "Missing required parameter: id", None),
     };
 
-    match AgentJobService::cancel_job(&id) {
+    let cancelled = match TasksDirectoryResolver::resolve(None, None)
+        .ok()
+        .and_then(|resolver| crate::cli::handlers::agent::cancel_through_instance(&resolver.path, &id, &|_| {}))
+    {
+        Some(cancelled) => cancelled,
+        None => AgentJobService::cancel_job(&id),
+    };
+    match cancelled {
         Ok(Some(job)) => {
             let payload = json!({ "cancelled": true, "job": job });
             text_result(req.id, &payload)

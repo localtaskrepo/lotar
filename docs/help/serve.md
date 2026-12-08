@@ -186,10 +186,12 @@ A running `lotar serve` is the instance of every folder it serves. It records it
 
 These go through the instance:
 
-- CLI: `status`, `priority`, `assignee`, `effort`, `due-date`, `edit`, their `--clear`, and `comment` (a plain comment, `--question`, `--answer`, `--review`).
-- MCP: `task_update`, `task_comment_add`, `task_bulk_update` and `task_bulk_comment_add`.
+- CLI task changes: `add`, `status`, `priority`, `assignee`, `effort`, `due-date`, `edit` and their `--clear`, `comment` (a plain comment, `--question`, `--answer`, `--review`, and `--edit`, `--delete`, `--restore`), and `task delete`, `task restore`, `task archive`, `task unarchive` and `task move`.
+- CLI sprint, release and relationship changes: `sprint create`, `update`, `start`, `close`, `delete`, `add`, `move`, `remove` and `order` (`start` and `close` as an update of the sprint's actual dates), `release create`, `update`, `delete`, `add`, `move`, `remove`, `release` and `reopen`, `task relationships add`, `remove` and `move`, and `task relationships repair --apply`.
+- `agent cancel`: the instance cancels the job it runs, or removes it from the queue. It answers `{"job": ...}` with the whole job.
+- MCP: `task_create`, `task_update`, `task_comment_add`, `task_comment_update`, `task_comment_delete`, `task_comment_restore`, `task_delete`, `task_restore`, `task_archive`, `task_unarchive`, `task_move`, `task_bulk_update`, `task_bulk_comment_add`, `sprint_create`, `sprint_update`, `sprint_delete`, `sprint_add`, `sprint_remove`, `sprint_reorder`, `release_create`, `release_update`, `release_delete`, `release_add`, `release_move`, `release_remove`, `release_release`, `release_reopen`, `relationship_mutate`, `relationship_repair`, `agent_run` and `agent_cancel`. Through the instance, `agent_run` starts the job there, with the instance's environment, and a usage hold queues it as the web UI does instead of refusing it.
 
-Other changes (creating, deleting, archiving and moving tickets, editing or deleting comments, sprints, releases, relationships through their own commands, and agent runs) still write the files directly.
+These still write the files directly: `sprint cleanup-refs` and `normalize`, which have no REST route, `add --bundle` reports, `add` into a project that has no folder yet, dry runs, and `agent run`, which queues the job in the [agent queue](agent.md) the instance works through (with `--wait` or `--follow` it runs the job in the command, with its environment).
 
 `--format json` prints the same either way, and an error the instance answers with reads as the command's own. With no running instance, or one that refuses the connection within half a second, the command writes the files itself, as without a server; `--verbose` says once which way the writes go, also when no instance serves the folder. A request the instance received and failed is not written again locally, since that could apply it twice.
 
