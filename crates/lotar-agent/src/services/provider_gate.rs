@@ -10,6 +10,9 @@
 //!   queue holds it like an operator's usage hold, so jobs with a
 //!   `usage_fallback` move to its first entry that is neither held nor
 //!   full; a full provider's jobs move there too (DEV-1085).
+//! - A provider whose agent didn't start its session on this machine is
+//!   held for [`START_FAILURE_HOLD`] the same way, until one of its sessions
+//!   starts again (DEV-1177).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{File, OpenOptions};
@@ -135,12 +138,84 @@ fn lifted_from(readings: &[UsageReading], pauses: &[QueuePause], threshold: u8, 
 
 /// The usage holds the newest readings call for, one per provider. A usage
 /// file that can't be read holds nothing.
+/// Also the holds of providers whose agent didn't start its session
+/// ([`record_start_failure`]).
 pub fn usage_holds(tasks_dir: &Path) -> Vec<QueuePause> {
     let threshold = config(tasks_dir).max_used_percent;
-    if threshold == 0 {
-        return Vec::new();
+    let now = Timestamp::now();
+    let mut holds = if threshold == 0 { Vec::new() } else { holds_from(&crate::services::provider_usage::readings().unwrap_or_default(), threshold, now) };
+    holds.extend(start_failure_holds(&start_failures_dir(), now));
+    holds
+}
+
+/// How long a provider whose agent didn't start its session is held on this
+/// machine (DEV-1177): its jobs with a `usage_fallback` run there meanwhile,
+/// reviews too; the others wait for the hold to end, and the first of them
+/// then tries the provider again.
+pub const START_FAILURE_HOLD: SignedDuration = SignedDuration::from_mins(30);
+
+/// A provider's last session start that failed on this machine.
+#[derive(Debug, Serialize, Deserialize)]
+struct StartFailure {
+    provider: String,
+    message: String,
+    at: String,
+}
+
+fn start_failures_dir() -> PathBuf {
+    crate::services::agent_queue_service::queue_dir().join("start-failures")
+}
+
+fn start_failure_file(dir: &Path, provider: &str) -> PathBuf {
+    let name: String = provider.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+    dir.join(format!("{name}.json"))
+}
+
+/// Holds `provider` for [`START_FAILURE_HOLD`]: its agent didn't start a
+/// session (`message`), so the next jobs on it would wait for the same start
+/// to time out (DEV-1177). A record that can't be written holds nothing.
+pub fn record_start_failure(provider: &str, message: &str) {
+    let dir = start_failures_dir();
+    let failure = StartFailure { provider: provider.to_string(), message: message.to_string(), at: Timestamp::now().to_rfc3339() };
+    if let Ok(json) = serde_json::to_vec(&failure) {
+        let _ = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(start_failure_file(&dir, provider), json));
     }
-    holds_from(&crate::services::provider_usage::readings().unwrap_or_default(), threshold, Timestamp::now())
+}
+
+/// Ends `provider`'s hold for a failed start: one of its sessions started.
+pub fn clear_start_failure(provider: &str) {
+    let _ = std::fs::remove_file(start_failure_file(&start_failures_dir(), provider));
+}
+
+fn start_failure_holds(dir: &Path, now: Timestamp) -> Vec<QueuePause> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut holds: Vec<QueuePause> = entries
+        .filter_map(|entry| std::fs::read(entry.ok()?.path()).ok())
+        .filter_map(|json| serde_json::from_slice::<StartFailure>(&json).ok())
+        .filter_map(|failure| {
+            let until = failure.at.parse::<Timestamp>().ok()?.checked_add(START_FAILURE_HOLD).ok().filter(|until| *until > now)?;
+            Some(QueuePause {
+                reason: PauseReason::Usage,
+                provider: Some(failure.provider.clone()),
+                message: format!("{} didn't start its session: {}", failure.provider, failure.message),
+                since: failure.at,
+                next_try_at: until.to_rfc3339(),
+                job_id: String::new(),
+                ticket_id: String::new(),
+                trying: None,
+                gate: true,
+                start_failed: true,
+                recheck_at: None,
+                limit: None,
+                limit_read: true,
+                function: None,
+            })
+        })
+        .collect();
+    holds.sort_by(|a, b| a.provider.cmp(&b.provider));
+    holds
 }
 
 /// One hold per provider with a fresh reading at or over `threshold`
@@ -178,6 +253,7 @@ fn holds_from(readings: &[UsageReading], threshold: u8, now: Timestamp) -> Vec<Q
             ticket_id: String::new(),
             trying: None,
             gate: true,
+            start_failed: false,
             recheck_at: None,
             limit: None,
             limit_read: true,
@@ -489,6 +565,7 @@ mod tests {
             ticket_id: String::new(),
             trying: None,
             gate: false,
+            start_failed: false,
             recheck_at: None,
             limit,
             limit_read: true,

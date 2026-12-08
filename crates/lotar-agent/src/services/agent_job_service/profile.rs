@@ -207,7 +207,8 @@ pub(super) fn fallback_provider(profile: &AgentProfileDetail, entry: &crate::con
 /// DEV-1092), a usage or login hold holds its provider (its hold of the
 /// job's quota function too, DEV-1010), or that provider has no free slot.
 /// A review moves off a hold only when it ends more than a day from
-/// now; off a full provider at once.
+/// now, or its agent didn't start its session (DEV-1177); off a full
+/// provider at once.
 pub(super) fn provider_fallback(
     tasks_dir: &std::path::Path,
     req: &AgentJobCreateRequest,
@@ -230,6 +231,8 @@ pub(super) fn provider_fallback(
         .map(|pause| time::parse_rfc3339(&pause.next_try_at).unwrap_or(Timestamp::MAX))
         .chain(own_wait)
         .max();
+    // A provider whose agent didn't start its session fails a review too (DEV-1177).
+    let start_failed = pauses.iter().any(|pause| pause.start_failed && pause.holds(scope));
     let full = slots.and_then(|slots| slots.full(&scope.provider));
     let why = match (held_until, &full) {
         (Some(until), _) => {
@@ -238,10 +241,16 @@ pub(super) fn provider_fallback(
                 return FallbackChoice::default();
             };
             let review = review_stage_or_profile(task.status.as_str(), req.agent.as_deref());
-            if review && until.duration_since(Timestamp::now()) <= REVIEW_FALLBACK_AFTER {
+            if review && !start_failed && until.duration_since(Timestamp::now()) <= REVIEW_FALLBACK_AFTER {
                 return FallbackChoice::default();
             }
-            if until == Timestamp::MAX { format!("{} is held", scope.provider) } else { format!("{} is held until {}", scope.provider, until.to_rfc3339()) }
+            if start_failed {
+                format!("{} didn't start its session, held until {}", scope.provider, until.to_rfc3339())
+            } else if until == Timestamp::MAX {
+                format!("{} is held", scope.provider)
+            } else {
+                format!("{} is held until {}", scope.provider, until.to_rfc3339())
+            }
         }
         (None, Some(full)) => format!("{} has {full}", scope.provider),
         (None, None) => return FallbackChoice::default(),

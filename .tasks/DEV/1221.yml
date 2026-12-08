@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:36:36.365882+00:00
-modified: 2026-12-08T19:22:36.162704+00:00
+modified: 2026-12-08T23:18:21.752935+00:00
 relationships:
   related:
   - DEV-1155
@@ -60,6 +60,36 @@ comments:
 - date: 2026-12-08T19:22:35.814689+00:00
   author: claude
   text: 'Sent on to merge by hand (chief of staff): the Antigravity review passed, but lotar 0.16.11 dropped the @ from the assignee (DEV-1168, fixed on main, ships in v0.16.12 with DEV-1155), so the job''s end rule "Review passed: merge" was skipped as reassigned. Did what that rule does: assignee @merge, status Merging, review-passed removed.'
+- date: 2026-12-08T23:18:20.114692+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1221` is in `main`.
+
+    - Rebased `agent/DEV-1221` onto `main` (`05d359c33c12`): `cb3c4a607892`
+    - Waited 6 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `cb3c4a607892`: https://github.com/localtaskrepo/lotar/actions/runs/48182789567
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1221` onto `main` (`31000bbd9ba3`): `86fe13964026`
+    - The CI run passed on `cb3c4a607892`, and the rebase onto `main` was clean: `86fe13964026` landed without a new run
+    - Fast-forwarded `main` to `86fe13964026`
+    - Amended the pending `.tasks` changes into the merged commit: `168d053992f7`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 31000bbd9
+      what: DEV-1227 Personal data in .tasks/DEV/997.yml
+    - hash: 168d05399
+      what: 'DEV-1221 sprint add: a leading sprint number or #N is read as a task once a task has that number'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48182789567, on `cb3c4a607892` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48182789567, on `cb3c4a607892` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48182789567, on `cb3c4a607892` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d01ddbec9d7f07585d2dd339eaeb4e7580db6e3928cfb518ac3914bc604d3b9
 description: |-
@@ -85,7 +115,7 @@ description: |-
   - [ ] The "No active sprint" / "Multiple active sprints" errors suggest `--sprint <id>`.
   - [ ] Regression test: `sprint add '#1' 1` and `sprint add 1 2` with tasks 1..2 and sprint #1 not active attach to sprint #1; `docs/help/sprints.md` says which wins.
 tags:
-- review-start-retried
+- live-pending
 history:
 - at: 2026-12-08T10:36:36.961965+00:00
   actor: claude
@@ -149,3 +179,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1155","DEV-1168"]}'
+- at: 2026-12-08T23:18:21.752935+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-start-retried
+    new: live-pending

@@ -803,7 +803,8 @@ fn a_stalled_job_ends_its_hung_agent_and_a_continue_job_gets_a_turn() {
 }
 
 /// DEV-1046: an agent that never starts its session fails the job after `LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS`,
-/// with its reason, so `job_failed` rules decide; until then the job's record says it is starting.
+/// with its reason, so `job_failed` rules decide; until then the job's record says it is starting. Its provider is
+/// held, so the next jobs run on their usage fallback (DEV-1177).
 #[test]
 fn an_agent_that_never_starts_its_session_fails_its_job() {
     let _limit = EnvVarGuard::set("LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS", "2");
@@ -816,6 +817,8 @@ fn an_agent_that_never_starts_its_session_fails_its_job() {
     let summary = AgentJobService::get_job(&job).unwrap().summary.unwrap_or_default();
     assert!(summary.contains("the claude agent did not start its session within 2s"), "{summary}");
     assert!(harness.log().contains("\"method\":\"initialize\""), "the agent was asked to start");
+    let held = AgentQueueService::pauses(&tasks);
+    assert!(held.iter().any(|pause| pause.start_failed && pause.provider.as_deref() == Some("claude")), "{held:?}");
 }
 
 /// DEV-1046: a job cancelled while its agent's session starts ends cancelled at once.

@@ -142,6 +142,10 @@ pub struct QueuePause {
     /// (DEV-987): never saved, read again with each look at the queue.
     #[serde(skip)]
     pub gate: bool,
+    /// A gate's hold of a provider whose agent didn't start its session
+    /// (DEV-1177): reviews move off it to their usage fallback at once.
+    #[serde(skip)]
+    pub start_failed: bool,
     /// When one held job may next try a saved usage hold's provider, so a
     /// reset before the deadline is found (DEV-987); unset, `since` plus
     /// [`USAGE_RECHECK`].
@@ -218,7 +222,7 @@ impl QueuePause {
         Some(AgentProviderHold {
             provider: self.provider.clone()?,
             function: self.function.clone(),
-            reason: (!self.gate && !self.message.is_empty()).then(|| self.message.clone()),
+            reason: ((!self.gate || self.start_failed) && !self.message.is_empty()).then(|| self.message.clone()),
             since: self.since.clone(),
             until: self.next_try_at.clone(),
         })
@@ -228,6 +232,9 @@ impl QueuePause {
         if let Some(hold) = self.provider_hold() {
             if let Some(function) = &hold.function {
                 return format!("waiting for the {} {function} quota hold until {}: {}", hold.provider, hold.until, self.message);
+            }
+            if self.start_failed {
+                return format!("waiting for the {} hold until {}: {}", hold.provider, hold.until, self.message);
             }
             let why = if self.gate { format!(": {}", self.message) } else { String::new() };
             return format!("waiting for the {} usage hold until {}{why}", hold.provider, hold.until);
@@ -289,6 +296,9 @@ impl QueuePause {
         if let Some(hold) = self.provider_hold() {
             if let Some(function) = &hold.function {
                 return format!("holding {} for quota function {function} until {} (since {}): {}", hold.provider, hold.until, hold.since, self.message);
+            }
+            if self.start_failed {
+                return format!("holding {} until {} (since {}): {}", hold.provider, hold.until, hold.since, self.message);
             }
             return format!("holding {} for usage until {} (since {})", hold.provider, hold.until, hold.since);
         }
@@ -1087,6 +1097,7 @@ impl AgentQueueService {
                     ticket_id: retry.ticket_id.clone(),
                     trying: Some(retry.ticket_id.clone()),
                     gate: false,
+                    start_failed: false,
                     recheck_at: None,
                     limit: None,
                     limit_read: false,
@@ -1181,6 +1192,7 @@ impl AgentQueueService {
                         ticket_id: String::new(),
                         trying,
                         gate: false,
+                        start_failed: false,
                         recheck_at: recheck_at.filter(|_| function.is_none()),
                         limit: if function.is_some() { None } else { limits.get(provider.as_str()).cloned().flatten().or(open_limit) },
                         limit_read: true,
@@ -3651,6 +3663,52 @@ mod tests {
         let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2", "TEST-3"]);
         assert!(taken.iter().all(|entry| entry.fallback.is_none()), "expired holds restore the original route");
+    }
+
+    /// DEV-1177: a session start the agent never answered holds its provider
+    /// for a while, so a waiting review moves to its usage fallback at once
+    /// rather than timing out on the same provider; a session that starts
+    /// ends the hold.
+    #[test]
+    fn a_failed_session_start_routes_reviews_to_the_usage_fallback() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            "agents:\n  review:\n    runner: t3\n    provider: claudeAgent\n    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n",
+        )
+        .unwrap();
+        std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+        std::fs::write(
+            tasks_dir.join("TEST/1.yml"),
+            "title: Review\nstatus: Todo\npriority: High\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+        )
+        .unwrap();
+        let review = AgentQueueEntry { agent: "review".into(), ..entry("TEST-1") };
+
+        crate::services::provider_gate::record_start_failure("claude", "the claude agent did not start its session within 300s");
+        AgentQueueService::requeue_first(&tasks_dir, &review).unwrap();
+        let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        assert!(
+            queue
+                .provider_holds
+                .iter()
+                .any(|hold| hold.provider == "claude" && hold.reason.as_deref().is_some_and(|why| why.contains("didn't start its session")))
+        );
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.len(), 1);
+        assert_eq!(taken[0].fallback.as_ref().map(|entry| entry.provider.as_str()), Some("codex"));
+
+        AgentQueueService::launched(&tasks_dir, &taken[0]).unwrap();
+        crate::services::provider_gate::clear_start_failure("claude");
+        assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
+        AgentQueueService::requeue_first(&tasks_dir, &review).unwrap();
+        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        assert_eq!(taken.len(), 1);
+        assert!(taken[0].fallback.is_none(), "a started session restores the review's own provider");
     }
 
     /// A queue folder whose `fix` profile runs on Codex and falls back to

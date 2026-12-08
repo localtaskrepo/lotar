@@ -222,7 +222,9 @@ pub enum OpenSessionError {
     /// The agent refused to resume or load the session, as Claude does when it never wrote the session's transcript:
     /// a new session can take its place (DEV-757).
     NotResumable(String),
-    /// Anything else: the agent's program, files, sockets, and a start that outlasts [`session_start_limit`].
+    /// The start outlasted [`session_start_limit`]: the agent never answered it (DEV-1177).
+    StartTimedOut(String),
+    /// Anything else: the agent's program, files and sockets.
     Other(String),
     /// The job was cancelled while its session started.
     Stopped,
@@ -231,7 +233,7 @@ pub enum OpenSessionError {
 impl std::fmt::Display for OpenSessionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotResumable(message) | Self::Other(message) => f.write_str(message),
+            Self::NotResumable(message) | Self::StartTimedOut(message) | Self::Other(message) => f.write_str(message),
             Self::Stopped => f.write_str("the job was cancelled while its session started"),
         }
     }
@@ -307,7 +309,7 @@ async fn started<T>(
                     return Err(OpenSessionError::Stopped);
                 }
                 if tokio::time::Instant::now() >= deadline {
-                    return Err(OpenSessionError::Other(format!(
+                    return Err(OpenSessionError::StartTimedOut(format!(
                         "the {agent} agent did not start its session within {}s (LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS); LoTaR stopped waiting for it",
                         limit.as_secs()
                     )));
@@ -733,7 +735,7 @@ mod tests {
         // SAFETY: nextest runs each test in its own process.
         unsafe { std::env::set_var("LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS", "1") };
         let hung = block_on(started("claude", &|| false, std::future::pending::<Result<(), OpenSessionError>>()));
-        assert!(matches!(&hung, Err(OpenSessionError::Other(msg)) if msg.contains("did not start its session within 1s")), "{hung:?}");
+        assert!(matches!(&hung, Err(OpenSessionError::StartTimedOut(msg)) if msg.contains("did not start its session within 1s")), "{hung:?}");
         let cancelled = block_on(started("claude", &|| true, std::future::pending::<Result<(), OpenSessionError>>()));
         assert!(matches!(cancelled, Err(OpenSessionError::Stopped)));
         assert_eq!(block_on(started("claude", &|| false, async { Ok::<_, OpenSessionError>(7) })).ok(), Some(7));
@@ -754,7 +756,7 @@ mod tests {
         let detail = AgentProfileDetail { command: Some("/bin/sh".to_string()), args: vec![script.display().to_string()], ..profile("gemini") };
         let table = with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "gemini", &detail).expect("table");
         let hung = open_session("lotar-DEV-1176-fix", "gemini", dir.path(), &table, harnessmux::Profile::default(), false, &|| false);
-        assert!(matches!(&hung, Err(OpenSessionError::Other(msg)) if msg.contains("did not start its session within 1s")), "{:?}", hung.err());
+        assert!(matches!(&hung, Err(OpenSessionError::StartTimedOut(msg)) if msg.contains("did not start its session within 1s")), "{:?}", hung.err());
         let pid = std::fs::read_to_string(&pid_file).expect("the agent started").trim().to_string();
         let running = || std::process::Command::new("kill").args(["-0", &pid]).status().is_ok_and(|status| status.success());
         let deadline = std::time::Instant::now() + Duration::from_secs(5);

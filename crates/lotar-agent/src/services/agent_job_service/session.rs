@@ -107,6 +107,26 @@ pub(super) fn run_session(
         prompt.to_mut().append("Agent host", &note);
     }
     let failed = |err: &dyn std::fmt::Display| RunEnd::Failed(format!("Could not start the {} session {}: {err}", launch.agent, launch.name));
+    // A start the agent never answered holds its provider on this Mac, so
+    // the next jobs run on their usage fallback (DEV-1177); one that starts
+    // ends that hold.
+    let provider = (launch.hosted.is_none())
+        .then(|| JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.provider.clone())))
+        .flatten()
+        .filter(|provider| !provider.is_empty());
+    let start_failed = |err: &crate::services::agent_runner::OpenSessionError| {
+        if let (crate::services::agent_runner::OpenSessionError::StartTimedOut(message), Some(provider)) = (err, provider.as_deref()) {
+            crate::services::provider_gate::record_start_failure(provider, message);
+            let note = format!(
+                "{provider} is held on this Mac until {}: jobs with a usage fallback run there meanwhile, the others wait.",
+                Timestamp::now().saturating_add(crate::services::provider_gate::START_FAILURE_HOLD).map_or_else(|_| "later".to_string(), |at| at.to_rfc3339())
+            );
+            update_job(job_id, |state| {
+                record_and_emit(state, "agent_job_progress", Some(note.clone()));
+            });
+        }
+        failed(err)
+    };
     // The run's inputs are recorded once the session is open, with the prompt
     // and session mode it really got (DEV-767).
     let recorded_profile = session_profile.clone();
@@ -146,11 +166,14 @@ pub(super) fn run_session(
             match crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, profile, false, &stop) {
                 Ok(session) => session,
                 Err(crate::services::agent_runner::OpenSessionError::Stopped) => return RunEnd::Stopped,
-                Err(err) => return failed(&err),
+                Err(err) => return start_failed(&err),
             }
         }
-        Err(err) => return failed(&err),
+        Err(err) => return start_failed(&err),
     };
+    if let Some(provider) = provider.as_deref() {
+        crate::services::provider_gate::clear_start_failure(provider);
+    }
     // A thread the last launch of a session without one made after all keeps its provider, model and effort: the job
     // shows and records those (DEV-966).
     let mut recorded_profile = recorded_profile;
