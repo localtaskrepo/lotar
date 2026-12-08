@@ -57,6 +57,8 @@ describe('Phone layout of pages without their own phone run', () => {
 
                     // Agent jobs (ui.agent-jobs).
                     await fits('/agents?project=PHONE', (p) => [p.getByTestId('agent-run-open')]);
+                    // The sidebar's version line is hidden on phones: the page ends with it (DEV-1162).
+                    await expect.poll(() => page.locator('.page-version').isVisible()).toBe(true);
                     // Sprints and the backlog (ui.backlog-order, ui.sprint-task-create).
                     await fits('/sprints?project=PHONE', (p) => [
                         p.locator('[data-sprint-id="1"]').getByTestId('sprint-add-task'),
@@ -77,6 +79,12 @@ describe('Phone layout of pages without their own phone run', () => {
                     await page.locator('.task-panel__description-display').click();
                     await onScreen(page.getByTestId('description-preview-toggle'), 'description preview toggle');
                     await noSideScroll('description editor');
+
+                    // Wide screens show the version in the sidebar only (DEV-1162).
+                    await page.setViewportSize({ width: 1280, height: 844 });
+                    await page.goto(`${server.url}/agents?project=PHONE`);
+                    await expect.poll(() => page.locator('.nav__version').isVisible()).toBe(true);
+                    await expect.poll(() => page.locator('.page-version').isVisible()).toBe(false);
                 });
             } finally {
                 await server.stop();

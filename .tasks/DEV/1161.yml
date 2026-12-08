@@ -1,16 +1,17 @@
 title: 'Check lock limits: runs through scripts/check-lock.mjs and lotar''s own merge rounds still hold the lock without LOTAR_CHECK_LOCK_MAX/STALL'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T00:19:06.326133+00:00
-modified: 2026-12-08T02:27:59.375410+00:00
+modified: 2026-12-08T04:12:23.957989+00:00
 relationships:
   depends_on:
   - DEV-1153
   related:
   - DEV-1153
+  - DEV-1145
 comments:
 - date: 2026-12-08T00:47:44.573796+00:00
   author: claude
@@ -23,6 +24,38 @@ comments:
 - date: 2026-12-08T02:13:52.492693+00:00
   author: claude
   text: 'Stalled since 2026-12-08T01:23Z with no lotar job: the live check restarted @fix as the next turn of its thread, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-08T03:35:31.527110+00:00
+  author: claude
+  text: |-
+    Both other holders now get DEV-1153's limits: lotar's merge-round checks and `scripts/check-lock.mjs` runs.
+
+    - Rebased on main after DEV-1153 landed (`4c493fa15`).
+    - `check_lock.rs`: the watchdog moved into a reusable `Watch`. `lotar agent check-lock` uses it as before.
+    - `merge.rs`: each check in a merge round that holds the lock runs under a `Watch`. A check that runs past `LOTAR_CHECK_LOCK_MAX` or stalls for `LOTAR_CHECK_LOCK_STALL` is killed with its process tree, the lock frees, and the merge hands off with `the check … could not run or finish: it was ended after …`.
+    - `scripts/check-lock.mjs`: the holder reads the same env limits and checks its process tree's CPU with `ps` every 10 s. Past a limit it kills every process below it and exits 124. Its holder line adds `held N min` / `no CPU progress since HH:MM UTC`. Waiters now re-ask every 60 s and log `Still waiting for the machine's check lock, held by …`.
+    - New tests: a fake check under check-lock.mjs that sleeps past a 1 s limit is ended, its `sleep` is killed and the lock frees. A stalled holder is named in the waiter's log, then ended. `merge::tests` checks that a merge check past its limit is ended with its child.
+    - Docs: `docs/help/agent.md` (merge checks section).
+    - One limit: the JS watchdog runs on the holder's event loop, so a holder blocked in synchronous code isn't caught. Real stalls such as the QIS vitest stall waited on I/O in child processes, which this does catch.
+  report:
+    commits:
+    - hash: 8e5eb04aa
+      what: check-lock limits for lotar's merge rounds and scripts/check-lock.mjs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 14 tests, 3 runs
+    - command: cargo nextest run --workspace -E 'test(/check_lock|merge::tests|dev797|dev605_merge_without_agent/)'
+      result: passed
+      reason: 65 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it (DEV-797)
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34111b2062ddb037d00d6dce7a3bb19362c08bac538eb73dbfef4210e97a0194
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad470c219178bd2652571e8d16c6ab62b0fe6fb25047b014fe6dd5ae325b960b8
@@ -85,3 +118,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad470c219178bd2652571e8d16c6ab62b0fe6fb25047b014fe6dd5ae325b960b8
+- at: 2026-12-08T03:37:44.954440+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T04:12:23.957989+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1145"]}'

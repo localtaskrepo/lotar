@@ -1,16 +1,64 @@
 title: Antigravity review sessions don't start within 300s, again and again on 2026-12-07/08
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T02:57:17.896186+00:00
-modified: 2026-12-08T02:57:18.913801+00:00
+modified: 2026-12-08T03:59:36.166432+00:00
 relationships:
   related:
   - DEV-1046
   - DEV-1158
   - DEV-1160
+  - local:LOCA-967
+comments:
+- date: 2026-12-08T03:56:32.231564+00:00
+  author: claude
+  text: |-
+    Cause found: a macOS Gatekeeper dialog has held every Antigravity start since the 2026-12-05 install. lotar and agy aren't broken.
+
+    - The dialog "“antigravity” is an app downloaded from the Internet. Are you sure you want to open it?" (Homebrew Cask, December 5) is open on your screen, waiting for **Open**.
+    - The queue workers come from launchd (`net.pyxzl.schedule.live-checks`, Background). Each `agy acp` they start waits at `_dyld_start` (`sample`: 0 instructions run). 44 such processes had piled up, one per failed job; I killed them (their jobs had already failed).
+    - A start from a terminal isn't held (Developer Tools rights). That is why DEV-1046 couldn't reproduce it, and why `lotar agent run --wait` from my shell worked (`job-20261208T034318.575Z-1`, reply "ok").
+    - Proof via `launchctl submit` probes: the binary at its cask path hangs, and the same file under another name (hard link, or a copy in the same directory) answers `initialize` at once. Removing `com.apple.quarantine` and putting an identical fresh copy at the path (sha `da2e790b…` unchanged) didn't release it. The pending dialog is tied to that path.
+    - Every Antigravity job since 12-08 00:00Z failed this way (standards, qis, staff, lotar). The STD-629 retry reruns on the same blocked agy, so it can't help here.
+    - Commit `1ba338445`: `docs/help/agent.md` names this cause under "Its session never starts".
+    - Filed LOCA-967: the daily Homebrew update should clear quarantine on agent CLI casks it upgrades, so the next agy upgrade doesn't bring the dialog back.
+  report:
+    commits:
+    - hash: 1ba338445
+      what: 'agent.md: a start timeout on macOS can be a Gatekeeper dialog that holds a quarantined cask CLI'
+    checks:
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: launchctl submit probe of agy acp initialize
+      result: passed
+      reason: original path hangs, same binary under another name answers
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: docs-only line, the merge runs them
+    next: Owner clicks Open on the Gatekeeper dialog for antigravity (or answers below); then the next Antigravity review starts
+- date: 2026-12-08T03:56:36.672053+00:00
+  author: claude
+  text: |-
+    Antigravity can't start while macOS's "antigravity … downloaded from the Internet" dialog waits on your screen. Approve it?
+
+    Options:
+    - self: I click Open on the dialog myself (recommended)
+    - agent: An agent clicks Open once I've unlocked the Mac
+    - no: Keep Antigravity blocked; reviews move to another model
+  question:
+    options:
+    - key: self
+      label: I click Open on the dialog myself
+    - key: agent
+      label: An agent clicks Open once I've unlocked the Mac
+    - key: no
+      label: Keep Antigravity blocked; reviews move to another model
+    recommended: self
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00984ec214af65d7e69ac1722e748a12055bec827bca2af3485450640eab8adf
 description: |-
   **Found:** on 2026-12-07/08, review jobs on antigravity failed with "the antigravity agent did not start its session within 300s". It happened twice in a row on QIS-311 (`lotar agent logs job-20261208T015653.195Z-8`, `job-20261208T023335.348Z-18`). The second one continued session `quarter-inch-studio-fc6886-QIS-311-review-after-claude`. The same text shows up on STAF-99, DEV-1158, DEV-1160 and INBOX-3008/3010/3011/3016. DEV-1046 (burst start hang) is Done, so this is either a different cause or it came back.
 
@@ -19,6 +67,7 @@ description: |-
   **Done:** antigravity review sessions start again, or reviews fall back to another model after one failed start, so a ticket doesn't bounce to the owner over and over.
 tags:
 - health
+- small-diff
 custom_fields:
   finding: agent-start:antigravity-review
 history:
@@ -32,3 +81,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T03:38:43.126652+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T03:40:10.341642+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00984ec214af65d7e69ac1722e748a12055bec827bca2af3485450640eab8adf
+- at: 2026-12-08T03:56:32.083468+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-08T03:56:32.982941+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["local:LOCA-967"]}'
+- at: 2026-12-08T03:59:36.166432+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

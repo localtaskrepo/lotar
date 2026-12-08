@@ -145,6 +145,14 @@ describe('App shell', () => {
         wrapper.unmount()
     })
 
+    it('ends the page with the app version for phones, which hide the sidebar', async () => {
+        const wrapper = await mountApp('/insights')
+        const pageVersion = wrapper.get('main .page-version')
+        expect(pageVersion.text()).toMatch(/^LoTaR v/)
+        expect(pageVersion.text()).toBe(wrapper.get('.nav__version').text())
+        wrapper.unmount()
+    })
+
     it('keeps Tasks active on task detail URLs', async () => {
         const wrapper = await mountApp('/task/DEV-7')
         expect(wrapper.get('.nav__link[href="/"]').classes()).toContain('active')

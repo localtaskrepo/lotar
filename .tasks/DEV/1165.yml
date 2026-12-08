@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-08T02:05:44.167304+00:00
-modified: 2026-12-08T02:45:25.987261+00:00
+modified: 2026-12-08T04:23:09.513382+00:00
 relationships:
   related:
   - DEV-993
   - DEV-1166
+  - DEV-1160
 comments:
 - date: 2026-12-08T02:42:39.943219+00:00
   author: claude
@@ -46,8 +47,50 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review, then merge
+- date: 2026-12-08T03:43:01.025718+00:00
+  author: claude
+  text: |-
+    Review: blocking. Runtime skip works, but the web UI's rule editor now silently deletes the skipped rule from the file on the next save.
+
+    - Read: `ebd5ce0fb` diff, ticket + Done when, DEV-993, `types.rs`, `automation_service.rs` callers, `AutomationView.vue`/`ConfigView.vue`.
+    - Reran: `cargo nextest run -p lotar-agent persistence` (3 passed), `-p lotar-lib --test integration config_validate` (15 passed), `-p lotar-lib trust` (11 passed).
+    - **Blocking:** `AutomationService::inspect` (`crates/lotar-agent/src/services/automation_service.rs:389-396`) builds `scope_yaml` (the file the editor edits) from the lenient loader. The rule with the bad key is left out, and the response has no warning. `view/pages/AutomationView.vue:338` and `view/pages/ConfigView.vue:1093` load it as the editor's baseline. Any save then writes the file without that rule.
+    - Repro (scratch repo, built binary): rule 1 `Described` with `description: extra` plus rule 2 `Tag new`. `GET /api/automation/show` returns only `Tag new`. Then `POST /api/automation/set` with `Tag new` edited returns `updated: true`, and `Described` is gone from `.tasks/automation.yml`. Before this change, show failed with the parse error, so nothing could overwrite the file.
+    - Fix: build `scope_yaml` from the strict load (`load_*_automation_strict`). Show then reports the error as before, or returns the problems so the editor refuses to save over them. `effective_yaml` and the rules that run can stay lenient. Add a test: show followed by set keeps the bad rule or is refused. Done when item 1 lists "inspect" as runtime; that should be only the effective rules.
+    - Everything else matches Done when: warning per skipped rule with file, number, name, error and the validate pointer; a stray key beside `rules:` is ignored; non-YAML or no rule list still fails; `config validate` is strict through the new strict loaders; `trust` lists the rules that load.
+    - Note: the branch sits on the pre-rebase DEV-1160 commit `89e6f6847` (main has `810b3c921`). The merge's rebase should drop it.
+- date: 2026-12-08T03:57:22.233752+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: the rule editor no longer gets a file with the skipped rule left out, so a save can't delete it.
+
+    - Review read `ebd5ce0fb`, which was HEAD: fixed, amended to `83ae93fb3`.
+    - `AutomationService::inspect` (`crates/lotar-agent/src/services/automation_service.rs`) builds `scope_yaml` from `load_*_automation_strict`. A file with an unknown key fails show with the key, line and a pointer to `lotar config validate`, as before DEV-1165. The project scope no longer swallows the load error (`.ok()`), which would have shown an empty file.
+    - `lotar agent check` read its rules via `inspect`; it now uses the new `AutomationService::effective_rules` (lenient), so it keeps working on such a file.
+    - Test first: `crates/lotar-agent/tests/dev1165_automation_unknown_key_test.rs` (show refuses global and project files; the rules that run keep the good rule). Failed before the fix, passes now.
+    - End to end (scratch repo, built binary, `lotar serve`): `GET /api/automation/show` returns the parse error, so the web editor shows it and can't load a baseline to save over.
+    - Left as the ticket's Done-when says: `automation set` compares against the lenient file, so a direct `POST /api/automation/set` / CLI `automation set` still replaces the whole file on purpose.
+    - Docs: `docs/help/automation.md` Validation says the editor and show refuse such a file.
+  report:
+    commits:
+    - hash: 83ae93fb3
+      what: skip only the bad rule at runtime; rule editor reads the file strictly
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 523 tests
+    - command: cargo nextest run -p lotar-lib -E 'test(automation)|test(inspect)|test(config_validate)|test(trust)|test(check)'
+      result: passed
+      reason: 213 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0632e87cd369c1f923d318e0cbdfbb4dcd8299abf2dd393aa0a7375080b1a92e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb0a01970637b8f4a03fe40acb1aafdce10739a07e826aee25e2e2213ffe8054
 description: |-
   Found by STD-739 (regression check of last week's changes).
 
@@ -70,6 +113,8 @@ description: |-
   - [ ] Tests cover a file with one good and one bad rule, a stray key beside `rules:`, and validate staying strict.
 tags:
 - regression
+- review-returned
+- review-start-retried
 history:
 - at: 2026-12-08T02:05:45.694252+00:00
   actor: claude
@@ -106,3 +151,49 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-08T03:43:09.574069+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1160"]}'
+- at: 2026-12-08T03:43:18.239357+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: regression
+    new: regression, review-blocked
+- at: 2026-12-08T03:43:52.540609+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: regression, review-blocked
+    new: regression, review-returned
+- at: 2026-12-08T03:51:46.590046+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-08T03:52:32.766532+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb0a01970637b8f4a03fe40acb1aafdce10739a07e826aee25e2e2213ffe8054
+- at: 2026-12-08T04:03:14.203621+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T04:23:09.513382+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: regression, review-returned
+    new: regression, review-returned, review-start-retried

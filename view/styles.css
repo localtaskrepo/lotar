@@ -690,6 +690,10 @@ main.container {
 	padding: var(--space-5) var(--space-6) var(--space-8);
 }
 
+.page-version {
+	display: none;
+}
+
 /* Pages sit directly on the page background: no outer card around them, so
    their own sections are the only boxes. */
 .surface {
@@ -759,6 +763,12 @@ main.container {
 
 	main.container {
 		padding: var(--space-4) var(--space-3) var(--space-8);
+	}
+
+	.page-version {
+		display: block;
+		padding-top: var(--space-6);
+		font-size: var(--text-xs);
 	}
 }
 

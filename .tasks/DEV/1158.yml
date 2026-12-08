@@ -1,11 +1,10 @@
 title: 'Release guide: live.ts closes a live-pending ticket only when its non-install after-install items are confirmed (live-confirmed)'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T23:26:54.180653+00:00
-modified: 2026-12-08T03:23:12.161811+00:00
+modified: 2026-12-08T03:51:09.562443+00:00
 relationships:
   blocks:
   - DEV-1159
@@ -201,6 +200,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47971464527
+- date: 2026-12-08T03:49:30.468095+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77458f4b82987cb84f20f59b1cbd80aefb38b80971773e983a8e31c76df5693b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1af7b8f6ae53833b32f7a683bfe37dcab4b12170e3d6145cf058bb847a07e50b
@@ -214,7 +216,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 history:
 - at: 2026-12-07T23:27:12.996729+00:00
   actor: claude
@@ -396,3 +397,20 @@ history:
   - field: tags
     old: health, small-diff, retry-fix, retry-fable
     new: health, small-diff, live-pending
+- at: 2026-12-08T03:49:37.570263+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T03:51:06.958531+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T03:51:09.562443+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

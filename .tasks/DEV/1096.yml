@@ -1,11 +1,11 @@
 title: Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-08T03:13:31.709227+00:00
+modified: 2026-12-08T04:25:44.126443+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -362,6 +362,21 @@ comments:
     - `Cargo.toml` takes `harnessmux = "0.6.1"`, `Cargo.lock` at 0.6.1.
     - `cargo nextest run -p lotar-agent provider_usage`: 10 of 10 passed, incl. the `unifiedWindows.seven_day.utilization: 0.35` test at `crates/lotar-agent/src/services/provider_usage.rs:704`.
     - No file changes in this job.
+- date: 2026-12-08T04:25:16.793429+00:00
+  author: claude
+  text: |-
+    Review: passed. The harnessmux 0.6.1 bump, its usage test and the T3 adaptation still hold on today's main, and the permissions issue from review #11 is fixed in config.
+
+    - **Work:** `b966fc5e3` is the only commit beyond `main` (13 files). `git merge-tree --write-tree main HEAD` merges cleanly, although `main` has moved 38 commits, several of them to `agent_job_service.rs` and the T3 tests.
+    - **Done when 1:** `Cargo.toml` and `Cargo.lock` take harnessmux 0.6.1.
+    - **Done when 2:** the test `dev1096_claude_sends_the_used_share_under_unified_windows` in `crates/lotar-agent/src/services/provider_usage.rs:697` sends only `unifiedWindows.seven_day.utilization: 0.35` and expects 35.0. Review #5 showed that it fails on 0.6.0.
+    - **Done when 3:** this is checked after install, so it remains for the live check.
+    - **The owner's decisions are followed:** "adapt" (INBOX-2962) covers the T3 handling and test fakes. "config" (INBOX-2972) is done: STD-721 `472a8aec` sets `permissions: full` on all 5 t3 profiles in standards `configs/lotar/agents.yml`, and it was installed in `~/.lotar` (STD-721 #5, Done). Installing lotar with this branch no longer leaves fix jobs waiting for shell approvals.
+    - **Rerun on the merged tree** (`main` + branch, in a scratch worktree that has since been removed): `cargo nextest run --workspace -E 'test(/dev503_|dev510_|dev584_|dev626_|dev810|dev944_|dev320_|dev763_|dev800_|dev566_|t3|T3/) | package(lotar-agent)'` passed 678 of 678.
+    - `npm ci` passed in the worktree.
+    - No stray files, and the worktree is clean.
+    - **Not run:** lint, `npm test` and smoke. The fix agent ran lint, and the merge runs the full suites.
+    - No findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
@@ -768,4 +783,22 @@ history:
   changes:
   - field: tags
     old: review-returned, retry-fix
+    new: review-returned, retry-fix, review-start-retried
+- at: 2026-12-08T04:25:25.924793+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, retry-fix, review-start-retried
+    new: review-returned, retry-fix, review-start-retried, review-passed
+- at: 2026-12-08T04:25:44.126443+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, retry-fix, review-start-retried, review-passed
     new: review-returned, retry-fix, review-start-retried

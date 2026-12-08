@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T10:47:21.782337+00:00
-modified: 2026-12-08T03:24:40.038374+00:00
+modified: 2026-12-08T04:12:41.820251+00:00
 relationships:
   depends_on:
   - DEV-1029
@@ -19,6 +19,7 @@ relationships:
   - DEV-1163
   - DEV-1164
   - DEV-1031
+  - DEV-1161
 comments:
 - date: 2026-12-07T14:51:50.719971+00:00
   author: claude
@@ -172,6 +173,30 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47968177170, on `5568e8c538c7` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T04:12:21.629835+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `a123ad04b` on `main`.
+
+    - LoTaR had fast-forwarded `main` to `606a8267445b` and amended `.tasks` (`420e3578c`); new changes to `.tasks/DEV/1145.yml` and `1166.yml` came in after that, which blocked the push
+    - Amended them into the merge commit (`a123ad04b`), main checkout clean, `git push` passed its hooks (Rust fmt/clippy, frontend lint)
+    - Checks not rerun: CI passed on `5568e8c538c7` and the rebase onto `f21291732` was clean
+    - No rule or config files changed: no `lotar trust` needed
+    - DEV-1161 is InProgress in its own worktree; it has no unpushed commits on `main`
+  report:
+    commits:
+    - hash: a123ad04b
+      what: DEV-1145 merged to main with pending .tasks changes amended
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/47968177170 on 5568e8c538c7, clean rebase after
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5bf5c1d7203c1ecdf15150b034da1e9381bbb5a51e284c96b7c689cebe81041
@@ -193,6 +218,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-07T14:01:13.336967+00:00
   actor: automation
@@ -298,3 +324,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1164"]}'
+- at: 2026-12-08T04:12:23.949496+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1161"]}'
+- at: 2026-12-08T04:12:41.820251+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending

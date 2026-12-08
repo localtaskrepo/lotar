@@ -1,11 +1,11 @@
 title: 'Web UI on phones: the app version shows nowhere since the redesign'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T01:25:42.086946+00:00
-modified: 2026-12-08T02:54:39.485452+00:00
+modified: 2026-12-08T04:13:57.542439+00:00
 relationships:
   related:
   - DEV-1059
@@ -57,6 +57,49 @@ comments:
     - **Not rerun:** `ui.phone-layout.smoke.spec.ts`, because it needs the smoke build, which takes longer than a few minutes. The merge runs it.
     - **Note:** the branch still holds `89e6f6847` (DEV-1160). Main already has it as `810b3c921`, with the same code and different `.tasks` only. The rebase at merge should drop it.
     - **Tickets filed:** none.
+- date: 2026-12-08T03:35:18.465304+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the missing screenshots are attached. No code changed; HEAD is still `267021ef4`.
+
+    - Review read `267021ef4` = HEAD, so the finding applied.
+    - Agents page, before (built from `main`) and after (built from HEAD), served by `lotar serve` with a scratch workspace; dark via `prefers-color-scheme`.
+    - 390 dark: [before](DEV-1162-before-agents-390-dark.b16ecc8ecb81a5422bb93fe0895934f4.png), [after](DEV-1162-after-agents-390-dark.bb3ee1fbc9c6ded894eb82ea9b4f1778.png): the page now ends with `LoTaR v0.16.11`.
+    - 1440 light: [before](DEV-1162-before-agents-1440-light.6ff9f61df2bb88d73434c95e11c80455.png), [after](DEV-1162-after-agents-1440-light.0a212a00001859c8278e1320b5e9fd09.png)
+    - 1440 dark: [before = after](DEV-1162-before-agents-1440-dark.ef9838fd67c2050113cd0e003753e257.png); 1920 light: [before = after](DEV-1162-before-agents-1920-light.b82d0bb038806e10c189dbae572afed9.png); 1920 dark: [before = after](DEV-1162-before-agents-1920-dark.6987f43d2be3298157a54f083f2da36f.png). The after shots matched before byte for byte, so lotar stored one copy: wide screens are unchanged.
+    - No commit amend: nothing changed in the code. `ui` tag stays; no `small-diff`.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 267021ef4
+      what: page-end version line on phones (unchanged, no code change this round)
+    checks:
+    - command: playwright screenshots of before (main build) and after (HEAD build), Agents page, 390 dark + 1440/1920 light and dark
+      result: passed
+      reason: .page-version visible only at 390, .nav__version only at 1440/1920
+    - command: npx vitest run view/__tests__/App.spec.ts
+      result: not_run
+      reason: no code changed since the review ran it (16/16)
+    - command: npm run lint / npm test / npm run smoke
+      result: not_run
+      reason: merge runs them
+    next: Review again
+- date: 2026-12-08T04:08:51.015763+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `267021ef4` meets all four "Done when" points, and the screenshot set is now complete.
+
+    - **What I read:** the fix commit `267021ef4` (4 files: `view/App.vue:93`, `view/styles.css:693` and `:768`, `view/__tests__/App.spec.ts`, `smoke/tests/ui.phone-layout.smoke.spec.ts`), the ticket and its three comments, and the five newest commits on `main` that touch these files. The branch is the newest version: `git log HEAD..agent/DEV-1162` is empty. DEV-1160, also on this branch, is already on main as `810b3c921`. Against main the only conflicts are in `.tasks` files, which the merge resolves.
+    - **Screenshots:** all of them are attached. The Agents page before and after at 390 px light and dark, and at 1440 and 1920 px light and dark. The 1280 px light pair is there too. At 390 px the page now ends with `LoTaR v0.16.11`. On wide screens before and after look the same.
+    - **My own run:** I built the UI with `vite build` into a scratch folder and served it with `lotar serve --web-ui-path` on a scratch workspace. With Playwright I checked Tasks and Agents in light and dark at 390, 768, 900, 901, 1440 and 1920 px. Up to 900 px, `.page-version` shows `LoTaR v0.16.11` and the sidebar version is hidden. The footer is `position: static`, so it scrolls with the page. From 901 px up, only the sidebar shows the version. In my screenshots the nav row and top bar look unchanged.
+    - **Checks:** `npm ci` passed. `npx vitest run --config view/vitest.config.ts view/__tests__/App.spec.ts` passed 16 of 16. `npx prettier --check` and `npx oxlint` passed on the changed files. The first review already showed the new test fails without the fix. I didn't run the smoke spec; the merge runs it.
+    - **Findings:** none, blocking or minor. No tickets filed.
+- date: 2026-12-08T04:13:57.542439+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1162` onto `main` conflicts in `.tasks/DEV/1031.yml`, `.tasks/DEV/1096.yml`, `.tasks/DEV/1145.yml`, `.tasks/DEV/1158.yml`, `.tasks/DEV/1160.yml`, `.tasks/DEV/1161.yml`, `.tasks/DEV/1162.yml`, `.tasks/DEV/1163.yml`, `.tasks/DEV/1164.yml`, `.tasks/DEV/1165.yml`; lotar aborted the rebase, `agent/DEV-1162` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - attachment: before-agents-390-light-full.2ff125615b7faa748916c680429a6253.png
 - attachment: after-agents-390-light-full.6e7ea5afbc71a9a53ec7c8bec0841cf7.png
@@ -66,6 +109,14 @@ references:
 - attachment: DEV-1162-after-agents-390-light.8c90c10f9ee00c5d88dc025236a59620.png
 - attachment: DEV-1162-before-agents-1280-light.c7e13e3d7e4a4599c5ab12af0b40b0c3.png
 - attachment: DEV-1162-after-agents-1280-light.024778ba9c80c834de8ea97263f6319f.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37e370eb3d33cd529447d8b21157b3fb2db78ecde759893933a5ac9527f68e60
+- attachment: DEV-1162-before-agents-390-dark.b16ecc8ecb81a5422bb93fe0895934f4.png
+- attachment: DEV-1162-before-agents-1440-light.6ff9f61df2bb88d73434c95e11c80455.png
+- attachment: DEV-1162-before-agents-1440-dark.ef9838fd67c2050113cd0e003753e257.png
+- attachment: DEV-1162-before-agents-1920-light.b82d0bb038806e10c189dbae572afed9.png
+- attachment: DEV-1162-before-agents-1920-dark.6987f43d2be3298157a54f083f2da36f.png
+- attachment: DEV-1162-after-agents-390-dark.bb3ee1fbc9c6ded894eb82ea9b4f1778.png
+- attachment: DEV-1162-after-agents-1440-light.0a212a00001859c8278e1320b5e9fd09.png
 description: |-
   Found by STD-739 (regression check of last week's changes); same pattern as DEV-1160: the spec missed what was there before.
 
@@ -169,4 +220,77 @@ history:
     new: '@fix'
   - field: tags
     old: regression, ui, review-blocked
+    new: regression, ui, review-returned
+- at: 2026-12-08T03:30:35.044642+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-08T03:34:33.827433+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37e370eb3d33cd529447d8b21157b3fb2db78ecde759893933a5ac9527f68e60
+- at: 2026-12-08T03:35:07.647651+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-before-agents-390-dark.b16ecc8ecb81a5422bb93fe0895934f4.png
+- at: 2026-12-08T03:35:07.754442+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-before-agents-1440-light.6ff9f61df2bb88d73434c95e11c80455.png
+- at: 2026-12-08T03:35:07.837699+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-before-agents-1440-dark.ef9838fd67c2050113cd0e003753e257.png
+- at: 2026-12-08T03:35:07.916805+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-before-agents-1920-light.b82d0bb038806e10c189dbae572afed9.png
+- at: 2026-12-08T03:35:07.999882+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-before-agents-1920-dark.6987f43d2be3298157a54f083f2da36f.png
+- at: 2026-12-08T03:35:08.082936+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-after-agents-390-dark.bb3ee1fbc9c6ded894eb82ea9b4f1778.png
+- at: 2026-12-08T03:35:08.164807+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1162-after-agents-1440-light.0a212a00001859c8278e1320b5e9fd09.png
+- at: 2026-12-08T03:38:38.594018+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T04:09:01.725437+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: regression, ui, review-returned
+    new: regression, ui, review-returned, review-passed
+- at: 2026-12-08T04:09:23.047020+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: regression, ui, review-returned, review-passed
     new: regression, ui, review-returned

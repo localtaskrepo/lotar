@@ -89,6 +89,10 @@
       <div class="surface">
         <router-view />
       </div>
+      <!-- Phones hide the sidebar's version line: the page ends with it instead. -->
+      <footer class="page-version muted">
+        <small>LoTaR v{{ version }}</small>
+      </footer>
     </main>
   </div>
   <TaskPanelHost />

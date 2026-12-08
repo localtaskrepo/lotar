@@ -1,11 +1,10 @@
 title: 'Web UI phone top nav: Preferences and Activity show as text instead of their gear and activity icons'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T23:58:01.797897+00:00
-modified: 2026-12-08T03:22:25.492116+00:00
+modified: 2026-12-08T03:49:14.673841+00:00
 relationships:
   related:
   - DEV-1059
@@ -16,6 +15,8 @@ relationships:
   - DEV-1162
   - DEV-1167
   - DEV-1158
+  - DEV-1165
+  - DEV-1155
 comments:
 - date: 2026-12-08T00:07:51.375661+00:00
   author: claude
@@ -172,6 +173,16 @@ comments:
 - date: 2026-12-08T03:12:21.144046+00:00
   author: automation
   text: 'The queued @fix job didn''t start: DEV-1160 is assigned to @merge now.'
+- date: 2026-12-08T03:47:11.314986+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: 810b3c921e9b2afe7373811332c038b2a5ab5337
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4585c9ecf47fea1cab80074354b2dc5b88ee3a94b8ead9b96193d1ef555de08e
 - attachment: DEV-1160-390-dark.69a53f4c5c98f4836a218ea7f0aef908.png
@@ -179,6 +190,8 @@ references:
 - attachment: DEV-1160-768-dark.aeed530404cda7dd32b4ad3082e76e8f.png
 - attachment: DEV-1160-768-light.30a3220822a454dadbd0285b3e1505c8.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfc88fca366dbfb21e8a9316887aa3988bd1e5fff1e6f3a262c92088c233a673
+releases:
+- 26
 description: |-
   ## Owner's feedback (2026-12-07, his words)
   "It's funny, we reverted the menu to be on top but in Mobile we don't show the icons anymore for preferences and activities. So the tall did not check what we had before? Interesting"
@@ -200,7 +213,6 @@ description: |-
 tags:
 - web
 - ui
-- live-pending
 history:
 - at: 2026-12-07T23:58:02.264167+00:00
   actor: claude
@@ -352,3 +364,35 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1158"]}'
+- at: 2026-12-08T03:43:09.559368+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1165"]}'
+- at: 2026-12-08T03:47:03.126184+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T03:47:25.243890+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T03:47:50.871002+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T03:49:11.368763+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T03:49:14.673841+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, ui, live-pending
+    new: web, ui
