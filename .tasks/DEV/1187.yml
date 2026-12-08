@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:11.115217+00:00
-modified: 2026-12-08T16:26:37.993165+00:00
+modified: 2026-12-08T16:33:19.229839+00:00
 relationships:
   related:
   - DEV-1175
@@ -87,6 +87,29 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48101448182'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T16:32:57.903499+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `2b73a8f62`.
+
+    - LoTaR's merge had rebased, run the checks on CI (run 48101448182, all passed on `5eb27a13c`) and fast-forwarded `main`; it stopped only because `.tasks` had uncommitted changes.
+    - Amended the pending `.tasks` changes (DEV-1187, 1188, 1195, 1197) into the merged commit: `2b73a8f62`. The main checkout is clean.
+    - Pushed `be9c5d36a..2b73a8f62` to `origin/main`; the pre-push hook passed.
+    - No rules or config files changed, so I didn't run `lotar trust`. Checks not rerun: they passed on CI for the same code.
+  report:
+    commits:
+    - hash: 2b73a8f62
+      what: DEV-1187 SIGTERM, 5 s grace, then SIGKILL for runners and merge checks
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48101448182
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48101448182
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48101448182
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2efd35b8b0add6d41878a97f34e4f742d3211aeebedf8b45458cadb74c34209c
 description: |-
@@ -118,6 +141,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-08T10:25:12.148566+00:00
   actor: claude
@@ -182,3 +206,9 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-08T16:33:19.229839+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending

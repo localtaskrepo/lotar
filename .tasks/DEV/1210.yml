@@ -1,15 +1,49 @@
 title: 'Refactor 7: the agent config schema, agent REST types and workspace trust move out of lotar-core into lotar-agent'
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-08T10:26:12.365798+00:00
-modified: 2026-12-08T10:26:13.763781+00:00
+modified: 2026-12-08T16:28:48.560278+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1173
   - DEV-1183
+comments:
+- date: 2026-12-08T16:28:47.881107+00:00
+  author: claude
+  text: |-
+    Step 7 of the refactor plan in docs/research/architecture-review.md (DEV-1174), size L, risk high. Steps run one after another, since parallel ones conflict. Start it?
+
+    Options:
+    - fix: Approve and queue it for @fix now
+    - later: Approve, start by 2027-01-15 after the earlier steps (recommended)
+    - wontdo: Drop this step
+  question:
+    options:
+    - key: fix
+      label: Approve and queue it for @fix now
+      set:
+        status: Todo
+        assignee: '@fix'
+        tags:
+        - backend
+        - agent
+    - key: later
+      label: Approve, start by 2027-01-15 after the earlier steps
+      set:
+        status: Todo
+        due_date: 2027-01-15
+        tags:
+        - backend
+        - agent
+    - key: wontdo
+      label: Drop this step
+      set:
+        status: WontDo
+    recommended: later
 description: |-
   Step 7 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 3, 5, 6 and DEV-1183. Waits for the owner's go-ahead (tag proposal).
 
@@ -36,3 +70,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1183"]}'
+- at: 2026-12-08T16:28:48.391056+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-08T16:28:48.560278+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded

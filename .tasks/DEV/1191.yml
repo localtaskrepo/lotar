@@ -1,12 +1,47 @@
 title: 'Refactor 1: split agent_job_service.rs (13k lines) into modules, tests first, no behaviour change'
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-08T10:25:17.013154+00:00
+modified: 2026-12-08T16:28:11.250699+00:00
 relationships:
   related:
   - DEV-1174
+comments:
+- date: 2026-12-08T16:28:11.250699+00:00
+  author: claude
+  text: |-
+    Step 1 of the refactor plan in docs/research/architecture-review.md (DEV-1174), size L, risk low-medium. Steps run one after another, since parallel ones conflict. Start it?
+
+    Options:
+    - fix: Approve and queue it for @fix now (recommended)
+    - later: Approve, start by 2026-12-15 after the earlier steps
+    - wontdo: Drop this step
+  question:
+    options:
+    - key: fix
+      label: Approve and queue it for @fix now
+      set:
+        status: Todo
+        assignee: '@fix'
+        tags:
+        - backend
+        - agent
+    - key: later
+      label: Approve, start by 2026-12-15 after the earlier steps
+      set:
+        status: Todo
+        due_date: 2026-12-15
+        tags:
+        - backend
+        - agent
+    - key: wontdo
+      label: Drop this step
+      set:
+        status: WontDo
+    recommended: fix
 description: |-
   Step 1 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead on the plan (tag proposal).
 
@@ -26,3 +61,15 @@ tags:
 - proposal
 - backend
 - agent
+history:
+- at: 2026-12-08T16:27:58.850077+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-08T16:27:59.025899+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded

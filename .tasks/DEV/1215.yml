@@ -1,12 +1,47 @@
 title: 'Refactor 12: web UI agent feature module driven by server capabilities; core pages import no agent code'
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-08T10:27:05.105496+00:00
+modified: 2026-12-08T16:29:20.081201+00:00
 relationships:
   related:
   - DEV-1174
+comments:
+- date: 2026-12-08T16:29:19.376377+00:00
+  author: claude
+  text: |-
+    Step 12 of the refactor plan in docs/research/architecture-review.md (DEV-1174), size L, risk medium. Steps run one after another, since parallel ones conflict. Start it?
+
+    Options:
+    - fix: Approve and queue it for @fix now
+    - later: Approve, start by 2027-02-15 after the earlier steps (recommended)
+    - wontdo: Drop this step
+  question:
+    options:
+    - key: fix
+      label: Approve and queue it for @fix now
+      set:
+        status: Todo
+        assignee: '@fix'
+        tags:
+        - ui
+        - agent
+    - key: later
+      label: Approve, start by 2027-02-15 after the earlier steps
+      set:
+        status: Todo
+        due_date: 2027-02-15
+        tags:
+        - ui
+        - agent
+    - key: wontdo
+      label: Drop this step
+      set:
+        status: WontDo
+    recommended: later
 description: |-
   Step 12 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 11. Waits for the owner's go-ahead (tag proposal).
 
@@ -27,3 +62,15 @@ tags:
 - proposal
 - ui
 - agent
+history:
+- at: 2026-12-08T16:29:19.851174+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-08T16:29:20.081201+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded

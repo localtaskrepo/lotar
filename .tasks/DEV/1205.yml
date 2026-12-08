@@ -1,13 +1,46 @@
 title: 'Refactor 3: shared helpers in core and tasks (is_agent, runner list, test mode, due parsing) and the sprint services moved into lotar-tasks'
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-08T10:25:37.296772+00:00
+modified: 2026-12-08T16:28:25.148956+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1173
+comments:
+- date: 2026-12-08T16:28:24.572274+00:00
+  author: claude
+  text: |-
+    Step 3 of the refactor plan in docs/research/architecture-review.md (DEV-1174), size M, risk low. Steps run one after another, since parallel ones conflict. Start it?
+
+    Options:
+    - fix: Approve and queue it for @fix now
+    - later: Approve, start by 2026-12-15 after the earlier steps (recommended)
+    - wontdo: Drop this step
+  question:
+    options:
+    - key: fix
+      label: Approve and queue it for @fix now
+      set:
+        status: Todo
+        assignee: '@fix'
+        tags:
+        - backend
+    - key: later
+      label: Approve, start by 2026-12-15 after the earlier steps
+      set:
+        status: Todo
+        due_date: 2026-12-15
+        tags:
+        - backend
+    - key: wontdo
+      label: Drop this step
+      set:
+        status: WontDo
+    recommended: later
 description: |-
   Step 3 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead (tag proposal).
 
@@ -24,3 +57,15 @@ description: |-
 tags:
 - proposal
 - backend
+history:
+- at: 2026-12-08T16:28:24.984395+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-08T16:28:25.148956+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded

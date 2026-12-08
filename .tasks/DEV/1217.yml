@@ -1,12 +1,45 @@
 title: 'Refactor 14: split the oversized web UI components and load data the same way everywhere'
-status: Todo
+status: HelpNeeded
 priority: Low
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-08T10:27:08.240241+00:00
+modified: 2026-12-08T16:29:32.313905+00:00
 relationships:
   related:
   - DEV-1174
+comments:
+- date: 2026-12-08T16:29:31.632788+00:00
+  author: claude
+  text: |-
+    Step 14 of the refactor plan in docs/research/architecture-review.md (DEV-1174), size L, risk medium. Steps run one after another, since parallel ones conflict. Start it?
+
+    Options:
+    - fix: Approve and queue it for @fix now
+    - later: Approve, start by 2027-02-15 after the earlier steps (recommended)
+    - wontdo: Drop this step
+  question:
+    options:
+    - key: fix
+      label: Approve and queue it for @fix now
+      set:
+        status: Todo
+        assignee: '@fix'
+        tags:
+        - ui
+    - key: later
+      label: Approve, start by 2027-02-15 after the earlier steps
+      set:
+        status: Todo
+        due_date: 2027-02-15
+        tags:
+        - ui
+    - key: wontdo
+      label: Drop this step
+      set:
+        status: WontDo
+    recommended: later
 description: |-
   Step 14 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time; best after step 12. Waits for the owner's go-ahead (tag proposal).
 
@@ -21,3 +54,15 @@ description: |-
 tags:
 - proposal
 - ui
+history:
+- at: 2026-12-08T16:29:32.104123+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-08T16:29:32.313905+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded

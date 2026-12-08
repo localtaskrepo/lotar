@@ -1,13 +1,48 @@
 title: 'Refactor 9: launch gates and the check lock behind traits, as optional machine features'
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-08T10:26:36.977771+00:00
+modified: 2026-12-08T16:29:02.415048+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1173
+comments:
+- date: 2026-12-08T16:29:01.559178+00:00
+  author: claude
+  text: |-
+    Step 9 of the refactor plan in docs/research/architecture-review.md (DEV-1174), size M-L, risk medium. Steps run one after another, since parallel ones conflict. Start it?
+
+    Options:
+    - fix: Approve and queue it for @fix now
+    - later: Approve, start by 2027-01-15 after the earlier steps (recommended)
+    - wontdo: Drop this step
+  question:
+    options:
+    - key: fix
+      label: Approve and queue it for @fix now
+      set:
+        status: Todo
+        assignee: '@fix'
+        tags:
+        - backend
+        - agent
+    - key: later
+      label: Approve, start by 2027-01-15 after the earlier steps
+      set:
+        status: Todo
+        due_date: 2027-01-15
+        tags:
+        - backend
+        - agent
+    - key: wontdo
+      label: Drop this step
+      set:
+        status: WontDo
+    recommended: later
 description: |-
   Step 9 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 1, 2, 5. Waits for the owner's go-ahead (tag proposal).
 
@@ -25,3 +60,15 @@ tags:
 - proposal
 - backend
 - agent
+history:
+- at: 2026-12-08T16:29:02.151006+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-08T16:29:02.415048+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded

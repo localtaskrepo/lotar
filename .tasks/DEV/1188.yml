@@ -5,13 +5,47 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:12.591453+00:00
-modified: 2026-12-08T16:26:09.328342+00:00
+modified: 2026-12-08T16:33:33.254697+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1229
   - DEV-1189
   - DEV-1197
+  - DEV-1194
+comments:
+- date: 2026-12-08T16:33:32.859238+00:00
+  author: claude
+  text: |-
+    Owner death no longer leaves runners or checks running; `--timeout-seconds` cancels its job.
+
+    - Record: `ActiveJob` gains `child_started` (runner start time) and `check` (pid + start time of the merge step lotar runs now, set in `merge.rs` `run_process`, cleared after).
+    - Takeover: `end_orphaned_processes` in `adopt_orphaned_job` kills the runner's / merge step's group and tree only when pid and start time match (`OwnedProcess::end`, new `utils::git::kill_process_tree`); job log notes it. Older records: nothing killed.
+    - Wrapper: polls `parent_id()` every 200 ms; when lotar is gone it kills its child's tree and exits (Unix).
+    - `agent run --wait --timeout-seconds`: cancels the job, waits up to 60 s to settle, exits `Timed out waiting for job '<id>'; cancelled it`.
+    - `check-lock`: check in its own process group; SIGTERM/SIGINT/SIGHUP kill it, free the lock, exit 128+signal; the same signal ends a wait. SIGKILL can't be caught (documented).
+    - Docs: `docs/help/agent.md` (`--wait`, `check-lock`, Jobs whose process died).
+    - Told DEV-1189 and DEV-1194 threads about the shared spots (`check_lock.rs`, `ActiveJob` literals).
+  report:
+    commits:
+    - hash: ef3a55868
+      what: runner/check reaping on owner death, timeout cancel, check-lock signals
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev1188_/)'
+      result: passed
+      reason: 4 new tests; all 4 failed with the fixes disabled
+    - command: cargo nextest run --workspace -E 'test(/check_lock|merge_check|wrapper|orphan|taken_over|takeover|active_jobs|timeout|dev378|dev279|dev797/)'
+      result: passed
+      reason: 106 tests
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: Windows build
+      result: not_run
+      reason: no Windows machine; wrapper keeps a plain wait there, kill_process_tree uses taskkill
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78a5559a78a5780328c6fade9439eebe5775d474db68366ef7edba9ff3a0a73b
 description: |-
@@ -82,3 +116,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1197"]}'
+- at: 2026-12-08T16:33:33.254697+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1194"]}'
