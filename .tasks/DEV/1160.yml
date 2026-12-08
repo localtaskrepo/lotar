@@ -1,17 +1,19 @@
 title: 'Web UI phone top nav: Preferences and Activity show as text instead of their gear and activity icons'
-status: InProgress
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-07T23:58:01.797897+00:00
-modified: 2026-12-08T00:57:33.222372+00:00
+modified: 2026-12-08T02:19:40.209275+00:00
 relationships:
   related:
   - DEV-1059
   - DEV-1134
   - DEV-1136
   - DEV-1149
+  - DEV-1153
+  - DEV-1162
 comments:
 - date: 2026-12-08T00:07:51.375661+00:00
   author: claude
@@ -76,12 +78,78 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job failed because the antigravity session did not start within 300s; the work itself was not reviewed.'
+- date: 2026-12-08T00:58:54.991158+00:00
+  author: claude
+  text: |-
+    Branch checked, unchanged: ready for review again.
+
+    - Last review failed before it started (antigravity session timeout), not on the work.
+    - `git log main..HEAD`: only `38155cef6`, 2 files (`view/App.vue`, `view/__tests__/App.spec.ts`), +69/-5.
+    - Nav markup matches `git show 7047ac386^:view/App.vue` lines 58-80: `nav__item--icon`, `aria-label`, `title`, `IconGlyph` for Preferences (`settings`) and Activity; `aria-current` kept.
+    - Screenshots from comment #1 still attached: `DEV-1160-{390,768}-{light,dark}.png`.
+    - Tags `ui` stay; diff is over 20 lines, so no `small-diff`.
+  report:
+    commits:
+    - hash: 38155cef6
+      what: Preferences gear and Activity icons on phones, as before DEV-1059
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/App.spec.ts
+      result: passed
+    - command: npm run lint:frontend
+      result: passed
+    - command: oxlint, eslint, prettier --check on the changed files
+      result: passed
+    - command: cargo clippy/fmt
+      result: not_run
+      reason: no Rust changed
+    - command: full suites, smoke
+      result: not_run
+      reason: the merge runs them
+    next: 'Review again: the last review never started (session timeout), compare with 7047ac386^'
+- date: 2026-12-08T01:53:27.725911+00:00
+  author: claude
+  text: |-
+    Review: passed. Phone nav shows Preferences and Activity as gear and activity icons again, the same as `7047ac386^`.
+
+    - Work: one commit, `38155cef6` (`view/App.vue`, `view/__tests__/App.spec.ts`, +69/-5). `main` has no later changes under `view/`.
+    - Compared with `git show 7047ac386^:view/App.vue`: the markup in lines 60-80 (`nav__item--icon`, `aria-label`, `title`, `IconGlyph` `settings`/`activity`) and the CSS in lines 624-647 match. The CSS sits in the same `@media (max-width: 900px)` block. `aria-current` from DEV-1136 stays.
+    - Test failed before the fix: with `main`'s `App.vue`, the new test fails (`expected [ 'nav__link', 'active' ]`). With the fix, `npm run test:ui:agent -- view/__tests__/App.spec.ts` passes all 15 tests.
+    - Reran: `npm ci`, `npm run lint:frontend` (vue-tsc + smoke tsc), oxlint, eslint and `prettier --check` on the 2 files: all passed.
+    - Smoke finds Preferences by its accessible name (`getByRole('link', { name: 'Preferences', exact: true })`) and Activity by `getByRole('button', { name: 'Activity' })`. The aria-label keeps both names, so those tests still hold.
+    - Screenshots: the 4 attachments (390 and 768 px, light and dark) each show main, the fix and `7047ac386^`. The fix matches `7047ac386^`.
+    - My own after shots on a Vite dev server, outside the repo in `/tmp/dev1160-review/`: at 390 and 768 px the row ends with the gear and the activity icon, and the gear carries the current-page mark. The keyboard focus ring shows on Activity. At 1440 px the sidebar is unchanged and shows text.
+    - Findings: none, so no tickets filed.
+- date: 2026-12-08T02:19:40.209275+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` could not run: did not finish within 600s.
+
+    - Rebased `agent/DEV-1160` onto `main` (`4c493fa1573d`): `36c4feee61f9`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 7 min on `36c4feee61f9`: https://github.com/localtaskrepo/lotar/actions/runs/47967434738
+    - Fast-forwarded `main` to `36c4feee61f9`
+    - Amended the pending `.tasks` changes into the merged commit: `89e6f6847a62`
+  report:
+    commits:
+    - hash: 36c4feee6
+      what: 'DEV-1160 Web UI phone top nav: Preferences and Activity show as text instead of their gear and activity icons'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47967434738'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47967434738'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47967434738'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4585c9ecf47fea1cab80074354b2dc5b88ee3a94b8ead9b96193d1ef555de08e
 - attachment: DEV-1160-390-dark.69a53f4c5c98f4836a218ea7f0aef908.png
 - attachment: DEV-1160-390-light.88f95a28bf388773519009396c6dfa61.png
 - attachment: DEV-1160-768-dark.aeed530404cda7dd32b4ad3082e76e8f.png
 - attachment: DEV-1160-768-light.30a3220822a454dadbd0285b3e1505c8.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfc88fca366dbfb21e8a9316887aa3988bd1e5fff1e6f3a262c92088c233a673
 description: |-
   ## Owner's feedback (2026-12-07, his words)
   "It's funny, we reverted the menu to be on top but in Mobile we don't show the icons anymore for preferences and activities. So the tall did not check what we had before? Interesting"
@@ -197,3 +265,45 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
+- at: 2026-12-08T00:58:13.735436+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfc88fca366dbfb21e8a9316887aa3988bd1e5fff1e6f3a262c92088c233a673
+- at: 2026-12-08T00:59:52.200242+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T01:04:12.839752+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1153"]}'
+- at: 2026-12-08T01:25:42.681029+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1162"]}'
+- at: 2026-12-08T01:53:49.085610+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, ui, retry-fix
+    new: web, ui, retry-fix, review-passed
+- at: 2026-12-08T01:54:24.002565+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web, ui, retry-fix, review-passed
+    new: web, ui, retry-fix

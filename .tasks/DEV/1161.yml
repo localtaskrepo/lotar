@@ -1,11 +1,11 @@
 title: 'Check lock limits: runs through scripts/check-lock.mjs and lotar''s own merge rounds still hold the lock without LOTAR_CHECK_LOCK_MAX/STALL'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T00:19:06.326133+00:00
-modified: 2026-12-08T00:48:25.025514+00:00
+modified: 2026-12-08T02:13:52.492693+00:00
 relationships:
   depends_on:
   - DEV-1153
@@ -20,6 +20,9 @@ comments:
     - `LOTAR_CHECK_LOCK_MAX`/`STALL` and the watchdog in `run_in` (`check_lock.rs`) exist only on `agent/DEV-1153` (`8a4a7c513`), status Merging; `main` (`3747be265`) has neither.
     - Building on the unmerged branch would duplicate or conflict with it; the fix reuses its limits and process-tree kill for `scripts/check-lock.mjs` and the merge round's checks.
     - Next: once DEV-1153 is Done, rebase `agent/DEV-1161` on main and implement.
+- date: 2026-12-08T02:13:52.492693+00:00
+  author: claude
+  text: 'Stalled since 2026-12-08T01:23Z with no lotar job: the live check restarted @fix as the next turn of its thread, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34111b2062ddb037d00d6dce7a3bb19362c08bac538eb73dbfef4210e97a0194
 description: |-
@@ -28,7 +31,6 @@ description: |-
   Done when: those holders get the same limits (ended with their process tree, non-zero exit, named in the waiters' log), or the docs say why they don't need them. Test: a fake check under check-lock.mjs that sleeps past a short limit is ended and the lock frees.
 tags:
 - health
-- waits
 history:
 - at: 2026-12-08T00:19:16.324109+00:00
   actor: claude
@@ -68,3 +70,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-08T01:23:19.898950+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health

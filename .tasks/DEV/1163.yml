@@ -1,0 +1,71 @@
+title: 'Shared queue worker keeps the served folders it started with: a folder added later or a worker started before lotar serve leaves its entries waiting'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T01:57:47.982253+00:00
+modified: 2026-12-08T02:18:57.828383+00:00
+relationships:
+  depends_on:
+  - DEV-1145
+  related:
+  - DEV-1145
+comments:
+- date: 2026-12-08T02:17:25.248762+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1145 to merge: the code this fixes isn't on main yet.
+
+    - `worker_folders` and `record_instance` come from DEV-1145 (`5568e8c53`, status Merging); `main` (`89e6f6847`) has neither, `run_worker_with` there still runs one folder.
+    - Added depends-on DEV-1145 and tag `waits`; no code changed, no commits on `agent/DEV-1163`.
+    - Next: once DEV-1145 is on main, rebase this branch and do the fix as the description says.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc456034c67ca60cd719c910c319d0b259b88ef7e4bf88245dd2f0c255c1205
+description: |-
+  Found in the DEV-1145 review.
+
+  - `run_worker_with` (`crates/lotar-agent/src/services/agent_queue_service.rs`) reads `instance::worker_folders(tasks_dir)` once at start. Its loop, idle check and exit (`folders.iter().any(pending)`) only see those folders.
+  - A worker of the server's folder that started before `lotar serve` wrote its `instance-<hash>.json` (CLI enqueue, `lotar agent worker`), or before a folder was added to `server.serve`, holds the server folder's lock but runs only its own queue.
+  - An entry queued in a served folder then starts nothing: `ensure_worker` sees the server folder's lock held. When that worker exits it respawns only for its own folders, and the server's `resume` runs only at startup. The entry waits until the next enqueue in that folder or a server restart.
+  - `docs/help/serve.md` (Hub) says the shared worker takes such folders over.
+
+  Fix: refresh `worker_folders(&folders[0])` each loop pass (new folders join `waiting`) and check the fresh list at exit. Test: a worker started before `record_instance` runs a served folder's entry queued after it.
+tags:
+- backend
+- agent
+- waits
+history:
+- at: 2026-12-08T01:58:23.494321+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T02:16:45.631931+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T02:17:11.442408+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc456034c67ca60cd719c910c319d0b259b88ef7e4bf88245dd2f0c255c1205
+- at: 2026-12-08T02:17:24.814619+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1145"]}'
+- at: 2026-12-08T02:17:25.112896+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, waits
+- at: 2026-12-08T02:18:57.828383+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

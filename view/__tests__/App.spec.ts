@@ -122,6 +122,29 @@ describe('App shell', () => {
         wrapper.unmount()
     })
 
+    // DEV-1160: on phones Preferences and Activity show only their icons, as
+    // before DEV-1059; the aria-label keeps their names for screen readers.
+    it('gives Preferences and Activity an icon and an accessible name', async () => {
+        const wrapper = await mountApp('/preferences')
+        const preferences = wrapper.get('.nav__link[href="/preferences"]')
+        expect(preferences.classes()).toEqual(expect.arrayContaining(['nav__item--icon', 'active']))
+        expect(preferences.attributes('aria-label')).toBe('Preferences')
+        expect(preferences.attributes('title')).toBe('Preferences')
+        expect(preferences.attributes('aria-current')).toBe('page')
+        expect(preferences.find('.nav__icon').exists()).toBe(true)
+        const activity = wrapper.get('.nav__activity')
+        expect(activity.classes()).toContain('nav__item--icon')
+        expect(activity.attributes('aria-label')).toBe('Activity')
+        expect(activity.attributes('title')).toBe('Activity')
+        expect(activity.find('.nav__icon').exists()).toBe(true)
+        // The other pages keep their text and get no icon.
+        const insights = wrapper.get('.nav__link[href="/insights"]')
+        expect(insights.classes()).not.toContain('nav__item--icon')
+        expect(insights.attributes('aria-label')).toBeUndefined()
+        expect(insights.find('.nav__icon').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
     it('keeps Tasks active on task detail URLs', async () => {
         const wrapper = await mountApp('/task/DEV-7')
         expect(wrapper.get('.nav__link[href="/"]').classes()).toContain('active')

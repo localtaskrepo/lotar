@@ -60,15 +60,25 @@
             <span v-if="item.groupStart" class="nav__group" aria-hidden="true">{{ item.groupStart }}</span>
             <a
               class="nav__link"
-              :class="{ active: isActive(item) }"
+              :class="{ active: isActive(item), 'nav__item--icon': item.icon }"
               :href="item.path"
               :aria-current="isActive(item) ? 'page' : undefined"
+              :aria-label="item.icon ? item.label : undefined"
+              :title="item.icon ? item.label : undefined"
               @click.prevent="go(item.path)"
             >
+              <IconGlyph v-if="item.icon" :name="item.icon" class="nav__icon" />
               <span class="nav__label">{{ item.label }}</span>
             </a>
           </template>
-          <button type="button" class="nav__activity" @click="activityOpen = true">
+          <button
+            type="button"
+            class="nav__activity nav__item--icon"
+            aria-label="Activity"
+            title="Activity"
+            @click="activityOpen = true"
+          >
+            <IconGlyph name="activity" class="nav__icon" />
             <span class="nav__label">Activity</span>
           </button>
           <small class="nav__version muted">LoTaR v{{ version }}</small>
@@ -187,6 +197,8 @@ const { visibleTabs } = useNavTabs()
 // DEV-1059: the nav is a sidebar on wide screens; DEV-1136: on phones it is a
 // row in the top bar that scrolls sideways. Links stay in NAV_TABS order; a
 // group label precedes the first visible link of each group (sidebar only).
+// DEV-1160: on phones Preferences and Activity show only their icons
+// (`.nav__item--icon`), as before DEV-1059.
 const NAV_GROUP: Record<string, string> = {
   '/': 'Work',
   '/sprints': 'Work',
@@ -202,13 +214,18 @@ const NAV_GROUP: Record<string, string> = {
 interface NavEntry {
   label: string
   path: string
+  icon?: 'settings'
   groupStart?: string
 }
 const navEntries = computed<NavEntry[]>(() => {
   let previous = ''
-  return [...visibleTabs.value, { label: 'Preferences', path: '/preferences' }].map((item) => {
-    const group = NAV_GROUP[item.path] ?? 'Repository'
-    const entry: NavEntry = { label: item.label, path: item.path }
+  const items: Omit<NavEntry, 'groupStart'>[] = [
+    ...visibleTabs.value,
+    { label: 'Preferences', path: '/preferences', icon: 'settings' },
+  ]
+  return items.map(({ label, path, icon }) => {
+    const group = NAV_GROUP[path] ?? 'Repository'
+    const entry: NavEntry = { label, path, icon }
     if (group !== previous) entry.groupStart = group
     previous = group
     return entry
@@ -647,6 +664,30 @@ watch(
   .palette-trigger__keys {
     display: none;
   }
+
+  /* Preferences and Activity become icons on phones; the other pages keep
+     their text (DEV-1160, as before DEV-1059). */
+  .nav__item--icon .nav__label {
+    display: none;
+  }
+
+  .nav__item--icon .nav__icon {
+    display: block;
+  }
+
+  .nav__item--icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+}
+
+.nav__icon {
+  display: none;
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 /* The two top-bar buttons sit closer together than the group gap: their own

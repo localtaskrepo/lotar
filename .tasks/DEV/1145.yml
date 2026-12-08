@@ -1,19 +1,24 @@
 title: 'Single instance, step 2b: one queue for every served folder, unblocked across folders, merge in a served repo'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-07T10:47:21.782337+00:00
-modified: 2026-12-08T00:53:23.787837+00:00
+modified: 2026-12-08T02:20:35.778083+00:00
 relationships:
   depends_on:
   - DEV-1029
   blocks:
   - DEV-1030
+  - DEV-1163
+  - DEV-1164
   related:
   - DEV-1150
   - DEV-1151
+  - DEV-1163
+  - DEV-1164
+  - DEV-1031
 comments:
 - date: 2026-12-07T14:51:50.719971+00:00
   author: claude
@@ -118,6 +123,20 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Merge runs the full suites and lands agent/DEV-1145
+- date: 2026-12-08T02:00:25.939299+00:00
+  author: claude
+  text: |-
+    Review: passed. `8e98fd126` does all five "Done when" items; two minor follow-ups filed.
+
+    - **Read:** the diff against `main`, comments #1–#5, the owner's answer C (one worker process for all folders, started by the server), and `main`'s newer DEV-1031 `config::instance`.
+    - **Queue:** the worker locks the server folder first, then each served folder. `job_slots_for` counts jobs across all served folders against the server folder's global limit. `lotar agent worker` for a served folder fails while the shared worker runs. All as option C asks.
+    - **`unblocked` across folders:** the ticket asked the agent to decide. It chose to fire through the hub with the dependent folder's rules, and documented and tested that (`hub_fires_unblocked_for_a_prerequisite_in_another_served_folder`).
+    - **Merge and smoke:** `hub_merge_lands_in_the_served_folders_repository` and the new hub smoke case cover them. Docs: `serve.md`, `agent.md`, `automation.md`.
+    - **Reran:** `npm ci` passed. `cargo nextest run -E 'test(/hub_|unblock|prerequisite|served_folders_share|a_record_whose_instance|the_instance_worker_runs/)'` passed (36 tests). `npm run lint` passed. `npm run test:smoke:agent -- smoke/tests/ui.hub.smoke.spec.ts` passed (3 tests).
+    - **With main:** `git merge-tree` shows no conflicts with `main` (DEV-1031 landed after the branch's base). `cargo clippy --all-targets -D warnings` on the merged tree passed.
+    - **Minor, filed:**
+      - [DEV-1163](https://lotar.pyxzl.net/task/DEV-1163): the worker reads its served-folder list once, at start. If it started before `lotar serve` recorded the instance, or before a folder was added, entries queued in the other folders wait until the next enqueue or a server restart.
+      - [DEV-1164](https://lotar.pyxzl.net/task/DEV-1164): there are now two in-process served-folder lists, `services::instance` and `config::instance`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a77b8d34c89da6819f539681f34f67ed7f14a5803b4ff0be3990519a8334f65
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5bf5c1d7203c1ecdf15150b034da1e9381bbb5a51e284c96b7c689cebe81041
@@ -201,3 +220,46 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1151"]}'
+- at: 2026-12-08T01:58:01.858415+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1163"]}'
+- at: 2026-12-08T01:58:54.264976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1164"]}'
+- at: 2026-12-08T02:00:37.239696+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-08T02:00:53.619079+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-08T02:01:28.910110+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent
+- at: 2026-12-08T02:17:24.814009+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1163"]}'
+- at: 2026-12-08T02:20:35.778083+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1164"]}'

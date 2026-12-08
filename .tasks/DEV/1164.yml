@@ -1,0 +1,75 @@
+title: 'Two served-folder registries: services::instance (DEV-1145) beside config::instance (DEV-1031)'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T01:58:40.736747+00:00
+modified: 2026-12-08T02:21:53.027930+00:00
+relationships:
+  depends_on:
+  - DEV-1145
+  related:
+  - DEV-1145
+  - DEV-1031
+comments:
+- date: 2026-12-08T02:20:36.229638+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1145 to land on main: the duplicate registry isn't there yet.
+
+    - `crates/lotar-agent/src/services/instance.rs` (`set_served`, `other_served`) exists only on `agent/DEV-1145`; main `89e6f6847` has just `crates/lotar-core/src/config/instance.rs`.
+    - DEV-1145 is in Merging; once it's on main, this job moves the in-process list to `config::instance` and keeps the on-disk `instance-<hash>.json` record in `services::instance`.
+    - No changes made, no commits.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c7974a5112170f09bbad63f3571f6ad11de7a14d851d2172ea91098859f854b
+description: |-
+  Found in the DEV-1145 review.
+
+  - DEV-1145 adds `crates/lotar-agent/src/services/instance.rs` with its own process-wide `SERVED` list (`set_served`, `other_served`), set in `serve_handler.rs`.
+  - Main's DEV-1031 (`3bfa78bfc`, landed after the branch's base) added `crates/lotar-core/src/config/instance.rs` with `register(hub.primary(), roots)` and `serving()`, also a per-process served-folders list, also set in `serve_handler.rs`.
+  - They merge cleanly and build together (checked on the merge result), but hold the same fact twice.
+
+  Fix: keep the in-process list in `config::instance` only; `services::instance` keeps the on-disk `instance-<hash>.json` record for other processes.
+tags:
+- backend
+- waits
+history:
+- at: 2026-12-08T01:59:25.969130+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-08T01:59:51.534830+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T02:19:21.063185+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T02:20:20.379697+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c7974a5112170f09bbad63f3571f6ad11de7a14d851d2172ea91098859f854b
+- at: 2026-12-08T02:20:35.778732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1145"]}'
+- at: 2026-12-08T02:20:36.089821+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, waits
+- at: 2026-12-08T02:21:53.027930+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

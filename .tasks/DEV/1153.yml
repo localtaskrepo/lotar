@@ -1,17 +1,19 @@
 title: 'Check lock: a holder whose check stalls or runs past a limit holds every merge (36 merges waited 1 h behind a stalled QIS pre-push vitest)'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-07T22:25:08.474909+00:00
-modified: 2026-12-08T00:55:25.134300+00:00
+modified: 2026-12-08T01:21:22.891798+00:00
 relationships:
   blocks:
   - DEV-1161
   related:
   - DEV-1076
   - DEV-1161
+  - DEV-1160
+  - DEV-1155
 comments:
 - date: 2026-12-07T23:32:13.811941+00:00
   author: claude
@@ -85,8 +87,44 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47953254809'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T01:03:58.445738+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` at `4c493fa15` on origin.
+
+    - LoTaR had fast-forwarded `main`; I amended the `.tasks` edits that kept arriving into the merged commit (no code changed): `b21eac6e6` → `4c493fa15`.
+    - Pushed with `git push origin 4c493fa15:main`. The pre-push hook passed. The main checkout still has uncommitted edits to `.tasks/DEV/1151.yml` and `.tasks/DEV/1160.yml` from live sessions (DEV-1160 is InProgress). They were not pushed and go into the next merge.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+    - Checks: CI passed on the rebased commit (LoTaR's run, linked). Nothing new to rerun: only `.tasks` changed since then.
+    - Health check `lotar agent queue`: no merge waits behind a check-lock holder. One queued job (DEV-1160) is waiting for its own ticket's job.
+  report:
+    commits:
+    - hash: 4c493fa15
+      what: DEV-1153 check-lock watchdog (with pending .tasks edits amended)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/47953254809 on 8a4a7c5134b5
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+- date: 2026-12-08T01:20:59.909913+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: 4c493fa1573d46f503ea2231dcabf3a1982074d8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41dcc560ce2df2768f80ba2b94ea9823d9498fb06f333963f801b52916800977
+releases:
+- 26
 description: |-
   Found: STD-729 (standards), 2026-12-07 21:56 UTC. `lotar agent check-lock -- git -C quarter-inch-studio push` (QIS-306 merge, pid 79290) held the machine's check lock 59 min; its pre-push gate (scripts/gate.ts) ran the qis-ops vitest with 13 workerd children, which made almost no progress from 21:43 (0.14 s CPU in 20 s, load 136, CPU 60% idle, mds and backupd busy: an I/O stall). 36 merge jobs (STD-557 onward) waited in the queue meanwhile. The queue already names the holder (DEV-1076); nothing limits how long it holds.
 
@@ -95,6 +133,7 @@ description: |-
   Check: `lotar agent queue` shows no merge waiting over the limit behind one holder; STD-729 closes when this ships.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: standards:STD-729
 history:
@@ -156,3 +195,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1161"]}'
+- at: 2026-12-08T01:04:12.823045+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1160"]}'
+- at: 2026-12-08T01:04:44.352591+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-08T01:20:52.196602+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T01:21:07.583838+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T01:21:22.891798+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done

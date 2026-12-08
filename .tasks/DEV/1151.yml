@@ -1,15 +1,15 @@
 title: 'Performance Budgets red: perf-runner doesn''t expect the automation_run_x600 budget'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T21:44:50.812683+00:00
-modified: 2026-12-08T00:54:13.661107+00:00
+modified: 2026-12-08T01:05:17.052628+00:00
 relationships:
   related:
   - DEV-400
   - DEV-1145
+  - DEV-1155
 comments:
 - date: 2026-12-07T23:31:50.199369+00:00
   author: claude
@@ -105,13 +105,24 @@ comments:
     - command: gh workflow run performance.yml (health check)
       result: passed
       reason: https://github.com/localtaskrepo/lotar/actions/runs/47957065677 on 3747be265
+- date: 2026-12-08T01:03:37.204131+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: 3747be2655881617f89981311d2fcc36274fbd34
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf98b538f745adf6b43c4b126d77098f6a4940e28c6cc51392a51d3b364dec5a
+releases:
+- 26
 description: 'Found: the weekly performance.yml run 47905065082 on main (33506aa8b, 2026-12-07) fails with exit 3: all 19 tests pass and every budget is OK, but scripts/perf-runner.mjs reports ''unexpected budget label automation_run_x600'' (added by DEV-400 df85817c in performance_test, never added to perf-runner''s EXPECTED_BUDGETS). Check: gh run list -R localtaskrepo/lotar -b main -w performance.yml. Done when: automation_run_x600 is in the expected set and a workflow_dispatch run of performance.yml is green.'
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: ci-red:.github/workflows/performance.yml
 history:
@@ -180,3 +191,30 @@ history:
   - field: tags
     old: health, small-diff
     new: health, small-diff, live-pending
+- at: 2026-12-08T01:03:21.616095+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T01:03:56.459475+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T01:04:13.918082+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T01:05:13.420154+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T01:05:17.052628+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff

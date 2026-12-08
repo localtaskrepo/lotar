@@ -1,0 +1,27 @@
+title: 'Automation: one unknown key in an automation file switches off every rule in it, with only a warning'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T02:05:44.167304+00:00
+modified: 2026-12-08T02:05:45.694252+00:00
+relationships:
+  related:
+  - DEV-993
+description: |-
+  Found by STD-739 (regression check of last week's changes).
+
+  - Before 927e05f74 (DEV-993, v0.16.5): unknown keys were ignored; a rule with an extra key such as `description:` still ran.
+  - Now: `deny_unknown_fields` on the rule types (`crates/lotar-agent/src/automation/types.rs:26`, `:86`, `:259-423`) also applies at runtime (`crates/lotar-agent/src/automation/persistence.rs:87`), so the whole file fails to parse and no rule in it runs. `lotar add` prints only "Automation rules for T-7 failed: ... unknown field `description`" and exits 0 (`crates/lotar-lib/src/cli/handlers/mod.rs:547`).
+  - DEV-993 asked only for `config validate` to report such keys.
+  - Confirmed with the current binary in a scratch workspace: with `description:` T-7 got no tag; without it T-8 got tag `auto`. `config validate` on the owner's repos finds no such file today.
+  - Fix options: skip only the bad rule, or keep runtime lenient and leave strictness to `config validate`.
+tags:
+- regression
+history:
+- at: 2026-12-08T02:05:45.694252+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
