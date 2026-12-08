@@ -9,6 +9,24 @@
 # (2026-11-14, STD-124).
 automation:
   rules:
+    # Done waits for the work on main and its live step, on every path (CLI, web UI, an agent job's end status): lotar
+    # DEV-955, docs/help/automation.md "Refusing a change" (STD-593). scripts/live.ts drops live-pending before its Done.
+    - name: "Work on main first"
+      when:
+        all:
+          - status: Done
+          - work: { landed: false }
+      on:
+        updating:
+          refuse: "${{ticket.id}}'s work isn't on main yet: merge it first."
+    - name: "Live step first"
+      when:
+        all:
+          - status: Done
+          - current: { tags: { any: [live-pending] } }
+      on:
+        updating:
+          refuse: "${{ticket.id}} waits for its live step."
     # A health ticket filed Blocked waits for its due date or prerequisites ("Prerequisites done"): STD-449, a Check on
     # follow-up tagged health, started a week early.
     - name: "Health: start the fix agent"
@@ -272,12 +290,32 @@ automation:
           run: &review-author 'node "$HOME/Development/standards/scripts/repos.ts" --review-author ${{agent.profile}} ${{agent.provider}}'
         job_completed:
           run: *review-author
+    # A fix job that committed nothing (no agent/<ID> commits or hand-off commits beyond main) goes Done here instead
+    # of to a review and a merge that fails with "no commit named after <ID>": the job wrapper's "Finished: leave
+    # status and assignee" beat the fix prompt's step 5 four times (STD-699). The review rules below skip such work;
+    # when git fails, work matches neither, and the review runs as before. A hand-back still replaces this status.
+    - name: "Fix done without commits: Done"
+      when:
+        all:
+          - any:
+              - assignee: "@fix"
+              - assignee: "@fix-light"
+              - assignee: "@fix-fable"
+              - assignee: "@fix-retry"
+          - not: { tags: { any: [waits] } }
+          - work: { landed: true }
+      on:
+        job_completed:
+          set:
+            status: Done
+            assignee: ""
     # A fix job's work goes to an agent reviewer before the merge (owner 2026-11-12, STD-59: "Yes, I agree with your
     # recommendations", docs/decisions/2026-11-12-qa-step.md): a new headless session, the cheap model after @fix-light
     # (STD-124). Not the ticket's model fields: they pick the fix agent's model. Work that commits only .tasks passes at
     # once. A fix agent that hands the ticket back (HelpNeeded) sets status and assignee itself, which replaces these,
     # so no review starts; one that waits for another ticket tags it waits (below). So does one that commits nothing:
-    # it sets Done (or WontDo) and clears the assignee (owner 2026-11-13, STD-87, docs/decisions/2026-11-13-no-change-closes.md).
+    # it sets Done (or WontDo) and clears the assignee (owner 2026-11-13, STD-87, docs/decisions/2026-11-13-no-change-closes.md),
+    # or the rule above does.
     # UI work (tag ui, or a diff that changes pages, components or styles) also gets the ui-review step with screenshots
     # (owner 2026-11-13, STD-97, docs/decisions/2026-11-13-agent-roles.md). lotar's conditions match ticket fields, not
     # changed files, so the review prompt checks both instead of a rule per tag.
@@ -290,6 +328,7 @@ automation:
               - assignee: "@fix-fable"
           - not: { tags: { any: [waits, small-diff] } }
           - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
+          - not: { work: { landed: true } }
       on:
         job_completed:
           set:
@@ -355,6 +394,7 @@ automation:
           - assignee: "@fix-retry"
           - not: { tags: { any: [waits, small-diff] } }
           - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
+          - not: { work: { landed: true } }
       on:
         job_completed:
           set:
@@ -376,6 +416,7 @@ automation:
                   - tags: { any: [small-diff] }
           - not: { tags: { any: [waits] } }
           - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
+          - not: { work: { landed: true } }
       on:
         job_completed:
           set:
@@ -536,6 +577,7 @@ automation:
               - assignee: "@fix-retry"
           - tags: { any: [docs-only] }
           - not: { tags: { any: [waits, review-returned] } }
+          - not: { work: { landed: true } }
       on:
         job_completed:
           set:
@@ -676,7 +718,7 @@ automation:
     # A failed review job (a crash) doesn't merge: until 2026-11-15 it merged without a review, and FND-3, STD-128 and
     # LOCA-326 reached main unreviewed (owner 2026-11-15, STD-133: "no merges without review"). It waits for mallox. A
     # review that tagged review-blocked and then failed goes the blocked way below (STD-139). A usage limit (Codex on
-    # 2026-11-15) no longer fails a job: it pauses ("Job paused: comment once" below).
+    # 2026-11-15) no longer fails a job: it pauses ("Job paused: note once" below).
     - name: "Review failed: hand to mallox"
       when:
         all:
@@ -723,8 +765,9 @@ automation:
             assignee: "@fix"
           add: &returned
             tags: [review-returned]
+          # review-start-retried too: the next review round gets its own retry of a session that didn't start (STD-634).
           remove: &unblocked
-            tags: [review-blocked, review-passed, review-no-verdict]
+            tags: [review-blocked, review-passed, review-no-verdict, review-start-retried]
           agent: &rework
             # The continued thread keeps its model; these pick the model of a new one when that thread is gone.
             session: continue
@@ -957,7 +1000,7 @@ automation:
     # A failed fix job goes to @fix-retry once before it waits for mallox (owner 2026-11-12, STD-55): STD-18's job
     # failed only because the agent ended its turn while the commit hook ran. The retry keeps the branch. Tag
     # fix-retried sends a second failure to mallox. A rate or usage
-    # limit doesn't get here: the job pauses and reruns on its own profile after the reset ("Job paused: comment once"),
+    # limit doesn't get here: the job pauses and reruns on its own profile after the reset ("Job paused: note once"),
     # so no retry hits the limit again (owner 2026-11-16, INBOX-379: "don't retry a job that failed on a rate limit").
     # A job whose agent asked mallox ends with him: his hand-back replaces set.assignee, so no retry starts, and the run
     # leaves no retry comment over his question and takes the tag off again (repos.ts --asked, STD-320).
@@ -1313,15 +1356,16 @@ automation:
     # A job that stops on its provider's usage or rate limit, or on a paused queue (commit signing, a full disk, a login), pauses
     # instead of failing (lotar DEV-584; t3 jobs since 0.15.6): no job_failed rule runs, the ticket keeps its status and
     # assignee, and the job reruns on the same profile once the limit resets or the pause ends. So nobody is asked; one
-    # comment says so (STD-246). Tag job-paused keeps a pause that repeats, or a later job's, quiet until the ticket is done.
-    - name: "Job paused: comment once"
+    # note in the ticket's event log says so, outside git and on the Timeline (lotar DEV-1027, 0.16.9; STD-246, STD-557).
+    # Tag job-paused keeps a pause that repeats, or a later job's, quiet until the ticket is done.
+    - name: "Job paused: note once"
       when:
         not: { tags: { any: [job-paused] } }
       on:
         job_paused:
           add:
             tags: [job-paused]
-          comment: >-
+          note: >-
             Paused, not failed: the job ${{agent.job_id}} (${{agent.profile}}) stopped on a usage limit or a paused
             queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in
             (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes,
@@ -1772,8 +1816,9 @@ automation:
     # a rule or lotar sets fire no rule (rules that hand a ticket to mallox, a T3 thread waiting for an answer, Blocked
     # on open prerequisites): a Rust repo sets `agent.worktree.waiting_run: [cargo, clean, --workspace]` in its project
     # config for those (lotar DEV-712, owner 2026-11-18, INBOX-550). The fix, review and merge steps keep their build
-    # output: the next step reuses it. lotar runs nothing while a job runs for the ticket, and nothing in a worktree
-    # without a Cargo.toml (`--if-exists`, lotar DEV-1047). With an older lotar the command fails and the rule ignores it.
+    # output: the next step reuses it. lotar runs nothing while a job runs for the ticket. A worktree without a
+    # Cargo.toml (a non-Rust repo) is skipped by --if-exists (lotar DEV-1047); with a lotar before it the command fails
+    # and the rule ignores it.
     - name: "Waiting: drop the workspace build output"
       when:
         any:
