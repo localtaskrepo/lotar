@@ -4215,3 +4215,57 @@ fn the_instance_worker_runs_the_queue_of_another_served_folder() {
     assert_eq!(jobs.len(), 1, "{jobs:?}");
     assert!(AgentQueueService::list_pending(&second).expect("pending").is_empty());
 }
+
+/// DEV-1163: a worker of the instance's folder that started before the
+/// instance recorded its folders runs an entry queued afterwards in another
+/// served folder, also when its own queue is empty by then.
+#[cfg(unix)]
+#[test]
+fn a_worker_started_before_the_instance_runs_a_served_folder_queued_later() {
+    let _guard = lock_agent_tests();
+    enable_server_mode();
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let _queue = common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let gate = root.join("gate");
+    let waits = write_stub_agent_script(root, "waits.sh", &format!("#!/bin/sh\nwhile [ ! -f \"{}\" ]; do sleep 0.05; done\nexit 0\n", gate.display()));
+    fixtures.create_config_in_dir(
+        &fixtures.tasks_root,
+        &format!("default:\n  project: ONE\nagents:\n  waits:\n    runner: command\n    command: \"{}\"\n", waits.display()),
+    );
+    let second = root.join("second/.tasks");
+    fs::create_dir_all(&second).expect("second folder");
+    let script = write_stub_agent_script(root, "cmd-runner.sh", "#!/bin/sh\necho 'ran in the second folder'\nexit 0\n");
+    fs::write(
+        second.join("config.yml"),
+        format!("default:\n  project: TWO\nagents:\n  lint-cmd:\n    runner: command\n    command: \"{}\"\n", script.display()),
+    )
+    .expect("second config");
+    let own = TaskService::create(
+        &mut lotar::Storage::new(&fixtures.tasks_root),
+        TaskCreate { title: "Keeps the worker busy".to_string(), project: Some("ONE".to_string()), ..Default::default() },
+    )
+    .expect("create own task");
+    let later = TaskService::create(
+        &mut lotar::Storage::new(&second),
+        TaskCreate { title: "Queued in the second folder".to_string(), project: Some("TWO".to_string()), ..Default::default() },
+    )
+    .expect("create task");
+    let req = AgentJobCreateRequest { ticket_id: own.id.clone(), prompt: "wait".to_string(), agent: Some("waits".to_string()), ..Default::default() };
+    AgentQueueService::enqueue(&fixtures.tasks_root, req).expect("enqueue own");
+
+    let tasks_root = fixtures.tasks_root.clone();
+    let worker = std::thread::spawn(move || AgentQueueService::run_worker(&tasks_root));
+    let running = wait_for_ticket_jobs(&own.id, 10_000, |jobs| jobs.iter().any(|job| job.status == "running"));
+    assert!(running.iter().any(|job| job.status == "running"), "{running:?}");
+    lotar::services::instance::record_instance(&[fixtures.tasks_root.clone(), second.clone()], None).expect("record the instance");
+    let req = AgentJobCreateRequest { ticket_id: later.id.clone(), prompt: "lint".to_string(), agent: Some("lint-cmd".to_string()), ..Default::default() };
+    AgentQueueService::enqueue(&second, req).expect("enqueue");
+    fs::write(&gate, "open").expect("open the gate");
+
+    worker.join().expect("worker thread").expect("run worker");
+    let jobs = wait_for_completed_jobs(&later.id, 1, 10_000);
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    assert!(AgentQueueService::list_pending(&second).expect("pending").is_empty());
+}

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T02:05:44.167304+00:00
-modified: 2026-12-09T07:41:32.175952+00:00
+modified: 2026-12-09T07:51:37.319762+00:00
 relationships:
   related:
   - DEV-993
@@ -169,6 +169,29 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1165` onto `main` conflicts in `.tasks/DEV/1031.yml`, `.tasks/DEV/1096.yml`, `.tasks/DEV/1145.yml`, `.tasks/DEV/1155.yml`, `.tasks/DEV/1158.yml`, `.tasks/DEV/1160.yml`, `.tasks/DEV/1161.yml`, `.tasks/DEV/1162.yml`, `.tasks/DEV/1163.yml`, `.tasks/DEV/1164.yml`, `.tasks/DEV/1165.yml`, `view/__tests__/App.spec.ts`; lotar aborted the rebase, `agent/DEV-1165` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T07:51:29.524408+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is at `494647d4b`.
+
+    - Conflicts came from the branch's stale copy of DEV-1160 (`89e6f6847`). Its code is the same as `810b3c921`, which is already on main (same patch-id for `view/`). `git rebase --onto main 89e6f6847` dropped it; the DEV-1165 commit rebased cleanly to `7ba6196d7`.
+    - `npm ci` passed. CI ran on `merge/DEV-1165` at `7ba6196d7`: every job passed ([run](https://github.com/localtaskrepo/lotar/actions/runs/48254214600)). The branch is deleted.
+    - Fast-forwarded main. The pending `.tasks` changes were amended in, giving `494647d4b`, then pushed (`9d154e5b7..494647d4b`).
+    - No rules or config changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 494647d4b
+      what: DEV-1165 skip only the rule with an unknown key (rebased; pending .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48254214600 on 7ba6196d7
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48254214600 on 7ba6196d7
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48254214600 on 7ba6196d7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0632e87cd369c1f923d318e0cbdfbb4dcd8299abf2dd393aa0a7375080b1a92e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb0a01970637b8f4a03fe40acb1aafdce10739a07e826aee25e2e2213ffe8054
@@ -195,7 +218,7 @@ description: |-
   - [ ] Tests cover a file with one good and one bad rule, a stray key beside `rules:`, and validate staying strict.
 tags:
 - regression
-- review-returned
+- live-pending
 history:
 - at: 2026-12-08T02:05:45.694252+00:00
   actor: claude
@@ -339,3 +362,9 @@ history:
   - field: tags
     old: regression, review-returned, review-passed
     new: regression, review-returned
+- at: 2026-12-09T07:51:37.319762+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: regression, review-returned
+    new: regression, live-pending

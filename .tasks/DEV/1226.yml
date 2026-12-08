@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T13:46:40.011294+00:00
-modified: 2026-12-09T07:41:43.266915+00:00
+modified: 2026-12-09T07:51:37.456720+00:00
 relationships:
   related:
   - DEV-1187
@@ -60,7 +60,13 @@ description: |-
   - The shared `sccache` server stays in the process group of the build that started it: on 2026-12-08 server pid 36659 (up 2 h 45 min) had pgid 36658, a group whose leader was gone, and served every rustc on the machine. A merge check or runner whose build started it would kill it under every other job's build (`sccache` connection refused).
 
   ## Done when
-  - Decided by the owner (question below), then implemented with a test.
+  Owner 2026-12-08 (INBOX-3102): "sweep-skip (Sweep the group after 5 s, sparing sccache servers)".
+  - [ ] A `command` runner that exits by itself: what still runs in its process group 5 s after the exit gets SIGTERM, then SIGKILL after 5 s more (`sleep 600 & exit 0` leaves nothing).
+  - [ ] A merge check that exits by itself: the same, also for a server whose output goes elsewhere (`server > log 2>&1 &`).
+  - [ ] An `sccache` process in the group (by name or argv[0]) and everything below it (the compilers it runs for other jobs) stay.
+  - [ ] A cancelled or stalled job keeps DEV-1187 `terminate_child` (unchanged). A process the command moved to its own group (`setsid`) is not found after the exit and keeps running.
+  - [ ] Without a process list (sysinfo fails) nothing is swept. Windows: unchanged.
+  - [ ] Tests: `sweep_leftovers_stops_what_a_runner_left_but_spares_sccache`, `a_merge_check_that_leaves_a_server_writing_elsewhere_stops_it`; `docs/help/agent.md` says so.
 tags:
 - backend
 - agent
@@ -109,3 +115,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6f8b6b70083aad76345f6ff216c7e51832fc848aefe74d3d10b0758ce56fab1
+- at: 2026-12-09T07:51:37.456720+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines

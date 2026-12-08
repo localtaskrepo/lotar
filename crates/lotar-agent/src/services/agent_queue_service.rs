@@ -1428,10 +1428,11 @@ impl AgentQueueService {
         // A `lotar serve` instance's folders share this one worker, its own
         // folder's lock first: who holds that runs them all (DEV-1145).
         let folders = crate::services::instance::worker_folders(tasks_dir);
-        let Some(first) = try_worker_lock(&folders[0])? else {
+        let own = folders[0].clone();
+        let Some(first) = try_worker_lock(&own)? else {
             return Ok(false);
         };
-        let mut held = vec![(folders[0].clone(), first)];
+        let mut held = vec![(own.clone(), first)];
         // The worker an exiting one started for an unreadable queue is its
         // one retry: it starts no further worker (DEV-1186).
         let retry_of_unreadable = folders.iter().any(|folder| pending_count(folder).is_err());
@@ -1463,9 +1464,12 @@ impl AgentQueueService {
                 let upgraded = upgraded.load(Ordering::SeqCst);
                 if upgraded && !handed_off {
                     handed_off = true;
-                    hand_off_queue(&folders[0], std::mem::take(&mut held));
+                    hand_off_queue(&own, std::mem::take(&mut held));
                 }
                 if !upgraded {
+                    // An instance that started serving this folder after
+                    // this worker did joins its folders to it (DEV-1163).
+                    join_new_folders(&own, &held, &mut waiting);
                     take_free_locks(&mut held, &mut waiting);
                 }
                 for (folder, _) in &held {
@@ -1513,6 +1517,7 @@ impl AgentQueueService {
         }
         // A worker that handed the queue on leaves the taken entries to the
         // next one: they may be that worker's, mid-start.
+        let mut ran: Vec<PathBuf> = held.iter().map(|(folder, _)| folder.clone()).collect();
         for (folder, lock) in held {
             // Entries a failed queue write left taken go back for the next worker.
             let _ = restore_taken(&folder);
@@ -1524,10 +1529,13 @@ impl AgentQueueService {
         // unreadable queue may hold entries: the next worker tries it again
         // after a wait, once (DEV-1186). Not after its own other failures: the
         // next worker would fail alike, at once, again and again (DEV-1074);
-        // an enqueue or `agent queue resume` starts it.
-        let unreadable = folders.iter().any(|folder| pending_count(folder).is_err());
-        if (result.is_ok() || unreadable) && starts_next_worker(&folders, retry_of_unreadable, UNREADABLE_QUEUE_BACKOFF) {
-            let _ = Self::ensure_worker(&folders[0]);
+        // an enqueue or `agent queue resume` starts it. The instance's folders
+        // as they are now count too: one may have joined since (DEV-1163).
+        ran.extend(folders);
+        ran.extend(crate::services::instance::worker_folders(&own));
+        let unreadable = ran.iter().any(|folder| pending_count(folder).is_err());
+        if (result.is_ok() || unreadable) && starts_next_worker(&ran, retry_of_unreadable, UNREADABLE_QUEUE_BACKOFF) {
+            let _ = Self::ensure_worker(&own);
         }
         match result? {
             Some(err) => Err(err),
@@ -1817,6 +1825,17 @@ fn try_worker_lock(tasks_dir: &Path) -> LoTaRResult<Option<std::fs::File>> {
         return Ok(None);
     }
     Ok(Some(file))
+}
+
+/// Add to `waiting` the folders an instance serves with `own` now that this
+/// worker neither holds nor waits for (DEV-1163).
+fn join_new_folders(own: &Path, held: &[(PathBuf, std::fs::File)], waiting: &mut Vec<PathBuf>) {
+    let known: HashSet<PathBuf> = held.iter().map(|(folder, _)| folder).chain(waiting.iter()).map(|folder| canonical_tasks_dir(folder)).collect();
+    for folder in crate::services::instance::worker_folders(own) {
+        if !known.contains(&canonical_tasks_dir(&folder)) {
+            waiting.push(folder);
+        }
+    }
 }
 
 /// Take the locks of the `waiting` folders no other worker holds now.
