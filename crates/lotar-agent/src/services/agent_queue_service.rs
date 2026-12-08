@@ -1405,6 +1405,9 @@ impl AgentQueueService {
             return Ok(false);
         };
         let mut held = vec![(folders[0].clone(), first)];
+        // The worker an exiting one started for an unreadable queue is its
+        // one retry: it starts no further worker (DEV-1186).
+        let retry_of_unreadable = folders.iter().any(|folder| pending_count(folder).is_err());
         // A folder's own worker, started before its instance, runs its queue
         // until it exits; this worker takes the folder over then.
         let mut waiting: Vec<PathBuf> = folders[1..].to_vec();
@@ -1478,8 +1481,10 @@ impl AgentQueueService {
             // spawned no worker; start the next one now (DEV-279).
             let _ = lock.unlock();
         }
-        // Also when the worker it handed the queue to did not start.
-        if folders.iter().any(|folder| pending_count(folder).unwrap_or(0) > 0) {
+        // Also when the worker it handed the queue to did not start. An
+        // unreadable queue may hold entries: the next worker tries it again
+        // after a wait, once (DEV-1186).
+        if starts_next_worker(&folders, retry_of_unreadable, UNREADABLE_QUEUE_BACKOFF) {
             let _ = Self::ensure_worker(&folders[0]);
         }
         result.map(|()| true)
@@ -2555,6 +2560,39 @@ fn next_try_at() -> String {
     next_try_at_from(jiff::Timestamp::now())
 }
 
+/// How long an exiting worker waits for an unreadable queue to read again
+/// before it starts the next worker, which waits as long when it still can't.
+const UNREADABLE_QUEUE_BACKOFF: [Duration; 4] = [Duration::from_secs(1), Duration::from_secs(4), Duration::from_secs(10), Duration::from_secs(15)];
+
+/// Whether the queue holds entries; a queue that stays unreadable through
+/// `backoff` counts as holding some.
+fn may_have_pending(tasks_dir: &Path, backoff: impl IntoIterator<Item = Duration>) -> bool {
+    let mut waits = backoff.into_iter();
+    loop {
+        match pending_count(tasks_dir) {
+            Ok(count) => return count > 0,
+            Err(err) => match waits.next() {
+                Some(wait) => {
+                    eprintln!("lotar agent worker: {err}");
+                    thread::sleep(wait);
+                }
+                None => return true,
+            },
+        }
+    }
+}
+
+/// Whether an exiting worker starts the next: entries wait, or a queue stays
+/// unreadable through `backoff`, unless this worker already is the retry
+/// for an unreadable queue (DEV-1186).
+fn starts_next_worker(folders: &[PathBuf], retry_of_unreadable: bool, backoff: [Duration; 4]) -> bool {
+    if retry_of_unreadable {
+        folders.iter().any(|folder| pending_count(folder).is_ok_and(|count| count > 0))
+    } else {
+        folders.iter().any(|folder| may_have_pending(folder, backoff))
+    }
+}
+
 fn pending_count(tasks_dir: &Path) -> LoTaRResult<usize> {
     Ok(read_queue(tasks_dir)?.map_or(0, |state| state.pending.len()))
 }
@@ -2604,7 +2642,29 @@ fn load_state(file: &mut File, tasks_dir: &Path) -> LoTaRResult<AgentQueueState>
     file.seek(SeekFrom::Start(0)).map_err(LoTaRError::IoError)?;
     let mut buf = String::new();
     file.read_to_string(&mut buf).map_err(LoTaRError::IoError)?;
-    let mut state = if buf.trim().is_empty() {
+    let queue_path = queue_file_path(tasks_dir);
+    let parsed = if buf.trim().is_empty() { None } else { Some(serde_json::from_str::<AgentQueueState>(&buf)) };
+    // A write cut short leaves the queue empty or cut mid-entry: the copy
+    // written before it holds the whole queue (DEV-1186).
+    let parsed = match parsed {
+        Some(Ok(state)) => Some(state),
+        cut => match read_backup(&queue_path) {
+            Some(state) => Some(state),
+            None => match cut {
+                Some(Err(err)) => {
+                    return Err(LoTaRError::SerializationError(format!(
+                        "the agent queue {} is unreadable ({err}) and has no readable copy {}; remove both to start an empty queue",
+                        queue_path.display(),
+                        backup_path(&queue_path).display()
+                    )));
+                }
+                _ => None,
+            },
+        },
+    };
+    let mut state = if let Some(state) = parsed {
+        state
+    } else {
         AgentQueueState {
             version: QUEUE_VERSION,
             tasks_dir: canonical_tasks_dir(tasks_dir).to_string_lossy().to_string(),
@@ -2615,13 +2675,11 @@ fn load_state(file: &mut File, tasks_dir: &Path) -> LoTaRResult<AgentQueueState>
             pause: None,
             parked: Vec::new(),
         }
-    } else {
-        serde_json::from_str(&buf).map_err(|e| LoTaRError::SerializationError(e.to_string()))?
     };
     if let Some(pause) = state.pause.take() {
         state.pauses.insert(0, pause);
     }
-    if let Some(sidecar) = read_sidecar(&queue_file_path(tasks_dir))? {
+    if let Some(sidecar) = read_sidecar(&queue_path)? {
         let sidecar = serde_json::from_slice(&sidecar).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
         let holds = match sidecar {
             QueueSidecar::Holds(holds) => holds,
@@ -2692,11 +2750,26 @@ fn save_state(file: &mut File, state: &AgentQueueState, queue_path: &Path) -> Lo
     state.pauses.retain(|pause| pause.reason != PauseReason::Usage);
     state.updated_at = time::now_rfc3339();
     let payload = serde_json::to_string_pretty(&state).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
+    // The queue is rewritten in place: its lock is on this file, which older
+    // builds lock too, so a rename would split the lock. The whole new queue
+    // goes to the copy first, which a load reads when this write is cut short
+    // (DEV-1186).
+    crate::storage::safety::atomic_write_bytes(&backup_path(queue_path), payload.as_bytes()).map_err(LoTaRError::IoError)?;
     file.set_len(0).map_err(LoTaRError::IoError)?;
     file.seek(SeekFrom::Start(0)).map_err(LoTaRError::IoError)?;
     file.write_all(payload.as_bytes()).map_err(LoTaRError::IoError)?;
-    file.flush().map_err(LoTaRError::IoError)?;
+    file.sync_data().map_err(LoTaRError::IoError)?;
     Ok(())
+}
+
+/// The last whole queue `save_state` wrote, beside the queue.
+fn backup_path(queue_path: &Path) -> PathBuf {
+    queue_path.with_extension("json.bak")
+}
+
+fn read_backup(queue_path: &Path) -> Option<AgentQueueState> {
+    let bytes = std::fs::read(backup_path(queue_path)).ok()?;
+    serde_json::from_slice(&bytes).ok()
 }
 
 /// The session of the agent whose lotar call starts a worker: its thread, its
@@ -5765,5 +5838,62 @@ mod tests {
             AgentJobService::queue_route(&tasks_dir, &legacy, &[], false, FallbackKeptOff::None, None, None).scope.function.as_deref(),
             Some("research")
         );
+    }
+
+    fn dev1186_queue(dir: &tempfile::TempDir) -> (EnvGuard, EnvGuard, PathBuf) {
+        let queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        let request =
+            |ticket: &str| AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "p".into(), runner: Some("command".into()), ..Default::default() };
+        assert!(AgentQueueService::enqueue(&tasks_dir, request("TEST-1")).unwrap());
+        assert!(AgentQueueService::enqueue(&tasks_dir, request("TEST-2")).unwrap());
+        (queue, worker, tasks_dir)
+    }
+
+    fn dev1186_pending(tasks_dir: &Path) -> Vec<String> {
+        AgentQueueService::list_pending(tasks_dir).unwrap().into_iter().map(|entry| entry.ticket_id).collect()
+    }
+
+    #[test]
+    fn dev1186_a_queue_cut_mid_entry_loads_its_last_whole_copy() {
+        let dir = tempdir().unwrap();
+        let (_queue, _worker, tasks_dir) = dev1186_queue(&dir);
+        let path = queue_file_path(&tasks_dir);
+        let whole = std::fs::read(&path).unwrap();
+        std::fs::write(&path, &whole[..whole.len() / 2]).unwrap();
+
+        assert_eq!(dev1186_pending(&tasks_dir), ["TEST-1", "TEST-2"]);
+        // The next write repairs the queue itself.
+        assert!(AgentQueueService::remove(&tasks_dir, "TEST-1").unwrap());
+        let repaired: AgentQueueState = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(repaired.pending.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2"]);
+    }
+
+    #[test]
+    fn dev1186_a_queue_emptied_by_a_cut_write_keeps_its_entries() {
+        let dir = tempdir().unwrap();
+        let (_queue, _worker, tasks_dir) = dev1186_queue(&dir);
+        std::fs::write(queue_file_path(&tasks_dir), "").unwrap();
+
+        assert_eq!(dev1186_pending(&tasks_dir), ["TEST-1", "TEST-2"]);
+        assert!(may_have_pending(&tasks_dir, []));
+    }
+
+    #[test]
+    fn dev1186_an_unreadable_queue_names_its_files_and_counts_as_pending() {
+        let dir = tempdir().unwrap();
+        let (_queue, _worker, tasks_dir) = dev1186_queue(&dir);
+        let path = queue_file_path(&tasks_dir);
+        std::fs::write(&path, "{\"version\":").unwrap();
+        std::fs::write(backup_path(&path), "{").unwrap();
+
+        let err = AgentQueueService::list_pending(&tasks_dir).unwrap_err().to_string();
+        assert!(err.contains(&path.display().to_string()) && err.contains(&backup_path(&path).display().to_string()), "{err}");
+        assert!(may_have_pending(&tasks_dir, []), "an exiting worker starts the next one");
+        let folders = [tasks_dir.clone()];
+        assert!(starts_next_worker(&folders, false, [Duration::ZERO; 4]), "the first worker's exit retries");
+        assert!(!starts_next_worker(&folders, true, [Duration::ZERO; 4]), "the retry starts no further worker");
+        assert!(AgentQueueService::flush(&tasks_dir).is_err(), "nothing overwrites a queue it can't read");
     }
 }

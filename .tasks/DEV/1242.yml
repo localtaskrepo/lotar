@@ -1,0 +1,27 @@
+title: 'Load supervisor allowance is per worker folder: 7 repo workers on this Mac each add a job a minute'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T23:19:49.709977+00:00
+modified: 2026-12-08T23:19:52.648953+00:00
+relationships:
+  related:
+  - DEV-1233
+description: 'Found in the review of DEV-1233 (2026-12-08). `crates/lotar-agent/src/services/load_supervisor.rs` `state_path` keys the allowance by `instance::worker_folder`, and `job_slots_for` counts only that folder''s jobs. This Mac runs one `lotar agent worker` or `lotar serve` per repo (standards, lotar, local, quarter-inch-studio, gairola, staff, foundera: `ps` shows 7+). After a restart each starts 1 job in the first minute and adds one a minute, so the Mac goes up by about 7 jobs a minute, not 1. The load the supervisor reads is the whole Mac''s. Check: `ps -axo command | grep ''bin/lotar''` and the `load-supervisor-*.json` files in the queue dir. Done when the allowance and its running count cover every lotar job on the Mac (one state file for the queue dir, jobs counted from all folders'' records), with a test where two folders'' queues share one allowance.'
+tags:
+- health
+custom_fields:
+  finding: review:DEV-1233-per-folder-allowance
+history:
+- at: 2026-12-08T23:19:51.460341+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1233"]}'
+- at: 2026-12-08T23:19:52.648953+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -337,6 +337,9 @@ impl CommandHandler for ServeHandler {
                 std::thread::sleep(std::time::Duration::from_secs(30));
                 for tasks_dir in &watched {
                     crate::services::agent_job_service::AgentJobService::recover_orphaned_jobs(tasks_dir);
+                    // A worker that died leaves its entries waiting: the next
+                    // one starts them (DEV-1186).
+                    let _ = crate::services::agent_queue_service::AgentQueueService::resume(tasks_dir);
                 }
             }
         });

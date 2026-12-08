@@ -4157,13 +4157,22 @@ fn a_held_back_job_is_dropped_when_its_ticket_is_closed() {
     let queue_file = fs::read_dir(queue_dir.join("agent-queue"))
         .expect("queue dir")
         .map(|entry| entry.expect("entry").path())
-        .find(|path| path.file_name().is_some_and(|name| name.to_string_lossy().starts_with("queue-")))
+        .find(|path| {
+            path.file_name()
+                .map(|name| name.to_string_lossy())
+                .is_some_and(|name| name.starts_with("queue-") && name.ends_with(".json") && !name.ends_with(".holds.json"))
+        })
         .expect("queue file");
+    // The queue and the copy a load falls back to (DEV-1186).
+    let backup = queue_file.with_extension("json.bak");
     let saved = fs::read(&queue_file).expect("read queue");
+    let saved_backup = fs::read(&backup).expect("read queue copy");
     fs::write(&queue_file, "not json").expect("break queue");
+    fs::write(&backup, "not json").expect("break queue copy");
     let events = lotar::api_events::subscribe();
     let updated = TaskService::update(&mut storage, &unreadable.id, TaskUpdate { status: Some("Done".into()), ..Default::default() });
     fs::write(&queue_file, saved).expect("restore queue");
+    fs::write(&backup, saved_backup).expect("restore queue copy");
     assert_eq!(updated.expect("the status change stands").status.as_str(), "Done");
     let failure =
         events.try_iter().find(|event| event.kind == "automation_failed" && event.data["id"] == unreadable.id.as_str()).expect("automation_failed event");

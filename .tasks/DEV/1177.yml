@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:22:55.157166+00:00
-modified: 2026-12-08T23:02:53.181574+00:00
+modified: 2026-12-08T23:21:40.347015+00:00
 relationships:
   blocks:
   - DEV-1171
@@ -129,6 +129,45 @@ comments:
     - The test is `a_failed_session_start_routes_reviews_to_the_usage_fallback`, and `an_agent_that_never_starts_its_session_fails_its_job` now asserts the hold. Without the fix it fails.
     - Reran: `npm ci` ok; `npm run lint` passed; nextest queue/job-service/provider_gate/fallback/never_starts filter: 328 passed; start-timeout tests: 24 passed.
     - Not blocking: jobs already waiting their Antigravity start turn still fail once with "held its start turn". Their retries then run on the fallback. `antigravity` and `antigravity-3p` are held separately. No tickets filed.
+- date: 2026-12-08T23:21:37.876090+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1177` is in `main`.
+
+    - Rebased `agent/DEV-1177` onto `main` (`e99610899140`): `ee1270b06b17`
+    - Waited 32 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `ee1270b06b17`: https://github.com/localtaskrepo/lotar/actions/runs/48178557344
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1177` onto `main` (`168d053992f7`): `6d77e83c1818`
+    - The CI run passed on `ee1270b06b17`, and the rebase onto `main` was clean: `6d77e83c1818` landed without a new run
+    - Fast-forwarded `main` to `6d77e83c1818`
+    - Amended the pending `.tasks` changes into the merged commit: `e34a24df3b67`
+    - Pushed 5 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[agent-start:no-fallback-after-failed-start]`
+  report:
+    commits:
+    - hash: 1ac8f0e7a
+      what: DEV-1188 A job's runner or a check-lock check keeps running when the lotar process that owns it dies or times out
+    - hash: 05d359c33
+      what: DEV-1199 Merge push hands off on any untracked file in the main checkout, and the unpushed commit then blocks every later merge's push
+    - hash: 31000bbd9
+      what: DEV-1227 Personal data in .tasks/DEV/997.yml
+    - hash: 168d05399
+      what: 'DEV-1221 sprint add: a leading sprint number or #N is read as a task once a task has that number'
+    - hash: e34a24df3
+      what: 'DEV-1177 A failed session start doesn''t move jobs to the profile''s usage_fallback: 119 Antigravity start failures in 10 hours, and each review asks the owner'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48178557344, on `ee1270b06b17` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48178557344, on `ee1270b06b17` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48178557344, on `ee1270b06b17` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28fb7c26cec942af162b0e81c570e8e42454d84a14495e40605dd8c1046a9e7e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A258578279f6480cb81856aff65ba8ecb71aa518d067e1fcff6a4928b723de033
@@ -146,6 +185,7 @@ description: |-
 tags:
 - health
 - agent-jobs
+- live-pending
 custom_fields:
   finding: agent-start:no-fallback-after-failed-start
 history:
@@ -266,3 +306,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1199"]}'
+- at: 2026-12-08T23:21:40.347015+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, live-pending
