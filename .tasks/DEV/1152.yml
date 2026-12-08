@@ -4,7 +4,7 @@ priority: High
 type: Chore
 reporter: claude
 created: 2026-12-07T21:49:05.333061+00:00
-modified: 2026-12-08T10:44:27.441783+00:00
+modified: 2026-12-08T19:24:57.998381+00:00
 relationships:
   blocks:
   - DEV-1154
@@ -134,6 +134,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58c6a031bd5f36897cfcc440e21ecf741940589de5dc2e37a591a847adf84c97
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28d4e9424831b883c4d5abbf687a4304a8e5c63466d5f67447af1d70d0536c45
+releases:
+- 26
 description: |-
   Owner 2026-12-07, picker "CI only (Recommended)": releases skip the full local quality gates for the version bump.
 
@@ -293,3 +295,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1225"]}'
+- at: 2026-12-08T19:24:57.998381+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#26'

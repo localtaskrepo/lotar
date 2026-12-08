@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-07T22:44:46.555711+00:00
-modified: 2026-12-08T00:24:17.938716+00:00
+modified: 2026-12-08T19:25:04.279164+00:00
 relationships:
   blocks:
   - DEV-1157
@@ -16,6 +16,7 @@ relationships:
   - DEV-1158
   - DEV-1142
   - DEV-1031
+  - DEV-1155
 comments:
 - date: 2026-12-07T23:12:16.049162+00:00
   author: claude
@@ -109,6 +110,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb04d494b586a528f67e23c490bec70bfa9075d71ad85310d8aa1124b830ee23
+releases:
+- 26
 description: |-
   Found (DEV-1132, v0.16.11, 2026-12-07): `.github/skills/release/SKILL.md` step 7 and docs/release-guide.md "Tickets waiting for a release" say closing the release ticket hands each Blocked dependent to @fix, "check that they were assigned". Both dependents, DEV-1018 and DEV-1131, were at Merging/@merge tagged `live-pending` (the "Merge agent lifecycle" rule's job_completed), so the "Prerequisites done: continue the waiting ticket" rule skips them (it excludes live-pending) and nothing went to @fix. standards' live.ts (repos.ts --live) closed both instead, about 20 minutes after the install, with "Verified on main and live for the applicable delivery steps."
 
@@ -216,3 +219,13 @@ history:
   - field: tags
     old: health, live-pending
     new: health
+- at: 2026-12-08T19:24:57.802597+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T19:25:04.279164+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'

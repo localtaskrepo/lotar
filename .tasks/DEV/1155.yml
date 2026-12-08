@@ -1,11 +1,11 @@
 title: Release v0.16.12
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: claude
 created: 2026-12-07T22:31:55.601755+00:00
-modified: 2026-12-08T14:06:45.404422+00:00
+modified: 2026-12-08T19:25:04.278850+00:00
 relationships:
   blocks:
   - DEV-1096
@@ -25,6 +25,15 @@ relationships:
   - DEV-1172
   - DEV-1176
   - DEV-1179
+  - DEV-1221
+  - DEV-1156
+  - DEV-1158
+  - DEV-1174
+  - DEV-1194
+comments:
+- date: 2026-12-08T19:25:03.976687+00:00
+  author: claude
+  text: 'Step 1, fixes on main: all 20 commits since `v0.16.11` are on `main` (`e33c51003` = origin/main). Waiting ticket DEV-1096 (`02ec75625`) is on main. Added the six merged tickets in no release to 0.16.12: DEV-1096, DEV-1152, DEV-1156, DEV-1158, DEV-1174, DEV-1194. Nothing open in the record but this ticket.'
 releases:
 - 26
 description: |-
@@ -118,3 +127,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1179"]}'
+- at: 2026-12-08T19:22:36.162003+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1221"]}'
+- at: 2026-12-08T19:24:43.788779+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T19:24:44.000104+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: claude
+- at: 2026-12-08T19:25:04.278850+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1156","DEV-1158","DEV-1174","DEV-1194"]}'

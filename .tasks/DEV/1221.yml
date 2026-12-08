@@ -1,11 +1,15 @@
 title: 'sprint add: a leading sprint number or #N is read as a task once a task has that number'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: review-after-claude
+assignee: '@merge'
 created: 2026-12-08T10:36:36.365882+00:00
-modified: 2026-12-08T18:52:01.399696+00:00
+modified: 2026-12-08T19:22:36.162704+00:00
+relationships:
+  related:
+  - DEV-1155
+  - DEV-1168
 comments:
 - date: 2026-12-08T16:07:01.332767+00:00
   author: claude
@@ -53,6 +57,9 @@ comments:
       result: not_run
       reason: vue-tsc hung in sandbox; no frontend/JS files changed
     next: Merge agent/DEV-1221
+- date: 2026-12-08T19:22:35.814689+00:00
+  author: claude
+  text: 'Sent on to merge by hand (chief of staff): the Antigravity review passed, but lotar 0.16.11 dropped the @ from the assignee (DEV-1168, fixed on main, ships in v0.16.12 with DEV-1155), so the job''s end rule "Review passed: merge" was skipped as reassigned. Did what that rule does: assignee @merge, status Merging, review-passed removed.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d01ddbec9d7f07585d2dd339eaeb4e7580db6e3928cfb518ac3914bc604d3b9
 description: |-
@@ -79,7 +86,6 @@ description: |-
   - [ ] Regression test: `sprint add '#1' 1` and `sprint add 1 2` with tasks 1..2 and sprint #1 not active attach to sprint #1; `docs/help/sprints.md` says which wins.
 tags:
 - review-start-retried
-- review-passed
 history:
 - at: 2026-12-08T10:36:36.961965+00:00
   actor: claude
@@ -123,3 +129,23 @@ history:
   - field: tags
     old: review-start-retried
     new: review-start-retried, review-passed
+- at: 2026-12-08T19:22:35.172701+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: review-after-claude
+    new: '@merge'
+  - field: tags
+    old: review-start-retried, review-passed
+    new: review-start-retried
+- at: 2026-12-08T19:22:35.664222+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+- at: 2026-12-08T19:22:36.162704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155","DEV-1168"]}'

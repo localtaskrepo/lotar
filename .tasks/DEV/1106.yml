@@ -4,12 +4,13 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-06T19:28:03.072113+00:00
-modified: 2026-12-06T23:51:54.561102+00:00
+modified: 2026-12-08T19:17:27.848387+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-59
   related:
   - DEV-872
+  - DEV-1231
 comments:
 - date: 2026-12-06T19:44:14.670797+00:00
   author: claude
@@ -234,3 +235,8 @@ history:
   - field: tags
     old: health, merge-retried
     new: health
+- at: 2026-12-08T19:17:27.848387+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1231"]}'

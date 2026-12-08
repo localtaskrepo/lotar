@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:19.186854+00:00
-modified: 2026-12-08T18:52:40.298518+00:00
+modified: 2026-12-08T19:25:04.280607+00:00
 relationships:
   related:
   - DEV-1175
@@ -14,6 +14,8 @@ relationships:
   - DEV-1188
   - DEV-1230
   - DEV-1187
+  - DEV-1199
+  - DEV-1155
 comments:
 - date: 2026-12-08T16:23:46.041900+00:00
   author: claude
@@ -76,8 +78,34 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48130689150'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T19:09:47.905387+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `e33c51003` on origin.
+
+    - LoTaR had already rebased, run CI (passed) and fast-forwarded `main`; I redid none of that.
+    - New `.tasks` edits had come in since LoTaR's amend: amended them into the merged commit (`36d5a80b2` → `e33c51003`), main checkout clean.
+    - The merge changed `.tasks/DEV/config.yml`: ran `lotar trust`, status says Trusted.
+    - `git push` (pre-push hook: fmt + clippy) finished this time: `e57cb44d6..e33c51003 main -> main`. LoTaR's attempt had timed out at 600 s, likely the clippy hook under load.
+    - Only unpushed commit was this ticket's; DEV-1199 (InProgress) has no commit on `main`.
+  report:
+    commits:
+    - hash: e33c51003
+      what: DEV-1194 owner_started on job records, liveness by pid + start time (with pending .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48130689150 on 48f601fb4
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48130689150 on 48f601fb4
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48130689150 on 48f601fb4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16bd8c0f4e8118e43c72dd6b935961ca6dfb84d86123e9964b4f007772fe427
+releases:
+- 26
 description: |-
   Found by the DEV-1175 review (two reviewers found it independently). Severity: high. Not verified by a run (read from the code).
 
@@ -104,6 +132,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-08T10:25:20.366091+00:00
   actor: claude
@@ -173,3 +202,24 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-08T19:10:00.364392+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1199"]}'
+- at: 2026-12-08T19:11:00.979057+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-08T19:24:57.191523+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T19:25:04.280607+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'

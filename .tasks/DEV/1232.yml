@@ -1,0 +1,27 @@
+title: t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T19:19:11.123977+00:00
+modified: 2026-12-08T19:19:12.239750+00:00
+relationships:
+  related:
+  - DEV-872
+description: 'Found: gairola G-85 job job-20261208T182341.948Z-31: at 18:27:05 ''could not read the T3 Code thread mcp:launch:99aaea20… with t3 thread show'', then ''The t3 runner exited with code 1''. The agent in that thread was still working; it amended its commit and commented at 18:29. The job counted as failed, so @fix-retry started a second job (job-20261208T191628.525Z-38) for work that was already finished. Recurs after DEV-872. Check: lotar agent logs job-20261208T182341.948Z-31 in gairola. Done: one failed read of t3 thread show doesn''t end the job while the thread still runs (retry, or check whether the thread is working).'
+tags:
+- health
+custom_fields:
+  finding: jobs:t3-thread-show-exit
+history:
+- at: 2026-12-08T19:19:11.864244+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-872"]}'
+- at: 2026-12-08T19:19:12.239750+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

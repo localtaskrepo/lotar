@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-08T10:35:01.964625+00:00
+modified: 2026-12-08T19:24:58.201401+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -444,6 +444,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afaa6beb86eb8d11735124f7e0041226e72d9fd9c101dc5b72bbdf319da1e7f92
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8114d2ce87ac953db8bf5f9e9cf9010c3d1752ca79f81f2a0265c8d78967bb27
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06a0f91e60d026f1149de791d6cd213bc4542784bb4e2a74bfc06ebffcaaa930
+releases:
+- 26
 description: |-
   For STD-615 (2026-12-06): `lotar --format json usage` has Claude's seven_day reading with `used_percent: null`, because harnessmux 0.6.0 reads only the top-level `utilization` of `_claude/rateLimit`, while Claude Code sends it under `unifiedWindows.<window>.utilization`. HARN-55 fixes the parser and publishes a patch release.
 
@@ -880,3 +882,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1176"]}'
+- at: 2026-12-08T19:24:58.201401+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#26'

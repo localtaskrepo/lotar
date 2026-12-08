@@ -4,7 +4,7 @@ priority: High
 type: Chore
 reporter: claude
 created: 2026-12-08T10:10:06.494149+00:00
-modified: 2026-12-08T11:27:42.645655+00:00
+modified: 2026-12-08T19:25:04.280121+00:00
 due_date: 2026-12-15
 relationships:
   related:
@@ -35,6 +35,7 @@ relationships:
   - DEV-1218
   - DEV-1219
   - DEV-1175
+  - DEV-1155
 comments:
 - date: 2026-12-08T10:28:19.124165+00:00
   author: claude
@@ -138,6 +139,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86e7a4a8bcabbc01028b05b3f6384a294f3bc2b617841157ee8988e9fce4edcb
+releases:
+- 26
 description: |-
   Owner 2026-12-08 02:15 PST, picker "Which other big jobs should run overnight?", all four: "lotar architecture review (Recommended), Why automation jobs fail, lotar job and queue bug hunt, Docs and instructions audit" (after his "we have still 20% of tokens left ... until 9am ... run some of the most expensive jobs that we can").
 
@@ -348,3 +351,13 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-08T19:24:57.390540+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T19:25:04.280121+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'

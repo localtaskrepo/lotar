@@ -1,0 +1,22 @@
+title: 't3 job runner exits 1 again: t3 thread show ServerOwnsDatabaseError (recurs after DEV-1106)'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T19:17:26.916903+00:00
+modified: 2026-12-08T19:17:28.571761+00:00
+relationships:
+  related:
+  - DEV-1106
+description: 'Found: MGP-49 fix job job-20261208T191626.430Z-3 failed 5 s after start with ''could not read the T3 Code thread mcp:launch:f8c0d2fa… with t3 thread show'', then ''The t3 runner exited with code 1'', although its agent kept running and finished (fixed the config, closed MGP-49). The retry job-20261208T191638.885Z-4 failed the same way and sent the ticket to the owner as HelpNeeded; the agent''s Done raced it. Check: /opt/homebrew/bin/t3 (v0.1.15, app 0.1.15) thread show <live thread> prints ServerOwnsDatabaseError (2026-12-08 19:17Z). Recurs after DEV-1106 (fixed in harnessmux HARN-59, c3feb25): find why that fix didn''t hold. Done when: t3 thread show on a live job thread prints it, and a t3 job gets past start and ends as finished.'
+tags:
+- health
+custom_fields:
+  finding: t3-runner:thread-show
+history:
+- at: 2026-12-08T19:17:28.571761+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

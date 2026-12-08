@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-07T23:26:54.180653+00:00
-modified: 2026-12-08T10:22:56.266050+00:00
+modified: 2026-12-08T19:25:04.279560+00:00
 relationships:
   blocks:
   - DEV-1159
@@ -14,6 +14,7 @@ relationships:
   - DEV-1167
   - DEV-1160
   - DEV-1177
+  - DEV-1155
 comments:
 - date: 2026-12-07T23:50:47.710772+00:00
   author: claude
@@ -208,6 +209,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77458f4b82987cb84f20f59b1cbd80aefb38b80971773e983a8e31c76df5693b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1af7b8f6ae53833b32f7a683bfe37dcab4b12170e3d6145cf058bb847a07e50b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05dc9137bff3989c8aacf0842f12bdf5b1a201413ad31269ea7a6b9754eef9d1
+releases:
+- 26
 description: |-
   Found (DEV-1156 review): docs/release-guide.md 'Tickets waiting for a release' says live.ts ticks the install items and closes a Merging/live-pending ticket Done after brew upgrade lotar. standards scripts/live.ts (afterInstall, ~line 248 and 811) ticks only items starting install/deploy/release/upgrade; any other After-the-install item stays open until the ticket has tag live-confirmed, and live.ts errors 'Run the remaining after-install checks'. Skill release step 7 says check they went Done but not what to do when one did not.
 
@@ -420,3 +423,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1177"]}'
+- at: 2026-12-08T19:24:57.596476+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T19:25:04.279560+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'

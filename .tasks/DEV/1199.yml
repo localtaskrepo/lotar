@@ -5,14 +5,46 @@ type: Bug
 reporter: claude
 assignee: '@fix-retry'
 created: 2026-12-08T10:25:28.086498+00:00
-modified: 2026-12-08T18:10:17.553030+00:00
+modified: 2026-12-08T19:10:00.441720+00:00
 relationships:
   related:
   - DEV-1175
+  - DEV-1194
 comments:
 - date: 2026-12-08T18:10:17.553030+00:00
   author: automation
   text: The fix agent's job job-20261208T173416.619Z-51 failed (lotar agent logs job-20261208T173416.619Z-51); @fix-retry retries it on branch agent/DEV-1199.
+- date: 2026-12-08T19:09:49.007191+00:00
+  author: claude
+  text: |-
+    Untracked files no longer stop lotar's push, and the fast-forward lotar does for a merge agent now runs lotar's own after-landing steps.
+
+    - `merge.rs` `push()`: `git status --porcelain --untracked-files=no`. Tracked changes still hand off (test kept for that).
+    - `after_fast_forward` (`merge.rs`), called from `ensure_branch_merged` when `agent.merge` is set and trusted: amend pending `.tasks`, `lotar trust` if rules changed, push (`push: true`), finding check. Comments `The merge agent left the fast-forward to lotar: …`.
+    - A stop in amend/trust/push: job completes (work is landed), comment says why main stays unpushed. Finding check still listing the finding: job fails.
+    - `docs/help/agent.md` step 6 and the fallback paragraph updated.
+    - Not in this repo: the merge agent's prompt (standards `configs/lotar/automation.yml` step 6 uses `git status --short`, which lists untracked files) → filed STD-759.
+    - Tests in `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`: untracked file pushes, tracked change hands off, fallback pushes, fallback names why unpushed, fallback fails on the finding check.
+  report:
+    commits:
+    - hash: c3ab9e895
+      what: push ignores untracked files; fallback fast-forward runs lotar's amend/trust/push/finding-check; docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev605
+      result: passed
+      reason: 39/39, 5 new; 4 of them fail with the fix reverted
+    - command: cargo nextest run -p lotar-agent ensure_branch_merged taken_over_merge merge_job
+      result: passed
+      reason: 12/12
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; STD-759 fixes the merge agent's own prompt in standards
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9f0d17f59b3ba5873520587e8d90f4312e71d5e838dcc0755a35c1bfc6492aa
 description: |-
@@ -76,3 +108,8 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, fix-retried
+- at: 2026-12-08T19:10:00.441720+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1194"]}'
