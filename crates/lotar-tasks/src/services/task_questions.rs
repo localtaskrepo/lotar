@@ -15,13 +15,13 @@ use crate::storage::manager::Storage;
 use crate::types::{CommentAnswer, CommentQuestion, CommentReport, OptionSet, TaskComment};
 use crate::utils::time;
 use jiff::Timestamp;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The fields an option's `set:` accepts.
 pub const OPTION_SET_FIELDS: &[&str] = &["status", "assignee", "reporter", "priority", "type", "due_date", "effort", "tags"];
 
 /// An answer as a caller gives it: `to` defaults to the last open question.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AnswerInput {
     #[serde(default)]
     pub to: Option<String>,
@@ -81,6 +81,19 @@ impl CommentRequest {
     }
 }
 
+impl CommentRequest {
+    /// The request body [`Self::from_json`] reads back: a CLI or MCP process
+    /// sends its comment to the running instance with it (DEV-1030).
+    pub fn to_json(&self) -> serde_json::Value {
+        match self {
+            Self::Plain { text, report } => serde_json::json!({"text": text, "report": report}),
+            Self::Question { prompt, question } => serde_json::json!({"text": prompt, "question": question}),
+            Self::Answer(answer) => serde_json::json!({"answer": answer}),
+            Self::Review { summary, review } => serde_json::json!({"text": summary, "review": review}),
+        }
+    }
+}
+
 /// The task after a comment request, and whether it was written.
 #[derive(Debug, Clone)]
 pub struct AddedComment {
@@ -91,7 +104,7 @@ pub struct AddedComment {
 }
 
 impl AddedComment {
-    fn added(dto: TaskDTO) -> Self {
+    pub fn added(dto: TaskDTO) -> Self {
         Self { dto, identical_open: None }
     }
 }
@@ -404,6 +417,23 @@ mod tests {
 
     fn config() -> ResolvedConfig {
         ResolvedConfig::from_global(crate::config::types::GlobalConfig::default())
+    }
+
+    #[test]
+    fn a_comment_request_reads_back_from_its_json() {
+        let mut spec = question(vec![option("a", "Keep it"), option("b", "Drop it")]);
+        spec.recommended = Some("b".into());
+        let report = CommentReport { next: Some("merge".into()), ..Default::default() };
+        let requests = [
+            CommentRequest::Plain { text: "done".into(), report: None },
+            CommentRequest::Plain { text: "done".into(), report: Some(report) },
+            CommentRequest::Question { prompt: "Which one?".into(), question: spec },
+            CommentRequest::Answer(AnswerInput { to: Some("2026-12-07T10:00:00Z".into()), choice: vec!["a".into()], note: Some("why".into()) }),
+        ];
+        for request in requests {
+            let body = request.to_json();
+            assert_eq!(CommentRequest::from_json(&body).expect("reads back").to_json(), body);
+        }
     }
 
     #[test]

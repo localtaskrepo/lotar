@@ -1,19 +1,25 @@
 title: 'Single instance, step 3: the CLI and MCP write through the running instance'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-03T19:53:16.945985+00:00
-modified: 2026-12-08T04:51:02.032697+00:00
+modified: 2026-12-08T08:20:23.693017+00:00
 effort: 40.00h
 relationships:
   depends_on:
   - DEV-1029
   - DEV-1145
+  blocks:
+  - DEV-1171
+  - DEV-1172
   related:
   - DEV-997
   - DEV-1031
+  - DEV-320
+  - DEV-525
+  - DEV-1172
 comments:
 - date: 2026-12-08T04:34:10.435306+00:00
   author: claude
@@ -70,8 +76,106 @@ comments:
     - key: continue
       label: Keep DEV-1030 open for the rest
     recommended: split
+- date: 2026-12-08T08:05:08.461135+00:00
+  author: mallox
+  text: |-
+    Answer: split (File step 3b for the rest, close DEV-1030)
+
+    (answered in INBOX-3037)
+  answer:
+    to: 2026-12-08T04:50:09.930199+00:00
+    choice:
+    - split
+    note: (answered in INBOX-3037)
+- date: 2026-12-08T08:05:35.435084+00:00
+  author: claude
+  text: |-
+    Split as you answered: the remaining writes moved to [DEV-1171](https://lotar.pyxzl.net/task/DEV-1171); this ticket's part is ready to merge.
+
+    - DEV-1171 covers `add`/`task_create`, delete, archive, restore, move, comment edit/delete/restore, sprint and release changes, relationships, `agent run`/`cancel`; it depends on DEV-1030.
+    - No code changed in this round; the work is `fe627f05e` on `agent/DEV-1030`.
+  report:
+    commits:
+    - hash: fe627f05e
+      what: field and comment writes through the instance (CLI and MCP)
+    checks:
+    - command: targeted tests tests/dev1030_writes_through_instance_test.rs
+      result: passed
+      reason: in the previous round, no code changed since
+    - command: npm run lint
+      result: not_run
+      reason: no code changed in this round
+    next: Merge agent lands fe627f05e; the rest goes on in DEV-1171
+- date: 2026-12-08T08:10:17.008012+00:00
+  author: claude
+  text: |-
+    Review: blocking. Writes through the instance lose the agent-job context, which the instance reads from its own environment.
+
+    **Blocking**
+    - `crates/lotar-tasks/src/services/task_service.rs:1804` `is_job_lifecycle` reads `LOTAR_AUTOMATION_EVENT`, `LOTAR_AGENT_JOB_ID` and `LOTAR_TICKET_ID` from `std::env` of the process that runs the update. With an instance running, that process is now the instance, not the CLI. So a job's own `run` command (`lotar status`/`assignee` from a `job_*` rule) gets deferred to the job's end instead of applying at once. That breaks the contract in `docs/help/agent.md:452` (DEV-320) in the owner's normal setup, where a server always runs.
+    - The same applies to `crates/lotar-agent/src/services/automation_service.rs:3826` (`tell_agent`: "a job never tells itself", DEV-525). An agent's own `lotar comment` now runs its rules in the instance, so a `tell_agent` rule can send the agent's own comment back to its running job. `crates/lotar-lib/src/services/finding_service.rs:362` has the same check; it matters once `add` goes through the instance (DEV-1171).
+    - Fix: send the three job variables with the request, as `X-Lotar-Actor` already does for the author, and apply them per request in the instance. One way is a thread-local job context next to `act_as_caller`, read by those three checks. Another is to write locally whenever `LOTAR_AGENT_JOB_ID` is set. Add a test with an instance running: a job's lifecycle command applies at once, and a write from outside the job is still deferred.
+    - Test gap in `crates/lotar-lib/tests/dev1030_writes_through_instance_test.rs:821` and `:892`: the server and the CLI both run with `LOTAR_DEFAULT_REPORTER=tester`, so "kept the author" would pass even if the header were ignored. Give the server a different identity.
+
+    **Minor (fix in the same rework)**
+    - `crates/lotar-lib/src/services/instance_writes.rs:619`: the plan asks `--verbose` to say once that the files are written directly when no instance runs. With no instance record nothing is said; only an unreachable instance gets the note.
+
+    **Checked and fine**
+    - `npm ci` passed. `cargo nextest run --workspace -E 'test(dev1030) | test(a_rest_error_reads) | test(a_closed_port) | test(local_url_reaches) | test(instance_worker) | test(identity) | test(serve)'`: 415 passed.
+    - Manual run with the server as `serveruser` and the CLI as `cliuser`: `edit` (tags, field, description), `comment`, `assignee @me`/`--clear` and `status` all went through the instance. History, comment author and the SSE `triggered_by` all showed `cliuser`. The `--format json` output matched. With the server stopped, the CLI wrote the files.
+    - `TaskUpdate` → `/api/tasks/update` and `CommentRequest::to_json` → `from_json` round-trip. Hub folders route by ID prefix. The split to DEV-1171 matches the owner's answer.
+    - No UI change, so no screenshots were needed.
+- date: 2026-12-08T08:10:22.946573+00:00
+  author: claude
+  text: |-
+    Correction to the review's line numbers: two were diff lines, not file lines.
+
+    - Test identity: `crates/lotar-lib/tests/dev1030_writes_through_instance_test.rs:46` sets `LOTAR_DEFAULT_REPORTER=tester` for both processes. The asserts that can't tell the author apart are at `:117` and `:159`.
+    - Missing `--verbose` note: `crates/lotar-lib/src/services/instance_writes.rs:40` (`instance_for`).
+- date: 2026-12-08T08:16:14.923811+00:00
+  author: claude
+  text: |-
+    Review fixed: a write through the instance now counts as part of the sender's agent job, and the tests tell the two identities apart. Amended commit `06f6c5015`.
+
+    - **Job context (blocking):** the CLI and MCP send `LOTAR_AGENT_JOB_ID`, `LOTAR_TICKET_ID` and `LOTAR_AUTOMATION_EVENT` as `X-Lotar-Agent-Job-Id`, `X-Lotar-Ticket-Id` and `X-Lotar-Automation-Event`. The instance applies them per request: `identity::act_in_caller_job` and `job_var` in `crates/lotar-core/src/utils/identity.rs`. `is_job_lifecycle`, `tell_agent` (DEV-525) and `finding_service::takes_messages` read `job_var` now, not `std::env`.
+    - **New test:** `a_jobs_run_command_applies_at_once_through_the_instance` runs a job with `lotar serve` up. The `job_started` rule's `run` command goes through the instance and applies at once. The agent's own `status` is deferred until the job ends. Without the server-side part, the test fails: the status stays `Todo`.
+    - **Test identity:** the server now runs as `server` and the CLI as `tester`, so the author check fails if the header is ignored.
+    - **Minor:** with no instance record, `--verbose` now says "No instance serves this folder; writing the task files directly"; the test checks it.
+    - **Docs:** `serve.md` and `openapi.json` describe the job headers.
+    - `cargo nextest run -p lotar-lib` doesn't rebuild the `lotar` binary that integration tests spawn, so run with `--workspace`.
+  report:
+    commits:
+    - hash: 06f6c5015
+      what: writes through the instance keep the sender's agent job; review fixes
+    checks:
+    - command: cargo nextest run --workspace -E 'test(dev1030) | test(dev320) | test(dev525) | test(dev531) | test(finding) | test(tell_agent) | test(identity) | test(serve) | test(a_caller) | test(a_rest_error) | test(a_closed_port) | test(instance)'
+      result: passed
+      reason: 465 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review the rework
+- date: 2026-12-08T08:19:45.690939+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `06f6c5015` sends field and comment writes from the CLI and MCP through a running `lotar serve`, and the job-context finding from the last review is fixed.
+
+    - **Read:** the full diff against `main`, the ticket and its 8 comments, [DEV-1171](https://lotar.pyxzl.net/task/DEV-1171) (step 3b, which the owner split off on 2026-12-08), the docs (`serve.md`, `precedence.md`, `mcp.md`, `openapi.json`), and AGENTS.md.
+    - **Done when:** met for the scope the owner split. The test shows a CLI write fires its rule once in the instance and keeps the sender's author: the server runs as `server`, the CLI as `tester`. It also covers the no-instance path, identical `--format json` either way, MCP `task_update`, and an agent job's `run` command that applies at once. Hub routing goes by the task's project prefix, so a write from a second served folder reaches the right folder.
+    - **Reran:**
+      - `cargo nextest run --workspace` filtered to the new and related tests (`dev1030`, instance, caller, job lifecycle, defer, tell_agent, comment): 173 tests, all passed.
+      - `npm run lint`: passed.
+      - Not rerun: `npm test` and smoke. The merge runs them.
+    - **Minor, filed:** [DEV-1172](https://lotar.pyxzl.net/task/DEV-1172). A rule's `run` command that the instance starts for a forwarded write on an ordinary event inherits the instance's environment, not the sender's `LOTAR_AGENT_JOB_ID`. With no instance, that command inherits the job id from the agent's CLI. So a `lotar status` in that command is now held until the job ends instead of applying at once (`automation_service.rs:2042`, `build_lotar_env`). None of the current DEV rules hit this.
+    - No UI change, so no screenshots were needed. No stray files.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86ab98bb0b04a4de9fa9e23a82507bc48e9e856956afa072579854804ae6c6e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf29cfdb48028d43d69965c150d37001e29038d86580acfdb3008a2a6e6a2144
 releases:
 - 21
 description: |-
@@ -106,6 +210,7 @@ description: |-
 tags:
 - backend
 - agent
+- review-returned
 history:
 - at: 2026-12-03T19:53:18.240924+00:00
   actor: claude
@@ -153,3 +258,97 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-08T08:05:09.595309+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T08:05:15.322341+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-08T08:05:17.236465+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf29cfdb48028d43d69965c150d37001e29038d86580acfdb3008a2a6e6a2144
+- at: 2026-12-08T08:05:28.896783+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1171"]}'
+- at: 2026-12-08T08:05:43.902600+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T08:10:17.245264+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-320","DEV-525"]}'
+- at: 2026-12-08T08:10:17.663296+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-blocked
+- at: 2026-12-08T08:10:31.277623+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, review-blocked
+    new: backend, agent, review-returned
+- at: 2026-12-08T08:10:36.091572+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-08T08:16:28.725184+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T08:19:35.569961+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1172"]}'
+- at: 2026-12-08T08:19:47.208939+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, review-returned, review-passed
+- at: 2026-12-08T08:19:55.150954+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-returned, review-passed
+    new: backend, agent, review-returned
+- at: 2026-12-08T08:20:23.693017+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1172"]}'

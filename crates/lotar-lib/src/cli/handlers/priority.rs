@@ -82,7 +82,7 @@ fn handle_set_priority(
 
     renderer.log_debug("priority: persisting change via TaskService");
     let patch = crate::api_types::TaskUpdate { priority: Some(validated_priority.to_string()), ..Default::default() };
-    crate::services::task_service::TaskService::update(&mut ctx.storage, full_id, patch).map_err(|e| e.to_string())?;
+    crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?;
     renderer.log_info("priority: updated successfully");
 
     render_priority_success(renderer, full_id, &old_priority, &validated_priority);

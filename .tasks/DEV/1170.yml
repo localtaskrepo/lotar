@@ -1,14 +1,67 @@
 title: Job agents' lotar ran without the home config's agent profiles from 2026-12-08 03:57Z
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T06:53:34.330359+00:00
-modified: 2026-12-08T06:56:42.656608+00:00
+modified: 2026-12-08T07:38:21.718541+00:00
 relationships:
   related:
   - DEV-1168
+  - DEV-1145
+  - DEV-883
+comments:
+- date: 2026-12-08T07:05:58.464773+00:00
+  author: claude
+  text: |-
+    Cause found: the affected jobs ran on Antigravity, whose sandbox denies reading `~/.lotar`; lotar skipped the unreadable file without a word.
+
+    - Every job from 03:47-04:08Z that dropped an `@` ran on `antigravity` (gemini-4-neon); Claude and T3 jobs in the same window didn't.
+    - Same jobs: `git` failed with `unable to access '/Users/mallox/.gitconfig.local': Operation not permitted` (QIS `job-20261208T034737.850Z-32`).
+    - harnessmux runs `agy acp --sandbox` at `permissions: full` but writes its grants only below `full` (`prepare_antigravity_sandbox`, `src/backend/acp.rs`), so agy's default sandbox denies home dotfiles. Filed as HARN-64.
+    - Fix in lotar: `load_config_file` no longer uses `path.exists()` (a denied file looked absent), and `load_home_config` warns once on stderr for an unreadable home config as it does for an unparsable one (DEV-883): `Home config … is ignored: Failed to read config: Operation not permitted`. Agents then rerun outside the sandbox, as their instructions say.
+    - Not `LOTAR_INSTANCE_DIR` (DEV-1145): with it set, `lotar config show` in standards still lists all 20 home profiles.
+    - Test: `test_unreadable_home_config_warns_on_every_load` in `crates/lotar-lib/tests/config_validate_integration_test.rs`; documented in `docs/help/config.md`.
+  report:
+    commits:
+    - hash: cdfae919d
+      what: a home config lotar can't read now warns on every load instead of being skipped silently
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/config|home/)'
+      result: passed
+      reason: 380 tests, the new one failed before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, merge; HARN-64 fixes the sandbox itself
+- date: 2026-12-08T07:38:21.718541+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T071348.960Z-77 failed (lotar agent logs job-20261208T071348.960Z-77), so the work on branch agent/DEV-1170 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
 description: 'Found (DEV-1168 review, 2026-12-08): from 03:57Z, lotar run by job agents (triage edits on INBOX tickets) normalized ''@triage'' to ''triage'', which only happens when the home config''s agent profiles aren''t loaded (reproduced with LOTAR_IGNORE_HOME_CONFIG=1). DEV-1168 stops edits from rewriting an untouched assignee, but the cause is unknown: profile-dependent CLI behavior in jobs (assigning or reading ''@profile'' values, the DTO projection) still differs from the shell. Check: in a job, lotar config show lists the home config''s agent profiles. Done: the cause is found and fixed, or documented as intended, with a test if code changes.'
@@ -38,3 +91,35 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
+- at: 2026-12-08T07:05:58.754082+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1145","DEV-883"]}'
+- at: 2026-12-08T07:06:29.729170+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T07:13:10.559542+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, review-start-retried
+- at: 2026-12-08T07:38:10.340297+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: health, review-start-retried
+    new: health

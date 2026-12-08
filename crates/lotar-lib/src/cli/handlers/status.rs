@@ -11,7 +11,6 @@ use crate::cli::handlers::task::render::{
 use crate::cli::validation::CliValidator;
 use crate::config::types::ResolvedConfig;
 use crate::output::OutputRenderer;
-use crate::services::task_service::TaskService;
 use crate::types::TaskStatus;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
@@ -126,7 +125,7 @@ fn handle_set_status(
         releases: None,
     };
 
-    let receipt = TaskService::update_with_receipt(&mut ctx.storage, full_id, patch, crate::services::task_service::TaskUpdateContext::default())
+    let receipt = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))
         .map_err(TaskStorageAction::Update.map_err(full_id))?;
     if let Some(outcome) = receipt.deferred.as_ref() {
         render_job_outcome(renderer, full_id, outcome);

@@ -552,7 +552,7 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
     }
 
     let mut storage = Storage::new(&resolver.path.clone());
-    match TaskService::update_with_receipt(&mut storage, id, patch, crate::services::task_service::TaskUpdateContext::default()) {
+    match crate::services::instance_writes::update(&mut storage, id, patch, &|_| {}) {
         // A running agent job holds a status/assignee change for its end
         // (DEV-320): the task JSON gains `deferred` and a `message`.
         Ok(receipt) => match receipt.deferred {
@@ -585,7 +585,7 @@ pub(crate) fn handle_task_comment_add(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let mut storage = Storage::new(&resolver.path.clone());
 
-    let added = match TaskService::add_comment_request(&mut storage, &id, request) {
+    let added = match crate::services::instance_writes::comment(&mut storage, &id, request, &|_| {}) {
         Ok(added) => added,
         Err(LoTaRError::ValidationError(message)) => return err(req.id, -32602, &message, None),
         Err(error) => {
@@ -746,7 +746,7 @@ pub(crate) fn handle_task_bulk_update(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let mut deferred: Vec<Value> = Vec::new();
     for id in ids {
-        match TaskService::update_with_receipt(&mut storage, &id, patch.clone(), crate::services::task_service::TaskUpdateContext::default()) {
+        match crate::services::instance_writes::update(&mut storage, &id, patch.clone(), &|_| {}) {
             Ok(receipt) => {
                 if let Some(outcome) = receipt.deferred {
                     deferred.push(json!({"id": receipt.dto.id, "message": outcome.describe().join("; "), "outcome": outcome}));
@@ -800,8 +800,9 @@ pub(crate) fn handle_task_bulk_comment_add(req: JsonRpcRequest) -> JsonRpcRespon
     // Malformed or unknown ids surface as per-item failures through the
     // service's own errors; stop_on_error aborts the batch.
     for id in ids {
-        match TaskService::add_comment(&mut storage, &id, &text) {
-            Ok(dto) => updated.push(dto),
+        let request = crate::services::task_questions::CommentRequest::Plain { text: text.clone(), report: None };
+        match crate::services::instance_writes::comment(&mut storage, &id, request, &|_| {}) {
+            Ok(added) => updated.push(added.dto),
             Err(error) => {
                 failed.push(json!({"id": id, "error": error.to_string()}));
                 if stop_on_error {

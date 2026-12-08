@@ -4197,7 +4197,7 @@ fn the_instance_worker_runs_the_queue_of_another_served_folder() {
         TaskCreate { title: "Queued in the second folder".to_string(), project: Some("TWO".to_string()), ..Default::default() },
     )
     .expect("create task");
-    lotar::services::instance::record_instance(&[fixtures.tasks_root.clone(), second.clone()]).expect("record the instance");
+    lotar::services::instance::record_instance(&[fixtures.tasks_root.clone(), second.clone()], None).expect("record the instance");
     let req = AgentJobCreateRequest { ticket_id: ticket.id.clone(), prompt: "lint".to_string(), agent: Some("lint-cmd".to_string()), ..Default::default() };
     AgentQueueService::enqueue(&second, req).expect("enqueue");
 

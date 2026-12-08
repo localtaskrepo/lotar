@@ -1,16 +1,16 @@
 title: A job's own ticket edit drops the @ from its agent assignee, so the job's end rules skip it as reassigned
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T04:50:08.996661+00:00
-modified: 2026-12-08T06:55:49.815329+00:00
+modified: 2026-12-08T07:32:13.573435+00:00
 relationships:
   related:
   - DEV-1145
   - DEV-1170
   - DEV-102
+  - DEV-1155
 comments:
 - date: 2026-12-08T05:07:36.787634+00:00
   author: claude
@@ -55,8 +55,47 @@ comments:
     - Failed before: in a scratch detached worktree with main's `task_service.rs` and `cargo build --bin lotar`, the new test fails ("the untouched assignee keeps its @"). Scratch removed.
     - Not rerun: `npm run lint`, `npm test` and smoke. The merge runs them.
     - Filed minor: [DEV-1170](https://lotar.pyxzl.net/task/DEV-1170). It asks why the job agents' lotar ran without the home config's agent profiles from 03:57Z. That cause is still open: reads and explicit `@profile` values in jobs may still differ from the shell.
+- date: 2026-12-08T07:21:09.768266+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1168` is in `main`.
+
+    - Rebased `agent/DEV-1168` onto `main` (`e87fb6346bbe`): `08170b4a5a93`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `08170b4a5a93`: https://github.com/localtaskrepo/lotar/actions/runs/48006498274
+    - Fast-forwarded `main` to `08170b4a5a93`
+    - Amended the pending `.tasks` changes into the merged commit: `87fa44864a48`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[jobs:assignee-at-stripped]`
+  report:
+    commits:
+    - hash: 87fa44864
+      what: DEV-1168 A job's own ticket edit drops the @ from its agent assignee, so the job's end rules skip it as reassigned
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48006498274'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48006498274'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48006498274'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-08T07:30:47.960024+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: 87fa44864a48a89801a0a3aa1bc5d1fc203202ba
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa0b89b4479b3804b32d2fc5433a28d4176911f0822c9dfa0c51f30b67dbea96
+releases:
+- 26
 description: |-
   Found (STD-740, 2026-12-08): since 03:57Z, jobs end with "<ID> was reassigned (to triage) while the job ran: its end rules don't move it again" although nobody reassigned them. The stored assignee lost its @ with no history entry: '@triage' became 'triage', '@triage-codex' became 'triage-codex'.
 
@@ -129,4 +168,37 @@ history:
     new: '@merge'
   - field: tags
     old: health, review-passed
+    new: health
+- at: 2026-12-08T07:21:20.552060+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-08T07:30:43.069794+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T07:30:58.926753+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T07:31:14.652010+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T07:32:11.900698+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T07:32:13.573435+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
     new: health

@@ -8,7 +8,6 @@ use crate::cli::handlers::task::render::{
 };
 use crate::cli::validation::CliValidator;
 use crate::output::OutputRenderer;
-use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
 
@@ -104,7 +103,7 @@ fn handle_set_due_date(
         sprints: None,
         releases: None,
     };
-    let updated = TaskService::update(&mut ctx.storage, full_id, patch).map_err(|e| e.to_string())?;
+    let updated = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?.dto;
 
     render_due_date_success(renderer, full_id, previous.as_deref(), updated.due_date.as_deref());
     Ok(())

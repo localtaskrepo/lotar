@@ -1,5 +1,17 @@
 use std::collections::HashMap;
 
+/// The request header that names the author of a write a CLI or MCP process
+/// sends to the running instance (DEV-1030); headers arrive lowercased.
+pub const CALLER_HEADER: &str = "x-lotar-actor";
+
+/// The request header that carries one of the sender's agent-job variables
+/// ([`crate::utils::identity::JOB_VARS`]), so the instance knows a write is
+/// part of a job's lifecycle (DEV-1030): `LOTAR_AGENT_JOB_ID` travels as
+/// `x-lotar-agent-job-id`.
+pub fn job_header(var: &str) -> String {
+    format!("x-{}", var.to_lowercase().replace('_', "-"))
+}
+
 #[derive(Clone, Debug)]
 pub struct HttpRequest {
     pub method: String,
@@ -80,6 +92,15 @@ impl ApiServer {
         let _archived_writes = crate::storage::operations::allow_archived_writes(
             req.query.get("force_archived").is_some_and(|value| matches!(value.as_str(), "true" | "1" | "yes")),
         );
+        // A CLI or MCP process that writes through this server names its author (DEV-1030).
+        let _caller = crate::utils::identity::act_as_caller(req.headers.get(CALLER_HEADER).map(String::as_str));
+        // A forwarded write is part of its sender's job, if any, not of this
+        // process's: the job variables come from the request only.
+        let job: HashMap<String, String> = crate::utils::identity::JOB_VARS
+            .iter()
+            .filter_map(|var| req.headers.get(&job_header(var)).map(|value| ((*var).to_string(), value.clone())))
+            .collect();
+        let _job = (req.headers.contains_key(CALLER_HEADER) || !job.is_empty()).then(|| crate::utils::identity::act_in_caller_job(job));
         let key = Self::normalize_key(&req.method, &req.path);
         if let Some(handler) = self.handlers.get(&key) {
             (handler.callback)(req)

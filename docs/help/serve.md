@@ -180,6 +180,19 @@ Closing a ticket fires the [`unblocked` event](automation.md#when-prerequisites-
 
 Agent jobs started on a served folder's ticket run in that repository, in its worktree when the folder enables worktrees, and write their logs to its `@agent-logs`. A merge job lands the branch in that repository's main checkout, with its `agent.merge` settings, and amends that folder's pending ticket changes into the merged commit; the server's own repository stays untouched. Cancelling, messaging or answering a job acts in the folder whose log holds it. Each folder keeps its own queue, but one queue worker runs them all, under the server folder's global `agent.worktree.max_parallel_jobs`; a folder's own global limit doesn't apply while it is served, and project limits still do. The server starts that worker at startup when a queue has waiting entries, and any `lotar` command that queues a job in a served folder starts it when it isn't running. It is a separate process: it keeps running jobs through a server restart or upgrade. A `lotar agent worker` for a served folder refuses to start while that worker runs, and a folder's own worker that ran before the server started runs its queue until it exits, then the shared worker takes the folder over. At startup and every 30 seconds the server recovers every served folder's orphaned jobs.
 
+### Writes through the instance
+
+A running `lotar serve` is the instance of every folder it serves. It records its address and folders beside the [agent queue](agent.md) (`instance-<hash>.json` in the queue directory), and a `lotar` command or `lotar mcp` server on a served folder sends its task changes to the instance's REST API instead of writing the files. The instance's [automation rules](automation.md) then fire once, in the instance, and the web UI shows the change as a live event. The change keeps its author: the client sends the identity it resolves ([`default_reporter` and the detectors](precedence.md#identity-resolution-and-me)) in the `X-Lotar-Actor` header, and the instance makes it the comment's author and the history entry's actor for that request. A command an agent job runs also sends the job's `LOTAR_AGENT_JOB_ID`, `LOTAR_TICKET_ID` and `LOTAR_AUTOMATION_EVENT` (as `X-Lotar-Agent-Job-Id`, `X-Lotar-Ticket-Id` and `X-Lotar-Automation-Event`), so the instance treats its change as the job's, as it would in the command itself: a job's own automation `run` command applies at once ([job outcome](agent.md)), and a rule does not tell a job its own comment.
+
+These go through the instance:
+
+- CLI: `status`, `priority`, `assignee`, `effort`, `due-date`, `edit`, their `--clear`, and `comment` (a plain comment, `--question`, `--answer`, `--review`).
+- MCP: `task_update`, `task_comment_add`, `task_bulk_update` and `task_bulk_comment_add`.
+
+Other changes (creating, deleting, archiving and moving tickets, editing or deleting comments, sprints, releases, relationships through their own commands, and agent runs) still write the files directly.
+
+`--format json` prints the same either way, and an error the instance answers with reads as the command's own. With no running instance, or one that refuses the connection within half a second, the command writes the files itself, as without a server; `--verbose` says once which way the writes go, also when no instance serves the folder. A request the instance received and failed is not written again locally, since that could apply it twice.
+
 ### Status feed
 
 `GET /api/status` returns one small document about this instance, for tools that show several instances side by side and link into each one's UI. It needs no extra configuration. Task events keep the waiting tickets and question counts current. The server reuses job data from unchanged log files and leaves out log messages, job summaries and question text.

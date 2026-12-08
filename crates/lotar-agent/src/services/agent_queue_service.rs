@@ -4732,7 +4732,7 @@ mod tests {
         let running = vec![("ONE-1".to_string(), "job-one".to_string())];
         assert_eq!(AgentQueueService::slot_wait_reason(&second, "TWO-1", running.clone()).unwrap(), None, "unserved, each folder has its own limit");
 
-        crate::services::instance::record_instance(&[first.clone(), second.clone()]).unwrap();
+        crate::services::instance::record_instance(&[first.clone(), second.clone()], None).unwrap();
         let folders = crate::services::instance::worker_folders(&second);
         assert_eq!(folders, [canonical_tasks_dir(&first), canonical_tasks_dir(&second)]);
         let reason = AgentQueueService::slot_wait_reason(&second, "TWO-1", running).unwrap();

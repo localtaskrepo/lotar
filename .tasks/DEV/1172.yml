@@ -1,0 +1,74 @@
+title: 'Single instance: rule run commands the instance starts for a forwarded write lack the sender''s job variables'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T08:19:34.085952+00:00
+modified: 2026-12-08T08:20:37.483165+00:00
+relationships:
+  depends_on:
+  - DEV-1030
+  related:
+  - DEV-1030
+comments:
+- date: 2026-12-08T08:20:24.450093+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1030 to land on main: the code this fix changes isn't there yet.
+
+    - `identity::job_var` / `JOB_VARS` and the instance write path come from `06f6c5015` (DEV-1030), only on `agent/DEV-1030`; `git merge-base --is-ancestor 06f6c5015 HEAD` fails on `agent/DEV-1172`
+    - DEV-1030 is in Merging now; once it is Done, this job continues: in `build_lotar_env` (`crates/lotar-agent/src/services/automation_service.rs`), when `job` is `None`, add the caller's `JOB_VARS` via `identity::job_var`, plus the serve-up test from "Done when"
+    - No code changed, no commit
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba69c22d13f227313a6d9ba73ce603d334ec6272366e33e68200d3069bad0f42
+description: |-
+  Found in the review of DEV-1030 (commit `06f6c5015`).
+
+  A rule's `run` command fired by an ordinary event (`updated`, `commented`) gets no job context in `build_lotar_env` (`crates/lotar-agent/src/services/automation_service.rs:2042`, `context.job` is set only for job events), so the child inherits the process environment.
+
+  - Without an instance: the rule runs in the agent's CLI process, so the child inherits its `LOTAR_AGENT_JOB_ID` and `LOTAR_TICKET_ID`. With `LOTAR_AUTOMATION_EVENT` set, a `lotar status` in that command counts as the job's lifecycle and applies at once (`TaskService::is_job_lifecycle`).
+  - Through the instance: the request thread reads the sender's job via `identity::job_var`, but the child inherits the instance's environment, which has no job id. The same command's `lotar status` is held until the job ends.
+
+  Fix: when `job` is `None`, `build_lotar_env` adds the caller's `JOB_VARS` from `identity::job_var` (not `LOTAR_AUTOMATION_EVENT`, which the rule sets), so the child sees what it saw before.
+
+  ## Done when
+  - [ ] A test runs an agent job with `lotar serve` up: the agent's comment fires an `updated`/`commented` rule whose `run` command sets the status, and that status applies at once, as it does with no instance
+tags:
+- backend
+- agent
+- waits
+history:
+- at: 2026-12-08T08:19:36.744094+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T08:19:51.859989+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T08:19:57.051315+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba69c22d13f227313a6d9ba73ce603d334ec6272366e33e68200d3069bad0f42
+- at: 2026-12-08T08:20:23.694072+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1030"]}'
+- at: 2026-12-08T08:20:24.218423+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, waits
+- at: 2026-12-08T08:20:37.483165+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

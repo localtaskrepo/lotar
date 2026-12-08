@@ -7,7 +7,6 @@ use crate::cli::handlers::task::render::{
     render_property_preview, render_property_success,
 };
 use crate::output::OutputRenderer;
-use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
 /// Handler for effort get/set/clear
@@ -94,7 +93,7 @@ fn handle_clear_effort(
         effort: Some(String::new()), // empty string = clear
         ..Default::default()
     };
-    crate::services::task_service::TaskService::update(&mut ctx.storage, full_id, patch).map_err(|e| e.to_string())?;
+    crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?;
     render_effort_clear_success(renderer, full_id, previous.as_deref());
     Ok(())
 }
@@ -139,7 +138,7 @@ fn handle_set_effort(
         sprints: None,
         releases: None,
     };
-    let updated = TaskService::update(&mut ctx.storage, full_id, patch).map_err(|e| e.to_string())?;
+    let updated = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?.dto;
 
     render_effort_set_success(renderer, full_id, previous.as_deref(), updated.effort.as_deref());
     Ok(())

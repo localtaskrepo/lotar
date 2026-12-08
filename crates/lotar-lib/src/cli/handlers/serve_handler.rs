@@ -153,6 +153,19 @@ fn url_host(host: &str) -> String {
     if host.contains(':') && !host.starts_with('[') { format!("[{}]", host) } else { host.to_string() }
 }
 
+/// The address other processes on this machine reach the server at: a
+/// loopback address when it listens on every interface or on `localhost`.
+fn local_url(host: &str, port: u16) -> String {
+    let bare = host.trim().trim_start_matches('[').trim_end_matches(']');
+    let reach = match bare.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) if ip.is_unspecified() => "127.0.0.1".to_string(),
+        Ok(std::net::IpAddr::V6(ip)) if ip.is_unspecified() => "[::1]".to_string(),
+        _ if bare.eq_ignore_ascii_case("localhost") => "127.0.0.1".to_string(),
+        _ => url_host(host),
+    };
+    format!("http://{reach}:{port}")
+}
+
 /// A successfully bound serve socket plus the ports that matter for the
 /// banner and the fallback notice.
 #[derive(Debug)]
@@ -246,6 +259,19 @@ impl CommandHandler for ServeHandler {
             renderer.emit_warning(format_args!("Default port {} is already in use on {}; serving on port {} instead", bound.preferred_port, host, actual_port));
         }
 
+        pin_process_tasks_dir(resolver)?;
+        // The server looks after the jobs and queues of every folder it serves (DEV-1029).
+        let folders = match &hub {
+            Some(hub) => hub.roots().map(Path::to_path_buf).collect(),
+            None => vec![resolver.path.clone()],
+        };
+        crate::services::instance::set_served(&folders);
+        // One worker runs every served folder's queue, under this folder's
+        // limit (DEV-1145); the CLI and MCP write through this address (DEV-1030),
+        // recorded before the address is printed, so a command run then finds it.
+        if let Err(err) = crate::services::instance::record_instance(&folders, Some(&local_url(&host, actual_port))) {
+            renderer.emit_warning(format_args!("Cannot record the served folders for the CLI and their shared queue worker: {err}"));
+        }
         renderer.emit_raw_stdout(format_args!("   Host: {}", host));
         let port_line = format!("   Port: {}", actual_port);
         if crate::output::stdout_styling_enabled(&renderer.format) {
@@ -296,17 +322,6 @@ impl CommandHandler for ServeHandler {
 
         renderer.emit_warning("Press Ctrl+C to stop the server");
 
-        pin_process_tasks_dir(resolver)?;
-        // The server looks after the jobs and queues of every folder it serves (DEV-1029).
-        let folders = match &web_config.hub {
-            Some(hub) => hub.roots().map(Path::to_path_buf).collect(),
-            None => vec![resolver.path.clone()],
-        };
-        crate::services::instance::set_served(&folders);
-        // One worker runs every served folder's queue, under this folder's limit (DEV-1145).
-        if let Err(err) = crate::services::instance::record_instance(&folders) {
-            renderer.emit_warning(format_args!("Cannot record the served folders for their shared queue worker: {err}"));
-        }
         // Jobs of a worker or server that exited before they ended (DEV-378),
         // now and every 30 s while the server runs (DEV-944); threads T3 Code
         // runs again with no job: T3 Code may come back later (DEV-626).
@@ -496,6 +511,16 @@ mod tests {
     fn bind_name_is_an_allowed_host() {
         assert_eq!(allowed_host_names("devbox.lan", vec!["proxy.example".into()]), vec!["proxy.example".to_string(), "devbox.lan".to_string()]);
         assert!(allowed_host_names("0.0.0.0", Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn local_url_reaches_wildcard_binds_through_loopback() {
+        assert_eq!(local_url("0.0.0.0", 8080), "http://127.0.0.1:8080");
+        assert_eq!(local_url("::", 8080), "http://[::1]:8080");
+        assert_eq!(local_url("localhost", 8080), "http://127.0.0.1:8080");
+        assert_eq!(local_url("127.0.0.1", 9), "http://127.0.0.1:9");
+        assert_eq!(local_url("::1", 9), "http://[::1]:9");
+        assert_eq!(local_url("box.lan", 9), "http://box.lan:9");
     }
 
     #[test]

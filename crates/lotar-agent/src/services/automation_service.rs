@@ -3823,7 +3823,7 @@ fn tell_agent(
         return Ok(Some(reason));
     }
     if let Some(job) = crate::services::agent_active_jobs::for_ticket(&tasks_dir, &task.id) {
-        if std::env::var("LOTAR_AGENT_JOB_ID").is_ok_and(|own| own == job.job_id) {
+        if crate::utils::identity::job_var("LOTAR_AGENT_JOB_ID").is_some_and(|own| own == job.job_id) {
             return Ok(None);
         }
         if crate::services::agent_job_service::tell_running_job(&job, message) {

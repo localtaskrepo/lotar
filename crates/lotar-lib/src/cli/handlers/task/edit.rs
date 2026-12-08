@@ -218,7 +218,7 @@ fn edit_one(
     }
 
     renderer.log_debug("edit: persisting edits via TaskService");
-    let updated = crate::services::task_service::TaskService::update(&mut ctx.storage, &full_id, patch).map_err(|e| e.to_string())?;
+    let updated = crate::services::instance_writes::update(&mut ctx.storage, &full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?.dto;
     Ok(Some((full_id, updated)))
 }
 

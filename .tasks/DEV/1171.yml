@@ -1,0 +1,47 @@
+title: 'Single instance, step 3b: the remaining CLI and MCP writes go through the running instance'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T08:05:28.518188+00:00
+modified: 2026-12-08T08:05:29.743489+00:00
+relationships:
+  depends_on:
+  - DEV-1030
+description: |-
+  DEV-1030 sends field and comment writes to a running `lotar serve` instance (`crates/lotar-lib/src/services/instance_writes.rs`, `X-Lotar-Actor` header, fallback to files when no instance answers within 500 ms). The other write commands still write the files themselves, so their rules run in the CLI or MCP process.
+
+  ## Plan
+  Forward these the same way, through the instance's REST API when it is reachable:
+  - `add` / MCP `task_create`
+  - delete, archive, restore, move
+  - comment edit, delete, restore
+  - sprint and release changes
+  - relationship commands
+  - `agent run` / `agent cancel`
+
+  No instance: write the files as today; `--verbose` says so once. `--format json` output stays the same either way.
+
+  ## Done when
+  - [ ] With an instance running, each command above fires its rules once, in the instance, with its author, and the web UI sees it as a live event
+  - [ ] With no instance, each behaves exactly as today
+  - [ ] The matching MCP write tools behave the same way
+  - [ ] Tests for both paths in `tests/dev1030_writes_through_instance_test.rs` or beside it; docs in `serve.md`, `precedence.md`, `mcp.md`
+
+  Owner 2026-12-08 (INBOX-3037): "split (File step 3b for the rest, close DEV-1030)".
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T08:05:29.465821+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T08:05:29.743489+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked

@@ -155,6 +155,10 @@ Notes
 - Failures follow the split described in [Errors](#errors): protocol problems are JSON-RPC errors; domain failures are `isError` tool results.
 - People fields (reporter, assignee) accept the special value `@me`. It resolves to the current user based on merged config default_reporter → git user → system username → project manifest author (last resort); identical logic is used inside the CLI and REST server. When `task_list` filters with `assignee: "@me"` and the identity cannot be resolved, the call fails closed as a tool-execution error (`isError` result) instead of returning an unfiltered list.
 
+### Writes through a running instance
+
+When a `lotar serve` instance serves the tasks folder, `task_update`, `task_comment_add`, `task_bulk_update` and `task_bulk_comment_add` send their change to it, so its automation rules fire once there and the web UI sees the change live, with the author the MCP server resolves. With no instance reachable they write the files as before; the response is the same either way. See [serve](serve.md#writes-through-the-instance).
+
 ## Response Envelope
 
 Every successful call returns a JSON-RPC result that wraps the human-readable payload inside `content` items (matching the current MCP spec). Example:

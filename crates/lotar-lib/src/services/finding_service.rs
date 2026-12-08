@@ -359,7 +359,7 @@ fn is_in_job(status: &str) -> bool {
 /// A fix job that can get a message: a session runner's job, not a merge,
 /// and not the job that files the finding (it filed it to leave it).
 fn takes_messages(job: &ActiveJob) -> bool {
-    let own = std::env::var("LOTAR_AGENT_JOB_ID").is_ok_and(|id| id == job.job_id);
+    let own = crate::utils::identity::job_var("LOTAR_AGENT_JOB_ID").is_some_and(|id| id == job.job_id);
     !job.merge && !own && (job.owner_pid == std::process::id() || job.session_id.is_some())
 }
 

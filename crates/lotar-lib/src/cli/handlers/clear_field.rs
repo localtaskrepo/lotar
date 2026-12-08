@@ -65,13 +65,8 @@ pub fn clear_task_field(
                 ClearableField::DueDate => patch.due_date = Some(String::new()),
                 ClearableField::Assignee => patch.assignee = Some(String::new()),
             }
-            let receipt = crate::services::task_service::TaskService::update_with_receipt(
-                &mut ctx.storage,
-                &full_id,
-                patch,
-                crate::services::task_service::TaskUpdateContext::default(),
-            )
-            .map_err(|e| e.to_string())?;
+            let receipt =
+                crate::services::instance_writes::update(&mut ctx.storage, &full_id, patch, &|note| renderer.log_info(note)).map_err(|e| e.to_string())?;
             if let Some(outcome) = receipt.deferred.as_ref() {
                 crate::cli::handlers::task::render::render_job_outcome(renderer, &full_id, outcome);
                 return Ok(());

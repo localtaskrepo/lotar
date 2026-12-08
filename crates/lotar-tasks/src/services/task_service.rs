@@ -1801,14 +1801,15 @@ impl TaskService {
         crate::hooks::get().running_job_id(tasks_root, id)
     }
 
-    /// Whether this process is part of the job's lifecycle: an automation
-    /// `run` command started for that job carries its id and ticket in
-    /// `LOTAR_AGENT_JOB_ID` and `LOTAR_TICKET_ID`, and its event in
+    /// Whether this process, or the CLI or MCP process whose write the
+    /// instance handles (DEV-1030), is part of the job's lifecycle: an
+    /// automation `run` command started for that job carries its id and
+    /// ticket in `LOTAR_AGENT_JOB_ID` and `LOTAR_TICKET_ID`, and its event in
     /// `LOTAR_AUTOMATION_EVENT`. The job's agent carries the first two but
     /// no event (DEV-531), and T3 threads none, so their changes become the
     /// job's outcome.
     pub fn is_job_lifecycle(job_id: &str, id: &str) -> bool {
-        let env = |name: &str| std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+        let env = crate::utils::identity::job_var;
         // Canonical alias comparison: padded aliases of the ticket match;
         // unparseable values never do.
         env("LOTAR_AUTOMATION_EVENT").is_some()

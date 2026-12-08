@@ -1,0 +1,250 @@
+//! DEV-1030: with a `lotar serve` instance on the folder, CLI and MCP writes
+//! go through its REST API: its rules fire once, in the instance, and the
+//! change keeps its author. With no instance the CLI writes the files, as
+//! before, and `--format json` prints the same either way.
+#![cfg(unix)]
+
+use crate::common;
+use common::TestFixtures;
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
+
+const NOTE: &str = "Writing through the running instance at";
+const FIRED: &str = "rule fired";
+
+struct Workspace {
+    fixtures: TestFixtures,
+    root: PathBuf,
+}
+
+/// One ticket, TEST-1, and a rule that comments on it when it goes Done.
+fn workspace() -> Workspace {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path().to_path_buf();
+    std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  project: TEST\n").unwrap();
+    std::fs::write(
+        fixtures.tasks_root.join("automation.yml"),
+        format!("automation:\n  rules:\n    - name: done\n      when:\n        status: Done\n      on:\n        updated:\n          comment: \"{FIRED}\"\n"),
+    )
+    .unwrap();
+    let ws = Workspace { fixtures, root };
+    assert!(lotar(&ws).args(["add", "first"]).status().unwrap().success());
+    ws
+}
+
+fn lotar(ws: &Workspace) -> Command {
+    let mut cmd = Command::new(common::lotar_bin());
+    cmd.current_dir(&ws.root)
+        .env_remove("RUST_TEST_THREADS")
+        .env_remove("LOTAR_TASKS_DIR")
+        .env_remove("LOTAR_WORKSPACE_ROOT")
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .env("LOTAR_AGENT_QUEUE_DIR", ws.root.join("queue"))
+        .env_remove("LOTAR_AGENT_JOB_ID")
+        .env_remove("LOTAR_TICKET_ID")
+        .env_remove("LOTAR_AUTOMATION_EVENT")
+        .env("LOTAR_DEFAULT_REPORTER", "tester")
+        .env("LOTAR_TEST_SILENT", "1");
+    cmd
+}
+
+/// A running `lotar serve`, stopped on drop.
+struct Server {
+    child: Child,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn serve(ws: &Workspace) -> Server {
+    // Another identity than the CLI's, so the kept author is the sender's.
+    let mut child =
+        lotar(ws).env("LOTAR_DEFAULT_REPORTER", "server").args(["serve", "--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if line.contains("URL:") {
+                let _ = tx.send(());
+            }
+        }
+    });
+    let server = Server { child };
+    assert!(rx.recv_timeout(Duration::from_secs(60)).is_ok(), "lotar serve did not start");
+    server
+}
+
+/// `lotar status TEST-1 Done --verbose --format json`: its JSON and stderr.
+fn set_done(ws: &Workspace) -> (serde_json::Value, String) {
+    let out = lotar(ws).args(["--verbose", "--format", "json", "status", "TEST-1", "Done"]).output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(out.status.success(), "{stderr}");
+    (serde_json::from_slice(&out.stdout).unwrap_or_else(|err| panic!("{err}: {}", String::from_utf8_lossy(&out.stdout))), stderr)
+}
+
+/// The ticket's file: how often the rule commented, and the last change's author.
+fn ticket(ws: &Workspace) -> (usize, String) {
+    let text = std::fs::read_to_string(ws.fixtures.tasks_root.join("TEST/1.yml")).unwrap();
+    let task: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
+    let fired = task["comments"].as_sequence().map_or(0, |comments| comments.iter().filter(|comment| comment["text"].as_str() == Some(FIRED)).count());
+    let actor = task["history"].as_sequence().and_then(|history| history.last()).and_then(|entry| entry["actor"].as_str()).unwrap_or_default().to_string();
+    (fired, actor)
+}
+
+/// The JSON fields that don't depend on when the command ran.
+fn stable(json: &serde_json::Value) -> serde_json::Value {
+    let mut json = json.clone();
+    if let Some(fields) = json.as_object_mut() {
+        fields.remove("modified");
+        fields.remove("task");
+    }
+    json
+}
+
+#[test]
+fn a_cli_write_goes_through_the_running_instance() {
+    let alone = workspace();
+    let (local_json, local_stderr) = set_done(&alone);
+    assert!(!local_stderr.contains(NOTE), "no instance: {local_stderr}");
+    assert!(local_stderr.contains("No instance serves this folder; writing the task files directly"), "no instance: {local_stderr}");
+    assert_eq!(ticket(&alone), (1, "tester".to_string()), "no instance: the CLI wrote the file and fired the rule");
+
+    let ws = workspace();
+    let _server = serve(&ws);
+    let (json, stderr) = set_done(&ws);
+    assert!(stderr.contains(NOTE), "{stderr}");
+    assert_eq!(ticket(&ws), (1, "tester".to_string()), "the instance fired the rule once and kept the sender's author, not its own");
+    assert_eq!(stable(&json), stable(&local_json), "the same JSON either way");
+
+    let out = lotar(&ws).args(["comment", "TEST-1", "through the instance"]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let text = std::fs::read_to_string(ws.fixtures.tasks_root.join("TEST/1.yml")).unwrap();
+    assert!(text.contains("through the instance"), "{text}");
+
+    let out = lotar(&ws).args(["status", "TEST-1", "Nope"]).output().unwrap();
+    assert!(!out.status.success(), "an error the instance names fails the command");
+}
+
+#[test]
+fn an_mcp_write_goes_through_the_running_instance() {
+    let ws = workspace();
+    let _server = serve(&ws);
+    let mut mcp = lotar(&ws).arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let mut stdin = mcp.stdin.take().unwrap();
+    let mut stdout = BufReader::new(mcp.stdout.take().unwrap());
+    let mut line = String::new();
+    let initialize = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 0,
+        "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}
+    });
+    writeln!(stdin, "{initialize}").unwrap();
+    stdout.read_line(&mut line).unwrap();
+    writeln!(stdin, "{}", serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).unwrap();
+    line.clear();
+    let request = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "task_update", "arguments": {"id": "TEST-1", "patch": {"status": "Done"}}}
+    });
+    writeln!(stdin, "{request}").unwrap();
+    stdout.read_line(&mut line).unwrap();
+    drop(stdin);
+    let _ = mcp.kill();
+    let _ = mcp.wait();
+    assert!(!line.contains("\"error\""), "{line}");
+    assert_eq!(ticket(&ws), (1, "tester".to_string()), "the instance fired the rule once and kept the author");
+}
+
+/// Lets the agent finish and reaps it, also when an assertion fails.
+struct Finish {
+    go: PathBuf,
+    runner: Child,
+}
+
+impl Drop for Finish {
+    fn drop(&mut self) {
+        let _ = std::fs::write(&self.go, b"");
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while matches!(self.runner.try_wait(), Ok(None)) && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let _ = self.runner.kill();
+        let _ = self.runner.wait();
+    }
+}
+
+/// The instance treats a forwarded write as part of the sender's job
+/// (DEV-320, DEV-531): the job's `run` command applies at once, while the
+/// job's agent's own change waits for the job's end.
+#[test]
+fn a_jobs_run_command_applies_at_once_through_the_instance() {
+    let ws = workspace();
+    let go = ws.root.join("GO");
+    let said = ws.root.join("said");
+    let lotar_bin = common::lotar_bin();
+    std::fs::write(
+        ws.fixtures.tasks_root.join("config.yml"),
+        format!(
+            "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Done]\nagents:\n  fix:\n    runner: command\n    command: sh\n    args: ['-c', '\"$LOTAR_BIN\" --verbose status TEST-1 HelpNeeded > \"{said}\" 2>&1; touch \"{said}.done\"; while [ ! -f \"{go}\" ] && {alive}; do sleep 0.1; done']\n",
+            said = said.display(),
+            go = go.display(),
+            alive = common::while_this_test_runs(),
+        ),
+    )
+    .unwrap();
+    let started = ws.root.join("started");
+    std::fs::write(
+        ws.fixtures.tasks_root.join("automation.yml"),
+        format!(
+            "automation:\n  rules:\n    - name: Start\n      on:\n        job_started:\n          run: '\"{}\" --verbose status TEST-1 InProgress > \"{}\" 2>&1'\n",
+            lotar_bin.display(),
+            started.display()
+        ),
+    )
+    .unwrap();
+    let _server = serve(&ws);
+    let runner = lotar(&ws)
+        .env("LOTAR_TRUST_ALL", "1")
+        .args(["agent", "run", "TEST-1", "go", "--agent", "fix", "--wait"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut job = Finish { go: go.clone(), runner };
+
+    let done = ws.root.join("said.done");
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while !done.exists() {
+        assert!(std::time::Instant::now() < deadline, "the agent never ran");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let said = std::fs::read_to_string(&said).unwrap();
+    assert!(said.contains(NOTE), "the agent wrote through the instance: {said}");
+    assert!(said.contains("HelpNeeded will be set when job"), "{said}");
+    let started = std::fs::read_to_string(&started).unwrap_or_default();
+    assert!(started.contains(NOTE), "the run command wrote through the instance: {started}");
+    let status = || {
+        let out = lotar(&ws).args(["--format", "json", "list", "TEST-1"]).output().unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        json["tasks"][0]["status"].clone()
+    };
+    assert_eq!(status(), "InProgress", "the job's run command applied at once");
+
+    std::fs::write(&go, b"").unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while job.runner.try_wait().unwrap().is_none() {
+        assert!(std::time::Instant::now() < deadline, "job never finished");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(status(), "HelpNeeded", "the agent's change applied when the job ended");
+}

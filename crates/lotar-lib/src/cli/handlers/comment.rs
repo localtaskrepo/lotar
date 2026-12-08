@@ -3,7 +3,7 @@ use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
 use crate::output::{OutputFormat, OutputRenderer};
-use crate::services::task_questions::{AnswerInput, OPTION_SET_FIELDS};
+use crate::services::task_questions::{AddedComment, AnswerInput, CommentRequest, OPTION_SET_FIELDS};
 use crate::services::task_reviews::parse_finding;
 use crate::services::task_service::TaskService;
 use crate::types::{CommentQuestion, CommentReport, CommentReview, OptionSet, QuestionOption, TaskComment};
@@ -209,7 +209,7 @@ impl CommandHandler for CommentHandler {
                 Ok(())
             }
             Some(CommentKind::Question { prompt, question }) => {
-                let asked = TaskService::ask_question(&mut ctx.storage, &full_id, &prompt, question).map_err(|e| e.to_string())?;
+                let asked = add_comment(&mut ctx, renderer, &full_id, CommentRequest::Question { prompt, question })?;
                 if let Some(open) = asked.identical_open.as_deref() {
                     render_identical_question(renderer, &full_id, resolved_project.as_deref(), open, live_count(&asked.dto.comments));
                     return Ok(());
@@ -217,11 +217,11 @@ impl CommandHandler for CommentHandler {
                 render_last_comment(renderer, &full_id, resolved_project.as_deref(), &asked.dto, |comment| comment.question.is_some())
             }
             Some(CommentKind::Answer(answer)) => {
-                let dto = TaskService::answer_question(&mut ctx.storage, &full_id, &answer).map_err(|e| e.to_string())?;
+                let dto = add_comment(&mut ctx, renderer, &full_id, CommentRequest::Answer(answer))?.dto;
                 render_last_comment(renderer, &full_id, resolved_project.as_deref(), &dto, |comment| comment.answer.is_some())
             }
             Some(CommentKind::Review { summary, review }) => {
-                let dto = TaskService::add_review(&mut ctx.storage, &full_id, summary.as_deref(), review).map_err(|e| e.to_string())?;
+                let dto = add_comment(&mut ctx, renderer, &full_id, CommentRequest::Review { summary, review })?.dto;
                 render_last_comment(renderer, &full_id, resolved_project.as_deref(), &dto, |comment| comment.review.is_some())
             }
             None => {
@@ -254,13 +254,17 @@ fn handle_add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, f
         return Ok(());
     }
 
-    let context = crate::services::task_service::CommentContext { report: inputs.report, ..Default::default() };
-    let dto = TaskService::add_comment_with_context(&mut ctx.storage, full_id, &inputs.text, context).map_err(|e| e.to_string())?;
+    let dto = add_comment(ctx, renderer, full_id, CommentRequest::Plain { text: inputs.text, report: inputs.report })?.dto;
     renderer.log_info("comment: comment persisted");
 
     let entry = dto.comments.last().ok_or("comment was not stored")?;
     render_comment_success(renderer, full_id, inputs.project.as_deref(), entry, live_count(&dto.comments));
     Ok(())
+}
+
+/// Add the comment, through the running instance when one serves the folder (DEV-1030).
+fn add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, full_id: &str, request: CommentRequest) -> Result<AddedComment, String> {
+    crate::services::instance_writes::comment(&mut ctx.storage, full_id, request, &|note| renderer.log_info(note)).map_err(|e| e.to_string())
 }
 
 /// Report the newest comment of the kind just added: rules the answer's
