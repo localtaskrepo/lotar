@@ -1,15 +1,45 @@
 title: 'Active-job records judge liveness by bare pid: a reused pid keeps a dead job running forever'
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:19.186854+00:00
-modified: 2026-12-08T10:25:20.366091+00:00
+modified: 2026-12-08T16:24:32.671606+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1052
+  - DEV-1120
+comments:
+- date: 2026-12-08T16:23:46.041900+00:00
+  author: claude
+  text: |-
+    Fixed: a job record whose owner pid was reused now counts as an orphan, so it no longer blocks its ticket or holds a slot.
+
+    - `ActiveJob`, `QueuedJob`, `PendingOutcome` store `owner_started`; `owner_alive(pid, started)` in `agent_active_jobs.rs` (was `taker_alive`, now the one check for queue entries, the instance record and the job records) is used by `list`, `orphaned`, `claim`, `still_running`, `.queued`/`.macwait`/pending outcomes and the job snapshot in `agent_job_service.rs`. `claim` stamps the new owner's start time.
+    - Old records without the field: pid only, as the ticket says.
+    - Found while testing: on macOS `sysinfo` reads no start time for root's processes (`proc_pidinfo` gives 0 for pid 1), so a pid reused by a root daemon still looked alive. `process_started` now uses `sysctl(KERN_PROC_PID)` on macOS (same kernel value as before; `ps` reads it that way too).
+    - New test `a_record_whose_owner_pid_was_reused_is_orphaned` (record with `owner_pid: 1`): failed with the old start-time read, passes now.
+  report:
+    commits:
+    - hash: ad6f6879f
+      what: owner start time in job, queued, mac-wait and pending-outcome records; liveness = pid + start time
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 523 tests
+    - command: cargo nextest run -p lotar-lib --test integration (agent_safety, dev320/503/528/763/771/800/881/944)
+      result: passed
+      reason: 164 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16bd8c0f4e8118e43c72dd6b935961ca6dfb84d86123e9964b4f007772fe427
 description: |-
   Found by the DEV-1175 review (two reviewers found it independently). Severity: high. Not verified by a run (read from the code).
 
@@ -26,6 +56,13 @@ description: |-
 
   ## Suggested fix
   Store `owner_started` (`process_started`, `agent_active_jobs.rs:141`) in `ActiveJob`; live = pid alive *and* start time matches (`taker_alive`). Old records without the field: pid only.
+
+  ## Done when
+  - [ ] `ActiveJob` records its owner's start time (`owner_started`, seconds since the epoch) when a process writes or claims it; records written before (no field) still load.
+  - [ ] A record's owner counts as alive only when its pid is alive and, when both start times are known, they match within the tolerance `taker_alive` uses (DEV-1052, DEV-1120). Unknown start time (old record, or the process list can't be read): pid only, so a live job is never started twice.
+  - [ ] `list`, `orphaned`, `claim`, `for_ticket(_elsewhere)`, `list_still_running`/`list_all_still_running` and the job snapshot / orphan view in `agent_job_service.rs` use that check: a record whose pid was reused (e.g. `owner_pid: 1` with another start time) is an orphan, not running, and `claim` takes it.
+  - [ ] The queued (`.queued`), Mac-waiting (`.macwait`) and pending-outcome records judge their owner the same way.
+  - [ ] A unit test registers a record with `owner_pid: 1` and a start time that isn't launchd's and finds it in `orphaned()`, not in `list()`; it fails before the fix.
 tags:
 - backend
 - agent
@@ -35,3 +72,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T16:14:25.375745+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:15:21.253627+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16bd8c0f4e8118e43c72dd6b935961ca6dfb84d86123e9964b4f007772fe427
+- at: 2026-12-08T16:16:09.141027+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-08T16:16:09.398476+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1120"]}'
+- at: 2026-12-08T16:24:32.671606+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

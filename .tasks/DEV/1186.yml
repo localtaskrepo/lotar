@@ -1,16 +1,75 @@
 title: 'Agent queue file is rewritten in place: a cut write empties or corrupts the queue, and the worker then stops without a respawn'
-status: InProgress
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T10:25:09.318008+00:00
-modified: 2026-12-08T13:39:47.901278+00:00
+modified: 2026-12-08T15:43:46.966487+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1074
   - DEV-361
+  - DEV-1179
+comments:
+- date: 2026-12-08T14:12:19.759270+00:00
+  author: claude
+  text: |-
+    Queue survives a cut write: a whole copy is written first and loaded when the queue is empty or broken; a dead worker gets replaced.
+
+    - `save_state` writes `queue-<hash>.json.bak` atomically (temp, fsync, rename), then rewrites the queue in place and fsyncs it. No rename of the queue itself: older builds after an upgrade lock that file, a rename would split the lock.
+    - `load_state`: empty or unparsable queue loads the `.bak`; both broken: error names both paths, nothing overwrites them.
+    - Worker exit: an unreadable queue is retried after 1/4/10/15 s, then counts as pending and the next worker starts.
+    - `serve` runs `AgentQueueService::resume` in its 30 s loop.
+    - Docs: `docs/help/agent.md` (queue resume line). Test `a_held_back_job_is_dropped_when_its_ticket_is_closed` now breaks the `.bak` too.
+    - Left to DEV-1074: showing the worker's last error in `agent queue`.
+    - Note: dev503 T3 tests fail with a stale `target/debug/lotar`; pass after `cargo build -p lotar`.
+  report:
+    commits:
+    - hash: c00ac93c1
+      what: .bak copy before each in-place queue write, load falls back to it, worker exit and serve respawn the worker
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_queue_service
+      result: passed
+      reason: 74 tests incl. 3 new dev1186
+    - command: cargo nextest run -p lotar-lib --test integration (dev592, dev503, held-back-job test)
+      result: passed
+      reason: 111 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-08T15:43:46.966487+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T151350.975Z-28 failed (lotar agent logs job-20261208T151350.975Z-28), so the work on branch agent/DEV-1186 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae630858f2508e36200510e3965aa36527cf83b3d4160e1b7fdd8257eb7b887e9
 description: |-
@@ -85,3 +144,35 @@ history:
   changes:
   - field: description
     new: +20 -0 lines
+- at: 2026-12-08T13:58:42.071059+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1179"]}'
+- at: 2026-12-08T14:13:35.347027+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T14:48:42.634647+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-start-retried
+- at: 2026-12-08T15:43:44.553104+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: backend, agent, review-start-retried
+    new: backend, agent

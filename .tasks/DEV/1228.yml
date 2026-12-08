@@ -1,0 +1,22 @@
+title: MCP agent_job_send_message description still says only Claude takes messages
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T16:07:23.150871+00:00
+modified: 2026-12-08T16:07:24.603185+00:00
+relationships:
+  related:
+  - DEV-1220
+description: |-
+  Found in DEV-1220: `crates/lotar-lib/src/mcp/server/tools.rs:1834` says messages go via stdin and work only for Claude. Every harnessmux runner takes them; only `command` refuses (agent_job_service.rs send_message). docs/help/mcp-tools.md now says so.
+
+  ## Done when
+  - [ ] The tool description says it works for running jobs of every runner except `command`, matching docs/help/mcp-tools.md.
+history:
+- at: 2026-12-08T16:07:24.603185+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

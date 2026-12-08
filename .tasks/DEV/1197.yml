@@ -1,15 +1,53 @@
 title: 'Untimed ssh and t3 calls block the queue worker and hold host slots: t3 thread show, host thread list, host set-up, job end, probe'
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:24.197029+00:00
-modified: 2026-12-08T10:25:25.506384+00:00
+modified: 2026-12-08T16:26:52.047538+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-969
+  - DEV-1188
+  - DEV-1195
+comments:
+- date: 2026-12-08T16:26:09.054122+00:00
+  author: claude
+  text: |-
+    Every ssh and t3 call a job or the queue worker waits on now ends at a limit; a cancelled job stops between host set-up steps.
+
+    - `Ssh::run` goes through `run_within` with `SSH_LIMIT` 120 s; a timeout reads `<host> doesn't answer over ssh: nothing within …`, so probes take it as `Down`. Covers host `t3 thread list`, job-end ssh, `HostWatch`, `cut_off_by_hours`, `wait_for_host_hours`, `Bridge::open`.
+    - `run_with_input` removed: `write_settings` passes the JSON in the script (`printf '%s\n' <quoted>`).
+    - `t3_thread_show` (routed and local) and `LocalT3::run` bounded at `CLI_TIMEOUT` 60 s.
+    - `Hosted::set_up` takes a `cancelled` check between steps; the caller ends a cancelled job instead of sending it to the Mac.
+    - `cached_probe`: `asking` is a start time; past `PROBE_GIVE_UP` (4.5 min) it asks again, and an answer older than `PROBE_TTL + PROBE_GIVE_UP` is `Unknown`, not the last `Ready`.
+    - New tests with a fake ssh/t3 that `exec sleep 600`: `hung_ssh_and_t3_calls_end_at_their_limit`, `a_hung_probe_expires`, `a_hung_t3_thread_show_ends_at_its_limit`, `a_cancelled_set_up_stops_between_steps`.
+    - Not done: a hang inside one step still waits up to its limit before cancel is seen. Told DEV-1195 and DEV-1188 threads about the shared files.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: a7e7f3299
+      what: bound every ssh and t3 call, cancel between set-up steps, expire hung probes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 526 tests
+    - command: cargo nextest run --workspace --test integration -E test(/dev510|dev626|dev944/)
+      result: passed
+      reason: 32 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65ea166f502ceeaeeff829150545e0c364fd23be75a25156e0b732ab3a28e141
 description: |-
   Found by the DEV-1175 review. Severity: high. Untimed calls **verified in the code**; hangs not reproduced (no real hosts or T3 touched).
 
@@ -27,6 +65,14 @@ description: |-
 
   ## Suggested fix
   Use `run_within(..., t3_limit(...))` / `output_within` for every call above (120 s for lists, CLI_TIMEOUT for show), treat a timeout as an unreachable host, check the cancel flag between `set_up` steps, and expire `asking` after the probe timeout plus a margin.
+  ## Done when
+  - [ ] `Ssh::run` stops ssh after 120 s (`SSH_LIMIT`); a timeout reads "<host> doesn't answer over ssh: nothing within …", so probes take it as `Down` (unreachable host). No unbounded ssh call is left (`run_with_input` gone).
+  - [ ] `t3_thread_show`, routed and local, ends within `CLI_TIMEOUT` (60 s) and answers `None` on a timeout, as for any failure.
+  - [ ] Host `t3 thread list` (`resumed.rs`), job-end ssh (`hosted.rs`, `cut_off_by_hours`, `wait_for_host_hours`, `HostWatch`) and `Bridge::open` go through the bounded `Ssh::run`: a hang ends in a failure the caller already handles.
+  - [ ] `LocalT3::run` (probe's local `t3 --version`, `environment list`) ends within `CLI_TIMEOUT`.
+  - [ ] `Hosted::set_up` asks the job's cancel flag between its steps; a cancelled job stops there, releases its host slot and ends, not running on the Mac.
+  - [ ] `cached_probe`: a probe still asking after `PROBE_GIVE_UP` (ssh limit + 2 local t3 limits + 30 s) is asked again; an answer older than `PROBE_TTL + PROBE_GIVE_UP` counts as `Unknown`, not the last `Ready`.
+  - [ ] Unit tests with a fake ssh / t3 that `exec sleep 600` cover each of these and finish in seconds.
 tags:
 - backend
 - agent
@@ -41,3 +87,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T16:16:43.746198+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:17:57.082743+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65ea166f502ceeaeeff829150545e0c364fd23be75a25156e0b732ab3a28e141
+- at: 2026-12-08T16:22:44.329832+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-08T16:26:09.328967+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1188","DEV-1195"]}'
+- at: 2026-12-08T16:26:52.047538+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

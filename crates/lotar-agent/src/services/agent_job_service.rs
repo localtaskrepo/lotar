@@ -1726,25 +1726,39 @@ fn wrapper_executable_name() -> &'static str {
     if cfg!(windows) { "lotar-agent-wrapper.exe" } else { "lotar-agent-wrapper" }
 }
 
-/// Stop a runner and everything it started. Some CLIs (Codex, Copilot) run
-/// shell commands in their own process group, which signalling the runner's
-/// group misses, so every descendant and its group are signalled too.
+/// Seconds a stopped runner and what it started have after SIGTERM before
+/// SIGKILL.
+const TERMINATE_GRACE: Duration = Duration::from_secs(5);
+
+/// Stop a runner and everything it started: SIGTERM, then SIGKILL after
+/// [`TERMINATE_GRACE`] to what is left (DEV-1187), so a process that ignores
+/// SIGTERM doesn't outlive the job or a merge check's lock. Some CLIs (Codex,
+/// Copilot) run shell commands in their own process group, which signalling
+/// the runner's group misses, so every descendant and its group are
+/// signalled too. The caller reaps the root.
 fn terminate_child(child: &mut Child) {
     #[cfg(unix)]
     {
         let root = child.id();
-        let descendants = descendant_pids(root);
-        // SAFETY: plain signal delivery to processes LoTaR started.
-        unsafe {
-            let _ = libc::kill(-(root as i32), libc::SIGTERM);
-            for pid in &descendants {
-                let pid = *pid as i32;
-                if libc::getpgid(pid) == pid {
-                    let _ = libc::kill(-pid, libc::SIGTERM);
-                }
-                let _ = libc::kill(pid, libc::SIGTERM);
+        let mut tree = descendant_pids(&[root]);
+        signal_tree(root, &tree, libc::SIGTERM);
+        let deadline = Instant::now() + TERMINATE_GRACE;
+        while Instant::now() < deadline {
+            let root_running = matches!(child.try_wait(), Ok(None));
+            if !root_running && !group_alive(root) && tree.iter().all(|pid| !pid_alive(*pid)) {
+                return;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        // What the survivors started during the grace dies with them.
+        let mut roots = tree.clone();
+        roots.push(root);
+        for pid in descendant_pids(&roots) {
+            if !tree.contains(&pid) {
+                tree.push(pid);
             }
         }
+        signal_tree(root, &tree, libc::SIGKILL);
     }
     // Windows has no process groups here: end the wrapper's whole process
     // tree, or the agent CLI it started keeps running (DEV-279).
@@ -1760,9 +1774,41 @@ fn terminate_child(child: &mut Child) {
     let _ = child.kill();
 }
 
-/// All processes below `root`, found through their parent links.
+/// Send `signal` to `root`'s process group, each of `tree` and the group
+/// each of `tree` leads.
 #[cfg(unix)]
-fn descendant_pids(root: u32) -> Vec<u32> {
+fn signal_tree(root: u32, tree: &[u32], signal: i32) {
+    let Ok(root) = i32::try_from(root) else { return };
+    // SAFETY: plain signal delivery to processes LoTaR started.
+    unsafe {
+        let _ = libc::kill(-root, signal);
+        for pid in tree {
+            let Ok(pid) = i32::try_from(*pid) else { continue };
+            if libc::getpgid(pid) == pid {
+                let _ = libc::kill(-pid, signal);
+            }
+            let _ = libc::kill(pid, signal);
+        }
+    }
+}
+
+/// Whether a process of `root`'s group still runs.
+#[cfg(unix)]
+fn group_alive(root: u32) -> bool {
+    // SAFETY: signal 0 only checks that the group exists.
+    i32::try_from(root).is_ok_and(|root| unsafe { libc::kill(-root, 0) } == 0)
+}
+
+/// Whether `pid` still exists.
+#[cfg(unix)]
+fn pid_alive(pid: u32) -> bool {
+    // SAFETY: signal 0 only checks that the process exists.
+    i32::try_from(pid).is_ok_and(|pid| unsafe { libc::kill(pid, 0) } == 0)
+}
+
+/// All processes below `roots`, found through their parent links.
+#[cfg(unix)]
+fn descendant_pids(roots: &[u32]) -> Vec<u32> {
     // Without a process list only the root itself is stopped.
     let Ok(mut system) = sysinfo::System::new() else {
         return Vec::new();
@@ -1775,10 +1821,10 @@ fn descendant_pids(root: u32) -> Vec<u32> {
         }
     }
     let mut found = Vec::new();
-    let mut queue = vec![root];
+    let mut queue = roots.to_vec();
     while let Some(pid) = queue.pop() {
         for child in children.get(&pid).into_iter().flatten() {
-            if !found.contains(child) {
+            if !found.contains(child) && !roots.contains(child) {
                 found.push(*child);
                 queue.push(*child);
             }
@@ -9642,6 +9688,32 @@ fn record_plan(state: &mut AgentJobState, plan: Vec<crate::api_types::AgentJobPl
 mod tests {
     use super::*;
     use crate::config::types::{AgentUsageFallback, AgentUsageFallbacks};
+
+    /// DEV-1187: a stopped runner whose shell and children ignore SIGTERM
+    /// is killed with them after the grace, not left running.
+    #[cfg(unix)]
+    #[test]
+    fn terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children() {
+        use std::os::unix::process::CommandExt;
+        let dir = tempfile::tempdir().unwrap();
+        let pid = dir.path().join("pid");
+        let script = format!("trap '' TERM; sleep 60 & echo $! > '{}'; wait", pid.display());
+        let mut child = Command::new("/bin/sh").args(["-c", &script]).process_group(0).spawn().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while fs::read_to_string(&pid).map_or(true, |text| text.trim().is_empty()) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let sleep: u32 = fs::read_to_string(&pid).unwrap().trim().parse().unwrap();
+        let started = Instant::now();
+        terminate_child(&mut child);
+        child.wait().unwrap();
+        assert!(started.elapsed() < TERMINATE_GRACE + Duration::from_secs(5), "killed after the grace");
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while pid_alive(sleep) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!pid_alive(sleep), "the runner's child that ignores SIGTERM was killed too");
+    }
 
     /// DEV-1021: an agent command with arguments (`env t3`) keeps them
     /// before the subcommand when lotar reads a thread.

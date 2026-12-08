@@ -1,0 +1,55 @@
+title: 'Antigravity jobs stay ''starting'' for hours and pile up hung agent processes: 148 on 2026-12-08, triage and reviews wait'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T16:13:43.121394+00:00
+modified: 2026-12-08T16:16:11.757374+00:00
+relationships:
+  related:
+  - DEV-1167
+  - DEV-1176
+  - DEV-1177
+  - DEV-1031
+  - DEV-1188
+comments:
+- date: 2026-12-08T16:16:11.397114+00:00
+  author: claude
+  text: 'Scale, from `lotar agent list-jobs` in the six lotar repos since 2026-12-07 16:00 UTC: 167 of 172 failed jobs ran on Antigravity (96 reviews: standards 24, lotar 28, foundera 21, qis 12, gairola 6, local 5; 71 triage jobs in standards). The other 5: two merges that landed nothing (STD-720, STD-652), one lotar process that exited (LOCA-997, DEV-1188 works on that), one Claude triage, one Claude review. Fix, review and merge still finish end to end through the Claude fallback (LOCA-987, QIS-309, G-58, FND-63, DEV-1031), at the cost of one failed Antigravity round per review.'
+description: |-
+  Found by the fresh-credits session (STD-404) on 2026-12-08 16:15 UTC: Antigravity jobs sit in `starting` for hours instead of failing after the 300 s start timeout, and every retry adds another hung `antigravity acp --sandbox` process. They fill the provider slots, so triage and reviews wait.
+
+  ## Found
+  - `lotar agent list-running --all`: 11 Antigravity jobs `starting` for 12 min to 4 h 40 min (FND-77 since 11:31Z, INBOX-3078 since 13:49Z, INBOX-3089, 3091, 3093, 3094, 3069, 3098, 3095, 3099, 3101, FND-82).
+  - `pgrep -f "antigravity acp" | wc -l`: 148 processes, 0:00.01 CPU each (held at launch by the Gatekeeper dialog of DEV-1167). Parents: 74 standards worker, 19 foundera worker, 7 lotar worker, 46 orphaned (ppid 1).
+  - Standards queue: 20 triage jobs wait "for a free antigravity slot (12 of agent.provider_gate.max_parallel_jobs 12 running)"; their fallback is skipped (codex held, claude full).
+  - Installed lotar is 0.16.11. The DEV-1176 fix (kill the agent process after a start timeout, `535e69bb9`) is on main but in no release tag. DEV-1177 (hold the provider 30 min after a start timeout) waits on the owner after its Antigravity review failed.
+
+  ## Check
+  - `lotar agent list-running --all` shows no job `starting` for longer than the start timeout.
+  - `pgrep -f "antigravity acp"` count stays flat while the dialog is pending.
+
+  ## Done when
+  - [ ] A job whose session doesn't start within the timeout fails (or falls back) and frees its slot, also with the Gatekeeper dialog pending.
+  - [ ] No hung agent process survives its job.
+tags:
+- health
+custom_fields:
+  finding: fresh-credits:antigravity-starting-hours
+history:
+- at: 2026-12-08T16:13:43.975681+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1167","DEV-1176","DEV-1177"]}'
+- at: 2026-12-08T16:13:44.348294+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T16:16:11.757374+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031","DEV-1188"]}'

@@ -1,15 +1,48 @@
 title: Session runner stall or cancel leaves a hung ACP agent running, and a later continue job reuses the hung session
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:20.831958+00:00
-modified: 2026-12-08T10:25:21.954505+00:00
+modified: 2026-12-08T16:26:09.328673+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1167
+  - DEV-1197
+comments:
+- date: 2026-12-08T16:25:04.732670+00:00
+  author: claude
+  text: |-
+    Fixed: a stalled or stopped session job now ends its agent, and a later continue job resumes in a fresh agent.
+
+    - New `agent_runner::end_session` (`crates/lotar-agent/src/services/agent_runner.rs`): removes the session from `OWNED`, then `close()` within 15 s. Closing ends harnessmux's ACP driver; the ACP client kills the agent's process group on drop, so no separate kill is needed. The record is set back to `Idle` (as the idle TTL leaves it), so `session: continue` resumes it.
+    - `drive_session` calls it for every `Failed`/`Stopped` end (stall, budget, lost events, cancel, moved on); both `publish_session`-refused paths (cancelled before the first prompt, also the takeover resume) call it too. A close past the limit writes a note to the job log; the job's outcome doesn't change.
+    - Idle and waiting sessions stay in `OWNED` for the next job, as before.
+    - Regression test `a_stalled_job_ends_its_hung_agent_and_a_continue_job_gets_a_turn` (`crates/lotar-lib/tests/dev503_harness_jobs_test.rs`): the fake agent ignores `session/cancel` (`FAKE_DEAF_CANCEL`). Without the fix it failed with "the hung agent still runs"; with the fix it passes.
+  report:
+    commits:
+    - hash: af1126394
+      what: failed or stopped session jobs close their session (agent ends), keep it resumable, drop it from OWNED
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev503_harness_jobs_test|agent_runner::tests|dev520_session_events/)'
+      result: passed
+      reason: 123 tests
+    - command: cargo nextest run --cargo-profile dev -E 'test(/hosted|dev584|session|stall|cancel/)'
+      result: passed
+      reason: 149 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it (DEV-797)
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A092f44c4ea9746b8b52509e55df741c9aa0f62cec422c80df22d5b8bee3b5f97
 description: |-
   Found by the DEV-1175 review. Severity: high. Not verified by a run (read from the code and harnessmux 0.6.1 source).
 
@@ -25,6 +58,14 @@ description: |-
 
   ## Suggested fix
   On stall or stop: `session.close()` with a bounded wait (ends the ACP driver and the agent), then kill the agent process if still alive, and remove the session from `OWNED`. Remove `OWNED` entries whenever a job ends without an idle, reusable session.
+
+  ## Done when
+  - [ ] A session job that ends failed (stall timeout, budget, lost events) or stopped (cancel, ticket moved on) closes its harnessmux session with a bounded wait (`close()`, which ends the ACP driver; the ACP client kills the agent's process tree), instead of only sending the ACP cancel.
+  - [ ] The same holds when a job is cancelled after its session opened but before its first prompt (`publish_session` refused).
+  - [ ] An agent that ignores `session/cancel` is no longer running once the job ended: a test with such an agent checks its process is gone.
+  - [ ] The closed session stays resumable (record state Idle, as the idle TTL leaves it): a later `session: continue` job resumes the agent's session in a new agent process instead of queuing behind the hung turn.
+  - [ ] The session leaves `OWNED` whenever its job ends failed or stopped; a job that ends with an idle or waiting session keeps it there for the next job (unchanged).
+  - [ ] When the close doesn't finish within its limit, the job log says so and the session still leaves `OWNED`; the job's outcome (failed/stopped) stays as it was.
 tags:
 - backend
 - agent
@@ -34,3 +75,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T16:16:06.909276+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:16:59.743827+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A092f44c4ea9746b8b52509e55df741c9aa0f62cec422c80df22d5b8bee3b5f97
+- at: 2026-12-08T16:18:10.967874+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-08T16:26:02.407570+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T16:26:09.328673+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1197"]}'

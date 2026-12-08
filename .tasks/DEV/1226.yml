@@ -1,0 +1,82 @@
+title: Stop what a job runner or merge check leaves in its process group after it exits normally, without killing the shared sccache server
+status: HelpNeeded
+priority: Medium
+type: Bug
+reporter: claude
+assignee: mallox
+created: 2026-12-08T13:46:40.011294+00:00
+modified: 2026-12-08T16:02:32.652821+00:00
+relationships:
+  related:
+  - DEV-1187
+comments:
+- date: 2026-12-08T13:46:47.317092+00:00
+  author: claude
+  text: |-
+    After a runner or merge check exits normally, what should lotar do with processes it left in its process group (sccache's server lives there too)?
+
+    Options:
+    - sweep-skip: Sweep the group after 5 s, sparing sccache servers (recommended)
+    - sweep-all: Sweep the whole group; sccache restarts as needed
+    - keep: Keep today's: only leftovers holding the output stop
+  question:
+    options:
+    - key: sweep-skip
+      label: Sweep the group after 5 s, sparing sccache servers
+    - key: sweep-all
+      label: Sweep the whole group; sccache restarts as needed
+    - key: keep
+      label: 'Keep today''s: only leftovers holding the output stop'
+    recommended: sweep-skip
+- date: 2026-12-08T16:02:32.652821+00:00
+  author: claude
+  text: |-
+    No change: the open question (comment #1) has no answer yet, so the job stopped before coding.
+
+    - Still waits on your pick: `sweep-skip` (recommended), `sweep-all` or `keep`.
+    - Status stays HelpNeeded, assigned to mallox; no commits on `agent/DEV-1226`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96176059d0d82d8ab98b0c229875210f35c948290b4c7217703a4d5679e0b6d1
+description: |-
+  Split from DEV-1187 (its review finding: `sh -c 'sleep 600 & exit 0'` leaves the sleep running after the job; a merge check's `server > log 2>&1 &` is never stopped).
+
+  ## What happens today
+  - A runner that exits normally (`agent_job_service.rs` `run_command`, `Ok(Some(status))`): nothing it left is stopped.
+  - A merge check (`merge.rs` `run_process`): only leftovers still holding its output after 5 s are stopped (SIGTERM, SIGKILL 5 s later since DEV-1187).
+
+  ## Why it isn't simply a group sweep
+  - The shared `sccache` server stays in the process group of the build that started it: on 2026-12-08 server pid 36659 (up 2 h 45 min) had pgid 36658, a group whose leader was gone, and served every rustc on the machine. A merge check or runner whose build started it would kill it under every other job's build (`sccache` connection refused).
+
+  ## Done when
+  - Decided by the owner (question below), then implemented with a test.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T13:46:40.697154+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1187"]}'
+- at: 2026-12-08T13:46:41.045773+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T13:46:47.616928+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded
+- at: 2026-12-08T13:46:48.370527+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-08T16:02:22.282371+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96176059d0d82d8ab98b0c229875210f35c948290b4c7217703a4d5679e0b6d1

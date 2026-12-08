@@ -1,11 +1,38 @@
 title: 'sprint add: a leading sprint number or #N is read as a task once a task has that number'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:36:36.365882+00:00
-modified: 2026-12-08T10:36:36.961965+00:00
+modified: 2026-12-08T16:09:37.105236+00:00
+comments:
+- date: 2026-12-08T16:07:01.332767+00:00
+  author: claude
+  text: |-
+    Fixed: a leading `#N` or sprint number now picks the sprint, even when a task has that number.
+
+    - `likely_sprint_reference` (`crates/lotar-tasks/src/services/sprint_assignment.rs`): `#N` is always a sprint; a bare `N` is a sprint when sprint #N exists; no task lookup any more (dropped the unused `storage` arg in `manage.rs`)
+    - A bare number with no such sprint stays a task, as before; a lone token is always a task
+    - "No active / Multiple active sprints" errors now say `Pass the sprint with --sprint <id>.`
+    - `docs/help/sprints.md`: add command and Tips say which wins
+    - Regression test `leading_sprint_reference_wins_over_task_with_same_number` in `cli_sprint_basic_test.rs` (failed before the fix)
+  report:
+    commits:
+    - hash: 677992d24
+      what: sprint wins over a task with the same number; errors name --sprint <id>
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration sprint
+      result: passed
+      reason: 112 tests, new one failed first
+    - command: npm run lint
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d01ddbec9d7f07585d2dd339eaeb4e7580db6e3928cfb518ac3914bc604d3b9
 description: |-
   From the docs audit in standards STD-749.
 
@@ -20,9 +47,42 @@ description: |-
   **Severity:** low-medium. The shortcut is unusable once task numbers overlap sprint numbers (almost always), and the error tells you to do exactly what just failed.
 
   **Suggested fix:** treat `#N` always as a sprint reference; for a bare number that is both a sprint and a task number, prefer the sprint when more tokens follow (or report the ambiguity); change the error to suggest `--sprint <id>`. Start with a failing test for `sprint add '#1' 5` with task 1 present.
+
+  ## Done when
+  - [ ] `lotar sprint add|move|remove '#N' <task...>` always takes `#N` as the sprint, even when task N exists; an unknown sprint N errors with "sprint not found", not a task error.
+  - [ ] `lotar sprint add N <task...>` (bare number, at least one more token) takes N as the sprint when sprint #N exists, even when task N exists too: the sprint wins.
+  - [ ] A bare N with no sprint #N stays a task (old behaviour, default sprint used).
+  - [ ] `--sprint <ref>` still wins over any positional token; a single positional token is always a task.
+  - [ ] The "No active sprint" / "Multiple active sprints" errors suggest `--sprint <id>`.
+  - [ ] Regression test: `sprint add '#1' 1` and `sprint add 1 2` with tasks 1..2 and sprint #1 not active attach to sprint #1; `docs/help/sprints.md` says which wins.
 history:
 - at: 2026-12-08T10:36:36.961965+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T16:02:27.641676+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:02:53.848915+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d01ddbec9d7f07585d2dd339eaeb4e7580db6e3928cfb518ac3914bc604d3b9
+- at: 2026-12-08T16:03:22.815139+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-08T16:09:37.105236+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

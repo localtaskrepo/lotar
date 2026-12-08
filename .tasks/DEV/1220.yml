@@ -1,11 +1,11 @@
 title: 'Docs audit: fix stale lines in the agent instructions and docs'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:36:34.471445+00:00
-modified: 2026-12-08T10:36:35.704632+00:00
+modified: 2026-12-08T16:11:00.553307+00:00
 relationships:
   related:
   - DEV-1027
@@ -17,6 +17,42 @@ relationships:
   - DEV-404
   - DEV-784
   - DEV-797
+  - DEV-1228
+comments:
+- date: 2026-12-08T16:07:25.151119+00:00
+  author: claude
+  text: |-
+    Applied the docs audit: 45 files, every listed edit, checked against the code first
+
+    - Also fixed: `smoke/README.md` check-lock line (merge checks run on CI, DEV-1079); the push-only-kinds sentence in `docs/developers/agent-automation-tracker.md:43`
+    - `docs/developers/config-reference.md` is now a stub to `docs/help/config-reference.md`; environment.md links point there
+    - Adjusted: no "serde_json when schema" note in task-model (no such feature in lotar-core); `smoke/README.md` names areas "such as" (there are also `harness.*`, `rest.*`, `webserver.*`)
+    - Wrong evidence, edit kept: `PropertyCurrent`/`render_property_current` do exist; the new status.md text is still true
+    - Follow-up filed: MCP `agent_job_send_message` description in `tools.rs:1834` still says Claude only
+
+    Predicts: agents stop reading that merges take the Mac's check lock or that `RUST_LOG` gives server logs; no stale-doc findings for these lines.
+    Must not change: targeted checks for fix jobs, full suites only at the merge, the local check lock for full runs.
+    Check on: next lotar merge job (it runs checks on CI per AGENTS.md); nothing to wait for here.
+  report:
+    commits:
+    - hash: 7da770a88
+      what: docs audit edits in 45 files
+    checks:
+    - command: help docs tests (nextest help_module|dev280_mcp_docs)
+      result: passed
+    - command: relative link check on changed md
+      result: passed
+    - command: git diff --check
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs/markdown only, outside lint scope
+    - command: npx prettier --check
+      result: not_run
+      reason: docs/ is in .prettierignore; 6 root md files already fail on main
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2c54f6b162dd48cbdf570f8d415475ffd75f1f4b7ceb3bbc2c177b8c980a083
 description: |-
   From the docs audit in standards STD-749.
 
@@ -977,6 +1013,13 @@ description: |-
     - Current: `` | Design doc | `docs/developers/agent-integrations-plan.md` | ``
     - Replace with: `` | Design doc | `docs/developers/harness-tool-design.md` | ``
     - Evidence: docs/developers/agent-integrations-plan.md does not exist
+
+  ## Done when
+  - [ ] Every edit listed above is applied, or skipped with the reason in the hand-off comment when the file on main no longer has the line or the stated evidence turns out wrong (the code wins over the audit text).
+  - [ ] docs/developers/config-reference.md becomes a short stub pointing to docs/help/config-reference.md (the audit's "simplest fix").
+  - [ ] Each changed claim was re-checked against the code or `lotar <cmd> --help` before writing it; no code changes in this ticket.
+  - [ ] All relative links and anchors in the changed files resolve; `npx prettier --check` passes on the changed markdown.
+  - [ ] Not touched: docs/architecture-decisions.md, docs/research/, docs/developers/harness-tool-design.md.
 history:
 - at: 2026-12-08T10:36:35.293008+00:00
   actor: claude
@@ -988,3 +1031,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T16:02:15.753252+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:02:42.824539+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2c54f6b162dd48cbdf570f8d415475ffd75f1f4b7ceb3bbc2c177b8c980a083
+- at: 2026-12-08T16:02:55.925805+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-08T16:07:23.891511+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1228"]}'
+- at: 2026-12-08T16:11:00.553307+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

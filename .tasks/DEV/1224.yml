@@ -1,14 +1,31 @@
 title: sccache's shared cache is capped at 10 GiB and turns over in about 3 days, so dependencies recompile at opt-level 2
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-08T10:44:14.203340+00:00
-modified: 2026-12-08T10:44:15.295378+00:00
+modified: 2026-12-08T16:05:56.300183+00:00
 relationships:
   related:
   - DEV-1173
+comments:
+- date: 2026-12-08T16:04:31.969189+00:00
+  author: claude
+  text: |-
+    sccache's cache limit is now 40G, set live on the Mac. lotar needs no repo change, so there's no commit.
+
+    - `~/Library/Application Support/Mozilla.sccache/config`: added `size = "40G"` under `[cache.disk]`; `dir` unchanged.
+    - Restarted with `sccache --stop-server` at a moment with no `rustc`/`cargo` running, so no job's build broke.
+    - `sccache --show-stats`: `Max cache size 40 GiB`. `/Volumes/Builds` had 76 GiB free.
+    - home-network docs still say "10 GiB max": filed LOCA-997 (`--tag health`) to update `docs/inventory/admin-mac.md` and the changelog.
+    - Rollback: remove the `size` line, then `sccache --stop-server`.
+  report:
+    checks:
+    - command: sccache --show-stats
+      result: passed
+      reason: Max cache size 40 GiB at /Volumes/Builds/sccache
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8eaba20ecff81a2c299947a8bd55f80e9caae2046d8458fdb846df7f43a639f7
 description: |-
   Found in DEV-1173 (ranked cut 2). Not verified as the cause of a slow run: the evidence is the cache's state, not a miss log.
 
@@ -31,9 +48,49 @@ description: |-
   ## Suggested fix
   Set `[cache.disk] size = "40G"` in that config (home-network's setup, LOCA-571) and restart the server with `sccache --stop-server`.
   - Risk: low (disk only).
+
+  ## Done when
+  - [ ] `~/Library/Application Support/Mozilla.sccache/config` sets `size = "40G"` under `[cache.disk]`; `dir` unchanged.
+  - [ ] After a server restart, `sccache --show-stats` shows `Max cache size 40 GiB` at `/Volumes/Builds/sccache`.
+  - [ ] The restart waits until no compile is in flight, so no other job's build fails. If builds never pause, the server picks up the size at its next start (idle stop or reboot), and the ticket says so.
+  - [ ] home-network's docs (`docs/inventory/admin-mac.md` "10 GiB max", changelog) get updated through a LOCA ticket, not from this lotar job.
 history:
 - at: 2026-12-08T10:44:15.295378+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T16:02:53.219248+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:03:19.474687+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8eaba20ecff81a2c299947a8bd55f80e9caae2046d8458fdb846df7f43a639f7
+- at: 2026-12-08T16:04:03.397253+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -20 lines
+- at: 2026-12-08T16:04:08.610395+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -0 lines
+- at: 2026-12-08T16:04:13.540556+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +20 -0 lines
+- at: 2026-12-08T16:05:56.300183+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

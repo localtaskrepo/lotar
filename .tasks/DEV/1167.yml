@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-08T02:57:17.896186+00:00
-modified: 2026-12-08T10:25:21.268893+00:00
+modified: 2026-12-08T16:13:52.075745+00:00
 relationships:
   related:
   - DEV-1046
@@ -15,6 +15,7 @@ relationships:
   - DEV-1176
   - DEV-1177
   - DEV-1195
+  - DEV-1229
 comments:
 - date: 2026-12-08T03:56:32.231564+00:00
   author: claude
@@ -60,6 +61,24 @@ comments:
     - key: no
       label: Keep Antigravity blocked; reviews move to another model
     recommended: self
+- date: 2026-12-08T16:13:51.456319+00:00
+  author: claude
+  text: 'Still blocking on 2026-12-08 16:15 UTC (fresh-credits session, STD-404): 148 hung `antigravity acp` processes, 11 Antigravity jobs stuck in `starting` up to 4 h 40 min, and 20 triage jobs waiting for an Antigravity slot (DEV-1229). Until the dialog is approved, a usage hold on Antigravity would send reviews and triage to their fallback (Codex is held, so Claude Opus/Sonnet, as you allowed for reviews on 2026-12-01 in STD-445). Releasing it later: `lotar agent queue hold antigravity --until <now>` in each repo.'
+- date: 2026-12-08T16:13:52.075745+00:00
+  author: claude
+  text: |-
+    Until you approve the Gatekeeper dialog, hold Antigravity in every repo (till 2026-12-09 18:00 UTC or your approval, whichever is first) so reviews and triage run on Claude?
+
+    Options:
+    - hold: Yes, hold Antigravity and fall back to Claude (recommended)
+    - no: No, let the jobs wait
+  question:
+    options:
+    - key: hold
+      label: Yes, hold Antigravity and fall back to Claude
+    - key: no
+      label: No, let the jobs wait
+    recommended: hold
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00984ec214af65d7e69ac1722e748a12055bec827bca2af3485450640eab8adf
 description: |-
@@ -130,3 +149,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1195"]}'
+- at: 2026-12-08T16:13:43.972744+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1229"]}'

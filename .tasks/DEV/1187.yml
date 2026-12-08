@@ -1,14 +1,92 @@
 title: 'Killing a job runner or merge check sends SIGTERM only to descendants: checks that ignore it keep running after the check lock frees'
-status: InProgress
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:25:11.115217+00:00
-modified: 2026-12-08T13:39:20.971127+00:00
+modified: 2026-12-08T16:26:37.993165+00:00
 relationships:
   related:
   - DEV-1175
+  - DEV-1226
+  - DEV-1179
+comments:
+- date: 2026-12-08T13:47:06.296001+00:00
+  author: claude
+  text: |-
+    Stopping a runner or merge check now kills what ignores SIGTERM: SIGTERM, up to 5 s grace, then SIGKILL, before the check lock frees.
+
+    - `terminate_child` (`agent_job_service.rs`) collects descendants first, SIGTERMs the root's group, each descendant and the groups they lead, returns early when all are gone, else SIGKILLs the same set plus anything they started meanwhile.
+    - Covers every caller: runner cancel/stall/error, merge check past `LOTAR_CHECK_LOCK_MAX`/`STALL`, cancelled check, push past `GIT_LONG_TIMEOUT`, output-holding leftovers. `exit_when_binary_replaced` needs no change: cancels finish before its 10 s wait starts.
+    - Tests: `a_merge_check_that_ignores_sigterm_is_killed_with_its_processes` (`merge.rs`, failed before the fix), `terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children`.
+    - `docs/help/agent.md` says SIGTERM then SIGKILL, and that leftovers writing elsewhere (`> log 2>&1 &`) keep running.
+    - Not done here: sweeping the whole group after a normal exit. The shared `sccache` server lives in its starter's group (pid 36659, pgid 36658 today), so a sweep would kill it under other builds. Question filed as DEV-1226 (HelpNeeded, mallox).
+    - 3 `dev503_harness_jobs_test` T3 tests fail in this session with main's code too.
+  report:
+    commits:
+    - hash: b8eed6cb7
+      what: terminate_child sends SIGTERM, waits up to 5 s, then SIGKILL to group, descendants and their groups; two tests; docs
+    checks:
+    - command: cargo nextest run -p lotar-agent terminate_child a_merge_check
+      result: passed
+      reason: new merge test failed before the fix
+    - command: cargo nextest run -p lotar-agent agent_job_service
+      result: passed
+      reason: 228 tests
+    - command: cargo nextest run -p lotar-lib --test integration (agent_safety, dev279, dev797, dev605, dev503, agent_automation_integration)
+      result: failed
+      reason: 3 dev503 T3 tests fail, the same 3 with main's code in this T3 session, not this change
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-08T14:20:00.633908+00:00
+  author: claude
+  text: |-
+    Review: passed. `b8eed6cb7` does what "Done when" asks; the new merge test fails on main's code and passes with the fix.
+
+    - Read: the diff, the ticket and fix comment, DEV-1226/DEV-1175, every `terminate_child` caller (`cancel_job`, runner loop stall/cancel/error, `merge.rs` `run_shell` limit/watch/cancel/leftovers), `exit_when_binary_replaced`/`shutdown_jobs`. Main's one newer commit (DEV-1179) doesn't touch these files.
+    - `terminate_child`: collects descendants, SIGTERMs group + descendants + their groups, returns early when all are gone, else SIGKILLs the same set plus new children after 5 s. Windows `taskkill /T /F` kept.
+    - `exit_when_binary_replaced`: no change needed. `shutdown_jobs` starts its 10 s wait only after `cancel_all_jobs` returns, so the kill finishes first.
+    - Docs (`docs/help/agent.md`) describe SIGTERM then SIGKILL, and leftovers that write elsewhere keep running. That matches the code; the group sweep stays with DEV-1226 as the ticket says.
+    - Reran: `npm ci` ok; `cargo nextest run -p lotar-agent -E 'test(a_merge_check) | test(terminate_child) | test(cancel)'` 7/7 passed; `a_merge_check_that_ignores_sigterm_is_killed_with_its_processes` with main's `agent_job_service.rs` FAILED at `merge.rs:1259` (file restored); `npm run lint` passed.
+    - Not rerun: full suites and smoke (left to the merge).
+    - No blocking or minor findings filed. Note: `cancel_job` now blocks up to 5 s per job that ignores SIGTERM, so cancel-all scales with the number of such jobs. That's rare, so no ticket.
+- date: 2026-12-08T16:26:37.993165+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1188.yml
+     M .tasks/DEV/1195.yml
+     M .tasks/DEV/1197.yml
+    ```.
+
+    - Rebased `agent/DEV-1187` onto `main` (`be9c5d36ae74`): `5eb27a13ced9`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `5eb27a13ced9`: https://github.com/localtaskrepo/lotar/actions/runs/48101448182
+    - Fast-forwarded `main` to `5eb27a13ced9`
+    - Amended the pending `.tasks` changes into the merged commit: `a4b6e8ef8dbb`
+  report:
+    commits:
+    - hash: 5eb27a13c
+      what: 'DEV-1187 Killing a job runner or merge check sends SIGTERM only to descendants: checks that ignore it keep running after the check lock frees'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48101448182'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48101448182'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48101448182'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2efd35b8b0add6d41878a97f34e4f742d3211aeebedf8b45458cadb74c34209c
 description: |-
@@ -36,7 +114,7 @@ description: |-
   - [ ] `exit_when_binary_replaced` needs no change: cancel ends within the 5 s grace, inside its 10 s wait.
   - [ ] Windows keeps `taskkill /T /F`.
   - [ ] `docs/help/agent.md` says what happens: SIGTERM, then SIGKILL after 5 s.
-  - [ ] Not here (follow-up ticket for the owner's decision): sweeping a runner's or check's whole process group after it exits normally. The shared `sccache` server stays in the group of the build that started it (seen 2026-12-08: server pid 36659 in pgid 36658, serving every build), so that sweep would kill it under other jobs' builds. The docs line on leftovers says what happens today: those still holding the command's output after 5 s are stopped.
+  - [ ] Not here (DEV-1226, the owner decides): sweeping a runner's or check's whole process group after it exits normally. The shared `sccache` server stays in the group of the build that started it (seen 2026-12-08: server pid 36659 in pgid 36658, serving every build), so that sweep would kill it under other jobs' builds. The docs line on leftovers says what happens today: those still holding the command's output after 5 s are stopped.
 tags:
 - backend
 - agent
@@ -62,3 +140,45 @@ history:
   changes:
   - field: description
     new: +9 -0 lines
+- at: 2026-12-08T13:46:40.696671+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1226"]}'
+- at: 2026-12-08T13:47:05.927238+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-08T13:47:45.661887+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T13:58:42.084997+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1179"]}'
+- at: 2026-12-08T14:20:02.918114+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-08T14:20:13.419941+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

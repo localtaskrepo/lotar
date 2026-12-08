@@ -1,14 +1,19 @@
 title: A job's runner or a check-lock check keeps running when the lotar process that owns it dies or times out
-status: Todo
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:12.591453+00:00
-modified: 2026-12-08T10:25:13.607511+00:00
+modified: 2026-12-08T16:26:09.328342+00:00
 relationships:
   related:
   - DEV-1175
+  - DEV-1229
+  - DEV-1189
+  - DEV-1197
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78a5559a78a5780328c6fade9439eebe5775d474db68366ef7edba9ff3a0a73b
 description: |-
   Found by the DEV-1175 review. Severity: high. Not verified by a run (read from the code).
 
@@ -29,6 +34,14 @@ description: |-
   - `--timeout-seconds`: cancel the job before exiting.
   - `check-lock`: own process group, forward SIGTERM/SIGINT/SIGHUP as a group kill.
   - Merge checks: record their process group in the job's active record.
+
+  ## Done when
+  - [ ] Job record: a `command` job's active record keeps the runner's start time next to `child_pid` (`child_started`); a merge step lotar runs (checks, pushes) is recorded as `check` (pid + start time) while it runs and cleared after. Older records without a start time stay readable.
+  - [ ] Recovery: a worker/serve that takes over an orphaned job kills the recorded runner's process group and tree, and the recorded merge step's, only when pid and start time both still match (a reused pid is left alone; a record without a start time kills nothing). The job log notes what it ended. Then the job fails or resumes as before.
+  - [ ] Wrapper: `lotar-agent-wrapper` (Unix) ends its child and the child's processes when its parent process changes (lotar died), and exits; it still exits with the child's code otherwise. Windows keeps a plain wait.
+  - [ ] `lotar agent run --wait --timeout-seconds N`: at the timeout it cancels the job (runner stopped, `job_cancelled` rules run), waits up to 60 s for the job to settle, then exits non-zero with `Timed out waiting for job '<id>'; cancelled it`. If cancelling fails it says so and still exits non-zero.
+  - [ ] `lotar agent check-lock`: the check runs in its own process group; SIGTERM, SIGINT or SIGHUP to lotar kill the check's group and tree, free the lock, and exit 128 + signal. The same signal during the wait for the lock ends the wait (non-zero exit, no check started). SIGKILL can't be caught: not covered (limit stated in docs/help/agent.md).
+  - [ ] Tests: wrapper parent-death, recovery kill with matching / non-matching start time, check-lock signal ends its child. docs/help/agent.md says all of the above.
 tags:
 - backend
 - agent
@@ -38,3 +51,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T16:10:52.355577+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:12:06.784589+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78a5559a78a5780328c6fade9439eebe5775d474db68366ef7edba9ff3a0a73b
+- at: 2026-12-08T16:14:25.457792+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-08T16:16:11.757151+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1229"]}'
+- at: 2026-12-08T16:18:42.309112+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1189"]}'
+- at: 2026-12-08T16:26:09.328342+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1197"]}'

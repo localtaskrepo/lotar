@@ -1,0 +1,72 @@
+title: Personal data in .tasks/DEV/997.yml
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-docs-after-claude'
+created: 2026-12-08T14:06:04.976299+00:00
+modified: 2026-12-08T16:06:09.361353+00:00
+comments:
+- date: 2026-12-08T16:04:53.588527+00:00
+  author: claude
+  text: |-
+    Removed the family member's name from the quoted comment in `.tasks/DEV/997.yml`.
+
+    - Line 54 now reads "a second user will soon start testing ... how well it works for them"
+    - `git grep -n -i -w daniela` prints nothing
+    - Only the ticket file changed: tagged `docs-only` and `small-diff`
+  report:
+    commits:
+    - hash: 128572a21
+      what: replace the name in the quoted comment with 'a second user'
+    checks:
+    - command: git grep -n -i -w daniela
+      result: passed
+      reason: prints nothing
+    next: Diff check, then merge; history rewrite stays the owner's call
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b1c64c025921f4f37ed18a2aed6111245c6abe0a8509d6e09c5978d8357364d
+description: |-
+  **Found** (standards communication review, weekly people data pass, 2026-12-08): lotar is a public repo, and .tasks/DEV/997.yml line 54 (the claude comment of 2026-12-02 21:39) quotes the owner naming a family member by first name and saying she will soon test the swarm. No doc, rule or script here needs who that is; the point (a second, non-developer user will test it) stands without the name.
+
+  **Check:** `git grep -n -i -w daniela` in lotar prints nothing.
+
+  **Done:** the quote names no private person (for example "a second user will soon start testing"), committed with this ticket's ID. The old text stays in git history; rewriting that is the owner's call alone and not part of this ticket.
+tags:
+- health
+- docs-only
+- small-diff
+custom_fields:
+  finding: privacy:.tasks/DEV/997.yml
+history:
+- at: 2026-12-08T14:06:05.676506+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T16:03:55.725312+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:04:43.542395+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b1c64c025921f4f37ed18a2aed6111245c6abe0a8509d6e09c5978d8357364d
+- at: 2026-12-08T16:04:53.402890+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, docs-only, small-diff
+- at: 2026-12-08T16:06:09.361353+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-docs-after-claude'

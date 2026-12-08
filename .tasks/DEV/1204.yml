@@ -1,14 +1,44 @@
 title: Disk gate counts an unreadable quota as a quota and drops purgeable space (about 148 GB on this Mac)
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:37.079373+00:00
-modified: 2026-12-08T10:25:38.461377+00:00
+modified: 2026-12-08T16:06:50.776210+00:00
 relationships:
   related:
   - DEV-1175
+  - DEV-1041
+comments:
+- date: 2026-12-08T16:05:07.148615+00:00
+  author: claude
+  text: |-
+    Fixed: a quota the disk gate can't read now counts as no quota, so purgeable space counts again.
+
+    - `important_usage::quota_size` returns `Result`: `statfs`/`getattrlist` failures carry their OS error; a reply without the quota attribute counts as quota 0 (also counted as a quota before).
+    - `choose` caps at statvfs only for a quota > 0; on `Err` it keeps important use, reason `available for important use, purgeable included; quota unread: <error>` instead of "the volume's quota".
+    - New test `an_unreadable_quota_counts_as_none_and_names_its_error` (231 GB important vs 84 GB statvfs → 231 GB, no hold).
+    - `docs/help/agent.md` names the new reading.
+    - Not done (out of scope in Done when): a "stuck" mark for long waits; `agent queue` already shows "held since".
+  report:
+    commits:
+    - hash: 304a92a85
+      what: unreadable quota counts as none, reason names the error
+    checks:
+    - command: cargo nextest run -p lotar-agent disk_gate
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3799c505a270c67c4691e21cb638a9981eb848dfe18c1d5bddc0fbc046c8245
 description: |-
   Found by the DEV-1175 review. Severity: medium. Volume without quota and the state-file text **verified**; the failing `getattrlist` itself not reproduced.
 
@@ -24,6 +54,13 @@ description: |-
 
   ## Suggested fix
   Treat an unreadable quota as "no quota" (use important usage), and record the read error in the gate's status instead of "the volume's quota". Show a job waiting on a gate longer than N hours as stuck in `agent queue`.
+
+  ## Done when
+  - [ ] `getattrlist` fails (rc ≠ 0): the gate uses the important-use figure (purgeable included), not statvfs; its reason names the failed quota read and its error, e.g. `(available for important use, purgeable included; quota unread: <errno text>)`.
+  - [ ] The volume answers without a quota attribute (reply shorter than the quota field): counts as no quota, important-use figure, plain reason.
+  - [ ] Quota read as 0: important-use figure (unchanged). Quota > 0: the smaller of important use and statvfs, reason "statvfs, the volume's quota" when statvfs wins (unchanged, DEV-1041).
+  - [ ] Unit test: `choose` with an unread quota keeps the important-use figure and names the error.
+  - [ ] Out of scope here: a "stuck" mark for long waits. `agent queue` already shows the disk hold with "held since <time>" (`DiskHold::describe`); a deadline for `wait_for_mac_slot` is not added.
 tags:
 - backend
 - agent
@@ -33,3 +70,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T16:01:34.716028+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:02:13.354005+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3799c505a270c67c4691e21cb638a9981eb848dfe18c1d5bddc0fbc046c8245
+- at: 2026-12-08T16:02:47.404022+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-08T16:02:47.671456+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1041"]}'
+- at: 2026-12-08T16:06:50.776210+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

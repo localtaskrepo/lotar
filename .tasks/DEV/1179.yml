@@ -1,15 +1,17 @@
 title: Release binaries build with --all-features, so they ship the schema variant of custom fields that local tests never run; the feature is otherwise unused
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:23:45.989742+00:00
-modified: 2026-12-08T13:45:24.484891+00:00
+modified: 2026-12-08T14:08:25.890160+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1173
+  - DEV-1186
+  - DEV-1187
+  - DEV-1155
 comments:
 - date: 2026-12-08T11:58:21.316321+00:00
   author: claude
@@ -79,8 +81,45 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48069676737'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T13:58:25.613732+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `be9c5d36a` on origin.
+
+    - LoTaR had rebased, run the checks on CI (run 48069676737, all passed), fast-forwarded `main` and amended `.tasks`; only its push timed out.
+    - Amended the `.tasks` changes made since into the commit (`b7f022562` → `be9c5d36a`), then `git push` ran with its pre-push hook (fmt + clippy) and passed: `535e69bb9..be9c5d36a`.
+    - Checks not rerun: the rebase was already done and CI passed on that commit.
+    - No rule or config files changed, so `lotar trust` was not needed.
+    - DEV-1186 and DEV-1187 (InProgress) work in their own worktrees; no unpushed commit of theirs was on `main`.
+    - Afterwards other sessions changed `.tasks/DEV/1187.yml` and added `1226.yml`; they go into the next commit.
+  report:
+    commits:
+    - hash: be9c5d36a
+      what: DEV-1179 remove the schema feature and schemars (with pending .tasks changes amended)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on a56fb6a23, https://github.com/localtaskrepo/lotar/actions/runs/48069676737
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI on a56fb6a23, https://github.com/localtaskrepo/lotar/actions/runs/48069676737
+    - command: npm run -s smoke
+      result: passed
+      reason: CI on a56fb6a23, https://github.com/localtaskrepo/lotar/actions/runs/48069676737
+- date: 2026-12-08T14:06:29.869155+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: be9c5d36ae74c39d5e5562d808697cf77dea48ca
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30596c867e9c32d764dd0594b1d5a213f0e8986ab518a9a30ae58f4cad370077
+releases:
+- 26
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08).
 
@@ -156,3 +195,41 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-08T13:58:42.069806+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1186","DEV-1187"]}'
+- at: 2026-12-08T13:59:29.176817+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-08T14:06:14.628623+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T14:06:45.405897+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T14:07:11.385323+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend
+- at: 2026-12-08T14:07:23.992379+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T14:08:25.890160+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

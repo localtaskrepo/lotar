@@ -1241,4 +1241,34 @@ mod tests {
         let alive = Command::new("kill").args(["-0", sleep.trim()]).status().is_ok_and(|status| status.success());
         assert!(!alive, "the check's child was killed too");
     }
+
+    /// DEV-1187: a check whose processes ignore SIGTERM is still ended with
+    /// all of them (SIGKILL after the grace) before the lock frees.
+    #[test]
+    #[cfg(unix)]
+    fn a_merge_check_that_ignores_sigterm_is_killed_with_its_processes() {
+        let dir = tempfile::tempdir().expect("dir");
+        let pid = dir.path().join("pid");
+        let mut watch = check_lock::Watch::new(check_lock::Limits::new(Some(Duration::from_secs(1)), None, Duration::from_millis(50)), None);
+        let started = std::time::Instant::now();
+        let script = format!("trap '' TERM; sleep 60 & echo $! > '{}'; wait", pid.display());
+        let ran = run_shell("DEV-1187-test", &script, dir.path(), &[], Some(&mut watch));
+        assert!(matches!(ran, Ok(Err(ref why)) if why.contains("it was ended after")), "the check was ended at its limit");
+        assert!(started.elapsed() < Duration::from_secs(30), "ended at its limit, not when it finished");
+        let sleep = std::fs::read_to_string(&pid).expect("the check started its sleep");
+        assert!(!process_alive(sleep.trim()), "the check's child that ignores SIGTERM was killed too");
+    }
+
+    /// Whether `pid` still runs, giving launchd a moment to reap a killed orphan.
+    #[cfg(unix)]
+    fn process_alive(pid: &str) -> bool {
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        loop {
+            let alive = Command::new("kill").args(["-0", pid]).status().is_ok_and(|status| status.success());
+            if !alive || std::time::Instant::now() >= deadline {
+                return alive;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
 }

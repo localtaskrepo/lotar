@@ -1,15 +1,47 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-08T10:25:15.298387+00:00
+modified: 2026-12-08T16:21:16.379400+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1173
+  - DEV-1188
+comments:
+- date: 2026-12-08T16:18:41.866954+00:00
+  author: claude
+  text: |-
+    Fixed: the stall limit no longer ends a check while it has a live `sccache` client below it.
+
+    - Rust `Watch::check` (`process_tree` replaces `tree_cpu`) and JS `watch`/`processTree` restart the stall clock on any sample where a process named `sccache` is below the check. `ps` now also reads `comm=`.
+    - `LOTAR_CHECK_LOCK_MAX` still ends a check that waits on a hung sccache server.
+    - New tests: `a_check_that_waits_on_the_compile_cache_runs_to_its_end` (Rust) and "a holder whose compiles run in the compile cache's server is no stalled one" (JS). In each, the check runs a symlink `sccache` → `/bin/sleep` while a daemon outside its tree (parent launchd) does the busy work. Both fail without the fix (Rust: `Ok(124)` instead of `Ok(5)`; JS: "Ended this run after 3 s").
+    - A copied `/bin/sleep` gets SIGKILLed on macOS because the copy loses its signature, so the tests use a symlink, which is how Homebrew installs sccache.
+    - The sccache rule is in `docs/help/agent.md` and the header of `scripts/check-lock.mjs`.
+    - No instruction changes and no durable guidance finding. DEV-1188 touches only `run_in`/`run_on` in the same file; both threads were told.
+  report:
+    commits:
+    - hash: 8bd97d773
+      what: a check with an sccache client below it counts as progressing, in lotar and scripts/check-lock.mjs
+    checks:
+    - command: cargo nextest run -p lotar-agent check_lock
+      result: passed
+      reason: 23 tests
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 15 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 description: |-
   Found by the DEV-1175 review. Severity: high. **Verified** (live `ps` and a JS repro of the same logic); the Rust `tree_cpu` not run.
 
@@ -23,6 +55,14 @@ description: |-
 
   ## Suggested fix
   Count a tree with live `sccache`/`rustc` clients as progressing, or add the CPU of rustc processes whose cwd/args point into the check's worktree. Test with a launchd-parented worker. Fits DEV-1173 (check time) too.
+
+  ## Done when
+  - [ ] `lotar agent check-lock`, lotar's merge checks (`Watch::check` / `tree_cpu` in `check_lock.rs`) and `scripts/check-lock.mjs` (`watch`) count a check as progressing while any process below it is an `sccache` client (process name `sccache`), whatever its CPU time: the stall clock restarts at each such sample.
+  - [ ] A check with no `sccache` client and no CPU gain still ends after `LOTAR_CHECK_LOCK_STALL` with exit 124, as before.
+  - [ ] `LOTAR_CHECK_LOCK_MAX` still ends a check that only waits on a hung sccache client (the max limit wins over the sccache rule).
+  - [ ] No process list (`ps`/sysinfo unavailable): unchanged, no stall.
+  - [ ] Tests in Rust and `scripts/tests/check-lock.test.mjs`: a check whose only child is a sleeping `sccache`-named process, while a launchd-parented busy worker (a daemon outside the tree) does the work, runs to its end under a 1–2 s stall limit.
+  - [ ] `docs/help/agent.md` and the header of `scripts/check-lock.mjs` say the sccache rule.
 tags:
 - backend
 - agent
@@ -37,3 +77,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T16:11:57.626446+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T16:12:54.697531+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
+- at: 2026-12-08T16:13:35.560089+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-08T16:18:42.309427+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1188"]}'
+- at: 2026-12-08T16:21:16.379400+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

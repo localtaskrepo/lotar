@@ -1,11 +1,11 @@
 title: 'A failed session start doesn''t move jobs to the profile''s usage_fallback: 119 Antigravity start failures in 10 hours, and each review asks the owner'
-status: Reviewing
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-08T10:22:55.157166+00:00
-modified: 2026-12-08T13:13:03.210323+00:00
+modified: 2026-12-08T16:13:43.975359+00:00
 relationships:
   blocks:
   - DEV-1171
@@ -16,6 +16,7 @@ relationships:
   - DEV-1085
   - DEV-1158
   - DEV-1160
+  - DEV-1229
 comments:
 - date: 2026-12-08T12:00:32.823499+00:00
   author: claude
@@ -49,6 +50,31 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review, then merge
+- date: 2026-12-08T14:23:46.607951+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T140739.100Z-26 failed (lotar agent logs job-20261208T140739.100Z-26), so the work on branch agent/DEV-1177 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28fb7c26cec942af162b0e81c570e8e42454d84a14495e40605dd8c1046a9e7e
 description: |-
@@ -103,3 +129,26 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1171"]}'
+- at: 2026-12-08T13:48:44.035427+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, review-start-retried
+- at: 2026-12-08T14:23:41.740944+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: health, agent-jobs, review-start-retried
+    new: health, agent-jobs
+- at: 2026-12-08T16:13:43.975359+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1229"]}'
