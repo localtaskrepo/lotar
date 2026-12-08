@@ -404,6 +404,7 @@ jobs:
 
     # The machine's check lock of the test scripts (DEV-784).
     - name: Run check-lock unit tests
+      timeout-minutes: 10
       run: node --test scripts/tests/check-lock.test.mjs
 
     # Unit gate for the runtime Git test-selection runner (DEV-79); see the

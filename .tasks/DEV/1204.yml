@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:37.079373+00:00
-modified: 2026-12-09T06:42:43.857860+00:00
+modified: 2026-12-09T06:53:13.822305+00:00
 relationships:
   related:
   - DEV-1175
@@ -122,6 +122,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1204` onto `main` conflicts in `crates/lotar-agent/src/services/disk_gate.rs`; lotar aborted the rebase, `agent/DEV-1204` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T06:53:07.345985+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed as `5472be3ba`.
+
+    - Rebase conflict at `disk_gate.rs:223` resolved as the review said: kept main's `removed.extend(...)` (DEV-1236) and the branch's `cleanup_free_text(&free, ...)`.
+    - `npm ci` ran clean on the rebased lockfile; `cargo check -p lotar-agent --all-targets` compiled.
+    - CI run [48246076327](https://github.com/localtaskrepo/lotar/actions/runs/48246076327) passed on `ff2593b6a`: Rust quality, UI unit tests, smoke, Windows, release builds. Branch `merge/DEV-1204` deleted.
+    - Main fast-forwarded; the pending `.tasks` changes were amended into the commit. No rules or config changed, so no `lotar trust` needed.
+    - Pushed `150ce1ebe..5472be3ba` to `origin/main`.
+  report:
+    commits:
+    - hash: 5472be3ba
+      what: disk gate counts an unreadable quota as none and names its error (rebased onto main, .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48246076327 on ff2593b6a
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48246076327 on ff2593b6a
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48246076327 on ff2593b6a
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3799c505a270c67c4691e21cb638a9981eb848dfe18c1d5bddc0fbc046c8245
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace259e49add0865c6775cefa7ab1143cdcf13746c85be58b525c97955876919f
@@ -150,6 +174,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-08T10:25:38.461377+00:00
   actor: claude
@@ -253,3 +278,9 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T06:53:13.822305+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending

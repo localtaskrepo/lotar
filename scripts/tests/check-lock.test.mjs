@@ -372,37 +372,51 @@ function alive(pid) {
     }
 }
 
-test('a check past LOTAR_CHECK_LOCK_MAX is ended with its processes, and the lock frees', async (t) => {
-    const port = await freePort();
-    const queue = queueDir(t);
-    const pidFile = path.join(queueDir(t), 'sleep-pid');
-    const { child, ended } = fakeCheck({ port, queue, pidFile, limits: { maxMs: 1000, stallMs: null, sampleMs: 100 } });
-    t.after(() => child.kill('SIGKILL'));
-    const started = Date.now();
-    const { code, stderr } = await ended;
-    assert.equal(code, CHECK_LOCK_ENDED, stderr);
-    assert.ok(Date.now() - started < 30_000, 'ended at its limit, not when its sleep did');
-    assert.match(
-        stderr,
-        /Ended this run after \d+ s, which held the machine's check lock: it ran past LOTAR_CHECK_LOCK_MAX \(1 s\)/,
-    );
-    assert.equal(alive(Number(fs.readFileSync(pidFile, 'utf8'))), false, "the check's sleep was killed too");
-    const release = await acquireCheckLock({
-        label: 'next',
-        port,
-        queueDir: queue,
-        env: {},
-        log: () => {},
-        maxWaitMs: 0,
-    });
-    await release();
-});
+// Both limit tests fail at LIMIT_TEST_MS rather than wait on a fake check that missed its limit (DEV-1169).
+const LIMIT_TEST_MS = 60_000;
 
-test('a stalled holder is named to the runs waiting for it, then ended', async (t) => {
+test(
+    'a check past LOTAR_CHECK_LOCK_MAX is ended with its processes, and the lock frees',
+    { timeout: LIMIT_TEST_MS },
+    async (t) => {
+        const port = await freePort();
+        const queue = queueDir(t);
+        const pidFile = path.join(queueDir(t), 'sleep-pid');
+        const { child, ended } = fakeCheck({
+            port,
+            queue,
+            pidFile,
+            limits: { maxMs: 1000, stallMs: null, sampleMs: 100 },
+        });
+        t.after(() => child.kill('SIGKILL'));
+        const started = Date.now();
+        const { code, stderr } = await ended;
+        assert.equal(code, CHECK_LOCK_ENDED, stderr);
+        assert.ok(Date.now() - started < 30_000, 'ended at its limit, not when its sleep did');
+        assert.match(
+            stderr,
+            /Ended this run after \d+ s, which held the machine's check lock: it ran past LOTAR_CHECK_LOCK_MAX \(1 s\)/,
+        );
+        assert.equal(alive(Number(fs.readFileSync(pidFile, 'utf8'))), false, "the check's sleep was killed too");
+        const release = await acquireCheckLock({
+            label: 'next',
+            port,
+            queueDir: queue,
+            env: {},
+            log: () => {},
+            maxWaitMs: 0,
+        });
+        await release();
+    },
+);
+
+test('a stalled holder is named to the runs waiting for it, then ended', { timeout: LIMIT_TEST_MS }, async (t) => {
     const port = await freePort();
     const queue = queueDir(t);
     const pidFile = path.join(queueDir(t), 'sleep-pid');
-    const limits = { maxMs: null, stallMs: 4000, sampleMs: 500 };
+    // The stall threshold (stallMs / 100: 80 ms) sits well above the watcher's own `ps` calls: 10-20 ms per 8 s at one
+    // sample per 2 s on a loaded Mac, where one per 500 ms cost 20-30 ms per 4 s against 40 ms (DEV-1169).
+    const limits = { maxMs: null, stallMs: 8000, sampleMs: 2000 };
     const { child, held, ended } = fakeCheck({ port, queue, pidFile, limits });
     t.after(() => child.kill('SIGKILL'));
     await held;
@@ -414,12 +428,13 @@ test('a stalled holder is named to the runs waiting for it, then ended', async (
         env: {},
         log: (line) => logs.push(line),
         retryMs: 50,
-        recheckMs: 200,
+        recheckMs: 1000,
+        maxWaitMs: LIMIT_TEST_MS / 2,
     });
     await release();
     const { code, stderr } = await ended;
     assert.equal(code, CHECK_LOCK_ENDED, stderr);
-    assert.match(stderr, /no CPU progress since \d\d:\d\d UTC \(LOTAR_CHECK_LOCK_STALL: 4 s\)/);
+    assert.match(stderr, /no CPU progress since \d\d:\d\d UTC \(LOTAR_CHECK_LOCK_STALL: 8 s\)/);
     assert.ok(
         logs.some((line) =>
             /^Still waiting for the machine's check lock, held by the fake check .* no CPU progress since/.test(line),
