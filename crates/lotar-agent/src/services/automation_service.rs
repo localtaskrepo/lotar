@@ -1431,7 +1431,7 @@ fn describe_action(
             let mut keys: Vec<&String> = map.keys().collect();
             keys.sort();
             for key in keys {
-                let shown = convert_custom_field_value(&map[key], key).map(|value| crate::types::custom_value_to_string(&value)).unwrap_or_default();
+                let shown = crate::types::custom_value_to_string(&map[key]);
                 push(&mut actions, "set_custom_field", format!("Set custom field '{}' to '{}'", key, shown));
             }
         }
@@ -1667,12 +1667,7 @@ fn simulate_action(
         }
         if let Some(map) = plan.custom_fields {
             for (key, value) in map {
-                match convert_custom_field_value(value, key) {
-                    Ok(converted) => {
-                        simulated.custom_fields.insert(key.clone(), converted);
-                    }
-                    Err(err) => preview.warn(format!("Custom field '{}' would fail to apply: {}", key, err)),
-                }
+                simulated.custom_fields.insert(key.clone(), value.clone());
             }
         }
     }
@@ -3392,8 +3387,7 @@ fn apply_set_action(
 
     if let Some(map) = plan.custom_fields {
         for (key, value) in map {
-            let converted = convert_custom_field_value(value, key)?;
-            custom_fields.insert(key.clone(), converted);
+            custom_fields.insert(key.clone(), value.clone());
         }
     }
 
@@ -4250,16 +4244,6 @@ fn resolve_reporter_value(value: &str, task: &TaskDTO, tasks_dir: &Path) -> Opti
         "@assignee_or_reporter" => task.assignee.clone().or_else(|| task.reporter.clone()),
         _ => resolve_me_alias(normalized, Some(tasks_dir)),
     }
-}
-
-#[cfg(not(feature = "schema"))]
-fn convert_custom_field_value(value: &serde_yaml_ng::Value, _key: &str) -> LoTaRResult<crate::types::CustomFieldValue> {
-    Ok(value.clone())
-}
-
-#[cfg(feature = "schema")]
-fn convert_custom_field_value(value: &serde_yaml_ng::Value, key: &str) -> LoTaRResult<crate::types::CustomFieldValue> {
-    serde_json::to_value(value).map_err(|err| LoTaRError::SerializationError(format!("Invalid custom field value for {}: {}", key, err)))
 }
 
 #[cfg(test)]

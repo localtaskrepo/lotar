@@ -965,7 +965,6 @@ fn matches_date_conditions(value: &AutomationValue, map: &crate::automation::typ
 
 // ── Custom field value conversion ───────────────────────────────────────────
 
-#[cfg(not(feature = "schema"))]
 fn custom_value_to_value(value: &crate::types::CustomFieldValue) -> AutomationValue {
     match value {
         serde_yaml_ng::Value::String(v) => AutomationValue::String(v.clone()),
@@ -974,7 +973,6 @@ fn custom_value_to_value(value: &crate::types::CustomFieldValue) -> AutomationVa
     }
 }
 
-#[cfg(not(feature = "schema"))]
 fn yaml_value_to_string(value: &serde_yaml_ng::Value) -> String {
     match value {
         serde_yaml_ng::Value::String(v) => v.clone(),
@@ -982,14 +980,5 @@ fn yaml_value_to_string(value: &serde_yaml_ng::Value) -> String {
         serde_yaml_ng::Value::Number(v) => v.to_string(),
         serde_yaml_ng::Value::Null => "null".to_string(),
         other => serde_yaml_ng::to_string(other).unwrap_or_else(|_| format!("{other:?}")).trim().to_string(),
-    }
-}
-
-#[cfg(feature = "schema")]
-fn custom_value_to_value(value: &crate::types::CustomFieldValue) -> AutomationValue {
-    match value {
-        serde_json::Value::String(v) => AutomationValue::String(v.clone()),
-        serde_json::Value::Array(list) => AutomationValue::List(list.iter().map(|v| v.as_str().unwrap_or(&v.to_string()).to_string()).collect()),
-        _ => AutomationValue::String(value.to_string()),
     }
 }

@@ -1,19 +1,20 @@
 title: 'Single instance, step 3b: the remaining CLI and MCP writes go through the running instance'
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
 created: 2026-12-08T08:05:28.518188+00:00
-modified: 2026-12-08T10:27:21.429998+00:00
+modified: 2026-12-08T13:18:08.807323+00:00
 relationships:
   depends_on:
   - DEV-1030
+  - DEV-1177
   related:
   - DEV-1184
   - DEV-1185
   - DEV-1206
   - DEV-1218
+  - DEV-1176
 comments:
 - date: 2026-12-08T09:03:27.186851+00:00
   author: claude
@@ -119,6 +120,15 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-08T13:15:56.841355+00:00
+  author: triage
+  text: |-
+    The review failed on infrastructure, not on the work: it waits for DEV-1177 and continues when that is done.
+
+    - `job-20261208T094835.161Z-8` ended with "the antigravity agent did not start its session within 300s"; the triage job on INBOX-3066 failed the same way.
+    - DEV-1177 (open, Reviewing) is the fix for failed session starts moving to the profile's fallback; related: DEV-1176, LOCA-967 (Gatekeeper dialog on the antigravity-cli cask).
+    - Work on `agent/DEV-1171` is unchanged: review `ae76d3d61` again once prerequisites are done.
+    - Rule: owner 2026-11-15, `docs/decisions/2026-11-15-inbox-triage.md` (infrastructure failed, not the work).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1cabca4eef51abbe10131e7af15815d255c3da6a79ed70568170cc5eda52bdd
 description: |-
@@ -252,3 +262,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1218"]}'
+- at: 2026-12-08T13:13:03.208552+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1177"]}'
+- at: 2026-12-08T13:13:16.298819+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-08T13:16:09.542652+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1176"]}'
+- at: 2026-12-08T13:16:48.801444+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T13:18:08.807323+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix'

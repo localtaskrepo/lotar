@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-08T10:22:55.157166+00:00
-modified: 2026-12-08T12:01:32.823584+00:00
+modified: 2026-12-08T13:13:03.210323+00:00
 relationships:
+  blocks:
+  - DEV-1171
   related:
   - standards:STD-748
   - DEV-1167
@@ -96,3 +98,8 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-08T13:13:03.210323+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1171"]}'

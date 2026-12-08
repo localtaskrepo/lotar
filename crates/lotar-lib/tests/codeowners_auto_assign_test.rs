@@ -61,14 +61,7 @@ mod git_required {
                 project: Some("TEST".to_string()),
                 custom_fields: Some({
                     let mut map = lotar::types::CustomFields::new();
-                    #[cfg(not(feature = "schema"))]
-                    {
-                        map.insert("path".to_string(), serde_yaml_ng::Value::String("src/main.rs".to_string()));
-                    }
-                    #[cfg(feature = "schema")]
-                    {
-                        map.insert("path".to_string(), serde_json::Value::String("src/main.rs".to_string()));
-                    }
+                    map.insert("path".to_string(), serde_yaml_ng::Value::String("src/main.rs".to_string()));
                     map
                 }),
                 ..TaskCreate::default()
@@ -116,14 +109,7 @@ mod git_required {
                 project: Some("TEST".to_string()),
                 custom_fields: Some({
                     let mut map = lotar::types::CustomFields::new();
-                    #[cfg(not(feature = "schema"))]
-                    {
-                        map.insert("path".to_string(), serde_yaml_ng::Value::String("src/lib.rs".to_string()));
-                    }
-                    #[cfg(feature = "schema")]
-                    {
-                        map.insert("path".to_string(), serde_json::Value::String("src/lib.rs".to_string()));
-                    }
+                    map.insert("path".to_string(), serde_yaml_ng::Value::String("src/lib.rs".to_string()));
                     map
                 }),
                 ..TaskCreate::default()
@@ -169,14 +155,7 @@ mod git_required {
                 project: Some("TEST".to_string()),
                 custom_fields: Some({
                     let mut map = lotar::types::CustomFields::new();
-                    #[cfg(not(feature = "schema"))]
-                    {
-                        map.insert("path".to_string(), serde_yaml_ng::Value::String("src/file.rs".to_string()));
-                    }
-                    #[cfg(feature = "schema")]
-                    {
-                        map.insert("path".to_string(), serde_json::Value::String("src/file.rs".to_string()));
-                    }
+                    map.insert("path".to_string(), serde_yaml_ng::Value::String("src/file.rs".to_string()));
                     map
                 }),
                 ..TaskCreate::default()
@@ -223,14 +202,7 @@ mod git_required {
                 project: Some("TEST".to_string()),
                 custom_fields: Some({
                     let mut map = lotar::types::CustomFields::new();
-                    #[cfg(not(feature = "schema"))]
-                    {
-                        map.insert("path".to_string(), serde_yaml_ng::Value::String("src/lib.rs".to_string()));
-                    }
-                    #[cfg(feature = "schema")]
-                    {
-                        map.insert("path".to_string(), serde_json::Value::String("src/lib.rs".to_string()));
-                    }
+                    map.insert("path".to_string(), serde_yaml_ng::Value::String("src/lib.rs".to_string()));
                     map
                 }),
                 ..TaskCreate::default()

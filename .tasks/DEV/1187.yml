@@ -1,14 +1,16 @@
 title: 'Killing a job runner or merge check sends SIGTERM only to descendants: checks that ignore it keep running after the check lock frees'
-status: Todo
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:11.115217+00:00
-modified: 2026-12-08T10:25:12.148566+00:00
+modified: 2026-12-08T13:39:20.971127+00:00
 relationships:
   related:
   - DEV-1175
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2efd35b8b0add6d41878a97f34e4f742d3211aeebedf8b45458cadb74c34209c
 description: |-
   Found by the DEV-1175 review. Severity: high. Signal sequence **verified** with a node copy; Rust paths not run.
 
@@ -26,6 +28,15 @@ description: |-
 
   ## Suggested fix
   Collect descendants first, SIGTERM group and descendants, wait a short grace (~5 s, as `hosted.rs:57-94` already does on hosts), then SIGKILL group and every collected descendant, before the check lock frees. Run the same sweep after a normal exit of a command runner and of a merge check.
+
+  ## Done when
+  - [ ] `terminate_child` (job runner cancel/stall/error, merge check past `LOTAR_CHECK_LOCK_MAX`/`STALL`, cancelled check, push past `GIT_LONG_TIMEOUT`, leftovers still holding a check's output) collects the root's descendants first, sends SIGTERM to the root's group, each descendant and each descendant's own group, waits up to 5 s for them to end (it returns early once all are gone), then sends SIGKILL to the same group, every collected descendant, their groups and descendants they started meanwhile. It returns only after that, so the check lock frees only after the kill.
+  - [ ] A merge check that ignores SIGTERM (`trap '' TERM; sleep 60 & echo $! > pid; wait`) past the lock limit leaves no process: test in `merge.rs`, failing before the fix.
+  - [ ] A job runner cancelled while its command ignores SIGTERM leaves no process: test.
+  - [ ] `exit_when_binary_replaced` needs no change: cancel ends within the 5 s grace, inside its 10 s wait.
+  - [ ] Windows keeps `taskkill /T /F`.
+  - [ ] `docs/help/agent.md` says what happens: SIGTERM, then SIGKILL after 5 s.
+  - [ ] Not here (follow-up ticket for the owner's decision): sweeping a runner's or check's whole process group after it exits normally. The shared `sccache` server stays in the group of the build that started it (seen 2026-12-08: server pid 36659 in pgid 36658, serving every build), so that sweep would kill it under other jobs' builds. The docs line on leftovers says what happens today: those still holding the command's output after 5 s are stopped.
 tags:
 - backend
 - agent
@@ -35,3 +46,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T13:37:08.924291+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T13:38:03.171380+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2efd35b8b0add6d41878a97f34e4f742d3211aeebedf8b45458cadb74c34209c
+- at: 2026-12-08T13:39:20.971127+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -0 lines

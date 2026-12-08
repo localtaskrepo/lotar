@@ -5,9 +5,6 @@ use jiff::Timestamp;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
 
-#[cfg(feature = "schema")]
-use schemars::JsonSchema;
-
 use crate::config::types::ResolvedConfig;
 use crate::services::sprint_analytics::{SprintDetail, SprintReviewLifecyclePayload, SprintStatusWarningPayload, SprintSummary, to_status_warning_payloads};
 use crate::services::sprint_metrics::{determine_blocked_statuses_from_config, ratio, ratio_usize};
@@ -22,7 +19,6 @@ use crate::storage::task::Task as StoredTask;
 use crate::utils::effort::{self, EffortKind};
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintReviewTask {
     pub id: String,
     pub title: String,
@@ -32,7 +28,6 @@ pub struct SprintReviewTask {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintReviewStatusMetric {
     pub status: String,
     pub count: usize,
@@ -68,7 +63,6 @@ impl SprintTaskMetrics {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintReviewMetricsPayload {
     pub total_tasks: usize,
     pub done_tasks: usize,
@@ -78,7 +72,6 @@ pub struct SprintReviewMetricsPayload {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintReviewResponse {
     pub status: &'static str,
     pub sprint: SprintDetail,
@@ -89,7 +82,6 @@ pub struct SprintReviewResponse {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintStatsCountsPayload {
     pub committed: usize,
     pub done: usize,
@@ -98,7 +90,6 @@ pub struct SprintStatsCountsPayload {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintStatsEffortPayload {
     pub committed: f64,
     pub done: f64,
@@ -113,7 +104,6 @@ pub struct SprintStatsEffortPayload {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintStatsMetricsPayload {
     pub tasks: SprintStatsCountsPayload,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -125,7 +115,6 @@ pub struct SprintStatsMetricsPayload {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintStatsTimelinePayload {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub planned_start: Option<String>,
@@ -150,7 +139,6 @@ pub struct SprintStatsTimelinePayload {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintStatsResponse {
     pub status: &'static str,
     pub sprint: SprintDetail,
@@ -160,7 +148,6 @@ pub struct SprintStatsResponse {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintSummaryReportMetrics {
     pub tasks: SprintStatsCountsPayload,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -172,7 +159,6 @@ pub struct SprintSummaryReportMetrics {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintSummaryReportResponse {
     pub status: &'static str,
     pub sprint: SprintDetail,
@@ -188,7 +174,6 @@ fn is_zero(value: &usize) -> bool {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintBurndownTotalsPayload {
     pub tasks: usize,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -198,7 +183,6 @@ pub struct SprintBurndownTotalsPayload {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintBurndownPointPayload {
     pub date: String,
     pub remaining_tasks: usize,
@@ -214,7 +198,6 @@ pub struct SprintBurndownPointPayload {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintBurndownResponse {
     pub status: &'static str,
     pub sprint: SprintDetail,
@@ -225,7 +208,6 @@ pub struct SprintBurndownResponse {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintCalendarEntryPayload {
     pub summary: SprintSummary,
     pub lifecycle: SprintReviewLifecyclePayload,
@@ -252,7 +234,6 @@ pub struct SprintCalendarEntryPayload {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintCalendarResponse {
     pub status: &'static str,
     pub count: usize,

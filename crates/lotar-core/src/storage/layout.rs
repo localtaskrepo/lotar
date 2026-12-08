@@ -21,7 +21,6 @@ pub const ARCHIVE_DIR: &str = "@archive";
 ///
 /// Query value `archived=no` (default), `yes` (only archived) or `all`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum ArchiveFilter {
     #[default]
     #[serde(rename = "no")]

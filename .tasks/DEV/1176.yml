@@ -1,17 +1,18 @@
 title: 'A session start that times out leaves the agent process running: 78 stuck agy processes on 2026-12-08'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:22:35.945309+00:00
-modified: 2026-12-08T11:55:28.943738+00:00
+modified: 2026-12-08T13:20:13.155055+00:00
 relationships:
   related:
   - standards:STD-748
   - DEV-1167
   - DEV-1046
   - DEV-1096
+  - DEV-1171
+  - DEV-1155
 comments:
 - date: 2026-12-08T10:35:01.659382+00:00
   author: claude
@@ -50,8 +51,47 @@ comments:
     - Test failed before the fix: with harnessmux pinned to `=0.6.0`, the new test fails with "the agent process 31522 still runs after its start timed out". I put `Cargo.toml` and `Cargo.lock` back afterwards and killed the leaked process.
     - Note: the test gives the fake agent 1s to write its pid. On a heavily loaded machine it could fail at "the agent started". If that happens, it joins the `wall-clock` group per AGENTS.md. I filed no ticket for it.
     - The installed workers still run 0.16.11 (harnessmux 0.6.0), so they keep leaking until the next release is installed.
+- date: 2026-12-08T12:52:35.903128+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1176` is in `main`.
+
+    - Rebased `agent/DEV-1176` onto `main` (`8a7959399a8f`): `4254eb9aca53`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `4254eb9aca53`: https://github.com/localtaskrepo/lotar/actions/runs/48056910151
+    - Fast-forwarded `main` to `4254eb9aca53`
+    - Amended the pending `.tasks` changes into the merged commit: `535e69bb976a`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[agent-start:timeout-leaks-process]`
+  report:
+    commits:
+    - hash: 535e69bb9
+      what: 'DEV-1176 A session start that times out leaves the agent process running: 78 stuck agy processes on 2026-12-08'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48056910151'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48056910151'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48056910151'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-08T13:18:59.842034+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: 535e69bb976aa6c4985f4c2cef1b2e547703be3b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87416dbfc45a744de63637266f73b2589a578a5f73f70d3e35997dbb3661eee3
+releases:
+- 26
 description: |-
   **Found** (standards STD-748, 2026-12-08 10:15 UTC): 78 `antigravity acp --sandbox` processes were running, one started every 5 minutes since 2026-12-08 03:43 UTC. 75 of them belong to jobs that already failed with "did not start its session within 300s" (matched by each process's `LOTAR_AGENT_JOB_ID`); the other 3 belonged to jobs still running. 48 were children of the standards queue worker (pid 15009), 2 of the lotar worker (pid 1206), and 26 were orphans under launchd after their worker exited. `sample` shows each one stuck at `_dyld_start` (112K footprint), held by the Gatekeeper dialog of DEV-1167. The DEV-1167 agent had already killed 44 of them at 03:56 UTC, and they piled up again.
 
@@ -65,7 +105,6 @@ description: |-
 tags:
 - health
 - agent-jobs
-- review-start-retried
 custom_fields:
   finding: agent-start:timeout-leaks-process
 history:
@@ -123,3 +162,41 @@ history:
   - field: tags
     old: health, agent-jobs, review-start-retried, review-passed
     new: health, agent-jobs, review-start-retried
+- at: 2026-12-08T12:52:48.748033+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agent-jobs, review-start-retried
+    new: health, agent-jobs, live-pending
+- at: 2026-12-08T13:16:09.561579+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1171"]}'
+- at: 2026-12-08T13:18:54.166805+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T13:19:04.442791+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T13:19:13.012406+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agent-jobs, live-pending
+    new: health, agent-jobs
+- at: 2026-12-08T13:19:22.659064+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T13:20:13.155055+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

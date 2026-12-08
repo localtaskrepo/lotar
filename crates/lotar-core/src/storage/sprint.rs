@@ -6,14 +6,10 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-#[cfg(feature = "schema")]
-use schemars::JsonSchema;
-
 use crate::types::{TaskChange, TaskChangeLogEntry};
 
 /// Warning raised during sprint canonicalization.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SprintCanonicalizationWarning {
     /// `plan.length` was provided together with `plan.ends_at`; `plan.length` was dropped.
@@ -38,7 +34,6 @@ impl SprintCanonicalizationWarning {
 
 /// Canonical representation of a sprint file stored under `.tasks/@sprints/<id>.yml`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Sprint {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub created: Option<String>,
@@ -55,7 +50,6 @@ pub struct Sprint {
 
     /// User-owned YAML extensions, preserved across typed edits like `Task`.
     #[serde(flatten, default, serialize_with = "serialize_extra_fields")]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra_fields: BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -192,12 +186,10 @@ impl BacklogOrder {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintTaskEntry {
     pub id: String,
     pub order: Option<u32>,
     /// Keys this version does not know, kept across edits (DEV-268).
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -291,7 +283,6 @@ impl<'de> Deserialize<'de> for SprintTaskEntry {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintPlan {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub label: Option<String>,
@@ -311,7 +302,6 @@ pub struct SprintPlan {
     pub notes: Option<String>,
     /// Keys this version does not know, kept across edits (DEV-268).
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -376,7 +366,6 @@ impl SprintPlan {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintCapacity {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub points: Option<u32>,
@@ -400,7 +389,6 @@ impl SprintCapacity {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintActual {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub started_at: Option<String>,

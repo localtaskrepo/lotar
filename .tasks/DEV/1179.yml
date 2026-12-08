@@ -1,11 +1,11 @@
 title: Release binaries build with --all-features, so they ship the schema variant of custom fields that local tests never run; the feature is otherwise unused
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T10:23:45.989742+00:00
-modified: 2026-12-08T11:59:45.653517+00:00
+modified: 2026-12-08T13:45:24.484891+00:00
 relationships:
   related:
   - DEV-1174
@@ -43,6 +43,42 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review, then merge
+- date: 2026-12-08T13:18:26.439481+00:00
+  author: claude
+  text: |-
+    Review: passed. `cf089b6df` removes the `schema` feature cleanly; `--all-features` now builds the code the tests run.
+
+    - Read: the ticket and its Done when, the fix comment, DEV-1174, the full diff (21 files, +22 −527), the workflows, `package.json` and `scripts/rust-test-runner.mjs`.
+    - Done when holds: `grep -rn 'feature = "schema"\|schemars' crates Cargo.toml` finds nothing. Each custom-field helper (`types.rs`, `version.rs`, `sync_service/fields.rs`, automation `template.rs`/`automation_matching.rs`) has only its YAML version. The workflows and `lint` still pass `--all-features`.
+    - `convert_custom_field_value` was a plain `clone()` in the default build, so the direct inserts in `automation_service.rs` keep tested behaviour. The only thing dropped is a warning that only the schema variant could raise.
+    - Note: `Cargo.lock` still lists `schemars 0.9.0`/`1.2.3`, because `serde_with` (via harnessmux → agent-client-protocol) declares them as optional dependencies. `cargo tree -i schemars@1.2.3 --all-features --target all` prints nothing, so they are not compiled. lotar's own dependency is gone; not a finding.
+    - Reran: `npm ci` ok; `npm run lint` passed; `cargo build --all-targets --all-features --locked` passed.
+    - Reran: nextest `--all-features` with filter `custom|codeowner|version|sync|automation|mcp|openapi|web_api|dev485|dev64`, `--run-ignored all`: 585/585 passed.
+    - No UI changes, no stray files, no owner decision touched. No tickets filed.
+- date: 2026-12-08T13:45:24.484891+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` could not run: did not finish within 600s.
+
+    - Rebased `agent/DEV-1179` onto `main` (`535e69bb976a`): `a56fb6a2350c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `a56fb6a2350c`: https://github.com/localtaskrepo/lotar/actions/runs/48069676737
+    - Fast-forwarded `main` to `a56fb6a2350c`
+    - Amended the pending `.tasks` changes into the merged commit: `b7f022562b98`
+  report:
+    commits:
+    - hash: a56fb6a23
+      what: DEV-1179 Release binaries build with --all-features, so they ship the schema variant of custom fields that local tests never run; the feature is otherwise unused
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48069676737'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48069676737'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48069676737'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30596c867e9c32d764dd0594b1d5a213f0e8986ab518a9a30ae58f4cad370077
 description: |-
@@ -102,3 +138,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-08T13:18:37.125215+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-08T13:19:02.710377+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

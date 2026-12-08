@@ -32,7 +32,6 @@ ignore.workspace = true
 libc.workspace = true
 rayon = { version = "1.12.0", default-features = false, optional = true }
 regex.workspace = true
-schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml_ng.workspace = true
@@ -44,5 +43,4 @@ tempfile.workspace = true
 
 [features]
 default = ["parallel"]
-schema = ["schemars", "schemars/indexmap2"]
 parallel = ["dep:rayon"]

@@ -105,14 +105,7 @@ pub(super) fn merge_custom_fields(existing: Option<&CustomFields>, updates: Cust
 }
 
 pub(super) fn custom_field_value_is_null(value: &CustomFieldValue) -> bool {
-    #[cfg(feature = "schema")]
-    {
-        matches!(value, serde_json::Value::Null)
-    }
-    #[cfg(not(feature = "schema"))]
-    {
-        matches!(value, serde_yaml_ng::Value::Null)
-    }
+    matches!(value, serde_yaml_ng::Value::Null)
 }
 
 pub(super) fn task_update_is_empty(update: &TaskUpdate) -> bool {
@@ -176,33 +169,16 @@ pub(super) fn task_update_field_names(update: &TaskUpdate) -> Vec<String> {
 }
 
 pub(super) fn custom_field_value_to_field_value(value: &CustomFieldValue) -> Option<FieldValue> {
-    #[cfg(feature = "schema")]
-    {
-        match value {
-            serde_json::Value::Null => None,
-            serde_json::Value::String(s) => Some(FieldValue::String(s.clone())),
-            serde_json::Value::Number(n) => Some(FieldValue::String(n.to_string())),
-            serde_json::Value::Bool(b) => Some(FieldValue::String(b.to_string())),
-            serde_json::Value::Array(items) => {
-                let list = items.iter().filter_map(|item| item.as_str().map(|s| s.to_string())).collect::<Vec<_>>();
-                Some(FieldValue::List(list))
-            }
-            _ => None,
+    match value {
+        serde_yaml_ng::Value::Null => None,
+        serde_yaml_ng::Value::String(s) => Some(FieldValue::String(s.clone())),
+        serde_yaml_ng::Value::Number(n) => Some(FieldValue::String(n.to_string())),
+        serde_yaml_ng::Value::Bool(b) => Some(FieldValue::String(b.to_string())),
+        serde_yaml_ng::Value::Sequence(items) => {
+            let list = items.iter().filter_map(|item| item.as_str().map(|s| s.to_string())).collect::<Vec<_>>();
+            Some(FieldValue::List(list))
         }
-    }
-    #[cfg(not(feature = "schema"))]
-    {
-        match value {
-            serde_yaml_ng::Value::Null => None,
-            serde_yaml_ng::Value::String(s) => Some(FieldValue::String(s.clone())),
-            serde_yaml_ng::Value::Number(n) => Some(FieldValue::String(n.to_string())),
-            serde_yaml_ng::Value::Bool(b) => Some(FieldValue::String(b.to_string())),
-            serde_yaml_ng::Value::Sequence(items) => {
-                let list = items.iter().filter_map(|item| item.as_str().map(|s| s.to_string())).collect::<Vec<_>>();
-                Some(FieldValue::List(list))
-            }
-            _ => None,
-        }
+        _ => None,
     }
 }
 
@@ -214,23 +190,9 @@ pub(super) fn custom_value_from_field(value: FieldValue) -> CustomFieldValue {
 }
 
 pub(super) fn custom_value_list(values: Vec<String>) -> CustomFieldValue {
-    #[cfg(feature = "schema")]
-    {
-        serde_json::Value::Array(values.into_iter().map(serde_json::Value::String).collect())
-    }
-    #[cfg(not(feature = "schema"))]
-    {
-        serde_yaml_ng::Value::Sequence(values.into_iter().map(serde_yaml_ng::Value::String).collect())
-    }
+    serde_yaml_ng::Value::Sequence(values.into_iter().map(serde_yaml_ng::Value::String).collect())
 }
 
 pub(super) fn custom_value_null() -> CustomFieldValue {
-    #[cfg(feature = "schema")]
-    {
-        serde_json::Value::Null
-    }
-    #[cfg(not(feature = "schema"))]
-    {
-        serde_yaml_ng::Value::Null
-    }
+    serde_yaml_ng::Value::Null
 }

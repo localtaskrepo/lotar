@@ -11,9 +11,6 @@ use crate::services::sprint_status::{self, SprintLifecycleState};
 use crate::services::sprint_timing::{duration_to_days, format_calendar_relative, format_calendar_window, resolve_calendar_end, resolve_calendar_start};
 use crate::storage::manager::Storage;
 
-#[cfg(feature = "schema")]
-use schemars::JsonSchema;
-
 pub const DEFAULT_VELOCITY_WINDOW: usize = 6;
 
 #[derive(Debug, Clone)]
@@ -54,7 +51,6 @@ pub struct VelocityComputation {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintVelocityEntryPayload {
     pub summary: SprintSummary,
     pub lifecycle: SprintReviewLifecyclePayload,
@@ -86,7 +82,6 @@ pub struct SprintVelocityEntryPayload {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintVelocityResponse {
     pub status: &'static str,
     pub metric: &'static str,

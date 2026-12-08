@@ -334,24 +334,12 @@ pub fn normalize_value(field: &str, value: &crate::types::CustomFieldValue) -> R
     })
 }
 
-#[cfg(not(feature = "schema"))]
 fn is_sequence(value: &crate::types::CustomFieldValue) -> bool {
     value.is_sequence()
 }
 
-#[cfg(feature = "schema")]
-fn is_sequence(value: &crate::types::CustomFieldValue) -> bool {
-    value.is_array()
-}
-
-#[cfg(not(feature = "schema"))]
 fn string_list(items: Vec<String>) -> crate::types::CustomFieldValue {
     serde_yaml_ng::Value::Sequence(items.into_iter().map(serde_yaml_ng::Value::String).collect())
-}
-
-#[cfg(feature = "schema")]
-fn string_list(items: Vec<String>) -> crate::types::CustomFieldValue {
-    serde_json::Value::Array(items.into_iter().map(serde_json::Value::String).collect())
 }
 
 #[cfg(test)]
@@ -468,7 +456,6 @@ mod tests {
         assert!(!matches(">=0.14", "0.13"));
     }
 
-    #[cfg(not(feature = "schema"))]
     #[test]
     fn reads_and_normalizes_field_values() {
         let yaml = |raw: &str| serde_yaml_ng::from_str::<crate::types::CustomFieldValue>(raw).unwrap();

@@ -3,9 +3,6 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::str::FromStr;
 
-#[cfg(feature = "schema")]
-use schemars::JsonSchema;
-
 fn normalize_token(input: &str) -> String {
     input.trim().to_string()
 }
@@ -23,7 +20,6 @@ pub fn enum_token_eq(a: &str, b: &str) -> bool {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(transparent)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskStatus(String);
 
 impl TaskStatus {
@@ -109,7 +105,6 @@ impl PartialOrd for TaskStatus {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(transparent)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskType(String);
 
 /// The built-in type that groups child tickets (DEV-1060).
@@ -209,7 +204,6 @@ impl PartialOrd for TaskType {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(transparent)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Priority(String);
 
 impl Priority {
@@ -299,7 +293,6 @@ impl PartialOrd for Priority {
 // inline tests moved to tests/types_priority_unit_test.rs
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskRelationships {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub depends_on: Vec<String>,
@@ -318,7 +311,6 @@ pub struct TaskRelationships {
     /// Keys this version does not know, kept so a newer tool's or a
     /// hand-written field survives edits (DEV-268).
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -336,7 +328,6 @@ impl TaskRelationships {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskComment {
     pub date: String,
     /// Who wrote the comment: the same identity the history records as
@@ -367,7 +358,6 @@ pub struct TaskComment {
     /// Keys this version does not know, kept so a newer tool's or a
     /// hand-written field survives edits (DEV-268).
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -389,7 +379,6 @@ pub fn live_comments(comments: &[TaskComment]) -> impl Iterator<Item = (usize, &
 
 /// A question the reader answers by choosing an option (DEV-488).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CommentQuestion {
     pub options: Vec<QuestionOption>,
     /// The option the asker recommends.
@@ -402,7 +391,6 @@ pub struct CommentQuestion {
     #[serde(skip_serializing_if = "is_true", default = "default_true")]
     pub other: bool,
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -415,7 +403,6 @@ fn is_true(value: &bool) -> bool {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct QuestionOption {
     pub key: String,
     pub label: String,
@@ -424,14 +411,12 @@ pub struct QuestionOption {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub set: Option<OptionSet>,
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
 /// The ticket fields an answer may set: a subset of automation `set:`.
 /// Keys this version does not know land in `extra`; asking refuses them.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct OptionSet {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub status: Option<String>,
@@ -451,7 +436,6 @@ pub struct OptionSet {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub tags: Option<Vec<String>>,
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -476,7 +460,6 @@ impl OptionSet {
 
 /// An answer to a question comment (DEV-488).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CommentAnswer {
     /// The `date` of the question comment (comments have no ID).
     pub to: String,
@@ -487,7 +470,6 @@ pub struct CommentAnswer {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub note: Option<String>,
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -496,7 +478,6 @@ pub const REVIEW_VERDICTS: [&str; 2] = ["pass", "block"];
 
 /// A review's result (DEV-489).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CommentReview {
     /// One of [`REVIEW_VERDICTS`]. Kept as text so a verdict a newer
     /// version adds still loads.
@@ -507,12 +488,10 @@ pub struct CommentReview {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub findings: Vec<ReviewFinding>,
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReviewFinding {
     pub summary: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -524,7 +503,6 @@ pub struct ReviewFinding {
     #[serde(skip_serializing_if = "std::ops::Not::not", default)]
     pub blocking: bool,
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -547,7 +525,6 @@ pub fn open_questions(comments: &[TaskComment]) -> Vec<usize> {
 /// The parts of a hand-off comment (DEV-490). Every part is optional, so a
 /// half-filled report still loads; the UI shows what is missing.
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CommentReport {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub commits: Vec<ReportCommit>,
@@ -557,7 +534,6 @@ pub struct CommentReport {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub next: Option<String>,
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -568,14 +544,12 @@ impl CommentReport {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReportCommit {
     pub hash: String,
     /// What the commit is, e.g. its subject.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub what: Option<String>,
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -584,7 +558,6 @@ pub struct ReportCommit {
 pub const REPORT_CHECK_RESULTS: [&str; 3] = ["passed", "failed", "not_run"];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReportCheck {
     /// The command or check, e.g. `npm test`.
     pub command: String,
@@ -594,12 +567,10 @@ pub struct ReportCheck {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub reason: Option<String>,
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskChange {
     pub field: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -609,7 +580,6 @@ pub struct TaskChange {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskChangeLogEntry {
     pub at: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -619,7 +589,6 @@ pub struct TaskChangeLogEntry {
     /// Keys this version does not know, kept so a newer tool's or a
     /// hand-written field survives edits (DEV-268).
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
@@ -631,7 +600,6 @@ pub struct TaskChangeLogEntry {
 // never stored under `file` and repository files never under
 // `attachment`, so kind confusion cannot cross storage roots.
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReferenceEntry {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub code: Option<String>,
@@ -648,57 +616,26 @@ pub struct ReferenceEntry {
     /// Keys this version does not know, kept so a newer tool's or a
     /// hand-written field survives edits (DEV-268).
     #[serde(flatten, default)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
-// Type alias for custom fields - can hold any YAML-serializable value
-// For schema generation, use serde_json::Value which has a JsonSchema implementation.
+// Custom fields hold any YAML value.
 // Sorted, so task files list fields in the same order on every write (DEV-266).
-#[cfg(not(feature = "schema"))]
 pub type CustomFields = std::collections::BTreeMap<String, serde_yaml_ng::Value>;
-#[cfg(feature = "schema")]
-pub type CustomFields = std::collections::BTreeMap<String, serde_json::Value>;
 
-// Value type alias and helpers for constructing custom field values in a feature-aware way
-#[cfg(not(feature = "schema"))]
 pub type CustomFieldValue = serde_yaml_ng::Value;
-#[cfg(feature = "schema")]
-pub type CustomFieldValue = serde_json::Value;
 
-#[cfg(not(feature = "schema"))]
 pub fn custom_value_string<S: Into<String>>(s: S) -> serde_yaml_ng::Value {
     serde_yaml_ng::Value::String(s.into())
 }
 
-#[cfg(feature = "schema")]
-pub fn custom_value_string<S: Into<String>>(s: S) -> serde_json::Value {
-    serde_json::Value::String(s.into())
-}
-
-/// Convert a JSON custom field value into the configured `CustomFieldValue`
-/// representation so REST/MCP payloads round-trip identically.
-#[cfg(feature = "schema")]
-pub fn custom_value_from_json(value: &serde_json::Value) -> CustomFieldValue {
-    value.clone()
-}
-
-#[cfg(not(feature = "schema"))]
+/// Convert a JSON custom field value into a `CustomFieldValue` so REST/MCP payloads round-trip identically.
 pub fn custom_value_from_json(value: &serde_json::Value) -> CustomFieldValue {
     serde_yaml_ng::to_value(value).unwrap_or(serde_yaml_ng::Value::Null)
 }
 
 /// The strings a custom field value holds: one for a scalar, one per item
 /// for a list (DEV-391), so a list never reads as `[array]`.
-#[cfg(feature = "schema")]
-pub fn custom_value_items(v: &CustomFieldValue) -> Vec<String> {
-    match v {
-        serde_json::Value::Array(items) => items.iter().flat_map(custom_value_items).collect(),
-        other => vec![custom_value_to_string(other)],
-    }
-}
-
-#[cfg(not(feature = "schema"))]
 pub fn custom_value_items(v: &CustomFieldValue) -> Vec<String> {
     match v {
         serde_yaml_ng::Value::Sequence(items) => items.iter().flat_map(custom_value_items).collect(),
@@ -707,20 +644,6 @@ pub fn custom_value_items(v: &CustomFieldValue) -> Vec<String> {
 }
 
 /// Convert a custom field value to a comparable display string for sorting/filtering.
-#[cfg(feature = "schema")]
-pub fn custom_value_to_string(v: &CustomFieldValue) -> String {
-    match v {
-        serde_json::Value::Null => String::new(),
-        serde_json::Value::Bool(b) => b.to_string(),
-        serde_json::Value::Number(n) => n.to_string(),
-        serde_json::Value::String(s) => s.clone(),
-        serde_json::Value::Array(_) => "[array]".to_string(),
-        serde_json::Value::Object(_) => "{object}".to_string(),
-    }
-}
-
-/// Convert a custom field value to a comparable display string for sorting/filtering.
-#[cfg(not(feature = "schema"))]
 pub fn custom_value_to_string(v: &CustomFieldValue) -> String {
     match v {
         serde_yaml_ng::Value::Null => String::new(),

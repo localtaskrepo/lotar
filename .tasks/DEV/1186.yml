@@ -1,15 +1,18 @@
 title: 'Agent queue file is rewritten in place: a cut write empties or corrupts the queue, and the worker then stops without a respawn'
-status: Todo
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:09.318008+00:00
-modified: 2026-12-08T10:25:10.694157+00:00
+modified: 2026-12-08T13:39:47.901278+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1074
+  - DEV-361
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae630858f2508e36200510e3965aa36527cf83b3d4160e1b7fdd8257eb7b887e9
 description: |-
   Found by the DEV-1175 review. Severity: high. **Verified** (repro below).
 
@@ -30,6 +33,18 @@ description: |-
   - Exit path: treat a read error as "pending, unreadable" and respawn with backoff; record the worker's last error where `agent queue` shows it (ties into DEV-1074).
   - `serve`'s 30 s loop: `ensure_worker` when entries wait and no worker runs.
   - Test: a truncated queue file is recovered from `.bak`; an empty file after a cut write doesn't lose entries.
+
+
+
+  ## Done when
+  Decision (agent, 2026-12-08): the queue stays rewritten in place, not renamed: older builds still running after an upgrade (DEV-361 hand-off) lock the queue file itself, and a rename would split that lock. A whole copy written first does the temp-file job.
+  - [ ] `save_state` writes the whole queue to `queue-<hash>.json.bak` (temp file, fsync, rename) before it rewrites the queue in place, and fsyncs the queue.
+  - [ ] Load: a queue that is empty or doesn't parse loads the `.bak` copy; the next write repairs the queue. An empty queue with no copy is a new, empty queue (as before).
+  - [ ] Both unreadable: every queue command fails with an error naming both file paths and saying to remove them; nothing overwrites the queue.
+  - [ ] Worker exit: a queue still unreadable after waits of 1, 4, 10 and 15 s counts as holding entries, and the next worker starts (one retry; it exits at once if the queue is still unreadable).
+  - [ ] `serve`'s 30 s loop runs `agent queue resume` for each folder: a worker that died is replaced while entries wait.
+  - [ ] Unit tests: a queue cut mid-entry and an emptied queue load their entries from `.bak`; both broken names the files and counts as pending.
+  - Out of scope: recording the worker's last error where `agent queue` shows it stays with DEV-1074.
 tags:
 - backend
 - agent
@@ -44,3 +59,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T13:35:39.016898+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T13:37:15.476592+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae630858f2508e36200510e3965aa36527cf83b3d4160e1b7fdd8257eb7b887e9
+- at: 2026-12-08T13:39:34.221637+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -17 lines
+- at: 2026-12-08T13:39:34.587228+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-361"]}'
+- at: 2026-12-08T13:39:47.901278+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +20 -0 lines

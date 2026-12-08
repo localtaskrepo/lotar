@@ -8,15 +8,11 @@ use crate::config::types::SyncRemoteConfig;
 /// project-only `review_reviewers` (empty for global resolution).
 pub type ResolvedConfigDTO = crate::config::types::ResolvedConfig;
 
-#[cfg(feature = "schema")]
-use schemars::JsonSchema;
-
 // Single lifecycle-visibility enum shared by the storage filter and the API
 // list filter (DEV-92). Defined in the storage layer next to `TaskFilter`.
 pub use crate::storage::filter::DeletionFilter;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RelationshipKind {
     Dependency,
@@ -29,7 +25,6 @@ pub enum RelationshipKind {
 /// Mutation vocabulary is relative to the addressed source task. Graph edge
 /// kinds remain canonical and deliberately do not encode storage direction.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RelationshipField {
     DependsOn,
@@ -42,7 +37,6 @@ pub enum RelationshipField {
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RelationshipOperation {
     Add,
@@ -51,7 +45,6 @@ pub enum RelationshipOperation {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipGraphRequest {
     pub project: Option<String>,
     pub task_id: Option<String>,
@@ -64,7 +57,6 @@ pub struct RelationshipGraphRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipTaskSummary {
     pub id: String,
     pub title: String,
@@ -111,7 +103,6 @@ impl From<&TaskDTO> for RelationshipTaskSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipNode {
     pub id: String,
     pub title: Option<String>,
@@ -127,7 +118,6 @@ pub struct RelationshipNode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipProvenance {
     pub task_id: String,
     pub field: String,
@@ -135,7 +125,6 @@ pub struct RelationshipProvenance {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipEdge {
     pub source: String,
     pub target: String,
@@ -144,7 +133,6 @@ pub struct RelationshipEdge {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipIssue {
     pub id: String,
     pub code: String,
@@ -155,7 +143,6 @@ pub struct RelationshipIssue {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipGraphResponse {
     pub nodes: Vec<RelationshipNode>,
     pub edges: Vec<RelationshipEdge>,
@@ -166,7 +153,6 @@ pub struct RelationshipGraphResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipCheckResponse {
     pub issues: Vec<RelationshipIssue>,
     pub revision: String,
@@ -176,7 +162,6 @@ pub struct RelationshipCheckResponse {
 /// A task in another repo's LoTaR (DEV-386), read now: its status, title
 /// and link, or why it is unresolved.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CrossRepoTaskDTO {
     /// `repo:ID` with the canonical ID; the request's value when unresolved.
     pub reference: String,
@@ -196,7 +181,6 @@ pub struct CrossRepoTaskDTO {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipMutationRequest {
     pub source: String,
     pub target: String,
@@ -207,7 +191,6 @@ pub struct RelationshipMutationRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipMutationResponse {
     pub changed: bool,
     pub changed_tasks: Vec<String>,
@@ -215,7 +198,6 @@ pub struct RelationshipMutationResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipRepairRequest {
     pub project: Option<String>,
     #[serde(default)]
@@ -226,7 +208,6 @@ pub struct RelationshipRepairRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct RelationshipRepairResponse {
     pub applied: bool,
     pub changed_tasks: Vec<String>,
@@ -235,7 +216,6 @@ pub struct RelationshipRepairResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskDTO {
     pub id: String,
     /// The task's web link `<server.public_url>/task/<ID>` (DEV-332);
@@ -311,7 +291,6 @@ pub struct TaskDTO {
 
 /// A parent's children and how many of them are finished (DEV-1061).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ChildProgressDTO {
     /// Children in a done state of their project, or in a won't-do state.
     pub done: usize,
@@ -323,7 +302,6 @@ pub struct ChildProgressDTO {
 
 /// One child of a parent, as [`ChildProgressDTO`] lists it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ChildStatusDTO {
     pub id: String,
     pub title: String,
@@ -342,7 +320,6 @@ pub struct ChildStatusDTO {
 
 /// Response from `POST /api/tasks/comment`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskCommentResponse {
     pub data: TaskDTO,
     /// Present and true when the question was already open.
@@ -363,7 +340,6 @@ pub fn map_is_empty(map: &crate::types::CustomFields) -> bool {
 /// terminal tasks; a task due today stays `today` even when done, and a
 /// terminal past-due task has no bucket at all.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum TaskDueBucketDTO {
     Today,
@@ -378,7 +354,6 @@ pub enum TaskDueBucketDTO {
 /// task's own project configuration, the shared due parser, and the
 /// injected clock at DTO build time.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskStateDTO {
     /// Whether the task's status is terminal under its project's
     /// effective `issue.done_states` policy.
@@ -405,7 +380,6 @@ pub fn btreemap_u32_is_empty(map: &BTreeMap<u32, u32>) -> bool {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TaskOrderRequest {
     pub task: String,
@@ -420,7 +394,6 @@ pub struct TaskOrderRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskOrderResponse {
     pub status: String,
     pub tasks: Vec<String>,
@@ -444,7 +417,6 @@ where
 /// and canonicalized by the service against the target project's resolved
 /// configuration, so callers must not pre-validate against global config.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskCreate {
     pub title: String,
     pub project: Option<String>,
@@ -480,7 +452,6 @@ pub struct TaskCreate {
 /// were set back to the ticket's current value (DEV-340); the job's rules
 /// decide them again.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct JobOutcome {
     pub job_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -493,7 +464,6 @@ pub struct JobOutcome {
 
 /// A field a job's outcome can hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum JobOutcomeField {
     Status,
@@ -535,7 +505,6 @@ impl JobOutcome {
 
 /// How a finding report was handled (DEV-317).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum FindingState {
     /// No ticket had the key; one was created.
@@ -555,7 +524,6 @@ pub enum FindingState {
 /// What a finding report did: the `finding` object of `/api/tasks/add`,
 /// MCP `task_create` and `lotar add --finding --format json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct FindingReport {
     pub created: bool,
     pub state: FindingState,
@@ -594,7 +562,6 @@ impl FindingReport {
 /// configuration. `tags`, `acceptance_criteria`, `relationships`,
 /// `custom_fields`, and `sprints` replace the whole value when set.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskUpdate {
     pub title: Option<String>,
     pub status: Option<String>,
@@ -630,7 +597,6 @@ pub struct TaskUpdate {
 /// number there; its old ID keeps working through a redirect. Values that the
 /// target project does not allow fall back to its defaults unless set here.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskMoveRequest {
     /// The task to move (an old ID of an already moved task works too).
     pub id: String,
@@ -658,7 +624,6 @@ pub struct TaskMoveRequest {
 
 /// One value the move changed to fit the target project.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskMoveChange {
     pub field: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -670,7 +635,6 @@ pub struct TaskMoveChange {
 /// Result of a task move (DEV-183). For a dry run, `task` shows the task as
 /// it would look after the move and nothing was written.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskMoveResponse {
     /// The ID the task had (after following earlier moves).
     pub from: String,
@@ -686,7 +650,6 @@ pub struct TaskMoveResponse {
 /// Runner usage and the saved list-price estimate when a matching rate applies.
 /// Premium requests and changed lines come from old Copilot CLI jobs.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobUsage {
     /// All input tokens, including cached ones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -804,7 +767,6 @@ impl AgentJobUsage {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJob {
     pub id: String,
     pub ticket_id: String,
@@ -863,7 +825,6 @@ pub struct AgentJob {
 /// T3 Code's state, separate from the job's outcome and the ticket's status, and reading it changes
 /// neither.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobT3Thread {
     /// The thread the job ran in, as its log records it; none for a job that recorded no thread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -894,7 +855,6 @@ pub struct AgentJobT3Thread {
 /// One tool call of an agent job (DEV-766): an `agent_job_tool` log entry at its start (`running`) and one at its end
 /// (`completed` or `failed`), with the same `id`. The end entry holds everything known about the call.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobTool {
     /// The agent's tool call id.
     pub id: String,
@@ -927,7 +887,6 @@ pub struct AgentJobTool {
 
 /// One step of an agent's plan (its to-do list), on an `agent_job_plan` log entry (DEV-774).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobPlanEntry {
     pub content: String,
     /// pending, in_progress or completed.
@@ -940,7 +899,6 @@ pub struct AgentJobPlanEntry {
 
 /// One entry of a job's log; `sequence` numbers a job's events from 1.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobEvent {
     pub kind: String,
     pub sequence: u64,
@@ -960,7 +918,6 @@ pub struct AgentJobEvent {
 /// The turn a job sent to its harnessmux session, on an `agent_job_transcript` log entry (DEV-909): the
 /// conversation of that turn is in `<harnessmux state>/sessions/<session>.events.jsonl`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobTranscriptRef {
     /// `harnessmux`.
     pub source: String,
@@ -983,7 +940,6 @@ pub struct AgentJobTranscriptRef {
 /// `GET /api/jobs/transcript` (DEV-909): the conversation of a job's turns, read from its harnessmux event log, a
 /// page at a time.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobTranscript {
     /// `ok`; `expired` when the session's event log is gone; `unsupported` when the job names no session, the log
     /// has another format version, or no turn of it falls in the job.
@@ -1021,14 +977,12 @@ pub struct AgentJobTranscript {
 /// Everything that happened on a task, oldest first (DEV-518): field changes, comments, commits of the task
 /// file and agent jobs.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskTimeline {
     pub task_id: String,
     pub entries: Vec<TaskTimelineEntry>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TaskTimelineEntry {
     /// One history entry: what an actor changed at once.
@@ -1073,7 +1027,6 @@ impl TaskTimelineEntry {
 
 /// A permission request of a job's agent, waiting for an answer (DEV-503).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobQuestion {
     pub request: String,
     pub title: String,
@@ -1081,7 +1034,6 @@ pub struct AgentJobQuestion {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobQuestionOption {
     pub id: String,
     pub name: String,
@@ -1090,7 +1042,6 @@ pub struct AgentJobQuestionOption {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobCreateRequest {
     pub ticket_id: String,
     pub prompt: String,
@@ -1123,24 +1074,20 @@ pub struct AgentJobCreateRequest {
     /// part of the REST body: `POST /api/jobs` ignores it, it comes from the
     /// profile's `quota_function`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub quota_function: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobCreateResponse {
     pub job: AgentJob,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobStatusResponse {
     pub job: AgentJob,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobListResponse {
     pub jobs: Vec<AgentJob>,
     /// Queue statistics
@@ -1155,7 +1102,6 @@ pub struct AgentJobListResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentFolderQueue {
     pub queue_stats: AgentQueueStats,
     pub queue: AgentQueueOverview,
@@ -1164,7 +1110,6 @@ pub struct AgentFolderQueue {
 /// The `agent_queue_changed` SSE event (DEV-1005): a served folder's queue
 /// changed, so the `GET /api/jobs` snapshot is stale.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentQueueChangedEvent {
     /// The queue's key in `GET /api/jobs` `queues`: `.` for the server's own folder.
     pub repo: String,
@@ -1172,7 +1117,6 @@ pub struct AgentQueueChangedEvent {
 
 /// The agent queue as `lotar agent queue` shows it (DEV-771).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentQueueOverview {
     /// `active` (a worker process runs), `stopped` (tickets wait, no worker runs) or `idle`
     pub worker_state: String,
@@ -1192,7 +1136,6 @@ pub struct AgentQueueOverview {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentMemoryHold {
     /// What the memory gate is waiting for now.
     pub reason: String,
@@ -1201,7 +1144,6 @@ pub struct AgentMemoryHold {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentProviderHold {
     pub provider: String,
     /// The quota function the hold applies to (DEV-1010); unset: every job on the provider.
@@ -1215,7 +1157,6 @@ pub struct AgentProviderHold {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct AgentProviderHoldRequest {
     pub provider: String,
@@ -1229,7 +1170,6 @@ pub struct AgentProviderHoldRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged, deny_unknown_fields)]
 pub enum AgentProviderHoldsRequest {
     Single {
@@ -1247,7 +1187,6 @@ pub enum AgentProviderHoldsRequest {
 
 /// A ticket waiting in the agent queue.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentQueuedTicket {
     pub ticket_id: String,
     /// Project prefix from the ticket ID.
@@ -1278,7 +1217,6 @@ pub struct AgentQueuedTicket {
 
 /// A job waiting for its ticket's prerequisites.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentParkedTicket {
     pub ticket_id: String,
     /// Project prefix from the ticket ID.
@@ -1293,13 +1231,11 @@ pub struct AgentParkedTicket {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobCancelRequest {
     pub id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobCancelResponse {
     pub cancelled: bool,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -1307,7 +1243,6 @@ pub struct AgentJobCancelResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobCancelAllResponse {
     pub cancelled: usize,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
@@ -1315,7 +1250,6 @@ pub struct AgentJobCancelAllResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationInspectResponse {
     pub scope: String,
     pub source: String,
@@ -1325,7 +1259,6 @@ pub struct AutomationInspectResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationSetRequest {
     pub yaml: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -1333,7 +1266,6 @@ pub struct AutomationSetRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationSetResponse {
     pub updated: bool,
     pub warnings: Vec<String>,
@@ -1344,7 +1276,6 @@ pub struct AutomationSetResponse {
 /// Run rules' manual actions (`on.manual`) on the tasks they match now
 /// (DEV-241). This is how automations run on a schedule: from cron.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationRunRequest {
     /// Names of the rules to run; empty runs every rule with a manual action.
     #[serde(default)]
@@ -1359,7 +1290,6 @@ pub struct AutomationRunRequest {
 
 /// One rule acting on one task in a manual run.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationRunEntry {
     pub rule: String,
     pub task: String,
@@ -1371,7 +1301,6 @@ pub struct AutomationRunEntry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationRunResponse {
     pub dry_run: bool,
     /// Enabled rules with a manual action that were considered.
@@ -1383,7 +1312,6 @@ pub struct AutomationRunResponse {
 
 /// Request to simulate automation rules for a given event
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationSimulateRequest {
     /// The task ID to simulate against
     pub ticket_id: String,
@@ -1409,7 +1337,6 @@ pub struct AutomationSimulateRequest {
 
 /// Response showing what would happen when automation rules are applied
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationSimulateResponse {
     /// Whether any rules matched
     pub matched: bool,
@@ -1433,7 +1360,6 @@ pub struct AutomationSimulateResponse {
 /// A single action that would be performed by automation
 /// One rule a simulated event fires
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationSimulatedRule {
     /// The rule's name, or `Rule <position>` when it has none
     pub name: String,
@@ -1445,7 +1371,6 @@ pub struct AutomationSimulatedRule {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AutomationSimulatedAction {
     /// Action type: "set_status", "set_assignee", "add_tag", etc.
     pub action: String,
@@ -1455,7 +1380,6 @@ pub struct AutomationSimulatedAction {
 
 /// Queue statistics for agent jobs
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentQueueStats {
     /// Number of jobs currently running
     pub running: usize,
@@ -1470,7 +1394,6 @@ pub struct AgentQueueStats {
 /// and the tickets that wait for someone, for a tool that shows several
 /// instances side by side. Every link is absolute.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusFeed {
     /// Format version; grows when fields are added, changes meaning never.
     pub version: u32,
@@ -1489,7 +1412,6 @@ pub struct StatusFeed {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusJobActivity {
     /// Keyed by agent profile, or the empty string for a bare runner.
     pub profiles: std::collections::BTreeMap<String, StatusJobProfile>,
@@ -1499,7 +1421,6 @@ pub struct StatusJobActivity {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusJobProfile {
     pub finished: usize,
     pub failed: usize,
@@ -1510,7 +1431,6 @@ pub struct StatusJobProfile {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusFailedJob {
     pub ticket_id: String,
     pub profile: String,
@@ -1519,7 +1439,6 @@ pub struct StatusFailedJob {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusAgentHost {
     pub name: String,
     pub hours: Option<String>,
@@ -1530,7 +1449,6 @@ pub struct StatusAgentHost {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusInstance {
     /// `ui.name`, else the repository's folder name.
     pub name: String,
@@ -1539,7 +1457,6 @@ pub struct StatusInstance {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusRunningJob {
     pub job_id: String,
     pub ticket_id: String,
@@ -1558,7 +1475,6 @@ pub struct StatusRunningJob {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusQueue {
     /// Number of entries.
     pub count: usize,
@@ -1572,7 +1488,6 @@ pub struct StatusQueue {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusQueueEntry {
     pub ticket_id: String,
     /// The agent profile, the kind of job (fix, review, merge, ...); empty for a bare runner.
@@ -1584,7 +1499,6 @@ pub struct StatusQueueEntry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct StatusWaitingTicket {
     pub ticket_id: String,
     pub title: String,
@@ -1600,7 +1514,6 @@ pub struct StatusWaitingTicket {
 
 /// Where `POST /api/agent-queue/move` puts an entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum AgentQueueMove {
     First,
@@ -1611,7 +1524,6 @@ pub enum AgentQueueMove {
 
 /// Body of `POST /api/agent-queue/move`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentQueueMoveRequest {
     pub ticket_id: String,
     /// The entry's profile, needed when the ticket is queued for several.
@@ -1622,7 +1534,6 @@ pub struct AgentQueueMoveRequest {
 
 /// Answer of `POST /api/agent-queue/move`: the moved entry, its place and the queue.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentQueueMoveResponse {
     pub entry: AgentQueuedTicket,
     /// The entry's place in the start order, from 1
@@ -1635,14 +1546,12 @@ pub struct AgentQueueMoveResponse {
 
 /// List of available agent profiles
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentProfilesResponse {
     pub profiles: Vec<AgentProfileInfo>,
 }
 
 /// Basic info about an agent profile
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentProfileInfo {
     pub name: String,
     pub runner: String,
@@ -1663,7 +1572,6 @@ pub struct AgentProfileInfo {
 
 /// Body of `POST /api/agents/profiles`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentProfileCreateRequest {
     /// Profile name; tickets assigned to `@name` start a job with it.
     pub name: String,
@@ -1688,7 +1596,6 @@ pub struct AgentProfileCreateRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobLogEntry {
     pub kind: String,
     /// Stable per-job event identity: positive, starts at 1, strictly
@@ -1711,7 +1618,6 @@ pub struct AgentJobLogEntry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobLogsResponse {
     pub job: AgentJob,
     pub events: Vec<AgentJobLogEntry>,
@@ -1720,14 +1626,12 @@ pub struct AgentJobLogsResponse {
 /// `GET /api/jobs/inputs`: what the job's run went in with, `null` when its log has no record (jobs from before
 /// DEV-767, logging off, a commit retry that didn't run the agent).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobInputsResponse {
     pub inputs: Option<AgentJobRunInputs>,
 }
 
 /// `GET /api/jobs/t3-thread` (DEV-849).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobT3ThreadResponse {
     pub thread: AgentJobT3Thread,
 }
@@ -1735,7 +1639,6 @@ pub struct AgentJobT3ThreadResponse {
 /// The prompt and settings a job's run started with (DEV-767), written to its log as the first turn goes out.
 /// Secrets stay out: environment variables, MCP server env and HTTP headers are listed by name only.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobRunInputs {
     pub at: String,
     /// The first turn's prompt, exactly as the agent got it.
@@ -1750,7 +1653,6 @@ pub struct AgentJobRunInputs {
 
 /// One part of a job's prompt, from its heading line.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobPromptSection {
     pub heading: String,
     /// Offset in the prompt, in Unicode code points.
@@ -1761,7 +1663,6 @@ pub struct AgentJobPromptSection {
 
 /// Where the prompt's agent instructions came from; `None` when there were none.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobInstructionsSource {
     /// `agent.instructions`, or lotar's built-in text when it is unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1772,7 +1673,6 @@ pub struct AgentJobInstructionsSource {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobInstructionsOrigin {
     /// `builtin` (lotar's docs/help/agent-instructions.md), `inline` (text in the config) or `file`.
     pub kind: String,
@@ -1783,7 +1683,6 @@ pub struct AgentJobInstructionsOrigin {
 
 /// The settings a job's session (or `command` runner) started with.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobRunSettings {
     pub runner: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1830,7 +1729,6 @@ pub struct AgentJobRunSettings {
 
 /// The permission rules a session ran with, decided before `on_permission`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobRunRules {
     /// Commands refused, such as `git push`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1847,7 +1745,6 @@ pub struct AgentJobRunRules {
 
 /// An MCP server the session got; `env` and `headers` are names only.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobMcpServer {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1867,7 +1764,6 @@ pub struct AgentJobMcpServer {
 
 /// The harnessmux session a job ran in.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobRunSession {
     pub name: String,
     /// `new` or `resumed` (the next turn of an existing session).
@@ -1878,7 +1774,6 @@ pub struct AgentJobRunSession {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobMessageRequest {
     pub id: String,
     pub message: String,
@@ -1886,7 +1781,6 @@ pub struct AgentJobMessageRequest {
 
 /// Answers the job's open question (`AgentJob.question`) with one of its options.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobAnswerRequest {
     pub id: String,
     /// `AgentJob.question.request`.
@@ -1896,14 +1790,12 @@ pub struct AgentJobAnswerRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobMessageResponse {
     pub accepted: bool,
     pub job: AgentJob,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AttachmentUploadRequest {
     pub id: String,
     pub filename: String,
@@ -1911,7 +1803,6 @@ pub struct AttachmentUploadRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AttachmentUploadResponse {
     pub stored_path: String,
     pub attached: bool,
@@ -1928,7 +1819,6 @@ pub struct AttachmentUploadResponse {
 
 /// Repository branding for the web UI (DEV-218).
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct BrandingResponse {
     /// Default theme id for everyone (`ui.theme`); absent = built-in default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1974,14 +1864,12 @@ pub struct BrandingResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct BrandingUploadResponse {
     /// Path of the stored image, relative to the repository (for `ui.logo` etc.).
     pub path: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct BrandingUploadRequest {
     /// `logo`, `logo-dark` or `icon`.
     pub image: String,
@@ -1990,7 +1878,6 @@ pub struct BrandingUploadRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AttachmentReorderRequest {
     pub id: String,
     /// The task's attachments (stored names) in their new order. Must list
@@ -1999,7 +1886,6 @@ pub struct AttachmentReorderRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AttachmentInfoRequest {
     #[serde(default)]
     pub project: Option<String>,
@@ -2007,7 +1893,6 @@ pub struct AttachmentInfoRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AttachmentInfo {
     pub attachment: String,
     pub size: u64,
@@ -2018,14 +1903,12 @@ pub struct AttachmentInfo {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AttachmentInfoResponse {
     pub items: Vec<AttachmentInfo>,
 }
 
 /// File names found in ticket text, to look up in the repository (DEV-549).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct FileResolveRequest {
     /// Directory of the repository file the references appear in, for
     /// relative links inside repository markdown.
@@ -2039,7 +1922,6 @@ pub struct FileResolveRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct FileResolveItem {
     pub reference: String,
     /// Repository-relative path with `/` separators.
@@ -2047,20 +1929,17 @@ pub struct FileResolveItem {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct FileResolveResponse {
     pub items: Vec<FileResolveItem>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AttachmentRemoveRequest {
     pub id: String,
     pub stored_path: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AttachmentRemoveResponse {
     pub task: TaskDTO,
     pub deleted: bool,
@@ -2068,63 +1947,54 @@ pub struct AttachmentRemoveResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct LinkReferenceAddRequest {
     pub id: String,
     pub url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct LinkReferenceAddResponse {
     pub task: TaskDTO,
     pub added: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct LinkReferenceRemoveRequest {
     pub id: String,
     pub url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct LinkReferenceRemoveResponse {
     pub task: TaskDTO,
     pub removed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CodeReferenceAddRequest {
     pub id: String,
     pub code: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CodeReferenceAddResponse {
     pub task: TaskDTO,
     pub added: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CodeReferenceRemoveRequest {
     pub id: String,
     pub code: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CodeReferenceRemoveResponse {
     pub task: TaskDTO,
     pub removed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct FileReferenceAddRequest {
     pub id: String,
     /// Repository-relative file path (never a managed attachments-store
@@ -2133,28 +2003,24 @@ pub struct FileReferenceAddRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct FileReferenceAddResponse {
     pub task: TaskDTO,
     pub added: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct FileReferenceRemoveRequest {
     pub id: String,
     pub path: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct FileReferenceRemoveResponse {
     pub task: TaskDTO,
     pub removed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct GenericReferenceAddRequest {
     pub id: String,
     pub kind: String,
@@ -2162,14 +2028,12 @@ pub struct GenericReferenceAddRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct GenericReferenceAddResponse {
     pub task: TaskDTO,
     pub added: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct GenericReferenceRemoveRequest {
     pub id: String,
     pub kind: String,
@@ -2177,14 +2041,12 @@ pub struct GenericReferenceRemoveRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct GenericReferenceRemoveResponse {
     pub task: TaskDTO,
     pub removed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskListFilter {
     pub status: Vec<crate::types::TaskStatus>,
     pub priority: Vec<crate::types::Priority>,
@@ -2231,7 +2093,6 @@ where
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskListResponse {
     /// Tasks matching the query (all of them, also when `ids` narrows `tasks`).
     pub total: usize,
@@ -2250,7 +2111,6 @@ pub struct TaskListResponse {
 /// ticket and which no list view shows, plus what list views show of them.
 /// `GET /api/tasks/get` returns the whole ticket.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskListRow {
     pub id: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -2321,7 +2181,6 @@ pub struct TaskListRow {
 
 /// A comment's time and author, without its text (DEV-1035).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct CommentActivity {
     pub date: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -2420,7 +2279,6 @@ fn status_since(task: &TaskDTO) -> Option<String> {
 /// keeps the task file, ID, sprints, and content. Hard deletion physically
 /// removes the task file while preserving attachment blobs.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskDeleteRequest {
     pub id: String,
     #[serde(default)]
@@ -2435,7 +2293,6 @@ pub struct TaskDeleteRequest {
 /// lists retained attachment blobs (with stored paths) and incoming
 /// relationships from other stored tasks; nothing is cleaned up.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskDeleteResponse {
     pub deleted: bool,
     pub hard: bool,
@@ -2443,7 +2300,6 @@ pub struct TaskDeleteResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
 pub enum SprintSelector {
     Id(u32),
@@ -2460,7 +2316,6 @@ impl SprintSelector {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintAssignmentRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sprint: Option<SprintSelector>,
@@ -2479,7 +2334,6 @@ pub struct SprintAssignmentRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintCreateRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -2504,7 +2358,6 @@ pub struct SprintCreateRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintCreateResponse {
     pub status: String,
     pub sprint: SprintListItem,
@@ -2515,7 +2368,6 @@ pub struct SprintCreateResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintUpdateRequest {
     pub sprint: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2543,7 +2395,6 @@ pub struct SprintUpdateRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintUpdateResponse {
     pub status: String,
     pub sprint: SprintListItem,
@@ -2552,7 +2403,6 @@ pub struct SprintUpdateResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintReassignment {
     pub task_id: String,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
@@ -2560,7 +2410,6 @@ pub struct SprintReassignment {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintAssignmentResponse {
     pub status: String,
     pub action: String,
@@ -2578,7 +2427,6 @@ pub struct SprintAssignmentResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintDeleteRequest {
     pub sprint: u32,
     #[serde(default)]
@@ -2586,7 +2434,6 @@ pub struct SprintDeleteRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintDeleteResponse {
     pub status: String,
     pub deleted: bool,
@@ -2600,7 +2447,6 @@ pub struct SprintDeleteResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintIntegrityDiagnostics {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub missing_sprints: Vec<u32>,
@@ -2611,7 +2457,6 @@ pub struct SprintIntegrityDiagnostics {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintCleanupSummary {
     pub removed_references: usize,
     pub updated_tasks: usize,
@@ -2622,14 +2467,12 @@ pub struct SprintCleanupSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintCleanupMetric {
     pub sprint_id: u32,
     pub count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintBacklogItem {
     pub id: String,
     pub title: String,
@@ -2644,7 +2487,6 @@ pub struct SprintBacklogItem {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintBacklogResponse {
     pub status: String,
     pub count: usize,
@@ -2658,7 +2500,6 @@ pub struct SprintBacklogResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintListItem {
     pub id: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2696,7 +2537,6 @@ pub struct SprintListItem {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintListResponse {
     pub status: String,
     pub total: usize,
@@ -2713,7 +2553,6 @@ pub struct SprintListResponse {
 
 /// A release (DEV-393) with counts over its tickets.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReleaseListItem {
     pub id: u32,
     pub version: String,
@@ -2742,7 +2581,6 @@ pub struct ReleaseListItem {
 
 /// A release named by ID (`3`) or by `#3`, version or label.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
 pub enum ReleaseSelector {
     Id(u32),
@@ -2759,7 +2597,6 @@ impl ReleaseSelector {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReleaseListResponse {
     pub status: String,
     pub total: usize,
@@ -2769,7 +2606,6 @@ pub struct ReleaseListResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReleaseGetResponse {
     pub status: String,
     pub release: ReleaseListItem,
@@ -2781,7 +2617,6 @@ pub struct ReleaseGetResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReleaseCreateRequest {
     /// `0.15.0` or `v0.15.0` (stored without the `v`).
@@ -2800,7 +2635,6 @@ pub struct ReleaseCreateRequest {
 
 /// Fields left out stay as they are; an empty string clears one.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReleaseUpdateRequest {
     pub release: ReleaseSelector,
@@ -2818,7 +2652,6 @@ pub struct ReleaseUpdateRequest {
 
 /// Mark a release released (at `at`, default now), reopen it, or delete it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReleaseActionRequest {
     pub release: ReleaseSelector,
@@ -2827,7 +2660,6 @@ pub struct ReleaseActionRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReleaseMutationResponse {
     pub status: String,
     pub release: ReleaseListItem,
@@ -2836,7 +2668,6 @@ pub struct ReleaseMutationResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReleaseDeleteResponse {
     pub status: String,
     pub deleted: bool,
@@ -2847,7 +2678,6 @@ pub struct ReleaseDeleteResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReleaseAssignmentRequest {
     pub release: ReleaseSelector,
@@ -2859,7 +2689,6 @@ pub struct ReleaseAssignmentRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReleaseAssignmentResponse {
     pub status: String,
     /// `add`, `move` or `remove`.
@@ -2873,7 +2702,6 @@ pub struct ReleaseAssignmentResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReleaseBacklogResponse {
     pub status: String,
     pub total: usize,
@@ -2886,7 +2714,6 @@ pub struct ReleaseBacklogResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ProjectListResponse {
     pub total: usize,
     pub limit: usize,
@@ -2896,14 +2723,12 @@ pub struct ProjectListResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ProjectDTO {
     pub name: String,
     pub prefix: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ProjectStatsDTO {
     pub name: String,
     pub open_count: u64,
@@ -2915,7 +2740,6 @@ pub struct ProjectStatsDTO {
 /// The distinct people, tags and custom field values a project's tasks hold,
 /// for the task panel's suggestions without whole tasks (DEV-545).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct TaskValuesDTO {
     /// Assignees and reporters as stored.
     pub people: Vec<String>,
@@ -2925,7 +2749,6 @@ pub struct TaskValuesDTO {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncRequest {
     pub remote: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -2945,7 +2768,6 @@ pub struct SyncRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncValidateRequest {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub remote: Option<String>,
@@ -2958,7 +2780,6 @@ pub struct SyncValidateRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncValidateResponse {
     pub status: String,
     pub provider: String,
@@ -2977,14 +2798,12 @@ pub struct SyncValidateResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ScanTarget {
     pub file: String,
     pub line: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ScanRequest {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub paths: Vec<String>,
@@ -3007,7 +2826,6 @@ pub struct ScanRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ScanSummary {
     pub created: usize,
     pub updated: usize,
@@ -3016,7 +2834,6 @@ pub struct ScanSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ScanEntry {
     pub status: String,
     pub action: String,
@@ -3038,7 +2855,6 @@ pub struct ScanEntry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ScanResponse {
     pub status: String,
     pub dry_run: bool,
@@ -3053,7 +2869,6 @@ pub struct ScanResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncSummary {
     pub created: usize,
     pub updated: usize,
@@ -3062,7 +2877,6 @@ pub struct SyncSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncReportEntry {
     pub status: String,
     pub at: String,
@@ -3079,7 +2893,6 @@ pub struct SyncReportEntry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncReportMeta {
     pub id: String,
     pub created_at: String,
@@ -3101,7 +2914,6 @@ pub struct SyncReportMeta {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncReport {
     pub id: String,
     pub created_at: String,
@@ -3122,7 +2934,6 @@ pub struct SyncReport {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncReportListResponse {
     pub total: usize,
     pub limit: usize,
@@ -3132,7 +2943,6 @@ pub struct SyncReportListResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncResponse {
     /// `ok`, or `partial` when some items failed (DEV-300).
     pub status: String,
@@ -3278,7 +3088,6 @@ mod tests {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ProjectCreateRequest {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3288,14 +3097,12 @@ pub struct ProjectCreateRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReferenceSnippetLineDTO {
     pub number: usize,
     pub text: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ReferenceSnippetDTO {
     pub path: String,
     pub start_line: usize,
@@ -3309,7 +3116,6 @@ pub struct ReferenceSnippetDTO {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ApiErrorPayload {
     pub code: String,
     pub message: String,

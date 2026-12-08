@@ -10,13 +10,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-#[cfg(feature = "schema")]
-use schemars::JsonSchema;
-
 use crate::types::TaskChangeLogEntry;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Release {
     /// The version this release ships, as written (`0.15.0`, `v0.15.0`).
     #[serde(default)]
@@ -40,7 +36,6 @@ pub struct Release {
 
     /// User-owned YAML extensions, preserved across typed edits.
     #[serde(flatten, default, serialize_with = "serialize_extra_fields")]
-    #[cfg_attr(feature = "schema", schemars(skip))]
     pub extra_fields: BTreeMap<String, serde_yaml_ng::Value>,
 }
 

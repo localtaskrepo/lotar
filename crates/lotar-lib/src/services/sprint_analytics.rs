@@ -4,11 +4,7 @@ use crate::storage::sprint::Sprint;
 use crate::utils::time::Rfc3339;
 use serde::Serialize;
 
-#[cfg(feature = "schema")]
-use schemars::JsonSchema;
-
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintStatusWarningPayload {
     pub code: &'static str,
     pub message: String,
@@ -19,7 +15,6 @@ pub fn to_status_warning_payloads(warnings: &[SprintStatusWarning]) -> Vec<Sprin
 }
 
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintReviewLifecyclePayload {
     pub status: String,
     pub state: String,
@@ -50,7 +45,6 @@ impl SprintReviewLifecyclePayload {
 }
 
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintSummary {
     pub id: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -89,7 +83,6 @@ impl SprintSummary {
 }
 
 #[derive(Debug, Serialize, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SprintDetail {
     pub id: u32,
     pub status: String,

@@ -1,7 +1,5 @@
 use crate::types::{Priority, TaskStatus, TaskType};
 use indexmap::IndexMap;
-#[cfg(feature = "schema")]
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -45,7 +43,6 @@ pub struct SprintConfig {
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum SyncProvider {
     #[default]
@@ -54,7 +51,6 @@ pub enum SyncProvider {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum SyncWhenEmpty {
     Skip,
@@ -62,7 +58,6 @@ pub enum SyncWhenEmpty {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncFieldMappingDetail {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub field: Option<String>,
@@ -82,7 +77,6 @@ pub struct SyncFieldMappingDetail {
 pub const GITHUB_PUSH_FIELDS: &[&str] = &["title", "body", "description", "state", "status", "state_reason", "labels", "assignees", "milestone"];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
 pub enum SyncFieldMapping {
     Simple(String),
@@ -90,7 +84,6 @@ pub enum SyncFieldMapping {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncRemoteConfig {
     pub provider: SyncProvider,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -106,7 +99,6 @@ pub struct SyncRemoteConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncAuthProfile {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider: Option<SyncProvider>,
@@ -123,7 +115,6 @@ pub struct SyncAuthProfile {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct SyncConfig {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub remotes: BTreeMap<String, SyncRemoteConfig>,
@@ -132,7 +123,6 @@ pub struct SyncConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentToolsConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed: Vec<String>,
@@ -141,7 +131,6 @@ pub struct AgentToolsConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentMcpConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allow: Vec<String>,
@@ -154,7 +143,6 @@ pub struct AgentMcpConfig {
 /// What an agent run may do without asking (DEV-199). harnessmux maps the
 /// level onto each agent's own mode (DEV-503).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum AgentPermissions {
     /// Read and plan only; no edits or commands that change anything.
@@ -169,7 +157,6 @@ pub enum AgentPermissions {
 
 /// Which agent session a job runs in (DEV-368, DEV-503).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, clap::ValueEnum)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum AgentSession {
     /// A new session. The default.
@@ -187,7 +174,6 @@ pub enum AgentSession {
 
 /// What a job does when its agent asks for permission (DEV-503).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum AgentPermissionPolicy {
     Deny,
@@ -277,7 +263,6 @@ impl std::str::FromStr for AgentRunnerKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentUsageFallback {
     /// A t3 profile's T3 Code provider instance; a headless profile's
     /// runner, which `runner` names too (DEV-1085).
@@ -289,7 +274,6 @@ pub struct AgentUsageFallback {
 /// A profile's `usage_fallback`: one entry, or an ordered list a held or
 /// full provider's job tries in turn (DEV-1085). Written back as it was read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
 pub enum AgentUsageFallbacks {
     One(AgentUsageFallback),
@@ -313,7 +297,6 @@ impl AgentUsageFallbacks {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentProfileDetail {
     pub runner: String,
     /// What the profile is for, shown under its name in the assignee picker
@@ -431,7 +414,6 @@ fn scalar_map<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<BTree
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
 pub enum AgentInstructionsConfig {
     Inline(String),
@@ -439,7 +421,6 @@ pub enum AgentInstructionsConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
 pub enum AgentProfileConfig {
     Runner(String),
@@ -456,7 +437,6 @@ impl AgentProfileConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentWorktreeConfig {
     #[serde(default)]
     pub enabled: bool,
@@ -512,7 +492,6 @@ pub struct AgentWorktreeConfig {
 /// pushes, and starts the merge agent only for what needs judgment. Without
 /// it the merge agent merges. A project's section replaces the global one.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentMergeConfig {
     /// Commands run in the ticket's worktree after the rebase, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -544,7 +523,6 @@ pub struct AgentMergeConfig {
 /// on that commit, and lands it only when the run passed. CI's checks take no
 /// share of the machine's check lock.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentMergeCiConfig {
     /// The workflow file the push to `merge/**` runs, such as `ci.yml`.
     pub workflow: String,
@@ -561,7 +539,6 @@ pub struct AgentMergeCiConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentWorktreeConfigOverride {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub enabled: Option<bool>,
@@ -612,7 +589,6 @@ impl Default for AgentWorktreeConfig {
 /// memory (DEV-623) or its CPU load is high (DEV-978): `agent.memory_gate`
 /// in the global config.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentMemoryGateConfig {
     /// Unset: on on macOS, off elsewhere.
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -664,7 +640,6 @@ const fn default_memory_gate_settle_seconds() -> u64 {
 /// (DEV-837): `agent.disk_gate` in the global config. Applies to jobs that
 /// run in job worktrees.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentDiskGateConfig {
     /// Free space, in GB, on the volume of the job worktrees (the build
     /// root's when set) under which new jobs wait. 0 turns the gate off.
@@ -699,7 +674,6 @@ const fn default_disk_gate_idle_hours() -> u64 {
 /// `agent.provider_gate` in the global config. A provider is `claude`,
 /// `codex`, or the runner's name for the others.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentProviderGateConfig {
     /// Jobs that run on one provider at once, counted across every tasks
     /// folder on this machine. 0 turns the limit off.
@@ -730,7 +704,6 @@ const fn default_provider_gate_max_used_percent() -> u8 {
 /// in the user's home config. A profile with `host: <name>` runs its jobs
 /// there when the Mac has no free slot.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentHostConfig {
     /// The ssh destination, such as `dyson` or `user@host`.
     pub ssh: String,
@@ -885,7 +858,6 @@ impl AgentModelPrice {
 /// How long job logs are kept (DEV-693): `agent.job_history` in the global
 /// config. Jobs of open tickets and running jobs are always kept.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct AgentJobHistoryConfig {
     /// Days a job log is kept after it was last written.
     #[serde(default = "default_job_history_keep_days")]
@@ -1051,7 +1023,6 @@ impl CustomFieldType {
 /// Which custom fields the web UI offers in its pickers (DEV-485):
 /// the ones `custom_fields` names, the ones tasks use, or both.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum CustomFieldsFrom {
     Config,
@@ -1625,7 +1596,6 @@ pub struct ResolvedConfig {
 
 /// Repository-wide web UI branding (`ui.*` in the global config).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct UiSettings {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub theme: Option<String>,

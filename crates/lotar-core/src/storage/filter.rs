@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 /// only tombstones, and `All` returns every stored task file. Serialized
 /// lowercase `active`|`deleted`|`all`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum DeletionFilter {
     #[default]
