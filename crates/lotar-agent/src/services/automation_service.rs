@@ -2039,7 +2039,16 @@ pub(crate) fn build_lotar_env(
 
 fn build_automation_env(task: &TaskDTO, config: &ResolvedConfig, tasks_dir: &Path, context: &AutomationActionContext) -> HashMap<String, String> {
     let event_label = context.event.to_string();
-    build_lotar_env(task, config, tasks_dir, Some(&event_label), context.job.as_ref())
+    let mut env = build_lotar_env(task, config, tasks_dir, Some(&event_label), context.job.as_ref());
+    // An ordinary event a job's write fired: the command carries that job's
+    // id, also when the instance runs it for a forwarded write, whose own
+    // environment has none (DEV-1172).
+    if context.job.is_none()
+        && let Some(job_id) = crate::utils::identity::job_var("LOTAR_AGENT_JOB_ID")
+    {
+        env.insert("LOTAR_AGENT_JOB_ID".to_string(), job_id);
+    }
+    env
 }
 
 fn resolve_run_cwd(tasks_dir: &Path, raw: Option<&str>) -> LoTaRResult<std::path::PathBuf> {

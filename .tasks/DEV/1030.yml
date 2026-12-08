@@ -1,11 +1,10 @@
 title: 'Single instance, step 3: the CLI and MCP write through the running instance'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-03T19:53:16.945985+00:00
-modified: 2026-12-08T08:20:23.693017+00:00
+modified: 2026-12-08T08:44:11.197799+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -20,6 +19,7 @@ relationships:
   - DEV-320
   - DEV-525
   - DEV-1172
+  - DEV-1155
 comments:
 - date: 2026-12-08T04:34:10.435306+00:00
   author: claude
@@ -173,11 +173,46 @@ comments:
       - Not rerun: `npm test` and smoke. The merge runs them.
     - **Minor, filed:** [DEV-1172](https://lotar.pyxzl.net/task/DEV-1172). A rule's `run` command that the instance starts for a forwarded write on an ordinary event inherits the instance's environment, not the sender's `LOTAR_AGENT_JOB_ID`. With no instance, that command inherits the job id from the agent's CLI. So a `lotar status` in that command is now held until the job ends instead of applying at once (`automation_service.rs:2042`, `build_lotar_env`). None of the current DEV rules hit this.
     - No UI change, so no screenshots were needed. No stray files.
+- date: 2026-12-08T08:29:51.021695+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1030` is in `main`.
+
+    - Rebased `agent/DEV-1030` onto `main` (`87fa44864a48`): `b13e92828c3e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `b13e92828c3e`: https://github.com/localtaskrepo/lotar/actions/runs/48018636552
+    - Fast-forwarded `main` to `b13e92828c3e`
+    - Amended the pending `.tasks` changes into the merged commit: `28e932742cf9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 28e932742
+      what: 'DEV-1030 Single instance, step 3: the CLI and MCP write through the running instance'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48018636552'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48018636552'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48018636552'
+- date: 2026-12-08T08:42:26.607497+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: 28e932742cf9cc7f12f75c8a3301c27fa6010271
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86ab98bb0b04a4de9fa9e23a82507bc48e9e856956afa072579854804ae6c6e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf29cfdb48028d43d69965c150d37001e29038d86580acfdb3008a2a6e6a2144
 releases:
 - 21
+- 26
 description: |-
   When a `lotar serve` instance serves the current tasks folder, the CLI and the MCP server should send their writes to it over its REST API instead of writing the files themselves. Then rules, events and the queue all run in one process. Today automation runs in whichever process makes the change, with the config that process found.
 
@@ -210,7 +245,6 @@ description: |-
 tags:
 - backend
 - agent
-- review-returned
 history:
 - at: 2026-12-03T19:53:18.240924+00:00
   actor: claude
@@ -352,3 +386,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1172"]}'
+- at: 2026-12-08T08:29:52.113815+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, live-pending
+- at: 2026-12-08T08:42:20.078410+00:00
+  actor: automation
+  changes:
+  - field: releases
+    old: '#21'
+    new: '#21, #26'
+- at: 2026-12-08T08:42:32.130254+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T08:42:38.623750+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T08:44:10.175199+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T08:44:11.197799+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent

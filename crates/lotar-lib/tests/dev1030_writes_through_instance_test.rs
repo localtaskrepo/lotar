@@ -248,3 +248,62 @@ fn a_jobs_run_command_applies_at_once_through_the_instance() {
     }
     assert_eq!(status(), "HelpNeeded", "the agent's change applied when the job ended");
 }
+
+/// A rule an agent's comment fires runs its `run` command with the sender's
+/// job id, also when the instance runs it (DEV-1172): that command's status
+/// change applies at once, with an instance as without one.
+#[test]
+fn a_rule_the_agents_comment_fires_applies_at_once_through_the_instance() {
+    for with_instance in [false, true] {
+        let ws = workspace();
+        let go = ws.root.join("GO");
+        let said = ws.root.join("said");
+        std::fs::write(
+            ws.fixtures.tasks_root.join("config.yml"),
+            format!(
+                "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Done]\nagents:\n  fix:\n    runner: command\n    command: sh\n    args: ['-c', '\"$LOTAR_BIN\" --verbose comment TEST-1 progress > \"{said}\" 2>&1; touch \"{said}.done\"; while [ ! -f \"{go}\" ] && {alive}; do sleep 0.1; done']\n",
+                said = said.display(),
+                go = go.display(),
+                alive = common::while_this_test_runs(),
+            ),
+        )
+        .unwrap();
+        let ran = ws.root.join("ran");
+        std::fs::write(
+            ws.fixtures.tasks_root.join("automation.yml"),
+            format!(
+                "automation:\n  rules:\n    - name: Comment\n      on:\n        commented:\n          run: '\"{}\" --verbose status TEST-1 HelpNeeded > \"{}\" 2>&1'\n",
+                common::lotar_bin().display(),
+                ran.display()
+            ),
+        )
+        .unwrap();
+        let _server = with_instance.then(|| serve(&ws));
+        let runner = lotar(&ws)
+            .env("LOTAR_TRUST_ALL", "1")
+            .args(["agent", "run", "TEST-1", "go", "--agent", "fix", "--wait"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let _job = Finish { go: go.clone(), runner };
+
+        let status = || {
+            let out = lotar(&ws).args(["--format", "json", "list", "TEST-1"]).output().unwrap();
+            let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+            json["tasks"][0]["status"].clone()
+        };
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        while status() != "HelpNeeded" {
+            let ran = std::fs::read_to_string(&ran).unwrap_or_default();
+            let said = std::fs::read_to_string(&said).unwrap_or_default();
+            assert!(
+                std::time::Instant::now() < deadline,
+                "instance {with_instance}: the run command's status waits for the job's end\nagent: {said}\nrun: {ran}"
+            );
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let said = std::fs::read_to_string(&said).unwrap();
+        assert_eq!(said.contains(NOTE), with_instance, "the agent's comment went through the instance only with one: {said}");
+    }
+}

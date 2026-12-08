@@ -1,14 +1,49 @@
 title: 'Single instance, step 3b: the remaining CLI and MCP writes go through the running instance'
-status: Blocked
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T08:05:28.518188+00:00
-modified: 2026-12-08T08:05:29.743489+00:00
+modified: 2026-12-08T09:04:34.840545+00:00
 relationships:
   depends_on:
   - DEV-1030
+comments:
+- date: 2026-12-08T09:03:27.186851+00:00
+  author: claude
+  text: |-
+    Done: the remaining writes go through a running `lotar serve`, with tests for both paths and docs updated.
+
+    - **Through the instance:** CLI `add`, `comment --edit/--delete/--restore`, `task delete/restore/archive/unarchive/move`, sprint and release changes, relationship add/remove/move/repair, `agent cancel`. The matching MCP tools are forwarded too, including `task_create`, the sprint, release and relationship tools, `agent_run` and `agent_cancel`.
+    - **Still local:**
+      - `agent run`, which queues to the shared queue the instance works through, or runs inline with `--wait`.
+      - `sprint start/close/cleanup-refs/normalize`, which have no REST route.
+      - `add --bundle` reports, `add` into a new project, and dry runs.
+      - All of these are listed in serve.md.
+    - **Behaviour differences:**
+      - MCP `agent_run` through the instance queues the job under a usage hold instead of refusing it, as the web UI does.
+      - `agent cancel --format json` prints the whole job.
+      - `sprint add/move/remove` with no tasks now fails before printing the integrity report.
+    - **Instance side:** forwarded requests no longer infer branch or path values in the instance, because the sender already did.
+    - **Tests:** `tests/dev1171_*` covers each path: events fire once in the instance, the author is kept, and the JSON output is the same either way.
+  report:
+    commits:
+    - hash: 829a00d98
+      what: CLI and MCP add, comment edits, delete/restore/archive/move, sprints, releases, relationships and agent cancel/MCP agent_run go through the running instance
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest dev1171|dev1030 (9 tests)
+      result: passed
+    - command: 'cargo nextest touched areas: sprint|release|relationship|comment|archive|delete|restore|move|finding|cancel|mcp|add|instance (798 tests)'
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Merge agent/DEV-1171; expect a trivial conflict at the end of integration.rs/dev1030 test with DEV-1172
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1cabca4eef51abbe10131e7af15815d255c3da6a79ed70568170cc5eda52bdd
 description: |-
   DEV-1030 sends field and comment writes to a running `lotar serve` instance (`crates/lotar-lib/src/services/instance_writes.rs`, `X-Lotar-Actor` header, fallback to files when no instance answers within 500 ms). The other write commands still write the files themselves, so their rules run in the CLI or MCP process.
 
@@ -45,3 +80,29 @@ history:
   - field: status
     old: Todo
     new: Blocked
+- at: 2026-12-08T08:43:41.191830+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-08T08:46:26.166585+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T08:46:46.289306+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1cabca4eef51abbe10131e7af15815d255c3da6a79ed70568170cc5eda52bdd
+- at: 2026-12-08T09:04:34.840545+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

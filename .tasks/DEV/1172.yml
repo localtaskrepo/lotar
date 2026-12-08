@@ -1,11 +1,11 @@
 title: 'Single instance: rule run commands the instance starts for a forwarded write lack the sender''s job variables'
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T08:19:34.085952+00:00
-modified: 2026-12-08T08:20:37.483165+00:00
+modified: 2026-12-08T09:19:24.499084+00:00
 relationships:
   depends_on:
   - DEV-1030
@@ -20,6 +20,45 @@ comments:
     - `identity::job_var` / `JOB_VARS` and the instance write path come from `06f6c5015` (DEV-1030), only on `agent/DEV-1030`; `git merge-base --is-ancestor 06f6c5015 HEAD` fails on `agent/DEV-1172`
     - DEV-1030 is in Merging now; once it is Done, this job continues: in `build_lotar_env` (`crates/lotar-agent/src/services/automation_service.rs`), when `job` is `None`, add the caller's `JOB_VARS` via `identity::job_var`, plus the serve-up test from "Done when"
     - No code changed, no commit
+- date: 2026-12-08T08:51:06.697840+00:00
+  author: claude
+  text: |-
+    Fixed: a rule an agent's comment or update fires now runs its `run` command with the job's id, also through `lotar serve`, so its status change applies at once.
+
+    - `build_automation_env` (`crates/lotar-agent/src/services/automation_service.rs`): with no job context, adds `LOTAR_AGENT_JOB_ID` from `identity::job_var` (the sender's job in the instance, else this process's)
+    - Only the job id: `LOTAR_TICKET_ID` stays the rule's ticket and `LOTAR_AUTOMATION_EVENT` the rule's event, as without an instance
+    - New test `a_rule_the_agents_comment_fires_applies_at_once_through_the_instance` (`crates/lotar-lib/tests/dev1030_writes_through_instance_test.rs`): agent job comments, a `commented` rule runs `lotar status`; checked with and without an instance. It failed before the fix ("HelpNeeded will be set when job … ends") and passes now
+    - Docs: `docs/help/agent.md`, `docs/help/automation.md` name the new case
+  report:
+    commits:
+    - hash: 31a34891b
+      what: rule run commands carry the job id of the change that fired them, also through the instance
+    checks:
+    - command: cargo nextest run --workspace -E 'test(agent_automation) | test(dev1030) | test(automation_service)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-08T09:19:02.758764+00:00
+  author: claude
+  text: |-
+    Review: passed. Rule `run` commands now carry the sender's job id through the instance, and the new test fails without the fix.
+
+    - Read: commit `31a34891b` (the only commit in `main..HEAD`, and the branch has no newer commits), the ticket, fix comment #2, `AGENTS.md`, `identity::job_var`/`JOB_VARS` (`crates/lotar-core/src/utils/identity.rs:108-139`), `TaskService::is_job_lifecycle` (`crates/lotar-tasks/src/services/task_service.rs:1811`), and the recent commits to the touched files on main (DEV-1030 last)
+    - Fix (`crates/lotar-agent/src/services/automation_service.rs:2040-2052`): when the rule has no job context, it adds only `LOTAR_AGENT_JOB_ID` from `job_var`. That's correct: `build_lotar_env` always sets `LOTAR_TICKET_ID` to the rule's ticket and `LOTAR_AUTOMATION_EVENT` to the rule's event, so `is_job_lifecycle` sees the same three values with an instance as without one. Without an instance, `job_var` reads the process's own environment, which the child already inherited, so nothing changes there
+    - "Done when" is covered: `a_rule_the_agents_comment_fires_applies_at_once_through_the_instance` runs an agent job, with and without `lotar serve`, whose comment fires a `commented` rule that runs `lotar status`
+    - Failed before the fix: with main's `automation_service.rs` restored it fails, "instance true: the run command's status waits for the job's end". The file is back as committed, and the worktree is clean
+    - Docs (`docs/help/agent.md`, `docs/help/automation.md`) match the new behavior. No stray files, no owner decisions touched
+    - Reran: `npm ci` (passed), `cargo nextest run --workspace -E 'test(dev1030) | test(agent_automation) | test(automation_service)'` (112 passed), `cargo nextest run --workspace -E 'test(dev1030)'` after the revert check (4 passed)
+    - Not rerun: `npm run lint`, `npm test`, `npm run smoke` (the merge runs the full suites)
+    - UI review: not needed, the diff changes no pages, components or styles
+    - Findings: none. Tickets filed: none
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba69c22d13f227313a6d9ba73ce603d334ec6272366e33e68200d3069bad0f42
 description: |-
@@ -37,7 +76,6 @@ description: |-
 tags:
 - backend
 - agent
-- waits
 history:
 - at: 2026-12-08T08:19:36.744094+00:00
   actor: claude
@@ -72,3 +110,39 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-08T08:43:55.882018+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, agent, waits
+    new: backend, agent
+- at: 2026-12-08T08:52:29.894115+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T09:19:05.195762+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-08T09:19:24.499084+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

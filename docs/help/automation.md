@@ -526,7 +526,7 @@ LoTaR injects the following environment variables for automation commands:
 - `LOTAR_TICKET_TITLE`
 - `LOTAR_TICKET_ASSIGNEE` (when present)
 - `LOTAR_TICKET_REPORTER` (when present)
-- `LOTAR_AGENT_JOB_ID` (when fired from a job event)
+- `LOTAR_AGENT_JOB_ID` (when fired from a job event, or by a change a job's command made, also one it sent to a running `lotar serve`)
 - `LOTAR_AGENT_PROFILE` (when available)
 - `LOTAR_AGENT_RUNNER` (when fired from a job event)
 - `LOTAR_AGENT_WORKTREE_PATH` (when fired from a job event and worktrees are enabled)
