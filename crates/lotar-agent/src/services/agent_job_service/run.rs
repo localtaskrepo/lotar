@@ -421,6 +421,7 @@ pub(super) fn run_job(
                     lost_host_connection(&job_id, &name, crate::services::agent_hosts::Ssh::new(&host.ssh), runner_kind == AgentRunnerKind::T3),
                 )),
                 host_check(&profile),
+                &|| wait_cancelled(&job_id, &tasks_dir),
             ),
             _ => Err("the job has no worktree to push there".to_string()),
         };
@@ -454,6 +455,11 @@ pub(super) fn run_job(
                     .and_then(|registry| registry.jobs.get(&job_id).map(|state| active_record_of(state, &ticket_id, &started_at, agent.map(|_| name.clone()))))
                 {
                     crate::services::agent_active_jobs::register(&tasks_dir, &record);
+                }
+                // A job cancelled while the host was readied ends here, not on the Mac.
+                if wait_cancelled(&job_id, &tasks_dir) {
+                    crate::services::agent_active_jobs::clear_mac_waiting(&tasks_dir, &job_id);
+                    return;
                 }
                 if !wait_for_mac_slot(&job_id, &tasks_dir, &ticket_id, is_merge_job) {
                     return;

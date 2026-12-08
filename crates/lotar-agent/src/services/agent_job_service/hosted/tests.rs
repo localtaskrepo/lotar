@@ -126,7 +126,7 @@ fn set_up(fixture: &Fixture) -> Result<(Hosted, Vec<String>), String> {
     let settings =
         ThreadSettings { deny: vec!["mcp__claude_ai_Gmail".to_string()], env: BTreeMap::from([("LOTAR_DEFAULT_REPORTER".to_string(), "claude".to_string())]) };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
-    Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::T3(fixture.local.clone())))
+    Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::T3(fixture.local.clone())), &|| false)
 }
 
 #[test]
@@ -136,15 +136,35 @@ fn a_headless_agents_host_job_gets_the_worktree_without_thread_settings() {
     let settings = ThreadSettings { deny: vec!["mcp__claude_ai_Gmail".to_string()], env: BTreeMap::new() };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
     script(&fixture.root.join("host-bin/t3"), &format!("#!/bin/sh\ntouch {}/t3-called\n", fixture.root.display()));
-    let (hosted, _) = Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
+    let (hosted, _) =
+        Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &|| false).expect("set up");
     assert!(!hosted.thread);
     let host_tree = fixture.root.join("host/wt");
     assert_eq!(run_git(&host_tree, &["rev-parse", "HEAD"]), run_git(&worktree, &["rev-parse", "HEAD"]));
     assert!(!host_tree.join(SETTINGS_FILE).exists() && !host_tree.join(".mcp.json").exists());
     assert!(!fixture.root.join("t3-called").exists(), "no `t3 project add` for a headless agent");
 
-    let refused = Hosted::set_up("job-2", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["no-such-agent".to_string()])));
+    let refused = Hosted::set_up("job-2", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["no-such-agent".to_string()])), &|| false);
     assert_eq!(refused.err().as_deref(), Some("no-such-agent is not on its PATH"));
+}
+
+/// DEV-1197: a job cancelled while the host is readied stops between the
+/// steps, before the worktree there.
+#[test]
+fn a_cancelled_set_up_stops_between_steps() {
+    let fixture = fixture();
+    let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
+    let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
+    let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
+    let asked = std::cell::Cell::new(0);
+    let cancelled = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 1
+    };
+    let failed = Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &cancelled);
+    assert_eq!(failed.err().as_deref(), Some("the job was cancelled"));
+    let log = std::fs::read_to_string(fixture.root.join("ssh.log")).unwrap_or_default();
+    assert!(log.contains("git init") && !log.contains("worktree add"), "{log}");
 }
 
 /// DEV-1034: t3 0.1.13 prints why `t3 project add` failed on stdout and
@@ -172,7 +192,8 @@ fn headless(fixture: &Fixture, command: &[&str], env: &[(&str, &str)]) -> Vec<St
     let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
     let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
-    let (hosted, _) = Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
+    let (hosted, _) =
+        Hosted::set_up("job-1", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &|| false).expect("set up");
     let mut table = crate::services::agent_runner::agent_table().expect("table");
     let mut spec = table.get("claude").expect("claude").clone();
     if !command.is_empty() {
@@ -476,7 +497,8 @@ fn set_up_with_mcp(fixture: &Fixture, job_id: &str) -> (Hosted, PathBuf, PathBuf
     let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
     let server = McpServer { program: PathBuf::from("true"), env: BTreeMap::new(), on_lost: Box::new(|_| {}) };
-    let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, Some(server), Ok(Check::T3(fixture.local.clone()))).expect("set up");
+    let (hosted, _) =
+        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, Some(server), Ok(Check::T3(fixture.local.clone())), &|| false).expect("set up");
     let bridge = hosted.bridge.as_ref().expect("an MCP connection");
     let (local, remote) = (bridge.local.clone(), PathBuf::from(&bridge.remote));
     assert!(local.exists() && remote.exists(), "the forward is open");
@@ -653,8 +675,8 @@ fn a_headless_job_taken_over_after_a_restart_runs_on_the_host_and_brings_its_com
     let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
     let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
-    let (hosted, _) =
-        Hosted::set_up("job-dev931-old", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
+    let (hosted, _) = Hosted::set_up("job-dev931-old", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &|| false)
+        .expect("set up");
     // lotar restarts: the agent goes on there.
     drop(hosted);
     commit_on_host(&fixture, "work.txt");
@@ -748,7 +770,8 @@ fn headless_job_to_take_over(fixture: &Fixture, job_id: &str, env: &[(&str, &str
     // The job before the restart: its session starts on dyson.
     let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
-    let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
+    let (hosted, _) =
+        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &|| false).expect("set up");
     let table = crate::services::agent_job_service::host_agent_table(
         &hosted,
         crate::services::agent_runner::job_agent_table("claude", &profile).expect("table"),
@@ -1188,7 +1211,7 @@ fn t3_job_cut_off_until_the_next_day(fixture: &Fixture, job_id: &'static str, ni
     let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
     let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
-    let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson, &checkout, &settings, None, Ok(Check::T3(fixture.local.clone()))).expect("set up");
+    let (hosted, _) = Hosted::set_up(job_id, "dyson", &dyson, &checkout, &settings, None, Ok(Check::T3(fixture.local.clone())), &|| false).expect("set up");
     assert!(hosted.thread);
     commit_on_host(fixture, "work.txt");
     std::fs::write(fixture.root.join("ssh.log"), "").expect("clear the ssh log");
@@ -1318,8 +1341,8 @@ fn a_headless_agent_that_asks_brings_everything_back() {
     let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
     let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
-    let (hosted, _) =
-        Hosted::set_up("job-dev931-asks", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()]))).expect("set up");
+    let (hosted, _) = Hosted::set_up("job-dev931-asks", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &|| false)
+        .expect("set up");
     commit_on_host(&fixture, "asked.txt");
     std::fs::write(fixture.root.join("host/wt/draft.txt"), "uncommitted\n").expect("draft");
 
@@ -1331,8 +1354,9 @@ fn a_headless_agent_that_asks_brings_everything_back() {
     assert!(!fixture.root.join("host/wt").exists(), "the host's worktree went");
     assert!(!WAITING_ON_HOST.lock().expect("lock").contains_key("DEV-1"), "nothing waits on the host");
 
-    let (_, notes) = Hosted::set_up("job-dev931-answered", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])))
-        .expect("the answered job may run there");
+    let (_, notes) =
+        Hosted::set_up("job-dev931-answered", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &|| false)
+            .expect("the answered job may run there");
     assert!(!notes.iter().any(|note| note.starts_with("Removed")), "{notes:?}");
 }
 
@@ -1345,9 +1369,17 @@ fn headless_with_mcp(fixture: &Fixture, job_id: &str) -> Hosted {
     let profile = crate::config::types::AgentProfileDetail { runner: "codex".to_string(), ..Default::default() };
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
     let server = McpServer { program: PathBuf::from("true"), env: BTreeMap::new(), on_lost: Box::new(|_| {}) };
-    let (hosted, _) =
-        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &host_thread_settings(&profile), Some(server), Ok(Check::Programs(vec!["sh".to_string()])))
-            .expect("set up");
+    let (hosted, _) = Hosted::set_up(
+        job_id,
+        "dyson",
+        &dyson(),
+        &checkout,
+        &host_thread_settings(&profile),
+        Some(server),
+        Ok(Check::Programs(vec!["sh".to_string()])),
+        &|| false,
+    )
+    .expect("set up");
     hosted
 }
 

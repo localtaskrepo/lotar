@@ -92,6 +92,9 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=services::t3_thread_api::tests::a_hosted_call_that_hangs_is_stopped_at_its_timeout)
 + test(=dev626_resumed_t3_threads_test::a_hung_t3_code_call_ends_the_end_work_with_lines_in_the_job_log)
 + test(=dev626_resumed_t3_threads_test::settling_kept_threads_as_a_job_ends_stops_at_its_budget)
++ test(=services::agent_job_service::tests::jobs::a_hung_t3_thread_show_ends_at_its_limit)
++ test(=services::agent_hosts::tests::hung_ssh_and_t3_calls_end_at_their_limit)
++ test(=services::agent_hosts::tests::a_hung_probe_expires)
 """
 test-group = 'wall-clock'
 priority = 50

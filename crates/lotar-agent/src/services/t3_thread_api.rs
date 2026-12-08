@@ -434,7 +434,7 @@ fn revoke_session(cli: &T3Cli, session_id: &str) {
 
 /// How long a `t3` CLI call, here or over ssh on an agent host, may take: a
 /// job's end work waits on it (DEV-969).
-const CLI_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const CLI_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// `limit`, or for a test the milliseconds `LOTAR_TEST_T3_LIMIT_MS` sets: the
 /// limits on T3 Code calls a job's end work makes (DEV-969).
@@ -589,7 +589,7 @@ mod tests {
         crate::services::agent_hosts::route_thread("t-hosted", &crate::services::agent_hosts::Ssh::new("dyson"));
         let started = Instant::now();
         let err = settle_thread(&T3Cli::routed(), "t-hosted").expect_err("a host that never answers fails the settle");
-        assert!(err.contains("dyson did not answer within 300ms"), "{err}");
+        assert!(err.contains("dyson doesn't answer over ssh: nothing within 300ms"), "{err}");
         assert!(started.elapsed() < Duration::from_secs(20), "stopped long before ssh ends: {:?}", started.elapsed());
     }
 

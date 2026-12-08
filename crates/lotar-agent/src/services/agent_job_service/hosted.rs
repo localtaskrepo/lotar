@@ -170,7 +170,9 @@ impl Hosted {
     /// Ready the host for the job: it answers `check` (this Mac's T3 Code,
     /// or a `claude`/`codex` agent's programs), its clone has the branch,
     /// its worktree a thread's settings. Any failure leaves the job to the
-    /// Mac, with why.
+    /// Mac, with why. `cancelled` is asked between the steps, each bounded
+    /// by the ssh limit: a cancelled job stops there (DEV-1197).
+    #[expect(clippy::too_many_arguments, reason = "the job's independent inputs from its single caller")]
     pub fn set_up(
         job_id: &str,
         name: &str,
@@ -179,15 +181,18 @@ impl Hosted {
         settings: &ThreadSettings,
         mcp: Option<McpServer>,
         check: Result<Check, String>,
+        cancelled: &dyn Fn() -> bool,
     ) -> Result<(Self, Vec<String>), String> {
         let Checkout { repo_root, worktree, branch } = *checkout;
         let check = check?;
         let thread = matches!(check, Check::T3(_));
+        let go_on = || if cancelled() { Err("the job was cancelled".to_string()) } else { Ok(()) };
         match check.run(host) {
             Probe::Ready => {}
             Probe::Down(why) | Probe::Refused(why) => return Err(why),
             Probe::Unknown => return Err("it didn't answer".to_string()),
         }
+        go_on()?;
         let ssh = Ssh::new(&host.ssh);
         let head_before = git(worktree, &["rev-parse", "HEAD"])?;
         let mut hosted = Self {
@@ -204,18 +209,23 @@ impl Hosted {
         let mut notes = Vec::new();
         let (repo, tree) = (hosted.remote(repo_root), hosted.remote(worktree));
         hosted.ssh.run(&format!("test -d {repo}/.git || {{ mkdir -p {repo} && git init -q {repo}; }}"))?;
+        go_on()?;
         if let Some(note) = hosted.clear_earlier_worktree()? {
             notes.push(note);
         }
+        go_on()?;
         hosted.push()?;
+        go_on()?;
         let parent = worktree.parent().map_or_else(|| "/".to_string(), |parent| hosted.remote(parent));
         hosted.ssh.run(&format!("mkdir -p {parent} && git -C {repo} worktree prune && git -C {repo} worktree add -q {tree} {}", quote(branch)))?;
+        go_on()?;
         if thread {
             match hosted.ssh.run(&format!("t3 project add {repo}")) {
                 Ok(_) => {}
                 Err(err) if err.contains("already") || err.contains("exists") => {}
                 Err(err) => return Err(format!("`t3 project add` failed there: {err}")),
             }
+            go_on()?;
         }
         let socket = match mcp {
             Some(server) => {
@@ -344,10 +354,11 @@ impl Hosted {
             let path = self.remote(&self.worktree.join(file));
             let text = serde_json::to_string_pretty(&content).map_err(|err| err.to_string())?;
             let script = format!(
-                "mkdir -p \"$(dirname {path})\" && cat > {path} && mkdir -p \"$(dirname {exclude})\" && {{ grep -qxF {file} {exclude} 2>/dev/null || echo {file} >> {exclude}; }}",
-                file = quote(&format!("/{file}"))
+                "mkdir -p \"$(dirname {path})\" && printf '%s\\n' {text} > {path} && mkdir -p \"$(dirname {exclude})\" && {{ grep -qxF {file} {exclude} 2>/dev/null || echo {file} >> {exclude}; }}",
+                file = quote(&format!("/{file}")),
+                text = quote(&text)
             );
-            self.ssh.run_with_input(&script, Some(format!("{text}\n").as_bytes())).map_err(|err| format!("writing {file} on {} failed: {err}", self.name))?;
+            self.ssh.run(&script).map_err(|err| format!("writing {file} on {} failed: {err}", self.name))?;
         }
         Ok(())
     }

@@ -1,11 +1,10 @@
 title: 'Antigravity jobs stay ''starting'' for hours and pile up hung agent processes: 148 on 2026-12-08, triage and reviews wait'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T16:13:43.121394+00:00
-modified: 2026-12-08T21:53:31.395834+00:00
+modified: 2026-12-08T22:24:09.122952+00:00
 relationships:
   related:
   - DEV-1167
@@ -15,6 +14,7 @@ relationships:
   - DEV-1188
   - DEV-1237
   - DEV-1195
+  - DEV-1234
 comments:
 - date: 2026-12-08T16:16:11.397114+00:00
   author: claude
@@ -60,8 +60,52 @@ comments:
     - Done when 2: hung processes are covered while the worker lives (DEV-1176 on a timed-out start, DEV-1195 on a stall or cancel). The 46 orphaned processes (ppid 1) aren't: when a worker dies, its harnessmux ACP agents run on, and DEV-1188 only covers `command` runners. Filed as DEV-1237 (Medium, related).
     - Note, not filed: the turn wait counts from enqueue. A burst of healthy Antigravity starts queued for more than 300 s in total now fails the jobs at the back, which `job_failed` rules then retry. That's acceptable given the old hours-long hang.
     - No stray files, no second copy of the fix, no owner decision touched. Not run here: `npm test` and `npm run smoke` (the merge runs them).
+- date: 2026-12-08T22:10:26.646751+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1229` is in `main`.
+
+    - Rebase onto `main` changed nothing (`773d6a3a32e7`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `773d6a3a32e7`: https://github.com/localtaskrepo/lotar/actions/runs/48171358379
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1229` onto `main` (`aa0c851ad8ed`): `7260c755e083`
+    - The CI run passed on `773d6a3a32e7`, and the rebase onto `main` was clean: `7260c755e083` landed without a new run
+    - Fast-forwarded `main` to `7260c755e083`
+    - Amended the pending `.tasks` changes into the merged commit: `b9b7b2129c5b`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[fresh-credits:antigravity-starting-hours]`
+  report:
+    commits:
+    - hash: aa0c851ad
+      what: 'DEV-1191 Refactor 1: split agent_job_service.rs (13k lines) into modules, tests first, no behaviour change'
+    - hash: b9b7b2129
+      what: 'DEV-1229 Antigravity jobs stay ''starting'' for hours and pile up hung agent processes: 148 on 2026-12-08, triage and reviews wait'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48171358379, on `773d6a3a32e7` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48171358379, on `773d6a3a32e7` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48171358379, on `773d6a3a32e7` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-08T22:23:50.240902+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: b9b7b2129c5ba149a12da54a55061393d4904940
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae42aacb1f383862f7a158165198f315e24b7e2e2e6129a486a48ea55618c4116
+releases:
+- 27
 description: |-
   Found by the fresh-credits session (STD-404) on 2026-12-08 16:15 UTC: Antigravity jobs sit in `starting` for hours instead of failing after the 300 s start timeout, and every retry adds another hung `antigravity acp --sandbox` process. They fill the provider slots, so triage and reviews wait.
 
@@ -146,3 +190,36 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-08T22:10:28.917667+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-08T22:23:46.326104+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-08T22:23:50.753552+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-08T22:23:53.867184+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-08T22:23:57.254971+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T22:24:09.122952+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

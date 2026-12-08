@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:24.197029+00:00
-modified: 2026-12-08T21:54:38.617980+00:00
+modified: 2026-12-08T22:16:20.775777+00:00
 relationships:
   related:
   - DEV-1175
@@ -14,6 +14,7 @@ relationships:
   - DEV-1195
   - DEV-1187
   - DEV-1238
+  - DEV-1191
 comments:
 - date: 2026-12-08T16:26:09.054122+00:00
   author: claude
@@ -107,6 +108,35 @@ comments:
     - **Reran:** `npm ci` ok. `cargo nextest run -p lotar-agent -E 'test(agent_hosts::) | test(agent_job_service::hosted::) | test(a_hung_t3_thread_show) | test(t3_thread_api::) | test(resumed::)'`: 76 of 76 passed. `npm run lint` passed.
     - **Minor, filed:** [DEV-1238](https://lotar.pyxzl.net/task/DEV-1238). `Hosted::push` and `fetch` (`git push/fetch` over `core.sshCommand`, `hosted.rs` ~:322, :333, :424) still have no time limit. The ticket didn't list them.
     - Small nit, not filed: `PROBE_GIVE_UP` repeats `120 + 2 * 60` as plain numbers instead of using `SSH_LIMIT` and `CLI_TIMEOUT`.
+- date: 2026-12-08T22:10:31.420962+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1197` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_job_service/hosted.rs`; lotar aborted the rebase, `agent/DEV-1197` is unchanged.
+
+    - Rebased `agent/DEV-1197` onto `main` (`8d79b2fe7167`): `ec14eed9ee3e`
+    - Waited 3 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `ec14eed9ee3e`: https://github.com/localtaskrepo/lotar/actions/runs/48171371035
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48171371035'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48171371035'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48171371035'
+    next: The merge agent takes over in a new session
+- date: 2026-12-08T22:16:20.002054+00:00
+  author: claude
+  text: |-
+    Rebase conflicts resolved: ported the fix into the DEV-1191 module split; running the checks on CI.
+
+    - Conflict: DEV-1191 moved `run_job`, `t3_thread_show`, the job tests and the hosted tests out of `agent_job_service.rs`/`hosted.rs`. Code moved verbatim, so the DEV-1197 hunks went onto `run.rs`, `t3.rs`, `tests/jobs.rs`, `hosted.rs`, `hosted/tests.rs` with no fuzz.
+    - `.config/nextest.toml`: wall-clock entry now `services::agent_job_service::tests::jobs::a_hung_t3_thread_show_ends_at_its_limit` (the test's new path).
+    - Rebased: `58b4ebb18` on main `b9b7b2129`; targeted nextest 76 of 76 passed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65ea166f502ceeaeeff829150545e0c364fd23be75a25156e0b732ab3a28e141
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47127b839fb80b00305712e7277d6e89fd1d1cc1488254719c793a935a5dcd50
@@ -243,3 +273,8 @@ history:
   - field: tags
     old: backend, agent, review-returned, review-passed
     new: backend, agent, review-returned
+- at: 2026-12-08T22:16:20.775777+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191"]}'

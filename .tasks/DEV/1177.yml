@@ -1,11 +1,11 @@
 title: 'A failed session start doesn''t move jobs to the profile''s usage_fallback: 119 Antigravity start failures in 10 hours, and each review asks the owner'
-status: HelpNeeded
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:22:55.157166+00:00
-modified: 2026-12-08T18:49:20.195276+00:00
+modified: 2026-12-08T22:16:59.353728+00:00
 relationships:
   blocks:
   - DEV-1171
@@ -17,6 +17,8 @@ relationships:
   - DEV-1158
   - DEV-1160
   - DEV-1229
+  - DEV-1176
+  - DEV-1191
 comments:
 - date: 2026-12-08T12:00:32.823499+00:00
   author: claude
@@ -86,8 +88,35 @@ comments:
     choice:
     - fix
     note: 'Owner 2026-12-08 in the chief of staff''s chat, asked whether to send the failed reviews back with fix: "Yes go ahead and send them back". Reviews failed while Antigravity couldn''t start (Gatekeeper dialog after the Homebrew upgrade, STD-748); he cleared the dialog at about 10:20 PST.'
+- date: 2026-12-08T22:16:42.027762+00:00
+  author: claude
+  text: |-
+    Branch checked and rebased onto main; it is ready for review again.
+
+    - The review failed while Antigravity couldn't start (STD-748), not because of the change itself.
+    - The branch conflicted with main: DEV-1191 split `agent_job_service.rs` into modules. I moved the fix into them: `agent_job_service/session.rs` (`run_session` records or clears the start failure) and `agent_job_service/profile.rs` (`provider_fallback` moves reviews off a start-failed hold).
+    - `docs/help/agent.md`: kept DEV-1229's text on start-turn waits and DEV-1176's note that the process ends, then added the hold sentence.
+    - `agent_runner.rs`: DEV-1176's new test `a_session_start_past_its_limit_ends_the_agent_process` now expects `OpenSessionError::StartTimedOut`.
+    - DEV-1229's start-turn wait timeout stays `Other`: only the job whose own start hung sets the hold, not the jobs queued behind it.
+  report:
+    commits:
+    - hash: ebbfd35c5
+      what: the fix, rebased onto main (DEV-1191 module split, DEV-1176, DEV-1229)
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/start|fallback|provider_gate|provider_hold|never_starts/)'
+      result: passed
+      reason: 156 tests
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: npx prettier --check docs/help/agent.md docs/help/config-reference.md
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again; the earlier review failed only because Antigravity couldn't start
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28fb7c26cec942af162b0e81c570e8e42454d84a14495e40605dd8c1046a9e7e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A258578279f6480cb81856aff65ba8ecb71aa518d067e1fcff6a4928b723de033
 description: |-
   **Found** (standards STD-748): from 2026-12-08 00:03 to 10:10 UTC, 119 antigravity jobs (reviews and triage in standards, qis, gairola, staff and lotar) failed with "did not start its session within 300s". Over the same day only 6 antigravity jobs completed. The cause of the hang is DEV-1167 (a Gatekeeper dialog). Every profile involved has a `usage_fallback` to Codex or Claude, and Claude had capacity (claude and t3 jobs completed all night), yet no job moved to it:
   - A start failure doesn't count as the provider being unavailable. DEV-986 and DEV-1085 fall back only on a usage hold or full slots, so the queue kept routing reviews and triage to antigravity.
@@ -169,3 +198,28 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-08T22:13:35.315918+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-08T22:13:38.960786+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A258578279f6480cb81856aff65ba8ecb71aa518d067e1fcff6a4928b723de033
+- at: 2026-12-08T22:16:42.820065+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1176","DEV-1191"]}'
+- at: 2026-12-08T22:16:59.353728+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

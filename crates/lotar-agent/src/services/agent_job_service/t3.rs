@@ -71,15 +71,20 @@ pub(super) fn t3_thread_title(ticket_id: &str, task: Option<&crate::api_types::T
     }
 }
 
-/// The `thread` object of `t3 thread show <thread> --json`.
+/// The `thread` object of `t3 thread show <thread> --json`; `None` also
+/// when T3 Code, here or on the thread's host, doesn't answer within
+/// `CLI_TIMEOUT`: job start and end and the queue worker wait on it (DEV-1197).
 pub(super) fn t3_thread_show(cli: &T3Cli, thread: &str) -> Option<serde_json::Value> {
     crate::storage::safety::check_no_storage_lock("t3 thread show");
+    let limit = crate::services::t3_thread_api::t3_limit(crate::services::t3_thread_api::CLI_TIMEOUT);
     if let Some(ssh) = crate::services::agent_hosts::thread_route(thread) {
-        let shown = ssh.run(&format!("t3 thread show {} --json --messages 0", crate::services::agent_hosts::quote(thread))).ok()?;
+        let shown = ssh.run_within(&format!("t3 thread show {} --json --messages 0", crate::services::agent_hosts::quote(thread)), limit).ok()?;
         let mut shown: serde_json::Value = serde_json::from_str(shown.trim()).ok()?;
         return shown.get_mut("thread").map(serde_json::Value::take);
     }
-    let output = cli.command().args(["thread", "show", thread, "--json", "--messages", "0"]).output().ok().filter(|output| output.status.success())?;
+    let output = crate::utils::git::output_within(cli.command().args(["thread", "show", thread, "--json", "--messages", "0"]), limit)
+        .ok()
+        .filter(|output| output.status.success())?;
     let mut shown: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
     shown.get_mut("thread").map(serde_json::Value::take)
 }

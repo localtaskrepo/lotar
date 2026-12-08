@@ -27,6 +27,12 @@ pub(crate) const DEFAULT_EXPECTED: SignedDuration = SignedDuration::from_mins(60
 const HISTORY: usize = 10;
 /// How long a host's answer counts.
 const PROBE_TTL: Duration = Duration::from_secs(60);
+/// How long an ssh call to a host may take (DEV-1197).
+pub(crate) const SSH_LIMIT: Duration = Duration::from_secs(120);
+/// A probe still asking after this is taken for hung: the next placement
+/// asks again, and an answer this much past [`PROBE_TTL`] no longer counts.
+/// A probe is one ssh call and two local `t3` calls, each bounded.
+const PROBE_GIVE_UP: Duration = Duration::from_secs(120 + 2 * 60 + 30);
 /// How long a profile's expected duration counts before the logs are read again.
 const EXPECTED_TTL: Duration = Duration::from_secs(600);
 /// A host's `wake` runs at most this often.
@@ -80,34 +86,24 @@ impl Ssh {
         command
     }
 
-    /// Run `script` on the host; its stdout, or why it failed.
+    /// Run `script` on the host; its stdout, or why it failed. ssh stops
+    /// after [`SSH_LIMIT`]: ServerAliveInterval ends a dead connection, not a
+    /// command that hangs there (a wedged T3 Code, a stuck git lock), and the
+    /// queue worker or a job's host slot waits on it (DEV-1197).
     pub fn run(&self, script: &str) -> Result<String, String> {
-        self.run_with_input(script, None)
+        self.run_within(script, crate::services::t3_thread_api::t3_limit(SSH_LIMIT))
     }
 
-    /// [`Ssh::run`], with `input` on the script's stdin.
-    pub fn run_with_input(&self, script: &str, input: Option<&[u8]>) -> Result<String, String> {
-        crate::storage::safety::check_no_storage_lock("ssh");
-        let mut command = self.command(script);
-        command.stdout(Stdio::piped()).stderr(Stdio::piped());
-        if input.is_some() {
-            command.stdin(Stdio::piped());
-        }
-        let mut child = command.spawn().map_err(|err| format!("could not run {}: {err}", Self::program().display()))?;
-        if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
-            use std::io::Write as _;
-            stdin.write_all(input).map_err(|err| format!("could not send to {}: {err}", self.target))?;
-        }
-        let output = child.wait_with_output().map_err(|err| format!("ssh to {} broke: {err}", self.target))?;
-        self.result(&output)
-    }
-
-    /// [`Ssh::run`] that stops ssh after `limit`: a host can take the
-    /// connection and never answer, and a job's end work waits on it (DEV-969).
+    /// [`Ssh::run`] that stops ssh after `limit`. A host that doesn't answer
+    /// in time counts as one that doesn't answer at all (DEV-969, DEV-1197).
     pub fn run_within(&self, script: &str, limit: Duration) -> Result<String, String> {
         let output = crate::utils::git::output_within(&mut self.command(script), limit).map_err(|err| match err.kind() {
             std::io::ErrorKind::TimedOut => {
-                format!("{} did not answer within {}, so ssh was stopped", self.target, crate::services::automation_service::format_duration(limit))
+                format!(
+                    "{} doesn't answer over ssh: nothing within {}, so ssh was stopped",
+                    self.target,
+                    crate::services::automation_service::format_duration(limit)
+                )
             }
             _ => format!("could not run {}: {err}", Self::program().display()),
         })?;
@@ -522,13 +518,15 @@ pub(crate) struct LocalT3 {
 impl LocalT3 {
     fn run(&self, args: &[&str]) -> Result<String, String> {
         crate::storage::safety::check_no_storage_lock("t3");
-        let output = Command::new(&self.program)
-            .args(&self.args)
-            .args(args)
-            .envs(self.env.iter().map(|(key, value)| (key, value)))
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|err| format!("could not run {}: {err}", self.program.display()))?;
+        let mut command = Command::new(&self.program);
+        command.args(&self.args).args(args).envs(self.env.iter().map(|(key, value)| (key, value)));
+        let limit = crate::services::t3_thread_api::t3_limit(crate::services::t3_thread_api::CLI_TIMEOUT);
+        let output = crate::utils::git::output_within(&mut command, limit).map_err(|err| match err.kind() {
+            std::io::ErrorKind::TimedOut => {
+                format!("`t3 {}` did not finish within {} and was stopped", args.join(" "), crate::services::automation_service::format_duration(limit))
+            }
+            _ => format!("could not run {}: {err}", self.program.display()),
+        })?;
         if output.status.success() {
             Ok(String::from_utf8_lossy(&output.stdout).into_owned())
         } else {
@@ -617,7 +615,8 @@ pub(crate) fn environment_status(listed: &str, wanted: &str) -> Option<String> {
 struct Asked {
     probe: Probe,
     at: Instant,
-    asking: bool,
+    /// Since when a background probe asks the host.
+    asking: Option<Instant>,
 }
 
 static PROBES: LazyLock<Mutex<HashMap<String, Asked>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -683,16 +682,16 @@ pub(crate) fn cached_probe(name: &str, host: &AgentHostConfig, check: Result<Che
         return Probe::Unknown;
     };
     let key = format!("{}{}", probe_key(name, host), check.key());
-    let asked = probes.entry(key.clone()).or_insert(Asked { probe: Probe::Unknown, at: Instant::now(), asking: false });
+    let asked = probes.entry(key.clone()).or_insert(Asked { probe: Probe::Unknown, at: Instant::now(), asking: None });
     let stale = asked.probe == Probe::Unknown || asked.at.elapsed() >= PROBE_TTL;
-    let answer = asked.probe.clone();
-    if stale && !asked.asking {
-        asked.asking = true;
+    let answer = if asked.at.elapsed() >= PROBE_TTL + PROBE_GIVE_UP { Probe::Unknown } else { asked.probe.clone() };
+    if stale && asked.asking.is_none_or(|since| since.elapsed() >= PROBE_GIVE_UP) {
+        asked.asking = Some(Instant::now());
         let host = host.clone();
         std::thread::spawn(move || {
             let probe = check.run(&host);
             if let Ok(mut probes) = PROBES.lock() {
-                probes.insert(key, Asked { probe, at: Instant::now(), asking: false });
+                probes.insert(key, Asked { probe, at: Instant::now(), asking: None });
             }
         });
     }
@@ -703,7 +702,7 @@ pub(crate) fn cached_probe(name: &str, host: &AgentHostConfig, check: Result<Che
 pub(super) fn prime_probe_cache(name: &str, host: &AgentHostConfig, check: &Check) {
     let key = format!("{}{}", probe_key(name, host), check.key());
     let probe = check.run(host);
-    PROBES.lock().expect("probe cache").insert(key, Asked { probe, at: Instant::now(), asking: false });
+    PROBES.lock().expect("probe cache").insert(key, Asked { probe, at: Instant::now(), asking: None });
 }
 
 /// Forget what the host answered, so the next placement asks it again.
@@ -1186,6 +1185,58 @@ mod tests {
         let programs = |list: &[&str]| Check::Programs(list.iter().map(|program| (*program).to_string()).collect());
         assert_eq!(programs(&["python3", "claude"]).run(&host(None)), Probe::Ready);
         assert_eq!(programs(&["python3", "codex"]).run(&host(None)), Probe::Refused("codex is not on its PATH".to_string()));
+    }
+
+    #[cfg(unix)]
+    /// DEV-1197: a host that takes the connection and hangs counts as one
+    /// that doesn't answer once the limit passes, and so does a local `t3`
+    /// that hangs: the probe ends, and the cache asks again.
+    #[test]
+    fn hung_ssh_and_t3_calls_end_at_their_limit() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let hang = dir.path().join("hang");
+        std::fs::write(&hang, "#!/bin/sh\nexec sleep 600\n").expect("script");
+        std::fs::set_permissions(&hang, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_SSH", &hang);
+            std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "300");
+        }
+        let started = Instant::now();
+        let err = Ssh::new("dyson").run("t3 thread list").expect_err("stopped");
+        assert!(err.starts_with("dyson doesn't answer over ssh: nothing within"), "{err}");
+        let local = fake_ssh(dir.path(), Some("0.1.13"));
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("LOTAR_SSH", &hang) };
+        let down = probe(&host(None), &local);
+        assert!(matches!(&down, Probe::Down(why) if why.contains("nothing within")), "{down:?}");
+        let hung_t3 = LocalT3 { program: hang.clone(), ..fake_ssh(dir.path(), Some("0.1.13")) };
+        let refused = probe(&host(None), &hung_t3);
+        assert!(matches!(&refused, Probe::Refused(why) if why.contains("did not finish within")), "{refused:?}");
+        assert!(started.elapsed() < Duration::from_secs(20), "took {:?}", started.elapsed());
+    }
+
+    #[cfg(unix)]
+    /// DEV-1197: a probe that never came back doesn't keep the host's last
+    /// answer for good: past the give-up time the cache asks again, and an
+    /// answer that old no longer counts.
+    #[test]
+    fn a_hung_probe_expires() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let local = fake_ssh(dir.path(), None);
+        let (name, host) = ("hung", host(None));
+        let check = Check::T3(local);
+        let key = format!("{}{}", probe_key(name, &host), check.key());
+        let long_ago = Instant::now().checked_sub(PROBE_TTL + PROBE_GIVE_UP).expect("an uptime past the limits");
+        PROBES.lock().expect("cache").insert(key.clone(), Asked { probe: Probe::Ready, at: long_ago, asking: Some(long_ago) });
+        assert_eq!(cached_probe(name, &host, Ok(check.clone())), Probe::Unknown, "a Ready this old no longer counts");
+        let started = Instant::now();
+        while !matches!(PROBES.lock().expect("cache").get(&key).map(|asked| asked.probe.clone()), Some(Probe::Down(_))) {
+            assert!(started.elapsed() < Duration::from_secs(10), "the cache asked the host again");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(matches!(cached_probe(name, &host, Ok(check)), Probe::Down(_)));
     }
 
     #[test]

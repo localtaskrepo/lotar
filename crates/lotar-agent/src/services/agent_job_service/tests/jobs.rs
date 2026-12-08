@@ -643,6 +643,30 @@ fn a_job_launches_with_the_host_definition_that_admitted_it() {
 }
 
 #[cfg(unix)]
+/// DEV-1197: `t3 thread show` that hangs, on a host or here, ends at its
+/// limit: the queue worker and a job's start and end wait on it.
+#[test]
+fn a_hung_t3_thread_show_ends_at_its_limit() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let hang = dir.path().join("hang");
+    fs::write(&hang, "#!/bin/sh\nexec sleep 600\n").unwrap();
+    fs::set_permissions(&hang, fs::Permissions::from_mode(0o700)).unwrap();
+    // SAFETY: nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("LOTAR_SSH", &hang);
+        std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "300");
+    }
+    let cli = T3Cli { program: hang.clone(), args: Vec::new(), env: Vec::new(), cwd: dir.path().to_path_buf() };
+    crate::services::agent_hosts::route_thread("thr-host", &crate::services::agent_hosts::Ssh::new("fakehost"));
+    let started = std::time::Instant::now();
+    assert_eq!(t3_thread_show(&cli, "thr-host"), None);
+    assert_eq!(t3_thread_show(&cli, "thr-here"), None);
+    assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+}
+
+#[cfg(unix)]
 #[test]
 fn a_paused_direct_job_only_wakes_its_host_when_it_can_take_the_retry() {
     use std::os::unix::fs::PermissionsExt;
