@@ -1,11 +1,11 @@
 title: 'Antigravity jobs stay ''starting'' for hours and pile up hung agent processes: 148 on 2026-12-08, triage and reviews wait'
-status: Todo
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T16:13:43.121394+00:00
-modified: 2026-12-08T16:16:11.757374+00:00
+modified: 2026-12-08T21:53:31.395834+00:00
 relationships:
   related:
   - DEV-1167
@@ -13,10 +13,55 @@ relationships:
   - DEV-1177
   - DEV-1031
   - DEV-1188
+  - DEV-1237
+  - DEV-1195
 comments:
 - date: 2026-12-08T16:16:11.397114+00:00
   author: claude
   text: 'Scale, from `lotar agent list-jobs` in the six lotar repos since 2026-12-07 16:00 UTC: 167 of 172 failed jobs ran on Antigravity (96 reviews: standards 24, lotar 28, foundera 21, qis 12, gairola 6, local 5; 71 triage jobs in standards). The other 5: two merges that landed nothing (STD-720, STD-652), one lotar process that exited (LOCA-997, DEV-1188 works on that), one Claude triage, one Claude review. Fix, review and merge still finish end to end through the Claude fallback (LOCA-987, QIS-309, G-58, FND-63, DEV-1031), at the cost of one failed Antigravity round per review.'
+- date: 2026-12-08T21:36:23.159127+00:00
+  author: claude
+  text: |-
+    Fixed: a job queued behind hung Antigravity starts now fails after the start limit (300 s) instead of staying `starting` for hours.
+
+    - Cause: Antigravity starts run one at a time behind a machine-wide lock (`start_turn`, `crates/lotar-agent/src/services/agent_runner.rs`). The 300 s limit only counted from a job's turn, so with every start hanging on the Gatekeeper dialog (DEV-1167), jobs further back waited n × 300 s and held their provider slots.
+    - Fix: the wait for the turn ends at the same limit, with `… held its start turn for over 300s …`; the job fails, `job_failed` rules and fallback decide, its slot frees.
+    - Test `waiting_for_an_antigravity_start_turn_ends_at_the_limit`: fails without the fix (still waiting at 10 s), passes with it.
+    - Hung processes: DEV-1176 (ends the agent process after a start timeout) shipped in 0.16.12, now installed. Now: `pgrep -f "antigravity acp"` = 0, `lotar agent list-running --all` shows no `starting` job.
+    - `docs/help/agent.md`: says the turn wait fails too; dropped the stale "process may run on until LoTaR exits".
+    - Not in this change: DEV-1177 (hold the provider after a timed-out start so jobs fall back) is on its own branch.
+  report:
+    commits:
+    - hash: 773d6a3a3
+      what: the wait for an Antigravity start turn ends at the start limit
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib agent_runner::tests
+      result: passed
+    - command: new test fails without the fix
+      result: passed
+      reason: waits past 10s
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge; DEV-1177 (fallback after a start timeout) lands separately
+- date: 2026-12-08T21:53:20.184857+00:00
+  author: claude
+  text: |-
+    Review: passed. The start-turn wait now ends at the start limit; one minor follow-up is filed.
+
+    - Read: `773d6a3a3` (`crates/lotar-agent/src/services/agent_runner.rs` `start_turn`, `docs/help/agent.md`), the ticket and fix comment, DEV-1176/1195/1188, the recent main commits to these files (`535e69bb9`, `8d79b2fe7`).
+    - Reran `cargo nextest run -p lotar-agent --lib agent_runner::tests`: 16 passed, including `waiting_for_an_antigravity_start_turn_ends_at_the_limit`.
+    - Done when 1: a queued job now fails at 300 s with `… held its start turn for over 300s …` and frees its slot. The error is `OpenSessionError::Other`, the same path as `did not start its session`, so `job_failed` rules and fallback apply. The docs say so.
+    - Done when 2: hung processes are covered while the worker lives (DEV-1176 on a timed-out start, DEV-1195 on a stall or cancel). The 46 orphaned processes (ppid 1) aren't: when a worker dies, its harnessmux ACP agents run on, and DEV-1188 only covers `command` runners. Filed as DEV-1237 (Medium, related).
+    - Note, not filed: the turn wait counts from enqueue. A burst of healthy Antigravity starts queued for more than 300 s in total now fails the jobs at the back, which `job_failed` rules then retry. That's acceptable given the old hours-long hang.
+    - No stray files, no second copy of the fix, no owner decision touched. Not run here: `npm test` and `npm run smoke` (the merge runs them).
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae42aacb1f383862f7a158165198f315e24b7e2e2e6129a486a48ea55618c4116
 description: |-
   Found by the fresh-credits session (STD-404) on 2026-12-08 16:15 UTC: Antigravity jobs sit in `starting` for hours instead of failing after the 300 s start timeout, and every retry adds another hung `antigravity acp --sandbox` process. They fill the provider slots, so triage and reviews wait.
 
@@ -53,3 +98,51 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1031","DEV-1188"]}'
+- at: 2026-12-08T21:32:40.961421+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T21:32:53.502629+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae42aacb1f383862f7a158165198f315e24b7e2e2e6129a486a48ea55618c4116
+- at: 2026-12-08T21:36:42.901681+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T21:52:55.602503+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1237"]}'
+- at: 2026-12-08T21:53:21.019030+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1195"]}'
+- at: 2026-12-08T21:53:22.807898+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-08T21:53:31.395834+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix-retry'
 created: 2026-12-08T10:25:28.086498+00:00
-modified: 2026-12-08T19:10:00.441720+00:00
+modified: 2026-12-08T22:06:56.984924+00:00
 relationships:
   related:
   - DEV-1175
@@ -45,8 +45,39 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review, then merge; STD-759 fixes the merge agent's own prompt in standards
+- date: 2026-12-08T22:06:56.984924+00:00
+  author: claude
+  text: |-
+    Retry job: the fix from the earlier session is committed and verified; ready for review.
+
+    - Branch `agent/DEV-1199` holds `c3ab9e895` (4 files, +203/−22; no small-diff tag).
+    - Targeted checks rerun in this job, all green: clippy, rustfmt, prettier, 112 merge/dev605 tests.
+    - `-p lotar-lib` alone fails tests that need the `lotar` binary (`tests/common/mod.rs:42`), as that helper says; ran workspace-wide instead.
+    - The merge agent's prompt (other repo): STD-759.
+  report:
+    commits:
+    - hash: c3ab9e895
+      what: untracked files don't stop lotar's push; fallback fast-forward runs amend/trust/push/finding check; docs
+    checks:
+    - command: cargo clippy --all-targets --all-features -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check (changed files)
+      result: passed
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: cargo nextest run -E 'test(/merge|dev605|ensure_branch/)'
+      result: passed
+      reason: 112 tests
+    - command: npm run lint (frontend/JS parts)
+      result: not_run
+      reason: no frontend or JS changed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9f0d17f59b3ba5873520587e8d90f4312e71d5e838dcc0755a35c1bfc6492aa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ea7ac47b0898fbf4defdd500e779a60013ecbfaed82a3eb389a76c7068fc1cb
 description: |-
   Found by the DEV-1175 review. Severity: high. Matches the 2026-12-07 standards outage (STD-705: untracked b1-b6.png stalled 33 merges). Code path **verified by reading**; not run.
 
@@ -113,3 +144,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1194"]}'
+- at: 2026-12-08T22:04:19.964637+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ea7ac47b0898fbf4defdd500e779a60013ecbfaed82a3eb389a76c7068fc1cb

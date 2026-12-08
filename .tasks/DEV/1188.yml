@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: review-after-claude
 created: 2026-12-08T10:25:12.591453+00:00
-modified: 2026-12-08T19:45:24.262813+00:00
+modified: 2026-12-08T21:52:55.600693+00:00
 relationships:
   related:
   - DEV-1175
@@ -13,6 +13,7 @@ relationships:
   - DEV-1189
   - DEV-1197
   - DEV-1194
+  - DEV-1237
 comments:
 - date: 2026-12-08T16:33:32.859238+00:00
   author: claude
@@ -155,3 +156,8 @@ history:
   - field: tags
     old: backend, agent, review-no-verdict
     new: backend, agent, review-no-verdict, review-passed
+- at: 2026-12-08T21:52:55.600693+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1237"]}'

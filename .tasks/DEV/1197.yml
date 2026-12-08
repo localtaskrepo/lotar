@@ -1,11 +1,11 @@
 title: 'Untimed ssh and t3 calls block the queue worker and hold host slots: t3 thread show, host thread list, host set-up, job end, probe'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:25:24.197029+00:00
-modified: 2026-12-08T16:59:27.408109+00:00
+modified: 2026-12-08T21:54:38.617980+00:00
 relationships:
   related:
   - DEV-1175
@@ -13,6 +13,7 @@ relationships:
   - DEV-1188
   - DEV-1195
   - DEV-1187
+  - DEV-1238
 comments:
 - date: 2026-12-08T16:26:09.054122+00:00
   author: claude
@@ -66,8 +67,49 @@ comments:
       - `cargo nextest run -p lotar-agent --all-features` over the `agent_hosts::`, `hosted::`, `t3_thread_api::` and hang tests: 68 of 69 passed. The one failure is above.
     - The branch merges cleanly with `main` (`git merge-tree`). Since the branch point, main changed `agent_job_service.rs` (`2b73a8f62`, DEV-1187) in other places.
     - Not a UI change: no screenshots needed. No tickets filed.
+- date: 2026-12-08T21:35:08.960357+00:00
+  author: claude
+  text: |-
+    Both review findings fixed; amended commit `d035be2e2`.
+
+    - **Wall-clock group:** `.config/nextest.toml` now runs these one at a time: `services::agent_job_service::tests::a_hung_t3_thread_show_ends_at_its_limit`, `services::agent_hosts::tests::hung_ssh_and_t3_calls_end_at_their_limit` and `services::agent_hosts::tests::a_hung_probe_expires`. `cargo nextest show-config test-groups` lists all three under `wall-clock`.
+    - **Down on timeout:** `hung_ssh_and_t3_calls_end_at_their_limit` now builds the `LocalT3` first, then sets `LOTAR_SSH` to the hanging script, and checks that the probe returns `Probe::Down` with "nothing within". It sets up a fresh fake ssh before the hung-t3 `Refused` case.
+    - Checks: targeted nextest run 18 of 18 passed; `npm run lint` passed.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: d035be2e2
+      what: bounded ssh/t3 calls, cancel between set-up steps, probe expiry; hang tests in the wall-clock group
+    checks:
+    - command: 'cargo nextest run -p lotar-agent --all-features (agent_hosts:: + a_hung_t3_thread_show_ends_at_its_limit)'
+      result: passed
+      reason: 18 of 18
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again
+- date: 2026-12-08T21:54:30.187328+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `d035be2e2` does what "Done when" asks; both findings from the last review are fixed.
+
+    - **Read:** the diff `main...d035be2e2` (5 files), the ticket and its comments, and `run_job`'s host set-up and cancel path (`agent_job_service.rs:5070-5135`). The branch merges cleanly with main `8d79b2fe7`.
+    - **Ssh:** `Ssh::run` now goes through `run_within(SSH_LIMIT)`, and `run_with_input` is gone. `write_settings` sends the JSON quoted inside the script instead. A timeout reads "doesn't answer", which `probe` and `probe_programs` count as `Down`. Every caller in `hosted.rs`, `resumed.rs:235`, `HostWatch`, `cut_off_by_hours` and `wait_for_host_hours` uses the bounded `run`.
+    - **t3 calls:** `t3_thread_show` (routed and local) and `LocalT3::run` stop after `CLI_TIMEOUT`.
+    - **Cancel:** `set_up` checks the cancel flag between steps. On a cancel, `run_job` releases the host slot and returns the same way `wait_for_mac_slot` does on a cancel.
+    - **cached_probe:** a probe still asking after `PROBE_GIVE_UP` is asked again, and an answer older than `PROBE_TTL + PROBE_GIVE_UP` now reads `Unknown`.
+    - **Tests:** each bug has a new test that would fail on main. The three hang tests are in the `wall-clock` group in `.config/nextest.toml`.
+    - **Reran:** `npm ci` ok. `cargo nextest run -p lotar-agent -E 'test(agent_hosts::) | test(agent_job_service::hosted::) | test(a_hung_t3_thread_show) | test(t3_thread_api::) | test(resumed::)'`: 76 of 76 passed. `npm run lint` passed.
+    - **Minor, filed:** [DEV-1238](https://lotar.pyxzl.net/task/DEV-1238). `Hosted::push` and `fetch` (`git push/fetch` over `core.sshCommand`, `hosted.rs` ~:322, :333, :424) still have no time limit. The ticket didn't list them.
+    - Small nit, not filed: `PROBE_GIVE_UP` repeats `120 + 2 * 60` as plain numbers instead of using `SSH_LIMIT` and `CLI_TIMEOUT`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65ea166f502ceeaeeff829150545e0c364fd23be75a25156e0b732ab3a28e141
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47127b839fb80b00305712e7277d6e89fd1d1cc1488254719c793a935a5dcd50
 description: |-
   Found by the DEV-1175 review. Severity: high. Untimed calls **verified in the code**; hangs not reproduced (no real hosts or T3 touched).
 
@@ -157,4 +199,47 @@ history:
     new: '@fix'
   - field: tags
     old: backend, agent, review-blocked
+    new: backend, agent, review-returned
+- at: 2026-12-08T21:32:34.148143+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-08T21:32:43.771121+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47127b839fb80b00305712e7277d6e89fd1d1cc1488254719c793a935a5dcd50
+- at: 2026-12-08T21:35:41.822017+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T21:54:06.050632+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1238"]}'
+- at: 2026-12-08T21:54:31.321733+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, review-returned, review-passed
+- at: 2026-12-08T21:54:38.617980+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-returned, review-passed
     new: backend, agent, review-returned

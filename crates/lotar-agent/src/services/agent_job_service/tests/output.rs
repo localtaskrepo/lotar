@@ -1,0 +1,702 @@
+use super::*;
+
+#[test]
+fn push_event_writes_the_log_only_when_flushed_after_the_lock() {
+    let workspace = tempdir().expect("temp dir");
+    let mut state = unit_job_state("job-dev521-log");
+    state.record.workspace_root = workspace.path().to_path_buf();
+    state.record.agent_logs_dir = Some("logs".to_string());
+    AgentLogService::init_log(
+        workspace.path(),
+        Some("logs"),
+        crate::services::agent_log_service::JobLogHeader {
+            job_id: state.record.id.clone(),
+            ticket_id: "TEST-1".to_string(),
+            runner: "command".to_string(),
+            created_at: time::now_rfc3339(),
+            queued_at: None,
+            worktree_path: None,
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: None,
+            host: Default::default(),
+        },
+    )
+    .expect("init log");
+    push_event(&mut state, "agent_job_started", None);
+    push_event(&mut state, "agent_job_progress", Some("second".into()));
+    let logged = || AgentLogService::load_events(workspace.path(), "logs", "job-dev521-log").expect("load events");
+    assert!(logged().is_empty(), "no file I/O while the registry may be locked");
+
+    flush_event_log();
+    let kinds: Vec<String> = logged().into_iter().map(|entry| entry.kind).collect();
+    assert_eq!(kinds, vec!["agent_job_started", "agent_job_progress"], "written in sequence order");
+}
+
+fn orphan_record(job_id: &str, agent: Option<&str>, merge: bool) -> crate::services::agent_active_jobs::ActiveJob {
+    crate::services::agent_active_jobs::ActiveJob {
+        job_id: job_id.to_string(),
+        ticket_id: "TEST-1".to_string(),
+        runner: "t3".to_string(),
+        agent: agent.map(str::to_string),
+        owner_pid: 0,
+        owner_started: None,
+        child_pid: 0,
+        started_at: time::now_rfc3339(),
+        session_id: Some("thread-1".to_string()),
+        assignee_at_start: None,
+        in_setup: false,
+        request: None,
+        unrouted_request: None,
+        fallback_not_before: None,
+        fallback_limited: Vec::new(),
+        merge,
+        host: Default::default(),
+        provider: None,
+        starting_since: None,
+    }
+}
+
+/// DEV-1010: a running job's record keeps the quota function it was
+/// classified under, so the takeover after a restart holds and retries it
+/// under that function, also once the profile's `quota_function` changed.
+#[test]
+fn a_taken_over_job_keeps_its_quota_function_after_the_profile_changed() {
+    let queue = tempdir().expect("queue dir");
+    // SAFETY: test-local override of the queue directory.
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+    let tasks = tempdir().expect("tasks dir");
+    let request = AgentJobCreateRequest {
+        ticket_id: "TEST-1".into(),
+        prompt: "go".into(),
+        agent: Some("research".into()),
+        quota_function: Some("research".into()),
+        ..Default::default()
+    };
+    let record = crate::services::agent_active_jobs::ActiveJob {
+        request: Some(request.clone()),
+        unrouted_request: Some(request),
+        ..orphan_record("job-dev1010-restart", Some("research"), false)
+    };
+    crate::services::agent_active_jobs::register(tasks.path(), &record);
+
+    // What the process that takes the job over reads.
+    let saved = crate::services::agent_active_jobs::orphaned(tasks.path()).into_iter().find(|job| job.job_id == "job-dev1010-restart").expect("the record");
+    let changed = AgentProfileDetail { runner: "claude".into(), quota_function: Some("ops".into()), ..Default::default() };
+    assert_eq!(job_function(saved.request.as_ref(), &changed).as_deref(), Some("research"), "the takeover's hold scope");
+    assert_eq!(saved.unrouted_request.and_then(|request| request.quota_function).as_deref(), Some("research"), "its retry on the usual route");
+    assert_eq!(job_function(None, &changed).as_deref(), Some("ops"), "a record without one takes the profile's");
+}
+
+#[test]
+fn a_job_whose_log_ended_is_not_taken_over() {
+    let queue = tempdir().expect("queue dir");
+    // SAFETY: test-local override of the queue directory.
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+    let workspace = tempdir().expect("temp dir");
+    let tasks_dir = workspace.path().join(".tasks");
+    fs::create_dir_all(&tasks_dir).expect("tasks dir");
+    let logs_dir = tasks_dir.join(crate::services::agent_log_service::DEFAULT_LOGS_DIR).to_string_lossy().to_string();
+    let job_id = "job-dev544-ended";
+    AgentLogService::init_log(
+        workspace.path(),
+        Some(&logs_dir),
+        crate::services::agent_log_service::JobLogHeader {
+            job_id: job_id.to_string(),
+            ticket_id: "TEST-1".to_string(),
+            runner: "t3".to_string(),
+            created_at: time::now_rfc3339(),
+            queued_at: None,
+            worktree_path: None,
+            worktree_branch: Some("agent/TEST-1".to_string()),
+            model: None,
+            effort: None,
+            agent_profile: Some("review".to_string()),
+            host: Default::default(),
+        },
+    )
+    .expect("init log");
+    let status = crate::services::agent_log_service::JobStatusLine {
+        status: "completed".to_string(),
+        at: time::now_rfc3339(),
+        exit_code: Some(0),
+        summary: Some("Review passed".to_string()),
+        usage: None,
+        round_kind: None,
+        session_id: None,
+        worktree_path: None,
+        worktree_branch: None,
+        ticket_commit: None,
+        agent_session: None,
+        resumes_at: None,
+    };
+    AgentLogService::write_status_with_usage(workspace.path(), Some(&logs_dir), job_id, status).expect("status line");
+    crate::services::agent_active_jobs::register(&tasks_dir, &orphan_record(job_id, Some("review"), false));
+
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+
+    assert!(crate::services::agent_active_jobs::orphaned(&tasks_dir).is_empty(), "the leftover record is gone");
+    assert!(!JOB_REGISTRY.lock().expect("registry").jobs.contains_key(job_id), "the job doesn't run again");
+    let events = AgentLogService::load_events(workspace.path(), &logs_dir, job_id).expect("events");
+    assert!(events.is_empty(), "nothing is added to the ended job's log: {events:?}");
+}
+
+#[test]
+fn a_job_saves_its_record_before_its_start_is_logged() {
+    let queue = tempdir().expect("queue dir");
+    // SAFETY: test-local override of the queue directory.
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+    let tasks = tempdir().expect("tasks dir");
+    let mut state = unit_job_state("job-dev593-start");
+    state.record.status = AgentJobStatus::Queued;
+
+    mark_started(&mut state, tasks.path(), "TEST-1", "2026-11-15T22:00:00Z");
+
+    assert_eq!(state.events.last().map(|event| event.kind.as_str()), Some("agent_job_started"));
+    let record = crate::services::agent_active_jobs::find(tasks.path(), "job-dev593-start").expect("the record goes with the start");
+    assert_eq!((record.ticket_id.as_str(), record.session_id), ("TEST-1", None), "no session before the runner starts one");
+}
+
+/// Killed after it saved its record, before the start reached the log
+/// (or during its `job_started` rules): the takeover fails the job and
+/// starts no session (DEV-593).
+#[test]
+fn a_job_killed_before_its_session_started_fails_when_taken_over() {
+    let queue = tempdir().expect("queue dir");
+    // SAFETY: test-local override of the queue directory.
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+    let workspace = tempdir().expect("temp dir");
+    let tasks_dir = workspace.path().join(".tasks");
+    fs::create_dir_all(&tasks_dir).expect("tasks dir");
+    let logs_dir = tasks_dir.join(crate::services::agent_log_service::DEFAULT_LOGS_DIR).to_string_lossy().to_string();
+    let job_id = "job-dev593-unstarted";
+    AgentLogService::init_log(
+        workspace.path(),
+        Some(&logs_dir),
+        crate::services::agent_log_service::JobLogHeader {
+            job_id: job_id.to_string(),
+            ticket_id: "TEST-1".to_string(),
+            runner: "t3".to_string(),
+            created_at: time::now_rfc3339(),
+            queued_at: None,
+            worktree_path: None,
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: Some("fix".to_string()),
+            host: Default::default(),
+        },
+    )
+    .expect("init log");
+    let record = crate::services::agent_active_jobs::ActiveJob { session_id: None, ..orphan_record(job_id, Some("fix"), false) };
+    crate::services::agent_active_jobs::register(&tasks_dir, &record);
+
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while AgentJobService::get_job(job_id).is_none_or(|job| job.status == "running") {
+        assert!(std::time::Instant::now() < deadline, "the taken-over job ends");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let job = AgentJobService::get_job(job_id).expect("job");
+    assert_eq!(job.status, "failed", "{job:?}");
+    assert!(job.orphaned_since.is_none(), "the job has a new owner");
+    let events = AgentLogService::load_events(workspace.path(), &logs_dir, job_id).expect("events");
+    assert!(events.iter().any(|event| event.kind == "agent_job_orphaned"), "{events:?}");
+    let reason = job.summary.or(job.last_message).unwrap_or_default();
+    assert!(reason.contains("exited before the job ended, before it started the t3 session"), "{reason}");
+}
+
+/// The exited process held the turns it reported; the continuation's counts alone get no list price (DEV-1006).
+#[test]
+fn a_taken_over_job_saves_no_list_price() {
+    let queue = tempdir().expect("queue dir");
+    // SAFETY: test-local override of the queue directory.
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+    let workspace = tempdir().expect("temp dir");
+    let tasks_dir = workspace.path().join(".tasks");
+    fs::create_dir_all(&tasks_dir).expect("tasks dir");
+    let job_id = "job-dev1006-taken-over";
+    let record = crate::services::agent_active_jobs::ActiveJob { session_id: None, ..orphan_record(job_id, Some("fix"), false) };
+    crate::services::agent_active_jobs::register(&tasks_dir, &record);
+
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while AgentJobService::get_job(job_id).is_none_or(|job| job.status == "running") {
+        assert!(std::time::Instant::now() < deadline, "the taken-over job ends");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+
+    let mut record = job_record(job_id).expect("taken over");
+    record.model = Some("opus".to_string());
+    record.usage = Some(crate::api_types::AgentJobUsage {
+        input_tokens: Some(10),
+        cached_input_tokens: Some(2),
+        cache_write_tokens: Some(3),
+        output_tokens: Some(5),
+        ..Default::default()
+    });
+    let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+    let rate = Some(1.0);
+    config
+        .agent_model_prices
+        .insert("opus".to_string(), crate::config::types::AgentModelPrice { input: rate, cache_read: rate, cache_write: rate, output: rate });
+    let mut fresh = AgentJobRecord { incomplete_token_usage: false, ..record.clone() };
+    fresh.price_usage(&config);
+    assert!(fresh.usage.and_then(|usage| usage.list_price_cost_usd).is_some(), "the same counts in the job's own process get a price");
+    record.price_usage(&config);
+    assert_eq!(record.usage.and_then(|usage| usage.list_price_cost_usd), None);
+}
+
+#[test]
+fn a_job_on_a_merging_ticket_is_a_merge_job_only_without_another_profile() {
+    let merging = crate::api_types::TaskDTO { status: crate::types::TaskStatus::from("Merging"), ..sample_task() };
+    assert!(is_merge_job_candidate(&merging, Some("merge")));
+    assert!(is_merge_job_candidate(&merging, None), "no profile: the status decides");
+    assert!(is_merge_job_candidate(&merging, Some(" ")), "a blank profile is none");
+    assert!(!is_merge_job_candidate(&merging, Some("fix")), "a merge's retry assigns @fix and leaves Merging (DEV-886)");
+    assert!(!is_merge_job_candidate(&merging, Some("review")));
+    assert!(is_merge_job_candidate(&sample_task(), Some("Merge")));
+    assert!(!is_merge_job_candidate(&sample_task(), None));
+}
+
+#[test]
+fn a_taken_over_job_keeps_the_kind_it_started_as() {
+    assert!(!takes_over_as_merge_job(&orphan_record("job-1", Some("review"), false)), "a review job stays one on a Merging ticket");
+    assert!(takes_over_as_merge_job(&orphan_record("job-2", Some("fix"), true)), "a job that started on a Merging ticket");
+    assert!(takes_over_as_merge_job(&orphan_record("job-3", Some("merge"), false)), "an older build's record of the merge profile");
+    assert!(!takes_over_as_merge_job(&orphan_record("job-4", None, false)));
+    let json = serde_json::to_string(&orphan_record("job-5", None, false)).expect("json");
+    assert!(!json.contains("merge"), "a record of a job that isn't a merge job stays as older builds wrote it: {json}");
+}
+
+#[test]
+fn push_event_sequence_survives_event_log_truncation() {
+    let mut state = unit_job_state("job-dev108-trunc");
+    let total = EVENT_LOG_LIMIT + 25;
+    for idx in 0..total {
+        push_event(&mut state, "agent_job_progress", Some(format!("m{idx}")));
+    }
+
+    assert_eq!(state.events.len(), EVENT_LOG_LIMIT, "snapshot is capped");
+    let sequences: Vec<u64> = state.events.iter().map(|event| event.sequence).collect();
+    assert!(sequences.windows(2).all(|pair| pair[0] < pair[1]), "capped snapshot stays strictly monotonic");
+    assert_eq!(sequences.first(), Some(&((total - EVENT_LOG_LIMIT + 1) as u64)), "oldest entries are trimmed, not renumbered");
+    assert_eq!(sequences.last(), Some(&(total as u64)));
+
+    // Sequences are never reused after the cap: the next push continues
+    // the lifetime counter instead of deriving from the vec length.
+    let next = push_event(&mut state, "agent_job_progress", Some("after-cap".into()));
+    assert_eq!(next.sequence, total as u64 + 1);
+    assert_eq!(state.events.len(), EVENT_LOG_LIMIT);
+    assert_eq!(state.events.last().map(|event| event.sequence), Some(next.sequence));
+}
+
+#[test]
+fn a_held_job_past_the_event_cap_returns_its_whole_thread_with_live_sequences() {
+    // DEV-518 review: a job this process holds gave only its last EVENT_LOG_LIMIT events.
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join(".tasks");
+    fs::create_dir_all(&tasks_dir).unwrap();
+    let logs_dir = crate::services::agent_log_service::effective_logs_dir(&tasks_dir, None);
+    let id = "job-dev518-held";
+    let mut state = unit_job_state(id);
+    state.record.tasks_dir = tasks_dir.clone();
+    state.record.workspace_root = tmp.path().to_path_buf();
+    state.record.agent_logs_dir = logs_dir.clone();
+    // An event from before the log was opened lives only in memory, and the cap drops it.
+    push_event(&mut state, "agent_job_progress", Some("before the log".into()));
+    flush_event_log();
+    AgentLogService::init_log(
+        tmp.path(),
+        logs_dir.as_deref(),
+        crate::services::agent_log_service::JobLogHeader {
+            job_id: id.to_string(),
+            ticket_id: "TEST-1".to_string(),
+            runner: "command".to_string(),
+            created_at: time::now_rfc3339(),
+            queued_at: None,
+            worktree_path: None,
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: None,
+            host: Default::default(),
+        },
+    )
+    .unwrap();
+    let total = EVENT_LOG_LIMIT + 50;
+    for index in 1..total {
+        push_event(&mut state, "agent_job_message", Some(format!("m{index}")));
+    }
+    flush_event_log();
+    assert_eq!(state.events.len(), EVENT_LOG_LIMIT);
+    JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
+
+    let thread = AgentJobService::job_with_events_in(&tasks_dir, id).map(|(_, events)| events);
+    let full = AgentJobService::full_thread_in(&tasks_dir, id);
+    JOB_REGISTRY.lock().unwrap().jobs.remove(id);
+
+    let thread = thread.unwrap();
+    assert_eq!(thread.iter().map(|event| event.sequence).collect::<Vec<_>>(), (2..=total as u64).collect::<Vec<_>>());
+    assert_eq!(thread[0].message.as_deref(), Some("m1"), "the oldest logged events are back");
+    assert_eq!(full.len(), total - 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn output_left_in_the_pipe_at_exit_is_read_however_slow_its_lines_are() {
+    let (reader, mut writer) = std::io::pipe().unwrap();
+    for index in 0..20 {
+        writeln!(writer, "line-{index}").unwrap();
+    }
+    drop(writer);
+    let exited = AtomicBool::new(true);
+    let mut lines = Vec::new();
+    // Each line takes longer than the whole drain limit (DEV-358).
+    let result = read_job_output(reader, &exited, Duration::from_millis(1), |line| {
+        thread::sleep(Duration::from_millis(5));
+        lines.push(line.trim_end().to_string());
+    });
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(lines.len(), 20);
+    assert_eq!(lines.last().map(String::as_str), Some("line-19"));
+}
+
+/// A pipe a descendant never lets run dry: a real writer thread can be
+/// descheduled for longer than the drain limit under load (DEV-559).
+struct NeverDryPipe;
+
+impl Read for NeverDryPipe {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let line = b"still-running\n";
+        let count = line.len().min(buffer.len());
+        buffer[..count].copy_from_slice(&line[..count]);
+        Ok(count)
+    }
+}
+
+impl JobOutputPipe for NeverDryPipe {
+    fn output_ready(&self) -> std::io::Result<bool> {
+        Ok(true)
+    }
+
+    fn output_available(&self) -> std::io::Result<usize> {
+        Ok(0)
+    }
+}
+
+#[test]
+fn output_after_exit_is_limited() {
+    let exited = AtomicBool::new(true);
+    let started = Instant::now();
+    let result = read_job_output(NeverDryPipe, &exited, Duration::from_millis(50), |_| thread::sleep(Duration::from_millis(1)));
+    assert_eq!(result.map_err(|error| error.kind()), Err(std::io::ErrorKind::TimedOut));
+    assert!(started.elapsed() >= Duration::from_millis(50));
+}
+
+#[test]
+fn a_streamed_reply_splits_at_paragraphs_outside_code_blocks() {
+    let mut reply = ReplyStream::default();
+    assert_eq!(reply.push("First "), None);
+    assert_eq!(reply.push("part.\n\n```sh\nls\n\n"), Some("First part.".to_string()));
+    assert_eq!(reply.push("pwd\n```\n\nLast"), Some("```sh\nls\n\npwd\n```".to_string()));
+    assert_eq!(reply.flush(), Some("Last".to_string()));
+    assert!(reply.streamed);
+}
+
+#[test]
+fn a_job_costs_what_the_session_total_grew_by() {
+    let usage = |cost: f64| harnessmux::Event {
+        v: 1,
+        ts: String::new(),
+        session: "s".to_string(),
+        project: None,
+        seq: 1,
+        turn: None,
+        body: harnessmux::EventBody::Usage(harnessmux::Usage { cost_usd: Some(cost), ..Default::default() }),
+        raw: None,
+    };
+    let mut meter = CostMeter::after(&[usage(1.0)]);
+    meter.report(1.5);
+    assert_eq!((meter.job, meter.turn), (0.5, Some(0.5)));
+    // The agent process started again: its total starts over.
+    meter.report(0.25);
+    assert_eq!(meter.job, 0.75);
+}
+
+#[test]
+fn record_and_emit_carries_exact_pushed_sequence_and_at() {
+    static SSE_TEST_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let job_id = format!("job-dev108-sse-{}-{}", std::process::id(), SSE_TEST_COUNTER.fetch_add(1, Ordering::SeqCst));
+    let mut state = unit_job_state(&job_id);
+    let rx = crate::api_events::subscribe();
+
+    let first = record_and_emit(&mut state, "agent_job_progress", Some("same".into()));
+    let second = record_and_emit(&mut state, "agent_job_progress", Some("same".into()));
+    // Log-only kinds consume sequence numbers but are never emitted.
+    push_event(&mut state, "agent_job_raw", Some("raw line".into()));
+    push_event(&mut state, "agent_job_init", None);
+    push_event(&mut state, "agent_job_result", None);
+
+    let mut sse = Vec::new();
+    while let Ok(event) = rx.recv_timeout(Duration::from_millis(150)) {
+        if event.data.get("id").and_then(|id| id.as_str()) == Some(job_id.as_str()) {
+            sse.push(event);
+        }
+    }
+
+    assert_eq!(sse.len(), 2, "only the emitted pair reaches SSE");
+    for (received, pushed) in sse.iter().zip([&first, &second]) {
+        assert_eq!(received.kind, "agent_job_progress");
+        assert_eq!(received.data.get("sequence"), Some(&serde_json::json!(pushed.sequence)));
+        assert_eq!(received.data.get("at"), Some(&serde_json::json!(pushed.at)));
+        assert_eq!(received.data.get("message"), Some(&serde_json::json!("same")));
+    }
+    assert_eq!(sse[0].data.get("sequence"), Some(&serde_json::json!(1)));
+
+    // REST snapshot parity: the emitted entries are byte-identical members
+    // of the stored log, and push-only kinds hold their own sequences.
+    assert_eq!(
+        state.events.iter().map(|event| (event.kind.as_str(), event.sequence)).collect::<Vec<_>>(),
+        vec![("agent_job_progress", 1), ("agent_job_progress", 2), ("agent_job_raw", 3), ("agent_job_init", 4), ("agent_job_result", 5),]
+    );
+}
+
+#[test]
+fn padded_job_start_registers_canonical_and_holds_back_canonical_updates() {
+    let (_tmp, tasks_dir) = dev56_workspace();
+    // SAFETY: test-local override of the queue directory (nextest runs
+    // each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _tmp.path().join("queue")) };
+
+    // Padded alias start registers the CANONICAL ticket (queue mode via
+    // max_parallel_jobs: 0 keeps the job pending, so no runner spawns).
+    let job = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-001"), &tasks_dir).unwrap();
+    assert_eq!(job.ticket_id, "AJB-1", "record carries canonical id");
+    assert!(AgentJobService::has_active_job("AJB-1"), "canonical lookup must see the padded-start registration");
+
+    // Duplicate alias jobs are refused.
+    let err = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-1"), &tasks_dir).unwrap_err();
+    assert!(err.to_string().contains("already has an active job"), "{err}");
+
+    // Canonical and padded status/assignee updates from unrelated callers
+    // don't touch the ticket; they become the job's outcome (DEV-320).
+    let mut storage = Storage::new(&tasks_dir);
+    for (id, status) in [("AJB-1", "InProgress"), ("AJB-001", "Done")] {
+        let receipt = crate::services::task_service::TaskService::update_with_receipt(
+            &mut storage,
+            id,
+            crate::api_types::TaskUpdate { status: Some(status.to_string()), ..Default::default() },
+            crate::services::task_service::TaskUpdateContext::default(),
+        )
+        .unwrap();
+        assert!(!receipt.changed, "update via {id} must wait for the job");
+        assert_eq!(receipt.dto.status.as_str(), "Todo");
+        let deferred = receipt.deferred.expect("recorded as the outcome");
+        assert_eq!(deferred.job_id, job.id);
+        assert_eq!(deferred.status.as_deref(), Some(status));
+    }
+    let recorded = crate::services::agent_active_jobs::peek_outcome(&tasks_dir, &job.id).unwrap();
+    assert_eq!(recorded.status.as_deref(), Some("Done"), "the last change wins");
+}
+
+#[test]
+fn job_start_refuses_cross_root_ticket_before_registration() {
+    let (_tmp, tasks_dir) = dev56_workspace();
+    // Sibling workspace holding the target ticket.
+    let workspace = tasks_dir.parent().unwrap().to_path_buf();
+    let sibling = workspace.join("sibling").join(".tasks");
+    std::fs::create_dir_all(sibling.join("AJB2")).unwrap();
+    std::fs::write(sibling.join("AJB2").join("1.yml"), "title: elsewhere\nstatus: Todo\npriority: Medium\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\n")
+        .unwrap();
+
+    let err = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB2-1"), &tasks_dir).unwrap_err();
+    assert!(err.to_string().contains("cannot be managed from"), "{err}");
+    assert!(!AgentJobService::has_active_job("AJB2-1"), "no registration side effect on refusal");
+}
+
+#[test]
+fn resolve_profile_uses_agent_map() {
+    let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+    config.agent_profiles.insert("codex-default".to_string(), AgentProfileConfig::Runner("codex".to_string()).to_detail());
+    let req = AgentJobCreateRequest {
+        ticket_id: "TEST-1".to_string(),
+        prompt: "hello".to_string(),
+        runner: None,
+        agent: Some("codex-default".to_string()),
+        ..Default::default()
+    };
+    let profile = resolve_profile(&config, &req).unwrap();
+    assert_eq!(profile.runner, "codex");
+}
+
+/// DEV-966: T3 Code knows Claude only as `claudeAgent`, so a t3 job's
+/// `--provider claude` (and a fallback's) launches there; other runners
+/// keep the name.
+#[test]
+fn a_t3_jobs_claude_provider_is_t3s_claude_agent() {
+    let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+    let mut t3 = AgentProfileConfig::Runner("t3".to_string()).to_detail();
+    t3.provider = Some("codex".to_string());
+    t3.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "Claude".to_string(), model: "claude-opus-5-5".to_string() }));
+    config.agent_profiles.insert("fix".to_string(), t3);
+    config.agent_profiles.insert("headless".to_string(), AgentProfileConfig::Runner("claude".to_string()).to_detail());
+    let req = |agent: &str, provider: Option<&str>| AgentJobCreateRequest {
+        ticket_id: "TEST-1".to_string(),
+        prompt: "hello".to_string(),
+        agent: Some(agent.to_string()),
+        provider: provider.map(str::to_string),
+        ..Default::default()
+    };
+    let profile = resolve_profile(&config, &req("fix", Some("claude"))).unwrap();
+    assert_eq!(profile.provider.as_deref(), Some("claudeAgent"));
+    assert_eq!(profile.usage_fallback.map(|fallback| fallback.entries()[0].provider.clone()).as_deref(), Some("claudeAgent"));
+    assert_eq!(resolve_profile(&config, &req("fix", None)).unwrap().provider.as_deref(), Some("codex"));
+    // A headless runner is its own provider (DEV-986): no `claudeAgent`.
+    let headless = resolve_profile(&config, &req("headless", Some("claude"))).unwrap();
+    assert_eq!((headless.runner.as_str(), headless.provider.as_deref(), job_provider(&headless).as_str()), ("claude", None, "claude"));
+}
+
+/// DEV-986: a headless profile's usage fallback names another
+/// headless runner; the job runs there with that runner's own agent, not
+/// the profile's command, args and options. Any headless runner, also
+/// antigravity, as the profile's or an entry's (DEV-1085).
+#[test]
+fn a_headless_usage_fallback_switches_the_runner() {
+    let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+    let mut detail = AgentProfileConfig::Runner("codex".to_string()).to_detail();
+    detail.model = Some("gpt-6.2-sol".to_string());
+    detail.command = Some("/opt/my-codex-acp".to_string());
+    detail.args = vec!["--sandbox".to_string()];
+    detail.options.insert("reasoning_effort".to_string(), "ultra".to_string());
+    detail.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "claudeAgent".to_string(), model: "opus".to_string() }));
+    config.agent_profiles.insert("review-after-claude".to_string(), detail.clone());
+    let mut req = AgentJobCreateRequest {
+        ticket_id: "TEST-1".to_string(),
+        prompt: "hello".to_string(),
+        agent: Some("review-after-claude".to_string()),
+        ..Default::default()
+    };
+    let regular = resolve_profile(&config, &req).unwrap();
+    assert_eq!((regular.runner.as_str(), regular.command.as_deref()), ("codex", Some("/opt/my-codex-acp")));
+
+    AgentJobService::apply_fallback_request(&mut req, &detail.usage_fallback.as_ref().unwrap().entries()[0]);
+    let profile = resolve_profile(&config, &req).unwrap();
+    assert_eq!((profile.runner.as_str(), profile.provider.as_deref(), profile.model.as_deref()), ("claude", None, Some("opus")));
+    assert_eq!(profile.session, Some(AgentSession::Fresh));
+    assert_eq!((profile.command.as_deref(), profile.args.len(), profile.options.len()), (None, 0, 0), "codex's own program stays with codex");
+
+    // Naming its own runner as the provider keeps the profile as it is.
+    req.provider = Some("codex".to_string());
+    let own = resolve_profile(&config, &req).unwrap();
+    assert_eq!((own.runner.as_str(), own.provider.as_deref(), own.command.as_deref()), ("codex", None, Some("/opt/my-codex-acp")));
+
+    // Antigravity, as an entry of a list and as the profile's runner.
+    let mut listed = detail.clone();
+    listed.usage_fallback = Some(AgentUsageFallbacks::List(vec![
+        AgentUsageFallback { provider: "antigravity".to_string(), model: "gemini-4-neon".to_string() },
+        AgentUsageFallback { provider: "claude".to_string(), model: "opus".to_string() },
+    ]));
+    config.agent_profiles.insert("review-after-claude".to_string(), listed.clone());
+    let mut req = AgentJobCreateRequest {
+        ticket_id: "TEST-1".to_string(),
+        prompt: "hello".to_string(),
+        agent: Some("review-after-claude".to_string()),
+        ..Default::default()
+    };
+    assert!(resolve_profile(&config, &req).is_ok());
+    let mut on_agy = req.clone();
+    AgentJobService::apply_fallback_request(&mut on_agy, &listed.usage_fallback.as_ref().unwrap().entries()[0]);
+    let profile = resolve_profile(&config, &on_agy).unwrap();
+    assert_eq!((profile.runner.as_str(), profile.model.as_deref(), job_provider(&profile).as_str()), ("antigravity", Some("gemini-4-neon"), "antigravity"));
+    let mut agy = AgentProfileConfig::Runner("antigravity".to_string()).to_detail();
+    agy.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "codex".to_string(), model: "gpt-6.2-sol".to_string() }));
+    config.agent_profiles.insert("review-gemini".to_string(), agy);
+    req.agent = Some("review-gemini".to_string());
+    assert!(resolve_profile(&config, &req).is_ok(), "an antigravity profile takes a usage fallback");
+    req.agent = Some("review-after-claude".to_string());
+
+    let mut wrong = detail.clone();
+    wrong.usage_fallback = Some(AgentUsageFallbacks::One(AgentUsageFallback { provider: "anthropic".to_string(), model: "pro".to_string() }));
+    config.agent_profiles.insert("review-after-claude".to_string(), wrong);
+    assert!(resolve_profile(&config, &req).is_err(), "a headless entry names a runner");
+    let mut empty = detail.clone();
+    empty.usage_fallback = Some(AgentUsageFallbacks::List(Vec::new()));
+    config.agent_profiles.insert("review-after-claude".to_string(), empty);
+    assert!(resolve_profile(&config, &req).is_err(), "an empty list");
+    let mut command = AgentProfileConfig::Runner("command".to_string()).to_detail();
+    command.usage_fallback = detail.usage_fallback;
+    config.agent_profiles.insert("review-after-claude".to_string(), command);
+    assert!(resolve_profile(&config, &req).is_err());
+}
+
+/// DEV-512: a profile's command and args reach its harnessmux agent
+/// instead of being refused (DEV-503).
+#[test]
+fn agent_profiles_with_a_command_are_accepted() {
+    let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+    let mut detail = AgentProfileConfig::Runner("claude".to_string()).to_detail();
+    detail.args = vec!["--verbose".to_string()];
+    config.agent_profiles.insert("pinned".to_string(), detail);
+    let req = AgentJobCreateRequest { ticket_id: "TEST-1".to_string(), prompt: "hello".to_string(), agent: Some("pinned".to_string()), ..Default::default() };
+    let profile = resolve_profile(&config, &req).unwrap();
+    assert_eq!(profile.args, ["--verbose"]);
+}
+
+/// DEV-619: a run's thread_name (a rule's) wins over the profile's; an empty one keeps the profile's.
+#[test]
+fn a_runs_thread_name_wins_over_the_profiles() {
+    let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+    let mut detail = AgentProfileConfig::Runner("t3".to_string()).to_detail();
+    detail.thread_name = Some("${{ticket.id}} fix".to_string());
+    config.agent_profiles.insert("fix".to_string(), detail);
+    let req = |thread_name: &str| AgentJobCreateRequest {
+        ticket_id: "TEST-1".to_string(),
+        prompt: "hello".to_string(),
+        agent: Some("fix".to_string()),
+        thread_name: Some(thread_name.to_string()),
+        ..Default::default()
+    };
+    assert_eq!(resolve_profile(&config, &req("${{ticket.id}} merge")).unwrap().thread_name.as_deref(), Some("${{ticket.id}} merge"));
+    assert_eq!(resolve_profile(&config, &req("  ")).unwrap().thread_name.as_deref(), Some("${{ticket.id}} fix"));
+}
+
+/// DEV-619: the thread name fills in the ticket's templates once (a title that holds `${{` stays as written);
+/// unset or empty, it is `<ID> <title>`.
+#[test]
+fn a_t3_threads_title_comes_from_thread_name_or_the_ticket() {
+    let task = crate::api_types::TaskDTO { title: "Fix ${{ticket.id}}".to_string(), ..sample_task() };
+    assert_eq!(t3_thread_title("TEST-1", Some(&task), Some("${{ticket.id}} fix: ${{ticket.title}}")), "TEST-1 fix: Fix ${{ticket.id}}");
+    assert_eq!(t3_thread_title("TEST-1", Some(&task), None), "TEST-1 Fix ${{ticket.id}}");
+    assert_eq!(t3_thread_title("TEST-1", Some(&task), Some("${{ticket.field:missing}}")), "TEST-1 Fix ${{ticket.id}}");
+    assert_eq!(t3_thread_title("TEST-1", None, Some("${{ticket.id}} fix")), "TEST-1");
+}
+
+/// DEV-1079: a merge job that waits for its CI run frees the merge slot,
+/// so the next merge starts and checks at once; after its run it takes
+/// the slot back only while no other merge job holds it, so merges land
+/// one at a time.
+#[test]
+fn a_merge_waiting_on_ci_frees_the_merge_slot_and_lands_after_the_other() {
+    let merge = |id: &str| {
+        let mut state = unit_job_state(id);
+        state.record.is_merge_job = true;
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
+    };
+    let busy = || has_active_merge_job(&JOB_REGISTRY.lock().unwrap());
+
+    merge("dev1079-first");
+    assert!(busy(), "a merge holds the slot while it rebases");
+    free_merge_slot("dev1079-first");
+    assert!(!busy(), "the next merge starts while the first waits on CI");
+    merge("dev1079-second");
+    assert!(!take_merge_slot_back("dev1079-first"), "the second rebases and pushes: the first waits to land");
+    free_merge_slot("dev1079-second");
+    assert!(take_merge_slot_back("dev1079-first"), "both wait on CI: the first takes the slot back");
+    assert!(busy());
+    assert!(!take_merge_slot_back("dev1079-second"), "the first lands or hands off first");
+    JOB_REGISTRY.lock().unwrap().jobs.get_mut("dev1079-first").unwrap().record.status = AgentJobStatus::Completed;
+    assert!(take_merge_slot_back("dev1079-second"));
+}

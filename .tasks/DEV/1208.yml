@@ -1,14 +1,23 @@
 title: 'Refactor 5: workflow roles and a provider registry in config instead of hard-coded merge, review, HelpNeeded and provider names'
-status: HelpNeeded
+status: Todo
 priority: High
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:25:56.267146+00:00
-modified: 2026-12-08T16:28:35.427183+00:00
+modified: 2026-12-08T21:51:00.370471+00:00
+due_date: 2027-01-15
 relationships:
   related:
   - DEV-1174
+  - DEV-1209
+  - DEV-1217
+  - DEV-1212
+  - DEV-1191
+  - DEV-1193
+  - DEV-1205
+  - DEV-1206
+  - DEV-1213
 comments:
 - date: 2026-12-08T16:28:34.772956+00:00
   author: claude
@@ -42,6 +51,19 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-08T21:33:45.758858+00:00
+  author: mallox
+  text: 'Answer: later (Approve, start by 2027-01-15 after the earlier steps) (answered in INBOX-3170)'
+- date: 2026-12-08T21:42:21.418191+00:00
+  author: claude
+  text: |-
+    Approved for later: no code changed now, step 5 waits for the earlier refactor steps.
+
+    - Your answer `later` approves step 5. Start it once steps 1–4 have landed, by 2027-01-15. `proposal` tag removed, due date set to 2027-01-15.
+    - None of steps 1–4 has landed yet (DEV-1191, DEV-1193, DEV-1205, DEV-1206); running steps side by side would conflict.
+    - Set back to `Todo` and assigned to mallox, so no merge follows this turn. Queue it for @fix once the earlier steps are `Done`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3826a883bd0b22df5e58fa9a99b00902722ddb82c9152a3ba37ec2890af594bb
 description: |-
   Step 5 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174): the first step that lets another user swap the owner's pipeline. Waits for the owner's go-ahead (tag proposal).
 
@@ -60,7 +82,6 @@ description: |-
 
   Size: M. Risk: medium (every agent ticket passes these checks; defaults must equal today's behaviour: the automation tests and the owner's `.tasks/DEV/automation.yml` must pass unchanged).
 tags:
-- proposal
 - backend
 - agent
 history:
@@ -75,3 +96,62 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:32:23.774590+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1209"]}'
+- at: 2026-12-08T21:34:26.737141+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T21:41:30.973227+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-08T21:41:42.004031+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3826a883bd0b22df5e58fa9a99b00902722ddb82c9152a3ba37ec2890af594bb
+- at: 2026-12-08T21:41:59.555740+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1217"]}'
+- at: 2026-12-08T21:42:20.865766+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2027-01-15
+  - field: tags
+    old: proposal, backend, agent
+    new: backend, agent
+- at: 2026-12-08T21:42:23.157671+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1212"]}'
+- at: 2026-12-08T21:42:24.233186+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191","DEV-1193","DEV-1205","DEV-1206"]}'
+- at: 2026-12-08T21:43:15.974286+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-08T21:51:00.370471+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1213"]}'

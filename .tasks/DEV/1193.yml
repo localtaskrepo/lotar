@@ -1,14 +1,20 @@
 title: 'Refactor 2: one helper each in lotar-agent for git, process kill, command running, file locks, durations, names, env and state dir'
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:25:18.627800+00:00
-modified: 2026-12-08T16:28:18.768772+00:00
+modified: 2026-12-08T21:50:20.958888+00:00
+due_date: 2026-12-15
 relationships:
   related:
   - DEV-1174
+  - DEV-1209
+  - DEV-1212
+  - DEV-1208
+  - DEV-1191
+  - DEV-1206
 comments:
 - date: 2026-12-08T16:28:18.198379+00:00
   author: claude
@@ -42,6 +48,27 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-08T21:33:41.204539+00:00
+  author: mallox
+  text: |-
+    Answer: later (Approve, start by 2026-12-15 after the earlier steps)
+
+    (answered in INBOX-3167)
+  answer:
+    to: 2026-12-08T16:28:18.198379+00:00
+    choice:
+    - later
+    note: (answered in INBOX-3167)
+- date: 2026-12-08T21:49:45.062422+00:00
+  author: claude
+  text: |-
+    Not started yet: waits for step 1, as your "later" answer says.
+
+    - Step 1 [DEV-1191](https://lotar.pyxzl.net/task/DEV-1191) is InProgress with `@fix` now; it splits `agent_job_service.rs`, which this step edits (git, kill, name helpers), so running both conflicts.
+    - Approved (no `proposal` tag), due 2026-12-15: start once DEV-1191 is merged.
+    - No code changed, no commit.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8943bbaffa72db3a5f2463e7f6a2fb78044ecdb4ce8f815c2c0c0ce52d739183
 description: |-
   Step 2 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 1. Waits for the owner's go-ahead (tag proposal).
 
@@ -59,7 +86,6 @@ description: |-
 
   Size: M. Risk: low-medium (process handling: run the agent and check-lock tests).
 tags:
-- proposal
 - backend
 - agent
 history:
@@ -74,3 +100,65 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:32:23.774067+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1209"]}'
+- at: 2026-12-08T21:33:41.360536+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2026-12-15
+  - field: tags
+    old: proposal, backend, agent
+    new: backend, agent
+- at: 2026-12-08T21:35:27.219473+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T21:42:23.157488+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1212"]}'
+- at: 2026-12-08T21:42:24.232421+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-08T21:49:18.307323+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T21:49:25.080738+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8943bbaffa72db3a5f2463e7f6a2fb78044ecdb4ce8f815c2c0c0ce52d739183
+- at: 2026-12-08T21:49:46.106830+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191"]}'
+- at: 2026-12-08T21:50:08.439745+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-08T21:50:20.958888+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1206"]}'

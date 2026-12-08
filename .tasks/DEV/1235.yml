@@ -1,0 +1,19 @@
+title: t3 runner errors show only Electron's 'Node.js environment variables are disabled' warning and hide the real t3 error
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T21:33:49.261430+00:00
+modified: 2026-12-08T21:33:50.219168+00:00
+description: 'Found (LOCA-1012, 2026-12-08): t3 jobs failed 17:34-20:18 UTC with ''could not read the T3 Code thread ... with `t3 thread show`'' and ''`t3 auth session issue` failed: [ERROR:electron/shell/app/node_main.cc:154] Node.js environment variables are disabled because this process is invoked by other apps.'' That line is a harmless warning Electron prints on every t3 call (ELECTRON_RUN_AS_NODE from the ~/.t3/bin/t3 wrapper, NODE_OPTIONS ignored); the real cause was lost, and triage filed the warning as the cause. `t3_within` in crates/lotar-agent/src/services/t3_thread_api.rs reports only stderr, and the thread-show failure message has no detail at all. Check: run a t3 call that fails (e.g. `t3 auth session issue --scope bogus:scope --json`) through lotar and read the error. Done: lotar drops Electron''s node_main.cc warning lines from t3 errors, falls back to stdout when stderr has nothing else, and ''could not read the T3 Code thread'' says why.'
+tags:
+- health
+custom_fields:
+  finding: infra:t3-error-detail
+history:
+- at: 2026-12-08T21:33:50.219168+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

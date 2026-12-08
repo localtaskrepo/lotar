@@ -1,15 +1,21 @@
 title: 'Refactor 4: lotar add uses TaskService::create_with and FindingService::report instead of its own 450-line create path'
-status: HelpNeeded
+status: Todo
 priority: High
 type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:25:38.816358+00:00
-modified: 2026-12-08T16:28:29.656562+00:00
+modified: 2026-12-08T21:50:48.377876+00:00
+due_date: 2026-12-22
 relationships:
   related:
   - DEV-1174
   - DEV-1171
+  - DEV-1209
+  - DEV-1208
+  - DEV-1191
+  - DEV-1193
+  - DEV-1205
 comments:
 - date: 2026-12-08T16:28:29.062560+00:00
   author: claude
@@ -41,6 +47,27 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-08T21:33:40.668102+00:00
+  author: mallox
+  text: |-
+    Answer: later (Approve, start by 2026-12-22 after the earlier steps)
+
+    (answered in INBOX-3169)
+  answer:
+    to: 2026-12-08T16:28:29.062560+00:00
+    choice:
+    - later
+    note: (answered in INBOX-3169)
+- date: 2026-12-08T21:50:19.395660+00:00
+  author: claude
+  text: |-
+    Not started yet: your answer was "later", after the earlier steps, and they are still open.
+
+    - Earlier steps: [DEV-1191](https://lotar.pyxzl.net/task/DEV-1191) Reviewing, [DEV-1193](https://lotar.pyxzl.net/task/DEV-1193) Todo (due 2026-12-15), [DEV-1205](https://lotar.pyxzl.net/task/DEV-1205) HelpNeeded
+    - Steps run one after another (parallel ones conflict), so this job changed no code
+    - Approved (`proposal` tag already off), due `2026-12-22` stays; back to Todo for mallox, like the other approved-later steps
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9028846f39ff49daccbf2b5489b9186040aee194fcabc76b89430791fe940a1
 description: |-
   Step 4 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead (tag proposal). Prerequisite for DEV-1171 (writes through the instance).
 
@@ -57,7 +84,6 @@ description: |-
 
   Size: L. Risk: medium-high (the most used command; owner and agents file tickets with it all day).
 tags:
-- proposal
 - backend
 history:
 - at: 2026-12-08T16:28:29.496316+00:00
@@ -71,3 +97,55 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:32:23.774399+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1209"]}'
+- at: 2026-12-08T21:33:41.098934+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2026-12-22
+  - field: tags
+    old: proposal, backend
+    new: backend
+- at: 2026-12-08T21:35:26.120188+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T21:42:24.232842+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-08T21:49:55.227353+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T21:50:03.288114+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9028846f39ff49daccbf2b5489b9186040aee194fcabc76b89430791fe940a1
+- at: 2026-12-08T21:50:20.959607+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191","DEV-1193","DEV-1205"]}'
+- at: 2026-12-08T21:50:48.377876+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox

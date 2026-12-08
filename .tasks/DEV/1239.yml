@@ -1,0 +1,31 @@
+title: 'Queue worker error is recorded on every instance folder, also ones their own worker runs: they show stopped'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T22:04:26.606064+00:00
+modified: 2026-12-08T22:04:28.744195+00:00
+relationships:
+  related:
+  - DEV-1074
+  - DEV-1145
+description: |-
+  Found by the DEV-1074 review (2026-12-08).
+
+  - `run_worker_with` (`crates/lotar-agent/src/services/agent_queue_service.rs`, after the worker closure) writes `worker-<hash>.error` for every entry of `folders`, not only the folders it holds (`held`). A folder still run by its own worker (`waiting`, DEV-1145) then shows `stopped` with the instance worker's error in `lotar agent queue`, `GET /api/jobs` and the status feed (`held`), although its worker runs: `queue_state` checks the error file before `is_worker_running`. Its own worker cleared the file only on its first round, so the false state stays until that worker exits.
+  - Fix: record (and clear) the error only for the folders the failed worker held; or have `queue_state` show `stopped` from the error file only when no worker runs that folder.
+  - Check: a test with an instance folder whose own worker runs while the instance worker fails on its config: that folder stays `active`.
+
+  Done when: a failed worker's error shows only on the queues it ran, with a test.
+history:
+- at: 2026-12-08T22:04:28.279980+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1074","DEV-1145"]}'
+- at: 2026-12-08T22:04:28.744195+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

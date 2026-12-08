@@ -213,7 +213,7 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 | Area | Files |
 |------|-------|
 | Runner adapters | `crates/lotar-agent/src/services/agent_runner.rs` (harnessmux sessions and command runner) |
-| Job lifecycle | `crates/lotar-agent/src/services/agent_job_service.rs` |
+| Job lifecycle | `crates/lotar-agent/src/services/agent_job_service.rs` and its modules in `agent_job_service/` (`run.rs`, `session.rs`, `finalize.rs`, `dispatch.rs`) |
 | Job event logs | `crates/lotar-agent/src/services/agent_log_service.rs` |
 | File-backed queue | `crates/lotar-agent/src/services/agent_queue_service.rs` |
 | Automation engine | `crates/lotar-agent/src/services/automation_service.rs`, `crates/lotar-agent/src/services/automation_matching.rs` |

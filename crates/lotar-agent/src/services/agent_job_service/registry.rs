@@ -1,0 +1,291 @@
+//! In-memory job registry: statics, job state and records, pending jobs, cleanup claims.
+
+use super::*;
+
+pub(super) const EVENT_LOG_LIMIT: usize = 200;
+/// How long a runner's descendants may keep its output streams busy after it exits.
+pub(super) const OUTPUT_DRAIN_LIMIT: Duration = Duration::from_secs(5);
+pub(super) const DEFAULT_AGENT_INSTRUCTIONS: &str = include_str!(concat!(env!("LOTAR_DOCS_DIR"), "/help/agent-instructions.md"));
+
+pub(super) static JOB_COUNTER: AtomicU64 = AtomicU64::new(1);
+pub(super) static ORCHESTRATOR_MODE: LazyLock<Mutex<AgentOrchestratorMode>> = LazyLock::new(|| Mutex::new(AgentOrchestratorMode::Standalone));
+pub(super) static JOB_REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
+    Registry(Mutex::new(JobRegistry {
+        jobs: HashMap::new(),
+        active_by_ticket: HashMap::new(),
+        cleaning: HashSet::new(),
+        pending_queue: VecDeque::new(),
+        running_count: 0,
+        max_parallel_jobs: None,
+    }))
+});
+
+/// The job registry. Worktree cleanup holds it through git, so a thread that
+/// holds a task or sprint lock must not wait for it (DEV-643, DEV-815).
+pub(super) struct Registry(pub(super) Mutex<JobRegistry>);
+
+impl Registry {
+    pub(super) fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, JobRegistry>> {
+        crate::storage::safety::check_no_storage_lock("waiting for the job registry");
+        self.0.lock()
+    }
+}
+
+/// Signalled when a `CleanupClaim` ends.
+pub(super) static CLEANUP_FINISHED: Condvar = Condvar::new();
+/// Event log lines queued under `JOB_REGISTRY` in sequence order and written
+/// once it is released, so file I/O never holds up other jobs (DEV-521).
+pub(super) static EVENT_LOG_QUEUE: Mutex<VecDeque<QueuedLogEvent>> = Mutex::new(VecDeque::new());
+/// Held while queued lines are written, so they reach the files in order.
+pub(super) static EVENT_LOG_WRITER: Mutex<()> = Mutex::new(());
+
+pub(super) struct QueuedLogEvent {
+    pub(super) workspace_root: std::path::PathBuf,
+    pub(super) logs_dir: Option<String>,
+    pub(super) job_id: String,
+    pub(super) entry: crate::services::agent_log_service::JobLogEntry,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AgentJobStatus {
+    Queued,
+    Running,
+    Completed,
+    Failed,
+    Cancelled,
+    /// Ended on what every job like it would fail on (commit signing, a full
+    /// disk): the queue pauses and retries it (DEV-604).
+    Paused,
+}
+
+impl AgentJobStatus {
+    pub(super) fn as_str(&self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+            Self::Paused => "paused",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct AgentJobRecord {
+    pub(super) id: String,
+    pub(super) ticket_id: String,
+    pub(super) tasks_dir: std::path::PathBuf,
+    /// Workspace root directory (parent of tasks_dir)
+    pub(super) workspace_root: std::path::PathBuf,
+    /// Optional logs directory from config (agent_logs_dir)
+    pub(super) agent_logs_dir: Option<String>,
+    pub(super) runner: String,
+    pub(super) agent_profile: Option<String>,
+    pub(super) status: AgentJobStatus,
+    pub(super) created_at: String,
+    pub(super) queued_at: Option<String>,
+    pub(super) started_at: Option<String>,
+    pub(super) finished_at: Option<String>,
+    pub(super) exit_code: Option<i32>,
+    pub(super) last_message: Option<String>,
+    pub(super) summary: Option<String>,
+    pub(super) session_id: Option<String>,
+    pub(super) worktree_path: Option<String>,
+    pub(super) worktree_branch: Option<String>,
+    pub(super) model: Option<String>,
+    pub(super) effort: Option<String>,
+    pub(super) usage: Option<crate::api_types::AgentJobUsage>,
+    pub(super) incomplete_token_usage: bool,
+    pub(super) question: Option<crate::api_types::AgentJobQuestion>,
+    pub(super) stalled_since: Option<String>,
+    pub(super) is_merge_job: bool,
+}
+
+/// What a running job's agent runs as.
+pub(super) enum AgentJobRuntime {
+    /// A `command` runner's process.
+    Process(Arc<Mutex<Child>>),
+    /// The harnessmux session of every other runner (DEV-503).
+    Session(harnessmux::Session),
+}
+
+pub(super) struct AgentJobState {
+    pub(super) record: AgentJobRecord,
+    pub(super) events: Vec<AgentJobEvent>,
+    /// Per-job lifetime event counter; survives in-memory event truncation so
+    /// sequences are never reused even after EVENT_LOG_LIMIT trimming.
+    pub(super) next_sequence: u64,
+    pub(super) runtime: Option<AgentJobRuntime>,
+    pub(super) cancellation_finalized: bool,
+    /// The runner reported a failure in its output (an error result, a
+    /// failed turn), so the job fails even if the process exits 0.
+    pub(super) runner_failed: bool,
+    /// The runner's own reports of a failed turn (harnessmux `TurnFailed`,
+    /// with its kind and reset time), apart from the agent's words: a usage
+    /// limit is read only from these, so an agent that talked about a rate
+    /// limit doesn't pause (DEV-584, DEV-711).
+    pub(super) runner_errors: Vec<harnessmux::Failure>,
+    /// A worker thread runs the job; it clears this only after the job's
+    /// end automation, context and worktree cleanup (DEV-322).
+    pub(super) worker_running: bool,
+    /// The main checkout's commit when a merge job started, so its end
+    /// knows which of main's commits the job landed (DEV-411).
+    pub(super) main_head_at_start: Option<String>,
+    /// For a commit retry, when the paused job's first run started: a merge
+    /// job counts check reports since then, not since the retry (DEV-793).
+    pub(super) checks_since: Option<String>,
+    /// The ticket's assignee once the job's start rules ran, so its end
+    /// sees whether the agent handed the ticket back (DEV-516) or something
+    /// moved it on while it ran (DEV-566).
+    pub(super) assignee_at_start: Option<Option<String>>,
+    /// The request that started the job, for its retry after a pause.
+    pub(super) request: Option<AgentJobCreateRequest>,
+    /// The request before a usage fallback moved the job to another
+    /// provider: its retry after a pause takes the profile's usual route
+    /// again, not the fallback's provider (DEV-963).
+    pub(super) unrouted_request: Option<AgentJobCreateRequest>,
+    /// The job goes to its usage fallback no earlier than this: an earlier
+    /// run hit the fallback provider's usage limit (DEV-963).
+    pub(super) fallback_not_before: Option<String>,
+    /// The fallback providers whose limits the job hit, each kept off until
+    /// its reset (DEV-1092).
+    pub(super) fallback_limited: Vec<FallbackLimit>,
+    /// The job log's note when the queue moved the job to its profile's
+    /// usage fallback (DEV-986): set where that is decided, never inferred
+    /// from the provider a request names.
+    pub(super) fallback_note: Option<String>,
+    /// The job only retries a paused job's commit (DEV-604).
+    pub(super) commit_retry: Option<CommitRetry>,
+    /// The status and assignee change of the paused job this one retries.
+    pub(super) carried_outcome: Option<CarriedOutcome>,
+    /// The job retries one paused on a usage limit (DEV-833): a t3 job
+    /// continues that job's thread, however long it was idle.
+    pub(super) after_limit: bool,
+    /// Whether it commits and its provider, which say the pauses that hold
+    /// it ([`job_commits_with`], [`job_provider`]).
+    pub(super) scope: JobScope,
+    /// Quota readings already probed from `agy usage --json` when the session ended,
+    /// reused by `usage_limit_pause` so a paused job probes Antigravity at most once.
+    pub(super) antigravity_usage: Option<Vec<crate::services::provider_usage::UsageReading>>,
+    /// The job handed its ticket back because its work isn't on the Mac
+    /// (DEV-901, DEV-998): it fails, and neither a usage limit nor a queue
+    /// pause runs it again.
+    pub(super) handed_back: bool,
+    /// The queue entry the queue worker started the job from, until the
+    /// runner launches: the entry stays taken in the queue till then, and
+    /// goes back in its place when a usage hold takes the job's provider
+    /// before that (DEV-964).
+    pub(super) queue_entry: Option<AgentQueueEntry>,
+    /// A merge job waits for its CI run (DEV-1079): meanwhile it doesn't
+    /// hold the merge slot, so other merges start and check at once. It
+    /// takes the slot back before it lands or hands off.
+    pub(super) waits_on_ci: bool,
+}
+
+/// Data needed to start a queued job when a slot becomes available
+pub(super) struct PendingJob {
+    pub(super) job_id: String,
+    pub(super) runner_kind: AgentRunnerKind,
+    pub(super) profile: AgentProfileDetail,
+    pub(super) tasks_dir: std::path::PathBuf,
+    pub(super) ticket_id: String,
+    /// Built at create; the start builds them again from the ticket and
+    /// `request` ([`PendingJob::current_prompt`]).
+    pub(super) prompt: JobPrompt,
+    pub(super) user_prompt: String,
+    /// The request text as asked, `${{ticket.title}}` not yet filled.
+    pub(super) request: String,
+    pub(super) agent: Option<String>,
+    pub(super) config: ResolvedConfig,
+    pub(super) is_merge_job: bool,
+    pub(super) scope: JobScope,
+}
+
+impl PendingJob {
+    /// The prompt from the ticket as it is now: a job can wait in the queue
+    /// for hours, and its title, ticket context and comments change meanwhile
+    /// (DEV-870). The job keeps the settings it was queued with. When the
+    /// ticket or instructions can't be read, the prompt built at create.
+    /// Returns the prompt and the request text with the current title.
+    pub(super) fn current_prompt(&self) -> (JobPrompt, String) {
+        let storage = Storage::new(&self.tasks_dir);
+        let inputs = PromptInputs {
+            tasks_dir: &self.tasks_dir,
+            config: &self.config,
+            profile: &self.profile,
+            runner_kind: self.runner_kind,
+            agent: self.agent.as_deref(),
+            job_id: &self.job_id,
+            is_merge_job: self.is_merge_job,
+        };
+        TaskService::get(&storage, &self.ticket_id, None)
+            .and_then(|task| inputs.build(&task, &self.request))
+            .unwrap_or_else(|_| (self.prompt.clone(), self.user_prompt.clone()))
+    }
+}
+
+pub(super) struct JobRegistry {
+    pub(super) jobs: HashMap<String, AgentJobState>,
+    pub(super) active_by_ticket: HashMap<String, String>,
+    /// Tickets whose worktrees a `CleanupClaim` holds.
+    pub(super) cleaning: HashSet<String>,
+    pub(super) pending_queue: VecDeque<PendingJob>,
+    pub(super) running_count: usize,
+    pub(super) max_parallel_jobs: Option<usize>,
+}
+
+pub struct AgentJobService;
+
+/// Worktree cleanup runs git for tens of seconds under load, so it holds
+/// a ticket's worktrees with this claim instead of `JOB_REGISTRY`
+/// (DEV-647): a job for the ticket waits in `start` until it drops, other
+/// jobs go on.
+pub(super) struct CleanupClaim(pub(super) String);
+
+impl CleanupClaim {
+    /// Waits for another cleanup of the ticket to end, then claims it while
+    /// `registry` is held.
+    pub(super) fn take(registry: MutexGuard<'static, JobRegistry>, ticket_id: &str) -> (MutexGuard<'static, JobRegistry>, Self) {
+        let mut registry = wait_for_cleanup(registry, ticket_id);
+        registry.cleaning.insert(ticket_id.to_string());
+        (registry, Self(ticket_id.to_string()))
+    }
+}
+
+impl Drop for CleanupClaim {
+    fn drop(&mut self) {
+        JOB_REGISTRY.lock().unwrap_or_else(PoisonError::into_inner).cleaning.remove(&self.0);
+        CLEANUP_FINISHED.notify_all();
+    }
+}
+
+pub(super) fn wait_for_cleanup(registry: MutexGuard<'static, JobRegistry>, ticket_id: &str) -> MutexGuard<'static, JobRegistry> {
+    CLEANUP_FINISHED.wait_while(registry, |registry| registry.cleaning.contains(ticket_id)).unwrap_or_else(PoisonError::into_inner)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentOrchestratorMode {
+    Standalone,
+    Server,
+    Worker,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobStartMode {
+    RespectLimits,
+    PersistWhenUsageHeld,
+    Immediate,
+}
+
+#[derive(Default)]
+pub(in crate::services) struct QueueRoute {
+    pub scope: JobScope,
+    pub fallback: Option<crate::config::types::AgentUsageFallback>,
+    /// Why the job runs on `fallback`, for its job log (DEV-1085).
+    pub fallback_why: Option<String>,
+    /// The usage fallback entries that can't take the job while its own
+    /// provider is held or full, each with why (DEV-1085).
+    pub skipped: Vec<String>,
+    pub t3_default: Option<crate::services::t3_thread_api::ModelSelection>,
+}

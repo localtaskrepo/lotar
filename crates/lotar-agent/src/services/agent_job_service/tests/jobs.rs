@@ -1,0 +1,1129 @@
+use super::*;
+
+#[test]
+fn worktree_helpers_sanitize_branch_names() {
+    let suffix = sanitize_worktree_token("TEST-1 / scratch");
+    assert_eq!(suffix, "TEST-1---scratch");
+    let branch = build_worktree_branch("agent", &suffix);
+    assert_eq!(branch, "agent/TEST-1---scratch");
+}
+
+#[test]
+fn resolve_worktree_root_defaults_to_parent_dir() {
+    let dir = tempdir().unwrap();
+    let repo_root = dir.path().join("repo");
+    fs::create_dir_all(&repo_root).unwrap();
+    let resolved = resolve_worktree_root(&repo_root, None).unwrap();
+    let display = resolved.to_string_lossy();
+    assert!(display.contains(".lotar-worktrees"));
+}
+
+#[test]
+fn a_worktree_job_may_write_the_git_dir_of_a_checkout_whose_git_is_a_file() {
+    let tmp = tempdir().unwrap();
+    let main = tmp.path().join("main");
+    let git_dir = tmp.path().join("git-data");
+    let init = crate::utils::git::git_command(tmp.path())
+        .args(["init", "--quiet", "--separate-git-dir", &git_dir.to_string_lossy(), &main.to_string_lossy()])
+        .output()
+        .unwrap();
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let tasks_dir = main.join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    let worktree = tmp.path().join("worktree");
+    std::fs::create_dir_all(&worktree).unwrap();
+
+    let dirs = extra_writable_dirs(&worktree, &tasks_dir, false);
+    assert!(dirs.contains(&git_dir.canonicalize().unwrap()), "{dirs:?}");
+}
+
+fn git_ok(dir: &std::path::Path, args: &[&str]) {
+    let output = crate::utils::git::git_command(dir).args(args).output().unwrap();
+    assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+}
+
+/// A repository with `files` tracked files under `files/` and a ticket
+/// worktree on `agent/T-1` that lost all of them.
+fn half_deleted_worktree(files: usize) -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+    let tmp = tempdir().unwrap();
+    let main = tmp.path().join("main");
+    std::fs::create_dir_all(main.join("files")).unwrap();
+    for index in 0..files {
+        std::fs::write(main.join("files").join(format!("{index}.txt")), "kept\n").unwrap();
+    }
+    git_ok(&main, &["init", "--quiet"]);
+    git_ok(&main, &["add", "."]);
+    git_ok(&main, &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "init"]);
+    let worktree = tmp.path().join("wt");
+    git_ok(&main, &["worktree", "add", "--quiet", "-b", "agent/T-1", &worktree.to_string_lossy()]);
+    std::fs::remove_dir_all(worktree.join("files")).unwrap();
+    (tmp, main, worktree)
+}
+
+#[test]
+fn a_reused_worktree_gets_its_mass_deleted_files_back() {
+    let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION + 1);
+    let note = restore_mass_deletion(&main, &worktree).unwrap().unwrap();
+    assert!(note.contains(&format!("Restored {} tracked files", MASS_DELETION + 1)), "{note}");
+    assert!(deleted_files(&worktree).unwrap().is_empty());
+    assert_eq!(std::fs::read_to_string(worktree.join("files").join("7.txt")).unwrap(), "kept\n");
+}
+
+#[test]
+fn a_few_deleted_files_are_left_to_the_agent() {
+    let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION);
+    assert!(restore_mass_deletion(&main, &worktree).unwrap().is_none());
+    assert_eq!(deleted_files(&worktree).unwrap().len(), MASS_DELETION);
+}
+
+#[test]
+fn a_mass_deletion_on_a_branch_with_commits_stops_the_job() {
+    let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION + 1);
+    git_ok(
+        &worktree,
+        &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "work"],
+    );
+    let err = restore_mass_deletion(&main, &worktree).unwrap_err().to_string();
+    assert!(err.contains("has commits beyond main"), "{err}");
+    assert_eq!(deleted_files(&worktree).unwrap().len(), MASS_DELETION + 1);
+}
+
+fn worktree_config() -> ResolvedConfig {
+    let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+    config.agent_worktree.enabled = true;
+    config
+}
+
+#[test]
+fn a_continued_session_gets_its_worktrees_mass_deleted_files_back() {
+    let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION + 1);
+    let context = continued_worktree_context(&main.join(".tasks"), &worktree, &worktree_config()).unwrap();
+    assert!(context.note.unwrap_or_default().contains(&format!("Restored {} tracked files", MASS_DELETION + 1)));
+    assert_eq!(context.worktree_branch.as_deref(), Some("agent/T-1"));
+    assert!(deleted_files(&worktree).unwrap().is_empty());
+}
+
+#[test]
+fn a_continued_session_on_a_branch_with_commits_and_a_mass_deletion_stops_the_job() {
+    let (_tmp, main, worktree) = half_deleted_worktree(MASS_DELETION + 1);
+    git_ok(
+        &worktree,
+        &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "work"],
+    );
+    let Err(err) = continued_worktree_context(&main.join(".tasks"), &worktree, &worktree_config()) else { panic!("the job started") };
+    let err = err.to_string();
+    assert!(err.contains("has commits beyond main"), "{err}");
+    assert_eq!(deleted_files(&worktree).unwrap().len(), MASS_DELETION + 1);
+}
+
+#[test]
+fn context_append_respects_limit() {
+    let dir = tempdir().unwrap();
+    let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+    config.agent_context_enabled = true;
+
+    let mut messages = Vec::new();
+    for idx in 0..30 {
+        messages.push(build_user_message(&format!("msg-{idx}")));
+    }
+    AgentContextService::append_messages(dir.path(), &config, "TEST-1", messages, Some(5)).unwrap();
+
+    let loaded = AgentContextService::load(dir.path(), &config, "TEST-1").unwrap().unwrap();
+    assert_eq!(loaded.messages.len(), 5);
+    assert!(loaded.messages.last().unwrap().content.contains("msg-29"));
+}
+
+#[test]
+fn a_held_job_waits_for_memory_even_with_a_free_slot() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    std::fs::write(
+        crate::utils::paths::global_config_path(&tasks_dir),
+        "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  worktree:\n    enabled: false\n",
+    )
+    .unwrap();
+    Storage::new(&tasks_dir)
+        .add(&crate::storage::task::Task::new(tasks_dir.clone(), "Held job".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+        .unwrap();
+    // SAFETY: test-local override of the queue directory (nextest runs
+    // each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+    crate::services::memory_gate::hold_for_test(&tasks_dir, "macOS reports memory pressure warn");
+
+    // No slot limit: only the hold keeps the job queued, also when the
+    // queue is tried again (DEV-623).
+    let request = AgentJobCreateRequest { prompt: "${{ticket.id}} ${{ticket.title}}: do the thing".to_string(), ..dev56_job_request("AJB-1") };
+    let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
+    assert_eq!(job.status, "queued");
+    process_pending_queue();
+    assert!(AgentJobService::waiting_reason(&job.id).unwrap().starts_with("it waits for memory or CPU: macOS reports memory pressure warn"));
+}
+
+/// DEV-1091: a job in this process's queue whose provider is full and
+/// whose usage fallback entries are all full too says why each entry
+/// doesn't take it, as the shared queue's `waits_for` does.
+#[test]
+fn a_full_providers_wait_reason_names_each_skipped_usage_fallback_entry() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n  provider_gate:\n    max_parallel_jobs: 1\nagents:\n  fix:\n    runner: claude\n    model: opus\n    usage_fallback:\n      - provider: codex\n        model: gpt-6.2-sol\n      - provider: antigravity\n        model: pro\n",
+        )
+        .unwrap();
+    Storage::new(&tasks_dir)
+        .add(&crate::storage::task::Task::new(tasks_dir.clone(), "Full job".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+        .unwrap();
+    // SAFETY: test-local overrides (nextest runs each test in its own
+    // process): the queue directory, normal memory, trusted profiles.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+        std::env::set_var("LOTAR_MEMORY_READING", "normal");
+        std::env::set_var(crate::config::trust::TRUST_ALL_ENV, "1");
+    }
+    // Another repository's jobs fill each provider's one slot.
+    let other = tmp.path().join("other").join(".tasks");
+    std::fs::create_dir_all(&other).unwrap();
+    for (job, ticket, provider) in [("job-claude", "OTH-1", "claude"), ("job-codex", "OTH-2", "codex"), ("job-agy", "OTH-3", "antigravity")] {
+        let record: crate::services::agent_active_jobs::ActiveJob = serde_json::from_value(serde_json::json!({
+            "job_id": job, "ticket_id": ticket, "runner": provider, "provider": provider,
+            "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+        }))
+        .unwrap();
+        crate::services::agent_active_jobs::register(&other, &record);
+    }
+
+    let request = AgentJobCreateRequest { agent: Some("fix".to_string()), runner: None, ..dev56_job_request("AJB-1") };
+    let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
+    assert_eq!(job.status, "queued");
+    process_pending_queue();
+    let full = "has no free slot (1 of agent.provider_gate.max_parallel_jobs 1 running)";
+    assert_eq!(
+            AgentJobService::waiting_reason(&job.id).as_deref(),
+            Some(format!(
+                "it is waiting for a free claude slot (1 of agent.provider_gate.max_parallel_jobs 1 running); usage_fallback skipped codex (gpt-6.2-sol) {full}, antigravity (pro) {full}"
+            ))
+            .as_deref()
+        );
+
+    // Claude held by its usage limit: the same entries, skipped.
+    AgentQueueService::hold_provider(&tasks_dir, "claude", "2099-12-01T17:00:00Z").unwrap();
+    let held = AgentJobService::waiting_reason(&job.id).unwrap();
+    assert!(held.contains("2099-12-01T17:00"), "{held}");
+    assert!(held.ends_with(&format!("; usage_fallback skipped codex (gpt-6.2-sol) {full}, antigravity (pro) {full}")), "{held}");
+}
+
+/// DEV-978 review: a start reads the gates under the slot lock, so a
+/// hold another process records while the start waits for that lock
+/// keeps the job queued.
+#[test]
+fn a_hold_recorded_while_a_start_waits_for_the_slot_lock_keeps_it_queued() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    std::fs::write(
+        crate::utils::paths::global_config_path(&tasks_dir),
+        "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  worktree:\n    enabled: false\n",
+    )
+    .unwrap();
+    Storage::new(&tasks_dir)
+        .add(&crate::storage::task::Task::new(tasks_dir.clone(), "Raced job".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+        .unwrap();
+    // SAFETY: test-local overrides (nextest runs each test in its own
+    // process): the queue directory, and memory reads as normal.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+        std::env::set_var("LOTAR_MEMORY_READING", "normal");
+    }
+    assert!(crate::services::memory_gate::check(&tasks_dir).is_none(), "open before the start");
+
+    // Another start holds the slot lock and records a hold before it lets go.
+    let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+    let holder_dir = tasks_dir.clone();
+    let holder = thread::spawn(move || {
+        let lock = crate::services::agent_active_jobs::lock_mac_slots(&holder_dir).unwrap();
+        locked_tx.send(()).unwrap();
+        thread::sleep(Duration::from_millis(300));
+        crate::services::memory_gate::hold_for_test(&holder_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+        drop(lock);
+    });
+    locked_rx.recv().unwrap();
+    let job = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-1"), &tasks_dir).unwrap();
+    holder.join().unwrap();
+    assert!(job.queued_at.is_some(), "the hold recorded under the lock keeps it in the queue");
+    assert!(AgentJobService::waiting_reason(&job.id).is_some_and(|why| why.starts_with("it waits for memory or CPU")));
+}
+
+/// DEV-978: a job sent to its agent host because a gate held this Mac
+/// doesn't run here when the host's setup fails, slots free or not,
+/// until the gate opens.
+#[test]
+fn a_job_whose_host_setup_failed_waits_for_the_gate_not_only_a_slot() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    let config = crate::utils::paths::global_config_path(&tasks_dir);
+    std::fs::write(&config, "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  worktree:\n    enabled: false\n").unwrap();
+    // SAFETY: test-local override of the queue directory (nextest runs
+    // each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+    crate::services::memory_gate::hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+
+    let why = claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).unwrap();
+    assert!(why.starts_with("waits for memory or CPU on this Mac: load 70.0"), "{why}");
+    assert!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", true).is_some(), "a merge job waits for memory too");
+
+    std::fs::write(&config, "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: false\n  worktree:\n    enabled: false\n").unwrap();
+    assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the gate opened and a slot is free");
+}
+
+/// DEV-978: two jobs whose host setups failed during the same hold, at
+/// a one-slot limit, one in this process and one in another (`lotar
+/// serve` and its queue worker), don't count each other: once the gate
+/// opens, the first claims the slot, and the second runs after it.
+#[cfg(unix)]
+#[test]
+fn two_jobs_back_from_their_host_take_the_one_slot_in_turn() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    let config = crate::utils::paths::global_config_path(&tasks_dir);
+    let gate = |enabled: bool| {
+        format!("default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: {enabled}\n  worktree:\n    enabled: false\n    max_parallel_jobs: 1\n")
+    };
+    std::fs::write(&config, gate(true)).unwrap();
+    // SAFETY: test-local override of the queue directory (nextest runs
+    // each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+    crate::services::memory_gate::hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+    // Both hold their record, as a job back from its host does; the
+    // parent process (the test runner) stands for the other one.
+    let other = std::os::unix::process::parent_id();
+    for (job, ticket, owner) in [("job-1", "AJB-1", std::process::id()), ("job-2", "AJB-2", other)] {
+        let record = crate::services::agent_active_jobs::ActiveJob {
+            job_id: job.to_string(),
+            ticket_id: ticket.to_string(),
+            runner: "command".to_string(),
+            agent: None,
+            owner_pid: owner,
+            owner_started: None,
+            child_pid: 0,
+            started_at: time::now_rfc3339(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: None,
+            unrouted_request: None,
+            fallback_not_before: None,
+            fallback_limited: Vec::new(),
+            host: None,
+            provider: None,
+            starting_since: None,
+        };
+        crate::services::agent_active_jobs::register(&tasks_dir, &record);
+        crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, job, ticket);
+    }
+    assert!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).is_some_and(|why| why.starts_with("waits for memory or CPU")));
+    assert!(claim_mac_slot("job-2", &tasks_dir, "AJB-2", false).is_some_and(|why| why.starts_with("waits for memory or CPU")));
+
+    std::fs::write(&config, gate(false)).unwrap();
+    assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the other process's waiting job holds no slot");
+    let why = claim_mac_slot("job-2", &tasks_dir, "AJB-2", false).unwrap();
+    assert!(why.starts_with("waits for a slot on this Mac"), "{why}");
+
+    crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
+    assert_eq!(claim_mac_slot("job-2", &tasks_dir, "AJB-2", false), None, "the first job ended");
+    assert!(crate::services::agent_active_jobs::mac_waiting(&tasks_dir).is_empty());
+}
+
+/// DEV-1033: five jobs back from their host at a four-slot limit don't
+/// hold each other's slots: four start, the fifth waits for one of them.
+#[test]
+fn five_jobs_back_from_their_host_at_four_slots_start_four() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    let config = crate::utils::paths::global_config_path(&tasks_dir);
+    std::fs::write(&config, "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n    max_parallel_jobs: 4\n").unwrap();
+    // SAFETY: test-local override of the queue directory (nextest runs
+    // each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+    for n in 1..=5 {
+        let (job, ticket) = (format!("job-{n}"), format!("AJB-{n}"));
+        let record = crate::services::agent_active_jobs::ActiveJob {
+            job_id: job.clone(),
+            ticket_id: ticket.clone(),
+            runner: "t3".to_string(),
+            agent: None,
+            owner_pid: std::process::id(),
+            owner_started: None,
+            child_pid: 0,
+            started_at: time::now_rfc3339(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: None,
+            unrouted_request: None,
+            fallback_not_before: None,
+            fallback_limited: Vec::new(),
+            host: None,
+            provider: None,
+            starting_since: None,
+        };
+        crate::services::agent_active_jobs::register(&tasks_dir, &record);
+        crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, &job, &ticket);
+    }
+
+    for n in 1..=4 {
+        assert_eq!(claim_mac_slot(&format!("job-{n}"), &tasks_dir, &format!("AJB-{n}"), false), None, "job-{n} starts");
+    }
+    let why = claim_mac_slot("job-5", &tasks_dir, "AJB-5", false).unwrap();
+    assert!(why.starts_with("waits for a slot on this Mac") && why.contains("4 of"), "{why}");
+
+    crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
+    assert_eq!(claim_mac_slot("job-5", &tasks_dir, "AJB-5", false), None, "a freed slot goes to the fifth");
+    assert!(crate::services::agent_active_jobs::mac_waiting(&tasks_dir).is_empty());
+}
+
+/// DEV-1108: at a provider gate with one free slot, a job back from its
+/// host and a worker in another tasks folder start one job. The claim
+/// waits for the ledger the worker holds while it reserves the slot,
+/// then sees it taken; once that job ends, the claim takes the slot in
+/// the ledger, and the claimed job's end gives it back.
+#[cfg(unix)]
+#[test]
+fn dev1108_two_claimers_in_two_tasks_folders_at_one_provider_slot_start_one_job() {
+    use crate::services::provider_gate::{ProviderSlots, release};
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = |name: &str| {
+        let tasks_dir = tmp.path().join(name).join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            "default:\n  project: AJB\nagent:\n  provider_gate:\n    max_parallel_jobs: 1\n  worktree:\n    enabled: false\n",
+        )
+        .unwrap();
+        tasks_dir
+    };
+    let (here, other) = (folder("here"), folder("other"));
+    // SAFETY: test-local override of the queue directory (nextest runs
+    // each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+    let mut state = unit_job_state("job-1");
+    state.record.ticket_id = "AJB-1".into();
+    state.record.tasks_dir = here.clone();
+    state.scope.provider = "codex".into();
+    JOB_REGISTRY.lock().unwrap().jobs.insert("job-1".into(), state);
+    let record = crate::services::agent_active_jobs::ActiveJob {
+        job_id: "job-1".to_string(),
+        ticket_id: "AJB-1".to_string(),
+        runner: "t3".to_string(),
+        agent: None,
+        owner_pid: std::process::id(),
+        owner_started: None,
+        child_pid: 0,
+        started_at: time::now_rfc3339(),
+        session_id: None,
+        merge: false,
+        assignee_at_start: None,
+        in_setup: false,
+        request: None,
+        unrouted_request: None,
+        fallback_not_before: None,
+        fallback_limited: Vec::new(),
+        host: None,
+        provider: Some("codex".to_string()),
+        starting_since: None,
+    };
+    crate::services::agent_active_jobs::register(&here, &record);
+    crate::services::agent_active_jobs::mark_mac_waiting(&here, "job-1", "AJB-1");
+
+    // The other folder's worker read the gate and holds the ledger until
+    // its reservation is saved.
+    let (admitted, worker_admitted) = std::sync::mpsc::channel();
+    let worker = {
+        let other = other.clone();
+        std::thread::spawn(move || {
+            let mut slots = ProviderSlots::admit(&other, &[]);
+            admitted.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            assert!(slots.reserve(&other, "AJB-2", "codex"), "the worker takes the free slot");
+        })
+    };
+    worker_admitted.recv().unwrap();
+    let why = claim_mac_slot("job-1", &here, "AJB-1", false).unwrap();
+    assert!(why.starts_with("waits for a slot on this Mac") && why.contains("codex"), "{why}");
+    worker.join().unwrap();
+    assert!(crate::services::agent_active_jobs::mac_waiting(&here).contains("job-1"), "it still waits");
+
+    // The worker's job didn't start: its slot goes back, and the claim takes it.
+    release(&other, "AJB-2", None);
+    assert_eq!(claim_mac_slot("job-1", &here, "AJB-1", false), None, "the freed slot goes to the waiting job");
+    // As run_job does once the claim returns.
+    let claimed = jiff::Timestamp::now();
+    let full = || ProviderSlots::read(&other, &[]).wait_reason("codex").is_some();
+    assert!(full(), "the claimed job counts in the other tasks folder");
+    crate::services::agent_active_jobs::unregister(&here, "job-1");
+    assert!(full(), "its slot holds in the ledger until the job gives it back");
+    release(&here, "AJB-1", Some(claimed));
+    assert!(!full(), "the job's end gives its slot back");
+}
+
+/// DEV-978: memory or CPU send a held job to its agent host; a held disk
+/// doesn't, as the hosted job sets up its worktree here first. A merge
+/// job passes the disk gate.
+#[test]
+fn only_memory_or_cpu_send_a_held_job_to_its_host() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    let config = crate::utils::paths::global_config_path(&tasks_dir);
+    let gates = |min_free_gb: u64| {
+        format!(
+            "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  disk_gate:\n    min_free_gb: {min_free_gb}\n  worktree:\n    enabled: true\n"
+        )
+    };
+    std::fs::write(&config, gates(0)).unwrap();
+    // SAFETY: test-local override of the queue directory (nextest runs
+    // each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+    assert!(!host_takes_held(&tasks_dir, false), "nothing holds the Mac");
+    crate::services::memory_gate::hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+    assert!(host_takes_held(&tasks_dir, false));
+
+    std::fs::write(&config, gates(1_000_000)).unwrap();
+    assert!(crate::services::disk_gate::check(&tasks_dir).is_some(), "the disk is held");
+    assert!(!host_takes_held(&tasks_dir, false), "a held disk keeps the job queued");
+    assert!(host_takes_held(&tasks_dir, true), "a merge job passes the disk gate");
+}
+
+/// DEV-978: at a one-slot limit, a normal start and a job back from its
+/// host don't both take the slot. The waiting job holds none, so the
+/// normal start finds it free; the waiting job's claim waits for the
+/// slot lock the start holds until its record is saved, then sees the
+/// slot taken.
+#[cfg(unix)]
+#[test]
+fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    let config = crate::utils::paths::global_config_path(&tasks_dir);
+    std::fs::write(&config, "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n    max_parallel_jobs: 1\n").unwrap();
+    // SAFETY: test-local override of the queue directory (nextest runs
+    // each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+    let record = |job: &str, ticket: &str| crate::services::agent_active_jobs::ActiveJob {
+        job_id: job.to_string(),
+        ticket_id: ticket.to_string(),
+        runner: "command".to_string(),
+        agent: None,
+        owner_pid: std::process::id(),
+        owner_started: None,
+        child_pid: 0,
+        started_at: time::now_rfc3339(),
+        session_id: None,
+        merge: false,
+        assignee_at_start: None,
+        in_setup: true,
+        request: None,
+        unrouted_request: None,
+        fallback_not_before: None,
+        fallback_limited: Vec::new(),
+        host: None,
+        provider: None,
+        starting_since: None,
+    };
+    crate::services::agent_active_jobs::register(&tasks_dir, &record("job-1", "AJB-1"));
+    crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, "job-1", "AJB-1");
+    assert_eq!(
+        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-2", Vec::new()).unwrap(),
+        None,
+        "the waiting job holds no slot"
+    );
+
+    // The normal start checked the slot and holds the lock until its record is saved.
+    let (checked, start_checked) = std::sync::mpsc::channel();
+    let start = {
+        let tasks_dir = tasks_dir.clone();
+        std::thread::spawn(move || {
+            let _lock = crate::services::agent_active_jobs::lock_mac_slots(&tasks_dir).unwrap();
+            checked.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            crate::services::agent_active_jobs::register(&tasks_dir, &record("job-2", "AJB-2"));
+        })
+    };
+    start_checked.recv().unwrap();
+    let why = claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).unwrap();
+    assert!(why.starts_with("waits for a slot on this Mac"), "{why}");
+    start.join().unwrap();
+    assert!(crate::services::agent_active_jobs::mac_waiting(&tasks_dir).contains("job-1"), "it still waits");
+
+    crate::services::agent_active_jobs::unregister(&tasks_dir, "job-2");
+    assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the normal job ended");
+    assert!(
+        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-3", Vec::new()).unwrap().is_some(),
+        "the claimed slot counts"
+    );
+    crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
+}
+
+/// DEV-978: a job launches on the host definition that admitted it, not
+/// its saved config's, nor one a later placement read: a refused
+/// placement of another job under the same host name, with an edited ssh
+/// target, doesn't change it. A job resumed on a host takes the current
+/// config's definition; a host gone from every definition sends the job
+/// the gated way to this Mac.
+#[test]
+fn a_job_launches_with_the_host_definition_that_admitted_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    let config = crate::utils::paths::global_config_path(&tasks_dir);
+    std::fs::write(&config, "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n").unwrap();
+    let saved = crate::config::resolution::config_for_project(&tasks_dir, Some("AJB")).unwrap();
+    assert!(saved.agent_hosts.is_empty());
+    assert_eq!(placed_host("job-1", &tasks_dir, "AJB-1", &saved), None, "a job not placed on a host");
+    let ssh = |placed: Option<(String, Option<crate::config::types::AgentHostConfig>)>| placed.and_then(|(_, host)| host).map(|host| host.ssh);
+
+    // Placed with the definition the placement read.
+    std::fs::write(&config, "default:\n  project: AJB\nagents:\n  fix:\n    runner: t3\n").unwrap();
+    let dyson = |ssh: &str| crate::config::types::AgentHostConfig {
+        ssh: ssh.into(),
+        t3_environment: format!("{ssh}-env"),
+        max_jobs: 1,
+        hours: None,
+        timezone: Some("UTC".into()),
+        wake: None,
+        repos: Vec::new(),
+    };
+    crate::services::agent_hosts::fake_host("fix", "dyson", dyson("dyson"));
+    crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
+    let placement = place_on_host(&tasks_dir, "AJB-1", Some("fix"), &HashMap::new(), false).unwrap().unwrap();
+    assert_eq!(placement.name, "dyson");
+    crate::services::agent_hosts::assign("job-1", placement);
+
+    // The host's ssh target is edited, and another job's placement under
+    // the same name reads it, refused: job-1 holds dyson's one slot.
+    crate::services::agent_hosts::fake_host("fix", "dyson", dyson("dyson2"));
+    let refused = place_on_host(&tasks_dir, "AJB-2", Some("fix"), &HashMap::new(), false).unwrap();
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(ssh(placed_host("job-1", &tasks_dir, "AJB-1", &saved)).as_deref(), Some("dyson"), "job-1 keeps the target that admitted it");
+
+    // Its slot freed, the next job is admitted with the edited target;
+    // job-1 still launches with its own.
+    crate::services::agent_hosts::release("job-1");
+    let placement = place_on_host(&tasks_dir, "AJB-2", Some("fix"), &HashMap::new(), false).unwrap().unwrap();
+    crate::services::agent_hosts::assign("job-2", placement);
+    assert_eq!(ssh(placed_host("job-2", &tasks_dir, "AJB-2", &saved)).as_deref(), Some("dyson2"));
+    crate::services::agent_hosts::release("job-2");
+
+    // Resumed on a host: the current config's definition, else none.
+    // Hosts come from the home config only (DEV-901).
+    let home = tmp.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join(".lotar"), "agent:\n  hosts:\n    dyson:\n      ssh: dyson3\n      t3_environment: dyson3-env\n").unwrap();
+    // SAFETY: nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("HOME", &home);
+        std::env::remove_var("LOTAR_IGNORE_HOME_CONFIG");
+        std::env::remove_var("LOTAR_TEST_MODE");
+        std::env::remove_var("RUST_TEST_THREADS");
+    }
+    std::fs::write(&config, "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n").unwrap();
+    crate::services::agent_hosts::assign_resumed("job-1", "dyson");
+    assert_eq!(ssh(placed_host("job-1", &tasks_dir, "AJB-1", &saved)).as_deref(), Some("dyson3"));
+    crate::services::agent_hosts::assign_resumed("job-1", "gone");
+    assert_eq!(placed_host("job-1", &tasks_dir, "AJB-1", &saved), Some(("gone".to_string(), None)));
+    crate::services::agent_hosts::release("job-1");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_paused_direct_job_only_wakes_its_host_when_it_can_take_the_retry() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (dir, tasks_dir) = dev56_workspace();
+    let queue = dir.path().join("queue");
+    let ssh = dir.path().join("ssh");
+    fs::write(&ssh, "#!/bin/sh\nexit 255\n").unwrap();
+    fs::set_permissions(&ssh, fs::Permissions::from_mode(0o700)).unwrap();
+    let home_config = dir.path().join(".lotar");
+    fs::write(
+            &home_config,
+            "agent:\n  hosts:\n    spare:\n      ssh: spare\n      t3_environment: spare\n      wake: 'true'\nagents:\n  fix:\n    runner: codex\n    host: spare\n",
+        )
+        .unwrap();
+    fs::set_permissions(&home_config, fs::Permissions::from_mode(0o600)).unwrap();
+    // SAFETY: nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("HOME", dir.path());
+        std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux"));
+        std::env::remove_var("RUST_TEST_THREADS");
+        std::env::remove_var("LOTAR_TEST_MODE");
+        std::env::remove_var("LOTAR_IGNORE_HOME_CONFIG");
+        std::env::set_var("LOTAR_SSH", &ssh);
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", &queue);
+        std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        std::env::set_var("LOTAR_AGENT_PAUSE_RETRY_SECONDS", "0");
+    }
+    let request = AgentJobCreateRequest { agent: Some("fix".into()), runner: None, ..dev56_job_request("AJB-1") };
+    let retry = AgentQueueEntry::retry_of(&request, None, None);
+    AgentQueueService::pause(&tasks_dir, PauseReason::Auth, Some("codex"), "login failed", "earlier-job", &retry).unwrap();
+    let (_, profile, name, host) = crate::services::agent_hosts::profile_host(&tasks_dir, "AJB-1", Some("fix")).unwrap();
+    crate::services::agent_hosts::prime_probe_cache(&name, &host, &host_check(&profile).unwrap());
+
+    // The stamp is written synchronously when LoTaR invokes the wake hook.
+    let woke = crate::services::agent_queue_service::queue_dir().join("host-spare.woke");
+    let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
+    assert_eq!(job.status, "queued");
+    let direct_woke = woke.exists();
+    if direct_woke {
+        fs::remove_file(&woke).unwrap();
+    }
+    process_pending_queue();
+    let pending_woke = woke.exists();
+    assert_eq!((direct_woke, pending_woke), (false, false), "the durable retry has priority over the direct and in-process attempts");
+
+    assert!(AgentQueueService::remove(&tasks_dir, "AJB-1").unwrap());
+    let due = AgentQueueService::pauses(&tasks_dir)[0].next_try_at.clone();
+    process_pending_queue();
+    assert!(woke.exists(), "the in-process retry can now wake the host");
+    assert_eq!(AgentQueueService::pauses(&tasks_dir)[0].next_try_at, due, "a host that is still down does not consume the retry");
+    assert_eq!(AgentJobService::cancel_job(&job.id).unwrap().unwrap().status, "cancelled");
+}
+
+/// DEV-870: a job that waited in the pending queue starts with the
+/// ticket as it is then, not as it was when the job was queued.
+#[test]
+fn a_job_from_the_pending_queue_builds_its_prompt_when_it_starts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    std::fs::write(
+        crate::utils::paths::global_config_path(&tasks_dir),
+        "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  worktree:\n    enabled: false\n",
+    )
+    .unwrap();
+    Storage::new(&tasks_dir)
+        .add(&crate::storage::task::Task::new(tasks_dir.clone(), "first".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+        .unwrap();
+    // SAFETY: test-local override of the queue directory (nextest runs
+    // each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+    crate::services::memory_gate::hold_for_test(&tasks_dir, "macOS reports memory pressure warn");
+    let request = AgentJobCreateRequest { prompt: "${{ticket.id}} ${{ticket.title}}: do the thing".to_string(), ..dev56_job_request("AJB-1") };
+    let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
+    assert_eq!(job.status, "queued");
+
+    let file = tasks_dir.join("AJB").join("1.yml");
+    let yaml = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, yaml.replace("title: first", "title: The real title")).unwrap();
+
+    let registry = JOB_REGISTRY.lock().unwrap();
+    let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job.id).unwrap();
+    assert!(pending.prompt.text.contains("- Title: first\n"));
+    assert_eq!(pending.user_prompt, "AJB-1 first: do the thing");
+    let (started, user_prompt) = pending.current_prompt();
+    assert!(started.text.contains("- Title: The real title\n"), "{}", started.text);
+    assert!(started.text.contains("AJB-1 The real title: do the thing"), "{}", started.text);
+    assert!(!started.text.contains("first"), "{}", started.text);
+    assert_eq!(user_prompt, "AJB-1 The real title: do the thing");
+
+    // The ticket can't be read at the start: the prompt built at create.
+    std::fs::remove_file(&file).unwrap();
+    let (fallback, user_prompt) = pending.current_prompt();
+    assert_eq!(fallback.text, pending.prompt.text);
+    assert_eq!(user_prompt, pending.user_prompt);
+}
+
+/// A taken-over merge job whose ticket the agent handed back (DEV-516):
+/// a repository with branch `agent/TKO-1` one commit ahead of main, the
+/// ticket assigned to sam, and the job in the registry as `adopt_orphaned_job`
+/// leaves it. Returns the repository and the tasks directory.
+fn taken_over_merge_job(job_id: &str, assignee_at_start: Option<Option<String>>) -> (tempfile::TempDir, std::path::PathBuf) {
+    let dir = tempdir().unwrap();
+    let repo = dir.path();
+    // SAFETY: test-local override; outcomes and job records stay out of the user's cache.
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", repo.join("queue")) };
+    let git = |args: &[&str]| assert!(git_command(repo).args(args).output().unwrap().status.success(), "git {args:?}");
+    git(&["init", "-q", "-b", "main"]);
+    git(&["config", "user.name", "Agent Tests"]);
+    git(&["config", "user.email", "agent-tests@example.com"]);
+    git(&["config", "commit.gpgsign", "false"]);
+    fs::write(repo.join(".gitignore"), ".tasks/\nqueue/\n").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-qm", "init"]);
+    git(&["checkout", "-q", "-b", "agent/TKO-1"]);
+    fs::write(repo.join("feature.txt"), "feature\n").unwrap();
+    git(&["add", "feature.txt"]);
+    git(&["commit", "-qm", "TKO-1 feature"]);
+    git(&["checkout", "-q", "main"]);
+    let tasks_dir = repo.join(".tasks");
+    fs::create_dir_all(&tasks_dir).unwrap();
+    fs::write(tasks_dir.join("config.yml"), "default:\n  project: TKO\n").unwrap();
+    let mut storage = Storage::new(&tasks_dir);
+    crate::services::task_service::TaskService::create(
+        &mut storage,
+        crate::api_types::TaskCreate {
+            title: "Taken over".to_string(),
+            project: Some("TKO".to_string()),
+            assignee: Some("sam".to_string()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut state = unit_job_state(job_id);
+    state.record.ticket_id = "TKO-1".to_string();
+    state.record.tasks_dir = tasks_dir.clone();
+    state.record.is_merge_job = true;
+    state.record.worktree_branch = Some("agent/TKO-1".to_string());
+    state.assignee_at_start = assignee_at_start;
+    JOB_REGISTRY.lock().unwrap().jobs.insert(job_id.to_string(), state);
+    (dir, tasks_dir)
+}
+
+#[test]
+fn a_taken_over_merge_job_keeps_its_starting_assignee() {
+    let started_unassigned = recorded_assignee(Some(None));
+    assert_eq!(started_unassigned.as_deref(), Some(""));
+    assert_eq!(restored_assignee(started_unassigned), Some(None));
+    assert_eq!(restored_assignee(recorded_assignee(Some(Some("@merge".to_string())))), Some(Some("@merge".to_string())));
+    assert_eq!(restored_assignee(recorded_assignee(None)), None, "a job that is no merge job, or a record from an older lotar");
+}
+
+/// DEV-710: a t3 job whose thread can't be settled says why in its log instead of ending silently.
+#[test]
+fn a_t3_job_that_cannot_settle_its_thread_says_why() {
+    let dir = tempdir().unwrap();
+    let config = ResolvedConfig::from_global(GlobalConfig::default());
+    let notes = |id: &str, session: Option<&str>| {
+        let mut state = unit_job_state(id);
+        state.record.runner = AgentRunnerKind::T3.as_str().to_string();
+        state.record.session_id = session.map(str::to_string);
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
+        settle_t3_thread(id, "TEST-1", dir.path(), &config);
+        let state = JOB_REGISTRY.lock().unwrap().jobs.remove(id).unwrap();
+        state.events.into_iter().filter_map(|event| event.message).collect::<Vec<_>>()
+    };
+    assert_eq!(notes("job-dev710-no-session", None), vec!["The T3 Code thread was not settled: the job has no harnessmux session.".to_string()]);
+    let unreadable = notes("job-dev710-bad-session", Some("bad/name"));
+    assert_eq!(unreadable.len(), 1, "{unreadable:?}");
+    assert!(unreadable[0].starts_with("The T3 Code thread was not settled: session bad/name can't be read: "), "{unreadable:?}");
+}
+
+#[test]
+fn a_taken_over_merge_job_handed_back_directly_stays_unmerged() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-tko-direct", restored_assignee(Some("sam".to_string())));
+    let mut storage = Storage::new(&tasks_dir);
+    crate::services::task_service::TaskService::update(
+        &mut storage,
+        "TKO-1",
+        crate::api_types::TaskUpdate { assignee: Some("reviewer".to_string()), ..Default::default() },
+    )
+    .unwrap();
+    let note = ensure_branch_merged("job-tko-direct", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    assert_eq!(note.as_deref(), Some("The agent handed TKO-1 back (to reviewer): LoTaR leaves agent/TKO-1 unmerged"));
+    assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
+}
+
+#[test]
+fn a_taken_over_merge_job_without_a_starting_assignee_still_sees_a_recorded_handback() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-tko-recorded", None);
+    let outcome = crate::api_types::JobOutcome { job_id: "job-tko-recorded".to_string(), assignee: Some("reviewer".to_string()), ..Default::default() };
+    crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
+    let note = ensure_branch_merged("job-tko-recorded", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    assert_eq!(note.as_deref(), Some("The agent handed TKO-1 back (to reviewer): LoTaR leaves agent/TKO-1 unmerged"));
+    assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
+}
+
+#[test]
+fn a_taken_over_merge_job_that_finished_is_fast_forwarded() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-tko-done", restored_assignee(Some("sam".to_string())));
+    let note = ensure_branch_merged("job-tko-done", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    assert_eq!(note.as_deref(), Some("Fast-forwarded the main checkout to agent/TKO-1"));
+    assert!(dir.path().join("feature.txt").exists());
+}
+
+/// Comment a report with `checks` (command, result) on TKO-1.
+fn report_checks(tasks_dir: &std::path::Path, checks: &[(&str, &str)]) {
+    let report = crate::types::CommentReport {
+        checks: checks
+            .iter()
+            .map(|(command, result)| crate::types::ReportCheck { command: command.to_string(), result: result.to_string(), ..Default::default() })
+            .collect(),
+        ..Default::default()
+    };
+    let context = crate::services::task_service::CommentContext { report: Some(report), ..crate::services::task_service::CommentContext::automation() };
+    crate::services::task_service::TaskService::add_comment_with_context(&mut Storage::new(tasks_dir), "TKO-1", "report", context).unwrap();
+}
+
+fn start_now(job_id: &str) {
+    update_job(job_id, |state| state.record.started_at = Some("2000-01-01T00:00:00Z".to_string()));
+}
+
+/// DEV-793: lotar's merge found smoke failing, the agent's turn ended
+/// while it reran it; lotar didn't land the branch for it.
+#[test]
+fn a_merge_job_whose_check_failed_and_never_passed_stays_unmerged() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-dev793-failed", restored_assignee(Some("sam".to_string())));
+    start_now("job-dev793-failed");
+    report_checks(&tasks_dir, &[("npm run -s lint", "passed"), ("npm run -s smoke", "failed")]);
+    let err = ensure_branch_merged("job-dev793-failed", "TKO-1", &tasks_dir, "agent/", &[]).unwrap_err();
+    assert!(err.contains("no report since the job started names `npm run -s smoke` passed after its latest run"), "{err}");
+    assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
+}
+
+#[test]
+fn a_merge_job_whose_failed_check_passed_later_is_fast_forwarded() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-dev793-passed", restored_assignee(Some("sam".to_string())));
+    start_now("job-dev793-passed");
+    report_checks(&tasks_dir, &[("npm run -s smoke", "failed")]);
+    report_checks(&tasks_dir, &[("npm run -s smoke", "passed")]);
+    let note = ensure_branch_merged("job-dev793-passed", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    assert_eq!(note.as_deref(), Some("Fast-forwarded the main checkout to agent/TKO-1"));
+    assert!(dir.path().join("feature.txt").exists());
+}
+
+#[test]
+fn a_check_that_failed_before_the_job_started_does_not_hold_its_merge() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-dev793-earlier", restored_assignee(Some("sam".to_string())));
+    report_checks(&tasks_dir, &[("npm run -s smoke", "failed")]);
+    update_job("job-dev793-earlier", |state| state.record.started_at = Some("2999-01-01T00:00:00Z".to_string()));
+    ensure_branch_merged("job-dev793-earlier", "TKO-1", &tasks_dir, "agent/", &[]).unwrap();
+    assert!(dir.path().join("feature.txt").exists());
+}
+
+/// DEV-793 review: lotar's merge handed off on a rebase conflict, so
+/// no check ran; the agent's turn ended while it ran them itself.
+#[test]
+fn a_merge_job_whose_configured_checks_never_passed_stays_unmerged() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-dev793-conflict", restored_assignee(Some("sam".to_string())));
+    start_now("job-dev793-conflict");
+    report_checks(&tasks_dir, &[("npm run -s lint", "passed")]);
+    let required = ["npm run -s lint".to_string(), "npm run -s smoke".to_string()];
+    let err = ensure_branch_merged("job-dev793-conflict", "TKO-1", &tasks_dir, "agent/", &required).unwrap_err();
+    assert!(err.contains("no report since the job started names `npm run -s smoke` passed"), "{err}");
+    assert!(!dir.path().join("feature.txt").exists(), "main stays where it was");
+}
+
+#[test]
+fn a_merge_job_whose_configured_checks_passed_is_fast_forwarded() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-dev793-all", restored_assignee(Some("sam".to_string())));
+    start_now("job-dev793-all");
+    report_checks(&tasks_dir, &[(" npm run -s lint ", "passed"), ("npm run -s smoke", "passed")]);
+    let required = ["npm run -s lint".to_string(), "npm run -s smoke".to_string()];
+    ensure_branch_merged("job-dev793-all", "TKO-1", &tasks_dir, "agent/", &required).unwrap();
+    assert!(dir.path().join("feature.txt").exists());
+}
+
+/// A check lotar skipped because the fix comment's report on the
+/// branch's commit names it passed counts as passed.
+#[test]
+fn a_configured_check_passed_on_the_branch_commit_counts() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-dev793-head", restored_assignee(Some("sam".to_string())));
+    let head = rev_parse(dir.path(), "refs/heads/agent/TKO-1").unwrap();
+    let report = crate::types::CommentReport {
+        commits: vec![crate::types::ReportCommit { hash: head[..9].to_string(), ..Default::default() }],
+        checks: vec![crate::types::ReportCheck { command: "npm run -s smoke".to_string(), result: "passed".to_string(), ..Default::default() }],
+        ..Default::default()
+    };
+    let context = crate::services::task_service::CommentContext { report: Some(report), ..crate::services::task_service::CommentContext::automation() };
+    crate::services::task_service::TaskService::add_comment_with_context(&mut Storage::new(&tasks_dir), "TKO-1", "fixed", context).unwrap();
+    update_job("job-dev793-head", |state| state.record.started_at = Some("2999-01-01T00:00:00Z".to_string()));
+    ensure_branch_merged("job-dev793-head", "TKO-1", &tasks_dir, "agent/", &["npm run -s smoke".to_string()]).unwrap();
+    assert!(dir.path().join("feature.txt").exists());
+}
+
+/// DEV-793 review: the gate holds back only lotar's fast-forward; an
+/// agent that landed the work reworked on main itself (DEV-411) still
+/// merged, whether or not it reported the checks.
+#[test]
+fn a_merge_job_that_landed_its_work_reworked_completes_without_check_reports() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-dev793-reworked", restored_assignee(Some("sam".to_string())));
+    start_now("job-dev793-reworked");
+    let repo = dir.path();
+    let start = rev_parse(repo, "HEAD").unwrap();
+    update_job("job-dev793-reworked", |state| state.main_head_at_start = Some(start.clone()));
+    fs::write(repo.join("feature.txt"), "feature, reworked\n").unwrap();
+    let git = |args: &[&str]| assert!(git_command(repo).args(args).status().unwrap().success(), "git {args:?}");
+    git(&["add", "feature.txt"]);
+    git(&["commit", "-qm", "TKO-1 feature, reworked"]);
+    let note = ensure_branch_merged("job-dev793-reworked", "TKO-1", &tasks_dir, "agent/", &["npm run -s smoke".to_string()]).unwrap();
+    let note = note.unwrap_or_default();
+    assert!(note.starts_with("agent/TKO-1 conflicts with the main checkout, but this job landed its work reworked as "), "{note}");
+}
+
+/// DEV-793 review: a commit retry (DEV-604) starts later than the run
+/// that reported the checks; it counts reports since that run.
+#[test]
+fn a_commit_retry_counts_the_checks_its_paused_run_reported() {
+    let (dir, tasks_dir) = taken_over_merge_job("job-dev793-retry", restored_assignee(Some("sam".to_string())));
+    report_checks(&tasks_dir, &[("npm run -s smoke", "passed")]);
+    update_job("job-dev793-retry", |state| {
+        state.record.started_at = Some("2999-01-01T00:00:00Z".to_string());
+        state.checks_since = Some("2000-01-01T00:00:00Z".to_string());
+    });
+    ensure_branch_merged("job-dev793-retry", "TKO-1", &tasks_dir, "agent/", &["npm run -s smoke".to_string()]).unwrap();
+    assert!(dir.path().join("feature.txt").exists());
+}
+
+#[test]
+fn the_merge_hand_off_names_the_checks_lotar_waits_for() {
+    let summary = merge::Summary { text: "lotar's merge needs the merge agent: rebasing conflicts.".to_string(), report: Default::default(), ci_note: None };
+    let settings = crate::config::types::AgentMergeConfig { checks: vec!["npm run -s lint".to_string(), "npm run -s smoke".to_string()], ..Default::default() };
+    let prompt = merge::hand_off_prompt(&summary, &settings);
+    assert!(prompt.contains(r#"`--check "npm run -s lint=passed" --check "npm run -s smoke=passed"`"#), "{prompt}");
+    assert!(prompt.contains("Don't end your turn while a check still runs"), "{prompt}");
+    assert!(!merge::hand_off_prompt(&summary, &Default::default()).contains("--check"));
+    assert!(!prompt.contains("GitHub Actions"), "{prompt}");
+}
+
+/// DEV-1079: a merge agent the merge of a repository with
+/// `agent.merge.ci` hands to reruns the checks on CI, and takes no
+/// share of the machine's check lock for them.
+#[test]
+fn a_ci_merge_hand_off_reruns_the_checks_on_ci_without_the_lock() {
+    let ci = crate::config::types::AgentMergeCiConfig { workflow: "ci.yml".to_string(), ..Default::default() };
+    let summary = merge::Summary {
+        text: "lotar's merge needs the merge agent: the CI run failed.".to_string(),
+        report: Default::default(),
+        ci_note: Some(merge::ci_rerun_note(&ci, "origin", "DEV-7")),
+    };
+    let settings = crate::config::types::AgentMergeConfig { checks: vec!["npm run -s lint".to_string()], ci: Some(ci), ..Default::default() };
+    let prompt = merge::hand_off_prompt(&summary, &settings);
+    for part in [
+        "`git push --force origin HEAD:refs/heads/merge/DEV-7`",
+        "`gh run list --workflow ci.yml --branch merge/DEV-7 --commit <sha>`",
+        "`gh run view <id> --log-failed`",
+        "`git push origin --delete merge/DEV-7`",
+    ] {
+        assert!(prompt.contains(part), "{part} in {prompt}");
+    }
+    assert!(!merge_agent_takes_check_lock(Some(&settings)));
+    assert!(merge_agent_takes_check_lock(Some(&Default::default())));
+    assert!(merge_agent_takes_check_lock(None));
+}
+
+/// DEV-1077: the merge agent's Check lock note has it take the lock
+/// for each check only, through `lotar agent check-lock`.
+#[test]
+fn the_check_lock_note_takes_the_lock_only_while_a_check_runs() {
+    let note = check_lock_note(None, None);
+    assert!(note.contains("lotar agent check-lock -- <check>"), "{note}");
+    assert!(note.contains("all of its cores"), "{note}");
+    assert!(note.contains("never while you read or edit"), "{note}");
+    assert!(!note.contains("until it ends"), "{note}");
+    // DEV-1078: a repository's share of the cores.
+    let note = check_lock_note(Some(4), None);
+    assert!(note.contains("lotar agent check-lock --cores 4 -- <check>"), "{note}");
+    assert!(note.contains(", 4 of its cores for this repository's checks"), "{note}");
+}
+
+/// DEV-1137: a merge agent on an agent host takes the host's lock,
+/// through the lotar on the host's PATH, not the Mac's port or binary.
+#[test]
+fn a_hosted_merge_agents_check_lock_note_names_the_hosts_lock() {
+    let note = check_lock_note(Some(4), Some("dyson"));
+    assert!(note.contains("Merge checks on dyson, the agent host this job runs on, run under dyson's own check lock, not the Mac's (4 of its cores"), "{note}");
+    assert!(note.contains("`lotar agent check-lock --cores 4 -- <check>`, with the lotar on dyson's PATH"), "{note}");
+    assert!(!note.contains("port"), "{note}");
+    if let Some(mac_lotar) = current_lotar_binary() {
+        assert!(!note.contains(&mac_lotar.display().to_string()), "{note}");
+    }
+}
+
+/// DEV-1137: only lotar's own merge with local checks runs them on this
+/// Mac before the agent, wherever the agent then runs.
+#[test]
+fn only_lotars_own_merge_with_local_checks_runs_them_here_first() {
+    use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig};
+    assert!(!lotar_merge_checks_here(None));
+    assert!(!lotar_merge_checks_here(Some(&AgentMergeConfig::default())));
+    let checks = AgentMergeConfig { checks: vec!["npm test".into()], ..Default::default() };
+    assert!(lotar_merge_checks_here(Some(&checks)));
+    let ci = AgentMergeConfig { ci: Some(AgentMergeCiConfig { workflow: "ci.yml".into(), ..Default::default() }), ..checks };
+    assert!(!lotar_merge_checks_here(Some(&ci)));
+}
+
+/// DEV-793 (DEV-780): lotar's own merge logs no branch; a taken-over
+/// merge job falls back to the ticket's, so its end checks the merge.
+#[test]
+fn a_taken_over_merge_job_without_a_logged_branch_uses_the_tickets() {
+    let config = ResolvedConfig::from_global(GlobalConfig::default());
+    assert_eq!(takeover_branch(None, true, "DEV-780", &config).as_deref(), Some("agent/DEV-780"));
+    assert_eq!(takeover_branch(None, false, "DEV-780", &config), None, "other jobs keep working without one");
+}
+
+#[test]
+fn the_job_end_logs_where_the_rules_moved_the_ticket() {
+    let todo = ("Todo".to_string(), Some("claude".to_string()));
+    assert_eq!(ticket_move_note("DEV-1", &todo, &todo), None, "nothing moved, nothing logged");
+    let review = ("Review".to_string(), Some("mallox".to_string()));
+    assert_eq!(ticket_move_note("DEV-1", &todo, &review).as_deref(), Some("DEV-1 is now Review, assigned to mallox"));
+    let unassigned = ("Done".to_string(), None);
+    assert_eq!(ticket_move_note("DEV-1", &todo, &unassigned).as_deref(), Some("DEV-1 is now Done, unassigned"));
+}
+
+#[test]
+fn built_in_instructions_let_the_request_name_who_gets_a_question() {
+    assert!(DEFAULT_AGENT_INSTRUCTIONS.contains("the person your request below names for questions; if it names no one, to its reporter"));
+    assert!(!DEFAULT_AGENT_INSTRUCTIONS.contains("Summarize changes and tests"));
+}
+
+/// DEV-516: a merge job handed back as soon as lint hit a sandbox-blocked sccache, since "a command you need is
+/// refused" read as a blocker. The instructions now retry such a command first, and only a check that fails on
+/// the work stops a merge.
+#[test]
+fn built_in_instructions_retry_a_sandbox_blocked_command_before_a_handback() {
+    let text = DEFAULT_AGENT_INSTRUCTIONS;
+    let sandbox = text.find("## Commands the sandbox blocks").expect("sandbox section");
+    let blockers = text.find("## Clarifications, blockers and feedback").expect("blockers section");
+    assert!(sandbox < blockers, "the retries come before the handback");
+    for phrase in [
+        "`Operation not permitted`",
+        "Rerun the same command with your harness's approval to run it outside the sandbox.",
+        "use the fallback the repository's guidance documents",
+        "Hand the ticket back only when the retries are refused or fail too",
+        "A merge job doesn't land a branch whose checks fail.",
+        "keeps failing, also after the retries under \"Commands the sandbox blocks\"",
+    ] {
+        assert!(text.contains(phrase), "missing: {phrase}");
+    }
+}
+
+/// DEV-620: the built-in instructions were 3.9k characters in every job; they say the same in two thirds.
+#[test]
+fn built_in_instructions_stay_short() {
+    assert!(DEFAULT_AGENT_INSTRUCTIONS.chars().count() <= 2600, "{} characters", DEFAULT_AGENT_INSTRUCTIONS.chars().count());
+}
+
+#[test]
+fn built_in_instructions_ask_for_short_markdown_comments_with_a_report() {
+    assert!(DEFAULT_AGENT_INSTRUCTIONS.contains("short markdown"));
+    assert!(DEFAULT_AGENT_INSTRUCTIONS.contains("-F - <<'EOF'"), "shows how to pass a multi-line comment");
+    for field in ["--commit", "--check", "--next"] {
+        assert!(DEFAULT_AGENT_INSTRUCTIONS.contains(field), "names the report field {field}");
+    }
+}
+
+#[test]
+fn push_event_sequences_start_positive_and_stay_strictly_monotonic() {
+    let mut state = unit_job_state("job-dev108-mono");
+    let started = push_event(&mut state, "agent_job_started", None);
+    let first = push_event(&mut state, "agent_job_progress", Some("identical".into()));
+    let second = push_event(&mut state, "agent_job_progress", Some("identical".into()));
+
+    assert_eq!(started.sequence, 1, "sequences are positive and start at 1");
+    assert!(first.sequence > started.sequence);
+    assert!(second.sequence > first.sequence);
+    // Identical payloads must still carry distinct identities.
+    assert_eq!(first.kind, second.kind);
+    assert_eq!(first.message, second.message);
+    assert_ne!(first.sequence, second.sequence);
+    assert_eq!(state.events.iter().map(|event| event.sequence).collect::<Vec<_>>(), vec![1, 2, 3]);
+}

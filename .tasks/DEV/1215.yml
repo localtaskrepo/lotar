@@ -5,10 +5,11 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:27:05.105496+00:00
-modified: 2026-12-08T16:29:20.081201+00:00
+modified: 2026-12-08T21:41:59.556346+00:00
 relationships:
   related:
   - DEV-1174
+  - DEV-1217
 comments:
 - date: 2026-12-08T16:29:19.376377+00:00
   author: claude
@@ -42,6 +43,12 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-08T21:33:46.274426+00:00
+  author: mallox
+  text: 'Answer: later (Approve, start by 2027-02-15 after the earlier steps) (answered in INBOX-3178)'
+- date: 2026-12-08T21:34:30.563016+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1215: IO error: Storage lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is still busy after 2 seconds; retry after the other writer finishes; mutation was not run'
 description: |-
   Step 12 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 11. Waits for the owner's go-ahead (tag proposal).
 
@@ -74,3 +81,8 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:41:59.556346+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1217"]}'

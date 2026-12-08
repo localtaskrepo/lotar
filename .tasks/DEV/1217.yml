@@ -1,14 +1,22 @@
 title: 'Refactor 14: split the oversized web UI components and load data the same way everywhere'
-status: HelpNeeded
+status: Todo
 priority: Low
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:27:08.240241+00:00
-modified: 2026-12-08T16:29:32.313905+00:00
+modified: 2026-12-08T21:42:33.843894+00:00
+due_date: 2027-02-15
 relationships:
   related:
   - DEV-1174
+  - DEV-1191
+  - DEV-1208
+  - DEV-1209
+  - DEV-1212
+  - DEV-1214
+  - DEV-1215
+  - DEV-1219
 comments:
 - date: 2026-12-08T16:29:31.632788+00:00
   author: claude
@@ -40,6 +48,27 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-08T21:31:44.989663+00:00
+  author: mallox
+  text: |-
+    Answer: later (Approve, start by 2027-02-15 after the earlier steps)
+
+    (answered in INBOX-3180)
+  answer:
+    to: 2026-12-08T16:29:31.632788+00:00
+    choice:
+    - later
+    note: (answered in INBOX-3180)
+- date: 2026-12-08T21:41:58.183375+00:00
+  author: claude
+  text: |-
+    Approved for later: no work started now, waits until the earlier steps land (due 2027-02-15).
+
+    - Answer "later" (INBOX-3180): start after the earlier steps, by 2027-02-15; the `proposal` tag is already removed.
+    - Earlier steps still open: DEV-1191, DEV-1208, DEV-1212, DEV-1214 in progress; DEV-1215 (step 12, which this builds on) and others wait for an answer. Steps run one after another, since parallel ones conflict.
+    - Same handling as DEV-1209 and DEV-1219: back to Todo, assigned to mallox, due date kept.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01f15049ee7bd6ba1f8fcafb8cc42d4555e8e9a011d386043254fdbb5fe5afb7
 description: |-
   Step 14 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time; best after step 12. Waits for the owner's go-ahead (tag proposal).
 
@@ -52,7 +81,6 @@ description: |-
 
   Size: L. Risk: medium (browser checks and screenshots per page, skill ui-review).
 tags:
-- proposal
 - ui
 history:
 - at: 2026-12-08T16:29:32.104123+00:00
@@ -66,3 +94,45 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:31:45.036262+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2027-02-15
+  - field: tags
+    old: proposal, ui
+    new: ui
+- at: 2026-12-08T21:31:58.900492+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T21:41:30.896003+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T21:41:42.563791+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01f15049ee7bd6ba1f8fcafb8cc42d4555e8e9a011d386043254fdbb5fe5afb7
+- at: 2026-12-08T21:41:59.556529+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191","DEV-1208","DEV-1209","DEV-1212","DEV-1214","DEV-1215","DEV-1219"]}'
+- at: 2026-12-08T21:42:33.843894+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox

@@ -1,14 +1,21 @@
 title: 'Refactor 6: generic hooks in lotar-tasks: a work lease and ticket-moved hook instead of agent-named methods and env reads'
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:25:57.798657+00:00
-modified: 2026-12-08T16:28:40.182901+00:00
+modified: 2026-12-08T21:41:59.555889+00:00
+due_date: 2027-01-15
 relationships:
   related:
   - DEV-1174
+  - DEV-1191
+  - DEV-1193
+  - DEV-1205
+  - DEV-1206
+  - DEV-1208
+  - DEV-1217
 comments:
 - date: 2026-12-08T16:28:39.529990+00:00
   author: claude
@@ -40,6 +47,27 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-08T21:31:02.399189+00:00
+  author: mallox
+  text: |-
+    Answer: later (Approve, start by 2027-01-15 after the earlier steps)
+
+    (answered in INBOX-3172)
+  answer:
+    to: 2026-12-08T16:28:39.529990+00:00
+    choice:
+    - later
+    note: (answered in INBOX-3172)
+- date: 2026-12-08T21:32:22.495750+00:00
+  author: claude
+  text: |-
+    Approved for later: no code changed now, this step waits for the earlier refactor steps.
+
+    - Your answer `later` approves step 6. Start it once steps 1–5 have landed, by 2027-01-15. The `proposal` tag is already off and the due date is set.
+    - Nothing has landed yet: steps 1–5 (DEV-1191, DEV-1193, DEV-1205, DEV-1206, DEV-1208) are all `HelpNeeded`. This step builds on step 3 (DEV-1205), and running steps side by side would conflict.
+    - Set back to `Todo` and assigned to mallox, so no merge follows this turn. Queue it for @fix once DEV-1205 and the other earlier steps are `Done`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdc2d3b1932d6cbf19cd2fdfd1af292ab55cea6a77f780eeb73944eff1f5da7e
 description: |-
   Step 6 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 3. Waits for the owner's go-ahead (tag proposal).
 
@@ -55,7 +83,6 @@ description: |-
 
   Size: M. Risk: medium (job-held ticket edits, DEV-1168-style regressions: run the job-lifecycle tests).
 tags:
-- proposal
 - backend
 history:
 - at: 2026-12-08T16:28:39.934692+00:00
@@ -69,3 +96,50 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:31:02.419540+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2027-01-15
+  - field: tags
+    old: proposal, backend
+    new: backend
+- at: 2026-12-08T21:31:08.165163+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T21:32:00.427239+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T21:32:05.054024+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdc2d3b1932d6cbf19cd2fdfd1af292ab55cea6a77f780eeb73944eff1f5da7e
+- at: 2026-12-08T21:32:23.774828+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191","DEV-1193","DEV-1205","DEV-1206","DEV-1208"]}'
+- at: 2026-12-08T21:34:31.170057+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-08T21:41:59.555889+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1217"]}'

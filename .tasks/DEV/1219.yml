@@ -1,15 +1,17 @@
 title: 'Refactor 16: integration test helpers copied into dozens of files move to tests/common'
-status: HelpNeeded
+status: Todo
 priority: Low
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:27:22.821972+00:00
-modified: 2026-12-08T16:29:41.718189+00:00
+modified: 2026-12-08T21:41:59.556707+00:00
+due_date: 2027-02-15
 relationships:
   related:
   - DEV-1174
   - DEV-1173
+  - DEV-1217
 comments:
 - date: 2026-12-08T16:29:41.021608+00:00
   author: claude
@@ -41,6 +43,20 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-08T21:35:23.035926+00:00
+  author: mallox
+  text: |-
+    Answer: later (Approve, start by 2027-02-15 after the earlier steps)
+
+    (answered in INBOX-3182)
+  answer:
+    to: 2026-12-08T16:29:41.021608+00:00
+    choice:
+    - later
+    note: (answered in INBOX-3182)
+- date: 2026-12-08T21:36:10.168288+00:00
+  author: automation
+  text: 'Automation rule ''Comments: the owner''s comment reaches the agent'' told no agent on DEV-1219: IO error: Storage lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is still busy after 2 seconds; retry after the other writer finishes; mutation was not run'
 description: |-
   Step 16 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Coordinate with DEV-1173 (test build time) so it is not done twice. Waits for the owner's go-ahead (tag proposal).
 
@@ -52,7 +68,6 @@ description: |-
 
   Size: S-M. Risk: low.
 tags:
-- proposal
 - backend
 history:
 - at: 2026-12-08T16:29:41.531563+00:00
@@ -66,3 +81,19 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:35:23.069321+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2027-02-15
+  - field: tags
+    old: proposal, backend
+    new: backend
+- at: 2026-12-08T21:41:59.556707+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1217"]}'

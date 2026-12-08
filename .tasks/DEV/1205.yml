@@ -5,11 +5,14 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:25:37.296772+00:00
-modified: 2026-12-08T16:28:25.148956+00:00
+modified: 2026-12-08T21:50:20.959335+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1173
+  - DEV-1209
+  - DEV-1208
+  - DEV-1206
 comments:
 - date: 2026-12-08T16:28:24.572274+00:00
   author: claude
@@ -69,3 +72,18 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:32:23.774238+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1209"]}'
+- at: 2026-12-08T21:42:24.232615+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-08T21:50:20.959335+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1206"]}'

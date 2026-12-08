@@ -1,16 +1,18 @@
 title: 'Queue worker exits silently on an invalid global config; queue shows Worker: active and no job starts'
-status: Todo
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-05T17:47:58.563314+00:00
-modified: 2026-12-08T16:30:06.368710+00:00
+modified: 2026-12-08T22:04:53.235247+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1186
   - DEV-1196
+  - DEV-1030
+  - DEV-1239
 comments:
 - date: 2026-12-05T17:48:03.676330+00:00
   author: claude
@@ -26,6 +28,52 @@ comments:
 - date: 2026-12-08T16:30:06.368710+00:00
   author: claude
   text: 'Queued for @fix (fresh-credits triage, STD-404): a High bug assigned to claude, which no queue runs, so nobody worked it.'
+- date: 2026-12-08T21:43:01.508578+00:00
+  author: claude
+  text: |-
+    Fixed: a worker that can't load its config now says why, and the queue shows `stopped`
+
+    - Reproduced with a scratch `.tasks`: an antigravity profile with `host:` makes `lotar agent worker` exit 1; its exit path then spawned the next worker at once, so `agent queue` said `Worker: active`.
+    - The worker writes the error to `worker-<hash>.error` beside its lock (`agent_queue_service.rs`); the next worker that runs a round removes it.
+    - With the error and entries waiting: `lotar agent queue`, `GET /api/jobs` and the Agents page show `stopped` with `the queue worker stopped: <error>`; each entry's `waits_for` names it; the status feed sets `held` with that reason (`status_feed.rs`).
+    - A failed worker no longer spawns its successor (the respawn loop); an enqueue, `lotar agent queue resume` or `lotar serve` starts the next one.
+    - `lotar config validate` already reported the policy error (`Failed to load resolved configuration: Invalid configuration policy: ...`); the new test now covers it.
+    - Test: `crates/lotar-lib/tests/dev1074_worker_config_error_test.rs`: validate fails, the queue and status feed show the error, the queue stays stopped, and fixing the config plus `resume` runs the job. It fails without the fix.
+    - `dev592...dev1010_a_function_hold_holds_api_jobs_of_its_function_only` failed once under load and passed alone (same as noted in DEV-1030): added to the serial `wall-clock` group in `.config/nextest.toml`.
+    - Docs: `docs/help/agent.md`, `docs/help/serve.md`, `docs/openapi.json`. No guidance change; no durable finding.
+  report:
+    commits:
+    - hash: f77c21fa1
+      what: worker records the error it stopped on; queue, API and status feed show it; no self-respawn after a failure
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev1074 dev592 dev771 dev604 status queue worker
+      result: passed
+      reason: 138 tests, twice; dev1010_a_function_hold failed once under load, passes alone
+    - command: cargo nextest run -p lotar-agent agent_queue_service
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev881 openapi
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-08T22:04:43.635780+00:00
+  author: claude
+  text: |-
+    Review: passed. The worker's error shows in the queue, the Agents page, `GET /api/jobs` and the status feed; `config validate` reports it
+
+    - Read: `git diff main...HEAD` (`f77c21fa1`), the ticket and its comments, related tickets DEV-1186 and DEV-1196, `routes/jobs.rs`, `view/pages/AgentJobs.vue`.
+    - Done when (1): a scratch repro with the built binary, using the ticket's case (antigravity profile with `host: dyson`), gives `Worker: stopped` and `the queue worker stopped: Validation error: Invalid configuration policy: agents.review-gemini.host: ...`. Each entry's `waits_for` names the error, `worker-<hash>.error` sits beside the lock, and no worker respawns. The Agents page shows `Worker stopped` and each entry's `waits_for`.
+    - Done when (2): `lotar config validate` exits 1 with `Failed to load resolved configuration: Invalid configuration policy: ...`.
+    - Done when (3): `dev1074_worker_config_error_test.rs` covers both. Without the fix, its `stopped` and error assertions can't hold on main.
+    - A failed worker no longer respawns itself. After a passing error the queue then waits for the next enqueue, `queue resume` or a `serve` start. Backoff and the `serve` loop calling `ensure_worker` are already in DEV-1186, so this doesn't block.
+    - Reran: `npm ci` ok; `cargo nextest run -p lotar-lib --test integration dev1074` passed; `... dev1074 dev592 dev771 dev604 status queue worker` passed (138); `cargo nextest run -p lotar-agent agent_queue_service` passed (71); `rustfmt --check` on the changed files ok; `cargo clippy -p lotar-agent -p lotar-lib --all-targets` clean.
+    - Minor, filed: [DEV-1239](https://lotar.pyxzl.net/task/DEV-1239). The error is written to every folder of a `serve` instance, so a folder whose own worker still runs also shows `stopped`.
+    - Not a UI change; no stray files; worktree clean.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a5616377818117074559846fe0fea918650e9ee788e0ffcabace535713e1aad
 description: |-
   Found 2026-12-05 by the chief of staff (STD-555). A global agents.yml with `host: dyson` on an antigravity profile (review-gemini) made every `lotar agent worker` exit within a second with `Validation error: Invalid configuration policy: agents.review-gemini.host: only t3, claude and codex profiles run on a host, this one runs antigravity`. The worker is spawned with stderr to /dev/null, so nothing showed it: `lotar agent queue` kept saying `Worker: active` and every entry `starting with the worker's next round` while the servers respawned a worker every few seconds for ~25 minutes; no job started in any tasks folder. `lotar config validate` reported the config as valid at that point (to check: it may not run the policy check).
 
@@ -56,3 +104,51 @@ history:
   - field: assignee
     old: claude
     new: '@fix'
+- at: 2026-12-08T21:32:46.572230+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T21:32:58.832895+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a5616377818117074559846fe0fea918650e9ee788e0ffcabace535713e1aad
+- at: 2026-12-08T21:43:02.190198+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1030"]}'
+- at: 2026-12-08T21:43:25.974613+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T22:04:28.277627+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1239"]}'
+- at: 2026-12-08T22:04:44.284593+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-08T22:04:53.235247+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

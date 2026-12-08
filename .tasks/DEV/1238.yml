@@ -1,0 +1,31 @@
+title: 'Hosted push and fetch to an agent host have no time limit: a hung git on the host blocks set-up and job end'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T21:54:05.317833+00:00
+modified: 2026-12-08T21:54:06.647952+00:00
+relationships:
+  related:
+  - DEV-1197
+description: |-
+  Found by the DEV-1197 review. DEV-1197 bounded every `Ssh::run`, but `Hosted::push`, `fetch` and the side-ref push (`crates/lotar-agent/src/services/agent_job_service/hosted.rs` `push` ~:322, `fetch` ~:333, ~:424) run `git push/fetch` over `core.sshCommand` through the local `git()` helper (~:558) with no limit. ServerAliveInterval ends a dead connection, not a git-receive-pack/upload-pack that hangs on the host, so set-up (before the cancel check) or job end waits on it and keeps the host slot.
+
+  ## Done when
+  - [ ] Push and fetch to a host end within a bound (e.g. `output_within`, sized for a large push) and fail as an unreachable host does.
+  - [ ] A unit test with a fake ssh that `exec sleep 600` covers it and finishes in seconds.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T21:54:06.051655+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1197"]}'
+- at: 2026-12-08T21:54:06.647952+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

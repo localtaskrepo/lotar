@@ -1,11 +1,11 @@
 title: 'Check lock: lotar''s full test runs take all 14 cores, so they wait behind a 2-core holder'
-status: Todo
+status: HelpNeeded
 priority: High
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T10:44:00.561446+00:00
-modified: 2026-12-08T10:44:13.896146+00:00
+modified: 2026-12-08T21:34:52.899794+00:00
 relationships:
   related:
   - DEV-1173
@@ -17,6 +17,35 @@ comments:
 - date: 2026-12-08T10:44:13.896146+00:00
   author: claude
   text: Repro steps not run (they would hold the shared lock). The waits and the whole-budget calls are observed and read from the code.
+- date: 2026-12-08T21:34:01.031828+00:00
+  author: claude
+  text: |-
+    Ready to build; only the share size is open (the ticket leaves it to you).
+
+    - Added "Done when": one setting, `agent.merge.check_cores` in `.tasks/config.yml`, read by `scripts/check-lock.mjs` (Rust runner, UI and smoke suites) and by `lotar agent check-lock` without `--cores`.
+    - The share also caps test parallelism (nextest `--test-threads`, Vitest `maxWorkers`); without that a smaller share would still load all 14 cores and break the lock's point (DEV-784). `wall-clock` groups stay serial.
+    - Trade-off: a smaller share means less waiting but slower lotar runs. 7: two lotar runs fit side by side. 8: room for three 2-core standards runs. 10: lotar runs nearly full speed, two 2-core runs fit beside it.
+    - Merges run on CI now (`agent.merge.ci`), so the setting mostly affects local and agent runs.
+- date: 2026-12-08T21:34:16.570503+00:00
+  author: claude
+  text: |-
+    How many of the 14 cores should lotar's own full test runs take from the check lock? Tests then run with that many threads too.
+
+    Options:
+    - 7: half; two lotar runs fit side by side
+    - 8: leaves 6 for others
+    - 10: near full speed; two 2-core runs fit (recommended)
+  question:
+    options:
+    - key: '7'
+      label: half; two lotar runs fit side by side
+    - key: '8'
+      label: leaves 6 for others
+    - key: '10'
+      label: near full speed; two 2-core runs fit
+    recommended: '10'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa720ed103235d2fa86a0ad27fdf0a2ad20ea020bf94192618c0ac0721337cb66
 description: |-
   Found in DEV-1173 (ranked cut 1). The biggest local cost is waiting for the machine's check lock, not compiling or testing.
 
@@ -42,6 +71,14 @@ description: |-
   Give lotar's own runs a share, for example 8-10 of 14, through one setting the scripts and `agent.merge.check_cores` both read. Keep the `wall-clock` nextest group serial.
   - Risk: medium. The lock exists so that parallel suites don't blow wall-clock budgets (DEV-784). Watch the flaky list after the change.
   - The owner decides the share size.
+
+  ## Done when
+  - [ ] One setting holds lotar's share: `agent.merge.check_cores` in `.tasks/config.yml`, set to the size the owner picks (out of 14).
+  - [ ] `scripts/check-lock.mjs` takes that share by default: the Rust runner (`npm run test:rust`, `test:rust:agent`) and the Vitest global setup of the UI and smoke suites. An explicit `cores` argument wins over the setting; the setting wins over the whole budget. Setting missing or unreadable: the whole budget, as today, and the run goes on.
+  - [ ] A run with a share also caps its parallelism to it: nextest `--test-threads <share>` (unless the caller passes its own `--test-threads`/`-j`, which wins), Vitest `maxWorkers` of the UI and smoke parallel projects. The `wall-clock` nextest group and the smoke `wall-clock` project stay serial.
+  - [ ] `lotar agent check-lock` without `--cores` takes the repository's `agent.merge.check_cores` when the current folder's `.tasks/config.yml` sets it; `--cores` wins; no setting: all cores, as today.
+  - [ ] Repro: with `lotar agent check-lock --cores 2 -- sleep 300` holding, a full lotar run takes the lock at once (covered by a test on a private port, not the shared lock).
+  - [ ] `docs/help/agent.md` and `docs/help/config-reference.md` say the scripts and `lotar agent check-lock` read the setting.
 history:
 - at: 2026-12-08T10:44:01.790401+00:00
   actor: claude
@@ -53,3 +90,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T21:32:37.964590+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T21:32:48.835528+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa720ed103235d2fa86a0ad27fdf0a2ad20ea020bf94192618c0ac0721337cb66
+- at: 2026-12-08T21:33:48.391656+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-08T21:34:52.899794+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

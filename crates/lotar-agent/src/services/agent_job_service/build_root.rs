@@ -1,0 +1,303 @@
+//! Build output outside the worktree: clones, links and sweeps of the build root.
+
+use super::*;
+
+/// More tracked files than this missing from a worktree is a mass deletion
+/// no agent job makes uncommitted: a `git worktree remove` cut off half way
+/// (DEV-1037).
+pub(super) const MASS_DELETION: usize = 100;
+
+/// The tracked files missing from `worktree`'s checkout, deleted or `git
+/// rm`'d but not committed.
+pub(super) fn deleted_files(worktree: &std::path::Path) -> LoTaRResult<Vec<String>> {
+    let listed = git_stdout(worktree, &["diff", "HEAD", "--name-only", "--diff-filter=D", "--no-renames", "-z"])?;
+    Ok(listed.split('\0').filter(|path| !path.is_empty()).map(str::to_string).collect())
+}
+
+/// A reused worktree missing more than `MASS_DELETION` tracked files lost
+/// them to an interrupted removal, not to an agent (DEV-1037). Without
+/// commits of its own beyond the main checkout's branch, the files come back
+/// from the branch; with commits, the job refuses to start, as restoring
+/// could hide a deletion that belongs to them. Returns the note for the job
+/// log.
+pub(super) fn restore_mass_deletion(repo_root: &std::path::Path, worktree: &std::path::Path) -> LoTaRResult<Option<String>> {
+    let deleted = deleted_files(worktree)?;
+    if deleted.len() <= MASS_DELETION {
+        return Ok(None);
+    }
+    let main = git_stdout(repo_root, &["rev-parse", "HEAD"])?;
+    let ahead = git_stdout(worktree, &["rev-list", "--count", &format!("{}..HEAD", main.trim())])?;
+    if ahead.trim() != "0" {
+        return Err(LoTaRError::ValidationError(format!(
+            "{} tracked files are missing from the worktree {}, and its branch has commits beyond main: restore them (git restore --source=HEAD --staged --worktree .) or remove the worktree, then start the job again.",
+            deleted.len(),
+            worktree.display()
+        )));
+    }
+    for chunk in deleted.chunks(MASS_DELETION) {
+        let mut args = vec!["--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--worktree", "--"];
+        args.extend(chunk.iter().map(String::as_str));
+        git_stdout(worktree, &args).map_err(|err| {
+            LoTaRError::ValidationError(format!(
+                "{} tracked files are missing from the worktree {} and LoTaR could not restore them: {err}",
+                deleted.len(),
+                worktree.display()
+            ))
+        })?;
+    }
+    Ok(Some(format!("Restored {} tracked files missing from the worktree {} (an interrupted removal, DEV-1037).", deleted.len(), worktree.display())))
+}
+
+/// The ticket's folder without a worktree in it, left by a removed one,
+/// fails `git worktree add` ("already exists") on every job of the ticket
+/// (DEV-780). One holding nothing but `target/` is build output written
+/// after the removal (a test run's `junit.xml`), so it goes; anything else
+/// in it stays for git to refuse. Returns the note for the job log.
+pub(super) fn clear_leftover_build_output(worktree: &std::path::Path) -> LoTaRResult<Option<String>> {
+    let Ok(entries) = fs::read_dir(worktree) else { return Ok(None) };
+    let names: Vec<_> = entries.flatten().map(|entry| entry.file_name()).collect();
+    if names.len() != 1 || names[0] != "target" || !fs::symlink_metadata(worktree.join("target")).is_ok_and(|meta| meta.is_dir()) {
+        return Ok(None);
+    }
+    fs::remove_dir_all(worktree).map_err(LoTaRError::IoError)?;
+    Ok(Some(format!("Removed the leftover folder {} (only target/, no worktree).", worktree.display())))
+}
+
+/// A new worktree starts from a copy-on-write clone of the ticket's newest
+/// build (DEV-635): `target/` of an earlier worktree of the ticket (its T3
+/// Code threads'), the one built last, else of the main checkout. Only
+/// `clonefile(2)` clones; a full copy would cost the disk the clone saves,
+/// so on failure the job builds cold. With `build_dir`, the build goes there
+/// and `target` links to it (DEV-762): a link, not `CARGO_TARGET_DIR`, as
+/// T3 Code threads don't get the job's environment and scripts name
+/// `target/`. Returns the note for the job log.
+pub(super) fn clone_build_output(
+    repo_root: &std::path::Path,
+    prefix: &str,
+    branch: &str,
+    worktree: &std::path::Path,
+    build_dir: Option<&std::path::Path>,
+) -> String {
+    let build = |dir: &std::path::Path| dir.join("target");
+    let has_build = |dir: &std::path::Path| fs::metadata(build(dir)).is_ok_and(|meta| meta.is_dir());
+    // `target/` itself changes only when an entry is added; cargo rewrites
+    // `.rustc_info.json` and the profile directories on every build.
+    let built_at = |dir: &std::path::Path| {
+        fs::read_dir(build(dir)).into_iter().flatten().flatten().filter_map(|entry| entry.metadata().and_then(|meta| meta.modified()).ok()).max()
+    };
+    let link = build(worktree);
+    if fs::symlink_metadata(&link).is_ok() {
+        return "The new worktree has a target/ already; nothing cloned.".to_string();
+    }
+    let mut note = String::new();
+    // Git ignores a link only by a pattern without the trailing slash.
+    let build_dir = build_dir.filter(|_| {
+        let ignored = git_command(worktree).args(["check-ignore", "--quiet", "target"]).current_dir(worktree).status().is_ok_and(|status| status.success());
+        if !ignored {
+            note = "agent.worktree.build_root needs `target` git-ignored as a link (`/target`, not `target/`); the build stays in the worktree. ".into();
+        }
+        ignored
+    });
+    let to = match build_dir {
+        Some(dir) => {
+            if let Err(err) = link_build_dir(&link, dir) {
+                return format!("Couldn't link target/ to {}: {err}; this job builds cold.", dir.display());
+            }
+            if fs::symlink_metadata(dir).is_ok() {
+                return format!("target/ links to {}, which holds a build already.", dir.display());
+            }
+            dir.to_path_buf()
+        }
+        None => link,
+    };
+    let into = build_dir.map(|dir| format!(" into {}", dir.display())).unwrap_or_default();
+    // A link to the build root always gets its folder, if only an empty one.
+    let cold = |message: String| {
+        if build_dir.is_some() {
+            let _ = fs::create_dir_all(&to);
+        }
+        format!("{note}{message}")
+    };
+    let new = fs::canonicalize(worktree).unwrap_or_else(|_| worktree.to_path_buf());
+    let earlier = agent_worktrees(repo_root, prefix)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|tree| tree.ticket_branch == branch && fs::canonicalize(&tree.path).is_ok_and(|path| path != new) && has_build(&tree.path))
+        .max_by_key(|tree| built_at(&tree.path))
+        .map(|tree| tree.path);
+    let Some(source) = earlier.or_else(|| has_build(repo_root).then(|| repo_root.to_path_buf())) else {
+        return cold("No target/ to clone in an earlier worktree of the ticket or in the main checkout; this job builds cold.".to_string());
+    };
+    // The source's own build root, if it links to one.
+    let from = fs::canonicalize(build(&source)).unwrap_or_else(|_| build(&source));
+    if build_dir.is_some() && !same_volume(&from, to.parent().unwrap_or(&to)) {
+        return cold(format!("{} and the build root are on different volumes, so nothing is cloned; this job builds cold{into}.", from.display()));
+    }
+    match clonefile(&from, &to) {
+        Ok(()) => format!("{note}Cloned target/ from {}{into} (copy-on-write).", source.display()),
+        Err(err) => {
+            let _ = fs::remove_dir_all(&to);
+            cold(format!("Couldn't clone target/ from {}: {err}; this job builds cold.", source.display()))
+        }
+    }
+}
+
+/// `link` (a worktree's `target`) to `dir`, whose parent it makes.
+pub(super) fn link_build_dir(link: &std::path::Path, dir: &std::path::Path) -> std::io::Result<()> {
+    if let Some(parent) = dir.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    symlink_dir(dir, link)
+}
+
+#[cfg(unix)]
+pub(super) fn symlink_dir(dir: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(dir, link)
+}
+
+#[cfg(windows)]
+pub(super) fn symlink_dir(dir: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
+    std::os::windows::fs::symlink_dir(dir, link)
+}
+
+/// Whether both paths are on one file system, as a clone needs.
+#[cfg(unix)]
+pub(super) fn same_volume(a: &std::path::Path, b: &std::path::Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    matches!((fs::metadata(a), fs::metadata(b)), (Ok(a), Ok(b)) if a.dev() == b.dev())
+}
+
+#[cfg(not(unix))]
+pub(super) fn same_volume(_a: &std::path::Path, _b: &std::path::Path) -> bool {
+    false
+}
+
+/// `agent.worktree.build_root` (DEV-762) resolved as `agent.worktree.dir`:
+/// absolute, or relative to the main checkout's parent folder.
+pub(crate) fn resolve_build_root(repo_root: &std::path::Path, configured: Option<&str>) -> LoTaRResult<Option<std::path::PathBuf>> {
+    let Some(raw) = configured.map(str::trim).filter(|raw| !raw.is_empty()) else {
+        return Ok(None);
+    };
+    let path = std::path::Path::new(raw);
+    if path.components().any(|component| matches!(component, std::path::Component::ParentDir)) {
+        return Err(LoTaRError::ValidationError("agent.worktree.build_root cannot contain '..'".to_string()));
+    }
+    Ok(Some(if path.is_absolute() { path.to_path_buf() } else { repo_root.parent().unwrap_or(repo_root).join(path) }))
+}
+
+/// The folder in the build root a worktree's `target` links to (DEV-762):
+/// `<build_root>/<repo>/<worktree folder>`, as `clone_build_output` makes
+/// it. Found from the link, so it holds when the setting changed since.
+pub fn build_root_dir(repo_root: &std::path::Path, worktree: &std::path::Path) -> Option<std::path::PathBuf> {
+    let link = worktree.join("target");
+    if !fs::symlink_metadata(&link).ok()?.file_type().is_symlink() {
+        return None;
+    }
+    let dir = fs::read_link(&link).ok()?;
+    let folder = fs::symlink_metadata(&dir).ok()?;
+    (dir.is_absolute()
+        && folder.is_dir()
+        && dir.file_name() == worktree.file_name()
+        && dir.parent().and_then(std::path::Path::file_name) == repo_root.file_name()
+        && !dir.starts_with(repo_root)
+        && !dir.starts_with(worktree))
+    .then_some(dir)
+}
+
+/// The suffix part of a build root folder `remove_build_output` parked to
+/// delete: `.<worktree folder>.lotar-cleanup-<job>`.
+pub(super) const PARKED_BUILD_MARKER: &str = ".lotar-cleanup-";
+
+/// Delete what a cut-off removal or cleanup left in the repository's build
+/// root folder (DEV-778): parked `.<name>.lotar-cleanup-<job>` folders and
+/// `<name>` folders of worktrees that are gone. It sweeps the folder of
+/// `agent.worktree.build_root` and the one a removed worktree's `target`
+/// linked to (`linked`), when they differ. A folder stays while a worktree
+/// of the repository (the main checkout included) is named after it, links
+/// `target` to it, or is being added (its folder exists in
+/// `agent.worktree.dir` or beside a listed worktree); when git can't list
+/// the worktrees, nothing goes. A failed delete is a warning.
+pub fn sweep_build_root(repo_root: &std::path::Path, config: &ResolvedConfig, linked: Option<&std::path::Path>) {
+    sweep_build_roots(repo_root, std::slice::from_ref(config), linked);
+}
+
+/// [`sweep_build_root`] over several configs (DEV-841: the global one and
+/// each project's): every resolved build root once, and a folder in any
+/// of their `agent.worktree.dir` counts as a worktree being added.
+pub fn sweep_build_roots(repo_root: &std::path::Path, configs: &[ResolvedConfig], linked: Option<&std::path::Path>) {
+    let Some(repo_name) = repo_root.file_name() else {
+        return;
+    };
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    for config in configs {
+        if let Ok(Some(root)) = resolve_build_root(repo_root, config.agent_worktree.build_root.as_deref()) {
+            dirs.push(root.join(repo_name));
+        }
+    }
+    if let Some(dir) = linked.and_then(std::path::Path::parent).filter(|dir| dir.file_name() == Some(repo_name)) {
+        dirs.push(dir.to_path_buf());
+    }
+    let dirs: Vec<_> = dirs.into_iter().filter_map(|dir| fs::canonicalize(dir).ok()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+    if dirs.is_empty() {
+        return;
+    }
+    let Ok(worktrees) = worktree_paths(repo_root) else {
+        return;
+    };
+    let names: std::collections::HashSet<_> = worktrees.iter().filter_map(|path| path.file_name()).collect();
+    let builds: std::collections::HashSet<_> = worktrees.iter().filter_map(|path| fs::canonicalize(path.join("target")).ok()).collect();
+    let worktree_roots: Vec<_> = configs.iter().filter_map(|config| resolve_worktree_root(repo_root, config.agent_worktree.dir.as_deref()).ok()).collect();
+    let places: std::collections::HashSet<_> =
+        worktrees.iter().filter_map(|path| path.parent()).chain(worktree_roots.iter().map(std::path::PathBuf::as_path)).collect();
+    for dir in dirs {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name();
+            if !fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir()) {
+                continue;
+            }
+            let leftover = match name.to_string_lossy().strip_prefix('.') {
+                Some(hidden) => hidden.contains(PARKED_BUILD_MARKER),
+                None => {
+                    !names.contains(name.as_os_str()) && !builds.contains(&path) && !places.iter().any(|place| fs::symlink_metadata(place.join(&name)).is_ok())
+                }
+            };
+            if leftover
+                && let Err(err) = fs::remove_dir_all(&path)
+                && err.kind() != std::io::ErrorKind::NotFound
+            {
+                eprintln!("[lotar][warn] Could not delete the leftover build {}: {err}", path.display());
+            }
+        }
+    }
+}
+
+/// A command (`cargo clean`) deleted the worktree's `target` link instead
+/// of what it points to: empty the build root folder and link it again.
+pub fn relink_build_root_dir(worktree: &std::path::Path, dir: &std::path::Path) -> std::io::Result<()> {
+    let link = worktree.join("target");
+    if fs::symlink_metadata(&link).is_ok() {
+        return Ok(());
+    }
+    fs::remove_dir_all(dir)?;
+    fs::create_dir(dir)?;
+    symlink_dir(dir, &link)
+}
+
+/// Clone a directory tree copy-on-write (APFS); other filesystems fail.
+#[cfg(target_os = "macos")]
+pub(super) fn clonefile(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let from = std::ffi::CString::new(from.as_os_str().as_bytes())?;
+    let to = std::ffi::CString::new(to.as_os_str().as_bytes())?;
+    // SAFETY: both are NUL-terminated paths that outlive the call.
+    if unsafe { libc::clonefile(from.as_ptr(), to.as_ptr(), 0) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) fn clonefile(_from: &std::path::Path, _to: &std::path::Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "clonefile(2) isn't available on this system"))
+}

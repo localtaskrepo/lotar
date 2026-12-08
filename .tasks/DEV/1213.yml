@@ -1,15 +1,20 @@
 title: 'Refactor 10: a runner backend trait; the T3 Code runner moves into its own module behind a cargo feature'
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:26:39.640983+00:00
-modified: 2026-12-08T16:29:09.272650+00:00
+modified: 2026-12-08T21:51:11.465087+00:00
+due_date: 2027-02-15
 relationships:
   related:
   - DEV-1174
   - DEV-1173
+  - DEV-1214
+  - DEV-1191
+  - DEV-1208
+  - DEV-1212
 comments:
 - date: 2026-12-08T16:29:08.171242+00:00
   author: claude
@@ -43,6 +48,27 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-08T21:33:41.703518+00:00
+  author: mallox
+  text: |-
+    Answer: later (Approve, start by 2027-02-15 after the earlier steps)
+
+    (answered in INBOX-3176)
+  answer:
+    to: 2026-12-08T16:29:08.171242+00:00
+    choice:
+    - later
+    note: (answered in INBOX-3176)
+- date: 2026-12-08T21:50:59.612346+00:00
+  author: claude
+  text: |-
+    Approved for later: not started, it waits for steps 1, 5 and 9 (due 2027-02-15).
+
+    - Prerequisites still open: DEV-1191 (step 1) Reviewing, DEV-1208 (step 5) Todo, DEV-1212 (step 9) Todo
+    - Starting now would conflict with them: steps run one after another
+    - Tag `proposal` already removed, due date set; back to Todo for mallox, no code changed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7d4a2197ce470576edca002c55631b8cb6ae057046e8340ab99cca447afecac
 description: |-
   Step 10 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 1, 5, 9. Waits for the owner's go-ahead (tag proposal).
 
@@ -54,7 +80,6 @@ description: |-
 
   Size: L. Risk: high (T3 jobs are the owner's main path: run the T3 job tests and one live T3 job).
 tags:
-- proposal
 - backend
 - agent
 history:
@@ -69,3 +94,50 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:33:42.147342+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2027-02-15
+  - field: tags
+    old: proposal, backend, agent
+    new: backend, agent
+- at: 2026-12-08T21:36:09.469447+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T21:42:25.415687+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214"]}'
+- at: 2026-12-08T21:50:39.251266+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T21:50:45.574642+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7d4a2197ce470576edca002c55631b8cb6ae057046e8340ab99cca447afecac
+- at: 2026-12-08T21:51:00.371087+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191","DEV-1208","DEV-1212"]}'
+- at: 2026-12-08T21:51:11.465087+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox

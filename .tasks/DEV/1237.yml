@@ -1,0 +1,42 @@
+title: 'A session runner''s ACP agent process outlives the lotar worker that started it: 46 orphaned ''antigravity acp'' (ppid 1) on 2026-12-08'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T21:52:52.365687+00:00
+modified: 2026-12-08T21:52:57.110283+00:00
+relationships:
+  related:
+  - DEV-1176
+  - DEV-1188
+  - DEV-1195
+  - DEV-1229
+description: |-
+  Found by the DEV-1229 review. Not reproduced (read from the ticket's evidence and the code).
+
+  ## Found
+  - DEV-1229: of 148 `antigravity acp` processes, 46 had ppid 1: their lotar worker was gone, the agent ran on.
+  - DEV-1176 ends the agent's process when a start times out (dropping the start in the worker), DEV-1195 on stall or cancel: both need the worker alive. A worker that exits or is killed (upgrade, crash, launchd restart) leaves its harnessmux ACP agents running.
+  - DEV-1188 covers the same for `command` runners (wrapper watches its parent, recovery kills the recorded group), not the session runner's in-process agents.
+
+  ## Check
+  - Start an Antigravity (or any ACP) session job, `kill -9` its worker: `pgrep -f 'acp'` still finds the agent with ppid 1.
+
+  ## Done when
+  - [ ] An ACP agent a session job started ends when the worker that owns it dies, or the next worker/serve recovery ends it (pid + start time match, as DEV-1188 does).
+  - [ ] A test covers the worker-death case.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T21:52:55.603177+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1176","DEV-1188","DEV-1195","DEV-1229"]}'
+- at: 2026-12-08T21:52:57.110283+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

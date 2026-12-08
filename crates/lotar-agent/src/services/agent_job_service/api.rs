@@ -1,0 +1,1006 @@
+//! The `AgentJobService` facade: start, list, cancel, answer and recover jobs.
+
+use super::*;
+
+impl AgentJobService {
+    pub fn set_orchestrator_mode(mode: AgentOrchestratorMode) {
+        if let Ok(mut guard) = ORCHESTRATOR_MODE.lock() {
+            *guard = mode;
+        }
+    }
+
+    pub fn orchestrator_mode() -> AgentOrchestratorMode {
+        ORCHESTRATOR_MODE.lock().map(|guard| *guard).unwrap_or(AgentOrchestratorMode::Standalone)
+    }
+
+    pub fn start_job(req: AgentJobCreateRequest, resolver: &TasksDirectoryResolver) -> LoTaRResult<AgentJob> {
+        Self::start_job_with_tasks_dir(req, &resolver.path)
+    }
+
+    pub fn start_api_job(req: AgentJobCreateRequest, resolver: &TasksDirectoryResolver) -> LoTaRResult<AgentJob> {
+        Self::start_job_with_tasks_dir_mode(req, &resolver.path, JobStartMode::PersistWhenUsageHeld)
+    }
+
+    pub fn start_job_with_tasks_dir(req: AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<AgentJob> {
+        Self::start_job_with_tasks_dir_mode(req, tasks_dir, JobStartMode::RespectLimits)
+    }
+
+    /// Check what [`Self::start_job`] would reject (ticket id, profile or
+    /// runner, existing task) without starting anything. Used before a job
+    /// is handed to the detached queue worker, which cannot report errors
+    /// back to the command that queued it (DEV-257).
+    pub fn preflight(req: &AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<()> {
+        let ticket_id = req.ticket_id.trim().to_string();
+        if ticket_id.is_empty() {
+            return Err(LoTaRError::ValidationError("Ticket id is required".to_string()));
+        }
+        if req.prompt.trim().is_empty() {
+            return Err(LoTaRError::ValidationError("Prompt cannot be empty".to_string()));
+        }
+        let ticket_id = match crate::storage::moves::follow(tasks_dir, &ticket_id) {
+            Ok(Some(current)) => current,
+            _ => ticket_id,
+        };
+        let parsed_ticket =
+            crate::storage::TaskId::parse(&ticket_id).map_err(|err| LoTaRError::ValidationError(format!("Invalid ticket id '{ticket_id}': {err}")))?;
+        let config =
+            crate::config::resolution::config_for_project(tasks_dir, Some(&parsed_ticket.project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+        let profile = resolve_profile(&config, req)?;
+        ensure_profile_trusted(tasks_dir, req)?;
+        profile.runner.parse::<AgentRunnerKind>().map_err(|_| {
+            LoTaRError::ValidationError(format!("Unsupported runner '{}'. Expected {}", profile.runner, crate::config::operations::AGENT_RUNNERS.join(", ")))
+        })?;
+        let storage = Storage::new(tasks_dir);
+        let task = TaskService::get(&storage, &parsed_ticket.canonical(), None)?;
+        if let Some(message) = epic_refuses_job(&task) {
+            return Err(LoTaRError::ValidationError(message));
+        }
+        Ok(())
+    }
+
+    pub fn start_job_with_tasks_dir_mode(req: AgentJobCreateRequest, tasks_dir: &std::path::Path, mode: JobStartMode) -> LoTaRResult<AgentJob> {
+        Self::start_job_inner(req, tasks_dir, mode, None)
+    }
+
+    /// Start a job the queue worker took from the queue: right away, and
+    /// with `commit_retry` only the commit a paused job couldn't make
+    /// (DEV-604).
+    /// A paused job's retry also gets the status and assignee change that
+    /// job recorded; `after_limit` when it retries a job paused on a usage
+    /// limit. `queued_at` is when its queue entry was queued.
+    pub(crate) fn start_queued_job(req: AgentJobCreateRequest, tasks_dir: &std::path::Path, entry: AgentQueueEntry) -> LoTaRResult<AgentJob> {
+        Self::start_job_inner(req, tasks_dir, JobStartMode::Immediate, Some(entry))
+    }
+
+    /// The provider and signing scope at dispatch. A job whose profile
+    /// can't be read commits, on the run's provider or runner.
+    /// `not_before` is the usage-limit reset the queue entry waits for: a
+    /// `t3` entry keeps its route then (T3 Code resumes its thread at the
+    /// reset, DEV-833); a headless one may move to its fallback (DEV-986).
+    /// `slots`: the provider slots a job whose own provider is full moves
+    /// to a fallback with a free one by (DEV-1085). `kept_off`: the fallback
+    /// providers whose usage limits the job hit (DEV-1092).
+    pub(in crate::services) fn queue_route(
+        tasks_dir: &std::path::Path,
+        req: &AgentJobCreateRequest,
+        pauses: &[QueuePause],
+        allow_fallback: bool,
+        kept_off: FallbackKeptOff<'_>,
+        not_before: Option<&str>,
+        slots: Option<&crate::services::provider_gate::ProviderSlots>,
+    ) -> QueueRoute {
+        let project = crate::storage::TaskId::parse(req.ticket_id.trim()).ok().map(|id| id.project);
+        let config = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok();
+        let resolved = config.as_ref().and_then(|config| Some((config, resolve_profile(config, req).ok()?)));
+        let Some((config, mut profile)) = resolved else {
+            let provider = non_blank(req.provider.as_deref()).or_else(|| non_blank(req.runner.as_deref())).unwrap_or_default();
+            let function = crate::services::agent_queue_service::quota_function_of(req.quota_function.as_deref());
+            return QueueRoute { scope: JobScope { commits: true, provider: canonical_provider(&provider).to_string(), function }, ..QueueRoute::default() };
+        };
+        let gate_limited = config.agent_provider_gate.max_parallel_jobs > 0;
+        let t3_default = if ensure_profile_trusted(tasks_dir, req).is_ok() { t3_default_for_holds(tasks_dir, &profile, pauses, gate_limited) } else { None };
+        if let Some(selection) = &t3_default {
+            selection.apply(&mut profile);
+        }
+        let commits = profile.runner.parse::<AgentRunnerKind>().is_err() || job_commits_with(config, &profile);
+        let scope = JobScope { commits, provider: job_provider(&profile), function: job_function(Some(req), &profile) };
+        let resumes_thread = not_before.is_some() && headless_runner(&profile.runner).is_none();
+        let own_wait = not_before.and_then(|at| time::parse_rfc3339(at).ok()).filter(|at| *at > Timestamp::now());
+        let choice = if allow_fallback && !resumes_thread {
+            provider_fallback(tasks_dir, req, &profile, &scope, pauses, FallbackWaits { own_wait, kept_off }, slots)
+        } else {
+            FallbackChoice::default()
+        };
+        let scope = match &choice.entry {
+            Some(fallback) => JobScope { provider: fallback_provider(&profile, fallback), ..scope },
+            None => scope,
+        };
+        QueueRoute { scope, fallback: choice.entry, fallback_why: choice.why, skipped: choice.skipped, t3_default }
+    }
+
+    pub(crate) fn apply_fallback_request(req: &mut AgentJobCreateRequest, fallback: &crate::config::types::AgentUsageFallback) {
+        req.provider = Some(fallback.provider.clone());
+        req.model = Some(fallback.model.clone());
+        req.session = Some(crate::config::types::AgentSession::Fresh);
+    }
+
+    pub(super) fn start_job_inner(
+        req: AgentJobCreateRequest,
+        tasks_dir: &std::path::Path,
+        mode: JobStartMode,
+        queued: Option<AgentQueueEntry>,
+    ) -> LoTaRResult<AgentJob> {
+        let ticket_id = req.ticket_id.trim().to_string();
+        if ticket_id.is_empty() {
+            return Err(LoTaRError::ValidationError("Ticket id is required".to_string()));
+        }
+        // A job started on an old ID of a moved task works on the task it
+        // became, under its current ID (DEV-183).
+        let ticket_id = match crate::storage::moves::follow(tasks_dir, &ticket_id) {
+            Ok(Some(current)) => current,
+            _ => ticket_id,
+        };
+
+        let parsed_ticket =
+            crate::storage::TaskId::parse(&ticket_id).map_err(|err| LoTaRError::ValidationError(format!("Invalid ticket id '{ticket_id}': {err}")))?;
+        let project_prefix = parsed_ticket.project.clone();
+        // Canonicalize ONCE at this creation boundary: the registry key, the
+        // persisted record, the pending queue entry, the spawned runner env,
+        // and every active-job lookup then share one identity, so a job
+        // started through a padded alias (TP-001) locks the canonical ticket
+        // (TP-1) and duplicate alias jobs cannot be registered.
+        let ticket_id = parsed_ticket.canonical();
+        let config = crate::config::resolution::config_for_project(tasks_dir, Some(&project_prefix)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+
+        let mut profile = resolve_profile(&config, &req)?;
+        ensure_profile_trusted(tasks_dir, &req)?;
+        // The job's quota function goes with its request to its retries
+        // (DEV-1010): a queued entry's as it was classified, else the
+        // profile's.
+        let req = AgentJobCreateRequest { quota_function: job_function(Some(&req), &profile), ..req };
+        let respect_limits = mode != JobStartMode::Immediate;
+        let pauses = if respect_limits { AgentQueueService::pauses(tasks_dir) } else { Vec::new() };
+        let gate_limited = respect_limits && config.agent_provider_gate.max_parallel_jobs > 0;
+        let t3_default =
+            queued.as_ref().and_then(|entry| entry.t3_default.clone()).or_else(|| t3_default_for_holds(tasks_dir, &profile, &pauses, gate_limited));
+        if let Some(selection) = &t3_default {
+            selection.apply(&mut profile);
+        }
+        let runner_kind = profile.runner.parse::<AgentRunnerKind>().map_err(|_| {
+            LoTaRError::ValidationError(format!("Unsupported runner '{}'. Expected {}", profile.runner, crate::config::operations::AGENT_RUNNERS.join(", ")))
+        })?;
+
+        let storage = Storage::new(tasks_dir);
+        let task = TaskService::get(&storage, &ticket_id, None)?;
+        // Refuse root ambiguity and cross-root tickets BEFORE any spawn, log,
+        // or registry side effect: a job runs with this tasks_dir and must
+        // not mutate (or write logs about) a task stored in another root.
+        match crate::storage::identity::resolve(tasks_dir, &ticket_id) {
+            Ok(location) if !location.is_in_root(tasks_dir) => {
+                return Err(LoTaRError::ValidationError(format!(
+                    "Ticket '{}' is stored in workspace tasks root {} and cannot be managed from {}; run the command inside that workspace",
+                    ticket_id,
+                    location.root.display(),
+                    tasks_dir.display()
+                )));
+            }
+            Ok(_) => {}
+            Err(err) => {
+                return Err(LoTaRError::ValidationError(format!("Ticket '{ticket_id}' could not be uniquely resolved in this workspace: {err}")));
+            }
+        }
+        let is_merge_job = is_merge_job_candidate(&task, req.agent.as_deref());
+        if let Some(message) = review_blocks_merge(&task, req.agent.as_deref()) {
+            return Err(LoTaRError::ValidationError(message));
+        }
+        // A commit-only retry still commits the work a job left (DEV-604).
+        if queued.as_ref().is_none_or(|entry| entry.commit_retry.is_none())
+            && let Some(message) = epic_refuses_job(&task)
+        {
+            return Err(LoTaRError::ValidationError(message));
+        }
+
+        if is_merge_job && !config.agent_worktree.enabled {
+            return Err(LoTaRError::ValidationError("Merge agent jobs require agent.worktree.enabled=true so merges run on isolated branches.".to_string()));
+        }
+
+        let request = req.prompt.trim();
+        if ticket_prompt(&task, request).is_empty() {
+            return Err(LoTaRError::ValidationError("Prompt cannot be empty".to_string()));
+        }
+        let job_id = queued.as_ref().and_then(|entry| entry.job_id.clone()).unwrap_or_else(make_job_id);
+        let queued_from = queued.as_ref().map(|entry| entry.queued_at.clone());
+        let created_at = queued.as_ref().filter(|entry| entry.job_id.is_some()).map_or_else(time::now_rfc3339, |entry| entry.queued_at.clone());
+        let after_limit = queued.as_ref().is_some_and(|entry| entry.not_before.is_some());
+        let unrouted_request = queued.as_ref().and_then(AgentQueueEntry::unrouted_request);
+        let fallback_not_before = queued.as_ref().and_then(|entry| entry.fallback_not_before.clone());
+        let fallback_limited = queued.as_ref().map(|entry| entry.fallback_limited.clone()).unwrap_or_default();
+        let fallback_note = queued.as_ref().and_then(|entry| {
+            let fallback = entry.fallback.as_ref()?;
+            let why = match &entry.fallback_why {
+                Some(why) => why.clone(),
+                None => format!("{} is held", job_provider(&resolve_profile(&config, &entry.request()).ok()?)),
+            };
+            Some(usage_fallback_note(req.agent.as_deref(), fallback, &why))
+        });
+        let queue_entry = queued.clone();
+        let (commit_retry, carried_outcome) = queued.map(|entry| (entry.commit_retry, entry.carried_outcome)).unwrap_or_default();
+        let inputs = PromptInputs { tasks_dir, config: &config, profile: &profile, runner_kind, agent: req.agent.as_deref(), job_id: &job_id, is_merge_job };
+        let (prompt, user_prompt) = inputs.build(&task, request)?;
+
+        let tasks_dir_buf = tasks_dir.to_path_buf();
+        let (job_model, job_effort) = (profile.model.clone(), profile.effort.clone());
+        let scope = JobScope { commits: job_commits_with(&config, &profile), provider: job_provider(&profile), function: req.quota_function.clone() };
+        // A paused queue holds the job back until it resumes or the job takes
+        // its due try (DEV-604). A job the queue worker starts took it there.
+        let held = pauses.iter().any(|pause| pause.holds(&scope));
+
+        let has_active_job = |registry: &JobRegistry| {
+            registry.active_by_ticket.contains_key(&ticket_id) || crate::services::agent_active_jobs::for_ticket_elsewhere(tasks_dir, &ticket_id).is_some()
+        };
+        let active_job_error = || LoTaRError::ValidationError(format!("Ticket '{}' already has an active job", ticket_id));
+        // Before T3 Code is asked: a queue entry waiting for the ticket's
+        // running job retries every few hundred milliseconds (DEV-599).
+        if has_active_job(&*JOB_REGISTRY.lock().map_err(|_| LoTaRError::ValidationError("Job registry unavailable".to_string()))?) {
+            return Err(active_job_error());
+        }
+        if let Some(hold) = running_t3_thread(tasks_dir, &ticket_id) {
+            return Err(LoTaRError::ValidationError(format!("Ticket '{ticket_id}' already has an active job: {}", hold.describe())));
+        }
+
+        if mode == JobStartMode::PersistWhenUsageHeld
+            && let Some(pause) = pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope))
+        {
+            let req = AgentJobCreateRequest { ticket_id: ticket_id.clone(), ..req };
+            if !AgentQueueService::enqueue_job(tasks_dir, &req, &job_id, &created_at)? {
+                return Err(active_job_error());
+            }
+            return Ok(queued_job(job_id, req, profile, created_at, Some(pause.waits_for_scope(&scope))));
+        }
+
+        // From the slot check until the job's record is saved, no other
+        // start takes this Mac's slots, in any process (DEV-978). The queue
+        // worker holds it already for the entries it took.
+        let slots_lock = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir);
+        // Short of memory or CPU (DEV-623, DEV-978) or of disk (DEV-837):
+        // the job waits as queued. Short of memory or CPU only, its
+        // profile's agent host may take it. Read under the slot lock, so a
+        // hold another process records meanwhile counts.
+        let mut memory_hold = respect_limits && mac_held(tasks_dir, is_merge_job);
+        // A merge that would wait for the machine's check lock waits as
+        // queued, holding no slot (DEV-1076). One placed on an agent host
+        // below takes the host's lock instead, unless lotar's own merge
+        // runs checks here first (DEV-1137).
+        let merge_lock_gated = respect_limits && is_merge_job && Self::merge_takes_check_lock(tasks_dir, &ticket_id);
+        let checks_here_first = merge_lock_gated && Self::merge_checks_here_first(tasks_dir, &ticket_id);
+        let should_queue: bool;
+        let queued_at: Option<String>;
+        let mut setup = None;
+        {
+            let registry = JOB_REGISTRY.lock().map_err(|_| LoTaRError::ValidationError("Job registry unavailable".to_string()))?;
+            let mut registry = wait_for_cleanup(registry, &ticket_id);
+
+            if has_active_job(&registry) {
+                return Err(active_job_error());
+            }
+
+            // The limits are the queue worker's, counting every process's jobs (DEV-646).
+            // The Mac first; when it is full, the profile's agent host (DEV-901).
+            // The provider's slot under the machine's ledger, held to the
+            // end of this block: the other tasks folders count it (DEV-987).
+            let mut provider_slots = respect_limits.then(|| crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &own_providers(&registry)));
+            let slot_wait = match mode {
+                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld
+                    if !held
+                        && memory_hold
+                        && host_takes_held(tasks_dir, is_merge_job)
+                        && host_while_held(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id) =>
+                {
+                    memory_hold = false;
+                    None
+                }
+                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld if !held => {
+                    // A provider full on the Mac leaves the profile's agent
+                    // host, whose jobs count against its `max_jobs` (DEV-1101).
+                    match provider_slots.as_ref().and_then(|slots| slots.wait_reason(&scope.provider)) {
+                        Some(reason) => host_or(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, reason),
+                        None => host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id)?,
+                    }
+                }
+                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld => None,
+                JobStartMode::Immediate => {
+                    if let Some(placement) = crate::services::agent_hosts::take_reserved(&ticket_id) {
+                        crate::services::agent_hosts::assign(&job_id, placement);
+                    }
+                    None
+                }
+            };
+            let merge_slot_busy = is_merge_job && has_active_merge_job(&registry);
+            let merge_lock_wait = merge_lock_gated
+                && (checks_here_first || crate::services::agent_hosts::job_host(&job_id).is_none())
+                && Self::merge_waits_for_check_lock(tasks_dir, &ticket_id, false).is_some();
+
+            should_queue = respect_limits && (slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy || merge_lock_wait);
+            if should_queue {
+                crate::services::agent_hosts::release(&job_id);
+            } else if let Some(slots) = provider_slots.as_mut().filter(|_| crate::services::agent_hosts::job_host(&job_id).is_none()) {
+                slots.reserve(tasks_dir, &ticket_id, &scope.provider);
+            }
+            drop(provider_slots);
+            queued_at = queued_from.or_else(|| should_queue.then(|| created_at.clone()));
+            registry.max_parallel_jobs =
+                crate::config::resolution::config_for_project(tasks_dir, None).ok().and_then(|global| global.agent_worktree.max_parallel_jobs);
+
+            // Compute workspace root (parent of tasks_dir)
+            let workspace_root = tasks_dir_buf.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir_buf.clone());
+
+            registry.active_by_ticket.insert(ticket_id.clone(), job_id.clone());
+            prune_finished_jobs(&mut registry);
+            registry.jobs.insert(
+                job_id.clone(),
+                AgentJobState {
+                    record: AgentJobRecord {
+                        id: job_id.clone(),
+                        ticket_id: ticket_id.clone(),
+                        tasks_dir: tasks_dir_buf.clone(),
+                        workspace_root,
+                        agent_logs_dir: crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent_logs_dir.as_deref()),
+                        runner: runner_kind.as_str().to_string(),
+                        agent_profile: req.agent.clone(),
+                        status: AgentJobStatus::Queued,
+                        created_at: created_at.clone(),
+                        queued_at: queued_at.clone(),
+                        started_at: None,
+                        finished_at: None,
+                        exit_code: None,
+                        last_message: None,
+                        summary: None,
+                        session_id: None,
+                        worktree_path: None,
+                        worktree_branch: None,
+                        model: job_model.clone(),
+                        effort: job_effort.clone(),
+                        usage: None,
+                        incomplete_token_usage: false,
+                        question: None,
+                        stalled_since: None,
+                        is_merge_job,
+                    },
+                    events: Vec::new(),
+                    next_sequence: 0,
+                    runtime: None,
+                    cancellation_finalized: false,
+                    runner_failed: false,
+                    runner_errors: Vec::new(),
+                    worker_running: false,
+                    main_head_at_start: None,
+                    checks_since: None,
+                    assignee_at_start: None,
+                    request: Some(req.clone()),
+                    unrouted_request,
+                    fallback_not_before,
+                    fallback_limited,
+                    fallback_note,
+                    commit_retry,
+                    carried_outcome,
+                    after_limit,
+                    scope: scope.clone(),
+                    antigravity_usage: None,
+                    handed_back: false,
+                    queue_entry,
+                    waits_on_ci: false,
+                },
+            );
+
+            if should_queue {
+                // Add to pending queue - will be started when a slot opens
+                registry.pending_queue.push_back(PendingJob {
+                    job_id: job_id.clone(),
+                    runner_kind,
+                    profile: profile.clone(),
+                    tasks_dir: tasks_dir_buf.clone(),
+                    ticket_id: ticket_id.clone(),
+                    prompt: prompt.clone(),
+                    user_prompt: user_prompt.clone(),
+                    request: request.to_string(),
+                    agent: req.agent.clone(),
+                    config: config.clone(),
+                    is_merge_job,
+                    scope,
+                });
+                crate::services::agent_active_jobs::register_queued(tasks_dir, &job_id, &ticket_id);
+            } else {
+                // Slot available - increment running count
+                registry.running_count += 1;
+                setup = setup_record(&registry, &job_id, &ticket_id);
+            }
+        }
+        if let Some(record) = setup.as_ref() {
+            crate::services::agent_active_jobs::register(tasks_dir, record);
+        }
+        drop(slots_lock);
+
+        if should_queue {
+            watch_pending_queue();
+        } else {
+            // Start job immediately
+            let job_id_clone = job_id.clone();
+            let user_prompt_clone = user_prompt.clone();
+            thread::spawn(move || {
+                run_job(job_id_clone, runner_kind, profile, tasks_dir_buf, ticket_id, prompt, user_prompt_clone, config);
+            });
+        }
+
+        Ok(get_job_dto(&job_id).unwrap_or_else(|| AgentJob {
+            id: job_id,
+            project: job_project(&req.ticket_id),
+            ticket_id: req.ticket_id,
+            runner: runner_kind.as_str().to_string(),
+            agent: req.agent,
+            status: AgentJobStatus::Queued.as_str().to_string(),
+            created_at: created_at.clone(),
+            orphaned_since: None,
+            stalled_since: None,
+            queued_at,
+            started_at: None,
+            finished_at: None,
+            exit_code: None,
+            last_message: None,
+            summary: None,
+            session_id: None,
+            worktree_path: None,
+            worktree_branch: None,
+            model: job_model,
+            effort: job_effort,
+            usage: None,
+            question: None,
+            host: None,
+        }))
+    }
+
+    /// Finish the jobs whose process exited before they ended, as a worker
+    /// or server starts (DEV-378). Each one runs here from now on; see
+    /// [`adopt_orphaned_job`]. Outcomes their ends left pending apply too (DEV-467).
+    pub fn recover_orphaned_jobs(tasks_dir: &std::path::Path) {
+        for orphan in crate::services::agent_active_jobs::orphaned(tasks_dir) {
+            adopt_orphaned_job(tasks_dir, &orphan);
+        }
+        AutomationService::apply_pending_outcomes(tasks_dir);
+    }
+
+    /// Take over the threads of ended `t3` jobs that T3 Code runs again,
+    /// with no job, after a restart (DEV-626); see [`resumed::look`].
+    pub fn adopt_resumed_t3_threads(tasks_dir: &std::path::Path) {
+        resumed::look(tasks_dir);
+    }
+
+    pub fn list_jobs() -> Vec<AgentJob> {
+        let registry = JOB_REGISTRY.lock();
+        if let Ok(registry) = registry {
+            return registry.jobs.values().map(|state| state.record.to_dto()).collect();
+        }
+        Vec::new()
+    }
+
+    /// [`Self::list_jobs`], plus the jobs only the job logs hold (DEV-518): jobs of an earlier server run or of
+    /// another process. A job this process holds wins over its log.
+    pub fn list_jobs_in(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
+        Self::add_logged_jobs(tasks_dir, Self::list_jobs())
+    }
+
+    /// Job snapshot restricted to a single tasks folder, for the serve hub.
+    pub fn folder_jobs(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
+        let own = JOB_REGISTRY
+            .lock()
+            .map(|registry| registry.jobs.values().filter(|state| in_folder(&state.record.tasks_dir, tasks_dir)).map(|state| state.record.to_dto()).collect())
+            .unwrap_or_default();
+        Self::add_logged_jobs(tasks_dir, own)
+    }
+
+    pub(super) fn add_logged_jobs(tasks_dir: &std::path::Path, mut jobs: Vec<AgentJob>) -> Vec<AgentJob> {
+        let mut seen: HashSet<String> = jobs.iter().map(|job| job.id.clone()).collect();
+        let mut active: HashMap<_, _> = agent_active_jobs::records(tasks_dir).into_iter().map(|job| (job.job_id.clone(), job)).collect();
+        for saved in saved_job_summaries(tasks_dir) {
+            if seen.insert(saved.header.job_id.clone()) {
+                let record = active.remove(&saved.header.job_id);
+                jobs.push(logged_job_snapshot(&saved, record.as_ref()));
+            }
+        }
+        jobs.extend(active.into_values().filter(|record| !seen.contains(&record.job_id)).filter_map(orphan_without_log));
+        jobs
+    }
+
+    /// The job and its whole thread (DEV-518): the job from this process while it holds it, else from its log;
+    /// the events from the log joined with the ones this process holds.
+    pub fn job_with_events_in(tasks_dir: &std::path::Path, id: &str) -> Option<(AgentJob, Vec<AgentJobEvent>)> {
+        Self::job_with_events_at(tasks_dir, id, get_job_dto(id))
+    }
+
+    /// A job known to this specific folder, for hub lookups.
+    pub fn folder_job_with_events(tasks_dir: &std::path::Path, id: &str) -> Option<(AgentJob, Vec<AgentJobEvent>)> {
+        let own = JOB_REGISTRY.lock().ok().and_then(|registry| {
+            let state = registry.jobs.get(id)?;
+            in_folder(&state.record.tasks_dir, tasks_dir).then(|| state.record.to_dto())
+        });
+        Self::job_with_events_at(tasks_dir, id, own)
+    }
+
+    pub(super) fn job_with_events_at(tasks_dir: &std::path::Path, id: &str, own: Option<AgentJob>) -> Option<(AgentJob, Vec<AgentJobEvent>)> {
+        let saved = saved_job(tasks_dir, id);
+        if let Some(job) = own {
+            return Some((job, merged_thread(saved.as_ref(), Self::events_for(id))));
+        }
+        let record = agent_active_jobs::find_record(tasks_dir, id);
+        if let Some(saved) = saved {
+            return Some((logged_job_snapshot(&saved, record.as_ref()), saved_events(&saved)));
+        }
+        if let Some(orphan) = record.and_then(orphan_without_log) {
+            return Some((orphan, Vec::new()));
+        }
+        let pending = AgentQueueService::list_pending(tasks_dir).ok()?;
+        if !pending.iter().any(|entry| entry.job_id.as_deref() == Some(id)) {
+            return None;
+        }
+        let queued = AgentQueueService::overview(tasks_dir).ok()?.pending.into_iter().find(|queued| queued.entry.job_id.as_deref() == Some(id))?;
+        Some((queued_entry_job(tasks_dir, queued.entry, Some(queued.waits_for))?, Vec::new()))
+    }
+
+    /// The prompt and settings the job's run started with (DEV-767): `None` for a job neither this process nor a log
+    /// knows, `Some(None)` when its log has no record of them.
+    pub fn run_inputs_in(tasks_dir: &std::path::Path, id: &str) -> Option<Option<crate::api_types::AgentJobRunInputs>> {
+        if get_job_dto(id).is_none() && saved_job(tasks_dir, id).is_none() {
+            return None;
+        }
+        Some(run_inputs::load(tasks_dir, id))
+    }
+
+    /// The job's whole thread for readers (DEV-518).
+    pub fn full_thread_in(tasks_dir: &std::path::Path, id: &str) -> Vec<AgentJobEvent> {
+        merged_thread(saved_job(tasks_dir, id).as_ref(), Self::events_for(id))
+    }
+
+    pub fn cancel_job_in(tasks_dir: &std::path::Path, id: &str) -> LoTaRResult<Option<AgentJob>> {
+        if let Some(job) = Self::cancel_job(id)? {
+            return Ok(Some(job));
+        }
+        if let Some(job) = Self::cancel_queued_job(tasks_dir, id)? {
+            return Ok(Some(job));
+        }
+        let Some(saved) = saved_job(tasks_dir, id) else {
+            return Ok(None);
+        };
+        // The queue worker owns jobs it dispatches. Ask it to stop the
+        // runner and record the job's final status.
+        if !agent_active_jobs::request_cancel(tasks_dir, id) {
+            return Ok(None);
+        }
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while agent_active_jobs::find(tasks_dir, id).is_some() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(200));
+        }
+        let running = agent_active_jobs::find(tasks_dir, id).is_some();
+        let saved = saved_job(tasks_dir, id).unwrap_or(saved);
+        Ok(Some(saved_job_dto(&saved, running)))
+    }
+
+    pub(super) fn cancel_queued_job(tasks_dir: &std::path::Path, id: &str) -> LoTaRResult<Option<AgentJob>> {
+        let Some(entry) = AgentQueueService::remove_job(tasks_dir, id)? else {
+            return Ok(None);
+        };
+        Ok(queued_entry_job(tasks_dir, entry, None).map(|mut job| {
+            job.status = AgentJobStatus::Cancelled.as_str().to_string();
+            job.finished_at = Some(time::now_rfc3339());
+            job
+        }))
+    }
+
+    /// Get queue statistics
+    pub fn queue_stats() -> crate::api_types::AgentQueueStats {
+        if let Ok(registry) = JOB_REGISTRY.lock() {
+            crate::api_types::AgentQueueStats {
+                running: registry.running_count,
+                queued: registry.pending_queue.len(),
+                max_parallel: registry.max_parallel_jobs,
+            }
+        } else {
+            crate::api_types::AgentQueueStats { running: 0, queued: 0, max_parallel: None }
+        }
+    }
+
+    /// Why the job waits in this process's queue instead of running, or
+    /// `None` once it runs (DEV-525). A waiting job has no log yet and
+    /// `lotar agent queue` doesn't list it, so its ticket has to say so.
+    pub fn waiting_reason(job_id: &str) -> Option<String> {
+        let (tasks_dir, scope, is_merge_job, ticket_id) = {
+            let registry = JOB_REGISTRY.lock().ok()?;
+            let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
+            (pending.tasks_dir.clone(), pending.scope.clone(), pending.is_merge_job, pending.ticket_id.clone())
+        };
+        let pauses = AgentQueueService::pauses(&tasks_dir);
+        // Why its usage fallback entries don't take it either, as the shared
+        // queue's `waits_for` says (DEV-1091).
+        let with_skipped = |registry: &JobRegistry, reason: String| {
+            let skipped = skipped_fallbacks(registry, job_id, &pauses);
+            if skipped.is_empty() { reason } else { format!("{reason}; usage_fallback skipped {}", skipped.join(", ")) }
+        };
+        if let Some(pause) = pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
+            let registry = JOB_REGISTRY.lock().ok()?;
+            return Some(with_skipped(&registry, pause.waits_for_scope(&scope)));
+        }
+        if let Some(hold) = crate::services::memory_gate::status(&tasks_dir).hold {
+            return Some(format!("it waits for memory or CPU: {}", hold.describe()));
+        }
+        if let Some(hold) = crate::services::disk_gate::status(&tasks_dir).filter(|_| !is_merge_job) {
+            return Some(format!("it waits for disk space: {}", hold.describe()));
+        }
+        if let Some(pause) = AgentQueueService::holding(&tasks_dir, &scope) {
+            return Some(format!("it waits while the queue is {}", pause.summary()));
+        }
+        if let Some(reason) = (is_merge_job && Self::merge_takes_check_lock(&tasks_dir, &ticket_id))
+            .then(|| Self::merge_waits_for_check_lock(&tasks_dir, &ticket_id, true))
+            .flatten()
+        {
+            return Some(format!("it is {reason}"));
+        }
+        let registry = JOB_REGISTRY.lock().ok()?;
+        if let Some(reason) = AgentQueueService::provider_slot_wait_reason(&tasks_dir, &scope.provider, &own_providers(&registry)) {
+            return Some(with_skipped(&registry, format!("it is {reason}")));
+        }
+        let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
+        let merge_busy = registry.jobs.iter().any(|(id, state)| id != job_id && holds_merge_slot(state));
+        Some(match slot_wait_reason(&registry, &pending.tasks_dir, &pending.ticket_id) {
+            Ok(Some(reason)) => format!("it is {reason}"),
+            _ if pending.is_merge_job && merge_busy => "it waits for the other merge job to end".to_string(),
+            _ => "it waits in the job queue".to_string(),
+        })
+    }
+
+    /// The tickets of the jobs waiting in this process's queue for the tasks directory.
+    pub fn queued_tickets(tasks_dir: &std::path::Path) -> Vec<String> {
+        JOB_REGISTRY
+            .lock()
+            .map(|registry| registry.pending_queue.iter().filter(|pending| pending.tasks_dir == tasks_dir).map(|pending| pending.ticket_id.clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// The jobs this process runs, each with its provider, for
+    /// `agent.provider_gate` (DEV-987): its queued jobs don't count.
+    pub fn active_job_providers() -> Vec<crate::services::provider_gate::OwnJob> {
+        JOB_REGISTRY.lock().map(|registry| own_providers(&registry)).unwrap_or_default()
+    }
+
+    /// The tickets and jobs this process runs (or queues).
+    pub fn active_jobs() -> Vec<(String, String)> {
+        JOB_REGISTRY.lock().map(|registry| registry.active_by_ticket.iter().map(|(ticket, job)| (ticket.clone(), job.clone())).collect()).unwrap_or_default()
+    }
+
+    /// Whether a job of this process holds the taken queue entry of this
+    /// ticket, profile and runner until its runner launches (DEV-964).
+    pub fn starts_queue_entry(ticket_id: &str, agent: &str, runner: Option<&str>) -> bool {
+        JOB_REGISTRY.lock().is_ok_and(|registry| {
+            registry
+                .jobs
+                .values()
+                .filter_map(|state| state.queue_entry.as_ref())
+                .any(|entry| entry.ticket_id == ticket_id && entry.agent == agent && entry.runner.as_deref() == runner)
+        })
+    }
+
+    pub(in crate::services) fn folder_active_jobs(tasks_dir: &std::path::Path) -> Vec<(String, String)> {
+        let root = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
+        JOB_REGISTRY
+            .lock()
+            .map(|registry| {
+                registry
+                    .active_by_ticket
+                    .iter()
+                    .filter(|(_, job)| registry.jobs.get(*job).is_some_and(|state| in_folder(&state.record.tasks_dir, &root)))
+                    .map(|(ticket, job)| (ticket.clone(), job.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The job this process runs (or queues) for the ticket.
+    pub fn active_job_id(ticket_id: &str) -> Option<String> {
+        JOB_REGISTRY.lock().ok().and_then(|registry| registry.active_by_ticket.get(ticket_id).cloned())
+    }
+
+    /// Whether no worker of this process still works on the job: its end
+    /// automation has run (DEV-322). A job that never got a worker (queued,
+    /// then cancelled) is settled too.
+    pub fn job_settled(job_id: &str) -> bool {
+        JOB_REGISTRY.lock().map_or(true, |registry| registry.jobs.get(job_id).is_none_or(|state| !state.worker_running))
+    }
+
+    pub fn has_active_job(ticket_id: &str) -> bool {
+        if let Ok(registry) = JOB_REGISTRY.lock() {
+            return registry.active_by_ticket.contains_key(ticket_id);
+        }
+        false
+    }
+
+    /// [`Self::has_active_job`], plus jobs other processes run for this
+    /// tasks directory (DEV-279).
+    pub fn has_active_job_in(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
+        Self::has_active_job(ticket_id) || crate::services::agent_active_jobs::for_ticket_elsewhere(tasks_dir, ticket_id).is_some()
+    }
+
+    /// The T3 Code thread of an earlier job on the ticket that still runs or
+    /// waits for an answer, described, as a new job's start sees it: such a
+    /// thread still works in the ticket's worktree (DEV-713).
+    pub fn t3_thread_holding(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<String> {
+        running_t3_thread(tasks_dir, ticket_id).map(|hold| hold.describe())
+    }
+
+    pub fn get_job(id: &str) -> Option<AgentJob> {
+        get_job_dto(id)
+    }
+
+    pub fn cancel_job(id: &str) -> LoTaRResult<Option<AgentJob>> {
+        let mut registry = JOB_REGISTRY.lock().map_err(|_| LoTaRError::ValidationError("Job registry unavailable".to_string()))?;
+        let (job, cancelled, was_pending, process) = {
+            let was_pending = registry.pending_queue.iter().any(|p| p.job_id == id);
+            let Some(state) = registry.jobs.get_mut(id) else {
+                return Ok(None);
+            };
+            if !matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running) {
+                return Ok(Some(state.record.to_dto()));
+            }
+            // A session's turn is cancelled by its job's thread, which watches the status.
+            let process = match state.runtime.as_ref() {
+                Some(AgentJobRuntime::Process(child)) => Some(Arc::clone(child)),
+                _ => None,
+            };
+            let mut cancelled = false;
+            if state.record.status != AgentJobStatus::Cancelled {
+                state.record.status = AgentJobStatus::Cancelled;
+                state.record.finished_at = Some(time::now_rfc3339());
+                record_and_emit(state, "agent_job_cancelled", None);
+                cancelled = true;
+            }
+            let job = state.record.to_dto_with_cancelled(cancelled);
+            (job, cancelled, was_pending, process)
+        };
+        let mut unlaunched = None;
+        if cancelled {
+            // Remove from pending queue if it was queued
+            if let Some(index) = registry.pending_queue.iter().position(|p| p.job_id == id)
+                && let Some(pending) = registry.pending_queue.remove(index)
+            {
+                crate::services::agent_active_jobs::unregister_queued(&pending.tasks_dir, id);
+                let entry = registry.jobs.get_mut(id).and_then(|state| state.queue_entry.take());
+                unlaunched = entry.map(|entry| (pending.tasks_dir, entry));
+            }
+            // A dispatched job owns its slot until its thread (and child) has exited.
+        }
+        drop(registry);
+        // Its queue entry leaves the queue with it (DEV-964).
+        if let Some((tasks_dir, entry)) = unlaunched {
+            let _ = AgentQueueService::launched(&tasks_dir, &entry);
+        }
+        // Stopped outside the lock: listing the processes is slow. A runner
+        // its thread already reaped is left alone, its pid may be reused.
+        if let Some(child) = process
+            && let Ok(mut child) = child.lock()
+            && matches!(child.try_wait(), Ok(None))
+        {
+            terminate_child(&mut child);
+        }
+        flush_event_log();
+
+        if cancelled && was_pending {
+            finalize_cancelled_job(id);
+            process_pending_queue();
+        }
+        Ok(Some(job))
+    }
+
+    pub fn cancel_all_jobs() -> LoTaRResult<Vec<AgentJob>> {
+        let ids = {
+            let registry = JOB_REGISTRY.lock().map_err(|_| LoTaRError::ValidationError("Job registry unavailable".to_string()))?;
+            registry
+                .jobs
+                .iter()
+                .filter_map(|(id, state)| matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running).then_some(id.clone()))
+                .collect::<Vec<_>>()
+        };
+
+        let mut cancelled = Vec::new();
+        for id in ids {
+            if let Some(job) = Self::cancel_job(&id)? {
+                cancelled.push(job);
+            }
+        }
+
+        Ok(cancelled)
+    }
+    /// Cancel every job of this process and wait (up to `timeout`) until
+    /// they are finalized: cancelled status, job_cancelled automation,
+    /// worktree handling. For processes that are about to exit.
+    pub fn shutdown_jobs(timeout: Duration) {
+        let had_jobs = Self::cancel_all_jobs().is_ok_and(|jobs| !jobs.is_empty());
+        if !had_jobs {
+            return;
+        }
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            let stats = Self::queue_stats();
+            if stats.running == 0 && stats.queued == 0 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// The one upgrade reaction for long-running commands (`lotar mcp`, `lotar
+    /// serve --exit-on-upgrade`): once the binary is replaced, stop running
+    /// agent jobs and exit with status 0, so whatever started this process runs
+    /// the new version. The note goes to stderr; stdout may carry a protocol.
+    /// Returns false when there is nothing to watch.
+    pub fn exit_when_binary_replaced() -> bool {
+        crate::utils::binary_watch::spawn_watcher(|| {
+            eprintln!("The lotar binary changed; exiting so the new version can start");
+            Self::shutdown_jobs(Duration::from_secs(10));
+            std::process::exit(0);
+        })
+    }
+
+    pub fn events_for(id: &str) -> Vec<AgentJobEvent> {
+        if let Ok(registry) = JOB_REGISTRY.lock()
+            && let Some(state) = registry.jobs.get(id)
+        {
+            return state.events.clone();
+        }
+        Vec::new()
+    }
+
+    /// Queue a message as the next turn of the job's session; the job ends after it.
+    pub fn send_message(id: &str, message: &str) -> LoTaRResult<AgentJob> {
+        let trimmed = message.trim();
+        if trimmed.is_empty() {
+            return Err(LoTaRError::ValidationError("Message cannot be empty".to_string()));
+        }
+        let session = Self::running_session(id)?;
+        block_on(session.send(trimmed.to_string())).map_err(|err| LoTaRError::ValidationError(format!("Could not send the message: {err}")))?;
+        get_job_dto(id).ok_or_else(|| LoTaRError::ValidationError("Job not found".to_string()))
+    }
+
+    /// Answer the job's open question (a permission request) with one of its options.
+    pub fn answer_question(id: &str, request: &str, option: &str) -> LoTaRResult<AgentJob> {
+        let session = Self::running_session(id)?;
+        let question = get_job_dto(id).and_then(|job| job.question);
+        let Some(question) = question.filter(|question| question.request == request) else {
+            return Err(LoTaRError::ValidationError("The job has no open question with this request id".to_string()));
+        };
+        if !question.options.iter().any(|choice| choice.id == option) {
+            let ids = question.options.iter().map(|choice| choice.id.as_str()).collect::<Vec<_>>().join(", ");
+            return Err(LoTaRError::ValidationError(format!("Unknown option '{option}'; use one of: {ids}")));
+        }
+        block_on(session.answer(request.to_string(), option.to_string())).map_err(|err| LoTaRError::ValidationError(format!("Could not answer: {err}")))?;
+        get_job_dto(id).ok_or_else(|| LoTaRError::ValidationError("Job not found".to_string()))
+    }
+
+    pub(super) fn running_session(id: &str) -> LoTaRResult<harnessmux::Session> {
+        let registry = JOB_REGISTRY.lock().map_err(|_| LoTaRError::ValidationError("Job registry unavailable".to_string()))?;
+        let state = registry.jobs.get(id).ok_or_else(|| LoTaRError::ValidationError("Job not found".to_string()))?;
+        if state.record.status != AgentJobStatus::Running {
+            return Err(LoTaRError::ValidationError("Job is not running".to_string()));
+        }
+        match state.runtime.as_ref() {
+            Some(AgentJobRuntime::Session(session)) => Ok(session.clone()),
+            Some(AgentJobRuntime::Process(_)) => Err(LoTaRError::ValidationError("The command runner does not take messages".to_string())),
+            None => Err(LoTaRError::ValidationError("Job is not accepting messages".to_string())),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn reset_for_tests() {
+        if let Ok(mut registry) = JOB_REGISTRY.lock() {
+            registry.jobs.clear();
+            registry.active_by_ticket.clear();
+            for pending in registry.pending_queue.drain(..) {
+                crate::services::agent_active_jobs::unregister_queued(&pending.tasks_dir, &pending.job_id);
+            }
+            registry.running_count = 0;
+            registry.max_parallel_jobs = None;
+        }
+    }
+}
+
+impl AgentJobService {
+    /// Whether a queued job for the ticket would start as a merge job: its
+    /// profile is `merge` or its ticket is in Merging.
+    pub fn starts_as_merge_job(tasks_dir: &std::path::Path, ticket_id: &str, agent_profile: Option<&str>) -> bool {
+        // Another profile's job is its own kind: no ticket to read (the queue worker asks each round).
+        if agent_profile.is_some_and(|profile| !profile.trim().is_empty()) {
+            return is_merge_profile(agent_profile);
+        }
+        Storage::try_open(tasks_dir)
+            .and_then(|storage| TaskService::get(&storage, ticket_id, None).ok())
+            .is_some_and(|task| is_merge_job_candidate(&task, None))
+    }
+
+    /// Whether a merge job of `ticket_id` waits for the machine's check lock
+    /// before it starts: not where its project's `agent.merge.ci` runs the
+    /// checks on GitHub Actions (DEV-1079), so several merges check at once.
+    /// A local check in its round still takes the lock inside the job.
+    pub fn merge_takes_check_lock(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
+        merge_agent_takes_check_lock(merge_settings(tasks_dir, ticket_id).as_ref())
+    }
+
+    /// Whether a merge job of the ticket waits for this Mac's check lock
+    /// also when its agent runs on an agent host: lotar's own merge runs
+    /// its checks here first (DEV-1137, see [`lotar_merge_checks_here`]).
+    pub fn merge_checks_here_first(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
+        lotar_merge_checks_here(merge_settings(tasks_dir, ticket_id).as_ref())
+    }
+
+    /// Run `command` under `cores` of the machine's check lock (unset: all
+    /// of it; `lotar agent check-lock`, DEV-1077, DEV-1078): wait in line
+    /// for it, run the command with `LOTAR_CHECK_LOCK_HELD=1` and free the
+    /// lock when it ends. The wait goes to stderr. The command's exit code,
+    /// or why it couldn't start.
+    pub fn run_in_check_lock(command: &[String], cores: Option<usize>) -> Result<i32, String> {
+        check_lock::run_command(command, cores, |line| eprintln!("{line}"))
+    }
+
+    /// Why a merge job of `tasks_dir` that started now would wait for the
+    /// machine's check lock (DEV-1076), `None` when it would take it at
+    /// once. Its entry waits in the queue meanwhile, holding no slot. A
+    /// merge job of the tasks folder that runs on this Mac goes first, as
+    /// it takes the lock between its rebase and its checks; then the lock's
+    /// holder and its line (DEV-1053). `named` asks the holder its name.
+    /// A merge whose checks run on GitHub Actions doesn't ask: see
+    /// [`Self::merge_takes_check_lock`].
+    pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, ticket_id: &str, named: bool) -> Option<String> {
+        if let Some(job) = crate::services::agent_active_jobs::list(tasks_dir).into_iter().find(|job| takes_over_as_merge_job(job) && job.host.is_none()) {
+            return Some(format!("waiting for the merge job {} of {} to end: one merge at a time takes the machine's check lock", job.job_id, job.ticket_id));
+        }
+        let cores = merge_settings(tasks_dir, ticket_id).and_then(|merge| merge.check_cores);
+        check_lock::taken_by(cores, named).map(|taken| format!("waiting for the machine's check lock, {taken}"))
+    }
+}
+
+/// Why lotar starts no agent job on `task`, whatever the automation rules
+/// say (DEV-1060): an Epic groups child tickets; it is planned, not worked.
+pub(crate) fn epic_refuses_job(task: &crate::api_types::TaskDTO) -> Option<String> {
+    task.task_type.is_epic().then(|| format!("{} is an Epic: it groups child tickets, and lotar starts no agent job for it.", task.id))
+}
+
+/// The tag a blocking review sets; a rework removes it.
+pub(super) const REVIEW_BLOCKED_TAG: &str = "review-blocked";
+
+/// Why a merge job (profile `merge`, or no profile on a ticket in `Merging`) can't start
+/// (DEV-566): its ticket carries a blocking review that no rework has
+/// answered yet.
+pub(crate) fn review_blocks_merge(task: &crate::api_types::TaskDTO, agent_profile: Option<&str>) -> Option<String> {
+    let blocked = is_merge_job_candidate(task, agent_profile) && task.tags.iter().any(|tag| tag.trim().eq_ignore_ascii_case(REVIEW_BLOCKED_TAG));
+    let job = agent_profile.map(|profile| format!("@{}", profile.trim().trim_start_matches('@'))).unwrap_or_else(|| "merge".to_string());
+    blocked.then(|| format!("The {job} job didn't start: {} carries tag {REVIEW_BLOCKED_TAG}, and no rework has removed it.", task.id))
+}
+
+pub(super) fn is_merge_profile(agent_profile: Option<&str>) -> bool {
+    agent_profile.is_some_and(|profile| profile.trim().eq_ignore_ascii_case("merge"))
+}
+
+/// A taken-over job is a merge job when it started as one (DEV-544): the
+/// ticket's status now may be the next phase's. A record of an older build
+/// has only its profile to tell.
+pub(super) fn takes_over_as_merge_job(job: &crate::services::agent_active_jobs::ActiveJob) -> bool {
+    job.merge || is_merge_profile(job.agent.as_deref())
+}
+
+/// The branch a taken-over job works on: its log's, else for a merge job
+/// the ticket's. lotar's own merge writes the log before the worktree is
+/// known, and a merge job without a branch would end Done unmerged (DEV-793).
+pub(super) fn takeover_branch(
+    header: Option<&crate::services::agent_log_service::JobLogHeader>,
+    is_merge_job: bool,
+    ticket_id: &str,
+    config: &ResolvedConfig,
+) -> Option<String> {
+    header
+        .and_then(|header| header.worktree_branch.clone())
+        .or_else(|| is_merge_job.then(|| build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id))))
+}

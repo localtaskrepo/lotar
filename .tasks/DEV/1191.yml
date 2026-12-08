@@ -1,14 +1,21 @@
 title: 'Refactor 1: split agent_job_service.rs (13k lines) into modules, tests first, no behaviour change'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-08T10:25:17.013154+00:00
-modified: 2026-12-08T16:28:11.250699+00:00
+modified: 2026-12-08T21:53:50.497627+00:00
 relationships:
   related:
   - DEV-1174
+  - DEV-1209
+  - DEV-1217
+  - DEV-1212
+  - DEV-1208
+  - DEV-1193
+  - DEV-1206
+  - DEV-1213
 comments:
 - date: 2026-12-08T16:28:11.250699+00:00
   author: claude
@@ -42,6 +49,61 @@ comments:
       set:
         status: WontDo
     recommended: fix
+- date: 2026-12-08T21:33:42.307188+00:00
+  author: mallox
+  text: |-
+    Answer: fix (Approve and queue it for @fix now)
+
+    (answered in INBOX-3165)
+  answer:
+    to: 2026-12-08T16:28:11.250699+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-3165)
+- date: 2026-12-08T21:49:42.032598+00:00
+  author: claude
+  text: |-
+    Split `agent_job_service.rs` (13,210 lines) into modules: pure moves, no behaviour change.
+
+    - Parent file now 94 lines: imports, `mod` lines, glob re-exports. New modules in `agent_job_service/`: `registry`, `api`, `saved`, `process`, `profile`, `prompt`, `worktree`, `build_root`, `landing`, `orphans`, `run`, `placement`, `session`, `t3`, `finalize`, `pause`, `dispatch`, `events` (largest `worktree.rs` 1,075, `api.rs` 1,006).
+    - Tests moved to `agent_job_service/tests/` (`mod.rs` 900, `jobs.rs` 1,129, `output.rs` 703, the six `devNNN_*` modules); `hosted.rs` tests to `hosted/tests.rs` (1,407) so `hosted::tests::*` names in `.config/nextest.toml` still match. No file over 1,500 lines.
+    - Only edits besides moves: private items became `pub(super)` (old `pub(super)` → `pub(in crate::services)`), three `super::t3_thread_api` paths → `crate::services::`, and three shared test helpers moved into `tests/mod.rs`.
+    - Checked by a whitespace-insensitive line diff of old vs new: only rustfmt reflows, `mod`/`use` lines and those path fixes differ; same 228 `#[test]`s before and after.
+    - Did not split `start_job_inner` out of the `impl AgentJobService` block (plan's `start.rs`): `api.rs` stays at 1,006 lines.
+    - `docs/developers/agent-automation-tracker.md` points at the new modules.
+  report:
+    commits:
+    - hash: 34cdc6cf7
+      what: split agent_job_service.rs into 18 modules, tests into tests/, hosted tests into hosted/tests.rs
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 525 tests
+    - command: cargo check --workspace --all-targets
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge; rebase conflicts likely with other agent tickets touching agent_job_service.rs
+- date: 2026-12-08T21:53:41.205699+00:00
+  author: claude
+  text: |-
+    Review: passed. `34cdc6cf7` is a pure move: no behaviour change, no file over 1,500 lines, and the lotar-agent tests pass.
+
+    - Branch base is current main `8d79b2fe7`. No rework branch is newer. No stray files.
+    - Equivalence: I compared the tokens of old `agent_job_service.rs` + `hosted.rs` with all the changed files, ignoring `pub(super)`/`pub(in crate::services)` and `use`/`mod` lines. The only differences are the removed `#[cfg(test)] mod tests {` wrappers, three `super::t3_thread_api` → `crate::services::t3_thread_api` paths, three `super::tests::unit_job_state` → `super::unit_job_state` calls and rustfmt trailing commas. No `pub` item changed.
+    - Tests: 154 `#[test]`s before and after. The `hosted::tests::*` wall-clock filters in `.config/nextest.toml` still match. No `git_required` modules were affected.
+    - Largest file: `hosted/tests.rs` (1,406 lines). The plan's `start.rs` wasn't split out; `api.rs` is 1,006 lines, still within "Done when".
+    - Reran: `npm ci` ok, `cargo fmt --all --check` ok, `cargo clippy -p lotar-agent --all-targets --all-features -D warnings` clean, `cargo nextest run -p lotar-agent --lib` 489/489 passed. The full suites didn't run; the merge runs them.
+    - Docs: the `agent-automation-tracker.md` row is correct. No UI change.
+    - No new tickets filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0382089922d899d05def086ae636497487e7277d2cdbc7460b3dc4b01ad32fc
 description: |-
   Step 1 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead on the plan (tag proposal).
 
@@ -58,7 +120,6 @@ description: |-
 
   Size: L (mechanical). Risk: low-medium (merge conflicts with running agent work: do it when few agent tickets are open).
 tags:
-- proposal
 - backend
 - agent
 history:
@@ -73,3 +134,88 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:32:23.773497+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1209"]}'
+- at: 2026-12-08T21:33:42.754182+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: tags
+    old: proposal, backend, agent
+    new: backend, agent
+- at: 2026-12-08T21:41:30.804126+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T21:41:41.434773+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0382089922d899d05def086ae636497487e7277d2cdbc7460b3dc4b01ad32fc
+- at: 2026-12-08T21:41:59.555565+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1217"]}'
+- at: 2026-12-08T21:42:23.157274+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1212"]}'
+- at: 2026-12-08T21:42:24.232159+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-08T21:49:46.106419+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1193"]}'
+- at: 2026-12-08T21:50:06.669735+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T21:50:20.954852+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1206"]}'
+- at: 2026-12-08T21:51:00.370059+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1213"]}'
+- at: 2026-12-08T21:53:41.876878+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-08T21:53:50.497627+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

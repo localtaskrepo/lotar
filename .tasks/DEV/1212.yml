@@ -1,15 +1,22 @@
 title: 'Refactor 9: launch gates and the check lock behind traits, as optional machine features'
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:26:36.977771+00:00
-modified: 2026-12-08T16:29:02.415048+00:00
+modified: 2026-12-08T21:51:00.370773+00:00
+due_date: 2027-01-15
 relationships:
   related:
   - DEV-1174
   - DEV-1173
+  - DEV-1217
+  - DEV-1191
+  - DEV-1193
+  - DEV-1208
+  - DEV-1214
+  - DEV-1213
 comments:
 - date: 2026-12-08T16:29:01.559178+00:00
   author: claude
@@ -43,6 +50,19 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-08T21:33:44.283516+00:00
+  author: mallox
+  text: 'Answer: later (Approve, start by 2027-01-15 after the earlier steps) (answered in INBOX-3175)'
+- date: 2026-12-08T21:42:21.057485+00:00
+  author: claude
+  text: |-
+    Approved for later: no code changed now, this step waits for the earlier refactor steps.
+
+    - Your answer `later` approves step 9. Start it once steps 1, 2 and 5 have landed, by 2027-01-15. The `proposal` tag is off and the due date is set.
+    - None has landed yet: step 1 (DEV-1191) and step 5 (DEV-1208) are `InProgress`, step 2 (DEV-1193) is `Todo`. Running this step beside them would conflict in `agent_job_service.rs`.
+    - Set back to `Todo` and assigned to mallox, so no merge follows this turn. Queue it for @fix once DEV-1191, DEV-1193 and DEV-1208 are `Done`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5b0855f3db18c4997fef92d4d8bf52d78f758286ed9c7a60db82ccb8ba4f76e
 description: |-
   Step 9 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 1, 2, 5. Waits for the owner's go-ahead (tag proposal).
 
@@ -57,7 +77,6 @@ description: |-
 
   Size: M-L. Risk: medium (holds and the check lock protect the owner's Mac: defaults must keep them on for him).
 tags:
-- proposal
 - backend
 - agent
 history:
@@ -72,3 +91,57 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-08T21:34:27.425886+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T21:41:30.664946+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-08T21:41:40.642866+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5b0855f3db18c4997fef92d4d8bf52d78f758286ed9c7a60db82ccb8ba4f76e
+- at: 2026-12-08T21:41:59.556056+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1217"]}'
+- at: 2026-12-08T21:42:20.366584+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2027-01-15
+  - field: tags
+    old: proposal, backend, agent
+    new: backend, agent
+- at: 2026-12-08T21:42:23.157899+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191","DEV-1193","DEV-1208"]}'
+- at: 2026-12-08T21:42:25.415327+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214"]}'
+- at: 2026-12-08T21:43:14.976109+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-08T21:51:00.370773+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1213"]}'
