@@ -1,0 +1,35 @@
+title: 'Merge check limits: MAX restarts per check, and checks, install and finding check run unbounded without the lock'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:15.749380+00:00
+modified: 2026-12-08T10:25:16.738154+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: medium. Not verified by a run (read from the code).
+
+  ## What goes wrong
+  lotar's own merge has holes in its time limits:
+  - **MAX is per check, not per hold.** `crates/lotar-agent/src/services/agent_job_service/merge.rs:747-749` builds a new `Watch` per `watch()` call (`:460`, `:474`), while the lock is held across every check and rerun of a round (`:350-367`). Worst case 2 × checks × MAX (9 h for lint + tests + smoke at 90 min). The holder line (`held N min`) restarts per check, so waiters' `waits_for` understates the hold. Docs call MAX how long a check may hold the lock.
+  - **No limit without the lock.** Under `ForJob::HeldAbove` (`LOTAR_CHECK_LOCK_HELD=1` in the worker env) or `ForJob::Unavailable`, `self.lock` is `None`, so `watch()` is `None` and checks run with no MAX, STALL or timeout (`merge.rs:773-779`, `run_process` with `limit: None` `:1127`). `lotar agent check-lock` applies `Limits::machine()` in that case (`check_lock.rs:229-230`).
+  - **Install and finding check are unbounded.** `merge.rs:443-453` (install, `npm ci` here) and `:860-893` (`finding_check`) call `run_shell(..., None)`. A hung `npm ci` holds the merge slot forever; only a cancel ends it.
+
+  ## Repro (not run)
+  - `agent.merge.install: "sleep 100000"`, queue a merge: it never ends and the next merge waits behind it.
+  - Three checks of 80 min that each fail once: the lock is held ~8 h.
+
+  ## Suggested fix
+  One `Watch::new(Limits::machine(), self.lock.as_ref())` per round, created whether or not the lock is held, MAX measured from when the lock was taken, passed to every `run_shell` including install and the finding check.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:16.738154+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

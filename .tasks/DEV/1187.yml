@@ -1,0 +1,37 @@
+title: 'Killing a job runner or merge check sends SIGTERM only to descendants: checks that ignore it keep running after the check lock frees'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:11.115217+00:00
+modified: 2026-12-08T10:25:12.148566+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: high. Signal sequence **verified** with a node copy; Rust paths not run.
+
+  ## What goes wrong
+  - `crates/lotar-agent/src/services/agent_job_service.rs:1732-1761` `terminate_child` sends SIGTERM to the root's group and to each descendant, then SIGKILL to the root pid only, with no grace period and no SIGKILL for descendants.
+  - It is used for job runners on cancel/stall and by lotar's merge (`agent_job_service/merge.rs:1180, 1185, 1192, 1207`) for a check past `LOTAR_CHECK_LOCK_MAX`/`STALL`, a cancelled check, and a push past `GIT_LONG_TIMEOUT` (pre-push hook). Anything that ignores or delays SIGTERM (cargo, node, a shell with `trap '' TERM`) survives, reparented to launchd. The merge then frees the check lock and the next merge starts while the old suite still loads the machine. `lotar agent check-lock` uses `kill_process_group` (SIGSTOP + SIGKILL) and doesn't have this gap.
+  - Same family:
+    - A command runner that exits normally (`agent_job_service.rs:6365`, the `Ok(Some(status))` branch of `run_command`) gets no group cleanup: `sh -c 'sleep 600 & exit 0'` leaves the sleep running after the job completes.
+    - lotar's merge stops a check's leftovers only while they still hold its pipes (`merge.rs:1198-1208`); a server started with `> log 2>&1 &` is never stopped, although `docs/help/agent.md` says background leftovers stop 5 s after the command exits.
+    - `exit_when_binary_replaced` (`agent_job_service.rs:1198-1224`) waits at most 10 s after this SIGTERM-only stop, then `exit(0)`, leaving survivors without an owner.
+
+  ## Repro
+  - `/private/tmp/.../scratchpad/checklock/term.mjs` (review scratch) reproduces the exact signal sequence on `sh -c "trap '' TERM; sleep 30 & ...; wait"`: root reaped, `sleep 30` still running 2 s later with parent 1.
+  - Failing test to add in `merge.rs` tests: copy `a_merge_check_past_the_lock_limit_is_ended_with_its_processes` with the command `trap '' TERM; sleep 60 & echo $! > pid; wait` and assert the pid is dead.
+
+  ## Suggested fix
+  Collect descendants first, SIGTERM group and descendants, wait a short grace (~5 s, as `hosted.rs:57-94` already does on hosts), then SIGKILL group and every collected descendant, before the check lock frees. Run the same sweep after a normal exit of a command runner and of a merge check.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:12.148566+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

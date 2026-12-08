@@ -1,0 +1,38 @@
+title: 'REST response types in api_types.rs that no route uses: the agent and automation routes build their JSON by hand'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:24:26.351175+00:00
+modified: 2026-12-08T10:26:13.763520+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1210
+description: |-
+  Found by the architecture review DEV-1174 (2026-12-08).
+
+  ## What
+  `crates/lotar-core/src/api_types.rs` declares these, but no Rust code constructs them; the routes build `json!` by hand (e.g. `crates/lotar-lib/src/routes/jobs.rs:14`): `AgentJobCreateResponse`, `AgentJobStatusResponse`, `AgentJobCancel*Response`, `AutomationInspectResponse`, `AutomationSet{Request,Response}`, `AgentProfilesResponse`, `AgentJobLogs/Inputs/T3Thread/MessageResponse`, `ProjectCreateRequest`, `ApiErrorPayload` (`api_types.rs:1132-1900`, `3282-3318`). They also appear in `view/api/types.ts` and `docs/openapi.json`, so the contract that AGENTS.md asks to keep in agreement is not enforced for these routes. `3282-3318` sit after `mod tests` (3158).
+
+  ## Check
+  `grep -rn 'AgentJobStatusResponse\|AutomationInspectResponse' crates src` finds only the definitions.
+
+  ## Fix
+  Serialize the routes through these types (preferred: the compiler then enforces the contract), or delete them and their TS/openapi copies. Do it before the agent DTOs move out of lotar-core (plan step in DEV-1174's proposal).
+
+  Severity: medium (contract drift). Size: M. Risk: low-medium (JSON shape must stay identical: compare responses in tests).
+tags:
+- backend
+history:
+- at: 2026-12-08T10:24:27.396598+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T10:26:13.763520+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1210"]}'

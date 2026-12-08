@@ -1,0 +1,22 @@
+title: 'Refactor 8: config fields driven by one table instead of about 40 hand edits in 7 files per field'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-08T10:26:14.154211+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Step 8 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 7. Waits for the owner's go-ahead (tag proposal).
+
+  ## What (verified)
+  One field such as `auto_codeowners_assign` needs ~40 edits across 7 files: `crates/lotar-core/src/config/resolution.rs:673,883` (two near-identical merges `merge_global_config_with` 611-819 and `overlay_global_into_resolved_with` 825-1021), `:1132,1344`; `operations.rs:656,983,1443,1568` (set global 563-884, set project 884-1173, validate 1244-1543, clear 1543-1700); `normalization.rs:689,830`; `source_labels.rs:288,400,576`. These four files are 1.1k-1.8k lines each. The UI repeats it: `view/composables/useConfigForm.ts` `validateField` is a 366-line switch (841-1207), `populateForm` (1286-1453), `buildPayload` (1459-1728).
+
+  ## Fix
+  Drive set, clear, merge, canonical YAML and source labels from `CONFIG_FIELDS` (`config/fields.rs`: path plus accessor), or merge `serde_yaml_ng::Value` layers and deserialize once. In the UI, each section in `configSections.ts` owns its populate/validate/build.
+
+  Size: L. Risk: high (precedence rules, docs/help/precedence.md; needs a golden test over all fields first).
+tags:
+- proposal
+- backend

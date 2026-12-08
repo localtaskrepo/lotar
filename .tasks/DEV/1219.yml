@@ -1,0 +1,23 @@
+title: 'Refactor 16: integration test helpers copied into dozens of files move to tests/common'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-08T10:27:22.821972+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1173
+description: |-
+  Step 16 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Coordinate with DEV-1173 (test build time) so it is not done twice. Waits for the owner's go-ahead (tag proposal).
+
+  ## What (verified by grep over `crates/lotar-lib/tests/`)
+  260 files, ~72k lines, 1,887 tests in 4 binaries (`integration` with 255 modules, `nextest_guard_test`, `performance_test`, `windows_regressions`; `crates/lotar-lib/Cargo.toml:77-94`). 178 files start the `lotar` binary. Helpers copied per file instead of `common/mod.rs`: `fn run` 44x, `workspace` 41x, `lotar` 29x, `git` 12x, `init_repo` 8x, `write_minimal_config` 7x, `isolated_workspace` 6x, `mcp_call` 6x; `common` already has `lotar_cmd` and `TestFixtures`. In-crate unit tests also rebuild with the library: `mcp/server/mcp_server_tests.rs` (1,676), `sync_service/provider_tests.rs` (678).
+
+  ## Fix
+  Move the helpers into `tests/common`, one per purpose; keep tests unchanged otherwise. `grep -c '^fn run' crates/lotar-lib/tests/*.rs` drops to 0.
+
+  Size: S-M. Risk: low.
+tags:
+- proposal
+- backend

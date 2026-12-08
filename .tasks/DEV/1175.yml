@@ -1,0 +1,216 @@
+title: Bug hunt in the job runner, queues, check lock and merge path
+status: Done
+priority: High
+type: Chore
+reporter: claude
+created: 2026-12-08T10:10:08.324717+00:00
+modified: 2026-12-08T10:28:19.464337+00:00
+due_date: 2026-12-15
+relationships:
+  related:
+  - DEV-1030
+  - DEV-1074
+  - DEV-1145
+  - DEV-1173
+  - DEV-1186
+  - DEV-1187
+  - DEV-1188
+  - DEV-1189
+  - DEV-1190
+  - DEV-1192
+  - DEV-1194
+  - DEV-1195
+  - DEV-1196
+  - DEV-1197
+  - DEV-1198
+  - DEV-1199
+  - DEV-1200
+  - DEV-1201
+  - DEV-1202
+  - DEV-1203
+  - DEV-1204
+  - DEV-1207
+  - DEV-1052
+  - DEV-1174
+comments:
+- date: 2026-12-08T10:26:04.045286+00:00
+  author: claude
+  text: |-
+    Review done: 18 tickets filed (DEV-1186 to DEV-1207), 10 high; no code changed, nothing committed.
+
+    Read end to end by six parallel reviewers, key findings re-checked in the code by me.
+
+    **Areas checked (area: result, tickets)**
+    - Check lock (`check_lock.rs`, `scripts/check-lock.mjs`, `agent check-lock`): stall limit kills sccache builds (verified), port probe vs bind disagree (verified), queued merges starve, Rust waits unbounded: DEV-1189, DEV-1192
+    - Killing checks and runners (`terminate_child`, merge `run_process`): SIGTERM only, survivors after the lock frees (verified): DEV-1187
+    - Owner death and upgrade exit: runner and `check-lock` child run on unowned: DEV-1188
+    - Merge limits: MAX per check not per hold, no limits without the lock, `install`/finding check unbounded: DEV-1190
+    - Queue file and worker lifecycle (`agent_queue_service.rs`, `serve_handler.rs`): in-place write corrupts the queue (verified with `ulimit -f`), worker stops with no respawn, serve resumes only at start: DEV-1186; comment on DEV-1074
+    - Active-job records: pid reuse keeps dead jobs live: DEV-1194
+    - Session runners (`agent_runner.rs`, `drive_turns`): stall/cancel leaves hung ACP agent, `OWNED` sessions reused: DEV-1195
+    - Silent worker aborts: `panic = "abort"` + no hook; `usage_limit` minute panic: DEV-1196
+    - Hosted/T3 jobs (`hosted.rs`, `resumed.rs`, `agent_hosts.rs`): untimed ssh/t3 calls on the worker thread: DEV-1197; waiting entries, dead bridge, MCP zombies: DEV-1198; `t3_thread_api.rs` and `t3_state.rs`: bounded, OK
+    - Merge push (`merge.rs` `push()`): untracked files block pushes and spread (12-07 outage): DEV-1199
+    - Git timeouts: SIGKILL leaves `index.lock` (verified in a scratch repo): DEV-1200
+    - Job-end rules (`automation_service.rs`, `end_work.rs`, `run_inputs.rs`, `automation_matching.rs`): early error loses end rules, crashing finding check passes, loop guard in-process only: DEV-1201; no double firing found
+    - Provider gate and usage: Codex hold never lifts, events carry no windows since 12-03 (verified on real files): DEV-1202; t3 jobs, gate holds, rejected readings: DEV-1203
+    - Disk gate: unreadable quota counted as quota (state file confirms): DEV-1204
+    - Memory/load gate: parsing OK against this Mac; state per folder: DEV-1207
+    - Small ones (retry backoff, `queue remove` aliases, slot-lock wait, registry mutex, stall noise): DEV-1207
+    - OK: flock use, ordering/pins/move, single-worker lock, taken-entry pid reuse (DEV-1052), lost wakeup at worker exit, `instance.rs`, slot accounting via `RunningJobSlot`, merge rebase abort and round limits
+
+    **Not checked**
+    - No Rust code compiled or run: every Rust repro is a sketch, marked "not verified" in its ticket
+    - `follow.rs`, `kept.rs`, `activity.rs`, `agent_log_service.rs`, `finalize_job`, `process_pending_queue`, `watch_pending_queue` only skimmed
+    - `hosted.rs` tests, CI path in `merge.rs` (`ci()`), agent-host lock, Windows paths, Linux `/proc/meminfo`
+    - harnessmux internals beyond `cancel()`; whether the races in DEV-1198 happen in practice
+  report:
+    checks:
+    - command: cargo build/nextest
+      result: not_run
+      reason: review only, load ~50; repros by node/shell scripts and the installed binary in scratch dirs
+- date: 2026-12-08T10:26:11.413985+00:00
+  author: claude
+  text: 'Nothing to commit: review-only ticket, its done-when (the areas comment) is met, so Done.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab7a85a8b980cdcf29267d0e37508eabd2964c50df37d2102e4549c052667e3e6
+description: |-
+  Owner 2026-12-08 02:15 PST, picker "Which other big jobs should run overnight?", all four: "lotar architecture review (Recommended), Why automation jobs fail, lotar job and queue bug hunt, Docs and instructions audit" (after his "we have still 20% of tokens left ... until 9am ... run some of the most expensive jobs that we can").
+
+  ## Rules
+  - Review only: no code changes, no commits, no deploys, no messages to anyone. Each finding becomes its own ticket in this repo (bug or chore, with file and line, how to reproduce, severity, suggested fix), related to this one. Group tiny ones.
+  - Customer and family data never go into tickets or git: describe the shape, not the data.
+  - Be thorough: read the code paths end to end, not samples. Prefer a real repro (local run, test) over a guess; say "not verified" otherwise.
+  - Done when: a comment here lists every area checked (one line each: area, result, tickets) and what was not checked.
+
+  ## Why
+  This month's outages came from here: hung check runs holding the queue for hours, stuck queues, jobs that never time out, silent worker exits (DEV-1074), locks held through load spikes (QIS-306 push 12-07, STD-729). See ~/Development/staff/chief-of-staff/memory/outages.md for the list.
+
+  ## Do
+  - Read the job runner, worker lifecycle, queue, scheduler, check lock (port 47586), merge, review and triage paths end to end. Look for races, missing timeouts, lost wakeups, unbounded waits, leaked locks and child processes, error paths that drop a job silently, restart and upgrade paths (workers starting new-version children), disk and memory gates.
+  - Each bug: a failing test where you can write one (in the ticket, not committed), else exact steps. Don't duplicate DEV-1074, DEV-1145, DEV-1030 or DEV-1173; add to them as comments instead.
+history:
+- at: 2026-12-08T10:10:09.022034+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1030","DEV-1074","DEV-1145","DEV-1173"]}'
+- at: 2026-12-08T10:12:12.091614+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T10:12:36.435568+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab7a85a8b980cdcf29267d0e37508eabd2964c50df37d2102e4549c052667e3e6
+- at: 2026-12-08T10:25:09.792685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1186"]}'
+- at: 2026-12-08T10:25:11.514610+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1187"]}'
+- at: 2026-12-08T10:25:12.982963+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1188"]}'
+- at: 2026-12-08T10:25:14.441257+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1189"]}'
+- at: 2026-12-08T10:25:16.117174+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1190"]}'
+- at: 2026-12-08T10:25:17.755292+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1192"]}'
+- at: 2026-12-08T10:25:19.658986+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1194"]}'
+- at: 2026-12-08T10:25:21.269483+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1195"]}'
+- at: 2026-12-08T10:25:22.821651+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1196"]}'
+- at: 2026-12-08T10:25:24.601637+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1197"]}'
+- at: 2026-12-08T10:25:26.659198+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1198"]}'
+- at: 2026-12-08T10:25:28.511343+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1199"]}'
+- at: 2026-12-08T10:25:30.446116+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1200"]}'
+- at: 2026-12-08T10:25:32.301404+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1201"]}'
+- at: 2026-12-08T10:25:34.015793+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1202"]}'
+- at: 2026-12-08T10:25:35.764740+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1203"]}'
+- at: 2026-12-08T10:25:37.586780+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1204"]}'
+- at: 2026-12-08T10:25:39.794091+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1207"]}'
+- at: 2026-12-08T10:26:04.533039+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1052"]}'
+- at: 2026-12-08T10:27:35.209070+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-08T10:28:19.464337+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1174"]}'

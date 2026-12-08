@@ -1,0 +1,40 @@
+title: A job's runner or a check-lock check keeps running when the lotar process that owns it dies or times out
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:12.591453+00:00
+modified: 2026-12-08T10:25:13.607511+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: high. Not verified by a run (read from the code).
+
+  ## What goes wrong
+  When the process that owns a job or a check dies, the child keeps running unowned, and lotar starts the next one beside it.
+  - Job runners: the command runner is spawned in its own group (`setpgid(0,0)`, `crates/lotar-agent/src/services/agent_job_service.rs:6288-6298`). `adopt_orphaned_job`/`finish_orphaned_job` (`:3109-3274`) mark the job failed ("result is unknown") but never use `orphan.child_pid`. The wrapper (`src/bin/lotar_agent_wrapper.rs:208-249`) only `wait()`s, it doesn't watch its parent. So after a worker/serve crash, `job_failed` fires, a retry starts in the same worktree, and the old runner still works there.
+  - `lotar agent run --wait --timeout-seconds N` (`crates/lotar-lib/src/cli/handlers/agent.rs:1302-1306`) returns an error at the timeout and exits without cancelling the job: the runner goes on without an owner.
+  - `lotar agent check-lock` (`crates/lotar-agent/src/services/agent_job_service/check_lock.rs:319-339` `run_in`): plain spawn, no own process group, no signal handling. If lotar gets SIGTERM/SIGHUP/SIGKILL (a harness timeout, a closed terminal), the port frees the lock, the Watch thread dies, and the check runs on with `LOTAR_CHECK_LOCK_HELD=1`, no lock and no limit.
+  - lotar's merge checks run in their own group that survives a worker crash; nothing records their pid, so recovery can't reap them.
+
+  ## Repro (not run)
+  - `lotar agent run T-1 "x" --runner command --wait --timeout-seconds 2` with a profile command `sleep 600`: after the CLI exits, `pgrep -f "sleep 600"` still finds it; the next `serve` recovery marks the job failed, the sleep runs on.
+  - `lotar agent check-lock -- sh -c 'sleep 600'`, then `kill -TERM <lotar pid>`: `sleep` keeps running, port 47586 is free.
+
+  ## Suggested fix
+  - Record `child_pid` + start time in the active-job record; recovery kills the group when pid and start time match.
+  - Wrapper: end its child when `getppid()` changes.
+  - `--timeout-seconds`: cancel the job before exiting.
+  - `check-lock`: own process group, forward SIGTERM/SIGINT/SIGHUP as a group kill.
+  - Merge checks: record their process group in the job's active record.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:13.607511+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,0 +1,35 @@
+title: 'Codex usage hold never lifts: Codex events since 2026-12-03 carry no usage windows, so no newer reading arrives'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:33.559054+00:00
+modified: 2026-12-08T10:25:34.777078+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: high. **Verified** against this Mac's real Codex session files and `usage.json`; the Rust test not run. Explains the week-long Codex hold (outages 12-01, 12-03).
+
+  ## What goes wrong
+  - `crates/lotar-agent/src/services/provider_usage.rs:254-291` (`codex_event`, `codex_window`) reads `rate_limits.primary/secondary` and returns nothing when both are null.
+  - Codex `token_count` events up to 2026-12-03 15:48:59Z had `limit_id: "codex"` with a 10080-min primary window. Every event since (12-05, 12-07, 12-08) has only `limit_id: "premium"`, `primary: null`, `secondary: null`, `rate_limit_reached_type: null`. Counts per day: 12-01 3731 codex / 24 premium; 12-03 2937 / 2; 12-05, 12-07, 12-08 premium only.
+  - So no newer Codex reading reaches `usage.json`. `lifted_from` (`provider_gate.rs:101-134`, lifting in `agent_queue_service.rs:2643-2652`) needs a newer reading with room, so it never fires. A held job's 3-hourly recheck can run and succeed, but success doesn't lift the hold either. The hold lasts until its saved deadline (stale `resets_at` 2026-12-10T10:13Z, up to 7 days) or a manual reset. `usage.json` still shows codex seven_day rejected, 100%, read 2026-12-03T15:48:59Z.
+
+  ## Repro
+  `grep -h '"token_count"' ~/.codex/sessions/2026/12/0{5,7,8}/rollout-*.jsonl | grep -o '"rate_limits":{[^}]*}'` shows only the premium/null shape.
+  Test: feed `codex_readings` a rollout whose only `token_count` has `"rate_limits":{"limit_id":"premium","primary":null,"secondary":null}`; assert `lifted_from(&readings, &[codex_hold], 90, now)` is non-empty. Today it's empty.
+
+  ## Suggested fix
+  - A held job's recheck that finishes without a usage limit lifts that provider's saved hold (or records a "room" reading).
+  - An event with `rate_limits` but no windows and no `rate_limit_reached_type` counts as proof the old reading is out of date.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:34.777078+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

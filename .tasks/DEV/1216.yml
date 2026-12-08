@@ -1,0 +1,26 @@
+title: 'Refactor 13: split the oversized Rust modules outside the agent crate'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-08T10:27:06.480165+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Step 13 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time after step 4. Waits for the owner's go-ahead (tag proposal). Each bullet can be its own commit.
+
+  - `crates/lotar-lib/src/routes/tasks.rs`: one `register` function spans 11-1045: split crud, comments, references, history.
+  - `crates/lotar-lib/src/web_server.rs` (1,883): http, static, sse, security (host/origin), watch (1059-1566).
+  - `crates/lotar-lib/src/mcp/server/tools.rs` (1,845): 51 hand-written JSON schemas: split per domain like `handlers/`, enums from config and constants.
+  - `crates/lotar-lib/src/cli/handlers/agent.rs` (1,459): process discovery (1167-1400, wrapper scanning with sysinfo) belongs in lotar-agent; rest into run, queue, worktree.
+  - `crates/lotar-lib/src/services/audit_service.rs` (1,451): has nothing to do with audits: rename `git_history`, split blob batch, task commits, activity feed.
+  - `src/main.rs:543-800`: the `changelog` command inline in the binary: move to a handler.
+  - `crates/lotar-tasks/src/services/relationships.rs` (2,519): inventory/scan (310-990), repair (992-2215), graph (2223-2350), read locks (406-535).
+  - `crates/lotar-core/src/api_types.rs`: per domain (task, sprint, release, reference, sync, scan) after step 7.
+  - REST routes nothing calls (`/api/activity/authors`, `/api/activity/changed_tasks`, `/api/tasks/commit_diff`, alias `/api/tasks/stream`): keep only if they count as public API (owner decides; documented in openapi).
+
+  Size: M each. Risk: low-medium (moves).
+tags:
+- proposal
+- backend

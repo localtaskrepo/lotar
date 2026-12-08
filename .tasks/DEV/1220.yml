@@ -1,0 +1,990 @@
+title: 'Docs audit: fix stale lines in the agent instructions and docs'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:36:34.471445+00:00
+modified: 2026-12-08T10:36:35.704632+00:00
+relationships:
+  related:
+  - DEV-1027
+  - DEV-1031
+  - DEV-1079
+  - DEV-276
+  - DEV-280
+  - DEV-301
+  - DEV-404
+  - DEV-784
+  - DEV-797
+description: |-
+  From the docs audit in standards STD-749.
+
+  Checked every doc line in AGENTS.md, README.md, .githooks, .github (instructions, skills), smoke, tests and npm READMEs, docs/ and docs/help/ against main (0.16.11) and `lotar <cmd> --help`. Each edit: file:line, current text, replacement, evidence. Line numbers are from main at f4e799fb7. Code bugs are in separate tickets.
+
+  Not touched: docs/architecture-decisions.md and docs/research/ (dated records), docs/developers/harness-tool-design.md (dated design record).
+
+  ## Root, hooks, .github, smoke, tests
+
+  #### AGENTS.md
+  - `AGENTS.md:34-37`
+    - Current: "Only the merge runs the full suites (`.tasks/config.yml` `agent.merge` checks: lint, `test:agent`, smoke), once, one merge at a time on the machine (owner 2026-11-22, DEV-797)."
+    - Replace with: "Only the merge runs the full suites (`.tasks/config.yml` `agent.merge` checks: lint, `test:agent`, smoke), once, on GitHub Actions (`agent.merge.ci`, owner 2026-12-05, DEV-1079)."
+    - Evidence: `.tasks/config.yml:29-32` (`ci: workflow: ci.yml`, "the checks run on the public repo's free CI ... without the Mac's check lock"); docs/help/agent.md:618.
+
+  #### README.md
+  - `README.md:39`
+    - Current: "LoTaR is not published on crates.io; to build it yourself, see [Installation](docs/help/install.md#build-from-source)."
+    - Replace with: "With Rust installed, `cargo install lotar` builds it from crates.io; to build from a checkout, see [Installation](docs/help/install.md#build-from-source)."
+    - Evidence: `.github/workflows/release.yml:697-777` job `publish-crates` publishes `lotar` and its crates; crates.io API lists crate `lotar`, updated 2026-12-07; docs/release-guide.md:19 says `cargo install lotar`.
+
+  #### .githooks/SETUP.md
+  - `.githooks/SETUP.md:12` (pre-commit list, add two bullets before the Rust one)
+    - Current: "- Rust: `rustfmt --check` on staged `.rs` files"
+    - Replace with: "- Secrets: betterleaks or gitleaks on the staged changes (`.gitleaks.toml`), when one is installed\n- Whitespace: `git diff --cached --check` (trailing whitespace, conflict markers)\n- Rust: `rustfmt --check` on staged `.rs` files"
+    - Evidence: `.githooks/pre-commit:17-25`.
+  - `.githooks/SETUP.md:17`
+    - Current: "Fix formatting with `npm run fmt`, then commit again."
+    - Replace with: "Fix formatting in the files the hook names (it prints the `rustfmt`/`npx prettier --write` command), not the whole repo, then commit again."
+    - Evidence: `.githooks/pre-commit:4-6` ("Fix formatting in the files it names (not the whole repo)"), `:79,89`; AGENTS.md:51-52.
+
+  #### crates/lotar-lib/tests/README.md
+  - `crates/lotar-lib/tests/README.md:18`
+    - Current: "or `npm run test:rust` → `scripts/rust-test-runner.mjs --cargo-profile ci` (all targets, no `--all-features`)"
+    - Replace with: "or `npm run test:rust` → `scripts/rust-test-runner.mjs --cargo-profile dev` (all targets, no `--all-features`)"
+    - Evidence: `package.json` script `test:rust`: `node scripts/rust-test-runner.mjs --cargo-profile dev`.
+  - `crates/lotar-lib/tests/README.md:20`
+    - Current: "Doc tests are run separately via `cargo test --doc --all-features` (not supported by nextest yet)."
+    - Replace with: "Nextest runs no doc tests, and neither CI nor the npm scripts run them; run `cargo test --doc --all-features` by hand when you add one."
+    - Evidence: `grep -rn -- --doc .github/workflows scripts package.json` finds nothing.
+  - `crates/lotar-lib/tests/README.md:28`
+    - Current: "- Format: `cargo fmt --all --check` (pre-commit auto-fixes when possible)."
+    - Replace with: "- Format: `cargo fmt --all --check` (the pre-commit hook only checks; it never formats)."
+    - Evidence: `.githooks/pre-commit:3-6` ("never formats, stages, stashes").
+  - `crates/lotar-lib/tests/README.md:30`
+    - Current: "- CI and git hooks use these exact flags, so warnings will fail the build/push."
+    - Replace with: "- CI uses these exact flags; the pre-push hook runs clippy on lib and bins only (`--lib --bins --all-features`). Warnings fail both."
+    - Evidence: `.githooks/pre-push:67`; `.github/workflows/ci.yml:308`.
+
+  #### smoke/README.md
+  - `smoke/README.md:8`
+    - Current: "- `tests/` — top-level smoke suites. These currently contain placeholders describing the scenarios we intend to validate; you can flesh them out incrementally as we automate each flow."
+    - Replace with: "- `tests/` — the smoke suites (`*.smoke.spec.ts`), one file per area: `cli.*`, `api.*`, `mcp.*`, `ui.*`."
+    - Evidence: `ls smoke/tests` = 122 real spec files; none is a placeholder.
+  - `smoke/README.md:18`
+    - Current: "The `smoke` script recompiles the frontend and CLI (`npm run build`), ensures Playwright browsers are installed, and then executes the smoke suite via Vitest."
+    - Replace with: "The `smoke` script builds the web UI and the dev binaries (`npm run build:smoke`: `build:web`, then `cargo build --bins --tests`) and runs the suite with Vitest. It does not install browsers: run `npm run playwright:install` once."
+    - Evidence: `package.json` `smoke` → `test:smoke` → `npm run build:smoke && vitest run --config smoke/vitest.config.ts`; nothing in smoke/ installs Playwright.
+  - `smoke/README.md:30`
+    - Current: "To debug a single test, run `npx vitest watch --config smoke/vitest.config.ts --runInBand`;"
+    - Replace with: "To debug a single test, run `npx vitest watch --config smoke/vitest.config.ts smoke/tests/<file> -t \"<name>\"` (add `--maxWorkers=1 --no-file-parallelism` to serialize);"
+    - Evidence: `--runInBand` is a Jest flag; vitest's CLI rejects unknown options (node_modules/vitest/dist/chunks/cac.*.js `checkUnknownOptions`); .github/skills/smoke-suite-debugging/SKILL.md:30 already says "Vitest does not support `--runInBand`".
+  - `smoke/README.md:32`
+    - Current: "See the placeholder comments inside `tests/` for ideas on the first smoke flows to automate."
+    - Replace with: delete
+    - Evidence: no placeholder comments in smoke/tests.
+
+  #### .github/skills/local-dev-serve-troubleshooting/SKILL.md
+  - `.github/skills/local-dev-serve-troubleshooting/SKILL.md:37-38`
+    - Current: "- When chasing server behavior, enable logs:\n  - `RUST_LOG=debug cargo run -- serve --port 8080`"
+    - Replace with: "- The server has no debug log level (`RUST_LOG` does nothing); `LOTAR_DEBUG=1` adds a few debug lines (task writes, stats effort)."
+    - Evidence: no `RUST_LOG`, `env_logger` or `tracing` in crates/ or Cargo.toml; `LOTAR_DEBUG` read in crates/lotar-tasks/src/services/task_service.rs:1074, crates/lotar-lib/src/cli/handlers/stats/effort.rs:44.
+
+  #### .github/skills/smoke-suite-debugging/SKILL.md
+  - `.github/skills/smoke-suite-debugging/SKILL.md:52`
+    - Current: "- `RUST_LOG=debug` or `LOTAR_DEBUG=1`: can help when diagnosing server/CLI behavior (keep logs free of secrets/PII)."
+    - Replace with: "- `LOTAR_DEBUG=1`: a few extra debug lines from the CLI and server (keep logs free of secrets/PII)."
+    - Evidence: same as above, `RUST_LOG` is not read anywhere.
+
+  #### .github/skills/testing-strategy/SKILL.md
+  - `.github/skills/testing-strategy/SKILL.md:26-28`
+    - Current: "- One full run per machine at a time (DEV-784): a full Rust, UI or smoke run\n  and lotar's merge checks take the machine's check lock, all its cores"
+    - Replace with: "- One full run per machine at a time (DEV-784): a full Rust, UI or smoke run\n  takes the machine's check lock, all its cores (lotar's own merge checks run on CI and take none, DEV-1079)"
+    - Evidence: `.tasks/config.yml:29-32`; docs/help/agent.md:618 ("take no share of the machine's check lock").
+
+  #### docs/release-guide.md
+  - `docs/release-guide.md:9-10`
+    - Current: "`.github/workflows/release.yml` runs whenever a tag that starts with `v` lands on `main` (for example `v0.6.3`)."
+    - Replace with: "`.github/workflows/release.yml` runs when a tag matching `v*.*.*` is pushed (for example `v0.6.3`); tag a commit on `main`, the workflow doesn't check the branch."
+    - Evidence: `.github/workflows/release.yml:3-6` (`push: tags: ['v*.*.*']`, no branch condition; `require-qa-green` checks only that QA passed for the commit).
+
+  #### docs/help/install.md
+  - `docs/help/install.md:157`
+    - Current: "LoTaR is not published on crates.io: the binary embeds the web UI, which is built with Node first."
+    - Replace with: "`cargo install lotar` builds a release from crates.io (the published crates carry the built web UI). To build from a checkout: the binary embeds the web UI, which is built with Node first."
+    - Evidence: `.github/workflows/release.yml:697-777` (`publish-crates`, web UI staged into the crates by scripts/stage-crates.mjs).
+
+  ## docs/help: agent, automation, trust
+  agent.md, automation.md, agent-skills.md, agent-instructions.md, skills/lotar-workflow/SKILL.md: no stale lines.
+
+  #### docs/help/trust.md
+
+  - trust.md:24
+    - Current: `skips automation `run` actions from those files and reports each one on stderr, as an `automation_skipped` SSE event and as a comment on the ticket (the rule's other actions still apply; see [automation](automation.md)).`
+    - Replace with: `skips automation `run` actions from those files and reports each one on stderr, as an `automation_skipped` SSE event and as a note in the ticket's event log (the rule's other actions still apply; see [automation](automation.md#comments-and-the-event-log)).`
+    - Evidence: crates/lotar-agent/src/services/automation_service.rs:2090-2100 `report_skipped_run` ends in `append_automation_note` (DEV-1027); automation.md:344 already says so.
+  - trust.md:43
+    - Current: `Each one is listed in the output and in a comment on its ticket (the rule ran, failed, or didn't run because its run command changed), and then dropped, so a second `lotar trust` doesn't run it again.`
+    - Replace with: `Each one is listed in the output and on its ticket (the rule ran, or didn't run because its run command changed, as a note in the event log; it failed, as a comment), and then dropped, so a second `lotar trust` doesn't run it again.`
+    - Evidence: automation_service.rs:2193-2198 writes `append_automation_comment` only for `failed`, else `append_automation_note`.
+
+
+  ## docs/help: config, environment, errors
+  preferences, identity, whoami, install (apart from :157 above), completions, usage, index, main, verify: no stale lines.
+
+  #### docs/help/config.md
+
+  - config.md:210
+    - Current: - Legacy `taxonomy.categories` and `taxonomy.tags` are accepted on input for backward compatibility. They are normalized, but `issue.categories` is considered legacy and is no longer consumed directly—prefer using `custom_fields` instead.
+    - Replace with: - Legacy `taxonomy.tags` is still read as `issue.tags`. `taxonomy.categories` and `issue.categories` are no longer read; a canonical rewrite (`lotar config normalize --write`) drops them. Use `custom_fields` instead.
+    - Evidence: crates/lotar-core/src/config/fields.rs:93 keeps only the `taxonomy.tags` alias; no categories field in fields.rs/types.rs; normalize drops the key.
+
+  - config.md:224
+    - Current: # Output: Would create .tasks/TEST/config.yml
+    - Replace with two lines: `# Output: ℹ️  DRY RUN — workflow 'default', prefix 'TEST'` and `#   • Project config: <tasks dir>/TEST/config.yml`
+    - Evidence: `lotar config init --project=TestProject --dry-run` in a scratch repo prints exactly these lines (0.16.11).
+
+  - config.md:238-240 (example output of `lotar config validate --project=ENG`)
+    - Current: ℹ️  Project Config (ENG) Validation Results: / ❌ branch_status_aliases: Unknown status alias target 'QA' / ℹ️  Hint: realign aliases with `lotar config set branch_status_aliases 'qa:InProgress' --project=ENG` or clear them via `lotar config set branch_status_aliases '' --project=ENG`
+    - Replace with:
+      ❌ branch_status_aliases: Alias 'qa' maps to 'QA' which is not present in issue_states
+         💡 Suggestion: Add 'QA' to issue_states or change the alias target
+      ℹ️  Hint: Update branch_status_aliases with `lotar config set branch_status_aliases '<alias:Target,...>' --project=ENG` or clear it via `lotar config set branch_status_aliases '' --project=ENG`
+    - Evidence: crates/lotar-core/src/config/validation/validator.rs validate_alias_targets (~836); handlers/config/validate.rs cli_hint_for_field; scratch run with issue.states [Todo, InProgress, Done] and branch.status_aliases {qa: QA}.
+
+  - config.md:248
+    - Current: lotar config init --project=new-service --copy-from=existing-service
+    - Replace with: lotar config init --project=new-service --copy-from=ES
+    - Evidence: crates/lotar-lib/src/cli/handlers/config/init/mod.rs:375 copy_from_project reads `.tasks/<value>/config.yml`, so `--copy-from` needs the source project's prefix folder, not its name.
+
+  - config.md:337
+    - Current: > Legacy note: older configurations may still carry `issue.categories`. The value is normalized for backwards compatibility, but the runtime no longer uses it—model the same information with `custom_fields` instead (the older `custom.fields` alias remains accepted for compatibility).
+    - Replace with: > Legacy note: `issue.categories` is no longer read, and a canonical rewrite drops it. Model the same information with `custom_fields` (the older `custom.fields` alias remains accepted).
+    - Evidence: as config.md:210 (no categories field; fields.rs keeps the `custom.fields` alias).
+
+  - config.md:415
+    - Current: - `sprints.notifications.enabled` - Toggle lifecycle warnings for start/close operations (default: true). Accepts the same precedence chain as other config keys and can be overridden per project.
+    - Replace with: - `sprints.notifications.enabled` - Toggle lifecycle warnings for start/close operations (default: true). Global only.
+    - Evidence: fields.rs sprints_notifications_enabled is `.global()`; ProjectConfig in crates/lotar-core/src/config/types.rs:1123-1220 has no sprints fields.
+
+  #### docs/help/config-reference.md
+
+  - config-reference.md:120
+    - Current: - sprints.notifications.enabled: boolean (default true; project-overridable)
+    - Replace with: - sprints.notifications.enabled: boolean (default true; global only)
+    - Evidence: as config.md:415.
+
+  - config-reference.md:150
+    - Current: ... are global-only; sprint notifications and the listed project automation flags can be overridden. ...
+    - Replace with: ... are global-only; the listed project automation flags can be overridden. ...
+    - Evidence: as config.md:415.
+
+  - config-reference.md:156
+    - Current: > Legacy: older configs may include `issue.categories`. The key is normalized for compatibility but is not consumed by the runtime. Prefer modeling these labels with `custom_fields` (the dotted alias remains accepted for compatibility).
+    - Replace with: > Legacy: `issue.categories` is no longer read, and a canonical rewrite drops it. Model these labels with `custom_fields` (the dotted alias `custom.fields` remains accepted).
+    - Evidence: as config.md:210.
+
+  #### docs/help/precedence.md
+
+  - precedence.md:52
+    - Current: 2. `LOTAR_TASKS_DIR` environment variable (skipped when `LOTAR_TEST_MODE=1`, `RUST_TEST_THREADS` is set, or `LOTAR_IGNORE_ENV_TASKS_DIR=1`). ...
+    - Replace with: 2. `LOTAR_TASKS_DIR` environment variable (skipped when `LOTAR_TEST_MODE=1` or `LOTAR_IGNORE_ENV_TASKS_DIR=1`). ... (rest unchanged)
+    - Evidence: crates/lotar-core/src/workspace.rs:64-65 checks only those two; `RUST_TEST_THREADS` only affects the parent-search test boundary (:226).
+
+  #### docs/help/environment.md
+
+  - environment.md:136
+    - Current: | `LOTAR_STATS_EFFORT_CAP` | Integer | Caps the rolling window size used by `lotar stats effort`. |
+    - Replace with: | `LOTAR_STATS_EFFORT_CAP` | Integer | Caps how many tasks `lotar stats effort` aggregates (default 20000). |
+    - Evidence: crates/lotar-lib/src/cli/handlers/stats/effort.rs:28.
+
+  - environment.md, after line 48 (missing row)
+    - Current: (no row)
+    - Replace with: add | `issue_done_states` | `LOTAR_ISSUE_DONE_STATES` | JSON/YAML list or comma string | Names the states that count as finished. |
+    - Evidence: crates/lotar-core/src/config/env_overrides.rs defines issue_done_states -> LOTAR_ISSUE_DONE_STATES.
+
+  #### docs/help/cli-tour.md
+
+  - cli-tour.md:114-115 (precedence list order)
+    - Current: 2. Project config: `.tasks/<PROJECT>/config.yml` / 3. Environment variables such as `LOTAR_TASKS_DIR` and `LOTAR_DEFAULT_ASSIGNEE`
+    - Replace with: 2. Environment variables such as `LOTAR_TASKS_DIR` and `LOTAR_DEFAULT_ASSIGNEE` / 3. Project config: `.tasks/<PROJECT>/config.yml`
+    - Evidence: crates/lotar-core/src/config/resolution.rs (project config chain ends "... env -> CLI", ~281/407); precedence.md:10-11, main.md:85 and identity.md:53 all put env above project.
+  - cli-tour.md:120
+    - Current: Commands without a project context skip step 2.
+    - Replace with: Commands without a project context skip step 3.
+    - Evidence: follows from the swap above.
+
+  #### docs/help/errors.md
+
+  - errors.md:28
+    - Current: `details` is optional; it appears when a handler adds structured context to the `internal(..)` payload. Conflicts (`409`) remain unused today—they are reserved for future optimistic concurrency features.
+    - Replace with: `details` is optional; it appears when a handler adds structured context to the `internal(..)` payload.
+    - Evidence: crates/lotar-lib/src/routes/mod.rs:168-169 conflict() returns 409 CONFLICT; used for a stale `expected_modified` on task update (routes/tasks.rs:693, task_service.rs:1272-1279), a job stored in two served folders (routes/jobs.rs:289) and hub prefix clashes (web_server.rs:739).
+  - errors.md, after line 24 (missing rows in the REST table)
+    - Add: | `405` | `METHOD_NOT_ALLOWED` | The path exists but not for this method; the `Allow` header lists the methods. |
+    - Add: | `409` | `CONFLICT` | The task changed since it was loaded (`expected_modified` on a task update), or a hub serves two folders with the same prefix. |
+    - Add: | `413` | `FILE_TOO_LARGE` | The repository file viewer was asked for a file above its size limit. |
+    - Evidence: api_server.rs:130-140, routes/mod.rs:168-169, routes/files.rs:44-47.
+  - errors.md:32
+    - Current: - Commands exit with `0` on success and `1` on any error path. The CLI exits explicitly after logging the failure.
+    - Replace with: - Commands exit with `0` on success and `1` on errors. `lotar verify` exits `1` for blocking findings and `2` when it could not verify; `lotar agent check-lock -- <command>` exits with the command's exit code.
+    - Evidence: src/main.rs:180 and :882-887 (verify EXIT_FAILED 2, crates/lotar-lib/src/cli/handlers/verify.rs:9-11); handlers/agent.rs:61-64.
+  - errors.md:58-61 (JSON-RPC codes table)
+    - Add row: | `-32600` | Invalid request (malformed JSON-RPC envelope). |
+    - Evidence: crates/lotar-lib/src/mcp/server.rs:190, :234.
+  - errors.md:63-74 (domain-specific codes section)
+    - Current: "Domain-specific codes introduced by the MCP handlers:" table (-32000 Task creation failed, -32001, -32002, -32004, -32005, -32006) and "Each handler populates `error.data.message` with the underlying `TaskService` or `SprintService` error string so the client can present the exact cause."
+    - Replace with: Tool failures that are not protocol errors (validation, not found, conflicts, failed task, config, sprint or job operations) do not come back as JSON-RPC errors. The response is a successful result with `result.isError: true` and the message plus its details as text in `result.content`; under `tools/call` it also carries `result.functionResponse.response` (`isError`, `message`, `data`). Only the reserved codes -32700 to -32600 above stay JSON-RPC errors.
+    - Evidence: crates/lotar-lib/src/mcp/server/registry.rs:12-16 and invoke_tool :205-238 (non-reserved codes converted to isError results), wrap_for_tools_call :245-266; the handler-internal codes (-32000..-32007) are never seen by clients.
+
+  ## docs/help: task commands, templates, task model
+  list, comment, effort, history, git, sprints, releases: no stale lines.
+
+  #### docs/help/task.md
+
+  - task.md:50
+    Current: `lotar task add "Task title" [--type|-t] [--priority|-P] [--status] [--reporter|-R] [--assignee|-a] [--due|-d] [--effort|-E] [--description|-D] [--tag|-i ...] [--field|-F key=value ...]`
+    Replace with: `lotar task add "Task title" [--type|-t] [--priority|-P] [--status] [--reporter|-R] [--assignee|-a] [--due|-d] [--effort|-E] [--description|-D] [--tag|-i ...] [--field|-F key=value ...] [--finding KEY [--bundle NAME]] [--depends-on|--blocks|--related|--fixes ID ...] [--parent|--duplicate-of ID]`
+    Evidence: crates/lotar-lib/src/cli/args/task.rs TaskAddArgs (fields finding, bundle, flattened relationship args).
+  - task.md:54
+    Current: `- \`lotar task add\` has the core fields only. \`--dry-run\` and \`--explain\` are available on \`lotar add\`.`
+    Replace with: `- \`lotar task add\` takes the same fields, \`--finding\`/\`--bundle\` and relationship flags as \`lotar add\`, but no \`--dry-run\` or \`--explain\`; use \`lotar add\` for those.`
+    Evidence: args/task.rs TaskAddArgs.
+  - task.md:63
+    Current: `- Sorting accepts \`priority|due-date|created|modified|status|assignee|type|project|id\` and defaults to 20 results per page.`
+    Replace with: `- Sorting accepts \`priority|status|effort|due-date|created|modified|assignee|reporter|title|type|project|id|tags|sprints|releases|relevance\` or \`field:<name>\` and defaults to 20 results per page.`
+    Evidence: crates/lotar-tasks/src/services/task_query.rs parse_sort_by (~224-226).
+  - task.md:367-369
+    Current: `There is no single read-only check for configuration, dependencies and scanner results yet. \`scan --dry-run\` previews what a scan would change but does not fail when it finds something; a normal \`scan\` writes files.`
+    Replace with: `\`lotar verify\` checks configuration, relationships and TODO comments in one read-only run (see [verify](./verify.md)). \`scan --dry-run\` previews what a scan would change; a normal \`scan\` writes files.`
+    Evidence: crates/lotar-lib/src/cli/mod.rs Verify ("Read-only repository check for hooks and CI: configuration, relationships and TODO comments"); docs/help/verify.md.
+
+  #### docs/help/add.md
+
+  - add.md:110
+    Current: `# 📋 Created task AUTH-001: New task`
+    Replace with: `# ✅ Created task: AUTH-1` (followed by Title/Status/Priority/Type/Reporter lines)
+    Evidence: sandbox `lotar add "New task" -p AUTH`.
+  - add.md:112
+    Current: `# With server.public_url set, the link follows: "  Link: https://lotar.example.com/task/AUTH-001"`
+    Replace with: `# With server.public_url set, the link follows: "  Link: https://lotar.example.com/task/AUTH-1"`
+    Evidence: IDs are canonical unpadded (task-model.md:14); handlers/mod.rs:723.
+  - add.md:116
+    Current: `# {"status":"success","message":"Created task: AUTH-001","task":{"id":"AUTH-001", ...}}`
+    Replace with: `# {"status":"success","message":"Created task: AUTH-1","task_id":"AUTH-1","task":{"id":"AUTH-1", ...}}`
+    Evidence: sandbox `lotar add "New task" -p AUTH --format json`.
+  - add.md:121
+    Current: `# {"status":"preview","action":"create","project":"AUTH","title":"Preview task","priority":"MEDIUM","status_value":"TODO"}`
+    Replace with: `# {"status":"preview","action":"create","project":"AUTH","title":"Preview task","type":"Feature","priority":"Medium","status_value":"Todo"}`
+    Evidence: crates/lotar-lib/src/cli/handlers/mod.rs:381-389.
+  - add.md:217
+    Current: `... JSON dry runs also return it as \`project_source\`.`
+    Replace with: `... JSON dry runs with \`--explain\` also return it as \`project_source\`.`
+    Evidence: handlers/mod.rs:414-419 (field added only when args.explain).
+  - add.md:267
+    Current: `- Set \`auto.branch_infer_status: true\` to enable status inference from \`branch.status_aliases\`.`
+    Replace with: `- \`auto.branch_infer_status\` (default \`true\`) turns status inference from \`branch.status_aliases\` on or off.`
+    Evidence: crates/lotar-core/src/config/types.rs:1847-1848 (default true).
+  - add.md:268
+    Current: `- Set \`auto.branch_infer_priority: true\` to enable priority inference from \`branch.priority_aliases\`.`
+    Replace with: `- \`auto.branch_infer_priority\` (default \`true\`) turns priority inference from \`branch.priority_aliases\` on or off.`
+    Evidence: types.rs:1848.
+
+  #### docs/help/status.md
+
+  - status.md:12
+    Current: `- Omit \`<NEW_STATUS>\` to show the current value (the handler switches to \`TaskCommandContext::new_read_only\` and emits \`render_property_current\`).`
+    Replace with: `- Omit \`<NEW_STATUS>\` to show the current value (read-only, nothing is written).`
+    Evidence: neither `TaskCommandContext::new_read_only` nor `render_property_current` exists in crates/ (grep).
+  - status.md:49
+    Current: `With no \`<NEW_STATUS>\` the command loads the task in read-only mode and emits a \`PropertyCurrent\` payload:`
+    Replace with: `With no \`<NEW_STATUS>\` the command loads the task in read-only mode and prints the current status:`
+    Evidence: no `PropertyCurrent` type in crates/ (grep).
+  - status.md:52
+    Current: `Task AUTH-42 status: InProgress`
+    Replace with: `✅ Task AUTH-42 status: InProgress`
+    Evidence: sandbox `lotar status 3`.
+  - status.md:61
+    Current: `  "status_value": "InProgress"`
+    Replace with: `  "status_value": "InProgress",` + new line `  "changed": false`
+    Evidence: sandbox `lotar status 3 --format json` → `{"status":"success","task_id":"AUTH-3","status_value":"InProgress","changed":false}`.
+  - status.md:189
+    Current: `Status validation failed: 'invalid_status' is not in allowed values: [Todo, InProgress, Verify, Done]`
+    Replace with: `Status validation failed: Status 'invalid_status' is not enabled for this project. Valid statuses: Todo, InProgress, NeedsReview, Done`
+    Evidence: sandbox `lotar status 3 invalid_status`.
+  - status.md:190
+    Current: `Task 'AUTH-999' not found in project 'auth'`
+    Replace with: `Task 'AUTH-999' not found`
+    Evidence: sandbox `lotar status AUTH-999`.
+  - status.md:191
+    Current: `Could not resolve project: No project found for task ID '123'`
+    Replace with: `Task '123' not found: Task '123' not found in any workspace tasks root`
+    Evidence: sandbox `lotar status 999`.
+
+  #### docs/help/priority.md
+
+  - priority.md:84
+    Current: `Both interfaces provide identical functionality.`
+    Replace with: `\`lotar task priority\` has no \`--dry-run\` or \`--explain\`; use \`lotar priority\` for a preview.`
+    Evidence: `lotar task priority 3 low --dry-run` → "error: unexpected argument '--dry-run'"; TaskAction::Priority has only id/priority.
+
+  #### docs/help/assignee.md
+
+  - assignee.md:63
+    Current: `  "task_id": "AUTH-001",`
+    Replace with: `  "task_id": "AUTH-1",`
+    Evidence: IDs are canonical unpadded (task-model.md:14).
+  - assignee.md:64
+    Current: `  "assignee": "john.doe@example.com"`
+    Replace with: `  "assignee": "john.doe@example.com",` + new line `  "changed": false`
+    Evidence: sandbox `lotar assignee 3 --format json` → `{"status":"success","task_id":"AUTH-3","assignee":"claude","changed":false}`.
+  - assignee.md:73
+    Current: `  "message": "Task AUTH-001 assignee changed from john.doe@example.com to jane@example.com",`
+    Replace with: `  "message": "Task AUTH-1 assignee changed from john.doe@example.com to jane@example.com",`
+    Evidence: unpadded IDs.
+  - assignee.md:74
+    Current: `  "task_id": "AUTH-001",`
+    Replace with: `  "task_id": "AUTH-1",`
+    Evidence: unpadded IDs.
+
+  #### docs/help/due-date.md
+
+  - due-date.md:65
+    Current: `  "task_id": "AUTH-001",`
+    Replace with: `  "task_id": "AUTH-1",`
+    Evidence: unpadded IDs.
+  - due-date.md:66
+    Current: `  "due_date": "2025-09-01"`
+    Replace with: `  "due_date": "2025-09-01",` + new line `  "changed": false`
+    Evidence: sandbox `lotar due-date 5 --format json` → `{"status":"success","task_id":"AUTH-5","due_date":"2025-09-02","changed":false}`.
+  - due-date.md:75
+    Current: `  "message": "Task AUTH-001 due date updated",`
+    Replace with: `  "message": "Task AUTH-1 due date changed from 2025-08-15 to 2025-09-01",`
+    Evidence: sandbox `lotar due-date 5 2025-09-02 --format json`.
+  - due-date.md:76
+    Current: `  "task_id": "AUTH-001",`
+    Replace with: `  "task_id": "AUTH-1",`
+    Evidence: unpadded IDs.
+
+  #### docs/help/scan.md
+
+  - scan.md:54
+    Current: `Sample text output:`
+    Replace with: `Sample text output (\`--dry-run\`):`
+    Evidence: see next item.
+  - scan.md:56-67
+    Current: block starting `Found 3 code comments:` with `app/main.rs:42` / `  TODO: Implement error handling for network requests` entries.
+    Replace with:
+    ```
+    ℹ️  Scanning . for TODO comments...
+    ℹ️  Found 2 TODO comment(s):
+      📄 app/main.rs:42
+        - // TODO: Implement error handling for network requests
+        + // TODO (AUTH-NEW): Implement error handling for network requests
+      📄 app/utils.rs:128
+        - // FIXME: This function is too complex, needs refactoring
+        + // FIXME (AUTH-NEW): This function is too complex, needs refactoring
+    ```
+    Evidence: sandbox `lotar scan --dry-run`; crates/lotar-lib/src/cli/handlers/scan_handler.rs:268-275.
+  - scan.md:73
+    Current: `- \`--strip-attributes[=<bool>]\` overrides ...`
+    Replace with: `- \`--strip-attributes <true|false>\` overrides ...`
+    Evidence: `lotar scan --dry-run --strip-attributes` → "error: a value is required for '--strip-attributes <STRIP_ATTRIBUTES>'"; args/scan.rs Option<bool>.
+  - scan.md:86
+    Current: `Default (case-insensitive) triggers: **TODO**, **FIXME**, **HACK**, **BUG**, **NOTE**. NOTE needs ...`
+    Replace with: `Default (case-insensitive) triggers: **TODO**, **FIXME**, **HACK**, **BUG**, **NOTE**, plus the project's issue types (Feature, Bug, Chore, Epic by default) while \`scan.enable_ticket_words\` is on (the default). NOTE needs ...`
+    Evidence: crates/lotar-core/src/utils/scan.rs:58 (issue types added as words); types.rs default scan_enable_ticket_words: true; sandbox `// Feature: add login` and `// Chore: tidy up` are findings with default config.
+  - scan.md:117
+    Current: `| \`LOTAR_SCAN_SIGNAL_WORDS\` | Environment | Comma-separated list; overrides home and global config, but not project config. |`
+    Replace with: `| \`LOTAR_SCAN_SIGNAL_WORDS\` | Environment | Comma-separated list; overrides home, global and project config. |`
+    Evidence: sandbox with project `scan.signal_words: [PERF]` and `LOTAR_SCAN_SIGNAL_WORDS=DEBT`: only `// DEBT:` is found (without the env, `// PERF:` is). Also matches scan.md:115's own order "CLI > env > project".
+  - scan.md:119
+    Current: `| \`scan.enable_ticket_words\` | Config | Treat words like \`Feature:\` as valid triggers. |`
+    Replace with: `| \`scan.enable_ticket_words\` | Config | When true (default) the project's issue types (\`Feature:\`, \`Chore:\`, …) are triggers too. |`
+    Evidence: types.rs scan_enable_ticket_words: true; utils/scan.rs:58.
+  - scan.md:130
+    Current: `| Nothing shows up in JSON output | Ensure you passed \`lotar --format json scan …\` (format flag comes before the subcommand). |`
+    Replace with: delete the row
+    Evidence: `--format` is a global clap flag (cli/mod.rs:40 `global = true`); `lotar scan --dry-run --format json` and `lotar --format json scan --dry-run` give the same JSON.
+
+  #### docs/help/templates.md
+
+  - templates.md:19
+    Current: `  - \`issue.categories\`: ["*"] to smooth migrations from legacy taxonomy files`
+    Replace with: delete
+    Evidence: lotar has no categories setting (no `categories` in crates/lotar-core/src/config); `issue.categories` is dropped by `lotar config normalize`; the default template writes only `project.name` (builder.rs:26-34, sandbox init).
+  - templates.md:26
+    Current: `  - \`issue.categories\`: *(not set)*`
+    Replace with: delete
+    Evidence: as above.
+  - templates.md:27
+    Current: `  - \`custom_fields\`: ["category", "sprint"] to hint at reporting dimensions`
+    Replace with: `  - \`custom_fields\`: *(not set)*`
+    Evidence: crates/lotar-lib/src/cli/handlers/config/init/builder.rs:36-45 (agile sets only states, types, priorities); sandbox `lotar config init --project=ag --template=agile -y` writes no custom fields.
+  - templates.md:33
+    Current: `  - \`issue.categories\`: *(not set)*`
+    Replace with: delete
+    Evidence: as templates.md:19.
+  - templates.md:34
+    Current: `  - \`custom_fields\`: ["category"]`
+    Replace with: `  - \`custom_fields\`: *(not set)*`
+    Evidence: builder.rs:46-51 (kanban sets only states and types).
+  - templates.md:38
+    Current: `  - \`issue.priorities\`: Low, Medium, High, Critical`
+    Replace with: `  - \`issue.priorities\`: Low, Medium, High`
+    Evidence: init/mod.rs:342-353 (jira/github/jira-github use WorkflowPreset::Default); types.rs:1785 default priorities Low, Medium, High.
+  - templates.md:39
+    Current: `  - \`remotes.jira\`: summary/description/status/issuetype/priority/assignee/reporter/labels mappings`
+    Replace with: `  - \`remotes.jira\`: a commented-out example (provider, project, auth_profile; title, description and status mappings) appended to the project config`
+    Evidence: init/scaffolds.rs:269-282 JIRA_COMMENT_BLOCK, appended by append_comment_block (scaffolds.rs:241).
+  - templates.md:40
+    Current: `  - \`remotes.jira.filter\`: \`labels = lotar\` to avoid pulling unrelated issues`
+    Replace with: delete
+    Evidence: no filter in JIRA_COMMENT_BLOCK (scaffolds.rs:269-282).
+  - templates.md:44
+    Current: `  - \`issue.priorities\`: Low, Medium, High, Critical`
+    Replace with: `  - \`issue.priorities\`: Low, Medium, High`
+    Evidence: as templates.md:38.
+  - templates.md:45
+    Current: `  - \`remotes.github\`: title/body/state/assignees/labels mappings`
+    Replace with: `  - \`remotes.github\`: a commented-out example (provider, repo, auth_profile; title, body and state mappings) appended to the project config`
+    Evidence: scaffolds.rs:284-297 GITHUB_COMMENT_BLOCK; sandbox `lotar config init --project=gh --template=github -y`.
+  - templates.md:46
+    Current: `  - \`remotes.github.filter\`: \`label:lotar\` to avoid pulling unrelated issues`
+    Replace with: delete
+    Evidence: no filter in GITHUB_COMMENT_BLOCK.
+  - templates.md:48
+    Current: `  - \`remotes.jira\` + \`remotes.github\` configured together`
+    Replace with: `  - the commented \`remotes.jira\` and \`remotes.github\` examples together`
+    Evidence: init/mod.rs:350-353; scaffolds.rs:233-234.
+  - templates.md:63
+    Current: `Each template file includes metadata (\`name\`, \`description\`) plus a \`config:\` block, and the agent templates an \`automation:\` block.`
+    Replace with: `The agent templates are YAML files with metadata (\`name\`, \`description\`), a \`config:\` block and an \`automation:\` block; default, agile and kanban are built into lotar, and jira, github and jira-github are the default preset plus a commented sync example.`
+    Evidence: only init/templates/agent-*.yml exist; presets in builder.rs; `lotar config templates` output.
+  - templates.md:69
+    Current: `- \`--project <NAME>\` replaces the \`{{project_name}}\` placeholder stored in the template and is used when deriving a prefix. If omitted, the generator falls back to \`DEFAULT\`.`
+    Replace with: `- \`--project <NAME>\` sets the project name (and the \`{{project_name}}\` placeholder of the agent templates) and is used when deriving a prefix. If omitted, an interactive run asks for it; otherwise lotar uses the detected project name, then \`default\`.`
+    Evidence: init/mod.rs:44-66 (wizard when interactive; detect_project_name; unwrap_or "default").
+  - templates.md:71
+    Current: `- \`--copy-from <PREFIX>\` merges settings from an existing project before applying the template (project name/prefix metadata are excluded). Use this to reuse branch aliases, scanner options, etc.`
+    Replace with: `- \`--copy-from <PREFIX>\` copies an existing project's states, types, priorities, tags, default assignee/reporter/priority/status/tags, members and custom fields; where the source sets them they replace the template's values. Branch aliases, scanner and other settings are not copied.`
+    Evidence: init/mod.rs:120-124 (copy runs after the template is applied) and :375-397 copy_from_project (field list, source wins via `.or`).
+  - templates.md:80
+    Current: `- Issue vocabularies are simple arrays. Legacy wrappers like \`{values: [...]}\` or \`{primitive: ...}\` are stripped by the loader, so feel free to remove them manually as well.`
+    Replace with: `- Issue vocabularies are simple arrays. \`{values: [...]}\` or \`{primitive: ...}\` wrappers are rejected (\`Invalid type for config field 'issue.states'\`); write plain lists.`
+    Evidence: sandbox `lotar config normalize --project=LEG` with `issue.states: {values: [Todo, Done]}` → "Parse Error: Invalid type for config field 'issue.states'"; same for `primitive:`.
+  - templates.md:81
+    Current: `- Default template includes \`issue.categories: ["*"]\`; agile and kanban omit it because they expect explicit categories if you need them.`
+    Replace with: delete
+    Evidence: no categories setting; default template writes only `project.name`.
+  - templates.md:82
+    Current: `- Agile and kanban templates seed \`custom_fields\` to encourage grouping ("category", "sprint"). Delete or rename these if your workflow prefers other dimensions.`
+    Replace with: delete
+    Evidence: builder.rs:36-51.
+  - templates.md:150 (with heading line 147)
+    Current: `Reuse scanner settings but apply the kanban flow:` / `lotar config init --project=frontend --template=kanban --copy-from=BACK`
+    Replace with: `Reuse another project's vocabularies and defaults (where BACK sets states or types, they replace kanban's):` (command unchanged)
+    Evidence: copy_from_project copies no scan settings and runs after the preset (init/mod.rs:120-124, :375-397).
+  - templates.md:161-174
+    Current: yaml block with `issue: states/types/priorities/tags/categories` and the `# Agile/Kanban add custom fields` comments.
+    Replace with:
+    ```yaml
+    project:
+      name: Demo Service
+    ```
+    and the sentence before it: `The default template writes only the project name; states (Todo, InProgress, NeedsReview, Done), types (Feature, Bug, Chore, Epic), priorities (Low, Medium, High) and tags (any) come from the built-in defaults:`
+    Evidence: builder.rs:26-34; sandbox `lotar config init --project="Demo Service" --template=default -y` writes exactly `project:\n  name: Demo Service`.
+  - templates.md:189
+    Current: `- Older templates used \`values:\` wrappers and flat \`issue_states\` keys; the loader still accepts them and rewrites everything into \`issue.*\` arrays.`
+    Replace with: `- Flat keys such as \`issue_states\` are still accepted and rewritten into \`issue.*\` arrays; \`values:\` wrappers are rejected.`
+    Evidence: sandbox normalize: flat `issue_states: [..]` → `issue.states`; `issue_states: {values: [...]}` → "Invalid type for config field 'issue_states'".
+  - templates.md:191
+    Current: `- Legacy \`taxonomy.categories\` / \`taxonomy.tags\` inputs still parse, but normalization writes them to \`issue.categories\` / \`issue.tags\`.`
+    Replace with: `- Legacy \`taxonomy.tags\` still parses and is written as \`issue.tags\`; \`taxonomy.categories\` is dropped (lotar has no categories setting).`
+    Evidence: sandbox normalize of `taxonomy: {categories: [a, b], tags: [x, y]}` → only `issue.tags: [x, y]`; normalization.rs:154.
+
+  #### docs/help/task-model.md
+
+  - task-model.md:40
+    Current: `` `tags` | `string[]?` | Normalized, unique tags. Omitted when empty; clients should default missing arrays to `[]`. ``
+    Replace with: `` `tags` | `string[]` | Normalized, unique tags. Always present, `[]` when empty. ``
+    Evidence: crates/lotar-core/src/api_types.rs:282-285 ("Always serialized, even when empty", DEV-276).
+  - task-model.md:42
+    Current: `` `comments` | `TaskComment[]?` | Each comment carries `{ date, author?, text, question?, answer?, review? }`; omitted when empty. ``
+    Replace with: `` `comments` | `TaskComment[]` | Each comment carries `{ date, author?, text, question?, answer?, review? }`; always present, `[]` when empty. ``
+    Evidence: api_types.rs:288-289.
+  - task-model.md:43
+    Current: `...platform references (\`jira\`, \`github\`); omitted when empty.`
+    Replace with: `...platform references (\`jira\`, \`github\`); always present, \`[]\` when empty.` (and type `ReferenceEntry[]`)
+    Evidence: api_types.rs:290-291.
+  - task-model.md:44
+    Current: `` `sprints` | `u32[]?` | Numeric sprint IDs the task belongs to; omitted when empty. ``
+    Replace with: `` `sprints` | `u32[]` | Numeric sprint IDs the task belongs to; always present, `[]` when empty. ``
+    Evidence: api_types.rs:294-295.
+  - task-model.md:47
+    Current: `` `history` | `TaskChangeLogEntry[]?` | Chronological change log entries (field deltas, actor, timestamp); omitted when empty. ``
+    Replace with: `` `history` | `TaskChangeLogEntry[]` | Chronological change log entries (field deltas, actor, timestamp); always present, `[]` when empty. ``
+    Evidence: api_types.rs:301-302.
+  - task-model.md:48
+    Current: `` `custom_fields` | `CustomFields` | Map of configured custom-field keys → YAML/JSON values. Skipped when empty. ``
+    Replace with: `` `custom_fields` | `CustomFields` | Map of configured custom-field keys → YAML/JSON values. Always present, `{}` when empty. ``
+    Evidence: api_types.rs:303-304.
+  - task-model.md:48 (add after it)
+    Current: (missing)
+    Replace with: two new rows: `` `acceptance_criteria` | `string[]?` | Acceptance criteria; omitted when empty. `` and `` `child_progress` | `ChildProgressDTO?` | The children's status and how many are finished; computed on read, never stored; omitted for a task without children. ``
+    Evidence: api_types.rs:292-293 and :305-309.
+  - task-model.md:87
+    Current: `` `custom_fields` is a free-form map backed by `HashMap<String, serde_yaml::Value>` (or JSON when schema generation is enabled). Keys correspond to names declared in `config.custom_fields` or dynamic fields permitted by `custom_fields.values`. ``
+    Replace with: `` `custom_fields` is a free-form map backed by `BTreeMap<String, serde_yaml_ng::Value>` (`serde_json::Value` when schema generation is enabled). Keys correspond to names declared in `config.custom_fields`, or any name while it is the wildcard `["*"]` (the default). ``
+    Evidence: crates/lotar-core/src/types.rs:659-661; types.rs default_custom_fields() = new_wildcard; no `custom_fields.values` key.
+
+  ## docs/help: serve, SSE, REST, MCP, stats
+  sync.md: no stale lines.
+
+  #### docs/help/serve.md
+
+  - serve.md:141
+    - Current: `- `GET /api/events` — stream of events: `task_created`, `task_updated`, `task_deleted`, `config_updated`, `sync_started`, `sync_progress`, `sync_completed`, `sync_failed``
+    - Replace with: `- `GET /api/events` — stream of task, sprint, release, config, project, sync, automation and agent job events; the full list of kinds is in [SSE Events](./sse.md).`
+    - Evidence: api_events emits task_error, task_order_changed, sprint_changed, release_changed, automation_*, project_changed, agent_* too (sse.md:19 lists them).
+  - serve.md:302
+    - Current: `- Debounce is handled client-side through the SSE `debounce_ms` parameter or the `LOTAR_SSE_DEBOUNCE_MS` fallback.`
+    - Replace with: `- The server debounces each SSE connection; the client chooses the window with the `debounce_ms` parameter, or `LOTAR_SSE_DEBOUNCE_MS` sets the fallback.`
+    - Evidence: web_server.rs handle_sse_connection batches events per connection on the server using debounce_ms.
+  - serve.md:343
+    - Current: `# Or set in your global config (~/.lotar/config.yml or .tasks/config.yml)`
+    - Replace with: `# Or set it in .tasks/config.yml`
+    - Evidence: cli/handlers/serve_handler.rs:224 reads web_ui_path from CLI/env, then persistence::load_global_config (.tasks/config.yml only); ~/.lotar is a file, not a directory.
+  - serve.md:355
+    - Current: `- API handlers expect JSON bodies and respond with JSON envelopes that mirror the CLI output (`{status,message,data}`).`
+    - Replace with: `- API handlers expect JSON bodies and respond with `{ "data": ... }`, or `{ "error": { "code", "message" } }` on failure.`
+    - Evidence: routes/mod.rs ok_json / bad_request (INVALID_ARGUMENT) / internal_error (INTERNAL); every route builds `json!({"data": ...})`.
+
+  #### docs/help/sse.md
+
+  - sse.md:19
+    - Current: `... `agent_job_paused`, `agent_job_transcript`. When omitted, all events flow through. ...`
+    - Replace with: `... `agent_job_paused`, `agent_job_transcript`, `agent_job_question`, `agent_job_init`. When omitted, all events flow through. ...` (rest of the cell unchanged)
+    - Evidence: lotar-agent agent_job_service.rs:7323 emits agent_job_question, :7242 emits agent_job_init via emit_job_event (:9534), both streamed.
+  - sse.md:61-63
+    - Current: `cache with a REST snapshot losslessly by `(id, sequence)`. The push-only kinds` / ``agent_job_raw`, `agent_job_init`, and `agent_job_result` consume sequence` / `numbers and appear in the REST log, but are never streamed over SSE.`
+    - Replace with: `cache with a REST snapshot losslessly by `(id, sequence)`.` (delete the push-only sentence)
+    - Evidence: agent_job_service.rs:7242 streams agent_job_init through emit_job_event; agent_job_raw and agent_job_result are produced only in a unit test (agent_job_service.rs:12071-12073).
+  - sse.md:76
+    - Current: `Identity is derived via the standard precedence (config `default.reporter` → explicit CLI/REST overrides → git user → system user).`
+    - Replace with: `Identity is derived in this order: the `X-Lotar-Actor` header of a forwarded write → config `default_reporter` → git user.name/email → USER/USERNAME → project manifest author.`
+    - Evidence: lotar-core identity.rs:142 (caller first), identity_detectors.rs:302-311 detector order; the key is default_reporter.
+
+  #### docs/help/api-quick-reference.md
+
+  - api-quick-reference.md:140
+    - Current: `| `sort_by` | `priority`, `status`, `effort`, `due-date`, `created`, `modified`, `assignee`, `reporter`, `title`, `type`, `project`, `id`, `tags`, `sprints`, `relevance` (best match for `q`), or `custom:<name>` / `field:<name>`. ...`
+    - Replace with: same, with `releases` added after `sprints`.
+    - Evidence: lotar-tasks task_query.rs parse_builtin_sort_key accepts releases.
+  - api-quick-reference.md:145
+    - Current: `| `has` | `attachment`, `image`, `link`, `tag`; tasks must have every listed kind |`
+    - Replace with: `| `has` | `attachment`, `image`, `link`, `tag`, `question` (an unanswered question comment); tasks must have every listed kind |`
+    - Evidence: task_query.rs parse_has (:313) accepts question.
+
+  #### docs/help/mcp.md
+
+  - mcp.md:153
+    - Current: `- All payloads use snake_case keys.`
+    - Replace with: `- Parameters use snake_case; the pagination fields (`hasMore`, `nextCursor`, `totalPages`) and `enumHints` are camelCase.`
+    - Evidence: mcp/server/handlers/tasks.rs:1441-1447 and sprints.rs/projects.rs/releases.rs insert hasMore, nextCursor, totalPages, enumHints.
+
+  #### docs/help/mcp-tools.md
+
+  - mcp-tools.md:119 (task_list params)
+    - Current: `... `has` (CSV or array of `attachment`,`image`,`link`,`tag`: tasks carrying all of them; `tag` means at least one tag) ...` and `sort_by` (builtins ... `tags`,`sprints`,`relevance` or ...)`
+    - Replace with: `has` list `attachment`,`image`,`link`,`tag`,`question` (`question`: an unanswered question comment); sort_by builtins add `releases` after `sprints`.
+    - Evidence: mcp/server/tools.rs:948 has enum includes question; tools.rs:910 sort_by includes releases.
+  - mcp-tools.md:121
+    - Current: `- **Response:** JSON with `status`, `count`, `total`, `cursor`, `limit`, `hasMore`, `nextCursor` (number or null), `tasks[]`, and optional `enumHints`.`
+    - Replace with: `- **Response:** JSON with `status`, `message`, `count`, `total`, `cursor`, `limit`, `page`, `totalPages`, `hasMore`, `nextCursor` (number or null), `tasks[]`, and optional `enumHints`.` (rest of line unchanged)
+    - Evidence: handlers/tasks.rs:1441-1447 always inserts message, page, totalPages.
+  - mcp-tools.md:136
+    - Current: `- **Params:** optional `project`, `task_id`, `depth` (0-8), and `max_nodes` (1-500).`
+    - Replace with: `- **Params:** optional `project`, `task_id`, `depth` (0-8), `max_nodes` (1-500), `relationship_kinds` (`dependency`, `hierarchy`, `related`, `fixes`, `duplicate`), `include_isolated`, and `filters` (task-list filters, name to string).`
+    - Evidence: mcp/server/tools.rs:185-187 relationship_graph schema.
+  - mcp-tools.md:271
+    - Current: `- **Params:** `remote` (required), optional `project`, `task_id`, `auth_profile`, `dry_run`, `include_report`, `write_report`, `client_run_id`.`
+    - Replace with: `- **Params:** `remote` (required), optional `project`, `task_id`, `auth_profile`, `dry_run`, `include_report`, `write_report`, `client_run_id`, `force_archived`.`
+    - Evidence: tools.rs:126 FORCE_ARCHIVED_TOOLS includes sync_pull; live tools/list shows it.
+  - mcp-tools.md:301
+    - Current: `- **Behavior:** Only supported for runners that accept stdin input (currently Claude).`
+    - Replace with: `- **Behavior:** Works for a running job of every runner except `command`, which does not take messages.`
+    - Evidence: lotar-agent agent_job_service.rs:1236 send_message / running_session: any harnessmux Session runtime accepts it; Process (command runner) errors "The command runner does not take messages".
+
+  #### docs/help/stats.md
+
+  - stats.md:356
+    - Current: `- Outside a git repository, stats return an empty set with a warning/note.`
+    - Replace with: `- Outside a git repository, the git-history commands (changed, churn, authors, activity, time-in-status, status) return an empty set with a note; snapshot commands work as usual.`
+    - Evidence: cli/handlers/stats/common.rs:94 git_window is only used by the history commands; tags/distribution/due/age/effort/comments/custom read current tasks.
+
+  ## docs/developers
+  README, index, identity, mcp-tools, api-quick-reference, testing, performance-budgets, platform-test-verification, sync, the 3-line stubs: no stale lines (all links and anchors resolve).
+
+  #### docs/developers/main.md
+
+  - `docs/developers/main.md:37`
+    - Current: `3. Service loads YAML via `Storage`, mutates it, and persists using `serde_yaml`.`
+    - Replace with: `3. Service loads YAML via `Storage`, mutates it, and persists using `serde_yaml_ng`.`
+    - Evidence: crates/lotar-core/Cargo.toml:38 (serde_yaml_ng; no serde_yaml dependency)
+  - `docs/developers/main.md:38`
+    - Current: `4. Changes emit structured events (`api_events`) that feed SSE, MCP notifications, and the audit log.`
+    - Replace with: `4. Changes emit structured events (`api_events`) that feed SSE; MCP list-changed notifications come from the tasks watcher (`mcp/server/watchers.rs`) and the audit log reads git history (`services::audit_service`).`
+    - Evidence: only web_server.rs subscribes to api_events (web_server.rs:759); MCP notifications are emitted in crates/lotar-lib/src/mcp/server/watchers.rs
+  - `docs/developers/main.md:44`
+    - Current: `` `npm test` runs Nextest with Cargo profile `ci`, then Vitest. ``
+    - Replace with: `` `npm test` runs Nextest with Cargo profile `dev`, then Vitest, the release-page tests, the git hook tests and the seeder tests (CI runs Nextest with profile `ci`). ``
+    - Evidence: package.json scripts "test" and "test:rust" (`node scripts/rust-test-runner.mjs --cargo-profile dev`)
+
+  #### docs/developers/cli.md
+
+  - `docs/developers/cli.md:30`
+    - Current: `dry-run + explain traces rendered via `output::renderers`.`
+    - Replace with: `dry-run + explain traces rendered via `crates/lotar-lib/src/cli/handlers/task/render.rs`.`
+    - Evidence: no `renderers` module under crates/lotar-core/src/output/; renderers live in cli/handlers/task/render.rs
+  - `docs/developers/cli.md:36`
+    - Current: `` `SearchHandler` and `TaskPostFilters` in `crates/lotar-lib/src/cli/handlers/task/search.rs`. ``
+    - Replace with: `` `SearchHandler` in `crates/lotar-lib/src/cli/handlers/task/search.rs`. ``
+    - Evidence: `grep -rn TaskPostFilters crates` finds nothing
+  - `docs/developers/cli.md:37`
+    - Current: `- **Core services:** `storage::manager::Storage` for reads and text/custom-field filtering, the post-filter pipeline in `search.rs`, and the shared `services::task_query` sorting executor.`
+    - Replace with: `- **Core services:** `services::task_list::run` (the shared list query of CLI, REST and MCP) and `task_list::sum_field`; sorting in `services::task_query`.`
+    - Evidence: crates/lotar-lib/src/cli/handlers/task/search.rs:6,29,32
+  - `docs/developers/cli.md:44`
+    - Current: `` `StatusArgs` in `crates/lotar-lib/src/cli/args/task.rs`; handler in `crates/lotar-lib/src/cli/handlers/status.rs` which reuses `TaskService::update_status` and CODEOWNERS auto-assignment hooks in `utils::codeowners.rs`. ``
+    - Replace with: `` `StatusArgs` and the handler in `crates/lotar-lib/src/cli/handlers/status.rs`; the write goes through `services::instance_writes::update` with a `TaskUpdate` patch, plus CODEOWNERS auto-assignment in `utils::codeowners.rs`. ``
+    - Evidence: status.rs:22 (StatusArgs), status.rs:128 (instance_writes::update); no `update_status` in TaskService
+  - `docs/developers/cli.md:52`
+    - Current: `JSON renderer mirrors `render_status_change` for consistency.`
+    - Replace with: `Output uses the shared `render_property_success` renderer.`
+    - Evidence: crates/lotar-lib/src/cli/handlers/priority.rs:5,115; no `render_status_change` in crates
+  - `docs/developers/cli.md:59`
+    - Current: `- **Services:** `TaskService::assign` updates YAML and manipulates members via `services::project_service` when auto-population is enabled.`
+    - Replace with: `- **Services:** the write goes through `services::instance_writes::update`; with `auto_populate_members` the assignee is accepted and added to members (`validate_assignee_allow_unknown`).`
+    - Evidence: crates/lotar-lib/src/cli/handlers/assignee.rs:71,86,150; no `TaskService::assign`
+  - `docs/developers/cli.md:105`
+    - Current: `- Alias for `lotar config templates`. Shares the same handler; we keep this heading for backwards compatibility with older links.`
+    - Replace with: `- There is no top-level `lotar templates` command: use `lotar config templates`. This heading stays for older links.`
+    - Evidence: `lotar templates` → "error: unrecognized subcommand 'templates'"
+  - `docs/developers/cli.md:111`
+    - Current: `- **Data flow:** Stats aggregate via `services::sprint_analytics`, `services::sprint_metrics`, and direct reads from `storage::task`.`
+    - Replace with: `- **Data flow:** Stats aggregate via `services::audit_service` (git history), `services::task_list`, `services::task_query` and `TaskService`.`
+    - Evidence: `grep -n 'services::' crates/lotar-lib/src/cli/handlers/stats*` (audit_service 14 uses; no sprint_analytics/sprint_metrics)
+  - `docs/developers/cli.md:131`
+    - Current: `handler in `crates/lotar-lib/src/cli/handlers/serve_handler.rs` launches `web_server::start_app`.`
+    - Replace with: `handler in `crates/lotar-lib/src/cli/handlers/serve_handler.rs` binds with `web_server::bind_host` and runs `web_server::serve_listeners`.`
+    - Evidence: serve_handler.rs:388; no `start_app` in crates
+  - `docs/developers/cli.md:132`
+    - Current: `- **Server stack:** Axum router in `crates/lotar-lib/src/routes/`, SSE wiring in `crates/lotar-lib/src/web_server.rs`, static assets from `target/web` (Vite build). Watches `.tasks/**` to broadcast `project_changed` events.`
+    - Replace with: `- **Server stack:** HTTP over `TcpListener` in `crates/lotar-lib/src/web_server.rs` (also SSE), request dispatch in `api_server.rs`, handlers in `crates/lotar-lib/src/routes/`; static assets embedded from `target/web-embed` (or `web_ui_path`). Watches `.tasks/**` to broadcast `project_changed` events.`
+    - Evidence: main.md:29 ("it does not use Axum"); no axum in Cargo.toml; include_dir! of target/web-embed in crates/lotar-web-assets
+  - `docs/developers/cli.md:138`
+    - Current: `handler `crates/lotar-lib/src/cli/handlers/git.rs` installs hooks under `.git/hooks` and manages idempotency.`
+    - Replace with: `handler `crates/lotar-lib/src/cli/handlers/git.rs` points `core.hooksPath` at `.githooks` and makes the scripts executable; idempotent.`
+    - Evidence: crates/lotar-lib/src/cli/handlers/git.rs:44-89
+  - `docs/developers/cli.md:139`
+    - Current: `- **Notes:** Validates repo roots, writes hook scripts with shebang detection, supports `--force`/`--dry-run`.`
+    - Replace with: `- **Notes:** Validates repo roots, refuses when active hooks exist in `.git/hooks` unless `--force`, supports `--dry-run`.`
+    - Evidence: crates/lotar-lib/src/cli/handlers/git.rs:44-89 (no hook script writing)
+  - `docs/developers/cli.md:157`
+    - Current: `reuses `utils::identity::resolve_current_identity` and the explain helpers`
+    - Replace with: `reuses `identity::effective_project` and `resolve_current_user_explain_for_project` and the explain helpers`
+    - Evidence: src/main.rs:806-808; no `resolve_current_identity` in crates
+  - `docs/developers/cli.md:165`
+    - Current: `Automatic restarts are handled via `LOTAR_MCP_AUTORELOAD` watchers.`
+    - Replace with: `When the binary is replaced, lotar exits (status 0) so the host relaunches it; `LOTAR_MCP_AUTORELOAD=0` turns this off.`
+    - Evidence: crates/lotar-lib/src/mcp/server.rs:523; AgentJobService::exit_when_binary_replaced (agent_job_service.rs:1216-1222)
+
+  #### docs/developers/serve.md
+
+  - `docs/developers/serve.md:3`
+    - Current: `Server wiring (Axum stack, SSE hooks, handler entrypoint)`
+    - Replace with: `Server wiring (HTTP stack, SSE hooks, handler entrypoint)`
+    - Evidence: main.md:29 ("it does not use Axum")
+
+  #### docs/developers/templates.md
+
+  - `docs/developers/templates.md:3`
+    - Current: `Developer coverage for `lotar config templates` (alias `lotar templates`) now lives in`
+    - Replace with: `Developer coverage for `lotar config templates` now lives in`
+    - Evidence: `lotar templates` → "error: unrecognized subcommand 'templates'"
+
+  #### docs/developers/config-reference.md
+
+  An older, partial copy of docs/help/config-reference.md (it lacks server.serve, server.public_url, issue.done_states,
+  review.reviewers, auto.reciprocal_relationships, auto.link_mentions, attachments.*, sync.*, agent.*,
+  ui.custom_fields_from and more). Simplest fix: replace the page with a 3-line stub pointing to
+  [../help/config-reference.md](../help/config-reference.md), like serve.md. Otherwise these lines:
+
+  - `docs/developers/config-reference.md:3`
+    - Current: `All configuration keys by scope with types and notes.`
+    - Replace with: `Common configuration keys by scope; the full list is in [../help/config-reference.md](../help/config-reference.md).`
+    - Evidence: keys above are in crates/lotar-core/src/config/types.rs but not on this page
+  - `docs/developers/config-reference.md:6`
+    - Current: `CLI > env > project > home > global > defaults (commands without a project skip the project step).`
+    - Replace with: `CLI > env > project > home > global > defaults (commands without a project skip the project step); in a folder a hub serves: CLI > env > project > global > instance > home > defaults.`
+    - Evidence: crates/lotar-core/src/config/resolution.rs:407-411 (DEV-1031); docs/help/precedence.md:18
+  - `docs/developers/config-reference.md:18`
+    - Current: `- issue.states: string[] (e.g., [Todo, InProgress, Done])`
+    - Replace with: `- issue.states: string[] (default [Todo, InProgress, NeedsReview, Done])`
+    - Evidence: crates/lotar-core/src/config/types.rs defaults (~1781)
+  - `docs/developers/config-reference.md:19`
+    - Current: `- issue.types: string[] (feature, bug, epic, spike, chore)`
+    - Replace with: `- issue.types: string[] (default [Feature, Bug, Chore, Epic])`
+    - Evidence: crates/lotar-core/src/config/types.rs:1781
+  - `docs/developers/config-reference.md:20`
+    - Current: `- issue.priorities: string[] (Low, Medium, High, Critical)`
+    - Replace with: `- issue.priorities: string[] (default [Low, Medium, High])`
+    - Evidence: crates/lotar-core/src/config/types.rs defaults
+  - `docs/developers/config-reference.md:25`
+    - Current: `- scan.enable_ticket_words: boolean (default: false)`
+    - Replace with: `- scan.enable_ticket_words: boolean (default: true)`
+    - Evidence: crates/lotar-core/src/config/types.rs GlobalConfig default `scan_enable_ticket_words: true`
+
+  #### docs/developers/environment.md
+
+  - `docs/developers/environment.md:7`
+    - Current: `- CLI flags → project config (when applicable) → environment variables → home config (`~/.lotar`) → global config (`.tasks/config.yml`) → built-in defaults. Commands without a project context skip the project step.`
+    - Replace with: `- CLI flags → environment variables → project config (when applicable) → home config (`~/.lotar`) → global config (`.tasks/config.yml`) → built-in defaults; in a folder a hub serves: CLI → env → project → global → instance → home → defaults. Commands without a project context skip the project step.`
+    - Evidence: crates/lotar-core/src/config/resolution.rs:407-442; docs/developers/precedence.md:9 (env wins over project, DEV-404)
+  - `docs/developers/environment.md:75`
+    - Current: `| Toggles recognition of words such as `ticket:` during scans. |`
+    - Replace with: `| When true, issue-type words (Feature/Bug/Chore) act as signal words next to TODO/FIXME. |`
+    - Evidence: config-reference.md:25 and crates/lotar-core/src/scanner (ticket words = issue types)
+  - `docs/developers/environment.md:77`
+    - Current: `| Removes HTML attributes before scanning content. |`
+    - Replace with: `| Removes inline `[key=value]` attribute blocks from the source line after inserting the ticket key. |`
+    - Evidence: scan_strip_attributes handling in crates/lotar-core/src/scanner; docs/help/config-reference.md
+  - `docs/developers/environment.md:96`
+    - Current: `| Controls whether the MCP stdio server restarts when the binary changes (`crates/lotar-lib/src/mcp/server.rs`). |`
+    - Replace with: `| Controls whether the MCP stdio server exits (status 0, for the host to relaunch it) when the binary changes (`crates/lotar-lib/src/mcp/server.rs`). |`
+    - Evidence: crates/lotar-lib/src/mcp/server.rs:523-527; agent_job_service.rs:1216-1222
+  - `docs/developers/environment.md` (config-key tables, after line 48 and in the matching sections): add rows
+    - Current: (missing)
+    - Replace with: rows for `LOTAR_ISSUE_DONE_STATES` (issue.done_states), `LOTAR_ATTACHMENTS_DIR`, `LOTAR_ATTACHMENTS_MAX_UPLOAD_MB`, `LOTAR_SYNC_REPORTS_DIR`, `LOTAR_SYNC_WRITE_REPORTS`, `LOTAR_AGENT_CONTEXT_ENABLED`, `LOTAR_AGENT_CONTEXT_EXTENSION`, `LOTAR_AGENT_LOGS_DIR`, `LOTAR_WEB_UI_PATH`
+    - Evidence: crates/lotar-core/src/config/env_overrides.rs:28,49-64
+
+  #### docs/developers/precedence.md
+
+  - `docs/developers/precedence.md:15`
+    - Current: `Commands that do not operate on a project simply skip step 3, so they evaluate CLI → env → home → global → defaults.`
+    - Replace with: `Commands that do not operate on a project simply skip step 3, so they evaluate CLI → env → home → global → defaults. In a folder a `lotar serve` hub serves, the instance's `.tasks/config.yml` joins the chain and home drops to the bottom: CLI → env → project → global → instance → home → defaults (DEV-1031).`
+    - Evidence: crates/lotar-core/src/config/resolution.rs:407-411 ("for a folder an instance serves defaults -> home -> instance -> global -> env -> CLI"); docs/help/precedence.md:18
+
+  #### docs/developers/task-model.md
+
+  - `docs/developers/task-model.md:7`
+    - Current: `(see `generate_project_prefix` in `crates/lotar-core/src/project.rs`).`
+    - Replace with: `(see `generate_project_prefix` in `crates/lotar-core/src/utils/project.rs`).`
+    - Evidence: crates/lotar-core/src/utils/project.rs:27
+  - `docs/developers/task-model.md:19-42` (TaskDTO table): add rows
+    - Current: (missing)
+    - Replace with: rows `url` | `string?`, `archived` | `bool`, `moved_from` | `string[]`, `task_state` | `TaskStateDTO?`, `acceptance_criteria` | `string[]`, `releases` | `u32[]`, `child_progress` | `ChildProgressDTO?`
+    - Evidence: crates/lotar-core/src/api_types.rs `pub struct TaskDTO`
+  - `docs/developers/task-model.md:37`
+    - Current: `` `comments` | `TaskComment[]` | Each comment carries `{ date, author?, text }`. ``
+    - Replace with: `` `comments` | `TaskComment[]` | Each comment carries `{ date, author?, text, question?, answer?, review?, report?, deleted_at? }`. ``
+    - Evidence: crates/lotar-core/src/types.rs:340 (`pub struct TaskComment`)
+  - `docs/developers/task-model.md:47`
+    - Current: `` - `TaskComment` holds `{ date: RFC3339, author?: string, text: string }`. ``
+    - Replace with: `` - `TaskComment` holds `{ date: RFC3339, author?: string, text: string, question?, answer?, review?, report?, deleted_at? }`. ``
+    - Evidence: crates/lotar-core/src/types.rs:340
+  - `docs/developers/task-model.md:82`
+    - Current: `backed by `HashMap<String, serde_yaml::Value>``
+    - Replace with: `backed by `BTreeMap<String, serde_yaml_ng::Value>``
+    - Evidence: crates/lotar-core/src/types.rs:659 (`pub type CustomFields = BTreeMap<String, serde_yaml_ng::Value>`)
+  - `docs/developers/task-model.md:106`
+    - Current: `The examples below are defaults; workspaces routinely customize them.`
+    - Replace with: `The built-in defaults are below; workspaces routinely customize them.`
+    - Evidence: crates/lotar-core/src/config/types.rs defaults
+  - `docs/developers/task-model.md:107`
+    - Current: `` - `issue_states`: e.g., `TODO`, `IN_PROGRESS`, `VERIFY`, `BLOCKED`, `DONE`, `CANCELED`. ``
+    - Replace with: `` - `issue_states`: `Todo`, `InProgress`, `NeedsReview`, `Done`. ``
+    - Evidence: crates/lotar-core/src/config/types.rs defaults
+  - `docs/developers/task-model.md:108`
+    - Current: `` - `issue_priorities`: e.g., `Low`, `Medium`, `High`, `Critical`, `Blocker`. ``
+    - Replace with: `` - `issue_priorities`: `Low`, `Medium`, `High`. ``
+    - Evidence: crates/lotar-core/src/config/types.rs defaults
+  - `docs/developers/task-model.md:109`
+    - Current: `` - `issue_types`: e.g., `feature`, `bug`, `epic`, `spike`, `chore`. ``
+    - Replace with: `` - `issue_types`: `Feature`, `Bug`, `Chore`, `Epic`. ``
+    - Evidence: crates/lotar-core/src/config/types.rs:1781
+  - `docs/developers/task-model.md:114`
+    - Current: `` `custom_fields`, and `sprints`. Missing properties are defaulted downstream. ``
+    - Replace with: `` `custom_fields`, `sprints`, `status`, `acceptance_criteria` and `releases`. Missing properties are defaulted downstream. ``
+    - Evidence: crates/lotar-core/src/api_types.rs:448 (`pub struct TaskCreate`)
+  - `docs/developers/task-model.md:143-144`
+    - Current: `Implementation is tracked in [DEV-110](../../.tasks/DEV/110.yml); enabling deletion requires a separate reviewed change.`
+    - Replace with: `Implementation was declined (DEV-110, WontDo); enabling deletion requires a separate reviewed change.`
+    - Evidence: .tasks/DEV/110.yml status WontDo
+  - `docs/developers/task-model.md:298`
+    - Current: `` `crates/lotar-core/src/storage/safety.rs` prove why lock-time sweeping must not return. ``
+    - Replace with: `` `crates/lotar-lib/tests/storage_safety_test.rs` prove why lock-time sweeping must not return. ``
+    - Evidence: both tests are in crates/lotar-lib/tests/storage_safety_test.rs, not storage/safety.rs
+
+  #### docs/developers/mcp.md
+
+  - `docs/developers/mcp.md:7`
+    - Current: `stdio main loop (`run_stdio_server`), message routing, request dispatcher, and the binary-change auto-restart watcher thread.`
+    - Replace with: `stdio main loop (`run_stdio_server`), message routing and request dispatcher; it starts the binary-change watcher (`AgentJobService::exit_when_binary_replaced`, `crates/lotar-core/src/utils/binary_watch.rs`).`
+    - Evidence: mcp/server.rs:523-527; binary_watch.rs:17,84
+  - `docs/developers/mcp.md:11`
+    - Current: `A test enforces registry parity with the 38 `tools/list` entries.`
+    - Replace with: `A test enforces registry parity with the 60 `tools/list` entries.`
+    - Evidence: crates/lotar-lib/tests/mcp_wire_lifecycle_test.rs:298 (`assert_eq!(tools.len(), 60, "advertised tool count")`)
+  - `docs/developers/mcp.md:30`
+    - Current: `a test keeps the registry and the 38 `tools/list` entries in lockstep.`
+    - Replace with: `a test keeps the registry and the 60 `tools/list` entries in lockstep.`
+    - Evidence: crates/lotar-lib/tests/mcp_wire_lifecycle_test.rs:298
+  - `docs/developers/mcp.md:38`
+    - Current: `The binary-change watcher is a background thread inside `run_stdio_server` that polls the `lotar` executable’s modification time every 2 seconds`
+    - Replace with: `The binary-change watcher is a background thread `run_stdio_server` starts (`crates/lotar-core/src/utils/binary_watch.rs`) that checks every 2 seconds whether the `lotar` path lotar started from now resolves to another file or its size or modification time changed; it then stops running agent jobs (up to 10 s)`
+    - Evidence: binary_watch.rs:17,24-36,62; agent_job_service.rs:1216-1222 (shutdown_jobs(10s) then exit(0))
+  - `docs/developers/mcp.md:46`
+    - Current: `` - `logging/setLevel` accepts a level name, validates it, and records it for the session; unknown levels fall back to `info`. Log output stays on stderr. ``
+    - Replace with: `` - `logging/setLevel` acknowledges a valid MCP level with `{}` and records nothing (the server sends no log messages and does not advertise the logging capability); an unknown or missing level returns `-32602`. Log output stays on stderr. ``
+    - Evidence: crates/lotar-lib/src/mcp/server.rs:354-368 (DEV-280)
+
+  #### docs/developers/sse.md
+
+  - `docs/developers/sse.md:17`
+    - Current: `Values below 20 ms are clamped when fast-IO mode is enabled.`
+    - Replace with: `In fast-IO mode the window is capped at 20 ms.`
+    - Evidence: crates/lotar-lib/src/web_server.rs:816 (`if fast { debounce_ms.min(20) }`)
+  - `docs/developers/sse.md:18`
+    - Current: `` Valid kinds: `task_created`, `task_updated`, `task_deleted`, `config_updated`, `project_changed`, `sync_started`, `sync_progress`, `sync_completed`, `sync_failed`, `agent_job_started`, `agent_job_progress`, `agent_job_message`, `agent_job_input`, `agent_job_completed`, `agent_job_failed`, `agent_job_cancelled`, `agent_job_paused`. ``
+    - Replace with: `` Kinds: `task_created`, `task_updated`, `task_deleted`, `task_error`, `task_order_changed`, `sprint_changed`, `release_changed`, `config_updated`, `project_changed`, `automation_failed`, `automation_skipped`, `agent_queue_changed`, `sync_started`, `sync_progress`, `sync_completed`, `sync_failed`, and the `agent_job_*` kinds (`started`, `progress`, `message`, `input`, `init`, `thought`, `plan`, `tool`, `question`, `stalled`, `orphaned`, `completed`, `failed`, `cancelled`, `paused`). ``
+    - Evidence: emitted via api_events: api_events.rs:71-127, web_server.rs:1387,1535,1548, automation_service.rs:158,2096, agent_job_service.rs record_and_emit/record_tool (9594-9605)
+  - `docs/developers/sse.md:47-49`
+    - Current: `The push-only kinds `agent_job_raw`, `agent_job_init`, and `agent_job_result` consume sequence numbers and appear in the REST log, but are never streamed over SSE.`
+    - Replace with: `delete` (agent_job_init is streamed; agent_job_raw and agent_job_result are no longer produced outside tests)
+    - Evidence: agent_job_service.rs:7242 (`record_and_emit(state, "agent_job_init", ...)`); raw/result only in the test at agent_job_service.rs:12071-12073
+
+  #### docs/developers/errors.md
+
+  - `docs/developers/errors.md:20-25` (REST table): add rows
+    - Current: (missing)
+    - Replace with: `` | `409` | `CONFLICT` | The task changed since the caller read it (`expected_modified`), or a hub folder conflict. `conflict(..)` in `crates/lotar-lib/src/routes/mod.rs`. | `` and `` | `413`/`4xx` | `FILE_TOO_LARGE` | File viewer read over its size limit (`routes/files.rs`). | `` and `` | `405` | `METHOD_NOT_ALLOWED` | Wrong method for a route (`api_server.rs`). | ``
+    - Evidence: routes/mod.rs:167-169,197; routes/files.rs:47; api_server.rs:137
+  - `docs/developers/errors.md:27`
+    - Current: `Conflicts (`409`) remain unused today—they are reserved for future optimistic concurrency features.`
+    - Replace with: `delete`
+    - Evidence: routes/mod.rs:167-169 (`409 CONFLICT`, DEV-301), used by routes/hub.rs:120, routes/jobs.rs:289 and LoTaRError::Conflict
+  - `docs/developers/errors.md:31`
+    - Current: `- Commands exit with `0` on success and `1` on any error path. The exit points in `src/main.rs` call `std::process::exit(1)` after logging the failure.`
+    - Replace with: `- Commands exit with `0` on success and `1` on an error. Exceptions: `lotar verify` exits `1` for blocking findings and `2` when it could not verify, and `lotar agent check-lock` exits with its command's code.`
+    - Evidence: src/main.rs:180,883-886; crates/lotar-lib/src/cli/handlers/verify.rs:9-11; cli/handlers/agent.rs:64
+  - `docs/developers/errors.md:55-60` (JSON-RPC table): add rows
+    - Current: (missing)
+    - Replace with: `` | `-32600` | Invalid Request (valid JSON that is not a request envelope). `` and `` | `-32002` | Server not initialized (request before `notifications/initialized`). ``
+    - Evidence: mcp/server.rs:42 (`MCP_NOT_INITIALIZED: i64 = -32002`); mcp.md:21-23
+  - `docs/developers/errors.md:68`
+    - Current: `` | `-32002` | Config write/set failure (validation errors are surfaced through `error.data` warnings). ``
+    - Replace with: `` | `-32002` | Config write/set failure, or an unresolvable `@me` (also the protocol's Server not initialized, above). ``
+    - Evidence: handlers/config.rs:55; handlers/tasks.rs:1334,1361; server.rs:42
+  - `docs/developers/errors.md:71` (after): add row
+    - Current: (missing)
+    - Replace with: `` | `-32007` | Task restore, archive/unarchive or move failed. ``
+    - Evidence: crates/lotar-lib/src/mcp/server/handlers/tasks.rs:1179,1200,1221
+
+  #### docs/developers/preferences.md
+
+  - `docs/developers/preferences.md:10`
+    - Current: `` | Theme + accent hooks | `view/utils/theme.ts`, `view/composables/useAccent.ts` | ``
+    - Replace with: `` | Theme + accent | `view/utils/theme.ts` | ``
+    - Evidence: view/composables/useAccent.ts does not exist; accent helpers are in view/utils/theme.ts:122-154
+  - `docs/developers/preferences.md:11`
+    - Current: `` | Table layout state | `view/composables/useTaskTableState.ts` | Persists per-project column order + sorting under prefixed keys. | ``
+    - Replace with: `` | Table layout state | `view/composables/useColumns.ts`, `view/composables/useTaskTableState.ts` | Persist per-project columns, column order and sorting under prefixed keys. | ``
+    - Evidence: useColumns.ts:158-177 (columns keys), useTaskTableState.ts:68,126 (sort key)
+  - `docs/developers/preferences.md:12`
+    - Current: `` | Filter/session helpers | `view/composables/useTaskFilters.ts` | Syncs the last filter with `sessionStorage`. | ``
+    - Replace with: `` | Filter helpers | `view/components/FilterBar.vue`, `view/utils/preferences.ts` | Keeps each page's last filter in `localStorage` (or one shared filter when filters are shared across pages). | ``
+    - Evidence: useTaskFilters.ts does not exist; FilterBar.vue:1017,1027,1645 (storageGetJson/storageSetJson); preferences.ts:169
+  - `docs/developers/preferences.md:20`
+    - Current: `Updates happen through `setThemePreference` in `theme.ts`.`
+    - Replace with: `Updates happen through `storeThemePreference` in `theme.ts`.`
+    - Evidence: view/utils/theme.ts:118; no setThemePreference
+  - `docs/developers/preferences.md:21`
+    - Current: `` | `lotar.accent` | `localStorage` | Custom hex color + enable flag. Used by `useAccentColor`. | ``
+    - Replace with: `` | `lotar.accent` | `localStorage` | Custom hex color. Read and written by `readAccentPreference`/`storeAccentPreference` in `theme.ts`. | ``
+    - Evidence: view/utils/theme.ts:10,126,154; no useAccentColor in view/
+  - `docs/developers/preferences.md:22`
+    - Current: `` | `lotar.taskTable.columns.<PROJECT>` | ``
+    - Replace with: `` | `lotar.taskTable.columns::<PROJECT>` (and `lotar.taskTable.columnOrder::<PROJECT>`) | ``
+    - Evidence: view/composables/useColumns.ts:171,174
+  - `docs/developers/preferences.md:23`
+    - Current: `` | `lotar.taskTable.sort.<PROJECT>` | ``
+    - Replace with: `` | `lotar.taskTable.sort::<PROJECT>` | ``
+    - Evidence: view/composables/useTaskTableState.ts:126
+  - `docs/developers/preferences.md:24`
+    - Current: `` | `lotar.tasks.filter` | `sessionStorage` | Last task-list filter payload; cleared when the user requests a reset. | ``
+    - Replace with: `` | `lotar.tasks.filter` (and `lotar.<page>.filter`, `lotar.shared.filter`) | `localStorage` | Last filter per page; cleared by the reset. | ``
+    - Evidence: Preferences.vue:515-526; FilterBar.vue:1645
+  - `docs/developers/preferences.md:27`
+    - Current: `the UI falls back to defaults and logs a warning through `console.warn`. Feature detection happens in `view/utils/storage.ts`.`
+    - Replace with: `the UI falls back to defaults silently; the safe accessors are in `view/utils/storage.ts`.`
+    - Evidence: view/utils/storage.ts:1-24 (catch and ignore, no console.warn)
+  - `docs/developers/preferences.md:33`
+    - Current: `` - **Table reset** – `Preferences.vue` calls `useTaskTableState().resetAll()`, which scans `localStorage` for `lotar.taskTable.columns`/`sort` prefixes and deletes them. It’s safe across thousands of projects because the helper batches reads before mutating. ``
+    - Replace with: `` - **Table reset** – `resetTables()` in `Preferences.vue` collects the `localStorage` keys starting with `lotar.taskTable.columns`, `lotar.taskTable.sort` or `lotar.taskTable.columnOrder` (and the board/sprint layout keys), then deletes them. ``
+    - Evidence: view/pages/Preferences.vue:480-512; no resetAll
+  - `docs/developers/preferences.md:34`
+    - Current: `` - **Filter reset** – simply calls `sessionStorage.removeItem("lotar.tasks.filter")` and emits an event so the Tasks page re-fetches with defaults. ``
+    - Replace with: `` - **Filter reset** – `clearSavedFilters()` removes every page's saved filter and the shared filter from `localStorage` (and `sessionStorage`, for older builds). ``
+    - Evidence: view/pages/Preferences.vue:515-535
+
+  #### docs/developers/agent-automation-tracker.md
+
+  - `docs/developers/agent-automation-tracker.md:7`
+    - Current: `` for user-facing docs, `docs/developers/agent-integrations-plan.md` for design details. ``
+    - Replace with: `` for user-facing docs, `docs/developers/harness-tool-design.md` for the runner design. ``
+    - Evidence: docs/developers/agent-integrations-plan.md does not exist
+  - `docs/developers/agent-automation-tracker.md:11`
+    - Current: `- [x] Agent runners — Copilot (default), Claude, Codex, Gemini with stream-JSON parsers`
+    - Replace with: `- [x] Agent runners — `claude`, `codex`, `copilot`, `gemini`, `cursor`, `amp`, `droid`, `opencode`, `kilo`, `antigravity`, `t3` as harnessmux (ACP) sessions, plus `command``
+    - Evidence: `lotar agent --help` (Runners: "Every runner except `command` is the harnessmux agent of the same name"); Cargo.toml:23 harnessmux 0.6.1
+  - `docs/developers/agent-automation-tracker.md:43`
+    - Current: `The push-only kinds `agent_job_raw`, `agent_job_init`, and `agent_job_result` consume sequence numbers and appear in the REST log (`GET /api/jobs/logs`) but are never streamed over SSE.`
+    - Replace with: `delete`
+    - Evidence: agent_job_service.rs:7242 (agent_job_init is streamed); raw/result produced only in tests (12071-12073)
+  - `docs/developers/agent-automation-tracker.md:71`
+    - Current: `- 1498 test functions across `crates/lotar-lib/src/` and `crates/lotar-lib/tests/``
+    - Replace with: `- 2134 test functions across `crates/lotar-lib/src/` and `crates/lotar-lib/tests/``
+    - Evidence: `grep -rh '#\[test\]\|#\[tokio::test\]' crates/lotar-lib/src crates/lotar-lib/tests | wc -l` → 2134
+  - `docs/developers/agent-automation-tracker.md:72`
+    - Current: `- 35 agent automation integration tests`
+    - Replace with: `- 65 agent automation integration tests`
+    - Evidence: `grep -c '#\[test\]\|#\[tokio::test\]' crates/lotar-lib/tests/agent_automation_integration_test.rs` → 65
+  - `docs/developers/agent-automation-tracker.md:76`
+    - Current: `##### Smoke Tests (278 tests across 71 files; static `it(` count)`
+    - Replace with: `##### Smoke Tests (395 tests across 122 files; static `it(` count)`
+    - Evidence: `ls smoke/tests/*.smoke.spec.ts | wc -l` → 122; `cat smoke/tests/*.smoke.spec.ts | grep -cE '^\s*it\('` → 395
+  - `docs/developers/agent-automation-tracker.md:162`
+    - Current: `###### WebUI Agent Jobs (`ui.agent-jobs.smoke.spec.ts`) — 6 tests`
+    - Replace with: `###### WebUI Agent Jobs (`ui.agent-jobs.smoke.spec.ts`) — 17 tests`
+    - Evidence: `grep -cE '^\s*it\(' smoke/tests/ui.agent-jobs.smoke.spec.ts` → 17
+  - `docs/developers/agent-automation-tracker.md:172`
+    - Current: `###### WebUI Automation (`ui.automation.smoke.spec.ts`) — 6 tests`
+    - Replace with: `###### WebUI Automation (`ui.automation.smoke.spec.ts`) — 7 tests`
+    - Evidence: `grep -cE '^\s*it\(' smoke/tests/ui.automation.smoke.spec.ts` → 7
+  - `docs/developers/agent-automation-tracker.md:241`
+    - Current: `` | Design doc | `docs/developers/agent-integrations-plan.md` | ``
+    - Replace with: `` | Design doc | `docs/developers/harness-tool-design.md` | ``
+    - Evidence: docs/developers/agent-integrations-plan.md does not exist
+history:
+- at: 2026-12-08T10:36:35.293008+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1027","DEV-1031","DEV-1079","DEV-276","DEV-280","DEV-301","DEV-404","DEV-784","DEV-797"]}'
+- at: 2026-12-08T10:36:35.704632+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

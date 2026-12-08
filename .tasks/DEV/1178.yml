@@ -1,0 +1,43 @@
+title: 'A job whose lotar process exits while it waits for the check lock or CI fails instead of waiting again: 36 merges from 12-04 to 12-07'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:23:14.770016+00:00
+modified: 2026-12-08T10:23:16.204104+00:00
+relationships:
+  related:
+  - standards:STD-748
+  - DEV-593
+  - DEV-1045
+  - DEV-1129
+description: |-
+  **Found** (standards STD-748): 36 jobs failed with "The lotar process running the job exited before the job ended, before it started the claude session." 28 of them failed at once on 2026-12-04 23:06 UTC, 6 on 12-06 (all at 19:57 UTC, when T3 Code and lotar restarted) and 2 on 12-07. The ones I read were merge jobs that hadn't reached an agent:
+  - DEV-1045 (`job-20261206T121701.094Z-105`, lotar repo) had waited 7 hours in line for the machine's check lock (18th in line, then 7th, ...).
+  - HARN-61 (`job-20261207T095947.289Z-3`, harnessmux) and DEV-1129 (`job-20261207T014022.968Z-3`) were waiting for their CI run after "Pushing ... to merge/<ID> for CI".
+  Each ticket then went Merging to @fix, so a fix agent ran on work that only needed the merge to wait again, or the ticket lost its place in the check-lock line.
+
+  **Cause:** `finish_orphaned_job` (`crates/lotar-agent/src/services/agent_job_service.rs` ~3245-3273) fails every taken-over job with no `session_id` (DEV-593). A merge that waits for the check lock or a CI run has no session yet, but it can wait again safely. The message also names a "claude session" that a merge in that phase never starts.
+
+  **Severity:** medium. It causes wasted fix runs and lost queue places, and every lotar upgrade or restart repeats it for each waiting merge.
+
+  **Repro:** start a merge job that waits for the check lock (hold the lock with `lotar agent check-lock -- sleep 600`), kill its worker, and let another lotar process take the job over. The job fails with the message above.
+
+  **Fix:** a taken-over job that had not started its session goes back to the queue with its kind and place (a CI merge resumes waiting for the same run), up to a limit. Only a job that had already passed that phase fails. The message should name the phase it was in.
+tags:
+- health
+- agent-jobs
+custom_fields:
+  finding: agent-jobs:orphaned-merge-fails
+history:
+- at: 2026-12-08T10:23:15.824830+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1045","DEV-1129"]}'
+- at: 2026-12-08T10:23:16.204104+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

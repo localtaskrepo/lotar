@@ -1,0 +1,46 @@
+title: 'Agent queue file is rewritten in place: a cut write empties or corrupts the queue, and the worker then stops without a respawn'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:09.318008+00:00
+modified: 2026-12-08T10:25:10.694157+00:00
+relationships:
+  related:
+  - DEV-1175
+  - DEV-1074
+description: |-
+  Found by the DEV-1175 review. Severity: high. **Verified** (repro below).
+
+  ## What goes wrong
+  - `crates/lotar-agent/src/services/agent_queue_service.rs:2693-2704` `save_state` truncates the queue file (`set_len(0)`), seeks and writes in place: no temp file, no fsync, no rename. The worker calls it on every pass (every 300 ms) while entries wait.
+  - A write cut short (kill -9, crash, full disk, power loss) leaves the file empty (`load_state` reads it as an empty queue: every entry lost, no message) or cut mid-entry (every queue command fails with `Serialization error: EOF while parsing a value`, including `queue flush`, `queue resume`, `queue hold`, so nothing can repair it from the CLI).
+  - Then the worker stops for good: `worker_pass(...)?` (~`:1427`) ends the loop on the read error, and the exit path (`:1470`) checks `pending_count(folder).unwrap_or(0) > 0`, so an unreadable queue counts as 0 pending and no new worker is spawned. Worker stderr goes to /dev/null (`spawn_worker` ~`:2731`).
+  - Related: `serve` resumes the worker only at startup (`crates/lotar-lib/src/cli/handlers/serve_handler.rs:325-372`); its 30 s orphan loop never calls `ensure_worker`, so a worker that dies later leaves entries waiting until the next enqueue.
+
+  ## Repro (verified with the installed binary in a scratch workspace)
+  1. `LOTAR_AGENT_QUEUE_DIR=<scratch> LOTAR_AGENT_QUEUE_DISABLE_WORKER=1`, queue 6 entries with `lotar agent run TST-n "x" --runner command`.
+  2. `(ulimit -f 2; lotar agent run TST-7 "seventh" --runner command)` dies with "Filesize limit exceeded"; the queue file shrank from 2.3K to 2.0K, cut mid-entry.
+  3. `lotar agent queue`, `agent run`, `queue flush`, `queue resume`, `queue hold claude --until ...` all fail with `EOF while parsing a value at line 59 column 26`.
+
+  ## Suggested fix
+  - Write to a temp file in the same folder, fsync, rename; flock a separate, never-renamed lock file.
+  - Keep the last good copy (`.bak`) and load it when parsing fails; name the file path in the error.
+  - Exit path: treat a read error as "pending, unreadable" and respawn with backoff; record the worker's last error where `agent queue` shows it (ties into DEV-1074).
+  - `serve`'s 30 s loop: `ensure_worker` when entries wait and no worker runs.
+  - Test: a truncated queue file is recovered from `.bak`; an empty file after a cut write doesn't lose entries.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:10.297045+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1074"]}'
+- at: 2026-12-08T10:25:10.694157+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

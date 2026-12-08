@@ -4,7 +4,7 @@ priority: High
 type: Chore
 reporter: claude
 created: 2026-12-07T21:49:05.333061+00:00
-modified: 2026-12-08T00:01:16.606830+00:00
+modified: 2026-12-08T10:44:27.441783+00:00
 relationships:
   blocks:
   - DEV-1154
@@ -13,6 +13,9 @@ relationships:
   - DEV-1154
   - DEV-1155
   - DEV-1031
+  - DEV-1173
+  - DEV-1223
+  - DEV-1225
 comments:
 - date: 2026-12-07T22:28:31.036614+00:00
   author: claude
@@ -275,3 +278,18 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-08T10:07:31.991802+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1173"]}'
+- at: 2026-12-08T10:44:01.214332+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1223"]}'
+- at: 2026-12-08T10:44:27.441783+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1225"]}'

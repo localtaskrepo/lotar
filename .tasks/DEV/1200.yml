@@ -1,0 +1,32 @@
+title: A git step killed at its 10-minute timeout leaves index.lock in the main checkout, so every later merge fails
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:29.751524+00:00
+modified: 2026-12-08T10:25:31.247600+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: medium. **Verified** with a scratch git repo (lotar's own code path not run).
+
+  ## What goes wrong
+  - `crates/lotar-core/src/utils/git.rs`: `GIT_LONG_TIMEOUT` is 10 min, then `kill_process_group` → `kill_tree` sends SIGSTOP then SIGKILL. A git killed this way can't remove its lock files.
+  - `crates/lotar-agent/src/services/agent_job_service/merge.rs:787-801` (`amend_tasks`: `git commit --amend --no-edit -- <tasks>` in the main checkout), `merge --ff-only`, and `rebase` in a worktree all run under it. A pre-commit hook or signing that outlasts 10 min (load 50, a slow hook) leaves `.git/index.lock`; every later `merge --ff-only` / `git add` there fails with "Unable to create index.lock: File exists", so every merge hands off until someone deletes it. A half-done rebase can't be aborted either.
+
+  ## Repro (verified)
+  Scratch repo with a `pre-commit` hook `sleep 30`; start `git commit --amend --no-edit -- .tasks` in its own process group and SIGKILL the group: `.git/index.lock` remains and `git add` fails.
+
+  ## Suggested fix
+  On timeout, SIGTERM and wait a few seconds before SIGKILL (git removes its locks on SIGTERM); after a kill, remove `index.lock` (and `rebase-merge` via `rebase --abort`) when no live git process holds it. Test: a hook that outlasts a short timeout leaves no lock behind.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:31.247600+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

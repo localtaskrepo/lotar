@@ -1,0 +1,47 @@
+title: A panic anywhere aborts the queue worker silently (panic=abort, no hook, stderr to /dev/null); usage_limit panics on minute > 59
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:22.401043+00:00
+modified: 2026-12-08T10:25:23.479875+00:00
+relationships:
+  related:
+  - DEV-1175
+  - DEV-1074
+description: |-
+  Found by the DEV-1175 review. Severity: medium. Not verified by a run.
+
+  ## What goes wrong
+  A second cause of silent worker exits, separate from DEV-1074's invalid config:
+  - `Cargo.toml:108`: `panic = "abort"` in the release profile; no panic hook anywhere (no `set_hook`).
+  - The detached worker's stdout/stderr go to `Stdio::null()` unless `LOTAR_AGENT_WORKER_VERBOSE` is set (`crates/lotar-agent/src/services/agent_queue_service.rs:2759-2765`).
+  - Job threads run without `catch_unwind` (`start_job_inner`, `thread::spawn(move || run_job(...))`).
+  - So a panic in any thread (a job, an output reader, harnessmux or sysinfo code) aborts the whole worker with no message: no `RunningJobSlot` drop, no `job_failed`, no log line; runners survive (see the orphaned-runner ticket) and the active-job records stay until recovery (or forever, see the pid-reuse ticket).
+  - A concrete panic source found in the same review: `crates/lotar-agent/src/services/usage_limit.rs:168-183` builds `date().at(hour, minute, 0, 0)` from a `(\d{2})` minute with no range check; jiff panics on minute > 59, and the text is the agent's own reply (`reset_named_in`, `agent_job_service.rs:8296`).
+
+  ## Repro (not run)
+  Failing test in `usage_limit.rs`:
+  ```rust
+  #[test]
+  fn a_minute_out_of_range_falls_back_instead_of_panicking() {
+      let now: Timestamp = "2026-12-08T10:00:00Z".parse().unwrap();
+      let _ = find_in(&["usage limit reached ∙ resets 3:75pm (Europe/Berlin)"], now, &berlin());
+  }
+  ```
+  In a release worker, a job whose agent prints that line takes the whole worker down silently.
+
+  ## Suggested fix
+  - A panic hook at startup that appends message and location to the worker/serve log and, when the thread name carries a job id, to that job's log; the queue shows the last worker exit reason (shared with DEV-1074's done-when).
+  - `usage_limit`: build the time with a fallible constructor and fall back to the default wait.
+  - Optionally `panic = "unwind"` + `catch_unwind` around `run_job`, failing the job with a `job_failed` event.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:23.479875+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

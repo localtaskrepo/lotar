@@ -1,0 +1,43 @@
+title: 'A failed session start doesn''t move jobs to the profile''s usage_fallback: 119 Antigravity start failures in 10 hours, and each review asks the owner'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:22:55.157166+00:00
+modified: 2026-12-08T10:22:56.639310+00:00
+relationships:
+  related:
+  - standards:STD-748
+  - DEV-1167
+  - DEV-986
+  - DEV-1085
+  - DEV-1158
+  - DEV-1160
+description: |-
+  **Found** (standards STD-748): from 2026-12-08 00:03 to 10:10 UTC, 119 antigravity jobs (reviews and triage in standards, qis, gairola, staff and lotar) failed with "did not start its session within 300s". Over the same day only 6 antigravity jobs completed. The cause of the hang is DEV-1167 (a Gatekeeper dialog). Every profile involved has a `usage_fallback` to Codex or Claude, and Claude had capacity (claude and t3 jobs completed all night), yet no job moved to it:
+  - A start failure doesn't count as the provider being unavailable. DEV-986 and DEV-1085 fall back only on a usage hold or full slots, so the queue kept routing reviews and triage to antigravity.
+  - `starts_one_at_a_time` (`crates/lotar-agent/src/services/agent_runner.rs` ~253) runs Antigravity starts one after another, so each hung start held the machine-wide start lock for 300 s. Jobs queued behind it, and G-60's job took 9.5 minutes to fail (`lotar agent logs job-20261208T005823.061Z-5` in gairola).
+  - standards' retry rules (STD-629 for reviews, "triage failed: retry" for triage) then ran the same profile on the same provider. Its second failure went to the owner: G-60 and STD-696 are HelpNeeded with a review question, and the triage of INBOX-2992, 3003 and 3018 (QIS-325/326) went back to New untriaged. STAF-99, DEV-1158 and DEV-1160 failed the same way and were done later.
+
+  **Severity:** high. One provider's start hang stopped every review and triage for 10 hours and put the questions on the owner, which is what DEV-986 was meant to prevent ("we should try not to block any steps just because one provider isn't available", owner 2026-12-05, standards STD-622).
+
+  **Repro:** a profile whose runner's agent never answers `initialize`, with a `usage_fallback` to a working runner, and `LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS=1`. Queue two jobs: both fail on the first runner, and neither runs on the fallback.
+
+  **Fix (proposal):** treat a session start that times out as the provider being unavailable on this machine. Hold the provider (for example 30 minutes, with a reason such as "start failed", shown in `lotar agent queue`), so that queued and failed-at-start jobs run on their `usage_fallback`. Release the hold once a probe start answers. This could also cover DEV-1167's "or reviews fall back to another model after one failed start", so DEV-1167 can close once the dialog is dealt with.
+tags:
+- health
+- agent-jobs
+custom_fields:
+  finding: agent-start:no-fallback-after-failed-start
+history:
+- at: 2026-12-08T10:22:56.267264+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1158","DEV-1160"]}'
+- at: 2026-12-08T10:22:56.639310+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

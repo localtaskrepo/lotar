@@ -1,0 +1,38 @@
+title: 'Provider holds wait longer than needed: t3 jobs need every recheck due at once, gate holds block rechecks, rejected readings never expire'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:35.286323+00:00
+modified: 2026-12-08T10:25:36.583166+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: medium. Read from the code; tests sketched, not run.
+
+  ## What goes wrong
+  Provider holds that wait longer than they need to (`crates/lotar-agent/src/services/agent_queue_service.rs`, `provider_gate.rs`):
+  1. **"t3" jobs need every provider's recheck due at once.** `agent_queue_service.rs:268-279` (`holds`: `provider == scope.provider || scope.provider == "t3"`) with `held.iter().all(retry_due)`. With a Claude hold and a Codex hold on separate 3 h recheck clocks, a t3 job starts only when both lift or both are due at the same moment. With the Codex hold that never lifts (sibling ticket), every T3 job stops until the Codex deadline; matches the 12-03 27 h stop.
+  2. **A gate hold blocks the saved hold's recheck.** `dequeue_startable` (`:2197-2330`), `take_held_try` (`:1307`), `retry_due` (`:186-197`, false for gate holds): with a fresh ≥90 % reading there are two holds, the gate hold is never due, so the saved hold's recheck waits until the reading is 6 h stale or the reset passes.
+  3. **A rejected reading without a reset time is at the limit forever.** `provider_gate.rs:52-55` (`at_limit`), used in `limit_of`/`lifted_from` (`:60-71`, `:101-134`). `usage.json` has such entries (claude five_hour rejected with used null; codex window null rejected); in `lifted_from`'s branch for holds saved without a limit, one blocks the lift until a newer reading for that window arrives (never, for Codex).
+  4. **Weekly-limit texts with a date fall back to 1 h.** `usage_limit.rs:156-204`: RESETS accepts only `resets H(:MM)am/pm (Zone)`; `resets Dec 10, 3pm (Europe/Berlin)` (wording not confirmed) means hourly retries for days.
+
+  ## Tests to add (not run)
+  1. Usage hold on claude (`recheck_at` now − 1 min) and codex (now + 2 h), queue a "t3" job: assert it gets a recheck try.
+  2. Saved claude hold with `recheck_at` past plus a gate hold from a 95 % reading 1 h old: assert `dequeue_startable` hands out one held try.
+  3. `lifted_from` on a legacy hold with a rejected reading (`resets_at: None`) plus a newer reading with room for another window: assert non-empty.
+  4. `find_in(&["Claude usage limit reached ∙ resets Dec 10, 3pm (Europe/Berlin)"], now, &berlin())` returns 2026-12-10T14:00Z.
+
+  ## Suggested fix
+  1. Let a t3 job through when any provider it can run on is free or due, pinned to it. 2. Skip same-provider gate holds when checking a saved hold's recheck. 3. Give rejected readings without a reset a maximum age. 4. Optional `Mon DD,` in RESETS.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:36.583166+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

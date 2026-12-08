@@ -1,0 +1,26 @@
+title: 'Refactor 15: one error type per layer, and typed REST error codes instead of message matching'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-08T10:27:20.835893+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1171
+description: |-
+  Step 15 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time. Waits for the owner's go-ahead (tag proposal).
+
+  ## What (verified by grep counts)
+  - lotar-core: 55 `Result<_, String>`, 64 `ConfigError`, 45 `LoTaRResult`; lotar-tasks 37 String vs 189 `LoTaRResult`. No `From<ConfigError> for LoTaRError`: 42 `map_err(...to_string())` stand in. `ConfigError::IoError(String)` drops the `io::Error`.
+  - lotar-agent: ~90 `Result<_, String>` signatures (hosts, hosted, merge, check_lock, memory_gate, t3_thread_api).
+  - lotar-lib CLI handlers return `Result<_, String>` (367 `.to_string()`); MCP has 128 hand-coded error codes plus `domain_service_error`; 10 MCP handlers build `content` by hand instead of `text_result`.
+  - `crates/lotar-lib/src/services/instance_writes.rs` `error_from` maps REST error messages back to typed errors by message prefix: a reworded message breaks forwarded writes (DEV-1171 adds more).
+
+  ## Fix
+  `From<ConfigError>`, `ConfigError::Io(io::Error)`; an `AgentError` converting into `LoTaRError`; CLI handlers return `LoTaRError`; a stable `code` in the REST error body that `instance_writes` reads.
+
+  Size: M. Risk: medium (error text the owner and agents read must stay the same; REST error body change goes into openapi/types.ts).
+tags:
+- proposal
+- backend

@@ -1,0 +1,29 @@
+title: 'Refactor 2: one helper each in lotar-agent for git, process kill, command running, file locks, durations, names, env and state dir'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-08T10:25:18.627800+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Step 2 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 1. Waits for the owner's go-ahead (tag proposal).
+
+  ## Duplicates (verified by grep/reading)
+  - Git: `git_stdout` (`agent_job_service.rs:3567`), `hosted::git` (547), `merge::git` (903); `merge::common_dir` (1083) copies lotar-core `utils::git::verified_common_dir`.
+  - Process-tree kill: `terminate_child`/`descendant_pids` (`agent_job_service.rs:1732-1790`, SIGTERM via sysinfo) vs lotar-core `kill_process_group`/`kill_tree` (`utils/git.rs:239-340`). `check_lock::run_in` (319) spawns without `spawn_in_process_group` but kills with `kill_process_group` (not run; may leave grandchildren).
+  - Command running with tail, timeout, kill: `merge::run_shell`/`run_process` (1102-1213), `automation_service::run_and_wait`/`build_shell_command` (2251-2321), `check_lock::run_in` (319).
+  - fs2 lock files without timeout: `agent_queue_service.rs:2578`, `provider_gate.rs:233`, `automation_service.rs:117`, `agent_runner.rs:260`, `resumed.rs:339`; lotar-core has `storage::safety::acquire_storage_lock_within`.
+  - Duration text: `check_lock.rs:734`, `agent_hosts.rs:298`, `automation_service.rs:2378` (+3 in lotar-lib). Name sanitizers: `agent_runner.rs:89`, `agent_job_service.rs:3527`, `agent_hosts.rs:750`, `agent_active_jobs.rs:111`.
+  - Env durations read by hand 9x (`agent_queue_service.rs:2549`, `resumed.rs:32`, `agent_runner.rs:245,434,458`, `usage_limit.rs:69`, `end_work.rs:34`, `t3_thread_api.rs:442`, `watch.rs:60`) next to lotar-core `utils::time::env_millis`. `LOTAR_TEST_*` hooks read in release code (`end_work.rs:34`, `kept.rs:193,329`, `resumed.rs:272`, `t3_thread_api.rs:442`, `agent_runner.rs:434,458`).
+  - Machine state dirs: ~12 modules use `agent_queue_service::queue_dir()`, cooldowns `dirs::cache_dir()` (`automation_service.rs:103`), check lock `/tmp` (`check_lock.rs:615`). `~/` expansion: `merge.rs:1089` (HOME), `agent_hosts.rs:916`, lotar-core `config/instance.rs:223`.
+
+  ## Fix
+  `git_out(dir, args, opts)` in lotar-core `utils::git`; one killer with a graceful mode; a `ProcessRunner`; `locked_json_file(path, wait)`; one `duration_text`, one `safe_name`; an `agent_env` module (all agent env vars, test hooks behind it); a `state_dir` module.
+
+  Size: M. Risk: low-medium (process handling: run the agent and check-lock tests).
+tags:
+- proposal
+- backend
+- agent

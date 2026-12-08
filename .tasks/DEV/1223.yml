@@ -1,0 +1,55 @@
+title: 'Check lock: lotar''s full test runs take all 14 cores, so they wait behind a 2-core holder'
+status: Todo
+priority: High
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:44:00.561446+00:00
+modified: 2026-12-08T10:44:13.896146+00:00
+relationships:
+  related:
+  - DEV-1173
+  - DEV-1152
+  - DEV-1053
+  - DEV-1132
+  - DEV-784
+comments:
+- date: 2026-12-08T10:44:13.896146+00:00
+  author: claude
+  text: Repro steps not run (they would hold the shared lock). The waits and the whole-budget calls are observed and read from the code.
+description: |-
+  Found in DEV-1173 (ranked cut 1). The biggest local cost is waiting for the machine's check lock, not compiling or testing.
+
+  ## Evidence
+  - v0.16.11 (DEV-1132): `npm run lint` waited 18 min and `npm test` 19 min for the lock (the session's check log: "Took the check lock after 18 min", "after 19 min"), out of 90 min in all.
+  - DEV-1173, 2026-12-08: three `lotar agent check-lock -- ...` runs waited 2, 12 and 14 min. Each time the holder was standards STD-703's `npm run -s check` **with 2 of 14 cores**.
+  - Each of lotar's own lock takers asks for the whole budget:
+    - `scripts/rust-test-runner.mjs:698` (`acquireCheckLock` without `cores`)
+    - `scripts/check-lock.mjs:410` (the Vitest global setup of the UI and smoke suites)
+    - `scripts/check-lock.mjs:325` (the default is `budget`)
+    - `lotar agent check-lock` (default: all cores)
+    - `.tasks/config.yml` sets no `agent.merge.check_cores`
+  - A whole-budget run waits until every holder ends. FIFO (DEV-1053) also holds smaller runs behind it.
+
+  ## Repro
+  1. `lotar agent check-lock --cores 2 -- sleep 300` in one shell.
+  2. `npm run test:rust` in another: it prints "Waiting for the machine's check lock" until the sleep ends, though 12 cores are free.
+
+  ## Severity
+  High: minutes to a quarter hour per full local run. Measured waits: 2-19 min.
+
+  ## Suggested fix
+  Give lotar's own runs a share, for example 8-10 of 14, through one setting the scripts and `agent.merge.check_cores` both read. Keep the `wall-clock` nextest group serial.
+  - Risk: medium. The lock exists so that parallel suites don't blow wall-clock budgets (DEV-784). Watch the flaky list after the change.
+  - The owner decides the share size.
+history:
+- at: 2026-12-08T10:44:01.790401+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1053","DEV-1132","DEV-784"]}'
+- at: 2026-12-08T10:44:02.196076+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-03T19:53:16.945985+00:00
-modified: 2026-12-08T08:44:11.197799+00:00
+modified: 2026-12-08T10:26:41.457552+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -20,6 +20,9 @@ relationships:
   - DEV-525
   - DEV-1172
   - DEV-1155
+  - DEV-1174
+  - DEV-1175
+  - DEV-1214
 comments:
 - date: 2026-12-08T04:34:10.435306+00:00
   author: claude
@@ -420,3 +423,18 @@ history:
   - field: tags
     old: backend, agent, live-pending
     new: backend, agent
+- at: 2026-12-08T10:10:07.392313+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1174"]}'
+- at: 2026-12-08T10:10:09.019232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1175"]}'
+- at: 2026-12-08T10:26:41.457552+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214"]}'

@@ -1,0 +1,38 @@
+title: 'Refactor 7: the agent config schema, agent REST types and workspace trust move out of lotar-core into lotar-agent'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-08T10:26:12.365798+00:00
+modified: 2026-12-08T10:26:13.763781+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1173
+  - DEV-1183
+description: |-
+  Step 7 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 3, 5, 6 and DEV-1183. Waits for the owner's go-ahead (tag proposal).
+
+  ## What (verified)
+  - `crates/lotar-core/src/config/types.rs:136-912` is agent-only (profiles, runners, worktree, merge, memory/disk/provider gates, hosts, model prices, job history) plus 12 `agent_*` fields on each of Global, Project and Resolved config (~1227-1250, 1382-1395, 1595-1610). `AgentRunnerKind` (206-270) names 12 harnesses incl. Claude, Codex, T3. No `Agent*` config type is used in lotar-tasks.
+  - Agent keys spelled out in every config path: `config/operations.rs:695-762,1041-1124,1651`, `normalization.rs:589-634`, `resolution.rs:1250-1314`, `env_overrides.rs:53-55`, `instance.rs:147-160`, `fields.rs` (91 lines), `source_labels.rs` (57 hits).
+  - `crates/lotar-core/src/api_types.rs:690-1906` (~1,300 lines) agent job, automation, status, finding and timeline DTOs; nothing in core or tasks imports them except `JobOutcome` and `AgentQueueChangedEvent` (`api_events.rs:117-121`).
+  - `config/trust.rs` (588 lines, automation, agents, merge, waiting_run) is called on every config write (`operations.rs:445-447,481`).
+
+  ## Fix
+  Core keeps an opaque `agent:` subtree (`serde_yaml_ng::Value`) plus the profile names `@name` assignees need (`is_agent`, step 3). lotar-agent parses and validates its section through a registered validator, owns the agent DTOs (`lotar_agent::api_types`), trust (a "config written" hook) and `emit_agent_queue_changed` becomes a generic `emit(kind, payload)`. Afterwards lotar-core has no harness names. Build time: agent config edits stop rebuilding core and everything above (DEV-1173).
+
+  ## Done when
+  Existing config files load and save byte-identical (YAML compat is required), `lotar config show` and source labels unchanged, REST/openapi/types.ts unchanged.
+
+  Size: L. Risk: high (config compatibility, source labels, REST contract).
+tags:
+- proposal
+- backend
+- agent
+history:
+- at: 2026-12-08T10:26:13.763781+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1183"]}'

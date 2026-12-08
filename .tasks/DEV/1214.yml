@@ -1,0 +1,29 @@
+title: 'Refactor 11: agent features register themselves in the server, CLI and MCP, and the server reports its capabilities'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-08T10:26:40.993040+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1145
+  - DEV-1030
+description: |-
+  Step 11 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 7, 9, 10. Waits for the owner's go-ahead (tag proposal). Coordinates with the single instance (DEV-1145, DEV-1030).
+
+  ## What (verified)
+  - `crates/lotar-lib/src/cli/handlers/serve_handler.rs:325-383`: `serve` starts orphan recovery, T3 thread adoption, memory/disk hold logs, queue resume and the upgrade watcher inline.
+  - `crates/lotar-lib/src/web_server.rs:1102-1453`: the task file watcher carries the job log follower and queue watcher.
+  - `crates/lotar-lib/src/services/status_feed.rs` (`/api/status`: jobs, hosts, waiting tickets) and the bundle/job-messaging half of `finding_service.rs` (`tell_bundle_job` 131, `takes_messages` 362) are agent features inside lotar-lib.
+  - `cli/handlers/usage.rs:11` `lotar usage --refresh` is Antigravity-only; `cli/args/agent.rs` has `check-lock` and hidden `worker`.
+  - No capability endpoint: the UI cannot tell which features a server has (only the local `hiddenTabs` preference hides tabs).
+
+  ## Fix
+  `lotar_agent::supervisor::start(&folders)` replaces the inline serve startup (the instance's process, DEV-1145); the agent crate registers watch sources, routes, MCP tools and clap subcommands behind feature `agents`; `GET /api/capabilities` reports `agents: {enabled, runners, efforts, features: [holds, t3, transcript, hosts]}`. Status feed and job messaging move to lotar-agent; the report-once core of findings stays.
+
+  Size: L. Risk: medium-high (serve start-up order, SSE; smoke covers it).
+tags:
+- proposal
+- backend
+- agent

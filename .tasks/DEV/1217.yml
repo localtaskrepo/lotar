@@ -1,0 +1,23 @@
+title: 'Refactor 14: split the oversized web UI components and load data the same way everywhere'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-08T10:27:08.240241+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Step 14 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time; best after step 12. Waits for the owner's go-ahead (tag proposal).
+
+  - `view/components/TaskPanel.vue` (3,877; 2307-3877 unscoped style): attachments (257-530, 1514-1688) as a section plus `useAttachmentReorder`; description editor (1690-1880); sync dialog (872-930, 1376-1448); archive/delete (931-984, 1236-1356); scope or move the styles.
+  - Sprint assignment written twice: `pages/TasksList.vue:1458,1583,392-446` and `components/TaskPanel.vue:2094,2104,820-870`: one `SprintAssignDialog`.
+  - `pages/SprintsList.vue` (3,470): its own paged `listTasks` loop (1895-1955) bypasses `useTaskStore`; client re-filtering (1830-1883) repeats the server's; drag and drop (2011-2410) as `useSprintDragDrop`; analytics, lifecycle, paging.
+  - `components/FilterBar.vue` (2,310): toggle/clear/invert handlers 4x (781-912) as `FilterMultiSelectMenu`; autocomplete (1191-1470); persistence (1013-1190).
+  - `pages/SyncHub.vue` remote dialog (270-437, 574-1020); `pages/TasksList.vue` bulk dialogs (290-550, 1143-1800) as `useBulkTaskActions`; `pages/Board.vue` swimlanes, mobile lanes, action sheet; `AutomationRuleDialog.vue` one component per IF/THEN/TRY section.
+  - Patterns: data loading (store in TasksList/Board/Calendar/Insights; direct API in SprintsList/ReleasesList/Dependencies/AgentJobs), SSE JSON parsing written 10x (a typed `onJson` in `useSse`), payload types declared locally (`TasksList.vue:1825`, `useSyncRuns.ts:87`, `SyncHub.vue:960`), errors as toasts in some pages and inline refs in others.
+
+  Size: L. Risk: medium (browser checks and screenshots per page, skill ui-review).
+tags:
+- proposal
+- ui

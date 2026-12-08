@@ -1,0 +1,29 @@
+title: 'Queue and runner small findings: instant retries, queue remove ignores aliases, silent slot-lock wait, per-folder memory gate, registry lock, stall noise'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:39.144493+00:00
+modified: 2026-12-08T10:25:40.545885+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: low. Grouped small findings, none verified by a run.
+
+  1. **Failed starts retry at once.** `crates/lotar-agent/src/services/agent_queue_service.rs:2175` `requeue_entry` counts attempts but sets no `not_before`; passes run every 300 ms, so `MAX_ATTEMPTS` (3) is spent in ~1 s and a short-lived failure (git worktree lock, disk that frees) drops the entry. Fix: `not_before = now + backoff(attempts)`, last error in `waits_for`.
+  2. **`agent queue remove` ignores aliases.** `agent_queue_service.rs:836-846` compares `e.ticket_id != ticket_id`; `remove TST-001` or a lower-case id reports nothing removed for an entry queued as TST-1, while `move_entry`/`unpark` use `aliases_match`. Fix: `aliases_match`.
+  3. **Mac-slots lock timeout is silent.** `agent_queue_service.rs` ~`:1503` (`lock_mac_slots` returns None after 5 s, `agent_active_jobs.rs:673`): the pass dispatches nothing and `waits_for` still shows entries as startable. Fix: a "waiting for the machine slot lock" reason.
+  4. **Memory/load gate state per tasks folder.** `crates/lotar-agent/src/services/memory_gate.rs:151-167, 266-303` keys its hold and 120 s settle timer by tasks-dir hash though the reading is machine-wide; two live files held at 10:14:49 and 10:15:54 on 12-08, so one folder runs jobs while another holds. Fix: one machine-wide state file, locked like the disk gate's.
+  5. **Registry mutex held across spawn and file I/O.** `crates/lotar-agent/src/services/agent_job_service.rs:6302-6322` (`cmd.spawn()` under `JOB_REGISTRY`), `:1148` (`unregister_queued`): at load 50 a slow fork stalls every job's event updates and cancels. No deadlock. Fix: spawn and do I/O outside the lock.
+  6. **No wall-clock job limit; stall timer reset by noise.** `agent_job_service/watch.rs:92-100` counts lotar's own notes as activity; `drive_turns` (`agent_job_service.rs:7213`) calls `watch.activity()` on any event, including Usage and ConfigChanged. An agent sending only usage updates, or a looping chatty one, holds its slot forever. Fix: a `max_runtime_minutes` profile setting; count only agent output and tool events as activity.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:40.545885+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

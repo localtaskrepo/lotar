@@ -1,0 +1,39 @@
+title: sccache's shared cache is capped at 10 GiB and turns over in about 3 days, so dependencies recompile at opt-level 2
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:44:14.203340+00:00
+modified: 2026-12-08T10:44:15.295378+00:00
+relationships:
+  related:
+  - DEV-1173
+description: |-
+  Found in DEV-1173 (ranked cut 2). Not verified as the cause of a slow run: the evidence is the cache's state, not a miss log.
+
+  ## Evidence (2026-12-08)
+  - `sccache --show-stats` reports `Cache size 10 GiB`, `Max cache size 10 GiB`, at `/Volumes/Builds/sccache`.
+  - The config is `~/Library/Application Support/Mozilla.sccache/config` (home-network LOCA-571). It sets only `dir`, so the size is sccache's default.
+  - The cache holds 9,598 files. About 3.2 GiB were written in the last 24 h and 5.2 GiB in the last 48 h. An entry that nothing reads for about 3 days is evicted.
+  - The cache is shared by every Rust repo and profile on the Mac: lotar `dev`, the clippy `--all-features` variant, `ci`, `release`, plus other repos.
+  - lotar's dependencies build at `opt-level = 2` in dev (`Cargo.toml` `[profile.dev.package."*"]`), so a miss costs real compile time.
+  - A cold target measured today took 52 s with 510 of 555 Rust hits. With the hits gone, the ~300 dependencies compile for real.
+  - The release build on 2026-12-07 recompiled `tokio`, `serde_json`, `futures` and others, and its build took 36m55s under load 50-60. Whether those were misses is not known.
+  - `/Volumes/Builds` has 85 GiB free.
+
+  ## Repro
+  After 3-4 days without a lotar build of one variant (e.g. `cargo clippy --all-features`), run it with `sccache --zero-stats` first. `sccache --show-stats` then shows Rust cache misses for registry crates.
+
+  ## Severity
+  Medium: likely minutes per cold dependency build. The number is not measured.
+
+  ## Suggested fix
+  Set `[cache.disk] size = "40G"` in that config (home-network's setup, LOCA-571) and restart the server with `sccache --stop-server`.
+  - Risk: low (disk only).
+history:
+- at: 2026-12-08T10:44:15.295378+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

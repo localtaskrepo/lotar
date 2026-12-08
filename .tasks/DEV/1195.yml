@@ -1,0 +1,36 @@
+title: Session runner stall or cancel leaves a hung ACP agent running, and a later continue job reuses the hung session
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:20.831958+00:00
+modified: 2026-12-08T10:25:21.954505+00:00
+relationships:
+  related:
+  - DEV-1175
+  - DEV-1167
+description: |-
+  Found by the DEV-1175 review. Severity: high. Not verified by a run (read from the code and harnessmux 0.6.1 source).
+
+  ## What goes wrong
+  - `crates/lotar-agent/src/services/agent_job_service.rs:7198-7206` (`drive_turns`): on stall, `session.cancel(); return RunEnd::Failed`; on should-stop, `session.cancel(); return Stopped`.
+  - In harnessmux 0.6.1 `cancel()` only sends the ACP `CancelNotification` (`session.rs:490-493`, `backend/acp.rs:233-241`); it never ends the agent process. An agent that is hung or ignores the cancel keeps its turn "running"; the idle TTL fires only with no turn running, so the agent process runs on inside lotar.
+  - The job is already failed/stopped and has fired `job_failed`, so a retry rule can start a second agent in the same worktree beside it.
+  - `agent_runner.rs:420` inserts sessions into `OWNED` and nothing removes them; `open_session` (`:322-329`) reuses an `OWNED` session when `resume && open && same_env`. The next `session: continue` job of that name and env in the same process queues its prompt behind the hung turn and stalls too, or hangs forever without a stall timeout.
+  - This is a likely mechanism behind "sessions counted as running for hours" (12-04 Gemini outage, DEV-1167).
+
+  ## Repro (not run)
+  Profile with `stall_timeout_seconds: 30` and a test ACP agent that answers `initialize` and `session/new`, accepts `session/prompt`, then sleeps and ignores `session/cancel`. Run a job: after 30 s it is failed but `ps` still shows the agent. Run a second `session: continue` job on the same ticket in the same `serve`: it never gets a turn.
+
+  ## Suggested fix
+  On stall or stop: `session.close()` with a bounded wait (ends the ACP driver and the agent), then kill the agent process if still alive, and remove the session from `OWNED`. Remove `OWNED` entries whenever a job ends without an idle, reusable session.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:21.954505+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

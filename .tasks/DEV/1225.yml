@@ -1,0 +1,54 @@
+title: 'Small rebuild costs in local checks: web-embed rewritten each run, docs/help edits rebuild lotar-lib, main checkout''s shared target'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:44:26.576403+00:00
+modified: 2026-12-08T10:44:45.330877+00:00
+relationships:
+  related:
+  - DEV-1173
+  - DEV-1152
+  - DEV-497
+comments:
+- date: 2026-12-08T10:44:45.330877+00:00
+  author: claude
+  text: 'Correction to the last section: each job''s target/ is about 15 GB in all, holding about 84 lotar-lib variants. Not 15 GB per variant.'
+description: |-
+  Found in DEV-1173 (ranked cuts 3-5, grouped because each is small). Seconds to about a minute per build each.
+
+  ## 1. `build:web` rewrites `target/web-embed` every run
+  - `scripts/compress-web.mjs:79` deletes `target/web-embed` and writes it again, also when nothing changed. `vite.config.mts:69` sets `emptyOutDir: true`.
+  - `crates/lotar-web-assets/build.rs` watches that folder. So every `npm test`, `test:rust:agent` and `build:smoke` (each runs `build:web`) reruns that build script, and relinks the `lotar` binary and `embedded_web_ui_test`.
+  - Measured warm: lotar bin 2.2 s, other units under 1 s.
+  - Fix: write only the files whose bytes changed and delete only stale ones.
+  - Risk: low. Saves seconds per run.
+
+  ## 2. A `docs/help` edit recompiles lotar-lib and everything above it
+  - `crates/lotar-lib/build.rs:28-30` and `:96` (`rerun-if-changed` on `docs/help` and each file) embed the help docs in the library.
+  - So a docs-only change rebuilds lotar-lib, its lib tests, the 72k-line `integration` test binary and the bin.
+  - Measured warm (DEV-1173 timings): lotar-lib 11.2 s, lotar-lib lib tests 13.0 s, integration 14.9 s, bin 2.2 s. That is about 40 s per build, plus about 20 s for clippy.
+  - Fix: embed the docs in a leaf crate that only the binary links, as `lotar-web-assets` does for the UI (DEV-497). This only works if the library can get the docs injected at runtime.
+  - Risk: medium (packaging, `scripts/stage-crates.mjs`).
+
+  ## 3. Full checks in the main checkout share its `target/` with other sessions
+  - The v0.16.11 release ran `npm test` in the main checkout and logged `Blocking waiting for file lock on build directory`. Its build took 36m55s, against 52 s measured today for a cold build of lotar's crates.
+  - Not verified which process held the lock.
+  - Releases are CI-only now (DEV-1152). Any other full local run should use its own worktree, whose `target/` is a copy-on-write clone.
+  - Fix: say so in `docs/developers/testing.md` or the testing-strategy skill.
+  - Risk: none.
+
+  ## Not a cost (checked)
+  - Job targets carry about 84 lotar-lib variants (about 15 GB each, copy-on-write clones, no GC). That is disk, not time.
+history:
+- at: 2026-12-08T10:44:27.442265+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1152","DEV-497"]}'
+- at: 2026-12-08T10:44:27.808568+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,0 +1,28 @@
+title: 'sprint add: a leading sprint number or #N is read as a task once a task has that number'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:36:36.365882+00:00
+modified: 2026-12-08T10:36:36.961965+00:00
+description: |-
+  From the docs audit in standards STD-749.
+
+  `lotar sprint add <sprint> <task...>` never takes the sprint from the first argument once the project has a task with that number, so the documented positional form (docs/help/sprints.md:61, :137) and the error message's own advice don't work in any real project.
+
+  **Where:** crates/lotar-tasks/src/services/sprint_assignment.rs:467-490 `likely_sprint_reference`, called from crates/lotar-lib/src/cli/handlers/sprint/assignment/manage.rs:207-213. It strips a leading `#`, then returns false when `storage.find_task_by_numeric_id` finds a task with that number, before it checks the sprint records.
+
+  **Repro:** a project with tasks 1..24 and sprint #1, none active:
+  - `lotar sprint add 1 AUTH-5` and `lotar sprint add '#1' 5` both fail with "No active sprint found. Specify a sprint identifier with --sprint or prefix the command with the sprint number."
+  - `lotar sprint add --sprint 1 AUTH-5` works.
+
+  **Severity:** low-medium. The shortcut is unusable once task numbers overlap sprint numbers (almost always), and the error tells you to do exactly what just failed.
+
+  **Suggested fix:** treat `#N` always as a sprint reference; for a bare number that is both a sprint and a task number, prefer the sprint when more tokens follow (or report the ambiguity); change the error to suggest `--sprint <id>`. Start with a failing test for `sprint add '#1' 5` with task 1 present.
+history:
+- at: 2026-12-08T10:36:36.961965+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

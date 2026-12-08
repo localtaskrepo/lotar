@@ -1,0 +1,28 @@
+title: 'Refactor 1: split agent_job_service.rs (13k lines) into modules, tests first, no behaviour change'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-08T10:25:17.013154+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Step 1 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead on the plan (tag proposal).
+
+  ## What
+  `crates/lotar-agent/src/services/agent_job_service.rs` is 13,121 lines: 9,640 production, 3,480 in-file tests (9641-13121). Functions: `run_job` 450 lines (4753), `drive_turns` 357 (7121), `start_job_inner` 332 (509), `finalize_job` 211 (8005), `run_session` 200 (6452).
+
+  ## Plan (pure moves, one commit)
+  - Tests out first, to `agent_job_service/tests/*.rs`.
+  - `registry.rs` statics and state (1-386) plus events (9475-9640); `api.rs` facade (387-1288, 9378-9433); `start.rs` (509-841); `saved.rs` (1288-1650); `process.rs` (1651-1792, 6261-6435, 7544-7655); `profile.rs`/`providers.rs` (1793-1915, 6178-6210, 8943-9290); `prompt.rs` (1916-2375, 2792-2828, 5746-5812); `worktree.rs` (2375-2790, 3502-4520; maybe `build_root.rs` 2493-2790, `landing.rs` 3781-3990); `orphans.rs` (2829-3500); `run.rs` (4753-5189, 5813-6100); `placement.rs` (5189-5745); `session.rs` (6436-7543); `t3.rs` (6652-6937); `finalize.rs` (7656-8785) with `pause.rs` (8208-8480); `dispatch.rs` (8786-9370).
+  - Line numbers as of `f4e799fb7`; recheck before moving.
+
+  ## Done when
+  No file over ~1,500 lines in `agent_job_service/`, no behaviour change, the agent tests pass. Makes later steps (runner trait, gates) reviewable.
+
+  Size: L (mechanical). Risk: low-medium (merge conflicts with running agent work: do it when few agent tickets are open).
+tags:
+- proposal
+- backend
+- agent

@@ -1,0 +1,28 @@
+title: 'Refactor 4: lotar add uses TaskService::create_with and FindingService::report instead of its own 450-line create path'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+created: 2026-12-08T10:25:38.816358+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1171
+description: |-
+  Step 4 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead (tag proposal). Prerequisite for DEV-1171 (writes through the instance).
+
+  ## What (verified by reading)
+  - `crates/lotar-lib/src/cli/handlers/mod.rs:107-555` repeats defaults, branch inference, reporter rules and automation that `TaskService::create_with` has (`crates/lotar-tasks/src/services/task_service.rs:358-440`), and the finding flow inline (`mod.rs:458-527`) that REST (`routes/tasks.rs:29`) and MCP (`mcp/server/handlers/tasks.rs:397`) get from `FindingService::report`.
+  - Drift: only the CLI handles `--bundle` (`mod.rs:122,483`) and warns about similar open tickets; the CLI fires `created` rules only when `RUST_TEST_THREADS` is unset (`mod.rs:543`), so tests never run that path.
+  - JSON differs: CLI puts finding fields at the top level (`mod.rs:572`), REST nests `{data, finding}`, MCP adds a `finding` field.
+
+  ## Fix
+  Bundles and similar-ticket search move into `FindingService::report` / `TaskService::create_with`; the CLI builds a `TaskCreate` and renders. One JSON shape for the finding result. Then `instance_writes::create` is small (DEV-1171).
+
+  ## Done when
+  `lotar add` output and side effects unchanged (CLI tests, smoke), `--bundle` and similar-ticket warning work through REST and MCP too, no `RUST_TEST_THREADS` check in the handler.
+
+  Size: L. Risk: medium-high (the most used command; owner and agents file tickets with it all day).
+tags:
+- proposal
+- backend

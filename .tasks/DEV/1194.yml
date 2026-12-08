@@ -1,0 +1,37 @@
+title: 'Active-job records judge liveness by bare pid: a reused pid keeps a dead job running forever'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:19.186854+00:00
+modified: 2026-12-08T10:25:20.366091+00:00
+relationships:
+  related:
+  - DEV-1175
+  - DEV-1052
+description: |-
+  Found by the DEV-1175 review (two reviewers found it independently). Severity: high. Not verified by a run (read from the code).
+
+  ## What goes wrong
+  - `crates/lotar-agent/src/services/agent_active_jobs.rs:115-138` `process_alive` is `kill(owner_pid, 0)`, and EPERM counts as alive. `ActiveJob` stores `owner_pid` but not when the owner started. Callers: `list` (~`:446`), `orphaned` (~`:487`), `claim` (~`:495`), `for_ticket_elsewhere`.
+  - The records live under `~/Library/Caches` and survive crashes and reboots. Once the owner dies and its pid is reused by any process (root-owned included), the record is live forever:
+    - `start_job_inner` refuses the ticket ("already has an active job", `agent_job_service.rs` ~`:616`); queue entries for it wait "for its ticket's running job";
+    - it holds a `max_parallel_jobs` / Mac slot and shows in `list-running`;
+    - `recover_orphaned_jobs` never adopts it, so the job never ends; `restore_taken` treats its entry as taken.
+  - DEV-1052 fixed exactly this for taken queue entries (`taker_alive`, `agent_queue_service.rs:2117-2129`, comparing start times); the job records were left out.
+
+  ## Repro / failing test (not run)
+  `register()` a record with `owner_pid: 1` (launchd, gives EPERM); assert `orphaned()` contains it. Today it doesn't. Manually: write such a record in a scratch queue dir, `agent list-running` shows it, `agent run` on its ticket is refused.
+
+  ## Suggested fix
+  Store `owner_started` (`process_started`, `agent_active_jobs.rs:141`) in `ActiveJob`; live = pid alive *and* start time matches (`taker_alive`). Old records without the field: pid only.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:20.366091+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

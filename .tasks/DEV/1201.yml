@@ -1,0 +1,37 @@
+title: 'Job end: an early config or ticket read error loses the end rules; a crashing finding check passes; loop guard counts only in-process jobs'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:31.790311+00:00
+modified: 2026-12-08T10:25:33.064047+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: medium. Not verified by a run.
+
+  ## What goes wrong
+  1. **End rules lost on an early error.** `crates/lotar-agent/src/services/automation_service.rs:789-794`: `resolve_config_for_project`, `TaskService::get` and `load_effective_automation` return with `?` before `end_and_take_outcome`. `apply_job_end_rules` (`agent_job_service.rs:8667-8701`) only logs the error, and `agent_active_jobs::unregister` (`agent_active_jobs.rs:180-193`, from the `RunningJobSlot` drop) deletes `<job>.outcome.json`. If `config.yml` is invalid or half-written at job end, or the ticket can't be read, no end rule ever runs: the ticket stays with the agent (e.g. @fix, InProgress), no retry, no note.
+  2. **Finding check that crashes counts as passed.** `crates/lotar-agent/src/services/agent_job_service/merge.rs:875`: `Ok((_, output)) if !output.contains("[key]")` passes whatever the exit status. `node: not found`, a missing script or an early exception → "passed", and the finding ticket closes unfixed.
+  3. **Loop guard counts only this process's finished jobs.** `automation_service.rs:3903-3913` (`count_terminal_jobs_for_ticket`, used at `:3707`) reads `AgentJobService::list_jobs()` (in-process) instead of `list_jobs_in(tasks_dir)`, and skips cancelled jobs (also stall/timeout ends recorded as cancelled). A review→fix loop run by the queue worker, or across a `serve` restart, can pass `max_iterations` without `automation-limit-reached`. `:3699` uses the in-process `has_active_job` (misleading reason only; the start path checks other processes).
+
+  ## Repro (not run)
+  1. Test: register an active job, record an outcome, write invalid YAML to `.tasks/config.yml`, `apply_job_event(JobCompleted)` errors, `unregister`, restore config, `apply_pending_outcomes`: assert the ticket moved. Today it doesn't.
+  2. `finding_check: "false"` on a ticket with a finding key: its merge counts the check as passed.
+  3. 10+ review/fix jobs on one ticket through `lotar agent worker`: no `automation-limit-reached` tag.
+
+  ## Suggested fix
+  1. On an early error, keep the outcome as a deferred `.pending.json` for `apply_pending_outcomes`, and comment on the ticket.
+  2. Pass only on exit 0/1 without `[key]`; any other exit or empty output hands off as "could not run".
+  3. `list_jobs_in(tasks_dir)` including cancelled; `has_active_job_in` at `:3699`.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:33.064047+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

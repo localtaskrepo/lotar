@@ -1,0 +1,34 @@
+title: Debug code writes to /tmp from lotar add and lotar stats effort
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:24:04.266374+00:00
+modified: 2026-12-08T10:24:05.408700+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Found by the architecture review DEV-1174 (2026-12-08).
+
+  ## What
+  - `crates/lotar-lib/src/cli/handlers/mod.rs:257,391` append to `/tmp/lotar_add_debug.log` under `LOTAR_DEBUG_ADD`; `:455` prints under `LOTAR_DEBUG_STATUS`.
+  - `crates/lotar-lib/src/cli/handlers/stats/effort.rs:44-282`: 9 places append to `/tmp/lotar_transitions_debug.log` and `/tmp/lotar_stats_debug.log` under `LOTAR_DEBUG`.
+  - More ad-hoc debug env reads: `LOTAR_DEBUG_STATUS` in `crates/lotar-core/src/config/operations.rs:128`, `crates/lotar-tasks/src/services/task_service.rs:596,645`.
+
+  ## Check
+  `grep -rn '/tmp/lotar_\|LOTAR_DEBUG_' crates/*/src`
+
+  ## Fix
+  Delete them, or log through the renderer's debug output. No fixed `/tmp` paths in production code (shared files, other users on the machine).
+
+  Severity: medium. Size: S. Risk: low.
+tags:
+- backend
+history:
+- at: 2026-12-08T10:24:05.408700+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

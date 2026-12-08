@@ -1,0 +1,43 @@
+title: 'Untimed ssh and t3 calls block the queue worker and hold host slots: t3 thread show, host thread list, host set-up, job end, probe'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:24.197029+00:00
+modified: 2026-12-08T10:25:25.506384+00:00
+relationships:
+  related:
+  - DEV-1175
+  - DEV-969
+description: |-
+  Found by the DEV-1175 review. Severity: high. Untimed calls **verified in the code**; hangs not reproduced (no real hosts or T3 touched).
+
+  ## What goes wrong
+  `Ssh::run` and `run_with_input` (`crates/lotar-agent/src/services/agent_hosts.rs`) have no time limit; ServerAliveInterval=15 ends dead connections but not a remote command that hangs (wedged T3 server, hung filesystem, stuck git lock). DEV-969 bounded some t3 calls; these are still unbounded:
+  1. **`t3_thread_show`** (`crates/lotar-agent/src/services/agent_job_service.rs:6750-6762`): the routed path `ssh.run("t3 thread show …")` and the local path `cli.command()...output()` both unbounded (`t3_state.rs` bounds the same command at 10 s). Called from job start (`running_t3_thread`, ~`:624`), job end (`finished_job_worktree`, ~`:3100`) and `resumed::waits_for_answer` (`resumed.rs:639`): a hang blocks the queue worker thread, so no job starts anywhere.
+  2. **Host `t3 thread list`** (`agent_job_service/resumed.rs:235`, `list_threads`): `ssh.run(&script)` unbounded, on every `worker_pass` via `adopt_resumed_t3_threads` (`agent_queue_service.rs:1488`). The local `list_on` is capped at 120 s for this reason.
+  3. **`Hosted::set_up`** (`agent_job_service/hosted.rs:206, 212, 214, 350`; `Bridge::open` `:581, :599`; probe `agent_hosts.rs:569-599`; `LocalT3::run` `:523-537`): unbounded and not cancellable (cancel is checked after `set_up` returns, `agent_job_service.rs:5070-5125`); the job shows running and holds its host slot.
+  4. **`cached_probe`** (`agent_hosts.rs:686-697`): `asking` resets only when the background probe completes; a hung probe keeps it true, and every later call returns the last cached answer. If that was `Ready`, jobs keep going to a wedged host for the life of the process.
+  5. **Job-end ssh** (`hosted.rs:289, 303, 392, 394, 428, 432, 650`; `cut_off_by_hours` `agent_job_service.rs:5256`, `wait_for_host_hours` `:5284`, HostWatch `agent_hosts.rs:463-506`): a hang at job end means `HostSlot` is never dropped and the job never reaches `end_job`.
+
+  ## Repro (not run)
+  Fake ssh on PATH that runs `exec sleep 600` when its argv contains `t3 thread list` (or `t3 thread show`, `t3 project add`, `git -C … status`), one host configured: one `worker_pass` never returns; a hosted job stays running after cancel; `running_per_host` stays 1.
+  Test sketch: `register_thread_route("thr-1", Ssh::new("fakehost")); let t = Instant::now(); let _ = t3_thread_show(&cli, "thr-1"); assert!(t.elapsed() < Duration::from_secs(70));`
+
+  ## Suggested fix
+  Use `run_within(..., t3_limit(...))` / `output_within` for every call above (120 s for lists, CLI_TIMEOUT for show), treat a timeout as an unreachable host, check the cancel flag between `set_up` steps, and expire `asking` after the probe timeout plus a margin.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:25.124492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-969"]}'
+- at: 2026-12-08T10:25:25.506384+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

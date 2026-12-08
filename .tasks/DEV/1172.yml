@@ -1,16 +1,16 @@
 title: 'Single instance: rule run commands the instance starts for a forwarded write lack the sender''s job variables'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T08:19:34.085952+00:00
-modified: 2026-12-08T09:19:24.499084+00:00
+modified: 2026-12-08T09:41:12.988902+00:00
 relationships:
   depends_on:
   - DEV-1030
   related:
   - DEV-1030
+  - DEV-1155
 comments:
 - date: 2026-12-08T08:20:24.450093+00:00
   author: claude
@@ -59,8 +59,44 @@ comments:
     - Not rerun: `npm run lint`, `npm test`, `npm run smoke` (the merge runs the full suites)
     - UI review: not needed, the diff changes no pages, components or styles
     - Findings: none. Tickets filed: none
+- date: 2026-12-08T09:32:23.504532+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1172` is in `main`.
+
+    - Rebase onto `main` changed nothing (`31a34891b2ac`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `31a34891b2ac`: https://github.com/localtaskrepo/lotar/actions/runs/48028391189
+    - Fast-forwarded `main` to `31a34891b2ac`
+    - Amended the pending `.tasks` changes into the merged commit: `f4e799fb7c7d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f4e799fb7
+      what: 'DEV-1172 Single instance: rule run commands the instance starts for a forwarded write lack the sender''s job variables'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48028391189'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48028391189'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48028391189'
+- date: 2026-12-08T09:40:10.901209+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: f4e799fb7c7dc942880f218e741d2c967529ac7f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba69c22d13f227313a6d9ba73ce603d334ec6272366e33e68200d3069bad0f42
+releases:
+- 26
 description: |-
   Found in the review of DEV-1030 (commit `06f6c5015`).
 
@@ -145,4 +181,37 @@ history:
     new: '@merge'
   - field: tags
     old: backend, agent, review-passed
+    new: backend, agent
+- at: 2026-12-08T09:32:34.593363+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-08T09:40:04.218297+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T09:40:17.219580+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T09:40:27.342955+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T09:41:11.744045+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T09:41:12.988902+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
     new: backend, agent

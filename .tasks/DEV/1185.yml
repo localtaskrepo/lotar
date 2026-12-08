@@ -1,0 +1,37 @@
+title: REST and MCP parse task create and update JSON with different rules; sprint delete is written three times
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:24:49.646252+00:00
+modified: 2026-12-08T10:24:51.218757+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1171
+description: |-
+  Found by the architecture review DEV-1174 (2026-12-08). Verified by reading.
+
+  ## What
+  - Create: `crates/lotar-lib/src/routes/tasks.rs:1178` (`parse_task_create_body`) vs `crates/lotar-lib/src/mcp/server/handlers/tasks.rs:277-420`.
+  - Update: `routes/tasks.rs:1237` vs `mcp/server/handlers/tasks.rs:117`.
+  - Differences: REST rejects unknown update keys (`TASK_UPDATE_KEYS`), MCP ignores them silently; REST accepts `due` and `fields` on update, MCP does not; given both, REST create prefers `task_type` over `type`, MCP prefers `type`. MCP has two sprint-id parsers in one file (`:23`, `:93`). MCP create also checks status/priority/type itself for suggestions (`:295-316`), REST does not.
+  - Sprint delete (get, delete, list, integrity check) three times: `routes/sprints.rs:197-238`, `mcp/server/handlers/sprints.rs:555-664` (builds its JSON by hand), `cli/handlers/sprint/operations/maintenance.rs:39-48`.
+
+  ## Repro (failing tests)
+  - MCP `task_update` with an unknown key: succeeds; REST `PATCH` with it: 400.
+  - MCP `task_create` with `type: Bug, task_type: Feature` vs the same REST body: different types.
+
+  ## Fix
+  One `TaskCreate::from_json` and `TaskUpdate::from_json` (serde with aliases and `deny_unknown_fields`) in `lotar-core` `api_types`, used by both; the service returns allowed values with a validation error so both get suggestions. `SprintService::delete_with_cleanup` returning `SprintDeleteResponse`. The model to follow: comments (`CommentRequest::from_json`), releases, relationships. This is a prerequisite for writes through the instance (DEV-1171).
+
+  Severity: medium. Size: M. Risk: medium (MCP callers that send unknown keys start getting errors: say so in mcp.md and the changelog).
+tags:
+- backend
+history:
+- at: 2026-12-08T10:24:51.218757+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

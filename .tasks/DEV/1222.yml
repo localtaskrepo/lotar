@@ -1,0 +1,28 @@
+title: 'Small code bugs from the docs audit: duplicate validate errors, dead SKILL help topic, scan context output, pre-push fmt hint, sort-key help'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:36:37.349094+00:00
+modified: 2026-12-08T10:36:37.928682+00:00
+description: |-
+  From the docs audit in standards STD-749. Small code bugs found while checking the docs against main (f4e799fb7); each is low severity.
+
+  1. **`lotar config validate --project` prints each alias error twice.** crates/lotar-lib/src/cli/handlers/config/validate.rs ~87-100: the project-config pass and the resolved-config pass both run `validate_alias_targets`, and the results are merged. Repro: `.tasks/ENG/config.yml` with issue.states [Todo, InProgress, Done] and branch.status_aliases {qa: QA}; `lotar config validate --project=ENG` shows the error and its hint twice. Fix: dedupe the merged result or skip the alias check in one pass.
+
+  2. **`lotar help topics` lists a dead `SKILL` topic.** crates/lotar-lib/src/help/mod.rs:124-131 `collect_help_files` picks up docs/help/skills/lotar-workflow/SKILL.md by file name: `lotar help topics` shows "SKILL - No description available", and `lotar help SKILL` fails with "No help available for command 'SKILL'". Fix: list only top-level docs/help/*.md, or key nested files by relative path and accept that in `help <topic>`.
+
+  3. **`lotar scan --detailed --context N` output reads like extra findings.** crates/lotar-lib/src/cli/handlers/scan_handler.rs:247-261 prints each context line as its own block with a full path header before the finding's diff block, and a line shared by two findings prints twice. Repro: a file with `// TODO: a`, `fn x(){}`, `// FIXME: b`; `lotar scan --dry-run --detailed --context 1`. Fix: print context lines under their finding's header, once.
+
+  4. **The pre-push hook tells you to format the whole repo.** .githooks/pre-push:114 prints "Fix the findings (formatting: npm run fmt) ...", against AGENTS.md ("Format only the files you changed") and the pre-commit hook's advice. Fix: name `cargo fmt` / `npx prettier --write` on the changed files.
+
+  5. **`lotar task search --help` lists too few sort keys.** crates/lotar-lib/src/cli/args/task.rs (TaskSearchArgs `sort_by` help) omits `releases` and others that `task_query::parse_sort_by` accepts. Fix: build the help list from the parser's keys.
+
+  6. **Stale code comments (no behaviour change):** crates/lotar-agent/src/services/automation_service.rs:2150 says "Each outcome is also a comment on its ticket", but :2193-2198 writes a comment only for `failed` and a note otherwise; crates/lotar-core/src/scanner.rs:271 says enable_ticket_words treats "ticket keys" as triggers, but it makes issue types (Feature, Bug, ...) triggers (utils/scan.rs:58).
+history:
+- at: 2026-12-08T10:36:37.928682+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

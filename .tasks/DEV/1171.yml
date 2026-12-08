@@ -1,14 +1,19 @@
 title: 'Single instance, step 3b: the remaining CLI and MCP writes go through the running instance'
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-08T08:05:28.518188+00:00
-modified: 2026-12-08T09:04:34.840545+00:00
+modified: 2026-12-08T10:27:21.429998+00:00
 relationships:
   depends_on:
   - DEV-1030
+  related:
+  - DEV-1184
+  - DEV-1185
+  - DEV-1206
+  - DEV-1218
 comments:
 - date: 2026-12-08T09:03:27.186851+00:00
   author: claude
@@ -42,6 +47,78 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Merge agent/DEV-1171; expect a trivial conflict at the end of integration.rs/dev1030 test with DEV-1172
+- date: 2026-12-08T09:31:08.570563+00:00
+  author: claude
+  text: |-
+    Review: blocking. MCP `task_create` through an instance loses branch and path inference, and `sprint start`/`close` were left local for a reason that doesn't hold.
+
+    **Read:** the ticket and its fix comment, the diff of `829a00d98` against `main`, DEV-1030's `instance_writes.rs`, `task_intel.rs`, and `TaskService::create`.
+    **Reran:** `npm ci` passed. `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1171|dev1030/)'` passed 9/9. `npm run lint` passed.
+
+    **Blocking:**
+    - `crates/lotar-lib/src/api_server.rs:106` turns off branch and path inference in the instance for any request with `X-Lotar-Actor`. CLI `add` infers before sending, but MCP `task_create` doesn't: `create_body` (`crates/lotar-lib/src/services/instance_writes.rs:198`), used by `create` and `report_finding` (`:221`, `:230`), only fills in the reporter.
+      - Effect: with an instance running, an MCP-created ticket on a `bug/...` branch loses its inferred type, priority, status and path tag. With no instance, `TaskService::create` (`crates/lotar-tasks/src/services/task_service.rs:405-485`) sets them.
+      - This breaks "the matching MCP write tools behave the same way" and "the response is the same either way".
+      - Fix: in `create_body`, fill in the missing priority, type, status and path tag with the `task_intel` inference, as `AddHandler` does. Add a test that runs MCP `task_create` on an inferring branch, with and without an instance.
+    - `sprint start` and `close` still write the files (`crates/lotar-lib/src/cli/handlers/sprint/operations/lifecycle.rs:52`, `:102`). `docs/help/serve.md:194` says they "have no REST route", but `/api/sprints/update` takes `actual_started_at` and `actual_closed_at` (`crates/lotar-core/src/api_types.rs:2540-2542`).
+      - The ticket asks for "sprint and release changes" without exceptions, and only the owner can narrow that.
+      - Fix: send start and close as an update to that route. Otherwise hand the scope cut to the owner.
+
+    **Not blocking, for the rework:**
+    - With no resolvable actor, no header is sent, so the instance infers from its own checkout. That should be rare.
+    - CLI `agent run` stays queue-based, and the queue runs in the instance. That reasonably covers the plan's `agent run`, except for `--wait`/`--follow`. The doc says so.
+
+    No tickets filed.
+- date: 2026-12-08T09:37:12.451033+00:00
+  author: claude
+  text: |-
+    Fixed both review findings in amended commit `ae76d3d61`.
+
+    - **MCP `task_create` inference:** `create_body` (`crates/lotar-lib/src/services/instance_writes.rs`) now fills in a missing priority, type and status from the sender's branch, and the default tags plus the folder tag when no tags were given. This matches what `TaskService::create` does locally.
+      - New test `mcp_task_create_infers_from_its_own_branch_and_folder` runs MCP from `packages/api` on a `fix/crash` branch, with and without an instance. Before the fix it failed, as the review described: through the instance the ticket got `Feature`/`Medium`/`Todo` and no tag, instead of `Bug`/`High`/`InProgress` and the `api` tag.
+    - **`sprint start`/`close`:** they now send `/api/sprints/update` with `actual_started_at` or `actual_closed_at`, and fall back to the local write when no instance answers (`sprint/operations/lifecycle.rs`).
+      - The sprint test now runs start and close, checks that every command went through the instance, and checks that the recorded dates match the local run.
+      - `serve.md` lists them; only `cleanup-refs` and `normalize` stay local, since they have no REST route.
+  report:
+    commits:
+    - hash: ae76d3d61
+      what: amended; MCP task_create infers type, priority, status and path tag before forwarding; sprint start/close go through the instance
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest dev1171|dev1030 (10 tests)
+      result: passed
+    - command: cargo nextest sprint|branch|infer|mcp|create|add|instance (431 tests)
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review ae76d3d61 again
+- date: 2026-12-08T10:08:24.785219+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T094835.161Z-8 failed (lotar agent logs job-20261208T094835.161Z-8), so the work on branch agent/DEV-1171 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1cabca4eef51abbe10131e7af15815d255c3da6a79ed70568170cc5eda52bdd
 description: |-
@@ -68,6 +145,7 @@ description: |-
 tags:
 - backend
 - agent
+- review-returned
 history:
 - at: 2026-12-08T08:05:29.465821+00:00
   actor: claude
@@ -106,3 +184,71 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-08T09:31:13.799698+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-blocked
+- at: 2026-12-08T09:31:34.610344+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, review-blocked
+    new: backend, agent, review-returned
+- at: 2026-12-08T09:32:38.985286+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-08T09:38:58.563217+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T09:48:16.950899+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, review-returned, review-start-retried
+- at: 2026-12-08T10:08:18.572936+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: backend, agent, review-returned, review-start-retried
+    new: backend, agent, review-returned
+- at: 2026-12-08T10:24:48.075686+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1184"]}'
+- at: 2026-12-08T10:24:50.222617+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1185"]}'
+- at: 2026-12-08T10:25:39.354278+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1206"]}'
+- at: 2026-12-08T10:27:21.429998+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1218"]}'

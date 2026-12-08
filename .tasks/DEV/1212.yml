@@ -1,0 +1,27 @@
+title: 'Refactor 9: launch gates and the check lock behind traits, as optional machine features'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-08T10:26:36.977771+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1173
+description: |-
+  Step 9 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 1, 2, 5. Waits for the owner's go-ahead (tag proposal).
+
+  ## What (verified)
+  - `claim_mac_slot` (`crates/lotar-agent/src/services/agent_job_service.rs:5686`, gates at 5690-5706) calls the memory gate (macOS memory pressure), disk gate (CoreFoundation) and provider gate directly; `dequeue_startable(memory_held, disk_held)` takes them as fixed arguments (`agent_queue_service.rs:2197`).
+  - The check lock is wired into merge (`agent_job_service/merge.rs`), the queue (`agent_queue_service.rs:1683`) and the facade (9395-9433); its queue folder is `/tmp` (`check_lock.rs:615`), shared with `scripts/check-lock.mjs`.
+  - Wording assumes the owner's machine: "this Mac" (5108, 5418-5475, 5688-5708, 6685), opgate and the check lock in host notes (6691-6693), `lock_mac_slots`.
+  - Agent hosts need the same T3 version and python3 (`agent_hosts.rs:4-7`, `hosted.rs:241,266,337,532`).
+
+  ## Fix
+  A `LaunchGate` trait (`check(tasks_dir) -> Option<Hold>`) with a configured list; a `CheckGate` trait for merge checks, no-op by default. Memory, disk, provider gates, provider usage, check lock and agent hosts go behind a cargo feature (`machine`) or a `lotar-swarm` crate, on in the owner's build. "Local machine" wording; host notes as a config template. Coordinate the crate cut with DEV-1173 (a smaller lotar-agent rebuilds faster).
+
+  Size: M-L. Risk: medium (holds and the check lock protect the owner's Mac: defaults must keep them on for him).
+tags:
+- proposal
+- backend
+- agent

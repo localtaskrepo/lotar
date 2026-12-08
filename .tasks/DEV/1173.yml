@@ -1,0 +1,194 @@
+title: 'Why lotar''s checks take an hour on the Mac: compile and test time, measured, with ranked cuts'
+status: Done
+priority: High
+type: Chore
+reporter: claude
+created: 2026-12-08T10:07:31.270249+00:00
+modified: 2026-12-08T10:46:22.133083+00:00
+due_date: 2026-12-14
+relationships:
+  related:
+  - DEV-1152
+  - DEV-1174
+  - DEV-1175
+  - DEV-1179
+  - DEV-1189
+  - DEV-1205
+  - DEV-1210
+  - DEV-1212
+  - DEV-1213
+  - DEV-1219
+  - DEV-1223
+  - DEV-1224
+  - DEV-1225
+  - DEV-1079
+  - DEV-497
+comments:
+- date: 2026-12-08T10:44:45.615978+00:00
+  author: claude
+  text: |-
+    Review done. Most of the hour is waiting, not lotar's own work. Measured under load 50-60: lint about 1 min, a test build after a core change 48 s, a cold build of lotar's crates 52 s. The tests take 2m42s.
+
+    **Where v0.16.11's 90 min went** (its session's check log):
+    - lint: 18 min waiting for the check lock, then 11 min running (clippy 5m09s)
+    - npm test: 19 min waiting for the lock, a 36m55s build, 2m42s tests
+
+    **Ranked cuts**
+    1. [DEV-1223](https://lotar.pyxzl.net/task/DEV-1223): lotar's full runs take the whole check lock, so they wait behind a 2-core holder
+       - Saves 2-19 min per run (measured: today 2, 12 and 14 min, the release 18 + 19 min)
+       - Risk: medium (wall-clock tests under more load)
+    2. [DEV-1224](https://lotar.pyxzl.net/task/DEV-1224): sccache is capped at 10 GiB and turns over in about 3 days
+       - Saves minutes per cold dependency build (estimate, not measured)
+       - Risk: low
+    3. [DEV-1225](https://lotar.pyxzl.net/task/DEV-1225), grouped:
+       - `web-embed` is rewritten on every run: seconds
+       - a `docs/help` edit rebuilds lotar-lib: about 40 s per build
+       - the main checkout's shared `target/`: hit a build-directory lock in the release
+
+    **Areas checked**
+    - Workspace and crate layout (`Cargo.toml`): fine, 6 crates, web assets in a leaf crate (DEV-497)
+    - Test binaries: fine, lotar-lib has one `integration` binary plus 3; 13 binaries in all
+    - Features built twice: clippy `--all-features` builds a schema variant; 31 s warm, no cut
+    - build.rs reruns: web-assets and docs/help, filed in DEV-1225
+    - Web UI build inside test:rust: 2 s today, 1m06s in the release; runs in test and smoke; DEV-1225
+    - Profiles: dev without debug info, deps at opt-level 2, incremental; fine
+    - Linker: default, fast enough (links 1-2 s)
+    - sccache: DEV-1224
+    - Cache invalidation per worktree:
+      - `target/` is a copy-on-write clone; the build scripts rerun once per worktree; fine
+      - a version bump makes lotar's crates build cold: 52 s measured
+    - Check lock: DEV-1223
+    - Merges: on CI since DEV-1079; releases are CI-only since DEV-1152
+    - Low-signal tests: left to STD-619, not duplicated
+
+    **Not checked**
+    - What exactly made the release's 36m55s build slow beyond the above: no miss log or `--timings` from that run (DEV-1224, DEV-1225 part 3)
+    - A full `npm test` / smoke run: not run, to stay within the three measured runs
+    - Other repos' lock holders: QIS-306's merge held the lock 20:06-20:57 UTC on 2026-12-07 through `git commit` and `git push`, presumably their hooks. That is QIS's own; not filed.
+    - No files changed, no commits.
+  report:
+    checks:
+    - command: lotar agent check-lock -- cargo build --bins --tests --timings (after touching lotar-core)
+      result: passed
+      reason: 48 s
+    - command: lotar agent check-lock -- lint steps one by one (vue-tsc, tsc, oxlint, eslint, prettier, clippy --all-targets --all-features, fmt)
+      result: passed
+      reason: 64 s, clippy 31 s
+    - command: lotar agent check-lock -- build:web + cold cargo build --bins --tests into a fresh target dir
+      result: passed
+      reason: 2 s + 52 s, 510/555 sccache Rust hits
+    - command: full npm test / smoke run
+      result: not_run
+      reason: the ticket allows three measured runs; the tests take 2m42s (release log)
+    next: 'DEV-1223 first: it removes the lock waits, the biggest cost; then DEV-1224 and DEV-1225'
+- date: 2026-12-08T10:44:49.935818+00:00
+  author: claude
+  text: 'No file changes: review only, findings filed as DEV-1223, DEV-1224, DEV-1225; closing.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4730eada234428dc837f7cfd88dc9cd586ceeb5d6fa94e3cdb95d608fd8852d
+description: |-
+  Owner 2026-12-08 02:00 PST: "we have still 20% of tokens left. We can run some token intensive operations until 9am ... I'd like you to run some of the most expensive jobs that we can." The chief of staff picked this deep review because it needs reading, not the machine's check lock.
+
+  ## Rules
+  - Review only: no code changes, no commits, no deploys, no messages to anyone. Each finding becomes its own ticket in this repo (bug or chore, with file and line, how to reproduce, severity, suggested fix), related to this one. Group tiny ones.
+  - Customer and family data never go into tickets or git: describe the shape, not the data.
+  - Be thorough: read the code paths end to end, not samples. Prefer a real repro (local run, test) over a guess; say "not verified" otherwise.
+  - Done when: a comment here lists every area checked (one line each: area, result, tickets) and what was not checked.
+
+  ## Why
+  Ravi 2026-12-07: "why the heck do tests take 1 hour? what on earth are we testing and building that needs that much test time?" The v0.16.11 bump spent 37 min compiling and 2m42s running 2,994 tests under load 50-60; lint took 29 min (vue-tsc, oxlint/eslint, prettier, cargo clippy --all-targets --all-features). CI's QA does it in about 7 min. DEV-1152 moved releases to CI; this is about every merge's local checks.
+
+  ## Do
+  - Find where the time goes, from code and existing artifacts first: crate and workspace layout, test binaries (one per tests/*.rs file?), features built twice (clippy --all-features vs test), build.rs reruns, the web UI build inside test:rust, profile settings (debug info, incremental, codegen-units), linker, sccache, what invalidates the cache in each worktree.
+  - Measure only inside the check lock: `lotar agent check-lock -- cargo build --timings ...` and similar, at most three runs, nothing outside the lock.
+  - Result: a ranked list of cuts with measured or estimated minutes saved and the risk of each; each cut its own DEV ticket. STD-619 (Blocked) reviews low-signal tests across repos: link to it, don't duplicate.
+history:
+- at: 2026-12-08T10:07:31.992599+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1152"]}'
+- at: 2026-12-08T10:09:07.937219+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T10:09:21.945352+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4730eada234428dc837f7cfd88dc9cd586ceeb5d6fa94e3cdb95d608fd8852d
+- at: 2026-12-08T10:10:07.394130+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1174"]}'
+- at: 2026-12-08T10:10:09.021767+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1175"]}'
+- at: 2026-12-08T10:23:46.894745+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1179"]}'
+- at: 2026-12-08T10:25:14.918106+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1189"]}'
+- at: 2026-12-08T10:25:37.934851+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1205"]}'
+- at: 2026-12-08T10:26:12.951873+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1210"]}'
+- at: 2026-12-08T10:26:38.373765+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1212"]}'
+- at: 2026-12-08T10:26:40.133800+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1213"]}'
+- at: 2026-12-08T10:27:23.353521+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1219"]}'
+- at: 2026-12-08T10:44:01.215009+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1223"]}'
+- at: 2026-12-08T10:44:14.578399+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1224"]}'
+- at: 2026-12-08T10:44:26.929034+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1225"]}'
+- at: 2026-12-08T10:44:46.010791+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1079","DEV-497"]}'
+- at: 2026-12-08T10:46:22.133083+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

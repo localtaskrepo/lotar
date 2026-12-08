@@ -1,0 +1,36 @@
+title: 'MCP agent tools see only jobs of their own process: agent_status, agent_list_jobs and agent_cancel miss CLI, queue and server jobs'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:24:47.384076+00:00
+modified: 2026-12-08T10:24:49.057758+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1171
+description: |-
+  Found by the architecture review DEV-1174 (2026-12-08). Verified by reading, not by a run.
+
+  ## What
+  - `crates/lotar-lib/src/mcp/server/handlers/agent.rs:57,67,84` call `AgentJobService::get_job`, `list_jobs`, `cancel_job`: these read only the in-process `JOB_REGISTRY` (`crates/lotar-agent/src/services/agent_job_service.rs:854,1113,1117`).
+  - REST uses the folder-aware `list_jobs_in`, `job_with_events_in`, `cancel_job_in` (`agent_job_service.rs:863,892,939`; `crates/lotar-lib/src/routes/jobs.rs:144,310`), which also find queued, worker and logged jobs.
+  - Starting differs too: MCP `agent_run` runs the job inside the MCP server process with `start_job` (`handlers/agent.rs:40`); the CLI without `--wait` queues it for the worker (`crates/lotar-lib/src/cli/handlers/agent.rs:110`); REST uses `start_api_job`, which keeps a job a usage limit holds.
+
+  ## Repro (to write as the failing test)
+  Queue a job with `lotar agent run <ID>` (or through REST), then call MCP `agent_status` / `agent_cancel` with its id: "Job not found".
+
+  ## Fix
+  MCP uses the `_in(tasks_dir)` lookups and the same start path as REST (queue or `start_api_job`); with a running instance it forwards like other writes (DEV-1171). One "start a job" entry in lotar-agent for all three surfaces.
+
+  Severity: medium. Size: M. Risk: medium (MCP job lifetime changes: a job started from MCP would outlive the MCP session).
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:24:49.057758+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

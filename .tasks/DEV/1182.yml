@@ -1,0 +1,41 @@
+title: 'Web UI: dead code, small duplicates and an overdue check that can disagree with the rest of the UI'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:24:24.667633+00:00
+modified: 2026-12-08T10:24:25.876608+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Found by the architecture review DEV-1174 (2026-12-08). Dead items checked by grep across `view/`, `smoke/`, `scripts/`.
+
+  ## Dead
+  - `view/composables/useSavedViews.ts` (97 lines): only its own test imports it.
+  - `view/api/client.ts`: `getAgentJob`, `activitySeries` have no callers.
+  - `view/utils/automationRules.ts`: no callers for `automationConditionOperatorOptions`, `automationListFieldOptions`, `formatAutomationRuleLabel` (480), `createRunEnvDraft` (1356), `normalizeConditionFieldSelection` (1364), `normalizeSetFieldSelection` (1375), `getConditionFieldSelection` (1386), `getSetFieldSelection` (1394), `getAutomationEventLabel` (1402), `getAutomationEventYamlKey` (1407). `summarizeAutomationRule` (417) and helpers (491-620) only in tests; `utils/automationText.ts` `describeAutomationRule` replaced them.
+  - `utils/date.ts:28` `parseTaskDateToMillis`, `taskSort` `DEFAULT_TASK_SORT_BY/ORDER`, `themes` `isThemeId`: no callers.
+  - `components/TaskTable.vue` toolbar (template 3-107, script ~623-700): the only production user `pages/TasksList.vue:248` passes `:show-toolbar="false"` and has its own bulk menu; only `__tests__/TaskTable.spec.ts` uses it.
+  - Stale CSS: `components/TaskPanel.vue:3396-3460` (relations, moved to TaskPanelRelationshipsTab), `__attachment-thumb` (3342), `__reference-expand`; `pages/SprintsList.vue:2863-2930` `.filter-meta*`, `.columns-button-wrapper` (check `.filter-field` against SprintViewSettings first); `pages/Board.vue:1568` `.board-chips-row__right`; `pages/AutomationView.vue:525` `.condition-chip`.
+
+  ## Small duplicates
+  - `utils/automationRules.ts:209` `EVENT_ALIAS_TO_KEY` = `utils/automationText.ts:35` `HOOK_TO_EVENT`; `EVENT_LABELS` (185) parallels `TRIGGER_TEXT` (10).
+  - `components/TaskTable.vue:638-656` copies `composables/useSprintFormatting.ts:17-36`.
+  - `resolveCssVar` in `PieChart.vue:89`, `BarChart.vue:77`, `analytics/BurndownChart.vue:33`.
+  - `projectOf` (`utils/text.ts:89`, `insightsMetrics.ts:108`), `startOfLocalDay` (`date.ts:33`, `insightsMetrics.ts:296`), `versionFieldNames` (`useConfigForm.ts:451`, `versions.ts:134`), `valuesEqual` (`useTaskPanelExternalSync.ts:82`, `useTaskPanelPersistence.ts:420`), `warnBeforeUnload` (`ConfigView.vue:1189`, `AutomationView.vue:422`), `SprintMetric` 5x; two types named `TaskTimeline` (`insightsMetrics.ts:82`, `api/types.ts:2254`).
+  - `err instanceof Error ? err.message : String(err)` 32x in 19 files although `utils/errors.ts` `errorMessage` exists.
+
+  ## Possible bug (not verified in a browser)
+  `components/DependencyCardDetails.vue:13-18` computes "overdue" itself instead of `completion.isTaskOverdue`, so a card can say overdue where the list does not (done states, due time). Start with a failing test.
+
+  Severity: low (the overdue item medium). Size: M. Risk: low.
+tags:
+- ui
+history:
+- at: 2026-12-08T10:24:25.876608+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

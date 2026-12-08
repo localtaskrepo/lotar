@@ -1,0 +1,30 @@
+title: 'Refactor 5: workflow roles and a provider registry in config instead of hard-coded merge, review, HelpNeeded and provider names'
+status: Todo
+priority: High
+type: Chore
+reporter: claude
+created: 2026-12-08T10:25:56.267146+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Step 5 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174): the first step that lets another user swap the owner's pipeline. Waits for the owner's go-ahead (tag proposal).
+
+  ## Hard-coded workflow (verified, `crates/lotar-agent/src/services/agent_job_service.rs` unless named)
+  - Profile `merge` (9451), status `Merging` (9374), review = status `review`/`reviewing` or any profile containing "review" (9122), `@review`/`@merge` phases and author `automation` (2140-2141), `HelpNeeded`/`Blocked` (4543, 6113, 8580), tag `review-blocked` (9439).
+  - Two profile-kind classifiers: `round_kind` (1404: fix/review/merge/triage) and `AgentQueueEntry::kind` (`agent_queue_service.rs:490`: release/merge/review/fix); the UI has a third (`view/pages/AgentJobs.vue:523-525`).
+  - `crates/lotar-lib/src/services/finding_service.rs:39-42` `IN_JOB_NAMES` inprogress/reviewing/merging, `FIX_JOB_NAME`; `crates/lotar-lib/src/services/status_feed.rs:23` `WAITING_STATUSES` HelpNeeded/Blocked; `view/components/task-panel/TaskPanelCommentsTab.vue:48` `author === 'automation'`; `view/utils/reviews.ts` parses "Review passed at <commit>" prose.
+
+  ## Providers worked out by substring in 7 places (verified)
+  `t3_provider_instance` (1878), `t3_provider_agent` (6198), `canonical_provider` (8977), `model_maker` gpt/opus/sonnet/haiku/fable (9189), `turn_usage` claude|codex (7105), `write_t3_claude_settings` `contains("claude")` (6704), `provider_usage::Source::of` `CLAUDE_CONFIG_DIR`/`CODEX_HOME` (51-66), `is_antigravity_3p_model` (44).
+
+  ## Fix
+  - Config `agent.roles`: `merge_profile`, `review_statuses`, `merging_status`, `waiting_statuses`, `blocked_tag`, `automation_author`; one `profile_kind()` shared by queue, rounds, UI (sent by the server). Defaults equal today's values, so the owner's setup does not change.
+  - A `ProviderRegistry` (aliases, model-name patterns, account env var, usage reader per provider), built-in defaults, overridable in config.
+  - A structured review result field instead of parsing comment prose (keep reading old comments).
+
+  Size: M. Risk: medium (every agent ticket passes these checks; defaults must equal today's behaviour: the automation tests and the owner's `.tasks/DEV/automation.yml` must pass unchanged).
+tags:
+- proposal
+- backend
+- agent

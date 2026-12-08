@@ -1,0 +1,35 @@
+title: Disk gate counts an unreadable quota as a quota and drops purgeable space (about 148 GB on this Mac)
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:37.079373+00:00
+modified: 2026-12-08T10:25:38.461377+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: medium. Volume without quota and the state-file text **verified**; the failing `getattrlist` itself not reproduced.
+
+  ## What goes wrong
+  - `crates/lotar-agent/src/services/disk_gate.rs:545-551` `has_quota` is `quota_size(dir).is_none_or(|size| size > 0)`: when `getattrlist(ATTR_VOL_QUOTA_SIZE)` can't be read (a sandbox, a path it can't resolve), the volume counts as having a quota, and `choose` (`:491-497`) caps the reading at statvfs's available space, dropping the purgeable space.
+  - On this Mac that is about 148 GB: important usage ~231 GB free vs statvfs ~84 GB, against the 60 GB floor.
+  - The live state `~/Library/Caches/lotar/agent-queue/disk-gate-<hash>.json` says "55.0 GB free (statvfs, the volume's quota)", yet `getattrlist` on `/System/Volumes/Data` returns quota 0 (rc 0): the volume has no quota, so some process took the failed-read branch.
+  - Matches the 2026-11-26 outage (52 GB seen vs the 60 GB floor, jobs queued for hours).
+  - Related, also in this area: `wait_for_mac_slot` (`crates/lotar-agent/src/services/agent_job_service.rs:5717-5745`) loops every 5 s with no deadline and no "stuck" signal, so a gate that wrongly holds keeps a job waiting silently.
+
+  ## Repro
+  A small C program calling `getattrlist("/System/Volumes/Data", ATTR_VOL_INFO|ATTR_VOL_QUOTA_SIZE)` reports quota 0; compare the state file's text. Test: make `quota_size` return None and assert `choose` keeps the important-usage figure.
+
+  ## Suggested fix
+  Treat an unreadable quota as "no quota" (use important usage), and record the read error in the gate's status instead of "the volume's quota". Show a job waiting on a gate longer than N hours as stuck in `agent queue`.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:38.461377+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,0 +1,36 @@
+title: 'Hosted jobs waiting for an answer: a second wait drops the first, a lost bridge is reused on resume, MCP children aren''t reaped'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:26.259794+00:00
+modified: 2026-12-08T10:25:27.317016+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: medium. Not verified by a run; whether two waits for one ticket happen in practice is not confirmed.
+
+  ## What goes wrong
+  Hosted jobs that wait on a host for an answer:
+  1. **`wait_on_host` overwrites a waiting entry** (`crates/lotar-agent/src/services/agent_job_service.rs:5507`, `WAITING_ON_HOST.insert` keyed by ticket). A second parked job for the ticket drops the old `Hosted` without `bring_back`, without stopping its thread; dropping closes the old bridge, so that thread runs on unattended without its MCP and its host-branch commits never come back.
+  2. **A resumed thread reuses a dead bridge** (`agent_job_service.rs:5629-5657` `resumed_on_host`, `:5364-5381` `lost_host_connection`, `agent_job_service/hosted.rs:574-651`). While a thread waits (hours), the Mac sleeps or the network drops; ServerAlive kills the `ssh -N -R` child and the watcher marks the bridge lost. On the answer, `resumed_on_host` reuses that `Hosted`: `has_mcp()` is still true but the socket is gone; `finish_on_host` then reports a lost connection even when the thread finishes cleanly. No reconnect path.
+  3. **Bridge `lotar mcp` children aren't reaped until close** (`hosted.rs:673-720`): each MCP connection's child is kept in a `Vec` and waited only in `close()`, so a long job (or days of waiting) collects zombies and their fds.
+
+  ## Repro (not run)
+  - `wait_on_host("T-1","job-a",Some("thr-a"),hosted_a)` then `wait_on_host("T-1","job-b",Some("thr-b"),hosted_b)`; assert `thr-a` was stopped or its work brought back. Neither happens.
+  - Park a hosted job, kill the bridge's own `ssh -N -R` child (in a test that owns it), resume: the job ends as lost, the thread has no MCP socket.
+  - Open and close 200 connections to the bridge socket in one job: 200 `<defunct>` `lotar mcp` until the job ends.
+
+  ## Suggested fix
+  `entry()` instead of `insert`, bringing back and stopping an existing entry first; reopen a lost bridge in `resumed_on_host` (clear the flag) or end the job with a clear note; `try_wait()` bridge children on each accept.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:27.317016+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

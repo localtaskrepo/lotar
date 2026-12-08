@@ -1,0 +1,44 @@
+title: 'Check lock: queued merges never join the line, a wildcard listener makes the queue think the lock is held, Rust waits have no limit'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:17.213632+00:00
+modified: 2026-12-08T10:25:18.709143+00:00
+relationships:
+  related:
+  - DEV-1175
+  - DEV-1053
+description: |-
+  Found by the DEV-1175 review. Severity: medium. Port behaviour **verified** with node; Rust paths and starvation not run.
+
+  ## What goes wrong
+  1. **A queued merge never joins the lock's line.** `crates/lotar-agent/src/services/agent_job_service/check_lock.rs:426-441` (`taken_by`/`taken_on` says `waits for it first` whenever anyone is in line), `agent_queue_service.rs:1685`, `agent_job_service.rs:695-698`: a queued merge starts only when the lock is free *and* the line in `/tmp/lotar-check-lock-<port>` is empty, but it never writes a line entry itself. Under steady `scripts/check-lock.mjs` runs or agents' `lotar agent check-lock`, someone always holds or waits, so the merge can wait indefinitely; DEV-1053's first-come order doesn't cover it.
+  2. **Probe and bind disagree.** `taken_on` probes by connecting (`:434-441`); `take` binds 127.0.0.1 with SO_REUSEADDR (`:559-591`). On macOS an unrelated program listening on `*:47586-47600` doesn't block the bind, but the probe succeeds: the queue holds every whole-budget merge at `held by another check run` forever although the lock is free.
+  3. **Rust waits forever.** `run_command` passes `|| false` and `for_job` has only cancel (`:182-206`, `:228-233`). `scripts/check-lock.mjs` gives up after `MAX_WAIT_MS` (90 min) with an `lsof` hint. A 127.0.0.1 listener that isn't lotar (or an older lotar) blocks Rust waiters without end.
+  4. **Any bind error other than "in use" runs without the lock** (`check_lock.rs:572-579`, `:585-590`; `scripts/check-lock.mjs:214-215`, `:365-368`): EMFILE, ENOBUFS, EADDRNOTAVAIL are treated like a sandbox that forbids listening, and full suites run beside the holder.
+
+  ## Repro
+  - `scratchpad/checklock/wildcard.mjs` (review scratch): `{ probeSaysHeld: true, bindResult: 'bound' }`; `cobind.mjs`: 0.0.0.0 and :: don't block a 127.0.0.1 bind, 127.0.0.1 gives EADDRINUSE.
+  - Starvation (not run): two processes alternately run `acquireCheckLock` for 5 s each; a queued merge's `waits_for` stays `... waits for it first`.
+
+  ## Suggested fix
+  - A queued merge entry owns a line file from enqueue (touched each worker round); the job takes it over.
+  - `taken_on`: try a bind and drop it, as `take()` does.
+  - Max wait in `run_command`/`for_job` like the JS, ending with the holder line and an `lsof -i :PORT` hint.
+  - Treat only EPERM/EACCES as "can't be opened"; retry other errors.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:18.295170+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1053"]}'
+- at: 2026-12-08T10:25:18.709143+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

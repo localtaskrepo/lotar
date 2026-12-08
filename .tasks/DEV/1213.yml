@@ -1,0 +1,24 @@
+title: 'Refactor 10: a runner backend trait; the T3 Code runner moves into its own module behind a cargo feature'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-08T10:26:39.640983+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1173
+description: |-
+  Step 10 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 1, 5, 9. Waits for the owner's go-ahead (tag proposal).
+
+  ## What (verified)
+  112 T3 references in `crates/lotar-agent/src/services/agent_job_service.rs` (e.g. 307, 1835, 3309-3402, 4865-4949, 6488-6624, 7045, 7725, 8323, 8527, 9134, 9275), more in `agent_runner.rs:216,452,529`, `agent_queue_service.rs:239,275,1673,1956`, `agent_active_jobs.rs:454`, `provider_usage.rs:51`. T3-only modules: `agent_job_service/{resumed,kept,t3_state}.rs`, `t3_thread_api.rs` (blocking tungstenite), `t3_claude_settings.rs`. Routes `/api/jobs/t3-thread` (`crates/lotar-lib/src/routes/jobs.rs:126`), UI `view/components/AgentT3Thread.vue`. Check: `grep -c 'AgentRunnerKind::T3\|"t3"' crates/lotar-agent/src/services/agent_job_service.rs`.
+
+  ## Fix
+  `RunnerBackend` trait: launch, resume in the same thread, settle, after-limit, provider instance, thread holds. The harnessmux runners implement the default; T3 goes into a `t3` module (later crate `lotar-agent-t3`) behind feature `t3`, on in the owner's build. ~40 process-global statics (`JOB_REGISTRY`, `WAITING_ON_HOST`, `T3_THREAD_ANSWERS`, `PROBES`, `HOST_JOBS`...) move into the backend or an injectable job service where touched.
+
+  Size: L. Risk: high (T3 jobs are the owner's main path: run the T3 job tests and one live T3 job).
+tags:
+- proposal
+- backend
+- agent

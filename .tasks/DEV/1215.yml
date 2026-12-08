@@ -1,0 +1,29 @@
+title: 'Refactor 12: web UI agent feature module driven by server capabilities; core pages import no agent code'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-08T10:27:05.105496+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Step 12 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 11. Waits for the owner's go-ahead (tag proposal).
+
+  ## What (verified by grep, `view/`)
+  - `AgentActivityIndicator` in core components: `components/TaskTable.vue:241,498`, `BoardCard.vue:19,58`, `SprintTaskCell.vue:93`, `TaskPanel.vue:44,1000`; `composables/useAgentActivity.ts` opens a global SSE stream and lists jobs on every list page.
+  - `components/task-panel/TaskPanelTimelineTab.vue:79-130,313-380` renders job runs, cost, logs and transcript with its own job SSE.
+  - `api.listAgentProfiles` fetched in 5 places (`useTaskPanelOwnership.ts:88`, `TasksList.vue:1218`, `AgentRunDialog.vue:149`, `AutomationView.vue:332`, `AgentJobs.vue:652`).
+  - Config agents section `pages/ConfigView.vue:516-552` (~20 v-model props), ~130 agent references in `composables/useConfigForm.ts`; `api/client.ts` `postTaskChange` shows an "Agent job running" toast.
+  - Provider/owner specifics: usage-hold banner `pages/AgentJobs.vue:53-72,1029-1033`; pipeline kinds `:523-525`; `AgentT3Thread` mounted when `runner === 't3'` (`:338`); runner list hard-coded with default `claude` (`components/AgentSetupPanel.vue:73-88`) though the server sends `installed_runners`; efforts low..max in `AgentRunDialog.vue:118` vs low..high in `AutomationRuleDialog.vue:618-622`; `utils/automationText.ts:22` "pauses on a usage limit"; `agent-handback` recipe (`AutomationRuleDialog.vue:1161+`).
+  - Agent SSE kinds and payload type copied: `useAgentActivity.ts:27,84`, `TaskPanelTimelineTab.vue:344`, `AgentJobs.vue:788,844,1038,1082`.
+  - `api/types.ts` ~45 swarm types (gates ~1395-1410, `t3_environment` 1412, holds 1992-2019, hosts 2036/2062, transcript 2205-2245, T3 thread 2272-2290).
+
+  ## Fix
+  `view/features/agents/` registers route, nav tab (`useNavTabs.ts:20`, `App.vue:214`), config section (`configSections.ts` is already a registry), timeline renderer, card-badge slot and assignee source, only when `/api/capabilities` says agents are on. One `useAgentJobsFeed`. Runner/effort/kind lists and hold labels come from the server. Split `api/types.ts` into core and agents.
+
+  Size: L. Risk: medium (browser check of every page with agents on and off; screenshots per skill ui-review).
+tags:
+- proposal
+- ui
+- agent

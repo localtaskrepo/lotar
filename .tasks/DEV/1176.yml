@@ -1,0 +1,95 @@
+title: 'A session start that times out leaves the agent process running: 78 stuck agy processes on 2026-12-08'
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-08T10:22:35.945309+00:00
+modified: 2026-12-08T10:53:32.658410+00:00
+relationships:
+  related:
+  - standards:STD-748
+  - DEV-1167
+  - DEV-1046
+  - DEV-1096
+comments:
+- date: 2026-12-08T10:35:01.659382+00:00
+  author: claude
+  text: |-
+    Already fixed on main by the harnessmux 0.6.1 bump (DEV-1096, `02ec75625`); added the test that proves it.
+
+    - Cause: harnessmux 0.6.0 spawned the ACP driver with a plain `tokio::spawn`, so dropping the start future at the deadline left the driver and its agent child running. 0.6.1 wraps it in `AbortOnDrop` (`src/session.rs:162`); the ACP `ChildGuard` then SIGKILLs the agent's process group.
+    - The running workers (pids 15009, 1206) run `/opt/homebrew/bin/lotar` 0.16.11, built with harnessmux 0.6.0, so they still leak until the next release is installed.
+    - New test `a_session_start_past_its_limit_ends_the_agent_process` in `crates/lotar-agent/src/services/agent_runner.rs`: a fake ACP agent that sleeps, 1s limit, asserts its pid is gone. Fails on harnessmux 0.6.0 ("the agent process … still runs"), passes on 0.6.1.
+    - No agy processes running now (`pgrep -fl "agy acp"`).
+  report:
+    commits:
+    - hash: 4d255660f
+      what: regression test that a timed-out session start leaves no agent process
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_runner
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: same test against harnessmux 0.6.0
+      result: failed
+      reason: expected, reproduces the leak
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review, merge; the leak stops on machines once a lotar release with harnessmux 0.6.1 replaces 0.16.11
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87416dbfc45a744de63637266f73b2589a578a5f73f70d3e35997dbb3661eee3
+description: |-
+  **Found** (standards STD-748, 2026-12-08 10:15 UTC): 78 `antigravity acp --sandbox` processes were running, one started every 5 minutes since 2026-12-08 03:43 UTC. 75 of them belong to jobs that already failed with "did not start its session within 300s" (matched by each process's `LOTAR_AGENT_JOB_ID`); the other 3 belonged to jobs still running. 48 were children of the standards queue worker (pid 15009), 2 of the lotar worker (pid 1206), and 26 were orphans under launchd after their worker exited. `sample` shows each one stuck at `_dyld_start` (112K footprint), held by the Gatekeeper dialog of DEV-1167. The DEV-1167 agent had already killed 44 of them at 03:56 UTC, and they piled up again.
+
+  **Cause:** `started()` in `crates/lotar-agent/src/services/agent_runner.rs` (~283-306) returns an error at the deadline and drops the `start` future. The agent child that harnessmux spawned (`AcpAgent::new(...)`, harnessmux `src/backend/acp.rs:64` and `:614`) is not killed when that future is dropped. Only the amp and t3 backends set `kill_on_drop`.
+
+  **Severity:** medium. Each leaked process is small, but they pile up with no limit (about 12 an hour while a provider's start hangs). They outlive their worker, and they keep the hung binary in use.
+
+  **Repro:** run a profile whose agent never answers `initialize` (a fake ACP command that sleeps) with `LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS=1`. The job fails, and the agent process is still running afterwards (`pgrep -f <fake>`). The existing test (`agent_runner.rs` ~672) checks only the error text.
+
+  **Fix:** when the start times out or is stopped, kill the agent's process (or its process group) before returning. This could be a harnessmux API to abort a starting session, or `kill_on_drop` on the ACP child. Then extend the test to assert that the process is gone.
+tags:
+- health
+- agent-jobs
+- review-start-retried
+custom_fields:
+  finding: agent-start:timeout-leaks-process
+history:
+- at: 2026-12-08T10:22:37.259790+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T10:29:11.180812+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T10:31:02.916452+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87416dbfc45a744de63637266f73b2589a578a5f73f70d3e35997dbb3661eee3
+- at: 2026-12-08T10:35:01.965889+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1096"]}'
+- at: 2026-12-08T10:36:00.481975+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T10:53:32.658410+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, review-start-retried

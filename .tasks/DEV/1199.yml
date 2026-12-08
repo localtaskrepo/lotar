@@ -1,0 +1,36 @@
+title: Merge push hands off on any untracked file in the main checkout, and the unpushed commit then blocks every later merge's push
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:28.086498+00:00
+modified: 2026-12-08T10:25:29.287608+00:00
+relationships:
+  related:
+  - DEV-1175
+description: |-
+  Found by the DEV-1175 review. Severity: high. Matches the 2026-12-07 standards outage (STD-705: untracked b1-b6.png stalled 33 merges). Code path **verified by reading**; not run.
+
+  ## What goes wrong
+  1. `crates/lotar-agent/src/services/agent_job_service/merge.rs:828-843` `push()` runs `git status --porcelain`, which lists **untracked** files. Any untracked file in the main checkout (screenshots, scratch output, another session's new file) makes every pushing merge hand off with "the main checkout has uncommitted changes, so lotar didn't push".
+  2. It spreads: the merge agent also won't push from an unclean checkout, so the commit stays on main unpushed. Then `:836-843` sees `@{u}..main_before` non-empty, and every later merge hands off on "unpushed commits that aren't this merge's", even after the file is gone.
+  3. `ensure_branch_merged` (`crates/lotar-agent/src/services/agent_job_service.rs:7926-7929`): when a merge agent leaves the fast-forward to lotar, the fallback `git merge --ff-only` lands the branch but skips `amend_tasks`, `push` and `finding_check`, leaving another unpushed commit that feeds the same spread.
+  - `docs/help/agent.md` step 6 says "when the main checkout is clean" without saying untracked files count.
+
+  ## Repro (not run)
+  Repo with an upstream and `agent.merge.push: true`; `touch x.png` in the main checkout; run a merge: it hands off. Run a second merge (file removed): it hands off on "unpushed commits".
+
+  ## Suggested fix
+  - `git status --porcelain --untracked-files=no` in `push()` (untracked files can't be in the pushed commits); test with an untracked file present.
+  - After the fallback fast-forward, run lotar's own amend/push/finding-check steps, or comment on the ticket that main is unpushed.
+  - Update `docs/help/agent.md`.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:29.287608+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

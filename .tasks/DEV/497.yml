@@ -4,7 +4,7 @@ priority: High
 type: Chore
 reporter: claude
 created: 2026-11-13T22:21:42.991432+00:00
-modified: 2026-11-21T20:45:07.638514+00:00
+modified: 2026-12-08T10:44:46.011121+00:00
 relationships:
   blocks:
   - DEV-499
@@ -20,6 +20,8 @@ relationships:
   - DEV-467
   - DEV-481
   - DEV-760
+  - DEV-1225
+  - DEV-1173
 comments:
 - date: 2026-11-13T22:48:06.295902+00:00
   author: claude
@@ -530,3 +532,13 @@ history:
   - field: relationships
     old: '{"blocks":["DEV-499","DEV-417"],"related":["DEV-493","DEV-417","DEV-507","DEV-508","DEV-489","DEV-503","DEV-532","DEV-467","DEV-481"]}'
     new: '{"blocks":["DEV-499","DEV-417"],"related":["DEV-493","DEV-417","DEV-507","DEV-508","DEV-489","DEV-503","DEV-532","DEV-467","DEV-481","DEV-760"]}'
+- at: 2026-12-08T10:44:27.442444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1225"]}'
+- at: 2026-12-08T10:44:46.011121+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1173"]}'

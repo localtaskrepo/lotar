@@ -5,11 +5,24 @@ type: Bug
 reporter: claude
 assignee: claude
 created: 2026-12-05T17:47:58.563314+00:00
-modified: 2026-12-05T17:48:03.676330+00:00
+modified: 2026-12-08T10:25:46.771366+00:00
+relationships:
+  related:
+  - DEV-1175
+  - DEV-1186
+  - DEV-1196
 comments:
 - date: 2026-12-05T17:48:03.676330+00:00
   author: claude
   text: 'Correction to the description: I ran `lotar config validate` only after removing the line, so it is not known whether it catches this policy error. Check it with that line put back in a temporary config.'
+- date: 2026-12-08T10:25:46.771366+00:00
+  author: claude
+  text: |-
+    DEV-1175 review: two more ways the worker exits or stops silently, filed separately
+
+    - `worker_pass(...)?` (`agent_queue_service.rs` ~1427) ends the worker on any error, and the exit path counts an unreadable queue as 0 pending, so no respawn: DEV-1186
+    - `panic = "abort"`, no panic hook, worker stderr to /dev/null: any panic kills the worker without a trace: DEV-1196
+    - Any persistent `worker_pass` error with entries pending makes each worker exit and spawn the next with no backoff; likely the mechanism of this ticket's respawn loop. Recording the last worker error (this ticket's done-when 1) would cover all three.
 description: |-
   Found 2026-12-05 by the chief of staff (STD-555). A global agents.yml with `host: dyson` on an antigravity profile (review-gemini) made every `lotar agent worker` exit within a second with `Validation error: Invalid configuration policy: agents.review-gemini.host: only t3, claude and codex profiles run on a host, this one runs antigravity`. The worker is spawned with stderr to /dev/null, so nothing showed it: `lotar agent queue` kept saying `Worker: active` and every entry `starting with the worker's next round` while the servers respawned a worker every few seconds for ~25 minutes; no job started in any tasks folder. `lotar config validate` reported the config as valid at that point (to check: it may not run the policy check).
 
@@ -19,3 +32,18 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-08T10:10:09.020452+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1175"]}'
+- at: 2026-12-08T10:25:10.296750+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1186"]}'
+- at: 2026-12-08T10:25:22.821211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1196"]}'

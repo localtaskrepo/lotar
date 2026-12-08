@@ -1,0 +1,45 @@
+title: 'Dead Rust code: functions, a dependency and retired options with no callers'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:24:05.825506+00:00
+modified: 2026-12-08T10:24:06.919292+00:00
+relationships:
+  related:
+  - DEV-1174
+description: |-
+  Found by the architecture review DEV-1174 (2026-12-08). Each item checked by a whole-repo grep over `crates/`, `src/`, `tests/` (no callers outside its own definition).
+
+  ## lotar-core
+  - `config/types.rs`: `ProjectTemplate` (9), `StringConfigField::new_strict` (1103), `maybe_project_scan_enable_{ticket_words,mentions}` (1914, 1919); the other `maybe_*` (1903, 1907) only wrap public fields.
+  - `config/env_overrides.rs:155` `env_vars_for_key`; `config/normalization.rs:126` `parse_issue_states_tolerant`; `config/persistence.rs:159` `load_project_config`; `config/validation/conflicts.rs:89` `suggest_alternatives`; `config/validation/errors.rs:88,92` `has_issues`/`total_issues`; `config/validation/validator.rs:292` `validate_home_config`.
+  - `output/mod.rs:194,201,346` `render_single`, `render_list`, `log_trace`.
+  - `storage/sprint.rs:436` `SprintHistoryChange`; `types.rs:532` `latest_review`; `utils/effort.rs:217` `effort_hours`; `utils/filesystem.rs:28` `list_files_with_ext`; `api_types.rs:357` `map_is_empty`.
+  - `workspace.rs:36` `resolve_with_home_override` (`#[cfg(test)]`, comment says integration tests use it; they cannot); `storage/operations.rs:589,621` `#[cfg(test)]` copies of `utils/project::generate_unique_project_prefix`.
+  ## lotar-tasks
+  - `attachment_service.rs:189` `lock_store_for_attachments`, `:338` `find_attachment_by_hash`; `task_list.rs:450` `sorts_by_relevance`.
+  - `dirs` in `crates/lotar-tasks/Cargo.toml:25` is unused (`grep -rn 'dirs::' crates/lotar-tasks/src` is empty).
+  ## lotar-agent
+  - `automation/types.rs:70` `AutomationRuleSet::into_rules`; `types.rs:671` `StringOrVec::into_vec`; `automation/persistence.rs:38` `save_home_automation`, `:109` `empty_file`; `agent_job_service.rs:1275` `reset_for_tests` (no test calls it).
+  ## lotar-lib and binary
+  - `cli/handlers/config/init/mod.rs:401` `_yaml_phantom`; `services/sprint_timing.rs:226` `format_calendar_date_basic`; `services/audit_service.rs:954` `list_last_change_per_task`.
+  - `src/main.rs:881` unreachable `Commands::Usage { .. } => Ok(())` (handled at `:156`); `src/main.rs:30-69` `is_valid_command` hand-copies the subcommand list: ask clap (`Cli::command().find_subcommand`).
+  ## Retired options (remove outright with a hint, the owner's rule)
+  - `serve --project`, hidden and ignored: `cli/args/serve.rs:24`.
+  - `config init --template`, alias of `--workflow`: `cli/args/config.rs:61`.
+  - `agent_automation` config key, kept only to warn: `config/normalization.rs:603`, `config/validation/validator.rs:844-888`.
+
+  ## Optional
+  About 116 `pub` items in lotar-core and lotar-tasks (13 in `task_query.rs`) and many in lotar-agent are used only in their own file: make them private or `pub(crate)`.
+
+  Severity: low. Size: S-M. Risk: low (the retired options change the CLI: update help docs).
+tags:
+- backend
+history:
+- at: 2026-12-08T10:24:06.919292+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

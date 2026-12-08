@@ -1,0 +1,26 @@
+title: 'Refactor 3: shared helpers in core and tasks (is_agent, runner list, test mode, due parsing) and the sprint services moved into lotar-tasks'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-08T10:25:37.296772+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1173
+description: |-
+  Step 3 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead (tag proposal).
+
+  ## Duplicates (verified by grep)
+  - `|n| config.agent_profiles.contains_key(n)` 21x: `crates/lotar-tasks/src/services/task_service.rs` 7x, `task_move.rs:299`, `task_list.rs:343`, `automation_service` 7x, lotar-lib 4x. Fix: `ResolvedConfig::is_agent(name)`; this is also the seam step 6 needs.
+  - Runner list 3-4x: `crates/lotar-core/src/config/operations.rs:120` `AGENT_RUNNERS` vs `AgentRunnerKind::ALL` (`config/types.rs:241`); hand copies in `crates/lotar-lib/src/mcp/server/tools.rs:1777`, `cli/args/agent.rs`, `scaffolds.rs:262`. Fix: derive from `AgentRunnerKind::ALL`.
+  - Test-mode check `RUST_TEST_THREADS || LOTAR_TEST_MODE` 4x (`workspace.rs:65,180,226`, `config/persistence.rs:42`, copy in lotar-agent `automation/persistence.rs:17`); `LOTAR_TEST_SILENT` 4x (`persistence.rs:68,235,277`, `output/mod.rs:325`). Fix: one `env::test_mode()`, later an explicit home-config policy.
+  - Paths: `home.join(".lotar")` at `persistence.rs:53,84,155`, `resolution.rs:595`; fs2 locks by hand in `relationships.rs:462-476`, `utils/scan.rs:307,329` beside `storage/safety.rs`.
+  - Dates: `task_query.rs:406-480` `parse_stored_due` used by `completion.rs:135` and lib stats; `sprint_status.rs:138` and lib `sprint_timing.rs:157` wrap `parse_human_datetime_to_utc` the same way. Fix: `utils/time.rs`.
+  - Sprints split across crates: `crates/lotar-lib/src/services/sprint_{reports,timing,velocity,analytics}.rs` (1,471 lines) use only core and lotar-tasks; aliases `sprint_metrics::determine_done_statuses_from_config` = `completion::effective_done_statuses` (19 callers), `sprint_timing::find_done_timestamp` = `completion::current_completion_started_at`. Fix: move the four into lotar-tasks, drop the aliases (fewer lotar-lib rebuilds, DEV-1173).
+  - `clap` in lotar-core only for `AgentSession: ValueEnum` (`types.rs:171`) and `OutputFormat`; lotar-tasks `sprint_metrics.rs:1`. Fix: `FromStr` in core, `ValueEnum` in lotar-lib.
+
+  Size: M. Risk: low.
+tags:
+- proposal
+- backend

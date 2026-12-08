@@ -1,0 +1,38 @@
+title: Release binaries build with --all-features, so they ship the schema variant of custom fields that local tests never run; the feature is otherwise unused
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:23:45.989742+00:00
+modified: 2026-12-08T10:23:47.805029+00:00
+relationships:
+  related:
+  - DEV-1174
+  - DEV-1173
+description: |-
+  Found by the architecture review DEV-1174 (2026-12-08).
+
+  ## What
+  - `crates/lotar-core/src/types.rs:655-700`: with feature `schema`, `CustomFields` is `BTreeMap<String, serde_json::Value>`; without it `serde_yaml_ng::Value`. Helpers (`custom_value_string`, `custom_value_from_json`, `custom_value_items`) have two versions.
+  - Release builds use `--all-features`: `.github/workflows/release.yml:212,252`; CI too: `.github/workflows/ci.yml:182,308,314`. Lint runs `cargo clippy --all-targets --all-features` (`package.json:17,19`).
+  - The merge's local tests (`npm run test:rust`, `scripts/rust-test-runner.mjs`) run default features: the YAML variant. So the shipped binary runs code the local merge never tests, and lint compiles the workspace a second time with another feature set (build time, DEV-1173).
+  - Nothing generates a schema: `grep -rn 'schema_for' crates src` finds only MCP's own `schema_for_tool`. About 330 `cfg_attr(feature = "schema", ...)` lines across lotar-core, lotar-agent and lotar-lib.
+
+  ## Check
+  - `grep -rn 'all-features' .github/workflows package.json`
+  - `grep -rn 'feature = "schema"' crates | wc -l`
+  - Not verified: whether a user-visible difference exists between the two variants (numbers, dates, YAML tags in custom fields round-tripping through REST/MCP).
+
+  ## Fix
+  Remove the `schema` feature and the `schemars` dependency with all `cfg_attr`s, keep the YAML `CustomFields`; then `--all-features` builds the same thing as the tests.
+
+  Severity: high (shipped code path untested locally). Size: M. Risk: medium (custom field round-trip: run the custom-field tests, REST and MCP).
+tags:
+- backend
+history:
+- at: 2026-12-08T10:23:47.805029+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -5,13 +5,16 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-08T02:57:17.896186+00:00
-modified: 2026-12-08T03:59:36.166432+00:00
+modified: 2026-12-08T10:25:21.268893+00:00
 relationships:
   related:
   - DEV-1046
   - DEV-1158
   - DEV-1160
   - local:LOCA-967
+  - DEV-1176
+  - DEV-1177
+  - DEV-1195
 comments:
 - date: 2026-12-08T03:56:32.231564+00:00
   author: claude
@@ -112,3 +115,18 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-08T10:22:36.606269+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1176"]}'
+- at: 2026-12-08T10:22:55.642832+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1177"]}'
+- at: 2026-12-08T10:25:21.268893+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1195"]}'

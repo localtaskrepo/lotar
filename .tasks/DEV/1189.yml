@@ -1,0 +1,39 @@
+title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T10:25:14.047079+00:00
+modified: 2026-12-08T10:25:15.298387+00:00
+relationships:
+  related:
+  - DEV-1175
+  - DEV-1173
+description: |-
+  Found by the DEV-1175 review. Severity: high. **Verified** (live `ps` and a JS repro of the same logic); the Rust `tree_cpu` not run.
+
+  ## What goes wrong
+  - The stall limit (`LOTAR_CHECK_LOCK_STALL`, 10 min) counts CPU only of processes whose parent chain leads back to the check: `crates/lotar-agent/src/services/agent_job_service/check_lock.rs:303-314` (`tree_cpu`), `scripts/check-lock.mjs:77-95` (`processTree`) and `:102-140` (`watch`).
+  - `~/.cargo/config.toml` sets `rustc-wrapper = sccache`. The sccache server is a daemon (parent launchd); every cacheable rustc runs as its child, outside the check's tree. While cargo compiles only dependencies (cold cache after a toolchain or dependency bump, a fresh worktree, load 50), the visible tree is cargo plus idle sccache clients, under the 6 s CPU per 10 min that counts as progress. The working build is killed with exit 124 and the merge hands off as failed; the server's compiles keep running.
+
+  ## Repro
+  - Live `ps` during review: cargo 80787's tree was `cargo:0:01.52, sccache:0:00.01, sccache:0:00.01`; its rustc processes were children of the sccache server (ppid 1).
+  - `scratchpad/checklock/stall.mjs` (review scratch) calls the repo's `acquireCheckLock` with `stallMs: 3000, sampleMs: 500`, a busy loop as a launchd-parented daemon and the run's own child sleeping: `Ended this run after 4 s ... no CPU progress since ...`, exit 124.
+
+  ## Suggested fix
+  Count a tree with live `sccache`/`rustc` clients as progressing, or add the CPU of rustc processes whose cwd/args point into the check's worktree. Test with a launchd-parented worker. Fits DEV-1173 (check time) too.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-08T10:25:14.918421+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1173"]}'
+- at: 2026-12-08T10:25:15.298387+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
