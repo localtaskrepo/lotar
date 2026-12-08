@@ -1,11 +1,11 @@
 title: 'Docs audit: fix stale lines in the agent instructions and docs'
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-08T10:36:34.471445+00:00
-modified: 2026-12-08T17:28:59.882785+00:00
+modified: 2026-12-08T19:47:57.450248+00:00
 relationships:
   related:
   - DEV-1027
@@ -51,6 +51,31 @@ comments:
       result: not_run
       reason: docs/ is in .prettierignore; 6 root md files already fail on main
     next: Review, then merge
+- date: 2026-12-08T19:47:57.450248+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T182320.842Z-53 failed (lotar agent logs job-20261208T182320.842Z-53), so the work on branch agent/DEV-1220 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2c54f6b162dd48cbdf570f8d415475ffd75f1f4b7ceb3bbc2c177b8c980a083
 description: |-
@@ -1020,8 +1045,6 @@ description: |-
   - [ ] Each changed claim was re-checked against the code or `lotar <cmd> --help` before writing it; no code changes in this ticket.
   - [ ] All relative links and anchors in the changed files resolve; `npx prettier --check` passes on the changed markdown.
   - [ ] Not touched: docs/architecture-decisions.md, docs/research/, docs/developers/harness-tool-design.md.
-tags:
-- review-start-retried
 history:
 - at: 2026-12-08T10:36:35.293008+00:00
   actor: claude
@@ -1069,3 +1092,15 @@ history:
   - field: tags
     old: ''
     new: review-start-retried
+- at: 2026-12-08T19:46:56.505912+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: review-start-retried
+    new: ''

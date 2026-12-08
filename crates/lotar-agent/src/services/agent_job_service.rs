@@ -3437,6 +3437,7 @@ fn resume_session_to_end(
         }
     };
     if !publish_session(job_id, &session) {
+        end_session(job_id, &session);
         // Cancelled meanwhile: its host slot frees and its commits come back.
         if let Some(hosted) = on_host {
             finish_on_host(job_id, ticket_id, hosted, RunEnd::Stopped, name);
@@ -6659,7 +6660,7 @@ fn run_session(
         run_inputs::session_inputs(&prompt, launch.runner_kind, run_inputs::agent_profile_of(job_id), profile, &recorded_profile, &start),
     );
     if !publish_session(job_id, &session) {
-        let _ = block_on(session.cancel());
+        end_session(job_id, &session);
         return RunEnd::Stopped;
     }
     mark_starting(tasks_dir, job_id, false);
@@ -7099,8 +7100,18 @@ fn drive_session(
     }
     if matches!(end, RunEnd::Failed(_) | RunEnd::Stopped) {
         update_job(job_id, |state| state.record.incomplete_token_usage = true);
+        end_session(job_id, session);
     }
     end
+}
+
+/// Ends the session of a job that failed or stopped, so its agent doesn't run on beside the next job (DEV-1195).
+fn end_session(job_id: &str, session: &harnessmux::Session) {
+    if let Some(note) = crate::services::agent_runner::end_session(session) {
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
+    }
 }
 
 /// What a job's turns run with.

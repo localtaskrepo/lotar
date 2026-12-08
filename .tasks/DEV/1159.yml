@@ -4,13 +4,19 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-07T23:50:51.404530+00:00
-modified: 2026-12-07T23:50:55.065090+00:00
+modified: 2026-12-08T21:01:07.421897+00:00
 due_date: 2026-12-21
 relationships:
   depends_on:
   - DEV-1158
   related:
   - DEV-1158
+  - DEV-1096
+  - DEV-1155
+comments:
+- date: 2026-12-08T21:01:05.743998+00:00
+  author: claude
+  text: 'Evidence from Release v0.16.12 (DEV-1155): DEV-1096 waited at Merging with `live-pending`, and its after-install item isn''t an install item. The release agent ran that check against installed 0.16.12 (passes: `seven_day` `used_percent` 5.0) and commented the result on DEV-1096; it waits for mallox''s `live-verify`.'
 description: 'Found: DEV-1158 documented how a live-pending ticket with non-install After-the-install items closes (live-confirmed via the owner''s live-verify). Check: at the next release with such a ticket, the release agent ran those checks and commented each result, and the ticket went Done after live-verify. Done when: seen once, or a finding filed if not.'
 tags:
 - waits
@@ -20,3 +26,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1158"]}'
+- at: 2026-12-08T21:01:07.421897+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1096","DEV-1155"]}'

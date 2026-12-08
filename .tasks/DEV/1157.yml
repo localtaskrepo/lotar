@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-07T23:12:06.294215+00:00
-modified: 2026-12-08T00:08:27.855574+00:00
+modified: 2026-12-08T21:05:15.994695+00:00
 due_date: 2026-12-21
 relationships:
   depends_on:
@@ -12,6 +12,12 @@ relationships:
   related:
   - DEV-1156
   - DEV-1031
+  - DEV-1096
+  - DEV-1155
+comments:
+- date: 2026-12-08T21:05:14.977505+00:00
+  author: claude
+  text: 'Evidence from Release v0.16.12 (DEV-1155), step 7, 2026-12-08 21:05Z: the only dependent was DEV-1096 (Merging, `live-pending`). It wasn''t Done 5 minutes after the close because its after-install item isn''t an install item. The release agent ran that check (passes) and commented it; DEV-1096 waits for mallox''s `live-verify`. No Blocked dependent without `live-pending`, so none went to @fix.'
 description: 'After the next lotar release ticket closes: its Merging/live-pending dependents went Done by live.ts, any Blocked one without live-pending went to @fix, and the release agent''s step 7 checked both as the release skill now says. Done when seen; else file the gap.'
 tags:
 - waits
@@ -26,3 +32,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-08T21:05:15.994695+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1096","DEV-1155"]}'

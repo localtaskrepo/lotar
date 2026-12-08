@@ -23,12 +23,14 @@ use std::time::{Duration, Instant};
 /// working directory before it answers. `$FAKE_PREFACE` is a reply chunk it sends as soon as a prompt arrives;
 /// `$FAKE_COST` the cost of each turn, reported as the session's total so far; `$FAKE_NO_RESUME` refuses resume and load
 /// as Claude does when the session's transcript is gone; while the file `$FAKE_NO_INIT` exists it refuses `initialize`;
-/// `$FAKE_MUTE_INIT` never answers it, as an Antigravity start that hangs (DEV-1046).
+/// `$FAKE_MUTE_INIT` never answers it, as an Antigravity start that hangs (DEV-1046). `$FAKE_DEAF_CANCEL` ignores
+/// `session/cancel`, as a hung agent does (DEV-1195); `$FAKE_PID` is a file it writes its process id to.
 /// It offers one config option,
 /// `reasoning_effort` (`high` or `ultra`).
 const FAKE_ACP_AGENT: &str = r#"#!/bin/sh
 turn=0
 pending=""
+[ -n "$FAKE_PID" ] && echo $$ > "$FAKE_PID"
 respond() { printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$1" "$2"; }
 reply() {
   turn=$((turn + 1))
@@ -65,7 +67,7 @@ while IFS= read -r line; do
     *'"method":"session/set_config_option"'*)
       respond "$id" '{"configOptions":[{"id":"reasoning_effort","name":"Reasoning","type":"select","currentValue":"high","options":[{"value":"high","name":"High"},{"value":"ultra","name":"Ultra"}]}]}' ;;
     *'"method":"session/cancel"'*)
-      if [ -n "$pending" ]; then respond "$pending" '{"stopReason":"cancelled"}'; pending=""; fi ;;
+      if [ -z "$FAKE_DEAF_CANCEL" ] && [ -n "$pending" ]; then respond "$pending" '{"stopReason":"cancelled"}'; pending=""; fi ;;
     *'"method":"session/prompt"'*)
       if [ -n "$FAKE_PREFACE" ]; then
         printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"%s"}}}}\n' "$FAKE_PREFACE"
@@ -774,6 +776,30 @@ fn a_silent_agent_fails_its_job_as_stalled() {
     let summary = AgentJobService::get_job(&job).unwrap().summary.unwrap_or_default();
     assert!(summary.starts_with("Stalled: the agent sent nothing for 1s"), "{summary}");
     wait_for("the cancel", || harness.log().contains("\"method\":\"session/cancel\""));
+}
+
+/// DEV-1195: a stalled job whose agent ignores the cancel ends the agent's process, and a later `session: continue`
+/// job resumes the session in a new agent process instead of queuing behind the hung turn.
+#[test]
+fn a_stalled_job_ends_its_hung_agent_and_a_continue_job_gets_a_turn() {
+    let root = tempfile::tempdir().unwrap();
+    let hold = root.path().join("hold");
+    let pid_file = root.path().join("agent.pid");
+    let harness = harness(
+        "    stall_timeout_seconds: 1\n",
+        &[("FAKE_HOLD", hold.to_string_lossy().to_string()), ("FAKE_DEAF_CANCEL", "1".into()), ("FAKE_PID", pid_file.to_string_lossy().to_string())],
+    );
+    let job = harness.start();
+    wait_for("the job's failure", || status(&job) == "failed");
+    wait_for_jobs_to_end(&harness.fixtures.tasks_root);
+    let pid = std::fs::read_to_string(&pid_file).expect("the agent started").trim().to_string();
+    let running = || std::process::Command::new("kill").args(["-0", &pid]).status().is_ok_and(|status| status.success());
+    assert!(settle(|| !running()), "the hung agent {pid} still runs after its job failed");
+    let (next, notes) = continue_job_with_id(&harness);
+    assert_eq!(status(&next), "completed", "{notes:?}");
+    let log = harness.log();
+    assert_eq!(log.matches("\"method\":\"session/new\"").count(), 1, "{log}");
+    assert!(log.contains("\"method\":\"session/resume\""), "the continue job resumed the session in a new agent: {log}");
 }
 
 /// DEV-1046: an agent that never starts its session fails the job after `LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS`,

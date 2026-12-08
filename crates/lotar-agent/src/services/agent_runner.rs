@@ -424,6 +424,40 @@ pub fn open_session(
     Ok(session)
 }
 
+/// How long ending a failed or stopped job's session may take ([`end_session`]). The ACP client gives its agent
+/// about three seconds to exit before it kills it.
+const SESSION_END_LIMIT: Duration = Duration::from_secs(15);
+
+/// Ends the session of a job that failed or stopped (DEV-1195). A cancel only asks the agent to stop its turn: one
+/// that is hung or ignores it keeps the turn running, its process runs on, and the next job that continues the session
+/// queues behind that turn. Closing ends the agent's process; the session stays resumable, as at its idle TTL, so a
+/// later job continues it in a new agent process. The session leaves this process's own sessions either way. Returns
+/// a note for the job log when the close didn't finish in time.
+pub fn end_session(session: &harnessmux::Session) -> Option<String> {
+    let name = session.name();
+    if let Ok(mut owned) = OWNED.lock() {
+        owned.remove(name);
+    }
+    let closed = block_on_within(SESSION_END_LIMIT, async { session.status().await.is_ok() && session.close().await.is_ok() });
+    match closed {
+        None => Some(format!(
+            "The session {name} didn't close within {}s; its agent may still run (`harnessmux close {name}` ends it).",
+            SESSION_END_LIMIT.as_secs()
+        )),
+        Some(true) => {
+            let registry = registry();
+            if let Ok(mut record) = registry.load(name)
+                && record.state == harnessmux::SessionState::Ended
+            {
+                record.state = harnessmux::SessionState::Idle;
+                let _ = registry.save(&record);
+            }
+            None
+        }
+        Some(false) => None,
+    }
+}
+
 /// Whether a t3 launch on `a` runs on the same provider, model, effort and model options as one on `b`.
 fn same_launch(a: &harnessmux::Profile, b: &harnessmux::Profile) -> bool {
     (&a.provider, &a.model, a.effort, &a.options) == (&b.provider, &b.model, b.effort, &b.options)

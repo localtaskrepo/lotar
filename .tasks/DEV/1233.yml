@@ -1,0 +1,27 @@
+title: 'Load supervisor: adapt parallel jobs to the machine''s load, pause running jobs under overload, space out starts'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T20:37:42.101137+00:00
+modified: 2026-12-08T20:46:29.915404+00:00
+comments:
+- date: 2026-12-08T20:46:29.915404+00:00
+  author: claude
+  text: 'Scope widened by the owner, 2026-12-08. He asked: "is there any way that we can not limit by fixed numbers and instead dynamically react to load on the machine? some sort of supervisor." He picked "Both (Recommended)": the lotar workers run at Nice 10 now (standards scripts/repos.ts, separate work), and this ticket builds the supervisor in lotar. Proposed design: (1) the number of parallel jobs adapts the way TCP adapts its send rate: each minute read the 1-minute load, memory pressure and swap; while they are fine allow one more job, when they are bad halve the allowance, with agent.worktree.max_parallel_jobs as the ceiling; (2) under sustained overload pause the newest running job''s process tree (SIGSTOP) and resume it (SIGCONT) once the load falls, so nothing is lost; the job log and lotar agent queue say it is paused and why; (3) after a start or restart, space out starts so a cold queue can''t start 9 jobs in 30 s. The fixed max_load_per_core stays as the hard limit. Tests for each.'
+description: 'Found 2026-12-08 (chief of staff): the Mac restarted at 12:31 PST. WindowServer stopped answering watchdogd for 40 s under a load average of 60-70 (14 cores, limit 56) that had lasted hours; watchdogd ended it, the session logged out and the Mac rebooted. After the boot the workers started 9 antigravity INBOX jobs within 30 s (20:33:23-20:33:52Z) because the 5-minute load average still read low; the load reached 238 at 4 minutes uptime and the gate only held from 20:33:57Z (load 104). Two gaps: (1) the gate decides each start on the lagging 5-minute average, so a cold start or a quiet spell lets the whole queue start at once: starts need spacing or a check of the 1-minute average and of jobs started in the last minutes; (2) the gate only holds new jobs, so running jobs (parallel compiles, test suites, headless Chrome) kept the load over the limit for hours with nothing to bring it down. Check: lotar agent queue holds; the boot log of 2026-12-08 12:32. Done when a burst of queued jobs after a restart starts spaced so the load stays under the limit, with a test.'
+tags:
+- health
+history:
+- at: 2026-12-08T20:37:43.260588+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T20:46:29.659708+00:00
+  actor: claude
+  changes:
+  - field: title
+    old: 'Load gate: after a restart all queued jobs start at once, and running jobs keep the load over the limit for hours'
+    new: 'Load supervisor: adapt parallel jobs to the machine''s load, pause running jobs under overload, space out starts'

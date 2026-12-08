@@ -1,11 +1,11 @@
 title: Release v0.16.12
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 assignee: claude
 created: 2026-12-07T22:31:55.601755+00:00
-modified: 2026-12-08T19:25:04.278850+00:00
+modified: 2026-12-08T21:05:15.993591+00:00
 relationships:
   blocks:
   - DEV-1096
@@ -30,10 +30,59 @@ relationships:
   - DEV-1158
   - DEV-1174
   - DEV-1194
+  - DEV-1187
+  - DEV-1234
+  - DEV-1154
+  - DEV-1159
+  - DEV-1157
 comments:
 - date: 2026-12-08T19:25:03.976687+00:00
   author: claude
   text: 'Step 1, fixes on main: all 20 commits since `v0.16.11` are on `main` (`e33c51003` = origin/main). Waiting ticket DEV-1096 (`02ec75625`) is on main. Added the six merged tickets in no release to 0.16.12: DEV-1096, DEV-1152, DEV-1156, DEV-1158, DEV-1174, DEV-1194. Nothing open in the record but this ticket.'
+- date: 2026-12-08T19:27:31.351270+00:00
+  author: claude
+  text: 'Step 2, version bump: `Cargo.toml` workspace version and the five `=0.16.12` pins, `Cargo.lock` from `cargo build` (passed, 2 min). Commit `d25e9b90d` (signed, hooks ran, pending .tasks files included) pushed to `main`. No local lint/test/smoke (DEV-1152): waiting for CI''s Quality Assurance run.'
+- date: 2026-12-08T19:35:40.707732+00:00
+  author: claude
+  text: 'Step 3, QA green: Quality Assurance run 48142262163 on `d25e9b90d` succeeded (Rust checks, smoke, Windows sanity, release target builds).'
+- date: 2026-12-08T19:36:01.365557+00:00
+  author: claude
+  text: 'Step 4, signed tag: `v0.16.12` on `d25e9b90d` (good ED25519 signature) pushed; `lotar release release 0.16.12` done. Release run 48143909781 started.'
+- date: 2026-12-08T19:56:18.254532+00:00
+  author: claude
+  text: 'Step 5, Release run 48143909781, attempt 1: failed. Every build passed except macOS x64, which never got a runner (no steps ran, cancelled after 15 min queued), so signing and publishing were skipped. Re-running the failed jobs.'
+- date: 2026-12-08T20:34:37.503679+00:00
+  author: claude
+  text: 'Step 5, Release run attempt 2: the macOS x64 build passed this time and macOS arm64 was signed and notarized; then `Sign and notarize macOS (macos-x64)` got no runner the same way (0 steps, cancelled after 15 min queued on `macos-latest`). Nothing published yet. Re-running the failed jobs (attempt 3).'
+- date: 2026-12-08T20:45:59.968245+00:00
+  author: claude
+  text: 'Step 5, Release run green: attempt 3 signed and notarized macOS x64; every job of run 48143909781 succeeded (signing, .deb/.rpm, crates, npm, Docker, Homebrew tap, Scoop bucket, release page). The two failures were GitHub''s `macos-latest` pool giving no runner within 15 min, not the build.'
+- date: 2026-12-08T20:47:10.541143+00:00
+  author: claude
+  text: 'Step 6, installed: `brew upgrade lotar` → `lotar --version` prints `lotar 0.16.12`; `codesign` shows `Authority=Developer ID Application: Ravi Gairola (3HKD37M482)`, `Identifier=net.pyxzl.lotar`, `TeamIdentifier=3HKD37M482`. GitHub shows v0.16.12 as Latest. The serves and idle workers restarted on the new binary by themselves at 12:46 PST; the busy standards and foundera workers are still on 0.16.11 until their jobs end. Live checks follow.'
+- date: 2026-12-08T20:58:58.246437+00:00
+  author: claude
+  text: |-
+    Step 6, live checks against installed 0.16.12. Every commit below is in the tag (`git merge-base --is-ancestor <commit> v0.16.12`). None failed, so no findings filed.
+
+    - DEV-1168 (`87fa44864`): **passes.** INBOX-3133's triage job, started on the new binary, tagged its own ticket at 20:48:43Z. The assignee stayed `@triage` (no assignee change in the history), and its end rule closed it at 20:48:58Z (Done, to mallox). INBOX-3131/3132/3134/3135/3136/3139/3140 went the same way. No post-upgrade job log has a "was reassigned" note.
+    - DEV-1176 (`535e69bb9`): **passes, where it can be seen.** There are no stuck agent processes: after the old standards worker exited, its 6 antigravity processes went with it, and the 12 under the new worker match its 12 running antigravity jobs. A session-start timeout hasn't happened live since the upgrade; the kill on timeout is covered by its test in QA.
+    - DEV-1096 (`02ec75625`): **passes.** Job `job-20261208T205815.877Z-14`, a Claude job on the 0.16.12 worker, recorded `seven_day` `used_percent` 5.0 in `lotar --format json usage`. Before the upgrade it was null.
+    - DEV-1030 (`28e932742`): **passes.** `lotar --verbose comment DEV-1155` printed "Writing through the running instance at http://10.0.0.10:19301".
+    - DEV-1031 (`3bfa78bfc`): **passes.** In a scratch hub with `LOTAR_INSTANCE_DIR`, `config show --explain` names the instance config and labels `priority: High # (instance)`.
+    - DEV-1145 (`a123ad04b`): **not exercised live.** No hub (`server.serve`) is configured on this Mac; each folder runs its own serve and worker. Its CI tests and smoke passed.
+    - DEV-1172 (`f4e799fb7`): **covered by its test only.** That test runs a rule's `run` with `lotar serve` up and passed in QA. Live, job writes go through the instance (see DEV-1030 and DEV-1168).
+    - DEV-1153 (`4c493fa15`), DEV-1161 (`e87fb6346`), DEV-1187 (`2b73a8f62`): **pass as far as visible.** `lotar agent queue` shows no merge waiting behind a check-lock holder; the only hold is the load gate (load 62, limit 56). No stalled holder occurred, so the kill path is covered by tests only.
+    - DEV-1194 (`e33c51003`): **passes.** `lotar agent list-running` dropped the old worker's (pid 1754) jobs once it exited and lists only live jobs under the new worker 4241.
+    - DEV-1179 (`be9c5d36a`): **passes.** In a scratch workspace, a ticket with custom field `sprint_goal=ship` is created and shown back by the installed binary.
+    - DEV-1160 (`810b3c921`): **passes.** At 390 px the web UI (port 19301, now 0.16.12) has a top nav row that ends with the gear and activity icons, no text. `aria-label` "Preferences" and "Activity" are present.
+    - DEV-1162 (`e956e05e9`): **passes.** At 390 px the page ends with the muted line `LoTaR v0.16.12` below the pagination.
+    - DEV-1151 (`3747be265`): **passes.** The Performance Budgets `workflow_dispatch` run 47957065677 (2026-12-08) is green.
+    - DEV-1152 (`4103c7381`), DEV-1156 (`df67ca6ad`), DEV-1158 (`f21291732`): **pass, docs.** Their text is in the tag's release skill and guide, and this release followed them (CI-only gate, `live-pending`, `live-confirmed`).
+    - DEV-1174 (`8a7959399`): **passes, docs.** `docs/research/architecture-review.md` is in the tag.
+- date: 2026-12-08T21:00:52.623243+00:00
+  author: claude
+  text: 'Step 7-8: DEV-1155 closed. DEV-1096, the only ticket waiting on it (Merging, `live-pending`), has its after-install check result commented: passes. Its item isn''t an install item, so the live check needs mallox''s `live-verify` before it closes it. No Blocked ticket without `live-pending` depended on this release, so nothing went to @fix. Next release: DEV-1234 "Release v0.16.13" and record 0.16.13 created.'
 releases:
 - 26
 description: |-
@@ -149,3 +198,34 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1156","DEV-1158","DEV-1174","DEV-1194"]}'
+- at: 2026-12-08T20:58:59.900600+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1187"]}'
+- at: 2026-12-08T20:59:04.472449+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-08T21:00:52.088521+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-08T21:01:03.556719+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1154"]}'
+- at: 2026-12-08T21:01:07.421068+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1159"]}'
+- at: 2026-12-08T21:05:15.993591+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1157"]}'

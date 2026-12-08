@@ -3,9 +3,9 @@ status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: review-after-claude
 created: 2026-12-08T10:25:12.591453+00:00
-modified: 2026-12-08T18:17:04.288020+00:00
+modified: 2026-12-08T19:45:24.262813+00:00
 relationships:
   related:
   - DEV-1175
@@ -46,6 +46,17 @@ comments:
       result: not_run
       reason: no Windows machine; wrapper keeps a plain wait there, kill_process_tree uses taskkill
     next: Review, then merge
+- date: 2026-12-08T19:45:01.464787+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `ef3a55868` (`agent/DEV-1188`) against all "Done when" items, `docs/help/agent.md`, and recent `main` changes (`2b73a8f62` DEV-1187; `git merge-tree --write-tree main HEAD` merges cleanly).
+    - Verified `ActiveJob` `child_started`/`check` fields stay backwards-compatible (`serde(default)`), `adopt_orphaned_job` reaps only pid+start-time matches and logs them, `lotar-agent-wrapper` watches `parent_id()` on Unix and keeps `child.wait()` on Windows, `agent run --wait --timeout-seconds` cancels and waits up to 60 s to settle, and `agent check-lock` (only CLI caller of `check_lock::run_command`) handles SIGTERM/SIGINT/SIGHUP during both wait and run.
+    - Reran `npm run lint` (outside sandbox after `sccache` block): passed.
+    - Reran `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1188_/)'` (outside sandbox): passed (4/4).
+    - Reran `cargo nextest run --workspace -E 'test(/check_lock|merge_check|wrapper|orphan|taken_over|takeover|active_jobs|timeout|dev378|dev279|dev797/)'` (outside sandbox): 95/99 passed under heavy parallel load; the 4 load-timed-out `dev605`/`dev797` tests passed 4/4 when rerun serially with `--test-threads 1`.
+    - No blocking or minor findings; no follow-up tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78a5559a78a5780328c6fade9439eebe5775d474db68366ef7edba9ff3a0a73b
 description: |-
@@ -80,6 +91,7 @@ tags:
 - backend
 - agent
 - review-no-verdict
+- review-passed
 history:
 - at: 2026-12-08T10:25:13.607511+00:00
   actor: claude
@@ -137,3 +149,9 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, review-no-verdict
+- at: 2026-12-08T19:45:24.262813+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, agent, review-no-verdict
+    new: backend, agent, review-no-verdict, review-passed

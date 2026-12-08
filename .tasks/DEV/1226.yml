@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T13:46:40.011294+00:00
-modified: 2026-12-08T16:02:32.652821+00:00
+modified: 2026-12-08T19:35:49.072226+00:00
 relationships:
   related:
   - DEV-1187
@@ -35,6 +35,17 @@ comments:
 
     - Still waits on your pick: `sweep-skip` (recommended), `sweep-all` or `keep`.
     - Status stays HelpNeeded, assigned to mallox; no commits on `agent/DEV-1226`.
+- date: 2026-12-08T19:35:47.871623+00:00
+  author: mallox
+  text: |-
+    Answer: sweep-skip (Sweep the group after 5 s, sparing sccache servers)
+
+    (answered in INBOX-3102)
+  answer:
+    to: 2026-12-08T13:46:47.317092+00:00
+    choice:
+    - sweep-skip
+    note: (answered in INBOX-3102)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96176059d0d82d8ab98b0c229875210f35c948290b4c7217703a4d5679e0b6d1
 description: |-
@@ -80,3 +91,9 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96176059d0d82d8ab98b0c229875210f35c948290b4c7217703a4d5679e0b6d1
+- at: 2026-12-08T19:35:49.072226+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

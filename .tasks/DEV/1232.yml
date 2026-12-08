@@ -5,10 +5,27 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-08T19:19:12.239750+00:00
+modified: 2026-12-08T19:36:29.756901+00:00
 relationships:
   related:
   - DEV-872
+comments:
+- date: 2026-12-08T19:35:46.552514+00:00
+  author: claude
+  text: |-
+    Seen again on gairola G-93: the turn finished, then the runner exited 1.
+
+    - `job-20261208T182424.963Z-32`: the agent committed `a4186f0`, commented and submitted output at 18:42Z; `could not read the T3 Code thread … with t3 thread show` at 18:43:35Z, then `The t3 runner exited with code 1`
+    - Same job also logged `t3 auth session issue failed` at start
+    - Cost: a needless @fix-retry job on G-93
+- date: 2026-12-08T19:36:29.756901+00:00
+  author: claude
+  text: |-
+    Seen again twice in staff STAF-68, 2026-12-08T19:35Z.
+
+    - `job-20261208T193530.699Z-1` (@fix-fable) and `job-20261208T193545.006Z-2` (@fix-retry) each failed after 6s with `could not read the T3 Code thread mcp:launch:e7f653b8… with t3 thread show`, then `The t3 runner exited with code 1`.
+    - The thread ran its turn anyway and finished the check. The ticket was set HelpNeeded with a "retry with which agent" question for work that was done.
+    - Just before: `t3 auth session issue` failed with empty output (the thread rename).
 description: 'Found: gairola G-85 job job-20261208T182341.948Z-31: at 18:27:05 ''could not read the T3 Code thread mcp:launch:99aaea20… with t3 thread show'', then ''The t3 runner exited with code 1''. The agent in that thread was still working; it amended its commit and commented at 18:29. The job counted as failed, so @fix-retry started a second job (job-20261208T191628.525Z-38) for work that was already finished. Recurs after DEV-872. Check: lotar agent logs job-20261208T182341.948Z-31 in gairola. Done: one failed read of t3 thread show doesn''t end the job while the thread still runs (retry, or check whether the thread is working).'
 tags:
 - health

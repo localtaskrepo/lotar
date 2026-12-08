@@ -1,11 +1,11 @@
 title: Bump harnessmux to the release with HARN-55, so lotar usage records Claude's weekly used %
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-08T19:24:58.201401+00:00
+modified: 2026-12-08T21:22:29.728201+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -22,6 +22,8 @@ relationships:
   - DEV-1150
   - DEV-1164
   - DEV-1176
+  - DEV-1159
+  - DEV-1157
 comments:
 - date: 2026-12-06T21:15:45.055837+00:00
   author: claude
@@ -436,6 +438,30 @@ comments:
 - date: 2026-12-08T05:17:34.289417+00:00
   author: automation
   text: Merged. Waiting for DEV-1155 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-08T21:00:42.009757+00:00
+  author: claude
+  text: 'After-install check, run by the Release v0.16.12 job (DEV-1155): **passes.** Installed lotar 0.16.12; job `job-20261208T205815.877Z-14`, a Claude triage job on the 0.16.12 worker, recorded `seven_day` `used_percent: 5.0` in `lotar --format json usage` (read 2026-12-08T20:58:34Z). Before the upgrade the same window read null (`job-20261208T204752.847Z-28`, on the 0.16.11 worker). Commit `02ec75625` is in `v0.16.12`.'
+- date: 2026-12-08T21:22:22.888525+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `02ec75625`, `step lotar` at `d25e9b90d`.'
+- date: 2026-12-08T21:22:23.416429+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
@@ -887,3 +913,25 @@ history:
   changes:
   - field: releases
     new: '#26'
+- at: 2026-12-08T21:01:07.418996+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1159"]}'
+- at: 2026-12-08T21:05:15.989931+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1157"]}'
+- at: 2026-12-08T21:22:25.936674+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-08T21:22:29.728201+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded

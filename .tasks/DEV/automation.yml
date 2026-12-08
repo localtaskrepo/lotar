@@ -550,8 +550,9 @@ automation:
                  '.tasks/*/config.yml' lists a file): run lotar trust in <root> (the owner lets agents trust,
                  2026-11-11), else lotar skips the rules' run commands; lotar trust --status there must say Trusted.
               6. Push only if ~/Development/standards/repos.json lists this repo with "push": true, and only
-                 finished work (owner 2026-11-12): the main checkout is clean (git -C <root> status --short lists
-                 nothing), and no unpushed commit (git -C <root> log @{u}..) belongs to work still in progress (another
+                 finished work (owner 2026-11-12): the main checkout is clean (git -C <root> status --short
+                 --untracked-files=no lists nothing; untracked files are in no commit, STD-759), and no unpushed commit
+                 (git -C <root> log @{u}..) belongs to work still in progress (another
                  ticket InProgress, a session still working in the main checkout). Then git -C <root> push, also
                  others' finished commits. One unfinished: push the commits before it, git -C <root> push origin
                  <sha>:<main>, and comment what waits. Never with --no-verify. Refused: hand back.

@@ -1,11 +1,10 @@
 title: 'Active-job records judge liveness by bare pid: a reused pid keeps a dead job running forever'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:19.186854+00:00
-modified: 2026-12-08T19:25:04.280607+00:00
+modified: 2026-12-08T19:33:22.777446+00:00
 relationships:
   related:
   - DEV-1175
@@ -102,6 +101,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48130689150 on 48f601fb4
+- date: 2026-12-08T19:31:44.168944+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: e33c51003ca74562f063ee7837e25e9f33c2aa3e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16bd8c0f4e8118e43c72dd6b935961ca6dfb84d86123e9964b4f007772fe427
 releases:
@@ -132,7 +141,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T10:25:20.366091+00:00
   actor: claude
@@ -223,3 +231,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T19:32:05.792185+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-08T19:32:26.840233+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T19:33:22.777446+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
