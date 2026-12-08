@@ -1,14 +1,17 @@
 title: t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-08T19:36:29.756901+00:00
+modified: 2026-12-09T07:43:14.966954+00:00
 relationships:
+  depends_on:
+  - harnessmux:HARN-89
   related:
   - DEV-872
+  - DEV-1231
 comments:
 - date: 2026-12-08T19:35:46.552514+00:00
   author: claude
@@ -26,9 +29,23 @@ comments:
     - `job-20261208T193530.699Z-1` (@fix-fable) and `job-20261208T193545.006Z-2` (@fix-retry) each failed after 6s with `could not read the T3 Code thread mcp:launch:e7f653b8… with t3 thread show`, then `The t3 runner exited with code 1`.
     - The thread ran its turn anyway and finished the check. The ticket was set HelpNeeded with a "retry with which agent" question for work that was done.
     - Just before: `t3 auth session issue` failed with empty output (the thread rename).
+- date: 2026-12-09T07:42:56.742274+00:00
+  author: claude
+  text: |-
+    Waits for harnessmux HARN-89 (the 0.6.2 release): the fix is in harnessmux main, and lotar still links 0.6.1.
+
+    - The message comes from harnessmux 0.6.1 `src/backend/t3.rs` `follow_run`: three unreadable `t3 thread show` reads 2 s apart (6 s) fail the turn, so lotar's t3 runner exits 1 while the thread runs on.
+    - Cause in these jobs: t3 0.1.15 prints `ServerOwnsDatabaseError` on stdout; harnessmux looked only at stderr, so the read counted as unreadable instead of "server doesn't answer, wait up to 60 min". Seen the same day in DEV-1231 / harnessmux HARN-88.
+    - Fixed in harnessmux main, not released: HARN-83 (`4423471`, an unreadable thread is read for up to 10 min, the failure says why) and HARN-88 (`8260554`, stdout checked too).
+    - Filed harnessmux HARN-89: release 0.6.2 (API additions only since v0.6.1).
+    - `t3 thread show` on the G-85 thread works now (t3 v0.1.15, exit 0).
+    - Next: once HARN-89's release is on crates.io, bump `harnessmux` in `Cargo.toml` and `Cargo.lock` to 0.6.2, run the t3 runner tests (`dev503_harness_jobs_test`).
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
 description: 'Found: gairola G-85 job job-20261208T182341.948Z-31: at 18:27:05 ''could not read the T3 Code thread mcp:launch:99aaea20… with t3 thread show'', then ''The t3 runner exited with code 1''. The agent in that thread was still working; it amended its commit and commented at 18:29. The job counted as failed, so @fix-retry started a second job (job-20261208T191628.525Z-38) for work that was already finished. Recurs after DEV-872. Check: lotar agent logs job-20261208T182341.948Z-31 in gairola. Done: one failed read of t3 thread show doesn''t end the job while the thread still runs (retry, or check whether the thread is working).'
 tags:
 - health
+- waits
 custom_fields:
   finding: jobs:t3-thread-show-exit
 history:
@@ -42,3 +59,36 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T07:41:39.478401+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T07:41:43.241963+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
+- at: 2026-12-09T07:42:57.543928+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1231"]}'
+- at: 2026-12-09T07:42:59.550266+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-89"]}'
+- at: 2026-12-09T07:43:00.189074+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-09T07:43:14.966954+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

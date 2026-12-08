@@ -1,0 +1,31 @@
+title: Automation docs name a 'lotar automation show' command that doesn't exist
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T07:34:19.429265+00:00
+modified: 2026-12-09T07:34:22.388965+00:00
+relationships:
+  related:
+  - DEV-1165
+description: |-
+  Found in the DEV-1165 review.
+
+  - `docs/help/automation.md:733` (Validation) says "The web UI's rule editor and `lotar automation show` refuse such a file". The CLI has no `automation show` (`crates/lotar-lib/src/cli/args/automation.rs:10`: only simulate, run); it is the REST `GET /api/automation/show`.
+  - Fix: name `GET /api/automation/show` (or only the web UI's rule editor).
+
+  ## Done when
+
+  - [ ] The Validation section names only commands and endpoints that exist.
+history:
+- at: 2026-12-09T07:34:21.397288+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1165"]}'
+- at: 2026-12-09T07:34:22.388965+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

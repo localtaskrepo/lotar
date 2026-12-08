@@ -1,11 +1,11 @@
 title: Stop what a job runner or merge check leaves in its process group after it exits normally, without killing the shared sccache server
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T13:46:40.011294+00:00
-modified: 2026-12-08T19:35:49.072226+00:00
+modified: 2026-12-09T07:41:43.266915+00:00
 relationships:
   related:
   - DEV-1187
@@ -48,6 +48,7 @@ comments:
     note: (answered in INBOX-3102)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96176059d0d82d8ab98b0c229875210f35c948290b4c7217703a4d5679e0b6d1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6f8b6b70083aad76345f6ff216c7e51832fc848aefe74d3d10b0758ce56fab1
 description: |-
   Split from DEV-1187 (its review finding: `sh -c 'sleep 600 & exit 0'` leaves the sleep running after the job; a merge check's `server > log 2>&1 &` is never stopped).
 
@@ -97,3 +98,14 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T07:41:39.327086+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T07:41:43.266915+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6f8b6b70083aad76345f6ff216c7e51832fc848aefe74d3d10b0758ce56fab1

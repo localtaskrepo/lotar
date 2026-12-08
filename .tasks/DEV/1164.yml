@@ -1,11 +1,11 @@
 title: 'Two served-folder registries: services::instance (DEV-1145) beside config::instance (DEV-1031)'
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-08T01:58:40.736747+00:00
-modified: 2026-12-09T07:07:42.584294+00:00
+modified: 2026-12-09T07:45:18.480023+00:00
 relationships:
   depends_on:
   - DEV-1145
@@ -14,6 +14,7 @@ relationships:
   - DEV-1031
   - DEV-1096
   - DEV-1030
+  - DEV-1163
 comments:
 - date: 2026-12-08T02:20:36.229638+00:00
   author: claude
@@ -193,6 +194,51 @@ comments:
     - New test `other_served_names_the_instances_other_folders` covers both directions, a folder no instance serves, and an instance that serves only its own folder.
     - Reran: `npm ci` (ok); `cargo nextest run -p lotar-core config::instance` 8/8 passed; `-p lotar-agent automation_service` 42/42 passed; `-p lotar-lib --test integration` filtered to hub, instance and served tests 36/36 passed, including `hub_fires_unblocked_for_a_prerequisite_in_another_served_folder`; `cargo clippy` on the three crates, no warnings. Full suites not run: the merge runs them.
     - No UI change. Nothing for the owner to decide. No stray files. No tickets filed.
+- date: 2026-12-09T07:27:55.683199+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1164` is in `main`.
+
+    - Rebased `agent/DEV-1164` onto `main` (`d009b79c2baf`): `c84de102eb54`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `c84de102eb54`: https://github.com/localtaskrepo/lotar/actions/runs/48250921301
+    - Fast-forwarded `main` to `c84de102eb54`
+    - Amended the pending `.tasks` changes into the merged commit: `9d154e5b7943`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9d154e5b7
+      what: 'DEV-1164 Two served-folder registries: services::instance (DEV-1145) beside config::instance (DEV-1031)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48250921301'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48250921301'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48250921301'
+- date: 2026-12-09T07:44:15.262496+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ IO error: Storage lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is still busy after 2 seconds; retry after the other writer finishes; mutation was not run Revisions: `@localtaskrepo/lotar` at `9d154e5b7`, `step lotar` at `9d154e5b7`.'
+- date: 2026-12-09T07:44:16.566614+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c7974a5112170f09bbad63f3571f6ad11de7a14d851d2172ea91098859f854b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fe5a68685ed8b4e6cba5b184f3b386cd68fe3c225dcc7e1846d5afbb7d782f7
@@ -208,7 +254,7 @@ description: |-
   Fix: keep the in-process list in `config::instance` only; `services::instance` keeps the on-disk `instance-<hash>.json` record for other processes.
 tags:
 - backend
-- retry-fix
+- live-pending
 history:
 - at: 2026-12-08T01:59:25.969130+00:00
   actor: claude
@@ -393,3 +439,26 @@ history:
   - field: tags
     old: backend, retry-fix, review-passed
     new: backend, retry-fix
+- at: 2026-12-09T07:27:57.752556+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, retry-fix
+    new: backend, live-pending
+- at: 2026-12-09T07:38:18.246957+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1163"]}'
+- at: 2026-12-09T07:45:13.840911+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-09T07:45:18.480023+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded

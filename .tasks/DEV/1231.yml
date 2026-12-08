@@ -5,12 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T19:17:26.916903+00:00
-modified: 2026-12-09T07:04:08.970574+00:00
+modified: 2026-12-09T07:43:00.671340+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-88
+  - harnessmux:HARN-89
   related:
   - DEV-1106
+  - DEV-1232
 comments:
 - date: 2026-12-09T07:03:55.136176+00:00
   author: claude
@@ -64,3 +66,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-09T07:42:57.543733+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1232"]}'
+- at: 2026-12-09T07:43:00.671340+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-89"]}'

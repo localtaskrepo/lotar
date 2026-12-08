@@ -1,0 +1,21 @@
+title: Switch job worktrees to /Volumes/Builds/worktrees/{repo} once DEV-1260 is released
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-09T07:37:08.652771+00:00
+due_date: 2026-12-15
+relationships:
+  depends_on:
+  - DEV-1260
+description: |-
+  After a lotar release with DEV-1260 is installed (/opt/homebrew/opt/lotar/bin/lotar knows {repo} in agent.worktree.dir):
+
+  ## Done when
+  - [ ] `lotar config set agent_worktree_dir '/Volumes/Builds/worktrees/{repo}' --global` set in the home config (not before the release: an older lotar would make a folder literally named {repo}).
+  - [ ] `lotar agent queue` says `Disk gate reads free space on: job worktrees: /Volumes/Builds/worktrees/<repo>, build root: /Volumes/Builds/jobs`.
+  - [ ] A new job's worktree lands under /Volumes/Builds/worktrees/<repo>/<ID>; running tickets keep their old worktree.
+  - [ ] ~/Development/standards paths that name .lotar-worktrees (scripts/repos.ts, scripts/sessions.ts, .agents/skills/reliability/SKILL.md, configs/lotar/agents.yml, configs/lotar/README.md) also cover /Volumes/Builds/worktrees.
+tags:
+- waits
+- agent

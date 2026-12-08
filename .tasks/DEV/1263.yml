@@ -1,0 +1,28 @@
+title: agent.worktree_path in templates names the configured dir, not the worktree a resumed job runs in
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T07:43:48.208634+00:00
+modified: 2026-12-09T07:44:02.012622+00:00
+relationships:
+  related:
+  - DEV-1260
+description: |-
+  Found in the DEV-1260 review: `prompt.rs:98` builds `agent.worktree_path` from `agent.worktree.dir` + ticket, while the job runs in the worktree found by its branch (`worktree.rs:97`). After `dir` changes (DEV-1260: no mass move), a resumed ticket's prompts and automation templates get a path that doesn't exist. No config in this repo or standards uses the variable today.
+
+  ## Done when
+  - [ ] `agent.worktree_path` is the path the job actually runs in, also for a worktree found by its branch elsewhere.
+  - [ ] A test changes `dir` and checks the variable for the resumed job.
+history:
+- at: 2026-12-09T07:44:00.956812+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1260"]}'
+- at: 2026-12-09T07:44:02.012622+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -76,13 +76,103 @@ pub fn files_effectively_equal(a: &AutomationFile, b: &AutomationFile) -> bool {
     a.automation.rules() == b.automation.rules() && a.automation.max_iterations() == b.automation.max_iterations()
 }
 
+/// The repository's automation file exactly as written: a key lotar doesn't know fails it (`config validate`).
+pub fn load_global_automation_strict(tasks_dir: &Path) -> LoTaRResult<Option<AutomationFile>> {
+    load_strict(&crate::utils::paths::global_automation_path(tasks_dir))
+}
+
+/// The project's automation file exactly as written, like [`load_global_automation_strict`].
+pub fn load_project_automation_strict(tasks_dir: &Path, project: &str) -> LoTaRResult<Option<AutomationFile>> {
+    load_strict(&crate::utils::paths::project_automation_path(tasks_dir, project))
+}
+
+fn load_strict(path: &Path) -> LoTaRResult<Option<AutomationFile>> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let content = fs::read_to_string(path)?;
+    serde_yaml_ng::from_str::<AutomationFile>(&content).map(Some).map_err(LoTaRError::from)
+}
+
 fn load_automation_from_path(path: &Path) -> LoTaRResult<Option<AutomationFile>> {
     if !path.exists() {
         return Ok(None);
     }
     let content = fs::read_to_string(path)?;
-    let parsed = serde_yaml_ng::from_str::<AutomationFile>(&content).map_err(LoTaRError::from)?;
-    Ok(Some(parsed))
+    let (file, skipped) = parse_lenient(&content)?;
+    if !skipped.is_empty() && first_warning(path, &content) {
+        for problem in skipped {
+            eprintln!("[lotar][warn] {}: {problem}. `lotar config validate` lists every problem in the file.", path.display());
+        }
+    }
+    Ok(Some(file))
+}
+
+/// Whether this process hasn't warned about this file with this content yet: one command loads it more than once.
+fn first_warning(path: &Path, content: &str) -> bool {
+    use std::hash::{Hash, Hasher};
+    static WARNED: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (path, content).hash(&mut hasher);
+    let key = hasher.finish();
+    let Ok(mut warned) = WARNED.lock() else {
+        return true;
+    };
+    if warned.contains(&key) {
+        return false;
+    }
+    warned.push(key);
+    true
+}
+
+/// Parse an automation file for running it (DEV-1165): a rule that doesn't parse, such as one with a key lotar
+/// doesn't know, is left out and the other rules load; a stray key beside `rules:` is ignored. Returns the file and
+/// one line per thing left out. A file that isn't YAML or holds no rule list fails as a whole.
+pub fn parse_lenient(content: &str) -> LoTaRResult<(AutomationFile, Vec<String>)> {
+    let strict_error = match serde_yaml_ng::from_str::<AutomationFile>(content) {
+        Ok(file) => return Ok((file, Vec::new())),
+        Err(err) => err,
+    };
+    let Ok(value) = serde_yaml_ng::from_str::<serde_yaml_ng::Value>(content) else {
+        return Err(LoTaRError::from(strict_error));
+    };
+    let mut skipped = Vec::new();
+    let automation = value.get("automation");
+    let (rules, max_iterations) = match automation {
+        Some(serde_yaml_ng::Value::Sequence(rules)) => (rules, None),
+        Some(serde_yaml_ng::Value::Mapping(map)) => {
+            let Some(serde_yaml_ng::Value::Sequence(rules)) = map.get("rules") else {
+                return Err(LoTaRError::from(strict_error));
+            };
+            let mut max_iterations = None;
+            for (key, entry) in map {
+                match key.as_str() {
+                    Some("rules") => {}
+                    Some("max_iterations") => match serde_yaml_ng::from_value::<Option<u32>>(entry.clone()) {
+                        Ok(value) => max_iterations = value,
+                        Err(err) => skipped.push(format!("`max_iterations` is ignored: {err}")),
+                    },
+                    _ => skipped.push(format!("unknown key `{}` beside `rules:` is ignored", key.as_str().unwrap_or("?"))),
+                }
+            }
+            (rules, max_iterations)
+        }
+        _ => return Err(LoTaRError::from(strict_error)),
+    };
+    let mut kept = Vec::with_capacity(rules.len());
+    for (index, rule) in rules.iter().enumerate() {
+        match serde_yaml_ng::from_value::<AutomationRule>(rule.clone()) {
+            Ok(rule) => kept.push(rule),
+            Err(err) => {
+                let name = rule.get("name").and_then(serde_yaml_ng::Value::as_str).map(|name| format!(" '{name}'")).unwrap_or_default();
+                skipped.push(format!("rule {}{name} is skipped, the other rules run: {err}", index + 1));
+            }
+        }
+    }
+    if skipped.is_empty() {
+        return Err(LoTaRError::from(strict_error));
+    }
+    Ok((AutomationFile { automation: AutomationRuleSet::Rules { rules: kept, max_iterations } }, skipped))
 }
 
 fn write_automation_file(path: &Path, file: &AutomationFile) -> LoTaRResult<()> {
@@ -105,4 +195,47 @@ fn resolve_home_automation_path() -> LoTaRResult<PathBuf> {
 
 pub fn empty_file() -> AutomationFile {
     AutomationFile { automation: AutomationRuleSet::Rules { rules: Vec::new(), max_iterations: None } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GOOD: &str = "    - name: Tag new\n      on: { created: { add_tag: auto } }\n";
+
+    /// DEV-1165: an unknown key on one rule left every rule in the file off; now only that rule stays off.
+    #[test]
+    fn a_rule_with_an_unknown_key_is_skipped_and_the_others_load() {
+        for bad in [
+            "    - name: Described\n      description: extra\n      on: { created: { add_tag: x } }\n",
+            "    - name: Typo\n      when: { status: { equls: Done } }\n      on: { created: { add_tag: x } }\n",
+        ] {
+            let content = format!("automation:\n  rules:\n{bad}{GOOD}");
+            let (file, skipped) = parse_lenient(&content).expect("loads");
+            let names: Vec<_> = file.automation.rules().iter().map(|rule| rule.name.clone().unwrap_or_default()).collect();
+            assert_eq!(names, ["Tag new"], "{content}");
+            assert_eq!(skipped.len(), 1, "{skipped:?}");
+            assert!(skipped[0].starts_with("rule 1 '"), "{skipped:?}");
+            assert!(skipped[0].contains("unknown field"), "{skipped:?}");
+            assert!(serde_yaml_ng::from_str::<AutomationFile>(&content).is_err(), "validate stays strict");
+        }
+    }
+
+    #[test]
+    fn a_stray_key_beside_rules_is_ignored() {
+        let content = format!("automation:\n  max_iteration: 3\n  max_iterations: 4\n  rules:\n{GOOD}");
+        let (file, skipped) = parse_lenient(&content).expect("loads");
+        assert_eq!(file.automation.rules().len(), 1);
+        assert_eq!(file.automation.max_iterations(), Some(4));
+        assert_eq!(skipped, ["unknown key `max_iteration` beside `rules:` is ignored"]);
+    }
+
+    #[test]
+    fn a_file_without_a_rule_list_still_fails() {
+        for content in ["automation: [", "automation: 3\n", "automation:\n  rule: []\n"] {
+            assert!(parse_lenient(content).is_err(), "{content}");
+        }
+        let (file, skipped) = parse_lenient(&format!("automation:\n{GOOD}")).expect("list form loads");
+        assert_eq!((file.automation.rules().len(), skipped.len()), (1, 0));
+    }
 }

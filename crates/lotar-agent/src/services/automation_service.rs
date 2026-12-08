@@ -385,11 +385,17 @@ impl AutomationService {
         let config = resolve_config_for_project(tasks_dir, project)?;
         let scope = if project.is_some() { AutomationScope::Project } else { AutomationScope::Global };
         let (effective, source) = load_effective_automation(tasks_dir, project, Some(&config))?;
-        let scope_file = match scope {
-            AutomationScope::Project => project.and_then(|p| automation_persistence::load_project_automation(tasks_dir, p).ok()).flatten(),
-            AutomationScope::Global => automation_persistence::load_global_automation(tasks_dir)?,
-            AutomationScope::Home => automation_persistence::load_home_automation()?,
-            AutomationScope::Instance | AutomationScope::BuiltIn => None,
+        // The scope's file is what the rule editor saves back, so it is read strictly (DEV-1165): the lenient
+        // runtime load leaves out a rule with a key lotar doesn't know, and a save would delete that rule.
+        let strict = |loaded: LoTaRResult<Option<AutomationFile>>| {
+            loaded.map_err(|e| {
+                LoTaRError::ValidationError(format!("The automation file doesn't parse: {e}. Fix it in the file; `lotar config validate` lists every problem"))
+            })
+        };
+        let scope_file = match (scope, project) {
+            (AutomationScope::Project, Some(prefix)) => strict(automation_persistence::load_project_automation_strict(tasks_dir, prefix))?,
+            (AutomationScope::Global, _) => strict(automation_persistence::load_global_automation_strict(tasks_dir))?,
+            _ => None,
         };
 
         let scope_exists = scope_file.is_some();
@@ -399,12 +405,17 @@ impl AutomationService {
         Ok(AutomationInspectResult { scope, source, scope_exists, scope_yaml, effective_yaml })
     }
 
+    /// The rules that run for a project (else the repository): a rule that doesn't parse is skipped (DEV-1165).
+    pub fn effective_rules(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<AutomationFile> {
+        load_effective_automation(tasks_dir, project, None).map(|(file, _)| file)
+    }
+
     /// Check the automation file of a scope (the project's, else the
     /// repository's) as saving it would; `None` when there is no file.
     pub fn validate_scope(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<Option<ValidationResult>> {
         let file = match project {
-            Some(prefix) => automation_persistence::load_project_automation(tasks_dir, prefix)?,
-            None => automation_persistence::load_global_automation(tasks_dir)?,
+            Some(prefix) => automation_persistence::load_project_automation_strict(tasks_dir, prefix)?,
+            None => automation_persistence::load_global_automation_strict(tasks_dir)?,
         };
         let Some(file) = file else {
             return Ok(None);

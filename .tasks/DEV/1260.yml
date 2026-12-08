@@ -1,16 +1,65 @@
 title: 'Job worktrees on the build volume: Time Machine snapshots keep every removed worktree on the main disk'
-status: Todo
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T07:22:26.699526+00:00
-modified: 2026-12-09T07:22:28.396282+00:00
+modified: 2026-12-09T07:44:44.984924+00:00
 relationships:
+  blocks:
+  - DEV-1262
   related:
   - DEV-1041
   - DEV-1204
   - DEV-1257
+  - DEV-581
+  - DEV-1263
+comments:
+- date: 2026-12-09T07:37:21.401365+00:00
+  author: claude
+  text: |-
+    Job worktrees can go to /Volumes/Builds: `agent.worktree.dir` takes `{repo}`, and the disk gate reads that volume too.
+
+    - `agent.worktree.dir: /Volumes/Builds/worktrees/{repo}` gives `<that>/<TICKET>`; `{repo}` is the repo's folder name. Unset: `.lotar-worktrees/<repo>` beside the repo, as before (`worktree.rs`).
+    - Existing worktrees: no move. A job finds its ticket's worktree by branch, wherever it is (existing DEV-581 path); the new test switches `dir` back and the job resumes in the old place.
+    - Disk gate (`disk_gate.rs`): reads the worktrees' folder and the `build_root` when set; the fuller volume wins; an unreadable one is skipped. Hold text names it: `… free on the job worktrees' disk at <path> (…)` or `the build root's disk at <path>`. Cleanup uses the same reading.
+    - `lotar agent queue` prints `Disk gate reads free space on: job worktrees: <path>, build root: <path>`; JSON `disk_volumes`.
+    - Setup (`install: npm ci`), hooks, cleanup: all run in the worktree path, nothing tied to the old place. Test `a_worktree_root_on_another_path_creates_runs_and_removes_the_worktree_there` (`agent_safety_test.rs`) creates, runs, resumes and removes a worktree under a `{repo}` root elsewhere.
+    - Docs: `docs/help/agent.md` (where worktrees go and why: Time Machine snapshots), `docs/help/config-reference.md`.
+    - Home config not changed: the installed lotar would make a folder literally named `{repo}`. Follow-up [DEV-1262](https://lotar.pyxzl.net/task/DEV-1262) (Blocked, waits) sets it after the release and updates the standards scripts that name `.lotar-worktrees`.
+  report:
+    commits:
+    - hash: 995c8809d
+      what: '{repo} in agent.worktree.dir, disk gate reads worktree and build root volumes, agent queue names them, docs'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest -E 'test(/worktree|agent_queue|build_root|disk|cleanup|dev837/)'
+      result: passed
+      reason: 143 + 40 + 18 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, merge; after the release DEV-1262 sets the home config
+- date: 2026-12-09T07:44:25.205749+00:00
+  author: claude
+  text: |-
+    Review: passed. `995c8809d` does what "Done when" asks; one minor follow-up filed.
+
+    - Read: the diff (8 files), the ticket and fix comment, DEV-1262 (home config after release), `disk_gate.rs`, `worktree.rs`, `build_root.rs` sweep, `prompt.rs`. Branch sits on main `9d154e5b7`, so no drift in the touched files.
+    - Root: `{repo}` in `agent.worktree.dir` expands to the repo's folder name. When `dir` is unset, the path stays `.lotar-worktrees/<repo>`. The docs' old `<dir>/<repo>/<ticket>` line was wrong and is now fixed.
+    - No mass move: the job finds the worktree by its branch. The new test switches `dir` back and the job resumes in place, with no second worktree.
+    - Disk gate: it reads the worktrees' folder and the `build_root`, and the lower reading wins. A folder it can't read is skipped. Cleanup still finds worktrees through `git worktree list`, so it covers worktrees in both old and new places. The `agent queue` text and the `disk_volumes` JSON name the folders.
+    - Setting this Mac's home config is left to DEV-1262, because the installed lotar doesn't know `{repo}` yet.
+    - Reran: `npm ci` (ok), `cargo nextest run -E 'test(/dev837|a_queued_worktree_job_waits|worktree|build_root|agent_queue/)'` (143 passed), the targeted DEV-1260 tests (18 passed), `cargo clippy --workspace --all-targets -D warnings` (clean), rustfmt and prettier `--check` on the changed files (clean).
+    - Minor, filed [DEV-1263](https://lotar.pyxzl.net/task/DEV-1263): `prompt.rs:98` builds the `agent.worktree_path` template variable from the configured `dir`. So after a `dir` change, a resumed job's prompt gets the path of a worktree that doesn't exist. No config uses the variable today.
+    - No UI change, so no screenshots were needed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10fa9ba63e1f0ab957c1915aa67a6e83039abc5d4ef33898d61a876d66035b6f
 description: |-
   Owner 2026-12-08, in the chief of staff's chat, picked "File the ticket (Recommended)" for: put lotar's job worktrees on /Volumes/Builds, which has no snapshots.
 
@@ -38,3 +87,56 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T07:31:01.322934+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T07:31:05.048094+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10fa9ba63e1f0ab957c1915aa67a6e83039abc5d4ef33898d61a876d66035b6f
+- at: 2026-12-09T07:37:09.073929+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1262"]}'
+- at: 2026-12-09T07:37:21.968907+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-581"]}'
+- at: 2026-12-09T07:37:42.744294+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T07:44:00.956145+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1263"]}'
+- at: 2026-12-09T07:44:28.104431+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, review-passed
+- at: 2026-12-09T07:44:44.984924+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, review-passed
+    new: agent

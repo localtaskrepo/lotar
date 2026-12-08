@@ -1,11 +1,39 @@
 title: t3 runner errors show only Electron's 'Node.js environment variables are disabled' warning and hide the real t3 error
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T21:33:49.261430+00:00
-modified: 2026-12-08T21:33:50.219168+00:00
+modified: 2026-12-09T07:44:52.407141+00:00
+comments:
+- date: 2026-12-09T07:44:26.277938+00:00
+  author: claude
+  text: |-
+    lotar's `t3` errors now show the real t3 error, not Electron's warning.
+
+    - `t3_within` (`crates/lotar-agent/src/services/t3_thread_api.rs`) drops Electron's `node_main.cc` lines from stderr, falls back to stdout, then to the exit status
+    - New test `a_failed_t3_call_shows_its_error_not_electrons_warning` failed first (showed the warning), passes now
+    - Check: `t3 auth session issue --scope bogus:scope --json` prints the warning plus `ERROR Invalid value for flag --scope…` on stderr; lotar now reports only the `ERROR` part
+    - "could not read the T3 Code thread … with `t3 thread show`" comes from harnessmux, not lotar. harnessmux main already adds the reason and filters the warning (HARN-83 `4423471`, HARN-88 `8260554`), unreleased after `v0.6.1`; lotar gets it with the next harnessmux release
+  report:
+    commits:
+    - hash: bd2cc0bf1
+      what: t3 errors drop Electron's node_main.cc warning, fall back to stdout, then the exit status
+    checks:
+    - command: cargo nextest run -p lotar-agent t3_thread_api
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge; the thread-show message gains its reason when lotar takes the next harnessmux release
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad327ef81e0e55c8855f13babe5db1a564d6bab2d61562a92368162e4309b9803
 description: 'Found (LOCA-1012, 2026-12-08): t3 jobs failed 17:34-20:18 UTC with ''could not read the T3 Code thread ... with `t3 thread show`'' and ''`t3 auth session issue` failed: [ERROR:electron/shell/app/node_main.cc:154] Node.js environment variables are disabled because this process is invoked by other apps.'' That line is a harmless warning Electron prints on every t3 call (ELECTRON_RUN_AS_NODE from the ~/.t3/bin/t3 wrapper, NODE_OPTIONS ignored); the real cause was lost, and triage filed the warning as the cause. `t3_within` in crates/lotar-agent/src/services/t3_thread_api.rs reports only stderr, and the thread-show failure message has no detail at all. Check: run a t3 call that fails (e.g. `t3 auth session issue --scope bogus:scope --json`) through lotar and read the error. Done: lotar drops Electron''s node_main.cc warning lines from t3 errors, falls back to stdout when stderr has nothing else, and ''could not read the T3 Code thread'' says why.'
 tags:
 - health
@@ -17,3 +45,23 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T07:41:42.759288+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T07:41:46.020795+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad327ef81e0e55c8855f13babe5db1a564d6bab2d61562a92368162e4309b9803
+- at: 2026-12-09T07:44:52.407141+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

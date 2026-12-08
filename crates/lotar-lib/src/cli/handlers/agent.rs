@@ -1,5 +1,4 @@
 use crate::api_types::{AgentJobCreateRequest, AgentQueueMove};
-use crate::automation::types::AutomationFile;
 use crate::cli::args::{
     AgentAction, AgentCheckArgs, AgentCheckLockArgs, AgentListJobsArgs, AgentListRunningArgs, AgentQueueAction, AgentQueueArgs, AgentRunArgs, AgentWorkerArgs,
     WorktreeAction, WorktreeCleanupArgs, WorktreeRunArgs,
@@ -745,8 +744,7 @@ fn derive_default_statuses(
     project: Option<&str>,
     config: &crate::config::types::ResolvedConfig,
 ) -> Result<Vec<crate::types::TaskStatus>, String> {
-    let inspect = AutomationService::inspect(tasks_dir, project).map_err(|e| e.to_string())?;
-    let file: AutomationFile = serde_yaml_ng::from_str(&inspect.effective_yaml).map_err(|e| format!("Invalid automation YAML: {}", e))?;
+    let file = AutomationService::effective_rules(tasks_dir, project).map_err(|e| e.to_string())?;
     let mut statuses = Vec::new();
     for rule in file.automation.rules() {
         let action = rule.on.job_started.as_ref().or(rule.on.start.as_ref());

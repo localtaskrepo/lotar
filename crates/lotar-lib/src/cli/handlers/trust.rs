@@ -127,7 +127,8 @@ fn describe(tasks_dir: &Path) -> Vec<String> {
 
 /// (rule name, event, command) for every `run` in an automation file.
 fn run_commands(content: &str) -> Vec<(String, String, String)> {
-    let Ok(file) = serde_yaml_ng::from_str::<crate::automation::types::AutomationFile>(content) else {
+    // The rules that run: a rule lotar skips for an unknown key runs nothing (DEV-1165).
+    let Ok((file, _)) = crate::automation::persistence::parse_lenient(content) else {
         return vec![("?".to_string(), "?".to_string(), "(file does not parse)".to_string())];
     };
     let mut out = Vec::new();
