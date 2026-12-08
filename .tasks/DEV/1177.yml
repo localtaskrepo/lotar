@@ -1,11 +1,10 @@
 title: 'A failed session start doesn''t move jobs to the profile''s usage_fallback: 119 Antigravity start failures in 10 hours, and each review asks the owner'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:22:55.157166+00:00
-modified: 2026-12-08T23:21:40.347015+00:00
+modified: 2026-12-08T23:26:27.530487+00:00
 relationships:
   blocks:
   - DEV-1171
@@ -21,6 +20,7 @@ relationships:
   - DEV-1191
   - DEV-1188
   - DEV-1199
+  - DEV-1234
 comments:
 - date: 2026-12-08T12:00:32.823499+00:00
   author: claude
@@ -168,9 +168,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48178557344, on `ee1270b06b17` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-08T23:25:50.942545+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: e34a24df3b6746e4b18d6aea8e4ba6b62aa92fa6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28fb7c26cec942af162b0e81c570e8e42454d84a14495e40605dd8c1046a9e7e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A258578279f6480cb81856aff65ba8ecb71aa518d067e1fcff6a4928b723de033
+releases:
+- 27
 description: |-
   **Found** (standards STD-748): from 2026-12-08 00:03 to 10:10 UTC, 119 antigravity jobs (reviews and triage in standards, qis, gairola, staff and lotar) failed with "did not start its session within 300s". Over the same day only 6 antigravity jobs completed. The cause of the hang is DEV-1167 (a Gatekeeper dialog). Every profile involved has a `usage_fallback` to Codex or Claude, and Claude had capacity (claude and t3 jobs completed all night), yet no job moved to it:
   - A start failure doesn't count as the provider being unavailable. DEV-986 and DEV-1085 fall back only on a usage hold or full slots, so the queue kept routing reviews and triage to antigravity.
@@ -185,7 +197,6 @@ description: |-
 tags:
 - health
 - agent-jobs
-- live-pending
 custom_fields:
   finding: agent-start:no-fallback-after-failed-start
 history:
@@ -312,3 +323,30 @@ history:
   - field: tags
     old: health, agent-jobs
     new: health, agent-jobs, live-pending
+- at: 2026-12-08T23:25:49.575082+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-08T23:25:51.232127+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-08T23:25:52.347622+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agent-jobs, live-pending
+    new: health, agent-jobs
+- at: 2026-12-08T23:25:54.054687+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T23:26:27.530487+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

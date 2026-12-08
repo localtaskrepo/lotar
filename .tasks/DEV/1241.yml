@@ -1,17 +1,32 @@
 title: 'Load supervisor: pause the newest running job under sustained overload, resume it when the load falls'
-status: Todo
+status: Blocked
 priority: High
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T22:58:04.167950+00:00
-modified: 2026-12-08T22:58:05.993252+00:00
+modified: 2026-12-08T23:31:40.858267+00:00
 relationships:
+  depends_on:
+  - DEV-1233
   related:
   - DEV-1188
   - DEV-1195
   - DEV-1233
+comments:
+- date: 2026-12-08T23:31:33.417663+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1233: the load supervisor this ticket pauses against isn't on `main` yet.
+
+    - DEV-1233 (Merging) adds `crates/lotar-agent/src/services/load_supervisor.rs` and the allowance in `job_slots_for`; pausing is triggered by "allowance below the running jobs", so it builds on that code
+    - Commit `f4651ac7a` is on no branch here and `main` (`c4ddf4842`) has only `memory_gate.rs`; building now would duplicate or conflict with the merge
+    - No code changed; resumes in this thread once DEV-1233 is done
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d628a07c70f7e40af4382e86fb36b9693c80bc0598c1b390e6dfe6bba7395e8
 description: 'Split from DEV-1233 (part 2 of the owner''s supervisor design, 2026-12-08). DEV-1233 adapts how many jobs start (1-minute load, halve under overload, one more a minute); running jobs still go on when the load stays over the limit, as on 2026-12-08 when it stayed at 60-70 on 14 cores for hours before watchdogd restarted the Mac. Proposed: under sustained overload (allowance below the running jobs for some minutes) SIGSTOP the newest running job''s process tree, SIGCONT it once the load falls; the job log and lotar agent queue say it is paused and why. Must not trip the stall detectors (DEV-1195 session stall, DEV-1188 owner-death) or job timeouts while stopped, nor pause merge jobs holding the check lock. Done when a paused job resumes and finishes, with tests.'
+tags:
+- waits
 history:
 - at: 2026-12-08T22:58:05.516948+00:00
   actor: claude
@@ -23,3 +38,31 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T23:31:10.372841+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T23:31:14.787887+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d628a07c70f7e40af4382e86fb36b9693c80bc0598c1b390e6dfe6bba7395e8
+- at: 2026-12-08T23:31:32.711649+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1233"]}'
+- at: 2026-12-08T23:31:33.245907+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-08T23:31:40.858267+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

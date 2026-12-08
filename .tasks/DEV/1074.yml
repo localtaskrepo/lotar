@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-05T17:47:58.563314+00:00
-modified: 2026-12-08T22:04:53.235247+00:00
+modified: 2026-12-08T23:22:08.340496+00:00
 relationships:
   related:
   - DEV-1175
@@ -72,6 +72,27 @@ comments:
     - Reran: `npm ci` ok; `cargo nextest run -p lotar-lib --test integration dev1074` passed; `... dev1074 dev592 dev771 dev604 status queue worker` passed (138); `cargo nextest run -p lotar-agent agent_queue_service` passed (71); `rustfmt --check` on the changed files ok; `cargo clippy -p lotar-agent -p lotar-lib --all-targets` clean.
     - Minor, filed: [DEV-1239](https://lotar.pyxzl.net/task/DEV-1239). The error is written to every folder of a `serve` instance, so a folder whose own worker still runs also shows `stopped`.
     - Not a UI change; no stray files; worktree clean.
+- date: 2026-12-08T23:22:08.340496+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1074` onto `main` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-1074` is unchanged.
+
+    - Rebase onto `main` changed nothing (`f77c21fa1336`)
+    - Waited 68 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `f77c21fa1336`: https://github.com/localtaskrepo/lotar/actions/runs/48172483484
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48172483484'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48172483484'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48172483484'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a5616377818117074559846fe0fea918650e9ee788e0ffcabace535713e1aad
 description: |-

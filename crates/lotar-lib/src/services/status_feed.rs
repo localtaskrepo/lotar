@@ -129,6 +129,10 @@ fn queue(tasks_dir: &Path, ticket_url: &dyn Fn(&str) -> String) -> StatusQueue {
         return StatusQueue { count: 0, held: false, held_reason: None, entries: Vec::new() };
     };
     let mut reasons: Vec<String> = Vec::new();
+    // The last worker stopped on an error (DEV-1074).
+    if let Some(err) = AgentQueueService::worker_error(tasks_dir).filter(|_| !overview.pending.is_empty()) {
+        reasons.push(format!("the queue worker stopped: {err}"));
+    }
     if let Some(hold) = &overview.memory.hold {
         reasons.push(format!("waiting for memory or CPU: {}", hold.describe()));
     }

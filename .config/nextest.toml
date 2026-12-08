@@ -70,6 +70,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=agent_safety_test::git_required::done_cleanup_leaves_the_job_registry_free_while_git_removes_the_worktree)
 + test(=dev592_queue_resumes_after_restart_test::dev956_api_job_under_a_usage_hold_survives_serve_restart)
 + test(=dev592_queue_resumes_after_restart_test::dev956_held_api_job_can_be_cancelled_after_dispatch)
++ test(=dev592_queue_resumes_after_restart_test::dev1010_a_function_hold_holds_api_jobs_of_its_function_only)
 + test(/^dev592_queue_resumes_after_restart_test::dev959_.*_before_dispatch$/)
 + test(/^dev604_queue_pauses_test::/)
 + test(=dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge)

@@ -941,6 +941,12 @@ impl AgentQueueService {
         disk_hold: Option<&DiskHold>,
     ) -> (WorkerState, Option<String>) {
         let pauses = Self::pauses(tasks_dir);
+        // The last worker failed: one that runs again clears it (DEV-1074).
+        if !pending.is_empty()
+            && let Some(err) = Self::worker_error(tasks_dir)
+        {
+            return (WorkerState::Stopped, Some(format!("the queue worker stopped: {err}; fix that, then start one with `lotar agent queue resume`")));
+        }
         if !Self::is_worker_running(tasks_dir) {
             if pending.is_empty() {
                 return (WorkerState::Idle, held_in_memory(tasks_dir));
@@ -1376,6 +1382,11 @@ impl AgentQueueService {
         ended
     }
 
+    /// The error the last worker of `tasks_dir` stopped on, until a worker runs a round (DEV-1074).
+    pub fn worker_error(tasks_dir: &Path) -> Option<String> {
+        std::fs::read_to_string(worker_error_path(tasks_dir)).ok().map(|text| text.trim().to_string()).filter(|text| !text.is_empty())
+    }
+
     pub fn ensure_worker(tasks_dir: &Path) -> LoTaRResult<()> {
         if worker_slot_free(tasks_dir)? {
             let _ = spawn_worker(tasks_dir);
@@ -1415,10 +1426,6 @@ impl AgentQueueService {
         if login_path {
             complete_path_from_login_shell();
         }
-        // Entries a worker that died took: this worker starts them.
-        for (folder, _) in &held {
-            restore_taken(folder)?;
-        }
 
         // After an upgrade, take no new entries and hand the queue to a
         // worker from the new build at once (DEV-361, DEV-806): this one
@@ -1427,8 +1434,14 @@ impl AgentQueueService {
         let flag = Arc::clone(&upgraded);
         crate::utils::binary_watch::spawn_watcher(move || flag.store(true, Ordering::SeqCst));
         let mut handed_off = false;
-        let result = (|| {
+        // `Err`: the worker itself failed; `Some`: an entry ran out of tries.
+        let result = (|| -> LoTaRResult<Option<LoTaRError>> {
+            // Entries a worker that died took: this worker starts them.
+            for (folder, _) in &held {
+                restore_taken(folder)?;
+            }
             let mut exhausted_error = None;
+            let mut passed = false;
             loop {
                 let upgraded = upgraded.load(Ordering::SeqCst);
                 if upgraded && !handed_off {
@@ -1442,6 +1455,11 @@ impl AgentQueueService {
                     if let Some(err) = Self::worker_pass(folder, upgraded)? {
                         exhausted_error = Some(err);
                     }
+                }
+                // A worker that runs a round clears what the last one failed on (DEV-1074).
+                if !passed {
+                    passed = true;
+                    folders.iter().for_each(|folder| clear_worker_error(folder));
                 }
 
                 let stats = AgentJobService::queue_stats();
@@ -1462,8 +1480,12 @@ impl AgentQueueService {
                 thread::sleep(Duration::from_millis(WORKER_POLL_MS));
             }
 
-            exhausted_error.map_or(Ok(()), Err)
+            Ok(exhausted_error)
         })();
+        // Its stderr goes nowhere: the queue shows why it stopped (DEV-1074).
+        if let Err(err) = &result {
+            folders.iter().for_each(|folder| record_worker_error(folder, &err.to_string()));
+        }
         // Even a queue/config I/O failure must not kill dispatched job threads.
         loop {
             let stats = AgentJobService::queue_stats();
@@ -1483,11 +1505,17 @@ impl AgentQueueService {
         }
         // Also when the worker it handed the queue to did not start. An
         // unreadable queue may hold entries: the next worker tries it again
-        // after a wait, once (DEV-1186).
-        if starts_next_worker(&folders, retry_of_unreadable, UNREADABLE_QUEUE_BACKOFF) {
+        // after a wait, once (DEV-1186). Not after its own other failures: the
+        // next worker would fail alike, at once, again and again (DEV-1074);
+        // an enqueue or `agent queue resume` starts it.
+        let unreadable = folders.iter().any(|folder| pending_count(folder).is_err());
+        if (result.is_ok() || unreadable) && starts_next_worker(&folders, retry_of_unreadable, UNREADABLE_QUEUE_BACKOFF) {
             let _ = Self::ensure_worker(&folders[0]);
         }
-        result.map(|()| true)
+        match result? {
+            Some(err) => Err(err),
+            None => Ok(true),
+        }
     }
 
     /// One pass of the worker over a folder's queue: it starts the entries
@@ -1633,6 +1661,7 @@ fn entries_wait_for(
     // read once; a merge that starts before it takes the lock first.
     let mut merge_waits: Option<Option<String>> = None;
     let mut merge_first: Option<String> = taken.iter().find(|item| item.takes_check_lock(tasks_dir)).map(|item| item.ticket_id.clone());
+    let worker_failed = AgentQueueService::worker_error(tasks_dir);
     pending
         .iter()
         .map(|entry| {
@@ -1653,7 +1682,10 @@ fn entries_wait_for(
                 return with_skipped(pause.waits_for_scope(&scope));
             }
             if state != WorkerState::Active {
-                return "waiting for a queue worker; start one with `lotar agent queue resume`".to_string();
+                return match &worker_failed {
+                    Some(err) => format!("waiting for a queue worker, which stopped: {err}"),
+                    None => "waiting for a queue worker; start one with `lotar agent queue resume`".to_string(),
+                };
             }
             let disk = holds.disk.filter(|_| !entry.starts_as_merge_job(tasks_dir));
             let held = match (holds.memory, disk) {
@@ -2940,6 +2972,20 @@ pub(crate) fn queue_base_dir() -> PathBuf {
 fn queue_file_path(tasks_dir: &Path) -> PathBuf {
     let hash = queue_hash(&canonical_tasks_dir(tasks_dir));
     queue_dir().join(format!("queue-{hash}.json"))
+}
+
+/// Why the last worker of `tasks_dir` stopped, beside its lock (DEV-1074).
+fn worker_error_path(tasks_dir: &Path) -> PathBuf {
+    let hash = queue_hash(&canonical_tasks_dir(tasks_dir));
+    queue_dir().join(format!("worker-{hash}.error"))
+}
+
+fn record_worker_error(tasks_dir: &Path, error: &str) {
+    let _ = std::fs::write(worker_error_path(tasks_dir), error);
+}
+
+fn clear_worker_error(tasks_dir: &Path) {
+    let _ = std::fs::remove_file(worker_error_path(tasks_dir));
 }
 
 fn worker_lock_path(tasks_dir: &Path) -> Option<PathBuf> {

@@ -1,17 +1,19 @@
 title: 'A job whose lotar process exits while it waits for the check lock or CI fails instead of waiting again: 36 merges from 12-04 to 12-07'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:23:14.770016+00:00
-modified: 2026-12-08T10:23:16.204104+00:00
+modified: 2026-12-08T23:31:16.174237+00:00
 relationships:
   related:
   - standards:STD-748
   - DEV-593
   - DEV-1045
   - DEV-1129
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfdf52dfef28d535f9bbdca72b13144c8073f0faa3705512dc4d9602c6970259
 description: |-
   **Found** (standards STD-748): 36 jobs failed with "The lotar process running the job exited before the job ended, before it started the claude session." 28 of them failed at once on 2026-12-04 23:06 UTC, 6 on 12-06 (all at 19:57 UTC, when T3 Code and lotar restarted) and 2 on 12-07. The ones I read were merge jobs that hadn't reached an agent:
   - DEV-1045 (`job-20261206T121701.094Z-105`, lotar repo) had waited 7 hours in line for the machine's check lock (18th in line, then 7th, ...).
@@ -41,3 +43,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T23:31:11.786481+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T23:31:16.174237+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfdf52dfef28d535f9bbdca72b13144c8073f0faa3705512dc4d9602c6970259

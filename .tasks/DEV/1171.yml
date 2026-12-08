@@ -1,10 +1,11 @@
 title: 'Single instance, step 3b: the remaining CLI and MCP writes go through the running instance'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-08T08:05:28.518188+00:00
-modified: 2026-12-08T13:18:08.807323+00:00
+modified: 2026-12-08T23:30:57.464430+00:00
 relationships:
   depends_on:
   - DEV-1030
@@ -131,6 +132,7 @@ comments:
     - Rule: owner 2026-11-15, `docs/decisions/2026-11-15-inbox-triage.md` (infrastructure failed, not the work).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1cabca4eef51abbe10131e7af15815d255c3da6a79ed70568170cc5eda52bdd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49789743c499ed08bb9714ca55ba11ef9c1cdb719d8ab19b36be00766896265c
 description: |-
   DEV-1030 sends field and comment writes to a running `lotar serve` instance (`crates/lotar-lib/src/services/instance_writes.rs`, `X-Lotar-Actor` header, fallback to files when no instance answers within 500 ms). The other write commands still write the files themselves, so their rules run in the CLI or MCP process.
 
@@ -289,3 +291,19 @@ history:
   changes:
   - field: assignee
     old: '@fix'
+- at: 2026-12-08T23:26:03.720774+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-08T23:26:03.970041+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T23:30:57.464430+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49789743c499ed08bb9714ca55ba11ef9c1cdb719d8ab19b36be00766896265c

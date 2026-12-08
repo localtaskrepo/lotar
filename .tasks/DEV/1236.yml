@@ -1,11 +1,43 @@
 title: 'Disk gate cleanup leaves build_root folders of removed worktrees: 47 GB in staff''s STAF-83 and STAF-108'
-status: Todo
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T21:36:48.510454+00:00
-modified: 2026-12-08T21:36:49.665630+00:00
+modified: 2026-12-08T23:36:16.564345+00:00
+comments:
+- date: 2026-12-08T23:36:16.564345+00:00
+  author: claude
+  text: |-
+    Disk gate cleanup now deletes build root folders whose worktree is gone, before it trims idle builds.
+
+    - `disk_gate::clean` calls `sweep_build_roots` first (same rules as `lotar worktree prune`: a folder stays while a worktree is named after it, links `target` to it or is being added)
+    - `sweep_build_roots` now returns what it deleted; each shows in the cleanup log as `removed the build folder … of a removed worktree`
+    - New test `cleanup_deletes_build_root_folders_of_removed_worktrees`: a `git worktree remove`d worktree's folder goes, a live one's stays
+    - Sweeps the global config's `build_root` only (that's the gate's config), not per-project overrides
+  report:
+    commits:
+    - hash: '743435844'
+      what: disk gate cleanup sweeps build root folders of removed worktrees
+    checks:
+    - command: cargo nextest run -p lotar-agent disk_gate
+      result: passed
+    - command: cargo nextest run -p lotar-agent worktree
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/build_root|leftover|sweep/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: 'Review, then merge; after deploy, the ticket''s check: each folder in /Volumes/Builds/jobs/<repo> has a worktree'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc31fa9dc17ca93ee5f5ec594640e822a1f92e2b2b349ffedd92156c4a9ed699
 description: 'Found 2026-12-08 in local LOCA-1024 (disk:mac, third time today). /Volumes/Builds/jobs/staff/STAF-83 (28 GB, ticket Done, merged 12-07) and STAF-108 (19 GB, merged without an agent 12-08 11:10, its gate/ written 12:06) stayed after their worktrees were gone. git worktree list had no worktree of either name, and the agent/STAF-108 branch still exists. The removal path is unknown: neither the repo-health log nor lotar''s remove_worktree_dir, which sweeps, removed them. Likely a plain git worktree remove (skill worktrees step 6, a merge agent or a session). The disk gate''s clean (clean_below_gb 55) removes only idle job worktrees'' cargo profiles, so it never frees these, and repos.ts disk:mac keeps firing near 50 GB free. Check: for each folder in /Volumes/Builds/jobs/<repo>, a worktree of that name exists (git -C <repo> worktree list). Done: the disk gate''s cleanup also runs sweep_build_roots (or an equivalent) so a build folder without a worktree goes, with a test. The two folders were removed by hand in LOCA-1024.'
 tags:
 - health
@@ -17,3 +49,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-08T23:31:09.713543+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T23:31:14.518440+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc31fa9dc17ca93ee5f5ec594640e822a1f92e2b2b349ffedd92156c4a9ed699

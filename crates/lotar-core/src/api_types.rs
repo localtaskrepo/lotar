@@ -1478,7 +1478,7 @@ pub struct StatusRunningJob {
 pub struct StatusQueue {
     /// Number of entries.
     pub count: usize,
-    /// The queue starts no new job: memory is short, or the queue is paused.
+    /// The queue starts no new job: memory is short, the queue is paused, or the last queue worker stopped on an error.
     pub held: bool,
     /// Why it is held.
     #[serde(skip_serializing_if = "Option::is_none", default)]

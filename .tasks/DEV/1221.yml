@@ -1,15 +1,15 @@
 title: 'sprint add: a leading sprint number or #N is read as a task once a task has that number'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:36:36.365882+00:00
-modified: 2026-12-08T23:18:21.752935+00:00
+modified: 2026-12-08T23:28:25.798134+00:00
 relationships:
   related:
   - DEV-1155
   - DEV-1168
+  - DEV-1234
 comments:
 - date: 2026-12-08T16:07:01.332767+00:00
   author: claude
@@ -90,8 +90,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48182789567, on `cb3c4a607892` before a clean rebase'
+- date: 2026-12-08T23:26:38.233159+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 168d053992f769125a09ce84180a89a9538dc14c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d01ddbec9d7f07585d2dd339eaeb4e7580db6e3928cfb518ac3914bc604d3b9
+releases:
+- 27
 description: |-
   From the docs audit in standards STD-749.
 
@@ -114,8 +126,6 @@ description: |-
   - [ ] `--sprint <ref>` still wins over any positional token; a single positional token is always a task.
   - [ ] The "No active sprint" / "Multiple active sprints" errors suggest `--sprint <id>`.
   - [ ] Regression test: `sprint add '#1' 1` and `sprint add 1 2` with tasks 1..2 and sprint #1 not active attach to sprint #1; `docs/help/sprints.md` says which wins.
-tags:
-- live-pending
 history:
 - at: 2026-12-08T10:36:36.961965+00:00
   actor: claude
@@ -185,3 +195,30 @@ history:
   - field: tags
     old: review-start-retried
     new: live-pending
+- at: 2026-12-08T23:26:36.557850+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-08T23:26:38.710218+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-08T23:26:56.000492+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-08T23:27:39.702435+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T23:28:25.798134+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

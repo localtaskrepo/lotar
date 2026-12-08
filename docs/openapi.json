@@ -11314,7 +11314,7 @@
         "type": "object",
         "properties": {
           "count": {"type": "integer", "description": "Number of entries."},
-          "held": {"type": "boolean", "description": "The queue starts no new job: memory or disk space is short, or the queue is paused."},
+          "held": {"type": "boolean", "description": "The queue starts no new job: memory or disk space is short, the queue is paused, or the last queue worker stopped on an error."},
           "held_reason": {"type": ["string", "null"], "description": "Why it is held."},
           "entries": {"type": "array", "description": "Waiting entries in start order, as `lotar agent queue` lists them.", "items": {"$ref": "#/components/schemas/StatusQueueEntry"}}
         },

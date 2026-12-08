@@ -1,11 +1,10 @@
 title: Personal data in .tasks/DEV/997.yml
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T14:06:04.976299+00:00
-modified: 2026-12-08T23:18:01.900679+00:00
+modified: 2026-12-08T23:29:14.811237+00:00
 comments:
 - date: 2026-12-08T16:04:53.588527+00:00
   author: claude
@@ -63,6 +62,9 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48182406886, on `dae35dcd51bb` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-08T23:28:38.983964+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b1c64c025921f4f37ed18a2aed6111245c6abe0a8509d6e09c5978d8357364d
 description: |-
@@ -74,7 +76,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: privacy:.tasks/DEV/997.yml
 history:
@@ -133,3 +134,20 @@ history:
   - field: tags
     old: health, small-diff
     new: health, small-diff, live-pending
+- at: 2026-12-08T23:28:44.718800+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff
+- at: 2026-12-08T23:28:51.180549+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T23:29:14.811237+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

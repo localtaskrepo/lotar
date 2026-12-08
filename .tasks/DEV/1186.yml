@@ -1,11 +1,10 @@
 title: 'Agent queue file is rewritten in place: a cut write empties or corrupts the queue, and the worker then stops without a respawn'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:09.318008+00:00
-modified: 2026-12-08T22:45:24.769778+00:00
+modified: 2026-12-08T23:25:45.118702+00:00
 relationships:
   related:
   - DEV-1175
@@ -13,6 +12,7 @@ relationships:
   - DEV-361
   - DEV-1179
   - DEV-1240
+  - DEV-1234
 comments:
 - date: 2026-12-08T14:12:19.759270+00:00
   author: claude
@@ -122,9 +122,59 @@ comments:
     - Reran: `npm ci` (ok); `cargo nextest run -p lotar-agent agent_queue_service` (74 passed); `cargo nextest run -p lotar-lib --test integration -E 'test(a_held_back_job_is_dropped_when_its_ticket_is_closed) | test(dev592)'` (15 passed); `npm run lint` (passed). Worktree left clean.
     - Minor, filed: [DEV-1240](https://lotar.pyxzl.net/task/DEV-1240). Each worker pass, every 300 ms while entries wait, now does 2 full fsyncs plus a rename, also when nothing changed.
     - No UI changes, no stray files, no owner decision touched. The in-place decision is recorded in the ticket with its reason (DEV-361 lock).
+- date: 2026-12-08T23:22:03.905076+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1186` is in `main`.
+
+    - Rebased `agent/DEV-1186` onto `main` (`e99610899140`): `d932212f4324`
+    - Waited 27 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `d932212f4324`: https://github.com/localtaskrepo/lotar/actions/runs/48180123658
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1186` onto `main` (`e34a24df3b67`): `5b12bdb771d0`
+    - The CI run passed on `d932212f4324`, and the rebase onto `main` was clean: `5b12bdb771d0` landed without a new run
+    - Fast-forwarded `main` to `5b12bdb771d0`
+    - Amended the pending `.tasks` changes into the merged commit: `c4ddf484245b`
+    - Pushed 6 commits to `origin/main`
+  report:
+    commits:
+    - hash: 1ac8f0e7a
+      what: DEV-1188 A job's runner or a check-lock check keeps running when the lotar process that owns it dies or times out
+    - hash: 05d359c33
+      what: DEV-1199 Merge push hands off on any untracked file in the main checkout, and the unpushed commit then blocks every later merge's push
+    - hash: 31000bbd9
+      what: DEV-1227 Personal data in .tasks/DEV/997.yml
+    - hash: 168d05399
+      what: 'DEV-1221 sprint add: a leading sprint number or #N is read as a task once a task has that number'
+    - hash: e34a24df3
+      what: 'DEV-1177 A failed session start doesn''t move jobs to the profile''s usage_fallback: 119 Antigravity start failures in 10 hours, and each review asks the owner'
+    - hash: c4ddf4842
+      what: 'DEV-1186 Agent queue file is rewritten in place: a cut write empties or corrupts the queue, and the worker then stops without a respawn'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48180123658, on `d932212f4324` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48180123658, on `d932212f4324` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48180123658, on `d932212f4324` before a clean rebase'
+- date: 2026-12-08T23:25:30.207661+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: c4ddf484245b40ba191f113220fa0d2f356d8e43
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae630858f2508e36200510e3965aa36527cf83b3d4160e1b7fdd8257eb7b887e9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96fcd69d390aa97260eeca804ac8addd2556bf099e4a41acf02cdb035a945dc4
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: high. **Verified** (repro below).
 
@@ -278,3 +328,36 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-08T23:22:06.177214+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-08T23:25:28.273952+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-08T23:25:30.562776+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-08T23:25:32.254969+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-08T23:25:34.393010+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T23:25:45.118702+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

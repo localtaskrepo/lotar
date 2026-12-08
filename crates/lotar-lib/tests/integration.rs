@@ -87,6 +87,7 @@ mod dev1038_lifecycle_automation_events_test;
 mod dev1049_no_stray_project_config_test;
 mod dev1061_epic_progress_test;
 mod dev1063_cross_repo_epic_test;
+mod dev1074_worker_config_error_test;
 mod dev111_sprint_default_durations_test;
 mod dev1168_edit_keeps_assignee_test;
 mod dev1188_orphaned_processes_test;
