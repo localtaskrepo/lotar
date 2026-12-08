@@ -255,7 +255,9 @@ fn starts_one_at_a_time(agent: &str) -> bool {
     agent == harness_agent(AgentRunnerKind::Antigravity).unwrap_or_default()
 }
 
-/// The machine-wide lock of `agent`'s session starts, once `stop` hasn't asked to stop while it waited for it.
+/// The machine-wide lock of `agent`'s session starts, once `stop` hasn't asked to stop while it waited for it. The wait
+/// ends at [`session_start_limit`] too (DEV-1229): behind hung starts, each holding the lock up to the limit, a queued
+/// job stayed `starting` for hours and kept its provider slot.
 async fn start_turn(agent: &str, stop: &dyn Fn() -> bool) -> Result<Option<std::fs::File>, OpenSessionError> {
     use fs2::FileExt;
     if !starts_one_at_a_time(agent) {
@@ -266,12 +268,20 @@ async fn start_turn(agent: &str, stop: &dyn Fn() -> bool) -> Result<Option<std::
         .and_then(|()| std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(format!("session-start-{agent}.lock"))));
     // Without the lock file the start goes ahead unlocked: the start's own limit still applies.
     let Ok(file) = opened else { return Ok(None) };
+    let limit = session_start_limit();
+    let deadline = tokio::time::Instant::now() + limit;
     loop {
         if file.try_lock_exclusive().is_ok() {
             return Ok(Some(file));
         }
         if stop() {
             return Err(OpenSessionError::Stopped);
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return Err(OpenSessionError::Other(format!(
+                "the {agent} agent's earlier session starts held its start turn for over {}s (LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS); LoTaR stopped waiting for it",
+                limit.as_secs()
+            )));
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
@@ -698,6 +708,23 @@ mod tests {
         assert!(block_on(start_turn("claude", &|| true)).expect("claude").is_none(), "other agents don't wait");
         drop(first);
         assert!(block_on(start_turn(agy, &|| true)).expect("turn").is_some(), "the next start gets its turn");
+    }
+
+    /// DEV-1229: a job waiting behind hung Antigravity starts fails at the start limit instead of staying `starting`.
+    #[test]
+    fn waiting_for_an_antigravity_start_turn_ends_at_the_limit() {
+        let queue = tempfile::tempdir().expect("tempdir");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path());
+            std::env::set_var("LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS", "1");
+        }
+        let agy = harness_agent(AgentRunnerKind::Antigravity).expect("antigravity agent");
+        let _held = block_on(start_turn(agy, &|| false)).expect("turn").expect("lock");
+        let waited = std::time::Instant::now();
+        let queued = block_on_within(Duration::from_secs(10), start_turn(agy, &|| false)).expect("the wait for a turn ended");
+        assert!(matches!(&queued, Err(OpenSessionError::Other(msg)) if msg.contains("held its start turn for over 1s")), "{queued:?}");
+        assert!(waited.elapsed() < Duration::from_secs(5));
     }
 
     /// DEV-1046: a start that never answers ends at the limit, or when the job is cancelled.

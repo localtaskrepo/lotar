@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:17.013154+00:00
-modified: 2026-12-08T21:53:50.497627+00:00
+modified: 2026-12-08T22:07:36.179769+00:00
 relationships:
   related:
   - DEV-1174
@@ -102,6 +102,30 @@ comments:
     - Reran: `npm ci` ok, `cargo fmt --all --check` ok, `cargo clippy -p lotar-agent --all-targets --all-features -D warnings` clean, `cargo nextest run -p lotar-agent --lib` 489/489 passed. The full suites didn't run; the merge runs them.
     - Docs: the `agent-automation-tracker.md` row is correct. No UI change.
     - No new tickets filed.
+- date: 2026-12-08T22:07:34.177389+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1191` is in `main`.
+
+    - Rebase onto `main` changed nothing (`34cdc6cf70ca`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `34cdc6cf70ca`: https://github.com/localtaskrepo/lotar/actions/runs/48171346377
+    - Fast-forwarded `main` to `34cdc6cf70ca`
+    - Amended the pending `.tasks` changes into the merged commit: `aa0c851ad8ed`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: aa0c851ad
+      what: 'DEV-1191 Refactor 1: split agent_job_service.rs (13k lines) into modules, tests first, no behaviour change'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48171346377'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48171346377'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48171346377'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0382089922d899d05def086ae636497487e7277d2cdbc7460b3dc4b01ad32fc
 description: |-
@@ -122,6 +146,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-08T16:27:58.850077+00:00
   actor: claude
@@ -219,3 +244,9 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-08T22:07:36.179769+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending

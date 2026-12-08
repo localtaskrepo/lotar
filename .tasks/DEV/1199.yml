@@ -1,11 +1,11 @@
 title: Merge push hands off on any untracked file in the main checkout, and the unpushed commit then blocks every later merge's push
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix-retry'
+assignee: '@review-retry-after-claude'
 created: 2026-12-08T10:25:28.086498+00:00
-modified: 2026-12-08T22:06:56.984924+00:00
+modified: 2026-12-08T22:07:14.609799+00:00
 relationships:
   related:
   - DEV-1175
@@ -149,3 +149,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ea7ac47b0898fbf4defdd500e779a60013ecbfaed82a3eb389a76c7068fc1cb
+- at: 2026-12-08T22:07:14.609799+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry-after-claude'
