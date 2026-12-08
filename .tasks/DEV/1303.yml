@@ -1,11 +1,11 @@
 title: A folder the hub doesn't serve takes its agent profiles and gates from a named instance
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-10T10:40:33.846956+00:00
-modified: 2026-12-10T11:58:13.638179+00:00
+modified: 2026-12-10T13:34:14.555853+00:00
 relationships:
   blocks:
   - DEV-1309
@@ -451,6 +451,32 @@ comments:
       result: not_run
       reason: full suite runs at merge
     next: Merge with full checks. Preserve the hub_layer_root guard in the new load_own_and_shared_automation helper during rebase.
+- date: 2026-12-10T12:33:38.675090+00:00
+  author: claude
+  text: 'Stalled since 2026-12-10T11:58Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-10T13:34:09.684533+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review") at 2026-12-10T12:32Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab84ed05c868c12c989d747eaf0be58085bac8d316456d6fd5cc46b669bc11ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11b42a331e24cec5cb3f573b09968ae3f4e2f21c653c83c110a4053634a050fc
@@ -728,3 +754,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1310"]}'
+- at: 2026-12-10T12:33:35.936461+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-10T12:33:36.932004+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+- at: 2026-12-10T13:34:10.912578+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-10T13:34:14.555853+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox

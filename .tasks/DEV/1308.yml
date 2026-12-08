@@ -1,16 +1,16 @@
 title: Shared-rule allowlist explanation says disabled overrides apply
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-10T11:19:16.299547+00:00
-modified: 2026-12-10T12:08:07.083501+00:00
+modified: 2026-12-10T12:28:02.392257+00:00
 relationships:
   depends_on:
   - DEV-1305
   related:
   - DEV-797
+  - DEV-1275
 comments:
 - date: 2026-12-10T12:02:40.886108+00:00
   author: claude
@@ -138,15 +138,50 @@ comments:
       result: not_run
       reason: full merge suite
     next: Merge checks
+- date: 2026-12-10T12:19:28.487232+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1308` is in `main`.
+
+    - Rebase onto `main` changed nothing (`ace3bc565d83`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `ace3bc565d83`: https://github.com/localtaskrepo/lotar/actions/runs/48542449229
+    - Fast-forwarded `main` to `ace3bc565d83`
+    - Amended the pending `.tasks` changes into the merged commit: `b7ea79c64900`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b7ea79c64
+      what: DEV-1308 Shared-rule allowlist explanation says disabled overrides apply
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48542449229'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48542449229'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48542449229'
+- date: 2026-12-10T12:27:50.654109+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: b7ea79c649007be3339164400282139ff31e0a1e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ddda17282cded333c624fb208f71c5a1929a480d597e5514210b96e3269698f
+releases:
+- 28
 description: |-
   In DEV-1305, `shared_rules_note` at `crates/lotar-agent/src/services/automation_service.rs:428` says an allowlisted shared rule applies even if the project replaces it with an `enabled: false` rule. Reproduced on `46fac5d9c` with `shared: [Triage]` and a disabled local `Triage`: `automation simulate --ticket HUB-1 --event created` says “only these apply here: Triage” then “No automation rules matched”. The filter and override work correctly.
 
   Done when both CLI explanations describe the reported names as allowed before local overrides, or list what remains after overrides. Cover the disabled override and keep the source file path in the note.
 tags:
 - backend
-- review-returned
 history:
 - at: 2026-12-10T11:59:05.842505+00:00
   actor: automation
@@ -226,3 +261,36 @@ history:
   - field: tags
     old: backend, review-returned, review-passed
     new: backend, review-returned
+- at: 2026-12-10T12:19:29.777455+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, review-returned
+    new: backend, live-pending
+- at: 2026-12-10T12:27:47.046166+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T12:27:51.147057+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-10T12:27:53.989764+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend
+- at: 2026-12-10T12:27:57.181602+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T12:28:02.392257+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

@@ -1,11 +1,11 @@
 title: Antigravity review sessions don't start within 300s, again and again on 2026-12-07/08
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-08T02:57:17.896186+00:00
-modified: 2026-12-08T16:13:52.075745+00:00
+modified: 2026-12-10T14:46:40.777800+00:00
 relationships:
   related:
   - DEV-1046
@@ -16,6 +16,8 @@ relationships:
   - DEV-1177
   - DEV-1195
   - DEV-1229
+  - DEV-1188
+  - DEV-1221
 comments:
 - date: 2026-12-08T03:56:32.231564+00:00
   author: claude
@@ -79,8 +81,122 @@ comments:
     - key: no
       label: No, let the jobs wait
     recommended: hold
+- date: 2026-12-10T14:06:06.988359+00:00
+  author: triage
+  text: |-
+    Answer: self (I click Open on the dialog myself)
+
+    Already done: Ravi cleared the Gatekeeper dialog at about 10:20 PST on December 8, as recorded in DEV-1177 #3 and LOCA-967 #3. Antigravity then completed reviews on DEV-1188 and DEV-1221 (job-20261208T182211.897Z-52 and job-20261208T182848.920Z-56), meeting this ticket’s done criterion.
+  answer:
+    to: 2026-12-08T03:56:36.672053+00:00
+    choice:
+    - self
+    note: 'Already done: Ravi cleared the Gatekeeper dialog at about 10:20 PST on December 8, as recorded in DEV-1177 #3 and LOCA-967 #3. Antigravity then completed reviews on DEV-1188 and DEV-1221 (job-20261208T182211.897Z-52 and job-20261208T182848.920Z-56), meeting this ticket’s done criterion.'
+- date: 2026-12-10T14:06:12.001686+00:00
+  author: triage
+  text: The proposed hold expired on December 9 at 18:00 UTC. Antigravity reviews resumed on December 8 after the dialog cleared. DEV-1177 also shipped automatic fallback after a start timeout in LoTaR 0.16.13.
+  answer:
+    to: 2026-12-08T16:13:52.075745+00:00
+    note: The proposed hold expired on December 9 at 18:00 UTC. Antigravity reviews resumed on December 8 after the dialog cleared. DEV-1177 also shipped automatic fallback after a start timeout in LoTaR 0.16.13.
+- date: 2026-12-10T14:07:02.991135+00:00
+  author: claude
+  text: |-
+    Done: Antigravity reviews start again since the Gatekeeper dialog was cleared on 2026-12-08.
+
+    - Evidence: reviews on DEV-1188 and DEV-1221 completed (`job-20261208T182211.897Z-52`, `job-20261208T182848.920Z-56`); the hold expired unused.
+    - Fallback after a start timeout shipped in DEV-1177 (LoTaR 0.16.13).
+    - Branch keeps `1ba338445` (docs: Gatekeeper cause in `docs/help/agent.md`).
+- date: 2026-12-10T14:07:33.686320+00:00
+  author: automation
+  text: 'Automation couldn''t set status to Done, no assignee: DEV-1167''s work isn''t on main yet: merge it first. (automation rule ''Work on main first'')'
+- date: 2026-12-10T14:39:17.055309+00:00
+  author: claude
+  text: 'Stalled since 2026-12-10T14:07Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: light review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-10T14:41:32.984774+00:00
+  author: codex
+  text: |-
+    Review: blocking. Antigravity reviews resumed, but the help change conflicts with current main.
+
+    - `docs/help/agent.md:60` (main:61): `git merge-tree` reports a conflict in the startup-timeout paragraph. The branch still says timed-out processes may run until LoTaR exits. Main documents process cleanup, timeout while waiting for a start turn, and fallback after a start timeout. Keep main's paragraph and add the Gatekeeper note separately.
+    - In that note, qualify the terminal observation to the tested terminal with Developer Tools rights. Document clicking **Open** for the pending prompt. DEV-1167 #1 says removing quarantine left the existing prompt in place, and LOCA-967 covers prevention for local upgrades. Drop the generic `xattr` alternative from this incident guidance.
+    - Checked the ticket, related work and owner decision against the docs and main history. QIS-311's two 300s failures are in the original logs. LOCA-967 #3 records the owner's approval on Dec 8. Antigravity review jobs `job-20261208T182211.897Z-52` and `job-20261208T182848.920Z-56` both completed. DEV-1177's fallback commit `e34a24df3` is in `v0.16.13`.
+    - Worktree setup, Prettier, whitespace and the status-feed anchor checked. The original launchd probe and full suites were not rerun. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 1ba338445
+      what: document the macOS Gatekeeper startup symptom
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npx --no-install prettier --check docs/help/agent.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree a123ad04b0b66b242fbfca1b257bdd93da3028e7 main HEAD
+      result: failed
+      reason: conflict in docs/help/agent.md
+    - command: launchctl submit probe of agy acp initialize
+      result: not_run
+      reason: original pending prompt has been cleared; checked recorded jobs
+    - command: npm run lint, test:agent, smoke
+      result: not_run
+      reason: full suites reserved for merge; docs-only diff
+    next: Reapply the Gatekeeper note as a separate paragraph on current main and describe the observed recovery.
+- date: 2026-12-10T14:43:28.056742+00:00
+  author: claude
+  text: |-
+    Review findings fixed: main's timeout paragraph kept, Gatekeeper note added separately.
+
+    - Rebased on `main`; the "Its session never starts" bullet is main's text unchanged (process cleanup, start-turn timeout, fallback hold).
+    - New paragraph after the list in `docs/help/agent.md`: terminal observation limited to the tested terminal with Developer Tools rights; fix is clicking **Open** on the pending dialog; the `xattr` alternative is gone (removing the flag leaves the dialog waiting).
+    - Diff now 2 added lines; `small-diff` kept.
+  report:
+    commits:
+    - hash: 216100f2c
+      what: Gatekeeper note in docs/help/agent.md, rebased on main
+    checks:
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict
+    - command: npm run lint
+      result: not_run
+      reason: docs-only change
+    next: Review again
+- date: 2026-12-10T14:46:33.446242+00:00
+  author: codex
+  text: |-
+    Review: passed. Antigravity reviews resumed, and the help note merges cleanly.
+
+    - `216100f2c` adds only `docs/help/agent.md:66`. It tells readers to click **Open** on the pending Gatekeeper prompt and limits the terminal result to the tested terminal with Developer Tools rights. The startup-timeout bullet matches `main` at `b7ea79c64`.
+    - Checked ticket comments, related tickets, owner decisions and recent help history. Both QIS-311 logs show the 300s timeout. LOCA-967 #3 records the owner's approval on December 8. Afterward, DEV-1188 and DEV-1221 completed on Antigravity (`job-20261208T182211.897Z-52`, `job-20261208T182848.920Z-56`). DEV-1177's fallback is in `v0.16.13` (`e34a24df3`).
+    - Worktree setup, Prettier, whitespace, the status-feed anchor and the merge simulation passed. The original launchd probe and full checks were not rerun. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 216100f2c
+      what: reviewed Gatekeeper help note
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: node_modules/.bin/prettier --check docs/help/agent.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: launchctl submit probe
+      result: not_run
+      reason: original prompt cleared; verified recovery from job logs
+    - command: npm run lint, test:agent, smoke
+      result: not_run
+      reason: help-only diff; full checks run at merge
+    next: Merge through the normal review-passed workflow
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00984ec214af65d7e69ac1722e748a12055bec827bca2af3485450640eab8adf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cf1edfbf8840cd8ef69a472f5f28e9f3be8a0379e4b4315411f7e685d808ee8
 description: |-
   **Found:** on 2026-12-07/08, review jobs on antigravity failed with "the antigravity agent did not start its session within 300s". It happened twice in a row on QIS-311 (`lotar agent logs job-20261208T015653.195Z-8`, `job-20261208T023335.348Z-18`). The second one continued session `quarter-inch-studio-fc6886-QIS-311-review-after-claude`. The same text shows up on STAF-99, DEV-1158, DEV-1160 and INBOX-3008/3010/3011/3016. DEV-1046 (burst start hang) is Done, so this is either a different cause or it came back.
 
@@ -90,6 +206,7 @@ description: |-
 tags:
 - health
 - small-diff
+- review-returned
 custom_fields:
   finding: agent-start:antigravity-review
 history:
@@ -154,3 +271,86 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1229"]}'
+- at: 2026-12-10T14:06:08.115720+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1188","DEV-1221"]}'
+- at: 2026-12-10T14:06:15.750187+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-10T14:06:55.131857+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-10T14:06:56.945190+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cf1edfbf8840cd8ef69a472f5f28e9f3be8a0379e4b4315411f7e685d808ee8
+- at: 2026-12-10T14:39:09.326828+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-10T14:39:10.302364+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-light-after-claude'
+- at: 2026-12-10T14:41:40.441895+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-blocked
+- at: 2026-12-10T14:41:54.624119+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, small-diff, review-blocked
+    new: health, small-diff, review-returned
+- at: 2026-12-10T14:42:53.159609+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T14:43:56.529912+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-10T14:46:34.895904+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, small-diff, review-returned
+    new: health, small-diff, review-returned, review-passed
+- at: 2026-12-10T14:46:40.777800+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-returned, review-passed
+    new: health, small-diff, review-returned
