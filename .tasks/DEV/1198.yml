@@ -1,16 +1,16 @@
 title: 'Hosted jobs waiting for an answer: a second wait drops the first, a lost bridge is reused on resume, MCP children aren''t reaped'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:26.259794+00:00
-modified: 2026-12-09T06:25:12.558931+00:00
+modified: 2026-12-09T06:52:35.563516+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-983
   - DEV-1259
+  - DEV-1234
 comments:
 - date: 2026-12-09T05:43:55.280245+00:00
   author: claude
@@ -52,8 +52,44 @@ comments:
     - Didn't check that each test fails without its fix (that would mean editing the branch). From the code: without the fix, the reap test keeps 30 servers and the second-wait test gets no `thread.stop`.
     - Minor, filed: [DEV-1259](https://lotar.pyxzl.net/task/DEV-1259). The parked job's `on_lost` still sends `thread.stop` to the waiting thread when the bridge breaks during the wait; the fix comment names this as unchanged.
     - Not a finding: in the other-worktree branch, `same_thread` isn't checked. This can't happen in practice, since one thread has one worktree.
+- date: 2026-12-09T06:37:16.334113+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1198` is in `main`.
+
+    - Rebased `agent/DEV-1198` onto `main` (`bad3abae06dc`): `3fb01d8eea98`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `3fb01d8eea98`: https://github.com/localtaskrepo/lotar/actions/runs/48244042283
+    - Fast-forwarded `main` to `3fb01d8eea98`
+    - Amended the pending `.tasks` changes into the merged commit: `150ce1ebed40`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 150ce1ebe
+      what: 'DEV-1198 Hosted jobs waiting for an answer: a second wait drops the first, a lost bridge is reused on resume, MCP children aren''t reaped'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48244042283'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48244042283'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48244042283'
+- date: 2026-12-09T06:52:15.384109+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 150ce1ebed4053e4ecd8d4dec213b86b61e62cdb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95579641f1c40ccbbc6910efc28d6e6a6e9f6cb29e3b214e39bbb1742c4adf56
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: medium. Not verified by a run; whether two waits for one ticket happen in practice is not confirmed.
 
@@ -141,3 +177,36 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T06:37:18.945193+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-09T06:52:12.287670+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T06:52:15.949594+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T06:52:18.470063+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T06:52:20.907800+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T06:52:35.563516+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

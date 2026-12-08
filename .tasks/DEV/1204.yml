@@ -1,15 +1,16 @@
 title: Disk gate counts an unreadable quota as a quota and drops purgeable space (about 148 GB on this Mac)
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T10:25:37.079373+00:00
-modified: 2026-12-09T06:22:11.339594+00:00
+modified: 2026-12-09T06:42:43.857860+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1041
+  - DEV-1236
 comments:
 - date: 2026-12-08T16:05:07.148615+00:00
   author: claude
@@ -98,6 +99,29 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Review again, then merge
+- date: 2026-12-09T06:38:52.725330+00:00
+  author: claude
+  text: |-
+    Review: passed. `304a92a85` covers every Done-when item. Rebasing onto main hits a one-line conflict with DEV-1236.
+
+    - Read: the ticket and its comments, the diff (`disk_gate.rs`, `docs/help/agent.md`, 54+/40-), and the DEV-1041 quota behaviour it keeps.
+    - `choose` (`crates/lotar-agent/src/services/disk_gate.rs:494`):
+      - When the quota can't be read (`Err`), the gate uses the important-use figure. Its reason names the error: `...; quota unread: <err>`.
+      - A quota of 0 uses important use. A quota over 0 uses the smaller of important use and statvfs, as before.
+    - `quota_size` (`:552`):
+      - A `getattrlist` or `statfs` failure now returns an `Err` with the OS error.
+      - A reply too short to hold the quota field means the volume didn't report one. It now counts as quota 0.
+      - `has_quota` is removed and nothing else used it (checked with grep).
+    - New test `an_unreadable_quota_counts_as_none_and_names_its_error`. The old code counted an unreadable quota as a quota (`is_none_or`), so this case would have failed before the fix. The scope stops where Done-when says: no stuck mark and no deadline for `wait_for_mac_slot`.
+    - Reran: `cargo nextest run -p lotar-agent disk_gate` (12 passed), `cargo clippy -p lotar-agent --all-targets -- -D warnings` (clean), `rustfmt --check` and `prettier --check` (both clean). `npm ci` also ran without errors.
+    - Merge note: `git merge-tree main HEAD` conflicts at `disk_gate.rs:223`. DEV-1236 (`40d4722ee`) changed `removed` to `removed.extend(...)`, and this branch changed `cleanup_free_text(free, ...)` to `cleanup_free_text(&free, ...)`. Keep main's line and add the `&`. DEV-1236 adds no other uses of `Free`, so removing `Copy` breaks nothing there.
+    - No minor findings, no tickets filed.
+- date: 2026-12-09T06:42:43.857860+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1204` onto `main` conflicts in `crates/lotar-agent/src/services/disk_gate.rs`; lotar aborted the rebase, `agent/DEV-1204` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3799c505a270c67c4691e21cb638a9981eb848dfe18c1d5bddc0fbc046c8245
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace259e49add0865c6775cefa7ab1143cdcf13746c85be58b525c97955876919f
@@ -206,3 +230,26 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T06:38:53.789499+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1236"]}'
+- at: 2026-12-09T06:38:56.577890+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T06:39:11.137745+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

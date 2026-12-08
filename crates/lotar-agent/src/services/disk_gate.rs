@@ -221,7 +221,7 @@ pub fn clean(tasks_dir: &Path) {
     let running = running_branches(tasks_dir, &gate.branch_prefix);
     let idle = Duration::from_secs(gate.config.idle_hours.saturating_mul(3600));
     removed.extend(clean_idle_builds(root, &gate.branch_prefix, &running, idle, SystemTime::now(), || gate.free().is_ok_and(|free| free.bytes >= below)));
-    let free = gate.free().ok().map(|free| cleanup_free_text(free, &gate.config));
+    let free = gate.free().ok().map(|free| cleanup_free_text(&free, &gate.config));
     // Another process may have saved a reading meanwhile: keep it.
     let mut state = load(&path);
     state.last_cleanup = Some(Cleanup { at: now, removed, free });
@@ -253,7 +253,7 @@ fn decide(previous: &GateState, free: Option<Free>, now: Timestamp, config: &Age
         ..GateState::default()
     };
     match free {
-        Some(free) if free.bytes < floor => GateState { held_since: previous.held_since.or(Some(now)), reason: Some(free_text(free, config)), ..kept },
+        Some(free) if free.bytes < floor => GateState { held_since: previous.held_since.or(Some(now)), reason: Some(free_text(&free, config)), ..kept },
         _ => {
             let ended = previous.held_since.map(|since| EndedHold { reason: previous.reason.clone().unwrap_or_default(), since, until: now });
             GateState { last_hold: ended.or(kept.last_hold.clone()), ..kept }
@@ -263,12 +263,12 @@ fn decide(previous: &GateState, free: Option<Free>, now: Timestamp, config: &Age
 
 /// `12.3 GB free (statvfs), floor 30 GB`, and `, cleanup under 55 GB` when
 /// that is over the floor.
-fn cleanup_free_text(free: Free, config: &AgentDiskGateConfig) -> String {
+fn cleanup_free_text(free: &Free, config: &AgentDiskGateConfig) -> String {
     let cleanup = if config.clean_below_gb > config.min_free_gb { format!(", cleanup under {} GB", config.clean_below_gb) } else { String::new() };
     format!("{:.1} GB free ({}), floor {} GB{cleanup}", free.bytes as f64 / GIB, free.reading, config.min_free_gb)
 }
 
-fn free_text(free: Free, config: &AgentDiskGateConfig) -> String {
+fn free_text(free: &Free, config: &AgentDiskGateConfig) -> String {
     format!("{:.1} GB free on the job worktrees' disk ({}), under the floor of {} GB", free.bytes as f64 / GIB, free.reading, config.min_free_gb)
 }
 
@@ -464,10 +464,10 @@ fn last_work(worktree: &Path, target: &Path, profiles: &[String]) -> SystemTime 
 }
 
 /// A free space reading and which reading it is, for the hold message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Free {
     bytes: u64,
-    reading: &'static str,
+    reading: String,
 }
 
 /// On macOS the space available for important use, which counts purgeable
@@ -475,12 +475,13 @@ struct Free {
 /// when space runs short (DEV-937); statvfs's available space elsewhere, or
 /// when macOS gives no such reading. On a volume with a quota, important use
 /// reports its APFS container's free space, so there the reading is at most
-/// statvfs's, which counts the quota (DEV-1041). `LOTAR_DISK_FREE_GB` replaces the
+/// statvfs's, which counts the quota (DEV-1041); a quota that can't be read
+/// counts as none, as most volumes have none (DEV-1204). `LOTAR_DISK_FREE_GB` replaces the
 /// reading, for tests: free GB, as `12.5`.
 fn read_free(volume: &Path) -> Result<Free, String> {
     if let Ok(fake) = std::env::var("LOTAR_DISK_FREE_GB") {
         let gb = fake.trim().parse::<f64>().ok().filter(|gb| *gb >= 0.0).ok_or_else(|| format!("LOTAR_DISK_FREE_GB: bad value '{fake}'"))?;
-        return Ok(Free { bytes: (gb * GIB) as u64, reading: "LOTAR_DISK_FREE_GB" });
+        return Ok(Free { bytes: (gb * GIB) as u64, reading: "LOTAR_DISK_FREE_GB".to_string() });
     }
     read_volume(volume)
 }
@@ -491,22 +492,24 @@ fn read_volume(volume: &Path) -> Result<Free, String> {
     let statvfs = fs2::available_space(existing).map_err(|err| format!("free space of {}: {err}", existing.display()))?;
     #[cfg(target_os = "macos")]
     if let Some(important) = important_usage::available(existing) {
-        return Ok(choose(important, statvfs, important_usage::has_quota(existing)));
+        return Ok(choose(important, statvfs, important_usage::quota_size(existing)));
     }
-    Ok(Free { bytes: statvfs, reading: "statvfs" })
+    Ok(Free { bytes: statvfs, reading: "statvfs".to_string() })
 }
 
 const IMPORTANT_USAGE: &str = "available for important use, purgeable included";
 
 /// The important-use reading, but never more than statvfs's on a volume with
-/// a quota: there important use counts the container's free space, not what
-/// the quota leaves.
+/// a quota (`quota` over 0): there important use counts the container's free
+/// space, not what the quota leaves. A quota that can't be read (`Err`)
+/// counts as none and its error goes into the reading's text: capping at
+/// statvfs then dropped the purgeable space, about 148 GB (DEV-1204).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only macOS reads the important-use figure"))]
-fn choose(important: u64, statvfs: u64, quota: bool) -> Free {
-    if quota && statvfs < important {
-        Free { bytes: statvfs, reading: "statvfs, the volume's quota" }
-    } else {
-        Free { bytes: important, reading: IMPORTANT_USAGE }
+fn choose(important: u64, statvfs: u64, quota: Result<i64, String>) -> Free {
+    match quota {
+        Ok(size) if size > 0 && statvfs < important => Free { bytes: statvfs, reading: "statvfs, the volume's quota".to_string() },
+        Ok(_) => Free { bytes: important, reading: IMPORTANT_USAGE.to_string() },
+        Err(err) => Free { bytes: important, reading: format!("{IMPORTANT_USAGE}; quota unread: {err}") },
     }
 }
 
@@ -557,26 +560,22 @@ mod important_usage {
         }
     }
 
-    /// Whether the APFS volume holding `dir` has a quota
-    /// (`ATTR_VOL_QUOTA_SIZE`); `true` when that can't be read, so the
-    /// reading stays at most statvfs's.
-    pub fn has_quota(dir: &Path) -> bool {
-        quota_size(dir).is_none_or(|size| size > 0)
-    }
-
-    pub(super) fn quota_size(dir: &Path) -> Option<i64> {
+    /// The quota of the APFS volume holding `dir` (`ATTR_VOL_QUOTA_SIZE`),
+    /// 0 without one, also when the volume doesn't report the attribute;
+    /// the error when `statfs` or `getattrlist` fails.
+    pub(super) fn quota_size(dir: &Path) -> Result<i64, String> {
         #[repr(C, packed(4))]
         struct Reply {
             length: u32,
             quota: libc::off_t,
         }
-        let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+        let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).map_err(|err| err.to_string())?;
         // SAFETY: `fs` and `reply` are written by the kernel within the sizes
         // passed; the mount point is NUL-terminated by statfs.
         unsafe {
             let mut fs: libc::statfs = std::mem::zeroed();
             if libc::statfs(path.as_ptr(), &raw mut fs) != 0 {
-                return None;
+                return Err(format!("statfs: {}", std::io::Error::last_os_error()));
             }
             let mut request = libc::attrlist {
                 bitmapcount: libc::ATTR_BIT_MAP_COUNT,
@@ -589,10 +588,14 @@ mod important_usage {
             };
             let mut reply: Reply = std::mem::zeroed();
             let read = libc::getattrlist(fs.f_mntonname.as_ptr(), (&raw mut request).cast(), (&raw mut reply).cast(), std::mem::size_of::<Reply>(), 0);
-            if read != 0 || (reply.length as usize) < std::mem::size_of::<Reply>() {
-                return None;
+            if read != 0 {
+                return Err(format!("getattrlist: {}", std::io::Error::last_os_error()));
             }
-            Some(reply.quota)
+            // A volume without the attribute leaves it out of the reply.
+            if (reply.length as usize) < std::mem::size_of::<Reply>() {
+                return Ok(0);
+            }
+            Ok(reply.quota)
         }
     }
 }
@@ -633,7 +636,7 @@ mod tests {
     }
 
     fn gb(value: f64) -> Option<Free> {
-        Some(Free { bytes: (value * GIB) as u64, reading: "statvfs" })
+        Some(Free { bytes: (value * GIB) as u64, reading: "statvfs".to_string() })
     }
 
     #[test]
@@ -706,18 +709,29 @@ mod tests {
     #[test]
     fn on_a_quota_volume_the_reading_is_at_most_statvfs() {
         let gib = 1u64 << 30;
-        let quota = choose(182 * gib, 2 * gib, true);
-        assert_eq!((quota.bytes, quota.reading), (2 * gib, "statvfs, the volume's quota"));
-        let snapshots = choose(182 * gib, 2 * gib, false);
-        assert_eq!((snapshots.bytes, snapshots.reading), (182 * gib, IMPORTANT_USAGE));
-        let tighter = choose(20 * gib, 25 * gib, true);
-        assert_eq!((tighter.bytes, tighter.reading), (20 * gib, IMPORTANT_USAGE));
+        let quota = choose(182 * gib, 2 * gib, Ok(100 << 30));
+        assert_eq!((quota.bytes, quota.reading.as_str()), (2 * gib, "statvfs, the volume's quota"));
+        let snapshots = choose(182 * gib, 2 * gib, Ok(0));
+        assert_eq!((snapshots.bytes, snapshots.reading.as_str()), (182 * gib, IMPORTANT_USAGE));
+        let tighter = choose(20 * gib, 25 * gib, Ok(100 << 30));
+        assert_eq!((tighter.bytes, tighter.reading.as_str()), (20 * gib, IMPORTANT_USAGE));
+    }
+
+    /// DEV-1204: a quota that can't be read keeps the purgeable space and
+    /// says why in the reason, not "the volume's quota".
+    #[test]
+    fn an_unreadable_quota_counts_as_none_and_names_its_error() {
+        let gib = 1u64 << 30;
+        let free = choose(231 * gib, 84 * gib, Err("getattrlist: Operation not permitted (os error 1)".to_string()));
+        assert_eq!(free.bytes, 231 * gib);
+        assert_eq!(free.reading, format!("{IMPORTANT_USAGE}; quota unread: getattrlist: Operation not permitted (os error 1)"));
+        assert!(hold_of(&decide(&GateState::default(), Some(free), at(0), &AgentDiskGateConfig::default())).is_none());
     }
 
     #[cfg(target_os = "macos")]
     #[test]
     fn the_boot_volume_has_no_quota() {
-        assert_eq!(important_usage::quota_size(Path::new("/")), Some(0));
+        assert_eq!(important_usage::quota_size(Path::new("/")), Ok(0));
     }
 
     #[test]

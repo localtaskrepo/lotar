@@ -3,14 +3,15 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-08T06:53:34.330359+00:00
-modified: 2026-12-09T06:24:38.658456+00:00
+modified: 2026-12-09T06:42:56.380048+00:00
 relationships:
   related:
   - DEV-1168
   - DEV-1145
   - DEV-883
+  - DEV-265
 comments:
 - date: 2026-12-08T07:05:58.464773+00:00
   author: claude
@@ -102,12 +103,32 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review on another model, then merge
+- date: 2026-12-09T06:42:47.747660+00:00
+  author: claude
+  text: |-
+    Review: blocking. Status edits now fail in a sandbox that denies `~/.lotar`. The commit, its test and its doc don't mention it, and the doc says the opposite.
+
+    What I read and reran:
+    - `cdfae919d` (3 files, +45/−10), comments #1 and #4, and callers of `load_config_file`/`load_home_config`. It merges cleanly onto main `150ce1ebe`. `npm ci` passed.
+    - `cargo nextest run --cargo-profile dev -E 'test(/config|home/)'`: 380 passed.
+    - I simulated the sandbox: `HOME` was a scratch folder set to `chmod 000`, so the stat of `.lotar` is denied and the old `exists()` returned false. I ran the branch build against the installed one.
+
+    Findings (blocking):
+    1. **Writes now fail without a word in the docs or tests.** `crates/lotar-core/src/config/persistence.rs:179` now returns `IoError` instead of `FileNotFound`. `config_for_project_strict` (`crates/lotar-core/src/config/resolution.rs:504-506`) and `restore_config` (`crates/lotar-tasks/src/services/task_service.rs:2209`) turn that into an error.
+       - Branch: `lotar status TST-1 InProgress` → `❌ … Parse Error: Invalid home config (~/.lotar): IO Error: Failed to read config: Permission denied`.
+       - Installed build: `✅ status changed`. `add` and `comment` still succeed on the branch.
+       - `docs/help/config.md:230` says such a config "is skipped with the same warning", which isn't true for edits.
+       - Fix: decide and document it. Failing writes closed fits DEV-265 and avoids the `@triage` rewrite. Then document it in `docs/help/config.md`, word the error as "can't read" rather than "Parse Error", and test a write such as `status` in `test_unreadable_home_config_warns_on_every_load`. Or keep writes working: treat `IoError` like `FileNotFound` in the strict checks.
+    2. **The warning's hint points to a check that passes.** `persistence.rs:74` says "Run lotar config validate", but `crates/lotar-lib/src/cli/handlers/config/validate.rs:44` only reports `ParseError`, so validate passes for an unreadable home config. Fix: make validate report `IoError` too, or give a hint for this case ("rerun outside the sandbox", as the doc says).
+
+    Not blocking: the ticket's own check ("in a job, `lotar config show` lists the home profiles") only holds once HARN-64 fixes the sandbox. The branch makes the failure visible, which is fair for "Done".
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b665d9267ef6362e745a17bc432eb07efbd67e22fce9c9d0d71c0cb7d601f9
 description: 'Found (DEV-1168 review, 2026-12-08): from 03:57Z, lotar run by job agents (triage edits on INBOX tickets) normalized ''@triage'' to ''triage'', which only happens when the home config''s agent profiles aren''t loaded (reproduced with LOTAR_IGNORE_HOME_CONFIG=1). DEV-1168 stops edits from rewriting an untouched assignee, but the cause is unknown: profile-dependent CLI behavior in jobs (assigning or reading ''@profile'' values, the DTO projection) still differs from the shell. Check: in a job, lotar config show lists the home config''s agent profiles. Done: the cause is found and fixed, or documented as intended, with a test if code changes.'
 tags:
 - health
+- review-returned
 custom_fields:
   finding: review:DEV-1168-home-config
 history:
@@ -190,3 +211,23 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T06:42:48.551420+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-265"]}'
+- at: 2026-12-09T06:42:49.609569+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-09T06:42:56.380048+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned

@@ -1,11 +1,11 @@
 title: 'Two served-folder registries: services::instance (DEV-1145) beside config::instance (DEV-1031)'
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T01:58:40.736747+00:00
-modified: 2026-12-08T18:49:35.155240+00:00
+modified: 2026-12-09T06:45:40.306812+00:00
 relationships:
   depends_on:
   - DEV-1145
@@ -13,6 +13,7 @@ relationships:
   - DEV-1145
   - DEV-1031
   - DEV-1096
+  - DEV-1030
 comments:
 - date: 2026-12-08T02:20:36.229638+00:00
   author: claude
@@ -157,10 +158,35 @@ comments:
     choice:
     - fix
     note: 'Owner 2026-12-08 in the chief of staff''s chat, asked whether to send the failed reviews back with fix: "Yes go ahead and send them back". Reviews failed while Antigravity couldn''t start (Gatekeeper dialog after the Homebrew upgrade, STD-748); he cleared the dialog at about 10:20 PST.'
+- date: 2026-12-09T06:45:24.652212+00:00
+  author: claude
+  text: |-
+    Rebased onto main again, with conflicts resolved. The fix is unchanged and ready for review.
+
+    - Answer #8 (fix) also covers the second failed review (#6).
+    - Main had moved on to `150ce1ebe`. DEV-1030 (`28e932742`) changed `services/instance.rs` and moved the `set_served` call in `serve_handler.rs`, so the rebase hit conflicts.
+    - How they were resolved: main's code is kept (the address in `record_instance`), and the `set_served` call at its new place is dropped. The module doc now also covers the address, which the CLI and MCP use.
+    - New commit `1105e9fc4`, signed. Diff vs main: 4 files, +36/-30. `grep -rn set_served crates` finds nothing.
+    - The job's build dir `/Volumes/Builds/jobs/lotar/DEV-1164` (the `target` link) had been cleaned up, so I recreated it.
+  report:
+    commits:
+    - hash: 1105e9fc4
+      what: one served-folder list in config::instance, rebased onto main 150ce1ebe
+    checks:
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: cargo nextest run (other_served, instance, hub unblock, instance worker tests)
+      result: passed
+      reason: 34 tests
+    - command: npm run lint, test:agent, smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c7974a5112170f09bbad63f3571f6ad11de7a14d851d2172ea91098859f854b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fe5a68685ed8b4e6cba5b184f3b386cd68fe3c225dcc7e1846d5afbb7d782f7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae69d83d5c3a0a36e3791e806b15b2ff3027f84540b3e12961bdf1bd5ac831f95
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62b17294061dcae4b786722854143dc28a97b01d0c6044ed1de2f97eba957e7c
 description: |-
   Found in the DEV-1145 review.
 
@@ -313,3 +339,28 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T06:42:45.687900+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T06:42:48.282230+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62b17294061dcae4b786722854143dc28a97b01d0c6044ed1de2f97eba957e7c
+- at: 2026-12-09T06:45:25.177222+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1030"]}'
+- at: 2026-12-09T06:45:40.306812+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
