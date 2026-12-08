@@ -5,13 +5,14 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T01:58:40.736747+00:00
-modified: 2026-12-08T05:28:23.699602+00:00
+modified: 2026-12-08T06:22:47.115930+00:00
 relationships:
   depends_on:
   - DEV-1145
   related:
   - DEV-1145
   - DEV-1031
+  - DEV-1096
 comments:
 - date: 2026-12-08T02:20:36.229638+00:00
   author: claude
@@ -73,9 +74,82 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-08T05:32:59.935433+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): review job-20261208T051004.943Z-64 failed only because the antigravity session didn't start within 300s; the work itself wasn't reviewed.
+  answer:
+    to: 2026-12-08T05:28:23.699602+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): review job-20261208T051004.943Z-64 failed only because the antigravity session didn''t start within 300s; the work itself wasn''t reviewed.'
+- date: 2026-12-08T05:45:04.283965+00:00
+  author: claude
+  text: |-
+    Branch checked and rebased onto main; the fix is unchanged and ready for review again.
+
+    - The failed review (antigravity didn't start) didn't look at the work. Nothing in the fix changed.
+    - Branch held a stale copy of DEV-1096 (`ebe65fd93`). Main rewrote it as `02ec75625`, with the same code and only `.tasks` differing. Rebased with `git rebase --onto main ebe65fd93`: fix commit `328a302ef` is now `1a052ce93`, signed.
+    - Diff vs main: 4 files, +34/-29 (`automation_service.rs`, `services/instance.rs`, `config/instance.rs`, `serve_handler.rs`). No `set_served`/`SERVED` left: `grep -rn set_served crates`.
+  report:
+    commits:
+    - hash: 1a052ce93
+      what: one served-folder list in config::instance; services::instance keeps the on-disk record
+    checks:
+    - command: cargo nextest run -p lotar-core config::instance
+      result: passed
+      reason: 8 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E served/hub_fires_unblocked/the_instance_worker
+      result: passed
+      reason: 25 tests
+    - command: cargo clippy -p lotar-core -p lotar-agent -p lotar-lib --all-targets -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check on changed files
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: merge runs the full suites (DEV-797)
+    next: Review, then merge
+- date: 2026-12-08T06:18:55.275630+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T060906.553Z-69 failed (lotar agent logs job-20261208T060906.553Z-69), so the work on branch agent/DEV-1164 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-08T06:22:47.115930+00:00
+  author: claude
+  text: |-
+    No change: the branch is ready. The answer that started this job is for the first failed review (#4); the second one (#6) is still open.
+
+    - Branch `agent/DEV-1164` = `1a052ce93` on top of main `e87fb6346`. It needs no rebase, and its checks passed in #5.
+    - Review job `job-20261208T060906.553Z-69` failed the same way as `-64`: the antigravity session `lotar-95e687-DEV-1164-review-after-claude` didn't start within 300s (`lotar agent logs job-20261208T060906.553Z-69`). The inbox has this as INBOX-3045 (recurred).
+    - Another "fix" answer would likely send it to the same antigravity reviewer and fail again. "self" (you merge it) avoids that.
+    - I left the status HelpNeeded and the assignee mallox, so #6 waits for your answer.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c7974a5112170f09bbad63f3571f6ad11de7a14d851d2172ea91098859f854b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fe5a68685ed8b4e6cba5b184f3b386cd68fe3c225dcc7e1846d5afbb7d782f7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae69d83d5c3a0a36e3791e806b15b2ff3027f84540b3e12961bdf1bd5ac831f95
 description: |-
   Found in the DEV-1145 review.
 
@@ -86,6 +160,7 @@ description: |-
   Fix: keep the in-process list in `config::instance` only; `services::instance` keeps the on-disk `instance-<hash>.json` record for other processes.
 tags:
 - backend
+- retry-fix
 history:
 - at: 2026-12-08T01:59:25.969130+00:00
   actor: claude
@@ -166,3 +241,58 @@ history:
   - field: tags
     old: backend, review-start-retried
     new: backend
+- at: 2026-12-08T05:32:59.935512+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-08T05:35:35.698121+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: backend
+    new: backend, retry-fix
+- at: 2026-12-08T05:36:35.360135+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-08T05:37:33.787877+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae69d83d5c3a0a36e3791e806b15b2ff3027f84540b3e12961bdf1bd5ac831f95
+- at: 2026-12-08T05:45:04.503168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1096"]}'
+- at: 2026-12-08T05:45:53.095775+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T06:08:07.675758+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, retry-fix
+    new: backend, retry-fix, review-start-retried
+- at: 2026-12-08T06:18:20.270904+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: backend, retry-fix, review-start-retried
+    new: backend, retry-fix

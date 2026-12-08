@@ -1,0 +1,40 @@
+title: Job agents' lotar ran without the home config's agent profiles from 2026-12-08 03:57Z
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-08T06:53:34.330359+00:00
+modified: 2026-12-08T06:56:42.656608+00:00
+relationships:
+  related:
+  - DEV-1168
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
+description: 'Found (DEV-1168 review, 2026-12-08): from 03:57Z, lotar run by job agents (triage edits on INBOX tickets) normalized ''@triage'' to ''triage'', which only happens when the home config''s agent profiles aren''t loaded (reproduced with LOTAR_IGNORE_HOME_CONFIG=1). DEV-1168 stops edits from rewriting an untouched assignee, but the cause is unknown: profile-dependent CLI behavior in jobs (assigning or reading ''@profile'' values, the DTO projection) still differs from the shell. Check: in a job, lotar config show lists the home config''s agent profiles. Done: the cause is found and fixed, or documented as intended, with a test if code changes.'
+tags:
+- health
+custom_fields:
+  finding: review:DEV-1168-home-config
+history:
+- at: 2026-12-08T06:53:38.602709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1168"]}'
+- at: 2026-12-08T06:53:42.087746+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-08T06:56:13.768755+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-08T06:56:42.656608+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6

@@ -1575,6 +1575,12 @@ impl TaskService {
             t.reporter.clone_from(&existing.reporter);
             effective_existing.reporter.clone_from(&existing.reporter);
         }
+        // Nor the untouched assignee: a config that doesn't list the agent
+        // profile would save '@triage' as 'triage' (DEV-1168).
+        if !explicit_assignee && existing.assignee.is_some() {
+            t.assignee.clone_from(&existing.assignee);
+            effective_existing.assignee.clone_from(&existing.assignee);
+        }
 
         let (config, config_yaml) = Self::plan_auto_populate_members(&storage.root_path, &derived, &t, config)?;
         Self::enforce_membership(&t, &config, &derived)?;

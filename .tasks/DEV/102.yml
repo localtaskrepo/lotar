@@ -5,7 +5,10 @@ type: Bug
 reporter: mallox
 assignee: mallox
 created: 2026-10-10T00:38:53.062033+00:00
-modified: 2026-10-12T22:32:55.287523+00:00
+modified: 2026-12-08T06:55:03.999515+00:00
+relationships:
+  related:
+  - DEV-1168
 comments:
 - date: 2026-10-12T00:58:56.787267+00:00
   text: 'Sprint metadata no-op boundary (worker: sprint scope): Plan — (1) Add tri-state SprintMetadataPatch + locked SprintService::update_with_patch that loads the sprint fresh under the sprints lock (with_storage_lock + journal guard preserved), applies the patch in-lock, and compares canonicalized candidate vs canonicalized baseline; equal => no write, no modified bump, original bytes/mtime preserved. (2) SprintService::update (whole snapshot) gets the same effective-change guard so identical snapshots no longer rewrite/stamp; stage_update skips staging identical snapshots (callers already stage only touched sprints; semantics otherwise unchanged). (3) REST /api/sprints/update, MCP sprint_update, CLI sprint update build the typed patch outside the lock and apply it in-lock via update_with_patch — no more stale full-snapshot merges overwriting membership. Tri-state clear, validation, refusal, 404/-32004 contracts preserved. Warnings: pre-canonicalize baseline silently so only patch-introduced conflicts warn (matches current get+update flow). No SSE/automation emitters exist on sprint mutation paths — verified, none to suppress. Tests: tests/dev102_sprint_noop_test.rs covering service no-op bytes/mtime/modified/members, legacy order not canonicalized on no-op but canonical on real update, tri-state clears, 404, metadata-vs-assignment both orders + threaded barrier race, REST/MCP/CLI no-op + real-change counter-cases. Gates: focused nextest --retries 0, fmt, clippy.'
@@ -70,3 +73,8 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-08T06:55:03.999515+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1168"]}'

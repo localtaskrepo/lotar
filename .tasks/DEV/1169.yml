@@ -1,11 +1,11 @@
 title: 'check-lock.test.mjs: the DEV-1161 limit tests await the fake check''s exit without a bound, so a run that misses its limit hangs instead of failing'
-status: Blocked
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T05:07:00.142605+00:00
-modified: 2026-12-08T05:12:59.863640+00:00
+modified: 2026-12-08T06:58:19.116595+00:00
 relationships:
   depends_on:
   - DEV-1161
@@ -19,8 +19,61 @@ comments:
 
     - `main` (`02ec75625`) has no "a check past LOTAR_CHECK_LOCK_MAX" or "a stalled holder" test in `scripts/tests/check-lock.test.mjs`; they come with DEV-1161 (`5962fef5e`, status Merging).
     - Plan once it lands: a `timeout` on both tests, a bounded `maxWaitMs` for the waiter, a stall threshold well above the watcher's `ps` cost, and `timeout-minutes` on the CI step `Run check-lock unit tests`.
+- date: 2026-12-08T06:31:35.030756+00:00
+  author: claude
+  text: |-
+    Both DEV-1161 limit tests now fail within a bound instead of hanging, and the stall test's threshold sits well above the watcher's own cost.
+
+    - Likely cause of the 57-minute hang, measured at load avg 28: at `sampleMs: 500` the watcher's `ps` calls cost 19-29 ms of CPU per 4 s, against the stall threshold of 40 ms (`stallMs` 4000 / 100). Above it the holder never counts as stalled, and the waiter waited its default 90 min.
+    - At `sampleMs: 2000` they cost 5-10 ms per 4 s, so the test now uses `stallMs: 8000, sampleMs: 2000` (threshold 80 ms). The waiter rechecks every 1 s instead of 200 ms.
+    - Bounds in `scripts/tests/check-lock.test.mjs`: `{ timeout: 60_000 }` on both tests, and `maxWaitMs: 30_000` for the stall test's waiter.
+    - `.github/workflows/ci.yml`: `timeout-minutes: 10` on `Run check-lock unit tests`.
+    - Branch fast-forwarded to main `e87fb6346` (DEV-1161) first. No guidance correction.
+  report:
+    commits:
+    - hash: 9189d47b0
+      what: bound both limit tests, raise the stall test's CPU threshold, timeout-minutes on the CI step
+    checks:
+    - command: node --test scripts/tests/check-lock.test.mjs (3 runs at load avg 25-30)
+      result: passed
+      reason: 14/14, about 19-21 s each
+    - command: throwaway copy with both limits at 10 min
+      result: passed
+      reason: the max test fails at its 60 s timeout, the stall test at 30 s naming the holder; run exits after 90 s
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge agent lands 9189d47b0
+- date: 2026-12-08T06:58:19.116595+00:00
+  author: automation
+  text: |-
+    The review job job-20261208T064842.275Z-73 failed (lotar agent logs job-20261208T064842.275Z-73), so the work on branch agent/DEV-1169 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A156e15bd2b6d6fdc84e12ffe5fd7776b2bb710923f42285308858f2d83eb2a0b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A845920f427d0d9a049eb6ff7d93137f31e2e813b089f4c627c663dd145398dac
 description: |-
   Found in the review of DEV-1161 (2026-12-07). The new tests in `scripts/tests/check-lock.test.mjs` ("a check past LOTAR_CHECK_LOCK_MAX …", "a stalled holder …") `await ended` and the waiter's `acquireCheckLock` (default `maxWaitMs` 90 min) with no time bound. The first run of `node --test scripts/tests/check-lock.test.mjs` in the review hung for 57 minutes on a loaded Mac and had to be killed. 8 later reruns passed in about 35 s, including runs under load and in parallel, so the cause is unknown. One suspect is the stall test's 40 ms CPU threshold (`stallMs: 4000` / 100): the watcher's own `ps` calls cost about 25 ms per 8 samples on an idle Mac. The CI step `Run check-lock unit tests` has no `timeout-minutes`, so in CI a hang lasts until GitHub's 6 h job limit.
 
@@ -28,7 +81,6 @@ description: |-
   Done when: both tests fail within a bound (for example `t.signal`/test `timeout`, and the waiter's `maxWaitMs`) instead of hanging, and the stall test's threshold sits well above the watcher's own CPU cost.
 tags:
 - health
-- waits
 custom_fields:
   finding: review:check-lock-test-unbounded-wait
 history:
@@ -65,3 +117,44 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-08T06:24:20.628466+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-08T06:26:03.084712+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A845920f427d0d9a049eb6ff7d93137f31e2e813b089f4c627c663dd145398dac
+- at: 2026-12-08T06:33:00.103163+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-08T06:48:12.091361+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, review-start-retried
+- at: 2026-12-08T06:58:09.115718+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: health, review-start-retried
+    new: health

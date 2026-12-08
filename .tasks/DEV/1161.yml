@@ -1,11 +1,10 @@
 title: 'Check lock limits: runs through scripts/check-lock.mjs and lotar''s own merge rounds still hold the lock without LOTAR_CHECK_LOCK_MAX/STALL'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T00:19:06.326133+00:00
-modified: 2026-12-08T05:29:57.682116+00:00
+modified: 2026-12-08T06:24:31.395445+00:00
 relationships:
   depends_on:
   - DEV-1153
@@ -15,6 +14,7 @@ relationships:
   - DEV-1153
   - DEV-1145
   - DEV-1169
+  - DEV-1155
 comments:
 - date: 2026-12-08T00:47:44.573796+00:00
   author: claude
@@ -98,9 +98,46 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/47992217001'
     next: The merge agent takes over in a new session
+- date: 2026-12-08T06:10:40.246057+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` on origin is at `e87fb6346`.
+
+    - lotar's merge had rebased, run CI and fast-forwarded. Its `git push` hit the 600 s limit. The pre-push hook's clippy and frontend lint wait on a loaded machine.
+    - Amended the pending `.tasks` changes (1161, 1164, new 1168, 1169) into the merged commit: `56a4b51a3` → `e87fb6346`.
+    - `git push` ran under `lotar agent check-lock`. It waited 16 min for the lock (QIS-312 and STD-648 checks held it), then the hook passed (Rust fmt + clippy, frontend typecheck/oxlint/ESLint/Prettier) and pushed `02ec75625..e87fb6346`.
+    - No rules or config changed in the merge, so `lotar trust` wasn't needed.
+    - The ticket names no finding check command to rerun.
+    - Since the push, other sessions changed `.tasks/DEV/1096.yml`, `1163.yml` and `1164.yml` in the main checkout. I left those changes for their owners.
+  report:
+    commits:
+    - hash: e87fb6346
+      what: DEV-1161 Check lock limits (merged commit, pending .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: on CI https://github.com/localtaskrepo/lotar/actions/runs/47992217001 (lotar's merge round)
+    - command: npm run -s test:agent
+      result: passed
+      reason: on CI https://github.com/localtaskrepo/lotar/actions/runs/47992217001 (lotar's merge round)
+    - command: npm run -s smoke
+      result: passed
+      reason: on CI https://github.com/localtaskrepo/lotar/actions/runs/47992217001 (lotar's merge round)
+- date: 2026-12-08T06:23:08.684665+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.12, whose release ticket DEV-1155 runs the live check.
+  report:
+    commits:
+    - hash: e87fb6346bbe2f51bab4110dfe181da0f1d15efa
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.12 (DEV-1155)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34111b2062ddb037d00d6dce7a3bb19362c08bac538eb73dbfef4210e97a0194
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad470c219178bd2652571e8d16c6ab62b0fe6fb25047b014fe6dd5ae325b960b8
+releases:
+- 26
 description: |-
   Found in the review of DEV-1153 (2026-12-07): only `lotar agent check-lock` (`run_in` in `crates/lotar-agent/src/services/agent_job_service/check_lock.rs`) ends a holder past `LOTAR_CHECK_LOCK_MAX` or without CPU progress for `LOTAR_CHECK_LOCK_STALL`. A stalled check that holds the lock through `scripts/check-lock.mjs` (test scripts, pre-push gates) or lotar's own merge rounds still holds every merge behind it.
 
@@ -202,3 +239,36 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1169"]}'
+- at: 2026-12-08T06:11:07.238293+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-08T06:23:03.992910+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#26'
+- at: 2026-12-08T06:23:14.108576+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-08T06:23:24.167506+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-08T06:24:30.393230+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-08T06:24:31.395445+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
