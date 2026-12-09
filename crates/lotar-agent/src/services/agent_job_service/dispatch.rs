@@ -84,13 +84,17 @@ pub(super) fn process_pending_queue() {
                     // A Mac held by memory or CPU starts the job only on its
                     // profile's agent host; a held disk keeps it waiting (DEV-978).
                     let place = || {
-                        let placed = if mac_held(&pending.tasks_dir, pending.is_merge_job) {
-                            host_takes_held(&pending.tasks_dir, pending.is_merge_job)
+                        let light = pending.profile.light && !pending.is_merge_job;
+                        let placed = if mac_held(&pending.tasks_dir, pending.is_merge_job, light) {
+                            host_takes_held(&pending.tasks_dir, pending.is_merge_job, light)
                                 && host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
                         } else if !provider_free {
                             host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
                         } else {
-                            matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id), Ok(None))
+                            matches!(
+                                host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id, light),
+                                Ok(None)
+                            )
                         };
                         // On this Mac, a merge waits for its check lock.
                         placed && !(lock_gated && crate::services::agent_hosts::job_host(&pending.job_id).is_none() && lock_waits())

@@ -2,7 +2,8 @@
 //! (DEV-623): macOS reports memory pressure, or swap is nearly full while
 //! little memory is free. macOS keeps pages in swap long after a shortage,
 //! so full swap with free memory holds nothing (DEV-819). A 5-minute load
-//! average over `max_load_per_core` times the CPU cores holds too (DEV-978).
+//! average over `max_load_per_core` times the CPU cores holds too (DEV-978),
+//! but not the jobs of a `light` profile (DEV-1266): they add almost no CPU.
 //!
 //! The last reading and the hold it found are kept next to the queue file,
 //! so the queue worker, `lotar serve` and `lotar agent queue` in another
@@ -57,6 +58,28 @@ pub struct Load {
     pub cores: usize,
 }
 
+/// What a hold is short of (DEV-1266): a CPU-only hold lets the jobs of a
+/// `light` profile start. A state file from before has none: memory.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Gate {
+    #[default]
+    Memory,
+    Cpu,
+    MemoryAndCpu,
+}
+
+impl Gate {
+    /// What a job waits for, as `waiting for <this>: …` says it.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Memory => "memory",
+            Self::Cpu => "CPU",
+            Self::MemoryAndCpu => "memory and CPU",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct GateState {
     #[serde(default, skip_serializing_if = "Option::is_none", with = "rfc3339")]
@@ -73,6 +96,9 @@ struct GateState {
     /// The last short-of-memory reason of a hold, kept while it settles.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     held_reason: Option<String>,
+    /// What the hold is short of; kept while it settles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gate: Option<Gate>,
     /// The last hold that ended, kept until the next one ends, so `lotar
     /// serve` logs it also when another process ended it (DEV-827).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -125,11 +151,18 @@ mod rfc3339 {
 pub struct MemoryHold {
     pub reason: String,
     pub since: Timestamp,
+    pub gate: Gate,
 }
 
 impl MemoryHold {
     pub fn describe(&self) -> String {
         format!("{} (held since {})", self.reason, stamp(self.since))
+    }
+
+    /// Whether it holds a job: a CPU-only hold lets a `light` profile's
+    /// jobs start (DEV-1266).
+    pub fn holds(&self, light: bool) -> bool {
+        !(light && self.gate == Gate::Cpu)
     }
 
     pub fn to_json(&self) -> serde_json::Value {
@@ -139,6 +172,11 @@ impl MemoryHold {
     pub(crate) fn to_api(&self) -> AgentMemoryHold {
         AgentMemoryHold { reason: self.reason.clone(), since: stamp(self.since) }
     }
+}
+
+/// [`check`], for a job of a `light` profile or not (DEV-1266).
+pub fn check_job(tasks_dir: &Path, light: bool) -> Option<MemoryHold> {
+    check(tasks_dir).filter(|hold| hold.holds(light))
 }
 
 /// What the last reading found, for status lines.
@@ -274,12 +312,13 @@ fn decide(previous: &GateState, reading: Result<MemoryReading, String>, now: Tim
         Ok(reading) => reading,
         Err(error) => return GateState { checked_at: Some(now), error: Some(error), last_hold: ended(previous), ..GateState::default() },
     };
-    if let Some(reason) = short_of_memory(&reading, config) {
+    if let Some((reason, gate)) = short_of_memory(&reading, config) {
         return GateState {
             checked_at: Some(now),
             held_since: previous.held_since.or(Some(now)),
             reason: Some(reason.clone()),
             held_reason: Some(reason),
+            gate: Some(gate),
             last_hold: previous.last_hold.clone(),
             ..GateState::default()
         };
@@ -300,6 +339,7 @@ fn decide(previous: &GateState, reading: Result<MemoryReading, String>, now: Tim
         reason: Some(reason),
         error: None,
         held_reason: previous.held_reason.clone(),
+        gate: previous.gate,
         last_hold: previous.last_hold.clone(),
     }
 }
@@ -356,7 +396,7 @@ fn started_line(reason: &str, since: Timestamp) -> String {
     format!("[lotar] memory hold started: {reason}, since {}", stamp(since))
 }
 
-fn short_of_memory(reading: &MemoryReading, config: &AgentMemoryGateConfig) -> Option<String> {
+fn short_of_memory(reading: &MemoryReading, config: &AgentMemoryGateConfig) -> Option<(String, Gate)> {
     let mut reasons = Vec::new();
     match reading.pressure {
         Some(Pressure::Warn) => reasons.push("macOS reports memory pressure warn".to_string()),
@@ -371,20 +411,28 @@ fn short_of_memory(reading: &MemoryReading, config: &AgentMemoryGateConfig) -> O
         let free = reading.free_percent.map(|free| format!(", {free}% of memory free")).unwrap_or_default();
         reasons.push(format!("swap {used:.1} of {total:.1} GB used ({percent}%, limit {limit}%{free})"));
     }
+    let memory = !reasons.is_empty();
+    let mut cpu = false;
     if let Some(load) = reading.load.filter(|load| config.max_load_per_core > 0 && load.cores > 0) {
         let limit = f64::from(config.max_load_per_core) * load.cores as f64;
         if load.five_minutes > limit {
+            cpu = true;
             reasons.push(format!(
                 "load average {:.1} over 5 minutes on {} cores (limit {} per core: {limit:.0})",
                 load.five_minutes, load.cores, config.max_load_per_core
             ));
         }
     }
-    (!reasons.is_empty()).then(|| reasons.join("; "))
+    let gate = match (memory, cpu) {
+        (true, true) => Gate::MemoryAndCpu,
+        (false, true) => Gate::Cpu,
+        _ => Gate::Memory,
+    };
+    (!reasons.is_empty()).then(|| (reasons.join("; "), gate))
 }
 
 fn hold_of(state: &GateState) -> Option<MemoryHold> {
-    Some(MemoryHold { reason: state.reason.clone()?, since: state.held_since? })
+    Some(MemoryHold { reason: state.reason.clone()?, since: state.held_since?, gate: state.gate.unwrap_or_default() })
 }
 
 fn seconds(secs: u64) -> SignedDuration {
@@ -413,9 +461,15 @@ fn history_path(tasks_dir: &Path) -> PathBuf {
 /// Record a hold that a reading found just now.
 #[cfg(test)]
 pub(crate) fn hold_for_test(tasks_dir: &Path, reason: &str) {
+    gate_hold_for_test(tasks_dir, reason, Gate::Memory);
+}
+
+/// Record a hold of `gate` that a reading found just now.
+#[cfg(test)]
+pub(crate) fn gate_hold_for_test(tasks_dir: &Path, reason: &str, gate: Gate) {
     let path = state_path(tasks_dir);
     let now = Timestamp::now();
-    let state = GateState { checked_at: Some(now), held_since: Some(now), reason: Some(reason.to_string()), ..GateState::default() };
+    let state = GateState { checked_at: Some(now), held_since: Some(now), reason: Some(reason.to_string()), gate: Some(gate), ..GateState::default() };
     std::fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).ok();
     std::fs::write(&path, serde_json::to_string(&state).unwrap_or_default()).ok();
 }
@@ -684,6 +738,27 @@ mod tests {
         assert!(hold_of(&decide(&GateState::default(), reading("load=200/14"), at(0), &off)).is_none());
     }
 
+    /// DEV-1266: a hold says what it is short of; only a CPU-only one lets
+    /// a `light` profile's jobs start, also while it settles.
+    #[test]
+    fn a_cpu_only_hold_lets_light_jobs_start() {
+        let cpu = decide(&GateState::default(), reading("load=92.4/14"), at(0), &config());
+        let hold = hold_of(&cpu).unwrap();
+        assert_eq!((hold.gate, hold.gate.label()), (Gate::Cpu, "CPU"));
+        assert!(!hold.holds(true) && hold.holds(false));
+        let settling = hold_of(&decide(&cpu, reading("load=40/14"), at(30), &config())).unwrap();
+        assert!(!settling.holds(true), "{settling:?}");
+        let both = hold_of(&decide(&cpu, reading("pressure=warn,load=92.4/14"), at(30), &config())).unwrap();
+        assert_eq!(both.gate.label(), "memory and CPU");
+        assert!(both.holds(true));
+        let memory = hold_of(&decide(&GateState::default(), reading("swap=9.4/10"), at(0), &config())).unwrap();
+        assert_eq!(memory.gate.label(), "memory");
+        assert!(memory.holds(true));
+        // A state file from before DEV-1266 holds every job.
+        let old: GateState = serde_json::from_str(r#"{"held_since":"2026-12-09T08:15:00Z","reason":"load average 70.8"}"#).unwrap();
+        assert!(hold_of(&old).unwrap().holds(true));
+    }
+
     #[test]
     fn a_zero_load_limit_skips_the_load_probe_and_keeps_the_memory_gate() {
         let off = AgentMemoryGateConfig { max_load_per_core: 0, ..config() };
@@ -840,7 +915,7 @@ mod tests {
         let held = GateState { checked_at: Some(Timestamp::now()), held_since: Some(at(0)), reason: Some("swap full".to_string()), ..GateState::default() };
         std::fs::write(&path, serde_json::to_string(&held).unwrap()).unwrap();
         // The reading in this test build is normal, but the recent hold stands.
-        assert_eq!(check(&tasks_dir), Some(MemoryHold { reason: "swap full".to_string(), since: at(0) }));
+        assert_eq!(check(&tasks_dir), Some(MemoryHold { reason: "swap full".to_string(), since: at(0), gate: Gate::Memory }));
         assert_eq!(status(&tasks_dir).hold.unwrap().describe(), "swap full (held since 2027-01-15T08:00:00Z)");
         // Once 30 s old, the next check reads again and starts the settle time.
         let old = GateState { checked_at: Some(Timestamp::now() - SignedDuration::from_secs(31)), ..held };

@@ -50,7 +50,7 @@ fn a_queued_job_waits_while_memory_is_short() {
     assert_eq!(reason, "macOS reports memory pressure warn; swap 9.4 of 10.0 GB used (94%, limit 85%)");
     assert!(queue["memory_hold"]["since"].as_str().is_some_and(|since| since.ends_with('Z')), "{queue}");
     assert_eq!(queue["worker_state"], "active", "{queue}");
-    assert!(queue["reason"].as_str().unwrap().starts_with(&format!("waiting for memory or CPU: {reason} (held since ")), "{queue}");
+    assert!(queue["reason"].as_str().unwrap().starts_with(&format!("waiting for memory: {reason} (held since ")), "{queue}");
 
     // Held, not tried: the entry keeps its attempts and the job never ran.
     std::thread::sleep(Duration::from_secs(1));
@@ -63,7 +63,7 @@ fn a_queued_job_waits_while_memory_is_short() {
     assert_eq!(jobs["memory_hold"]["reason"], reason, "{jobs}");
     let text = lotar(&root, "normal").args(["agent", "list-jobs"]).output().unwrap();
     assert!(
-        String::from_utf8_lossy(&text.stdout).contains("new jobs wait for memory or CPU: macOS reports memory pressure warn"),
+        String::from_utf8_lossy(&text.stdout).contains("new jobs wait for memory: macOS reports memory pressure warn"),
         "{}",
         String::from_utf8_lossy(&text.stdout)
     );
@@ -148,6 +148,52 @@ fn full_swap_with_little_free_memory_holds_the_job() {
     let holds = json(&root, &["agent", "queue", "holds"]);
     assert_eq!(holds["holds"][0]["reason"], queue["memory_hold"]["reason"], "{holds}");
     assert!(holds["holds"][0]["until"].is_null(), "{holds}");
+
+    assert_eq!(json(&root, &["agent", "queue", "flush"])["flushed"], 1);
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while json(&root, &["agent", "queue"])["worker_state"] != "idle" {
+        assert!(Instant::now() < deadline, "the worker did not exit");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// DEV-1266: a CPU load over the limit holds a fix job, but a `light`
+/// profile's job (inbox triage: an agent editing one ticket) starts, and
+/// `lotar agent queue` says the fix job waits for CPU.
+#[test]
+fn a_light_profile_starts_under_the_cpu_hold_and_a_fix_job_waits() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path().to_path_buf();
+    let agent = |marker: &str| format!("    runner: command\n    command: sh\n    args: ['-c', 'touch \"{}\"']\n", root.join(marker).display());
+    std::fs::write(
+        fixtures.tasks_root.join("config.yml"),
+        format!(
+            "default:\n  project: TEST\nagent:\n  memory_gate:\n    enabled: true\nagents:\n  fix:\n{}  triage:\n{}    light: true\n",
+            agent("fixed"),
+            agent("triaged")
+        ),
+    )
+    .unwrap();
+    for title in ["fix me", "triage me"] {
+        assert!(lotar(&root, "normal").args(["add", title]).status().unwrap().success());
+    }
+    let load = "load=70.8/14";
+    for (ticket, profile) in [("TEST-1", "fix"), ("TEST-2", "triage")] {
+        let run = lotar(&root, load).args(["agent", "run", ticket, "go", "--agent", profile]).output().unwrap();
+        assert!(run.status.success(), "{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+    }
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !root.join("triaged").exists() {
+        assert!(Instant::now() < deadline, "the triage job did not start: {}", json(&root, &["agent", "queue"]));
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let queue = json(&root, &["agent", "queue"]);
+    assert_eq!(queue["pending"].as_array().map(Vec::len), Some(1), "{queue}");
+    assert_eq!(queue["pending"][0]["ticket_id"], "TEST-1", "{queue}");
+    let waits_for = queue["pending"][0]["waits_for"].as_str().unwrap_or_default();
+    assert!(waits_for.starts_with("waiting for CPU: load average 70.8 over 5 minutes on 14 cores (limit 4 per core: 56)"), "{queue}");
+    assert!(!root.join("fixed").exists(), "the fix job stays held");
 
     assert_eq!(json(&root, &["agent", "queue", "flush"])["flushed"], 1);
     let deadline = Instant::now() + Duration::from_secs(15);

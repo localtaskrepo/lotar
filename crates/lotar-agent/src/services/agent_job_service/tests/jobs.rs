@@ -167,7 +167,7 @@ fn a_held_job_waits_for_memory_even_with_a_free_slot() {
     let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
     assert_eq!(job.status, "queued");
     process_pending_queue();
-    assert!(AgentJobService::waiting_reason(&job.id).unwrap().starts_with("it waits for memory or CPU: macOS reports memory pressure warn"));
+    assert!(AgentJobService::waiting_reason(&job.id).unwrap().starts_with("it waits for memory: macOS reports memory pressure warn"));
 }
 
 /// DEV-1091: a job in this process's queue whose provider is full and
@@ -256,14 +256,14 @@ fn a_hold_recorded_while_a_start_waits_for_the_slot_lock_keeps_it_queued() {
         let lock = crate::services::agent_active_jobs::lock_mac_slots(&holder_dir).unwrap();
         locked_tx.send(()).unwrap();
         thread::sleep(Duration::from_millis(300));
-        crate::services::memory_gate::hold_for_test(&holder_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+        crate::services::memory_gate::gate_hold_for_test(&holder_dir, "load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
         drop(lock);
     });
     locked_rx.recv().unwrap();
     let job = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-1"), &tasks_dir).unwrap();
     holder.join().unwrap();
     assert!(job.queued_at.is_some(), "the hold recorded under the lock keeps it in the queue");
-    assert!(AgentJobService::waiting_reason(&job.id).is_some_and(|why| why.starts_with("it waits for memory or CPU")));
+    assert!(AgentJobService::waiting_reason(&job.id).is_some_and(|why| why.starts_with("it waits for CPU")));
 }
 
 /// DEV-978: a job sent to its agent host because a gate held this Mac
@@ -279,10 +279,10 @@ fn a_job_whose_host_setup_failed_waits_for_the_gate_not_only_a_slot() {
     // SAFETY: test-local override of the queue directory (nextest runs
     // each test in its own process).
     unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
-    crate::services::memory_gate::hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+    crate::services::memory_gate::gate_hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
 
     let why = claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).unwrap();
-    assert!(why.starts_with("waits for memory or CPU on this Mac: load 70.0"), "{why}");
+    assert!(why.starts_with("waits for CPU on this Mac: load 70.0"), "{why}");
     assert!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", true).is_some(), "a merge job waits for memory too");
 
     std::fs::write(&config, "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: false\n  worktree:\n    enabled: false\n").unwrap();
@@ -307,7 +307,7 @@ fn two_jobs_back_from_their_host_take_the_one_slot_in_turn() {
     // SAFETY: test-local override of the queue directory (nextest runs
     // each test in its own process).
     unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
-    crate::services::memory_gate::hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)");
+    crate::services::memory_gate::gate_hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
     // Both hold their record, as a job back from its host does; the
     // parent process (the test runner) stands for the other one.
     let other = std::os::unix::process::parent_id();
@@ -338,8 +338,8 @@ fn two_jobs_back_from_their_host_take_the_one_slot_in_turn() {
         crate::services::agent_active_jobs::register(&tasks_dir, &record);
         crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, job, ticket);
     }
-    assert!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).is_some_and(|why| why.starts_with("waits for memory or CPU")));
-    assert!(claim_mac_slot("job-2", &tasks_dir, "AJB-2", false).is_some_and(|why| why.starts_with("waits for memory or CPU")));
+    assert!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).is_some_and(|why| why.starts_with("waits for CPU")));
+    assert!(claim_mac_slot("job-2", &tasks_dir, "AJB-2", false).is_some_and(|why| why.starts_with("waits for CPU")));
 
     std::fs::write(&config, gate(false)).unwrap();
     assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the other process's waiting job holds no slot");
@@ -507,14 +507,14 @@ fn only_memory_or_cpu_send_a_held_job_to_its_host() {
     // SAFETY: test-local override of the queue directory (nextest runs
     // each test in its own process).
     unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
-    assert!(!host_takes_held(&tasks_dir, false), "nothing holds the Mac");
-    crate::services::memory_gate::hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)");
-    assert!(host_takes_held(&tasks_dir, false));
+    assert!(!host_takes_held(&tasks_dir, false, false), "nothing holds the Mac");
+    crate::services::memory_gate::gate_hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
+    assert!(host_takes_held(&tasks_dir, false, false));
 
     std::fs::write(&config, gates(1_000_000)).unwrap();
     assert!(crate::services::disk_gate::check(&tasks_dir).is_some(), "the disk is held");
-    assert!(!host_takes_held(&tasks_dir, false), "a held disk keeps the job queued");
-    assert!(host_takes_held(&tasks_dir, true), "a merge job passes the disk gate");
+    assert!(!host_takes_held(&tasks_dir, false, false), "a held disk keeps the job queued");
+    assert!(host_takes_held(&tasks_dir, true, false), "a merge job passes the disk gate");
 }
 
 /// DEV-978: at a one-slot limit, a normal start and a job back from its
@@ -559,7 +559,7 @@ fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
     crate::services::agent_active_jobs::register(&tasks_dir, &record("job-1", "AJB-1"));
     crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, "job-1", "AJB-1");
     assert_eq!(
-        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-2", Vec::new()).unwrap(),
+        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-2", Vec::new(), false).unwrap(),
         None,
         "the waiting job holds no slot"
     );
@@ -584,7 +584,7 @@ fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
     crate::services::agent_active_jobs::unregister(&tasks_dir, "job-2");
     assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the normal job ended");
     assert!(
-        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-3", Vec::new()).unwrap().is_some(),
+        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-3", Vec::new(), false).unwrap().is_some(),
         "the claimed slot counts"
     );
     crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");

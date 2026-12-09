@@ -1,14 +1,46 @@
 title: Testing docs still advise LOTAR_DEBUG=1 for more test context
-status: Todo
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light-after-claude'
 created: 2026-12-09T01:48:03.977390+00:00
-modified: 2026-12-09T01:48:08.856466+00:00
+modified: 2026-12-09T09:20:15.870795+00:00
 relationships:
   related:
   - DEV-1180
+comments:
+- date: 2026-12-09T09:20:02.694155+00:00
+  author: claude
+  text: |-
+    Testing docs and two skills now point to `--log-level debug`; the stats transitions test no longer sets `LOTAR_DEBUG`.
+
+    - `docs/developers/testing.md`: use `--log-level debug`. Dropped `RUST_LOG` too: no lotar code reads it (no `env_logger`/`tracing_subscriber` in `crates/`), so it never applies.
+    - `crates/lotar-lib/tests/stats_git_test.rs`: removed `.env("LOTAR_DEBUG", "1")`; the test already passes `--log-level debug`.
+    - Same stale claim fixed in `.github/skills/smoke-suite-debugging/SKILL.md` and `.github/skills/local-dev-serve-troubleshooting/SKILL.md`.
+    - Left alone: `crates/lotar-lib/tests/dev317_finding_report_test.rs` sets `LOTAR_DEBUG` on an `add` that mentions `QIS-230`, where mention linking still reads it.
+    - Predicts: agents debugging smoke or serve stop setting `LOTAR_DEBUG=1` and expecting general debug output.
+    - Must not change: `LOTAR_DEBUG` still reports mentions that could not be linked; no test behavior changes.
+    - Check on: nothing to watch; next smoke or serve debugging session uses the new line.
+  report:
+    commits:
+    - hash: 3249b1886
+      what: debug advice points to --log-level debug; stats test drops LOTAR_DEBUG
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/stats_git/)'
+      result: passed
+      reason: 4 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace414a74f0f78eea0153c7e401512b55f44e69e3e8598d77d5e96347be9d69e3
 description: |-
   Found by the DEV-1180 review (2026-12-08).
 
@@ -23,9 +55,36 @@ description: |-
   Severity: low. Size: XS. Risk: low.
 tags:
 - docs
+- small-diff
 history:
 - at: 2026-12-09T01:48:08.856466+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T09:17:56.586435+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T09:17:59.671405+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace414a74f0f78eea0153c7e401512b55f44e69e3e8598d77d5e96347be9d69e3
+- at: 2026-12-09T09:20:02.469253+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, small-diff
+- at: 2026-12-09T09:20:15.870795+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

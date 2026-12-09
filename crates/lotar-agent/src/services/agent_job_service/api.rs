@@ -288,7 +288,9 @@ impl AgentJobService {
         // the job waits as queued. Short of memory or CPU only, its
         // profile's agent host may take it. Read under the slot lock, so a
         // hold another process records meanwhile counts.
-        let mut memory_hold = respect_limits && mac_held(tasks_dir, is_merge_job);
+        // A `light` profile's job passes the CPU load hold (DEV-1266).
+        let light = profile.light && !is_merge_job;
+        let mut memory_hold = respect_limits && mac_held(tasks_dir, is_merge_job, light);
         // A merge that would wait for the machine's check lock waits as
         // queued, holding no slot (DEV-1076). One placed on an agent host
         // below takes the host's lock instead, unless lotar's own merge
@@ -315,7 +317,7 @@ impl AgentJobService {
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld
                     if !held
                         && memory_hold
-                        && host_takes_held(tasks_dir, is_merge_job)
+                        && host_takes_held(tasks_dir, is_merge_job, light)
                         && host_while_held(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id) =>
                 {
                     memory_hold = false;
@@ -326,7 +328,7 @@ impl AgentJobService {
                     // host, whose jobs count against its `max_jobs` (DEV-1101).
                     match provider_slots.as_ref().and_then(|slots| slots.wait_reason(&scope.provider)) {
                         Some(reason) => host_or(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, reason),
-                        None => host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id)?,
+                        None => host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, light)?,
                     }
                 }
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld => None,
@@ -647,10 +649,11 @@ impl AgentJobService {
     /// `None` once it runs (DEV-525). A waiting job has no log yet and
     /// `lotar agent queue` doesn't list it, so its ticket has to say so.
     pub fn waiting_reason(job_id: &str) -> Option<String> {
-        let (tasks_dir, scope, is_merge_job, ticket_id) = {
+        let (tasks_dir, scope, is_merge_job, ticket_id, light) = {
             let registry = JOB_REGISTRY.lock().ok()?;
             let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
-            (pending.tasks_dir.clone(), pending.scope.clone(), pending.is_merge_job, pending.ticket_id.clone())
+            let light = pending.profile.light && !pending.is_merge_job;
+            (pending.tasks_dir.clone(), pending.scope.clone(), pending.is_merge_job, pending.ticket_id.clone(), light)
         };
         let pauses = AgentQueueService::pauses(&tasks_dir);
         // Why its usage fallback entries don't take it either, as the shared
@@ -663,8 +666,8 @@ impl AgentJobService {
             let registry = JOB_REGISTRY.lock().ok()?;
             return Some(with_skipped(&registry, pause.waits_for_scope(&scope)));
         }
-        if let Some(hold) = crate::services::memory_gate::status(&tasks_dir).hold {
-            return Some(format!("it waits for memory or CPU: {}", hold.describe()));
+        if let Some(hold) = crate::services::memory_gate::status(&tasks_dir).hold.filter(|hold| hold.holds(light)) {
+            return Some(format!("it waits for {}: {}", hold.gate.label(), hold.describe()));
         }
         if let Some(hold) = crate::services::disk_gate::status(&tasks_dir).filter(|_| !is_merge_job) {
             return Some(format!("it waits for disk space: {}", hold.describe()));
@@ -684,7 +687,7 @@ impl AgentJobService {
         }
         let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
         let merge_busy = registry.jobs.iter().any(|(id, state)| id != job_id && holds_merge_slot(state));
-        Some(match slot_wait_reason(&registry, &pending.tasks_dir, &pending.ticket_id) {
+        Some(match slot_wait_reason(&registry, &pending.tasks_dir, &pending.ticket_id, light) {
             Ok(Some(reason)) => format!("it is {reason}"),
             _ if pending.is_merge_job && merge_busy => "it waits for the other merge job to end".to_string(),
             _ => "it waits in the job queue".to_string(),

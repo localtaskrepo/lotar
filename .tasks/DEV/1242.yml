@@ -1,15 +1,17 @@
 title: 'Load supervisor allowance is per worker folder: 7 repo workers on this Mac each add a job a minute'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T23:19:49.709977+00:00
-modified: 2026-12-09T09:00:11.232355+00:00
+modified: 2026-12-09T09:16:29.673693+00:00
 relationships:
   related:
   - DEV-1233
   - DEV-1267
+  - DEV-1223
+  - DEV-1265
+  - DEV-1234
 comments:
 - date: 2026-12-09T08:03:57.109173+00:00
   author: claude
@@ -82,12 +84,23 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48264655060'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-09T09:16:07.839425+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 263fbbd345981d132c264ace99b5529326c4554b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4aad21289fa446f24703ab9b659872a4627852ba8938071d14319bae5eb828d7
+releases:
+- 27
 description: 'Found in the review of DEV-1233 (2026-12-08). `crates/lotar-agent/src/services/load_supervisor.rs` `state_path` keys the allowance by `instance::worker_folder`, and `job_slots_for` counts only that folder''s jobs. This Mac runs one `lotar agent worker` or `lotar serve` per repo (standards, lotar, local, quarter-inch-studio, gairola, staff, foundera: `ps` shows 7+). After a restart each starts 1 job in the first minute and adds one a minute, so the Mac goes up by about 7 jobs a minute, not 1. The load the supervisor reads is the whole Mac''s. Check: `ps -axo command | grep ''bin/lotar''` and the `load-supervisor-*.json` files in the queue dir. Done when the allowance and its running count cover every lotar job on the Mac (one state file for the queue dir, jobs counted from all folders'' records), with a test where two folders'' queues share one allowance.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: review:DEV-1233-per-folder-allowance
 history:
@@ -150,3 +163,40 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-09T09:09:57.806708+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1223"]}'
+- at: 2026-12-09T09:12:45.629165+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1265"]}'
+- at: 2026-12-09T09:16:02.340873+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T09:16:08.310021+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T09:16:14.827442+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T09:16:19.657091+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T09:16:29.673693+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

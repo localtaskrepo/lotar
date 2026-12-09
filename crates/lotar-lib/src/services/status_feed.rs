@@ -134,7 +134,7 @@ fn queue(tasks_dir: &Path, ticket_url: &dyn Fn(&str) -> String) -> StatusQueue {
         reasons.push(format!("the queue worker stopped: {err}"));
     }
     if let Some(hold) = &overview.memory.hold {
-        reasons.push(format!("waiting for memory or CPU: {}", hold.describe()));
+        reasons.push(format!("waiting for {}: {}", hold.gate.label(), hold.describe()));
     }
     if let Some(hold) = &overview.disk {
         reasons.push(format!("waiting for disk space: {}", hold.describe()));

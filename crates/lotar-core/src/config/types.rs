@@ -344,6 +344,12 @@ pub struct AgentProfileDetail {
     /// machine before any other folder's waiting job (DEV-1243).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub queue: Option<AgentQueuePlace>,
+    /// `true`: the profile's jobs add almost no CPU here (an agent that
+    /// reads and edits a ticket, such as inbox triage), so the memory gate's
+    /// CPU load hold and the load supervisor don't hold them; memory, swap
+    /// and disk still do (DEV-1266). Never for a merge job.
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub light: bool,
     /// `continue` runs the job in the ticket's session of this profile.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub session: Option<AgentSession>,

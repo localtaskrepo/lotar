@@ -382,7 +382,7 @@ impl AgentHandler {
         let disk_json = disk_hold.as_ref().map(crate::services::disk_gate::DiskHold::to_json);
         if !matches!(renderer.format, OutputFormat::Json) {
             if let Some(hold) = &memory_hold {
-                renderer.emit_info(format_args!("Queue: new jobs wait for memory or CPU: {}", hold.describe()));
+                renderer.emit_info(format_args!("Queue: new jobs wait for {}: {}", hold.gate.label(), hold.describe()));
             }
             if let Some(hold) = &disk_hold {
                 renderer.emit_info(format_args!("Queue: new jobs wait for disk space: {}", hold.describe()));

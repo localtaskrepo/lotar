@@ -1,11 +1,10 @@
 title: 'Check lock: lotar''s full test runs take all 14 cores, so they wait behind a 2-core holder'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:44:00.561446+00:00
-modified: 2026-12-09T08:50:01.009312+00:00
+modified: 2026-12-09T09:16:50.927927+00:00
 relationships:
   related:
   - DEV-1173
@@ -13,6 +12,11 @@ relationships:
   - DEV-1053
   - DEV-1132
   - DEV-784
+  - DEV-1188
+  - DEV-1191
+  - DEV-1242
+  - DEV-1266
+  - DEV-1234
 comments:
 - date: 2026-12-08T10:44:13.896146+00:00
   author: claude
@@ -109,9 +113,46 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1223` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-1223` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T09:09:57.342110+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `b6c0f5cbd` is on `main` and `origin/main`.
+
+    - Conflict: main split `agent_job_service.rs` into modules (DEV-1191). I moved the branch's changes in by hand, unchanged: `repository_check_cores()` → `agent_job_service/run.rs`, `run_in_check_lock` default → `api.rs` (keeping main's DEV-1188 stderr write), its test → `tests/jobs.rs`.
+    - `docs/help/agent.md`: applied the branch's two sentence changes on main's text.
+    - `npm ci` passed after each rebase.
+    - CI on `0a1d26e36` passed ([run](https://github.com/localtaskrepo/lotar/actions/runs/48264794921)); main moved (DEV-1242), clean rebase to `cfecbd05c`, CI passed again ([run](https://github.com/localtaskrepo/lotar/actions/runs/48266304740)): lint, Rust, UI, smoke. `merge/DEV-1223` deleted.
+    - Fast-forwarded main; amended the pending `.tasks` changes (DEV-1242, DEV-1266) into it.
+    - `.tasks/config.yml` changed: ran `lotar trust`, status Trusted.
+  report:
+    commits:
+    - hash: b6c0f5cbd
+      what: DEV-1223 check lock share of 10 cores (rebased; main's .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48266304740 on cfecbd05c
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48266304740 on cfecbd05c
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48266304740 on cfecbd05c
+- date: 2026-12-09T09:16:39.637373+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: b6c0f5cbd4ecab82397c3987958e43ebb22e7f6e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa720ed103235d2fa86a0ad27fdf0a2ad20ea020bf94192618c0ac0721337cb66
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf38385a5fd84db62f6c1b98d236f7521d7427aa2d24746a3c6c680ea4d339e8
+releases:
+- 27
 description: |-
   Found in DEV-1173 (ranked cut 1). The biggest local cost is waiting for the machine's check lock, not compiling or testing.
 
@@ -230,3 +271,41 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T09:09:57.806392+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1188","DEV-1191","DEV-1242","DEV-1266"]}'
+- at: 2026-12-09T09:10:05.451190+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-09T09:16:37.352461+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T09:16:39.926236+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T09:16:41.726644+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T09:16:44.069508+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T09:16:50.927927+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

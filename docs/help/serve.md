@@ -207,9 +207,9 @@ These still write the files directly: `sprint cleanup-refs` and `normalize`, whi
   "running": [ { "job_id": "job-1", "ticket_id": "DEV-12", "title": "Fix the login", "profile": "fix", "runner": "t3",
                  "started_at": "2026-11-25T21:40:00Z", "job_url": "https://lotar.example.com/agents?job=job-1",
                  "ticket_url": "https://lotar.example.com/task/DEV-12" } ],
-  "queue": { "count": 1, "held": true, "held_reason": "waiting for memory or CPU: ...",
+  "queue": { "count": 1, "held": true, "held_reason": "waiting for memory: ...",
              "entries": [ { "ticket_id": "DEV-14", "profile": "review", "queued_at": "2026-11-25T21:50:00Z",
-                            "waits_for": "waiting for memory or CPU: ...", "ticket_url": "https://lotar.example.com/task/DEV-14" } ] },
+                            "waits_for": "waiting for memory: ...", "ticket_url": "https://lotar.example.com/task/DEV-14" } ] },
   "waiting": [ { "ticket_id": "DEV-9", "title": "Pick a name", "status": "HelpNeeded", "assignee": "mallox",
                  "since": "2026-11-25T20:00:00Z", "ticket_url": "https://lotar.example.com/task/DEV-9" } ],
   "jobs_24h": {

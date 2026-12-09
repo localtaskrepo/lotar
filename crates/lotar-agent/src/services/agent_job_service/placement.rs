@@ -539,11 +539,14 @@ pub(super) fn placed_host(
 /// machine's ledger, and it stops waiting under the ledger's lock, so a
 /// worker in another tasks folder counts it (DEV-1108).
 pub(super) fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, is_merge_job: bool) -> Option<String> {
+    // A `light` profile's job passes the CPU load hold and the load supervisor (DEV-1266).
+    let agent = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).and_then(|state| state.record.agent_profile.clone()));
+    let light = profile_light(tasks_dir, ticket_id, agent.as_deref(), is_merge_job);
     let Some(_lock) = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir) else {
         return Some("waits for a slot on this Mac: another job claims one".to_string());
     };
-    if let Some(hold) = crate::services::memory_gate::check(tasks_dir) {
-        return Some(format!("waits for memory or CPU on this Mac: {}", hold.describe()));
+    if let Some(hold) = crate::services::memory_gate::check_job(tasks_dir, light) {
+        return Some(format!("waits for {} on this Mac: {}", hold.gate.label(), hold.describe()));
     }
     if let Some(hold) = crate::services::disk_gate::check(tasks_dir).filter(|_| !is_merge_job) {
         return Some(format!("waits for disk space on this Mac: {}", hold.describe()));
@@ -558,7 +561,7 @@ pub(super) fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_i
     // once it claims a slot here (DEV-1101); until then it counts nowhere.
     // The ledger is taken after the registry's lock is let go.
     let mut slots = crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &providers);
-    let why = slots.wait_reason(&provider).or_else(|| AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own).ok().flatten());
+    let why = slots.wait_reason(&provider).or_else(|| AgentQueueService::mac_slot_wait_reason(tasks_dir, ticket_id, job_id, own, light).ok().flatten());
     if let Some(why) = why {
         return Some(format!("waits for a slot on this Mac: {why}"));
     }
@@ -597,8 +600,9 @@ pub(super) fn wait_for_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticke
 
 /// Why a job for the ticket waits under `agent.worktree.max_parallel_jobs`:
 /// the queue worker's rule, with the jobs that hold this process's slots.
-pub(super) fn slot_wait_reason(registry: &JobRegistry, tasks_dir: &std::path::Path, ticket_id: &str) -> LoTaRResult<Option<String>> {
-    crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(tasks_dir, ticket_id, slot_jobs(registry))
+/// A `light` job passes the load supervisor (DEV-1266).
+pub(super) fn slot_wait_reason(registry: &JobRegistry, tasks_dir: &std::path::Path, ticket_id: &str, light: bool) -> LoTaRResult<Option<String>> {
+    crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(tasks_dir, ticket_id, slot_jobs(registry), light)
 }
 
 /// [`slot_wait_reason`], but a job the Mac has no slot for runs on its
@@ -610,8 +614,9 @@ pub(super) fn host_or_wait(
     ticket_id: &str,
     agent: Option<&str>,
     job_id: &str,
+    light: bool,
 ) -> LoTaRResult<Option<String>> {
-    let Some(reason) = slot_wait_reason(registry, tasks_dir, ticket_id)? else {
+    let Some(reason) = slot_wait_reason(registry, tasks_dir, ticket_id, light)? else {
         return Ok(None);
     };
     Ok(host_or(tasks_dir, ticket_id, agent, job_id, reason))
@@ -632,17 +637,18 @@ pub(super) fn host_or(tasks_dir: &std::path::Path, ticket_id: &str, agent: Optio
 }
 
 /// Whether this Mac takes no new job now: short of memory or CPU (DEV-623,
-/// DEV-978), or of disk (DEV-837), which a merge job passes: a merged
-/// ticket's worktree goes, which frees disk.
-pub(super) fn mac_held(tasks_dir: &std::path::Path, is_merge_job: bool) -> bool {
-    crate::services::memory_gate::check(tasks_dir).is_some() || (!is_merge_job && crate::services::disk_gate::check(tasks_dir).is_some())
+/// DEV-978), which a `light` job passes when only CPU is short (DEV-1266),
+/// or of disk (DEV-837), which a merge job passes: a merged ticket's
+/// worktree goes, which frees disk.
+pub(super) fn mac_held(tasks_dir: &std::path::Path, is_merge_job: bool, light: bool) -> bool {
+    crate::services::memory_gate::check_job(tasks_dir, light).is_some() || (!is_merge_job && crate::services::disk_gate::check(tasks_dir).is_some())
 }
 
 /// Whether a job this Mac holds back may go to its agent host: memory or
 /// CPU hold it, not disk (DEV-978). A hosted job sets up its worktree here
 /// first, which a full disk would fail; a merge job passes the disk gate.
-pub(super) fn host_takes_held(tasks_dir: &std::path::Path, is_merge_job: bool) -> bool {
-    crate::services::memory_gate::check(tasks_dir).is_some() && (is_merge_job || crate::services::disk_gate::check(tasks_dir).is_none())
+pub(super) fn host_takes_held(tasks_dir: &std::path::Path, is_merge_job: bool, light: bool) -> bool {
+    crate::services::memory_gate::check_job(tasks_dir, light).is_some() && (is_merge_job || crate::services::disk_gate::check(tasks_dir).is_none())
 }
 
 /// While the Mac is held (DEV-978) or the job's provider is full on it

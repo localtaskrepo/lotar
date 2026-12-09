@@ -168,6 +168,20 @@ pub(crate) fn profile_starts_first(tasks_dir: &std::path::Path, req: &AgentJobCr
         .is_some_and(|profile| profile_first(&profile))
 }
 
+/// Whether the profile named `agent` is `light` for the ticket's project
+/// (DEV-1266): the memory gate's CPU load hold and the load supervisor
+/// don't hold its jobs. `false` without a profile, for a merge job, or when
+/// its config can't be read.
+pub(crate) fn profile_light(tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>, is_merge_job: bool) -> bool {
+    let Some(agent) = agent.map(str::trim).filter(|agent| !agent.is_empty() && !is_merge_job) else {
+        return false;
+    };
+    let project = crate::storage::TaskId::parse(ticket_id.trim()).ok().map(|id| id.project);
+    crate::config::resolution::config_for_project(tasks_dir, project.as_deref())
+        .ok()
+        .is_some_and(|config| config.agent_profiles.get(agent).is_some_and(|profile| profile.light))
+}
+
 /// Whether `profile` is `queue: first` (DEV-1243).
 pub(super) fn profile_first(profile: &AgentProfileDetail) -> bool {
     profile.queue == Some(crate::config::types::AgentQueuePlace::First)

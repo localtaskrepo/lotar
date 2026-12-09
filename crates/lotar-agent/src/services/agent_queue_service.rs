@@ -586,6 +586,12 @@ impl AgentQueueEntry {
         AgentJobService::starts_as_merge_job(tasks_dir, &self.ticket_id, (!self.agent.is_empty()).then_some(self.agent.as_str()))
     }
 
+    /// Whether its profile is `light` and its job no merge (DEV-1266): the
+    /// CPU load hold and the load supervisor don't hold it.
+    fn light(&self, tasks_dir: &Path) -> bool {
+        crate::services::agent_job_service::profile_light(tasks_dir, &self.ticket_id, Some(&self.agent), false) && !self.starts_as_merge_job(tasks_dir)
+    }
+
     /// Whether its job is a merge that takes the machine's check lock: not
     /// one whose checks run on GitHub Actions (DEV-1079).
     fn takes_check_lock(&self, tasks_dir: &Path) -> bool {
@@ -967,7 +973,7 @@ impl AgentQueueService {
             return (WorkerState::Active, Some(format!("the queue is {}", summaries.join("; and "))));
         }
         if let Some(hold) = memory_hold {
-            return (WorkerState::Active, Some(format!("waiting for memory or CPU: {}", hold.describe())));
+            return (WorkerState::Active, Some(format!("waiting for {}: {}", hold.gate.label(), hold.describe())));
         }
         if let Some(hold) = disk_hold {
             return (WorkerState::Active, Some(format!("waiting for disk space: {}", hold.describe())));
@@ -977,7 +983,7 @@ impl AgentQueueService {
         }
         let reason = job_slots(tasks_dir, pending, AgentJobService::folder_active_jobs(tasks_dir))
             .ok()
-            .and_then(|slots| pending.iter().find_map(|entry| slots.wait_reason(entry_project(entry).as_deref())))
+            .and_then(|slots| pending.iter().find_map(|entry| slots.wait_reason(entry_project(entry).as_deref(), false)))
             .unwrap_or_else(|| "waiting for the running jobs of their tickets to end".to_string());
         (WorkerState::Active, Some(reason))
     }
@@ -1054,11 +1060,12 @@ impl AgentQueueService {
     /// `agent.worktree.max_parallel_jobs` (the global limit for all jobs
     /// together, its project's for that project's), or `None` when it may
     /// start. `own_jobs` are this process's jobs (ticket, job id); the
-    /// records of the other processes are added (DEV-630).
-    pub fn slot_wait_reason(tasks_dir: &Path, ticket_id: &str, own_jobs: Vec<(String, String)>) -> LoTaRResult<Option<String>> {
+    /// records of the other processes are added (DEV-630). A `light` job's
+    /// passes the load supervisor (DEV-1266).
+    pub fn slot_wait_reason(tasks_dir: &Path, ticket_id: &str, own_jobs: Vec<(String, String)>, light: bool) -> LoTaRResult<Option<String>> {
         let project = ticket_project(ticket_id);
         let slots = job_slots_for(tasks_dir, project.iter().cloned(), own_jobs, None)?;
-        Ok(slots.wait_reason(project.as_deref()))
+        Ok(slots.wait_reason(project.as_deref(), light))
     }
 
     /// Run the load supervisor's step for the folder when one is due
@@ -1070,10 +1077,10 @@ impl AgentQueueService {
 
     /// Why a job that already holds its record waits for a slot on the Mac:
     /// a job its agent host couldn't take (DEV-901), itself not counted.
-    pub fn mac_slot_wait_reason(tasks_dir: &Path, ticket_id: &str, job_id: &str, own_jobs: Vec<(String, String)>) -> LoTaRResult<Option<String>> {
+    pub fn mac_slot_wait_reason(tasks_dir: &Path, ticket_id: &str, job_id: &str, own_jobs: Vec<(String, String)>, light: bool) -> LoTaRResult<Option<String>> {
         let project = ticket_project(ticket_id);
         let slots = job_slots_for(tasks_dir, project.iter().cloned(), own_jobs, Some(job_id))?;
-        Ok(slots.wait_reason(project.as_deref()))
+        Ok(slots.wait_reason(project.as_deref(), light))
     }
 
     /// Pause the queue because a job failed on `reason` (a login on
@@ -1572,9 +1579,9 @@ impl AgentQueueService {
             // slots (DEV-978): a hold recorded before the lock counts.
             let slots_lock = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir);
             let entries = if slots_lock.is_some() {
-                let memory_held = crate::services::memory_gate::check(tasks_dir).is_some();
+                let memory_hold = crate::services::memory_gate::check(tasks_dir);
                 let disk_held = crate::services::disk_gate::check(tasks_dir).is_some();
-                dequeue_startable(tasks_dir, memory_held, disk_held)?
+                dequeue_startable(tasks_dir, memory_hold.as_ref(), disk_held)?
             } else {
                 Vec::new()
             };
@@ -1694,10 +1701,11 @@ fn entries_wait_for(
             // is in the ledger already.
             if taken.iter().any(|item| same_entry(item, entry)) {
                 if let Some(slots) = slots.as_mut() {
-                    slots.take(entry);
+                    slots.take(entry, false);
                 }
                 return "starting".to_string();
             }
+            let light = entry.light(tasks_dir);
             provider_slots.set_first(entry.first);
             let QueueRoute { scope, fallback, skipped, .. } = entry_route(tasks_dir, entry, pauses, Some(&provider_slots));
             // Why its usage fallback entries don't take it either (DEV-1085).
@@ -1714,8 +1722,9 @@ fn entries_wait_for(
                 };
             }
             let disk = holds.disk.filter(|_| !entry.starts_as_merge_job(tasks_dir));
-            let held = match (holds.memory, disk) {
-                (Some(hold), _) => Some(format!("waiting for memory or CPU: {}", hold.describe())),
+            // A CPU-only hold lets a `light` profile's entry start (DEV-1266).
+            let held = match (holds.memory.filter(|hold| hold.holds(light)), disk) {
+                (Some(hold), _) => Some(format!("waiting for {}: {}", hold.gate.label(), hold.describe())),
                 (None, Some(hold)) => Some(format!("waiting for disk space: {}", hold.describe())),
                 (None, None) => None,
             };
@@ -1752,7 +1761,7 @@ fn entries_wait_for(
             let merge = entry.takes_check_lock(tasks_dir);
             let lock_anywhere = merge && entry.waits_for_lock_anywhere(tasks_dir);
             let mac_free = provider_slots.wait_reason(&scope.provider).is_none()
-                && slots.as_ref().is_none_or(|slots| slots.wait_reason(entry_project(entry).as_deref()).is_none());
+                && slots.as_ref().is_none_or(|slots| slots.wait_reason(entry_project(entry).as_deref(), light).is_none());
             if merge && (lock_anywhere || mac_free) {
                 if let Some(first) = &merge_first {
                     return format!("waiting for the machine's check lock: the merge of {first} starts before it");
@@ -1771,9 +1780,9 @@ fn entries_wait_for(
                     None => return with_skipped(reason),
                 }
             } else if let Some(slots) = slots.as_mut()
-                && !slots.take(entry)
+                && !slots.take(entry, light)
             {
-                let reason = slots.wait_reason(entry_project(entry).as_deref()).unwrap_or_default();
+                let reason = slots.wait_reason(entry_project(entry).as_deref(), light).unwrap_or_default();
                 if !check_hosts {
                     return reason;
                 }
@@ -2258,14 +2267,15 @@ fn requeue_entry(tasks_dir: &Path, mut entry: AgentQueueEntry, err: &LoTaRError)
 /// Take the entries that have a free slot, in queue order; the others stay
 /// queued (DEV-630). While the queue is paused, the entries it holds stay,
 /// except one when its next try is due (DEV-604).
-/// `memory_held`: the memory gate holds (DEV-623), so no entry starts on
+/// `memory_hold`: the memory gate holds (DEV-623), so no entry starts on
 /// this machine, but an entry goes to its profile's agent host when that
-/// has room (DEV-978); `disk_held`: the disk gate holds, so only merge
+/// has room (DEV-978); a CPU-only hold lets a `light` profile's entry start
+/// here (DEV-1266); `disk_held`: the disk gate holds, so only merge
 /// entries start (DEV-837). A provider at
 /// `agent.provider_gate.max_parallel_jobs`, or held by its usage readings,
 /// starts none of its entries on this Mac (DEV-987); its agent host may
 /// take them (DEV-1101).
-fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> LoTaRResult<Vec<AgentQueueEntry>> {
+fn dequeue_startable(tasks_dir: &Path, memory_hold: Option<&MemoryHold>, disk_held: bool) -> LoTaRResult<Vec<AgentQueueEntry>> {
     let mut entries = Ok(Vec::new());
     let gate_holds = crate::services::provider_gate::usage_holds(tasks_dir);
     // This process's jobs, read before the ledger: no job registry lock is
@@ -2367,16 +2377,18 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 continue;
             }
             // The Mac first; when it is full or held, the profile's agent host (DEV-901, DEV-978).
-            let mac_free = !memory_held && !provider_full && slots.wait_reason(entry_project(&entry).as_deref()).is_none();
+            let light = entry.light(tasks_dir);
+            let memory_held = memory_hold.is_some_and(|hold| hold.holds(light));
+            let mac_free = !memory_held && !provider_full && slots.wait_reason(entry_project(&entry).as_deref(), light).is_none();
             if merge && mac_free && lock_waits() {
                 keep.push(entry);
                 continue;
             }
-            let on_mac = mac_free && slots.take(&entry);
+            let on_mac = mac_free && slots.take(&entry, light);
             if !on_mac && !reserve_on_host(tasks_dir, &entry) {
                 // A `queue: first` entry that waits only for its provider's
                 // slot keeps the next free one on the machine (DEV-1243).
-                if entry.first && provider_full && !memory_held && slots.wait_reason(entry_project(&entry).as_deref()).is_none() {
+                if entry.first && provider_full && !memory_held && slots.wait_reason(entry_project(&entry).as_deref(), light).is_none() {
                     provider_slots.claim_first(tasks_dir, &entry.ticket_id, &scope.provider);
                 }
                 keep.push(entry);
@@ -2492,10 +2504,11 @@ struct JobSlots {
 
 impl JobSlots {
     /// Take a slot for the entry when the global and its project's limit
-    /// both have one free.
-    fn take(&mut self, entry: &AgentQueueEntry) -> bool {
+    /// both have one free; `light`: also when the load supervisor allows no
+    /// more (DEV-1266).
+    fn take(&mut self, entry: &AgentQueueEntry, light: bool) -> bool {
         let project = entry_project(entry);
-        if self.wait_reason(project.as_deref()).is_some() {
+        if self.wait_reason(project.as_deref(), light).is_some() {
             return false;
         }
         self.total.running += 1;
@@ -2518,21 +2531,24 @@ impl JobSlots {
         Some(placed)
     }
 
-    /// Why a job of the project waits, the global limit first.
-    fn wait_reason(&self, project: Option<&str>) -> Option<String> {
+    /// Why a job of the project waits, the global limit first. A `light`
+    /// profile's job passes the load supervisor (DEV-1266): it adds almost
+    /// no CPU here.
+    fn wait_reason(&self, project: Option<&str>, light: bool) -> Option<String> {
         if let Slot { running, limit: Some(max) } = self.total
             && running >= max
         {
             return Some(format!("waiting for a free slot ({running} of the global agent.worktree.max_parallel_jobs {max} running)"));
         }
-        if let Some(allowance) = self.supervised.as_ref().filter(|allowance| !allowance.paused.is_empty()) {
+        let supervised = self.supervised.as_ref().filter(|_| !light);
+        if let Some(allowance) = supervised.filter(|allowance| !allowance.paused.is_empty()) {
             return Some(format!(
                 "waiting for a free slot ({} running, {} paused by the load supervisor resume first)",
                 self.mac_running,
                 allowance.paused.len()
             ));
         }
-        if let Some(allowance) = self.supervised.as_ref().filter(|allowance| self.mac_running >= allowance.jobs) {
+        if let Some(allowance) = supervised.filter(|allowance| self.mac_running >= allowance.jobs) {
             return Some(format!(
                 "waiting for a free slot ({} running, the load supervisor allows {} now: {})",
                 self.mac_running, allowance.jobs, allowance.why
@@ -2579,8 +2595,14 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
             job_id: job.job_id.clone(),
             ticket_id: job.ticket_id.clone(),
             started_at: job.started_at.clone(),
-            // Merges hold the check lock; a starting session has a deadline (DEV-1046).
-            pausable: !job.merge && job.check.is_none() && job.host.is_none() && job.starting_since.is_none() && !job.in_setup,
+            // Merges hold the check lock; a starting session has a deadline
+            // (DEV-1046); pausing a `light` job lowers no load (DEV-1266).
+            pausable: !job.merge
+                && job.check.is_none()
+                && job.host.is_none()
+                && job.starting_since.is_none()
+                && !job.in_setup
+                && !crate::services::agent_job_service::profile_light(tasks_dir, &job.ticket_id, job.agent.as_deref(), job.merge),
         })
         .collect();
     let supervised = crate::services::load_supervisor::allowance(tasks_dir, mac_jobs.len(), &records);
@@ -3161,6 +3183,7 @@ pub(crate) fn queue_hash(tasks_dir: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::memory_gate::Gate;
     use std::env;
     use tempfile::tempdir;
 
@@ -3251,7 +3274,7 @@ mod tests {
             ..Default::default()
         };
         assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
-        let entries = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let entries = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(entries[0].model.as_deref(), Some("haiku"));
         assert_eq!(entries[0].effort.as_deref(), Some("low"));
 
@@ -3300,7 +3323,7 @@ mod tests {
         assert_eq!(why_of("TEST-2"), "waiting for the machine's check lock, held by another check run", "{why:?}");
         assert_eq!(why_of("TEST-3"), why_of("TEST-2"));
         assert_eq!(why_of("TEST-1"), "starting with the worker's next round");
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1"], "the merges hold no slot while they wait");
 
         drop(holder);
@@ -3309,7 +3332,7 @@ mod tests {
         let why_of = |ticket: &str| why[pending.iter().position(|entry| entry.ticket_id == ticket).unwrap()].clone();
         assert_eq!(why_of("TEST-2"), "starting with the worker's next round");
         assert_eq!(why_of("TEST-3"), "waiting for the machine's check lock: the merge of TEST-2 starts before it");
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-2"], "one merge a round, in queue order");
     }
 
@@ -3347,15 +3370,15 @@ mod tests {
         let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
         assert_eq!(why, ["waiting for the machine's check lock, held by another check run"], "on this Mac it waits");
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "a lock wait alone doesn't send it to the host");
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, true, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "a lock wait alone doesn't send it to the host");
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, Some(&memory_hold()), false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1"], "the Mac is held: dyson takes it, whatever this Mac's lock");
         assert_eq!(crate::services::agent_hosts::take_reserved("TEST-1").map(|placement| placement.name).as_deref(), Some("dyson"));
 
         // lotar's own merge runs its checks on this Mac before the agent.
         let tasks_dir = dir.path().join("own-merge").join("tasks");
         enqueue(&tasks_dir, "agents:\n  merge:\n    runner: t3\nagent:\n  merge:\n    checks: [npm test]\n");
-        assert!(dequeue_startable(&tasks_dir, true, false).unwrap().is_empty(), "it waits for this Mac's lock");
+        assert!(dequeue_startable(&tasks_dir, Some(&memory_hold()), false).unwrap().is_empty(), "it waits for this Mac's lock");
         assert!(crate::services::agent_hosts::take_reserved("TEST-1").is_none(), "no placement either");
     }
 
@@ -3382,9 +3405,9 @@ mod tests {
         assert!(why_of("TEST-1").starts_with("waiting for disk space: "), "{why:?}");
         assert!(!why_of("TEST-2").contains("disk"), "{why:?}");
 
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, true).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, true).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-2"]);
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1"], "the held entry starts once the disk gate opens");
     }
 
@@ -3401,9 +3424,34 @@ mod tests {
             assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
         }
         // No profile has a host: nothing starts, merges included (DEV-978).
-        assert!(dequeue_startable(&tasks_dir, true, false).unwrap().is_empty());
+        assert!(dequeue_startable(&tasks_dir, Some(&memory_hold()), false).unwrap().is_empty());
         assert_eq!(AgentQueueService::list_pending(&tasks_dir).unwrap().len(), 2, "both stay queued");
-        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().len(), 2, "both start once the gate opens");
+        assert_eq!(dequeue_startable(&tasks_dir, None, false).unwrap().len(), 2, "both start once the gate opens");
+    }
+
+    /// DEV-1266: a CPU-only hold lets a `light` profile's entry start on
+    /// this Mac and keeps the others queued, each saying it waits for CPU;
+    /// a memory hold keeps them all.
+    #[test]
+    fn a_cpu_hold_starts_light_entries_and_holds_the_others() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(crate::utils::paths::global_config_path(&tasks_dir), "agents:\n  fix:\n    runner: t3\n  triage:\n    runner: t3\n    light: true\n")
+            .unwrap();
+        for (ticket, agent) in [("TEST-1", "fix"), ("TEST-2", "triage")] {
+            let req = AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "p".into(), agent: Some(agent.into()), ..Default::default() };
+            assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
+        }
+        let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        let cpu = MemoryHold { reason: "load average 70.8".into(), since: "2026-12-09T08:15:00Z".parse().unwrap(), gate: Gate::Cpu };
+        let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: Some(&cpu), disk: None }, true);
+        assert_eq!(why, ["waiting for CPU: load average 70.8 (held since 2026-12-09T08:15:00Z)", "starting with the worker's next round"]);
+        assert!(dequeue_startable(&tasks_dir, Some(&memory_hold()), false).unwrap().is_empty(), "memory holds every entry");
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, Some(&cpu), false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(taken, ["TEST-2"], "the light entry starts, the fix entry waits");
     }
 
     /// DEV-978: while memory or CPU holds the Mac, an entry whose profile
@@ -3435,9 +3483,9 @@ mod tests {
         }
 
         let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
-        let hold = MemoryHold { reason: "load 70.0 over 56".into(), since: "2026-12-01T19:35:00Z".parse().unwrap() };
+        let hold = MemoryHold { reason: "load 70.0 over 56".into(), since: "2026-12-01T19:35:00Z".parse().unwrap(), gate: Gate::Cpu };
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: Some(&hold), disk: None }, true);
-        let held = "waiting for memory or CPU: load 70.0 over 56 (held since 2026-12-01T19:35:00Z)";
+        let held = "waiting for CPU: load 70.0 over 56 (held since 2026-12-01T19:35:00Z)";
         let why_of = |ticket: &str| why[pending.iter().position(|entry| entry.ticket_id == ticket).unwrap()].clone();
         assert_eq!(why_of("TEST-1"), "starting on dyson with the worker's next round");
         assert_eq!(why_of("TEST-2"), held, "a Mac-only entry");
@@ -3448,12 +3496,12 @@ mod tests {
         let disk = DiskHold { reason: "41.5 GB free, under the floor of 60 GB".into(), since: hold.since };
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: Some(&hold), disk: Some(&disk) }, true);
         assert_eq!(why[pending.iter().position(|entry| entry.ticket_id == "TEST-1").unwrap()], held, "no host while the disk is held");
-        assert!(dequeue_startable(&tasks_dir, true, true).unwrap().is_empty(), "nothing leaves the queue");
-        assert!(dequeue_startable(&tasks_dir, false, true).unwrap().is_empty());
+        assert!(dequeue_startable(&tasks_dir, Some(&memory_hold()), true).unwrap().is_empty(), "nothing leaves the queue");
+        assert!(dequeue_startable(&tasks_dir, None, true).unwrap().is_empty());
         assert!(crate::services::agent_hosts::take_reserved("TEST-1").is_none(), "no placement either");
 
         // No slot limit here: only the hold keeps the entries off this Mac.
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, true, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, Some(&memory_hold()), false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1"], "the host's one slot; the Mac-only entry stays");
         assert_eq!(crate::services::agent_hosts::take_reserved("TEST-1").map(|placement| placement.name).as_deref(), Some("dyson"));
 
@@ -3491,11 +3539,16 @@ mod tests {
             assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
         }
 
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, true, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, Some(&memory_hold()), false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1", "TEST-2"], "both host slots in one round; the third waits");
         for ticket in ["TEST-1", "TEST-2"] {
             assert!(crate::services::agent_hosts::take_reserved(ticket).is_some_and(|placement| placement.name == "dyson"));
         }
+    }
+
+    /// A memory hold, as the queue worker reads it.
+    fn memory_hold() -> MemoryHold {
+        MemoryHold { reason: "swap 9.5 of 10.0 GB used".into(), since: "2026-12-01T19:35:00Z".parse().unwrap(), gate: Gate::Memory }
     }
 
     fn entry(ticket: &str) -> AgentQueueEntry {
@@ -3585,14 +3638,14 @@ mod tests {
         assert!(AgentQueueService::holding(&tasks_dir, &scope(false, "a")).is_some(), "a full disk holds every job");
         let order: Vec<String> = AgentQueueService::list_pending(&tasks_dir).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(order, ["TEST-3", "TEST-2", "TEST-1"], "each paused job's retry goes first");
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "the worker takes no held entry");
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "the worker takes no held entry");
 
         // The next try is due: one entry, the first, starts, and the next
         // try moves on.
         set_due(&tasks_dir);
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-3"]);
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "one try per interval");
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "one try per interval");
 
         // DEV-742: a try that outlasts the interval keeps the next one back
         // until its job ends.
@@ -3604,15 +3657,15 @@ mod tests {
         .unwrap();
         crate::services::agent_active_jobs::register(&tasks_dir, &record);
         set_due(&tasks_dir);
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "the try's job still runs");
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "the try's job still runs");
         crate::services::agent_active_jobs::unregister(&tasks_dir, "job-4");
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-2"], "its job ended: the next try is due");
 
         let ended: Vec<PauseReason> = AgentQueueService::end_pause(&tasks_dir, &scope(false, "a")).into_iter().map(|pause| pause.reason).collect();
         assert_eq!(ended, [PauseReason::Disk]);
         assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
-        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().len(), 1, "the held entries start");
+        assert_eq!(dequeue_startable(&tasks_dir, None, false).unwrap().len(), 1, "the held entries start");
     }
 
     fn runner_entry(ticket: &str, runner: &str) -> AgentQueueEntry {
@@ -3640,7 +3693,7 @@ mod tests {
             for (ticket, runner) in pinned.iter().rev() {
                 AgentQueueService::requeue_first(&tasks_dir, &runner_entry(ticket, runner)).unwrap();
             }
-            let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+            let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
             for wanted in put_back {
                 let entry = taken.iter().find(|entry| label(entry) == *wanted).unwrap();
                 AgentQueueService::put_back(&tasks_dir, entry).unwrap();
@@ -3667,7 +3720,7 @@ mod tests {
             queue(&tasks_dir, "MIX-1", "fix");
             queue(&tasks_dir, "MIX-2", "fix");
             AgentQueueService::move_entry(&tasks_dir, "MIX-2", None, QueueMove::Last).unwrap();
-            let mut taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+            let mut taken = dequeue_startable(&tasks_dir, None, false).unwrap();
             assert_eq!(taken.len(), 2);
             if taken[0].ticket_id != first {
                 taken.reverse();
@@ -3693,7 +3746,7 @@ mod tests {
         std::fs::create_dir_all(&tasks_dir).unwrap();
         queue(&tasks_dir, "TKB-1", "fix");
         queue(&tasks_dir, "TKB-2", "fix");
-        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().len(), 2);
+        assert_eq!(dequeue_startable(&tasks_dir, None, false).unwrap().len(), 2);
         let mut gone = std::process::Command::new("true").spawn().unwrap();
         let gone_pid = gone.id();
         gone.wait().unwrap();
@@ -3759,7 +3812,7 @@ mod tests {
         let tasks_dir = dir.path().join(".tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
         queue(&tasks_dir, "PID-1", "fix");
-        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().len(), 1);
+        assert_eq!(dequeue_startable(&tasks_dir, None, false).unwrap().len(), 1);
         let live = std::os::unix::process::parent_id();
         let started = crate::services::agent_active_jobs::process_started(live).expect("the parent's start time");
         let owner = |taken_started: Option<u64>| {
@@ -3921,7 +3974,7 @@ mod tests {
         AgentQueueService::enqueue(&tasks_dir, codex.request()).unwrap();
 
         AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-01T17:00:00Z").unwrap();
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty());
         let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
         assert_eq!(queue.provider_holds.len(), 2);
         assert_eq!(queue.pending[0].ticket_id, "TEST-1");
@@ -3930,7 +3983,7 @@ mod tests {
         assert!(queue.pending.iter().any(|entry| entry.ticket_id == "TEST-4" && entry.waits_for.contains("codex usage hold")));
 
         AgentQueueService::hold_provider(&tasks_dir, "codex", "2000-01-01T00:00:00Z").unwrap();
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1", "TEST-4"]);
         let mut request = taken[0].request();
         AgentJobService::apply_fallback_request(&mut request, taken[0].fallback.as_ref().unwrap());
@@ -3946,7 +3999,7 @@ mod tests {
         assert!(queue.pending.iter().any(|entry| entry.ticket_id == "TEST-2" && entry.waits_for.contains("claude usage hold")));
         set_due(&tasks_dir);
         assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2", "TEST-3"]);
         assert!(taken.iter().all(|entry| entry.fallback.is_none()), "expired holds restore the original route");
     }
@@ -3984,7 +4037,7 @@ mod tests {
                 .iter()
                 .any(|hold| hold.provider == "claude" && hold.reason.as_deref().is_some_and(|why| why.contains("didn't start its session")))
         );
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.len(), 1);
         assert_eq!(taken[0].fallback.as_ref().map(|entry| entry.provider.as_str()), Some("codex"));
 
@@ -3992,7 +4045,7 @@ mod tests {
         crate::services::provider_gate::clear_start_failure("claude");
         assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
         AgentQueueService::requeue_first(&tasks_dir, &review).unwrap();
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.len(), 1);
         assert!(taken[0].fallback.is_none(), "a started session restores the review's own provider");
     }
@@ -4048,12 +4101,12 @@ mod tests {
         let waiting = why.iter().filter(|why| why.starts_with("waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)")).count();
         assert_eq!(waiting, 8, "{why:?}");
 
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1", "TEST-2"]);
         assert_eq!(read_state(&tasks_dir).unwrap().pending.len(), 8);
 
         crate::services::agent_active_jobs::unregister(&other, "job-elsewhere");
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.len(), 1, "the other repository's job ended: one slot is free, the two taken entries keep theirs until their jobs end");
     }
 
@@ -4123,16 +4176,16 @@ mod tests {
         .unwrap();
         crate::services::agent_active_jobs::register(&third, &record);
 
-        assert!(dequeue_startable(&standards, false, false).unwrap().is_empty(), "the gate is full");
+        assert!(dequeue_startable(&standards, None, false).unwrap().is_empty(), "the gate is full");
         crate::services::agent_active_jobs::unregister(&third, "job-elsewhere");
 
         // The other folder's worker runs first, but leaves the slot.
-        assert!(dequeue_startable(&other, false, false).unwrap().is_empty(), "the slot is kept for the triage job");
+        assert!(dequeue_startable(&other, None, false).unwrap().is_empty(), "the slot is kept for the triage job");
         let pending = AgentQueueService::list_pending(&other).unwrap();
         let why = entries_wait_for(&other, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
         assert!(why[0].contains("the next kept for the queue: first job of TEST-1"), "{why:?}");
 
-        let taken = dequeue_startable(&standards, false, false).unwrap();
+        let taken = dequeue_startable(&standards, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
         // The claim ended with the start: the fixes wait for the slot it took.
         let why = entries_wait_for(&other, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
@@ -4159,15 +4212,15 @@ mod tests {
         }))
         .unwrap();
         crate::services::agent_active_jobs::register(&third, &record);
-        assert!(dequeue_startable(&standards, false, false).unwrap().is_empty());
+        assert!(dequeue_startable(&standards, None, false).unwrap().is_empty());
         crate::services::agent_active_jobs::unregister(&third, "job-elsewhere");
 
         AgentQueueService::remove(&standards, "TEST-1").unwrap();
         queue_agent(&standards, "TEST-1", "fix");
-        assert!(dequeue_startable(&standards, false, false).unwrap().len() == 1, "the standards fix takes the slot as any job would");
-        assert!(dequeue_startable(&other, false, false).unwrap().is_empty(), "the gate is full again");
+        assert!(dequeue_startable(&standards, None, false).unwrap().len() == 1, "the standards fix takes the slot as any job would");
+        assert!(dequeue_startable(&other, None, false).unwrap().is_empty(), "the gate is full again");
         crate::services::provider_gate::release(&standards, "TEST-1", None);
-        assert_eq!(dequeue_startable(&other, false, false).unwrap().len(), 1, "no claim is left behind");
+        assert_eq!(dequeue_startable(&other, None, false).unwrap().len(), 1, "no claim is left behind");
     }
 
     /// A queue folder whose `fix` profile runs on Claude and falls back to
@@ -4197,14 +4250,14 @@ mod tests {
         AgentQueueService::hold_provider(&tasks_dir, "claude", until).unwrap();
 
         enqueue_as(&tasks_dir, "fix", "TEST-1");
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         let fallback = taken[0].fallback.as_ref().expect("Claude is held: Gemini, the first entry");
         assert_eq!((fallback.provider.as_str(), fallback.model.as_str()), ("gemini", "pro"));
         assert_eq!(taken[0].fallback_why.as_deref(), Some("claude is held until 2099-12-01T17:00:00+00:00"));
 
         AgentQueueService::hold_provider(&tasks_dir, "gemini", "2099-12-02T00:00:00Z").unwrap();
         enqueue_as(&tasks_dir, "fix", "TEST-2");
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("codex"), "Gemini is held too: Codex");
         assert_eq!(
             taken[0].fallback_why.as_deref(),
@@ -4216,7 +4269,7 @@ mod tests {
 
         AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-03T00:00:00Z").unwrap();
         enqueue_as(&tasks_dir, "fix", "TEST-3");
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "every provider is held");
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "every provider is held");
         let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
         let waiting = queue.pending.iter().find(|entry| entry.ticket_id == "TEST-3").unwrap();
         assert!(waiting.waits_for.starts_with("waiting for the claude usage hold until 2099-12-01T17:00:00+00:00"), "{}", waiting.waits_for);
@@ -4230,7 +4283,7 @@ mod tests {
 
         // The first provider whose hold ends takes it, here Codex.
         AgentQueueService::hold_provider(&tasks_dir, "codex", "2000-01-01T00:00:00Z").unwrap();
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("codex"));
     }
 
@@ -4256,7 +4309,7 @@ mod tests {
                     limits.iter().map(|(provider, until)| FallbackLimit { provider: (*provider).to_string(), until: (*until).to_string() }).collect();
             })
             .unwrap();
-            let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+            let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
             taken.iter().for_each(|entry| assert_eq!(entry.ticket_id, ticket));
             if ticket == "TEST-1" {
                 assert_eq!(
@@ -4310,7 +4363,7 @@ mod tests {
         enqueue_as(&tasks_dir, "fix", "TEST-1");
         enqueue_as(&tasks_dir, "fix", "TEST-2");
 
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
         assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("codex"));
         assert_eq!(
@@ -4327,11 +4380,11 @@ mod tests {
             why,
             ["starting".to_string(), "waiting for a free claude slot (1 of agent.provider_gate.max_parallel_jobs 1 running); usage_fallback skipped gemini (pro) has no free slot (1 of agent.provider_gate.max_parallel_jobs 1 running), codex (gpt-6.2-sol) has no free slot (1 of agent.provider_gate.max_parallel_jobs 1 running)".to_string()]
         );
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty());
 
         // Gemini's job ends: TEST-2 runs there.
         crate::services::agent_active_jobs::unregister(&other, "job-gemini");
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("gemini"));
         crate::services::agent_active_jobs::unregister(&other, "job-claude");
     }
@@ -4370,7 +4423,7 @@ mod tests {
             review.waits_for,
             "waiting for the codex usage hold until 2099-12-08T19:23:00+00:00: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)"
         );
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
         assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("claudeAgent"));
         assert!(read_state(&tasks_dir).unwrap().pauses.is_empty(), "the gate's hold is never saved");
@@ -4411,8 +4464,8 @@ mod tests {
             enqueue_as(&b, "review", &format!("TEST-{id}"));
         }
         let (from_a, from_b) = std::thread::scope(|scope| {
-            let from_a = scope.spawn(|| dequeue_startable(&a, false, false).unwrap().len());
-            let from_b = scope.spawn(|| dequeue_startable(&b, false, false).unwrap().len());
+            let from_a = scope.spawn(|| dequeue_startable(&a, None, false).unwrap().len());
+            let from_b = scope.spawn(|| dequeue_startable(&b, None, false).unwrap().len());
             (from_a.join().unwrap(), from_b.join().unwrap())
         });
         assert_eq!(from_a + from_b, 3, "a took {from_a}, b took {from_b}");
@@ -4420,7 +4473,7 @@ mod tests {
         let owner = if read_state(&a).unwrap().taken.is_empty() { &b } else { &a };
         let first = read_state(owner).unwrap().taken[0].clone();
         settle_taken(owner, &first, Some(&first)).unwrap();
-        assert_eq!(dequeue_startable(&b, false, false).unwrap().len() + dequeue_startable(&a, false, false).unwrap().len(), 1);
+        assert_eq!(dequeue_startable(&b, None, false).unwrap().len() + dequeue_startable(&a, None, false).unwrap().len(), 1);
     }
 
     /// DEV-987 review: the queue's preview takes a provider slot only for
@@ -4439,7 +4492,7 @@ mod tests {
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
         assert!(why[0].starts_with("waiting for its ticket's running job"), "{why:?}");
         assert_eq!(why[1], "starting with the worker's next round", "{why:?}");
-        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2"]);
+        assert_eq!(dequeue_startable(&tasks_dir, None, false).unwrap().iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2"]);
     }
 
     /// DEV-1101: a provider full on the Mac leaves the profile's agent host
@@ -4476,7 +4529,7 @@ mod tests {
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
         assert_eq!(why, ["starting on dyson with the worker's next round".to_string(), format!("{full}; dyson: 2 of max_jobs 2 running")]);
 
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1"], "dyson's free slot; its other one runs TEST-9");
         assert_eq!(crate::services::agent_hosts::take_reserved("TEST-1").map(|placement| placement.name).as_deref(), Some("dyson"));
         assert_eq!(ProviderSlots::read(&tasks_dir, &[]).wait_reason("codex").as_deref(), Some(full), "the host's entry took no Mac slot");
@@ -4670,10 +4723,10 @@ mod tests {
             job_id: None,
         };
         record(reading(92.0));
-        assert!(dequeue_startable(&a, false, false).unwrap().is_empty(), "the recheck is due, but codex is over the threshold");
+        assert!(dequeue_startable(&a, None, false).unwrap().is_empty(), "the recheck is due, but codex is over the threshold");
         record(reading(50.0));
-        assert_eq!(dequeue_startable(&a, false, false).unwrap().len(), 1, "the recheck is due and codex has room");
-        assert!(dequeue_startable(&b, false, false).unwrap().is_empty(), "a's job checks codex for both folders");
+        assert_eq!(dequeue_startable(&a, None, false).unwrap().len(), 1, "the recheck is due and codex has room");
+        assert!(dequeue_startable(&b, None, false).unwrap().is_empty(), "a's job checks codex for both folders");
         let recheck = read_state(&b).unwrap().pauses[0].recheck_at.clone();
         assert!(recheck.as_deref().and_then(|at| time::parse_rfc3339(at).ok()).is_some_and(|at| at > jiff::Timestamp::now()), "{recheck:?}");
     }
@@ -4738,7 +4791,7 @@ mod tests {
             crate::services::provider_gate::usage_holds(&tasks_dir).iter().any(|hold| hold.provider.as_deref() == Some("codex")),
             "the gate still holds codex"
         );
-        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().len(), 1, "the saved hold's recheck is due");
+        assert_eq!(dequeue_startable(&tasks_dir, None, false).unwrap().len(), 1, "the saved hold's recheck is due");
         assert!(read_state(&tasks_dir).unwrap().pauses[0].trying.as_deref() == Some("TEST-1"));
     }
 
@@ -4833,14 +4886,14 @@ mod tests {
         enqueue_as(&tasks_dir, "review", "TEST-1");
         enqueue_as(&tasks_dir, "review", "TEST-2");
         AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-08T19:23:00Z").unwrap();
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "a new hold holds");
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "a new hold holds");
         let hours_ago = jiff::Timestamp::now().checked_sub(jiff::SignedDuration::from_hours(4)).unwrap().to_rfc3339();
         with_locked_queue(&tasks_dir, |state| state.pauses[0].since = hours_ago.clone()).unwrap();
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
         let holds = AgentQueueService::pauses(&tasks_dir);
         assert_eq!((holds.len(), holds[0].next_try_at.as_str()), (1, "2099-12-08T19:23:00+00:00"), "{holds:?}");
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "one check at a time");
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "one check at a time");
     }
 
     /// DEV-986: a headless review whose provider is held more than a day
@@ -4878,12 +4931,12 @@ mod tests {
 
         AgentQueueService::enqueue(&tasks_dir, review("TEST-1").request()).unwrap();
         AgentQueueService::hold_provider(&tasks_dir, "codex", &after(2)).unwrap();
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "a 2 h hold keeps the review for codex");
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "a 2 h hold keeps the review for codex");
         let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
         assert!(queue.pending[0].waits_for.contains("codex usage hold"), "{:?}", queue.pending[0].waits_for);
 
         AgentQueueService::hold_provider(&tasks_dir, "codex", &after(24 * 7)).unwrap();
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
         let fallback = taken[0].fallback.clone().expect("the review moves to its fallback");
         assert_eq!((fallback.provider.as_str(), fallback.model.as_str()), ("claude", "opus"));
@@ -4895,9 +4948,9 @@ mod tests {
         // A claude hold keeps it waiting: the fallback provider is held too.
         AgentQueueService::hold_provider(&tasks_dir, "claude", &after(24 * 7)).unwrap();
         AgentQueueService::enqueue(&tasks_dir, review("TEST-2").request()).unwrap();
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty());
         AgentQueueService::hold_providers(&tasks_dir, [("claude", "2000-01-01T00:00:00Z"), ("codex", "2000-01-01T00:00:00Z")]).unwrap();
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-2"]);
         assert!(taken[0].fallback.is_none(), "no hold: the regular route");
 
@@ -4905,13 +4958,13 @@ mod tests {
         // now; paused for two hours, it waits for the reset.
         let paused = AgentQueueEntry { not_before: Some(after(24 * 7)), ..review("TEST-3") };
         AgentQueueService::requeue_first(&tasks_dir, &paused).unwrap();
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-3"]);
         assert!(taken[0].fallback.is_some());
         settle_taken(&tasks_dir, &taken[0], None).unwrap();
         let paused = AgentQueueEntry { not_before: Some(after(2)), ..review("TEST-3") };
         AgentQueueService::requeue_first(&tasks_dir, &paused).unwrap();
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty());
     }
 
     /// DEV-835: a login pause holds only the jobs on its provider, beside a
@@ -4939,7 +4992,7 @@ mod tests {
         assert!(AgentQueueService::holding(&tasks_dir, &scope(true, "codex")).is_none(), "another provider's jobs run");
         assert!(AgentQueueService::holding(&tasks_dir, &scope(false, "claude")).is_some());
 
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-3"], "only the other provider's entry starts");
         settle_taken(&tasks_dir, &runner_entry("TEST-3", "codex"), None).unwrap();
 
@@ -4954,21 +5007,21 @@ mod tests {
         assert!(AgentQueueService::end_pause(&tasks_dir, &scope(false, "codex")).is_empty(), "a codex job that doesn't commit proves neither");
         let ended: Vec<PauseReason> = AgentQueueService::end_pause(&tasks_dir, &scope(true, "codex")).into_iter().map(|pause| pause.reason).collect();
         assert_eq!(ended, [PauseReason::Signing]);
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-3"], "the signing pause ended: its retry starts, the claude entries still wait");
         settle_taken(&tasks_dir, &runner_entry("TEST-3", "codex"), None).unwrap();
 
         // The try is due: one held claude entry, the first, starts.
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "no try before it is due");
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "no try before it is due");
         set_due(&tasks_dir);
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-2"]);
         settle_taken(&tasks_dir, &runner_entry("TEST-2", "claude"), None).unwrap();
 
         // It completed: the pause ends and the other claude entry starts.
         let ended: Vec<PauseReason> = AgentQueueService::end_pause(&tasks_dir, &scope(true, "claude")).into_iter().map(|pause| pause.reason).collect();
         assert_eq!(ended, [PauseReason::Auth]);
-        let taken: Vec<String> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1"]);
     }
 
@@ -5126,7 +5179,7 @@ mod tests {
             ..Default::default()
         };
         assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
-        let entries = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let entries = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].ticket_id, "TEST-1", "padded alias canonicalized");
     }
@@ -5187,7 +5240,7 @@ mod tests {
             let _ = AgentQueueService::enqueue(&tasks_dir, req).unwrap();
         }
 
-        let drained = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let drained = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(drained.len(), 2);
         assert_eq!(pending_count(&tasks_dir).unwrap(), 1);
     }
@@ -5212,16 +5265,16 @@ mod tests {
             let _ = AgentQueueService::enqueue(&tasks_dir, req).unwrap();
         }
 
-        let drained: Vec<_> = dequeue_startable(&tasks_dir, false, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        let drained: Vec<_> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(drained, ["GLA-1", "GLB-1", "GLB-2"], "GLA gets one slot, the global limit 3 in all");
         assert_eq!(pending_count(&tasks_dir).unwrap(), 2);
 
         let running: Vec<_> = drained.iter().enumerate().map(|(idx, ticket)| (ticket.clone(), format!("job-{idx}"))).collect();
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLC-1", running.clone()).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLC-1", running.clone(), false).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (3 of the global agent.worktree.max_parallel_jobs 3 running)"));
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLA-2", running[..1].to_vec()).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLA-2", running[..1].to_vec(), false).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 of GLA's agent.worktree.max_parallel_jobs 1 running)"));
-        assert_eq!(AgentQueueService::slot_wait_reason(&tasks_dir, "GLB-3", running[..1].to_vec()).unwrap(), None);
+        assert_eq!(AgentQueueService::slot_wait_reason(&tasks_dir, "GLB-3", running[..1].to_vec(), false).unwrap(), None);
     }
 
     /// DEV-1233: after the restart of 2026-12-08 the worker started 9 queued
@@ -5246,11 +5299,11 @@ mod tests {
             let _ = AgentQueueService::enqueue(&tasks_dir, req).unwrap();
         }
 
-        let drained = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let drained = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(drained.len(), 1, "one job starts, not nine");
         assert_eq!(pending_count(&tasks_dir).unwrap(), 8);
         let running = vec![(drained[0].ticket_id.clone(), "job-1".to_string())];
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "BST-2", running).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "BST-2", running, false).unwrap();
         assert_eq!(
             reason.as_deref(),
             Some(
@@ -5277,7 +5330,7 @@ mod tests {
             let _ = AgentQueueService::enqueue(folder, req).unwrap();
         }
 
-        let started = dequeue_startable(&first, false, false).unwrap();
+        let started = dequeue_startable(&first, None, false).unwrap();
         assert_eq!(started.len(), 1, "the first minute's one job");
         // Its job runs in another live process (pid 1), recorded under the first folder.
         let job = crate::services::agent_active_jobs::ActiveJob {
@@ -5305,9 +5358,9 @@ mod tests {
         };
         crate::services::agent_active_jobs::register(&first, &job);
 
-        assert!(dequeue_startable(&second, false, false).unwrap().is_empty(), "the second folder's queue waits for the same allowance");
+        assert!(dequeue_startable(&second, None, false).unwrap().is_empty(), "the second folder's queue waits for the same allowance");
         assert_eq!(pending_count(&second).unwrap(), 1);
-        let reason = AgentQueueService::slot_wait_reason(&second, "SHA-2", Vec::new()).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&second, "SHA-2", Vec::new(), false).unwrap();
         assert_eq!(
             reason.as_deref(),
             Some(
@@ -5341,7 +5394,7 @@ mod tests {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, state.to_string()).unwrap();
         let running = vec![("PSD-1".to_string(), "job-1".to_string())];
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "PSD-2", running).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "PSD-2", running, false).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 running, 1 paused by the load supervisor resume first)"));
     }
 
@@ -5359,12 +5412,12 @@ mod tests {
         std::fs::write(first.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 1\n").unwrap();
         std::fs::write(second.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 5\n").unwrap();
         let running = vec![("ONE-1".to_string(), "job-one".to_string())];
-        assert_eq!(AgentQueueService::slot_wait_reason(&second, "TWO-1", running.clone()).unwrap(), None, "unserved, each folder has its own limit");
+        assert_eq!(AgentQueueService::slot_wait_reason(&second, "TWO-1", running.clone(), false).unwrap(), None, "unserved, each folder has its own limit");
 
         crate::services::instance::record_instance(&[first.clone(), second.clone()], None).unwrap();
         let folders = crate::services::instance::worker_folders(&second);
         assert_eq!(folders, [canonical_tasks_dir(&first), canonical_tasks_dir(&second)]);
-        let reason = AgentQueueService::slot_wait_reason(&second, "TWO-1", running).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&second, "TWO-1", running, false).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)"));
 
         // The instance's worker holds its folder's lock: no worker starts for the other folder.
@@ -5419,7 +5472,7 @@ mod tests {
         queue(&tasks_dir, "PRQ-1", "local");
         queue(&tasks_dir, "PRQ-2", "overflow");
         let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
-        let hold = MemoryHold { reason: "low memory".into(), since: "2026-11-21T00:00:00Z".parse().unwrap() };
+        let hold = MemoryHold { reason: "low memory".into(), since: "2026-11-21T00:00:00Z".parse().unwrap(), gate: Gate::Memory };
         let held = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: Some(&hold), disk: None }, true);
         assert!(held[1].starts_with("waiting for memory"), "{}", held[1]);
         assert!(!stamp.exists(), "gate-held listing must not wake the host");
@@ -5434,10 +5487,10 @@ mod tests {
         assert!(polled[1].starts_with("waiting for a free slot"), "{}", polled[1]);
         assert!(!polled[1].contains("offline"), "{}", polled[1]);
         let polled = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds { memory: Some(&hold), disk: None }, false);
-        assert_eq!(polled[1], format!("waiting for memory or CPU: {}", hold.describe()), "no host check while held");
+        assert_eq!(polled[1], format!("waiting for memory: {}", hold.describe()), "no host check while held");
         assert!(!stamp.exists(), "a status poll must not wake the host");
 
-        let started = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let started = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(started.len(), 1);
         assert_eq!(started[0].ticket_id, "PRQ-1");
         assert!(stamp.is_file(), "dispatch should request a wake for PRQ-2");
@@ -5490,9 +5543,9 @@ mod tests {
         assert_eq!(why[2], "waiting for its ticket's running job job-elsewhere", "WFA-1 takes no slot; WFA-5, starting, takes the second");
         assert_eq!(why[3], "waiting for a free slot (2 of the global agent.worktree.max_parallel_jobs 2 running)");
 
-        let hold = MemoryHold { reason: "swap 9.5 of 10.0 GB used".into(), since: "2026-11-21T00:00:00Z".parse().unwrap() };
+        let hold = MemoryHold { reason: "swap 9.5 of 10.0 GB used".into(), since: "2026-11-21T00:00:00Z".parse().unwrap(), gate: Gate::Memory };
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[1..], &[], &[], Holds { memory: Some(&hold), disk: None }, true);
-        assert!(why.iter().all(|why| why.starts_with("waiting for memory or CPU: swap 9.5 of 10.0 GB used")), "{why:?}");
+        assert!(why.iter().all(|why| why.starts_with("waiting for memory: swap 9.5 of 10.0 GB used")), "{why:?}");
         let disk = DiskHold { reason: "41.5 GB free on the job worktrees' disk, under the floor of 60 GB".into(), since: hold.since };
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending[1..], &[], &[], Holds { memory: None, disk: Some(&disk) }, true);
         assert!(why.iter().all(|why| why.starts_with("waiting for disk space: 41.5 GB free")), "{why:?}");
@@ -5595,13 +5648,13 @@ mod tests {
         }
 
         // A worker takes both and dies before it starts their jobs.
-        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().len(), 2);
+        assert_eq!(dequeue_startable(&tasks_dir, None, false).unwrap().len(), 2);
         let listed: Vec<_> = AgentQueueService::list_pending(&tasks_dir).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(listed, ["TKN-1", "TKN-2"], "taken entries are still queued");
 
         // The next worker takes them again, in their order.
         restore_taken(&tasks_dir).unwrap();
-        let entries = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let entries = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(entries.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TKN-1", "TKN-2"]);
 
         // A removed entry is not queued again by its retry.
@@ -5631,7 +5684,7 @@ mod tests {
 
         let err = LoTaRError::ValidationError("runner missing".to_string());
         for attempt in 0..=MAX_ATTEMPTS {
-            let entry = dequeue_startable(&tasks_dir, false, false).unwrap().remove(0);
+            let entry = dequeue_startable(&tasks_dir, None, false).unwrap().remove(0);
             assert_eq!(requeue_entry(&tasks_dir, entry, &err).unwrap(), attempt < MAX_ATTEMPTS);
         }
 
@@ -5682,7 +5735,7 @@ mod tests {
 
         queue(&tasks_dir, "PRQ-1", "fix");
         queue(&tasks_dir, "PRQ-2", "fix");
-        let started = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let started = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(started.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["PRQ-2"], "the High starts first");
         assert_eq!(started[0].priority.as_deref(), Some("High"));
         // Its ticket is busy: the entry goes back to its place, not to the end.
@@ -5763,7 +5816,7 @@ mod tests {
             check: None,
         };
         crate::services::agent_active_jobs::register(&tasks_dir, &running);
-        let started = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let started = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(started.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["PRQ-2"], "the busy High leaves the free slot");
 
         // Its start fails: the moved entry goes back to its place, not first.
@@ -5771,7 +5824,7 @@ mod tests {
         assert_eq!(order(&tasks_dir), ["fix PRQ-1", "fix PRQ-2", "review PRQ-3"]);
 
         crate::services::agent_active_jobs::unregister(&tasks_dir, "job-prq-1");
-        let started = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let started = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(started.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["PRQ-1", "PRQ-2"]);
     }
 
@@ -5812,7 +5865,7 @@ mod tests {
         queue(&tasks_dir, "PRQ-4", "fix");
         assert_eq!(order(&tasks_dir), ["review PRQ-3", "fix PRQ-2", "fix PRQ-4", "fix PRQ-1"]);
 
-        let started = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let started = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(started.len(), 1);
         let entry = &started[0];
         assert_eq!(
@@ -5888,7 +5941,7 @@ mod tests {
         let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
         let (tasks_dir, storage) = queued_ticket_that_gets_reused(dir.path());
 
-        let entry = dequeue_startable(&tasks_dir, false, false).unwrap().remove(0);
+        let entry = dequeue_startable(&tasks_dir, None, false).unwrap().remove(0);
         assert!(entry_ticket_gone(&tasks_dir, &entry).is_some());
         start_entry(&tasks_dir, entry.clone()).unwrap();
         settle_taken(&tasks_dir, &entry, None).unwrap();
@@ -5914,7 +5967,7 @@ mod tests {
         let (tasks_dir, storage) = queued_ticket_that_gets_deleted(dir.path(), false);
         let files_before = files_under(&tasks_dir);
 
-        let entry = dequeue_startable(&tasks_dir, false, false).unwrap().remove(0);
+        let entry = dequeue_startable(&tasks_dir, None, false).unwrap().remove(0);
         assert_eq!(entry_ticket_gone(&tasks_dir, &entry).as_deref(), Some("RID-1 no longer exists"));
         // Ok is the worker's started branch: the entry is settled, not
         // requeued with one attempt more.
@@ -5966,7 +6019,7 @@ mod tests {
         let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
         let (tasks_dir, storage) = queued_ticket_that_goes_done(dir.path(), false);
 
-        let entry = dequeue_startable(&tasks_dir, false, false).unwrap().remove(0);
+        let entry = dequeue_startable(&tasks_dir, None, false).unwrap().remove(0);
         assert_eq!(entry_ticket_done(&tasks_dir, &entry).as_deref(), Some("DONE-1 went Done while it waited"));
         start_entry(&tasks_dir, entry.clone()).unwrap();
         settle_taken(&tasks_dir, &entry, None).unwrap();
@@ -6004,7 +6057,7 @@ mod tests {
         let created = crate::services::task_service::TaskService::create(&mut storage, create).unwrap();
         let req = AgentJobCreateRequest { ticket_id: created.id.clone(), prompt: "Work it".into(), agent: Some("fix".into()), ..Default::default() };
         assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
-        let entry = dequeue_startable(&tasks_dir, false, false).unwrap().remove(0);
+        let entry = dequeue_startable(&tasks_dir, None, false).unwrap().remove(0);
         assert_eq!(entry_ticket_epic(&tasks_dir, &entry), None, "a Feature starts");
         let patch = crate::api_types::TaskUpdate { task_type: Some("epic".into()), ..Default::default() };
         crate::services::task_service::TaskService::update(&mut storage, &created.id, patch).unwrap();
@@ -6046,7 +6099,7 @@ mod tests {
         let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
         let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
         let (tasks_dir, storage) = queued_ticket_that_goes_done(dir.path(), false);
-        let queued = dequeue_startable(&tasks_dir, false, false).unwrap().remove(0);
+        let queued = dequeue_startable(&tasks_dir, None, false).unwrap().remove(0);
         let entry = AgentQueueEntry { commit_retry: Some(commit_retry_in(&dir.path().join("removed-worktree"))), ..queued };
 
         assert_eq!(entry_ticket_done(&tasks_dir, &entry).as_deref(), Some("DONE-1 went Done while it waited"));
@@ -6223,7 +6276,7 @@ mod tests {
         // Its profile drops the function: the queued entry keeps it.
         std::fs::write(tasks_dir.join("config.yml"), format!("agents:\n{}", QUOTA_PROFILES.replace("    quota_function: Research\n", ""))).unwrap();
 
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken_ids(&taken), ["TEST-2", "TEST-3", "TEST-4"]);
         let overview = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
         let held = overview.pending.iter().find(|entry| entry.ticket_id == "TEST-1").unwrap();
@@ -6237,7 +6290,7 @@ mod tests {
 
         // A new job of the profile, now without a function, isn't held.
         queue_for(&tasks_dir, "TEST-5", "research");
-        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, false, false).unwrap()), ["TEST-5"]);
+        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, None, false).unwrap()), ["TEST-5"]);
         // A function hold never lends a held job a try.
         let research = JobScope { function: Some("research".into()), ..scope(true, "claude") };
         assert!(!AgentQueueService::take_held_try(&tasks_dir, "TEST-1", &research, |_| false, || panic!("a function hold grants no try")));
@@ -6264,11 +6317,11 @@ mod tests {
         assert_eq!(sidecar["function_holds"][0]["function"], "research", "{sidecar}");
         queue_for(&tasks_dir, "TEST-1", "research");
         queue_for(&tasks_dir, "TEST-2", "owner");
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty());
 
         // The provider's hold goes; the function's stays.
         AgentQueueService::hold_provider(&tasks_dir, "claude", past).unwrap();
-        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, false, false).unwrap()), ["TEST-2"]);
+        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, None, false).unwrap()), ["TEST-2"]);
         let holds = AgentQueueService::overview(&tasks_dir).unwrap().to_api().provider_holds;
         assert_eq!(holds.iter().map(|hold| hold.function.as_deref()).collect::<Vec<_>>(), [Some("research")]);
 
@@ -6282,20 +6335,20 @@ mod tests {
 
         // Released early, the function's hold goes; the provider's holds its jobs.
         AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claude", Some("research"), past, None)]).unwrap();
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty());
         let overview = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
         let held = overview.pending.iter().find(|entry| entry.ticket_id == "TEST-1").unwrap();
         assert!(held.waits_for.starts_with("waiting for the claude usage hold"), "{}", held.waits_for);
         AgentQueueService::hold_provider(&tasks_dir, "claude", past).unwrap();
-        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, false, false).unwrap()), ["TEST-1"]);
+        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, None, false).unwrap()), ["TEST-1"]);
 
         // At its deadline a function hold ends by itself.
         AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claude", Some("research"), later, None)]).unwrap();
         queue_for(&tasks_dir, "TEST-3", "research");
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty());
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty());
         with_locked_queue(&tasks_dir, |state| state.pauses.iter_mut().for_each(|pause| pause.next_try_at = past.into())).unwrap();
         assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
-        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, false, false).unwrap()), ["TEST-3"]);
+        assert_eq!(taken_ids(&dequeue_startable(&tasks_dir, None, false).unwrap()), ["TEST-3"]);
     }
 
     /// DEV-1010: an update that fails, in any part, leaves every hold as it
@@ -6333,7 +6386,7 @@ mod tests {
         let tasks_dir = quota_workspace(dir.path(), profiles, 2);
         AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("claude", Some("research"), "2099-12-01T16:00:00Z", None)]).unwrap();
         queue_for(&tasks_dir, "TEST-1", "research");
-        let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken_ids(&taken), ["TEST-1"]);
         assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("codex"));
         let retry = AgentQueueEntry::retry_of(&taken[0].request(), None, None);
@@ -6341,7 +6394,7 @@ mod tests {
 
         AgentQueueService::set_holds(&tasks_dir, vec![quota_hold("codex", Some("research"), "2099-12-01T16:00:00Z", None)]).unwrap();
         queue_for(&tasks_dir, "TEST-2", "research");
-        assert!(dequeue_startable(&tasks_dir, false, false).unwrap().is_empty(), "codex holds the function too");
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "codex holds the function too");
 
         // An entry an older lotar queued, without a function, takes its profile's.
         let legacy = AgentJobCreateRequest { ticket_id: "TEST-2".into(), prompt: "p".into(), agent: Some("research".into()), ..Default::default() };
