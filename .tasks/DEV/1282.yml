@@ -1,0 +1,86 @@
+title: 'Tests write their temp workspaces into the real trust file: ~/.lotar.trust.yml holds 18k records, 5.9 MB'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-09T14:37:11.738756+00:00
+modified: 2026-12-09T14:51:07.112687+00:00
+relationships:
+  related:
+  - DEV-1280
+comments:
+- date: 2026-12-09T14:38:41.492716+00:00
+  author: claude
+  text: |-
+    Tracing which test writes the real trust file
+
+    - `~/.lotar.trust.yml`: 5.9 MB, 33k keys counted by the check's grep; ~18k under `/private/var/folders/sd/.../.lotar-test-scratch/<pid>-<nanos>/.tmpX/.tasks` (lotar-lib fixtures)
+    - All in `workspaces:` (written by `TrustService::trust`), none from skipped runs
+    - Every test that clears `LOTAR_TRUST_ALL` sets `LOTAR_TRUST_FILE`, so the writer is not obvious: running `cargo nextest run --workspace` with a temporary trace in `update_trust_file`
+- date: 2026-12-09T14:50:49.693476+00:00
+  author: claude
+  text: |-
+    Fixed: tests no longer write `~/.lotar.trust.yml`, and lotar drops records of deleted folders
+
+    - Cause, found with a temporary trace in `update_trust_file` over `cargo nextest run --workspace`: lotar-agent's integration tests (`dev118_automation_set_plan_test`, `dev59_automation_composition_test`) save rules via `AutomationService::set` → `TrustService::rewrite` → `trust()` with neither `LOTAR_TRUST_ALL` nor `LOTAR_TRUST_FILE` set
+    - `crates/lotar-core/tests/common/unit_test_environment.rs` (unit tests + lotar-agent integration) and `crates/lotar-lib/tests/common/mod.rs` now set `LOTAR_TRUST_FILE` to `<scratch>/trust/trust.yml`, removed by the dtor
+    - Regression tests: `integration_tests_keep_trust_records_in_the_process_scratch` in both integration binaries (failed before the fix)
+    - Prune: `update_trust_file` drops `workspaces` and `skipped_runs` keys whose folder is gone; a folder whose top two levels are missing too (unmounted `/Volumes/<name>`) keeps its record. Test `a_write_prunes_records_of_folders_that_are_gone`; `docs/help/trust.md` says so
+    - I didn't prune the real file by hand: a hook refuses shell reads of `~/.lotar*`. It shrinks on its next write by a build with this change
+    - Verified: `~/.lotar.trust.yml` mtime and size unchanged across the lotar-agent and lotar-core test runs
+    - 3 `agent_safety_test` failures at first were a stale `target/debug/lotar` (built in the main checkout); `cargo build` fixed them, 48/48 pass
+  report:
+    commits:
+    - hash: 3cfd7b642
+      what: test harnesses point LOTAR_TRUST_FILE at the process scratch; trust-file writes prune records of deleted folders
+    checks:
+    - command: cargo nextest run --workspace (trust, instance, dev259, dev605, dev118, dev59, agent_safety, cli_serve_features, lotar-agent + lotar-core packages, help/docs)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'After merge: the real file shrinks on its next write (any lotar trust or rule save by the installed build); then rerun the ticket''s check'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e328b46654b068efec8608e9cd01736f8fa942a796085ffaf4466b75a63e3a1
+description: 'Found 2026-12-09 in DEV-1280: `~/.lotar.trust.yml` is 5.9 MB with about 18,000 workspace records, almost all temp test folders (`/private/var/folders/.../T/.lotar-test-scratch/...`, `~/.t3/userdata/antigravity-tmp/.../lotar-rust-temp-*`). Some test (or a path it runs, such as `TrustService::trust` or `rewrite`) writes the real trust file because `LOTAR_TRUST_FILE` isn''t set for it. Every trust check parsed that file: with DEV-1280 the worker parses it once per change, but each `lotar` process still parses 5.9 MB on its first check. Check: `ls -la ~/.lotar.trust.yml` and `grep -c ''^  [^ ]'' ~/.lotar.trust.yml` stay small after `npm test`. Done when: tests never write the real trust file (the test harness points `LOTAR_TRUST_FILE` at a scratch file, or a guard fails a test that writes it), and records of folders that no longer exist are pruned, or the owner decides to clear the file.'
+tags:
+- health
+custom_fields:
+  finding: test-isolation:trust-file
+history:
+- at: 2026-12-09T14:37:12.686467+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1280"]}'
+- at: 2026-12-09T14:37:13.029988+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T14:37:19.587084+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T14:37:21.509979+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e328b46654b068efec8608e9cd01736f8fa942a796085ffaf4466b75a63e3a1
+- at: 2026-12-09T14:51:07.112687+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

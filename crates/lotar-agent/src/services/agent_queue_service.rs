@@ -1607,8 +1607,8 @@ impl AgentQueueService {
             let entries = if slots_lock.is_some() {
                 let memory_hold = crate::services::memory_gate::check(tasks_dir);
                 let disk_held = crate::services::disk_gate::check(tasks_dir).is_some();
-                // A held queue whose last look took nothing is looked at
-                // again once something changed (DEV-1265).
+                // A held or full queue whose last look took nothing is
+                // looked at again once something changed (DEV-1265, DEV-1280).
                 let memory_gate = memory_hold.as_ref().map(|hold| hold.gate);
                 if held_looks::unchanged(tasks_dir, || HeldLook::now(tasks_dir, memory_gate, disk_held)) {
                     Vec::new()
@@ -1616,7 +1616,7 @@ impl AgentQueueService {
                     let taken = dequeue_startable(tasks_dir, memory_hold.as_ref(), disk_held)?;
                     // The look itself may save the queue: what it left counts.
                     let left = taken.is_empty().then(|| HeldLook::now(tasks_dir, memory_gate, disk_held));
-                    held_looks::record(tasks_dir, left.and_then(|look| look.held_by(tasks_dir)));
+                    held_looks::record(tasks_dir, left.map(|look| look.seen(tasks_dir)));
                     taken
                 }
             } else {
@@ -2314,8 +2314,8 @@ fn requeue_entry(tasks_dir: &Path, mut entry: AgentQueueEntry, err: &LoTaRError)
     Ok(true)
 }
 
-/// What a look at a held queue saw: the gates, the usage holds, the queue
-/// file and the jobs, all cheap to read each poll. While it stays the same
+/// What a look at a held or full queue saw: the gates, the usage holds, the
+/// queue file and the jobs, all cheap to read each poll. While it stays the same
 /// and its deadline didn't pass, the next look takes nothing either.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct HeldLook {
@@ -2326,7 +2326,9 @@ struct HeldLook {
     usage_holds: String,
     /// The queue file and its usage holds' sidecar: their sizes and times.
     files: [Option<(u64, std::time::SystemTime)>; 2],
-    jobs: (usize, usize, usize),
+    /// This process's running and queued jobs, and every folder's job
+    /// records on this Mac: a job that ends anywhere frees a slot.
+    jobs: (usize, usize, Vec<String>),
 }
 
 impl HeldLook {
@@ -2335,7 +2337,8 @@ impl HeldLook {
         let files = [queue.clone(), queue.with_extension("holds.json")]
             .map(|file| std::fs::metadata(file).ok().and_then(|meta| Some((meta.len(), meta.modified().ok()?))));
         let stats = AgentJobService::queue_stats();
-        let records = crate::services::agent_active_jobs::list(tasks_dir).len();
+        let mut records: Vec<String> = crate::services::agent_active_jobs::list_all().into_iter().map(|(_, job)| job.job_id).collect();
+        records.sort_unstable();
         let gate = crate::services::provider_gate::usage_holds(tasks_dir);
         Self {
             memory_gate,
@@ -2348,14 +2351,12 @@ impl HeldLook {
 
     /// This look with the next time the queue may start an entry (a
     /// pause's try or recheck, a usage hold's end, an entry's
-    /// `not_before`), when a gate, a usage hold or a saved pause holds the
-    /// queue; `None` when nothing does.
-    fn held_by(self, tasks_dir: &Path) -> Option<(Self, Option<jiff::Timestamp>)> {
+    /// `not_before` or retry), and whether a gate, a usage hold or a saved
+    /// pause holds the queue; else its slots are full.
+    fn seen(self, tasks_dir: &Path) -> held_looks::Seen {
         let state = read_state(tasks_dir);
         let pauses = state.as_ref().map(|state| state.pauses.as_slice()).unwrap_or_default();
-        if !(self.memory_gate.is_some() || self.disk_held || !self.usage_holds.is_empty() || !pauses.is_empty()) {
-            return None;
-        }
+        let held = self.memory_gate.is_some() || self.disk_held || !self.usage_holds.is_empty() || !pauses.is_empty();
         let gate = crate::services::provider_gate::usage_holds(tasks_dir);
         let entries = state.as_ref().map(|state| state.pending.as_slice()).unwrap_or_default();
         let now = jiff::Timestamp::now();
@@ -2372,18 +2373,20 @@ impl HeldLook {
             .filter_map(|at| time::parse_rfc3339(at).ok())
             .filter(|at| *at > now)
             .min();
-        Some((self, due))
+        (self, due, held)
     }
 }
 
-/// The held queues' last looks that took nothing, per folder (DEV-1265).
+/// The queues' last looks that took nothing, per folder (DEV-1265).
 /// Each look reads every entry's ticket, profile and config: 116 entries
 /// held by the load gate, looked at every 300 ms, kept the standards worker
-/// at 2-3 cores and its storage locks busy. A queue held by a gate, a usage
-/// hold or a pause is looked at again when those, its queue file or its
-/// jobs change, or a deadline in it passes, else every 30 s (sooner when a
-/// pause tries again sooner): an agent host's room or another folder's
-/// provider slots change with no file of the queue's.
+/// at 2-3 cores and its storage locks busy; 180 entries waiting for 8 full
+/// slots kept it at 1.7 cores (DEV-1280). A queue is looked at again when
+/// its gates, usage holds, queue file or the Mac's jobs change, or a
+/// deadline in it passes, else every 30 s when held by a gate, a usage hold
+/// or a pause (sooner when a pause tries again sooner), else every 5 s
+/// (full slots, busy tickets): an agent host's room, the load supervisor's
+/// allowance or the check lock change with no file of the queue's.
 mod held_looks {
     use super::HeldLook;
     use std::collections::HashMap;
@@ -2392,9 +2395,11 @@ mod held_looks {
     use std::time::{Duration, Instant};
 
     const LOOK_EVERY: Duration = Duration::from_secs(30);
+    const FULL_LOOK_EVERY: Duration = Duration::from_secs(5);
 
-    /// A look that took nothing, with the time the queue may start an entry.
-    type Seen = (HeldLook, Option<jiff::Timestamp>);
+    /// A look that took nothing, with the time the queue may start an
+    /// entry, and whether a gate, usage hold or pause held it.
+    pub(super) type Seen = (HeldLook, Option<jiff::Timestamp>, bool);
 
     static LAST: Mutex<Option<HashMap<PathBuf, (Seen, Instant)>>> = Mutex::new(None);
 
@@ -2404,13 +2409,15 @@ mod held_looks {
         pub(super) static LOOKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
-    /// Whether the last look at the held queue took nothing and nothing changed since.
+    /// Whether the last look at the queue took nothing and nothing changed since.
     /// `now` reads what the queue sees now, only when a look is kept.
     pub(super) fn unchanged(tasks_dir: &Path, now: impl FnOnce() -> HeldLook) -> bool {
-        let every = LOOK_EVERY.min(super::retry_interval().unsigned_abs());
         let kept = LAST.lock().ok().and_then(|last| last.as_ref()?.get(tasks_dir).cloned());
         let passed = |due: Option<jiff::Timestamp>| due.is_some_and(|due| due <= jiff::Timestamp::now());
-        kept.is_some_and(|((look, due), at)| at.elapsed() < every && !passed(due) && look == now())
+        kept.is_some_and(|((look, due, held), at)| {
+            let every = if held { LOOK_EVERY } else { FULL_LOOK_EVERY }.min(super::retry_interval().unsigned_abs());
+            at.elapsed() < every && !passed(due) && look == now()
+        })
     }
 
     /// Keep the look that took nothing; `None` forgets the folder's.
@@ -5861,6 +5868,38 @@ mod tests {
 
         let slots = job_slots_for(&own, std::iter::empty(), Vec::new(), None).unwrap();
         assert_eq!(slots.mac_running, 0, "the other folder's light job doesn't count");
+    }
+
+    /// DEV-1280: the standards worker, 180 entries waiting for its 8 full
+    /// slots, looked at every entry's ticket, profile and trust each 300 ms
+    /// poll at 1.7 cores. A full queue is looked at once per change: a job
+    /// that ends.
+    #[test]
+    fn a_full_queue_is_looked_at_once_per_change_not_each_poll() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 108, "  worktree:\n    max_parallel_jobs: 8\n");
+        for id in 1..=100 {
+            enqueue_as(&tasks_dir, "review", &format!("TEST-{id}"));
+        }
+        for id in 101..=108 {
+            running_record(&tasks_dir, &format!("job-{id}"), &format!("TEST-{id}"), &serde_json::json!({}));
+        }
+        let looks = || held_looks::LOOKS.with(std::cell::Cell::get);
+        let before = looks();
+
+        for _ in 0..20 {
+            AgentQueueService::worker_pass(&tasks_dir, false).unwrap();
+        }
+        assert_eq!(looks() - before, 1, "20 polls of an unchanged full queue look at it once");
+        assert_eq!(pending_count(&tasks_dir).unwrap(), 100);
+
+        crate::services::agent_active_jobs::unregister(&tasks_dir, "job-101");
+        AgentQueueService::worker_pass(&tasks_dir, false).unwrap();
+        assert_eq!(looks() - before, 2, "a job that ends is one change: one more look");
+        let first = read_queue(&tasks_dir).unwrap().unwrap().pending.into_iter().find(|entry| entry.ticket_id == "TEST-1");
+        assert_eq!(first.map(|entry| entry.attempts), Some(1), "the first entry took the free slot: its start ran");
     }
 
     /// DEV-1265: the standards worker, its 116 entries held by the load

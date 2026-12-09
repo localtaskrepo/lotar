@@ -199,7 +199,7 @@ impl TrustService {
         if trust_all() {
             return TrustState::Trusted;
         }
-        let Some(record) = load_trust_file().ok().and_then(|file| file.workspaces.get(&workspace_key(tasks_dir)).cloned()) else {
+        let Some(record) = read_trust_file().ok().and_then(|file| file.workspaces.get(&workspace_key(tasks_dir)).cloned()) else {
             return TrustState::Untrusted;
         };
         record.state(&sources)
@@ -351,6 +351,32 @@ fn trust_file_path() -> LoTaRResult<PathBuf> {
         return Ok(legacy_dir.join("trust.yml"));
     }
     Ok(home.join(".lotar.trust.yml"))
+}
+
+/// The trust file as last read, kept while its size, time and inode stay
+/// (DEV-1280): the queue worker asks each queued entry's trust every poll,
+/// and a trust file of thousands of workspaces took it 1.7 cores to parse.
+fn read_trust_file() -> LoTaRResult<std::sync::Arc<TrustFile>> {
+    use std::sync::{Arc, Mutex};
+    type Seen = (PathBuf, u64, Option<std::time::SystemTime>, u64);
+    static LAST: Mutex<Option<(Seen, Arc<TrustFile>)>> = Mutex::new(None);
+    let path = trust_file_path()?;
+    let Ok(meta) = std::fs::metadata(&path) else {
+        return load_trust_file().map(Arc::new);
+    };
+    #[cfg(unix)]
+    let inode = std::os::unix::fs::MetadataExt::ino(&meta);
+    #[cfg(not(unix))]
+    let inode = 0;
+    let seen: Seen = (path, meta.len(), meta.modified().ok(), inode);
+    if let Some((_, file)) = LAST.lock().ok().and_then(|last| last.as_ref().filter(|(at, _)| *at == seen).cloned()) {
+        return Ok(file);
+    }
+    let file = Arc::new(load_trust_file()?);
+    if let Ok(mut last) = LAST.lock() {
+        *last = Some((seen, Arc::clone(&file)));
+    }
+    Ok(file)
 }
 
 fn load_trust_file() -> LoTaRResult<TrustFile> {
@@ -531,6 +557,27 @@ mod tests {
         let gone = source("config.yml", "gone_kind", "x\n");
         let trusted = record(&[automation.clone(), gone], Some(&["automation", "gone_kind"]));
         assert_eq!(trusted.state(&[automation]), TrustState::Changed);
+    }
+
+    /// DEV-1280: the queue worker asks trust per entry and poll; an
+    /// unchanged trust file is parsed once, a trust written since is seen.
+    #[test]
+    fn an_unchanged_trust_file_is_read_once() {
+        let dir = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override; nextest runs each test in its own process.
+        unsafe {
+            std::env::remove_var(TRUST_ALL_ENV);
+            std::env::set_var(TRUST_FILE_ENV, dir.path().join("trust.yml"));
+        }
+        let tasks = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks).unwrap();
+        std::fs::write(tasks.join("automation.yml"), "automation:\n  rules: []\n").unwrap();
+        std::fs::write(dir.path().join("trust.yml"), "workspaces: {}\n").unwrap();
+        assert_eq!(TrustService::state(&tasks), TrustState::Untrusted);
+        assert!(std::sync::Arc::ptr_eq(&read_trust_file().unwrap(), &read_trust_file().unwrap()), "parsed once");
+
+        TrustService::trust(&tasks).unwrap();
+        assert_eq!(TrustService::state(&tasks), TrustState::Trusted, "the new trust counts at once");
     }
 
     /// DEV-821: skips written by several processes at once, with `lotar

@@ -1,17 +1,17 @@
 title: 'SortKey::ALL has no guard: a new SortKey left out of it fails no test'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T13:30:39.978352+00:00
-modified: 2026-12-09T14:20:38.344841+00:00
+modified: 2026-12-09T14:37:58.902306+00:00
 relationships:
   depends_on:
   - DEV-1222
   related:
   - DEV-1222
   - DEV-1274
+  - DEV-1275
 comments:
 - date: 2026-12-09T13:38:02.542965+00:00
   author: claude
@@ -56,8 +56,51 @@ comments:
     - Reran: `npm ci` passed, `cargo nextest run -p lotar-tasks -E 'test(/sort/)'` passed (12 tests), `npm run lint` passed (exit 0). The worktree is clean.
     - Bug check: before this change, a variant missing from `ALL` failed no test. The fix agent showed by hand that an extra `Bogus` variant gives `E0004` and that swapping two entries fails the test. I did not repeat that check; I reached the same result by reading the code.
     - Findings: none. Tickets filed: none.
+- date: 2026-12-09T14:33:13.072336+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1278` is in `main`.
+
+    - Rebased `agent/DEV-1278` onto `main` (`42fd179a9287`): `b9dd2578ca09`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `b9dd2578ca09`: https://github.com/localtaskrepo/lotar/actions/runs/48322718854
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1278` onto `main` (`ce0c947c47e8`): `916fa5538da3`
+    - The CI run passed on `b9dd2578ca09`, and the rebase onto `main` was clean: `916fa5538da3` landed without a new run
+    - Fast-forwarded `main` to `916fa5538da3`
+    - Amended the pending `.tasks` changes into the merged commit: `3e994359077a`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 118eae744
+      what: 'DEV-1277 agent.md queue paragraph: false failed_start JSON claim, and the slot-lock sentence splits the retry text'
+    - hash: ce0c947c4
+      what: DEV-1279 scan --detailed prints a bare 📄 path line before each finding's 📄 path:line header
+    - hash: 3e9943590
+      what: 'DEV-1278 SortKey::ALL has no guard: a new SortKey left out of it fails no test'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48322718854, on `b9dd2578ca09` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48322718854, on `b9dd2578ca09` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48322718854, on `b9dd2578ca09` before a clean rebase'
+- date: 2026-12-09T14:37:44.671553+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 3e994359077a52282f524a1c61f9b364f28fe646
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3239af7219817b90dcad6ef7db2c3e637584cf6c1679f2bc6eeaa9b8f01cca3
+releases:
+- 28
 description: |-
   Found in the DEV-1222 review. `crates/lotar-tasks/src/services/task_query.rs`: `SortKey::ALL` is a hand-kept `[SortKey; 16]`. `name()` is an exhaustive match, but nothing forces a new variant into `ALL`, and DEV-1222's Done when asked for "a test fails when a `SortKey` is added without it". Left out of `ALL`, the parser can't accept the key and no test notices.
 
@@ -148,3 +191,36 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T14:33:14.329107+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-09T14:37:41.000388+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T14:37:45.103400+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T14:37:48.361865+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T14:37:51.173922+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T14:37:58.902306+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

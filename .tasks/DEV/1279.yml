@@ -1,16 +1,16 @@
 title: scan --detailed prints a bare 📄 path line before each finding's 📄 path:line header
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T13:30:46.291511+00:00
-modified: 2026-12-09T14:29:55.050826+00:00
+modified: 2026-12-09T14:38:22.207134+00:00
 relationships:
   depends_on:
   - DEV-1222
   related:
   - DEV-1222
+  - DEV-1275
 comments:
 - date: 2026-12-09T13:36:57.642253+00:00
   author: claude
@@ -87,8 +87,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48322463705, on `28385637d86b` before a clean rebase'
+- date: 2026-12-09T14:38:09.680577+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: ce0c947c47e8210bede8d1f5df987e57c4c08b08
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ffcca0e4981819ec490743cf61693ccd99d72da6d50ba6dc36f77f76ab07fc0
+releases:
+- 28
 description: |-
   Found in the DEV-1222 review. In `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, `lotar scan --dry-run --detailed` prints `📄 <path>` (the older per-entry line) and then `📄 <path>:<line>` with the patch for each finding. Two headers per finding read like extra findings, the same problem DEV-1222 fixed for the context lines. The DEV-1222 fix agent left this out of scope.
 
@@ -103,8 +115,6 @@ description: |-
   - [ ] A skipped finding (unsafe boundary or insertion) prints only its existing warning, no header.
   - [ ] Without `--detailed`, and with `--format json`, output is unchanged.
   - [ ] A test runs the repro and counts the headers: two findings, two `📄` lines.
-tags:
-- live-pending
 history:
 - at: 2026-12-09T13:30:47.958761+00:00
   actor: claude
@@ -186,3 +196,30 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-09T14:38:07.733595+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T14:38:10.205942+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T14:38:12.232041+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T14:38:15.158168+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T14:38:22.207134+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

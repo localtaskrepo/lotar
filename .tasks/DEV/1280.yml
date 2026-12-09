@@ -1,14 +1,57 @@
 title: Queue worker uses ~1.7 cores of its own CPU while a busy queue drains (0.16.13, after DEV-1265)
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T14:05:11.915045+00:00
-modified: 2026-12-09T14:05:36.675391+00:00
+modified: 2026-12-09T14:42:03.147758+00:00
 relationships:
   related:
   - DEV-1265
+  - DEV-1282
+comments:
+- date: 2026-12-09T14:38:28.270160+00:00
+  author: claude
+  text: |-
+    Fixed: a worker with 150 queued entries and 8 full slots went from 44 s to about 13 ms per poll on average (debug build).
+
+    - Profiled a bench (150 entries, 8 jobs running, slots full) with `sample`: each 300 ms poll ran `entry_route` → `queue_route` → `ensure_profile_trusted` for every entry, and each call parsed the whole trust file.
+    - `~/.lotar.trust.yml` is 5.9 MB, about 18k records, nearly all temp test folders. Filed as [DEV-1282](https://lotar.pyxzl.net/task/DEV-1282) (`--finding test-isolation:trust-file`).
+    - `crates/lotar-core/src/config/trust.rs`: `read_trust_file` keeps the parsed file while its size, mtime and inode stay the same. With that alone, one pass took 44 s → 322 ms.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs`: DEV-1265's "look once per change" now also covers a queue that isn't held: full slots or busy tickets. The worker looks again when the queue file, gates, usage holds or any job record on the Mac change, when a deadline passes, or every 5 s (held queues: 30 s). So a job that ends anywhere still frees its slot on the next poll.
+    - With both: 100 polls averaged 12.7 ms each in debug. That is one full look (~320 ms) plus cheap polls, roughly 4% of a core in debug, less in release.
+    - Guards: `a_full_queue_is_looked_at_once_per_change_not_each_poll` (20 polls, 1 look; a job ending gives 1 more look and the entry starts) and `an_unchanged_trust_file_is_read_once`.
+    - Not run: a CPU measurement of a live release worker during a drain.
+  report:
+    commits:
+    - hash: c872eeda2
+      what: trust file cached per change; a full queue is looked at once per change or every 5 s, not every poll
+    checks:
+    - command: cargo nextest run -p lotar-agent -p lotar-core --lib
+      result: passed
+      reason: 800 tests
+    - command: cargo nextest run --test integration (queue, worker, dev361/522/592/604/623/630/660/732/733/771/786/837 tests)
+      result: passed
+      reason: 62 tests
+    - command: npm run lint
+      result: passed
+    - command: release-build CPU measurement of a live worker
+      result: not_run
+      reason: measured on a debug-build bench in a test, see the comment
+    next: Review, then merge; after the next busy drain, check the worker's ps TIME stays under 20% of wall time
+- date: 2026-12-09T14:41:55.709302+00:00
+  author: claude
+  text: |-
+    Review: passed. `c872eeda2` cuts the per-poll work, has tests that guard it, and merges cleanly onto main.
+
+    - Read: the ticket, the fix comment, DEV-1265 and DEV-1282, and the diff. The diff touches only `crates/lotar-core/src/config/trust.rs` and `crates/lotar-agent/src/services/agent_queue_service.rs`. Main has no newer commits to these files, and `git merge-tree` reports no conflicts.
+    - Trust cache (`trust.rs:356`): the cached file is used again only while path, size, mtime and inode are unchanged. Trust writes go through `atomic_write_file`, which creates a new inode, so a new trust counts at once. The test covers that.
+    - Full-queue look (`agent_queue_service.rs:2340`, `:2417`): a full queue is looked at again when the queue file, gates or holds change. It is also looked at again when the Mac's live job records change (`list_all`, owners alive), or every 5 s. An ended orphaned T3 job, a load allowance or a check lock changes no file, so the 5 s fallback catches those. A held queue keeps 30 s.
+    - The tests would fail before the fix: before it, a queue that wasn't held was looked at on every poll (20 looks, the test expects 1). `read_trust_file` is new.
+    - Reran: `npm ci` ok. `cargo nextest run -p lotar-core -p lotar-agent -E 'test(/full_queue|held_queue|trust|held_look/)'` 13 passed. `-p lotar-agent -E 'test(/queue/)'` 111 passed. `cargo clippy -p lotar-core -p lotar-agent --all-targets` clean. `rustfmt --check` on both files ok.
+    - Not verified, same limit as the fix comment: the "under 20% of a core" target on a live release worker. The look-count test guards the cause.
+    - No UI changes, no stray files, no new tickets filed. The cause of the 5.9 MB trust file is already filed as DEV-1282.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac11fc585c6b2e5c47bf326ee8662510047cf05b761cb8666c381b91465580a10
 description: 'Found 2026-12-09 (chief of staff): on 0.16.13 the standards queue worker (pid 26365) used 183 min of its own CPU time (ps TIME, children not counted) in 105 min, about 1.7 cores, while about 180 jobs (mostly inbox triage) ran and ended 12:00-14:00Z with up to 9 running. DEV-1265 fixed the idle and held case; this is the busy case. Find where the time goes (profile a worker during a drain: queue file parsing per round, ticket reads, job-end automation in-process) and cut it. Done when: a worker dispatching a queue of 100+ entries with 8 jobs running stays under 20% of a core of its own CPU on average; a test or benchmark guards it.'
@@ -36,3 +79,35 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac11fc585c6b2e5c47bf326ee8662510047cf05b761cb8666c381b91465580a10
+- at: 2026-12-09T14:37:12.686306+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1282"]}'
+- at: 2026-12-09T14:38:46.015871+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T14:41:56.954310+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T14:42:03.147758+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
